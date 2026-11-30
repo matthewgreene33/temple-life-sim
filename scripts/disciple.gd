@@ -11,6 +11,7 @@ extends Node2D
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const MartialArts = preload("res://scripts/martial_arts.gd")
 
 const WALK_TILES_PER_MIN := 3.0
 const THINK_EVERY := 5.0
@@ -128,11 +129,14 @@ func pick_move(r: RandomNumberGenerator) -> Dictionary:
 		sig["signature"] = true
 		if blade != null:
 			sig["dmg"] = blade["dmg"]
-			sig["effect"] = blade["effect"]
+			sig["blade"] = true
+			if blade["effect"] != "":
+				sig["effect"] = blade["effect"]
 		return sig
-	if blade != null:
-		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.5, "effect": blade["effect"]}
-	return {"name": style["move"], "verb": style["verb"], "dmg": style["dmg"], "power": 1.0}
+	if blade != null and r.randf() < 0.6:
+		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.5, "effect": blade["effect"], "blade": true,
+			"aim": "any", "element": style.get("element", "")}
+	return MartialArts.pick_style_move(r, style)
 
 
 func take_hit(dmg: String, amount: float) -> float:

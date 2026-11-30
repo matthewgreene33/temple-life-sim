@@ -246,8 +246,9 @@ func _build_names(g: RandomNumberGenerator) -> void:
 	# Sometimes the legend is wrong (§2g): the villagers name a weakness it doesn't have.
 	if g.randf() < 0.4:
 		var wrong: Array = D.COMMON_WEAKNESSES.filter(func(w): return not weaknesses.has(w) and D.WEAKNESSES[w]["use"] != "")
-		false_lore = wrong[g.randi_range(0, wrong.size() - 1)]
-		legend += " Everyone knows it fears %s." % D.WEAKNESSES[false_lore]["name"]
+		if not wrong.is_empty():
+			false_lore = wrong[g.randi_range(0, wrong.size() - 1)]
+			legend += " Everyone knows it fears %s." % D.WEAKNESSES[false_lore]["name"]
 	elif g.randf() < 0.5:
 		var real: Array = weaknesses.filter(func(w): return D.WEAKNESSES[w]["use"] != "")
 		if not real.is_empty():
@@ -645,7 +646,7 @@ func _draw() -> void:
 	var body := color if alive else color.darkened(0.5)
 	if look.get("translucent", false):
 		body.a = 0.55
-	var stone := look.get("cover_stone", false)
+	var stone: bool = look.get("cover_stone", false)
 	if stone:
 		body = body.lerp(Color(0.5, 0.5, 0.5), 0.4)
 	var dark := body.darkened(0.25)
@@ -921,7 +922,7 @@ func _draw_limbs(kind: String, anchors: Array, col: Color, tt: float) -> void:
 
 
 func _draw_head_parts(h: Vector2, hr: float, body: Color, dark: Color, dead: bool) -> void:
-	var organics := not look.get("no_organics", false)
+	var organics: bool = not look.get("no_organics", false)
 	var eye_col := Color(1.0, 0.15, 0.1) if (has_aspect("darkness") or has_aspect("vampire") or look.get("glow_eyes", false)) else Color(1.0, 0.9, 0.3)
 	if dead:
 		eye_col = Color(0.3, 0.3, 0.3)

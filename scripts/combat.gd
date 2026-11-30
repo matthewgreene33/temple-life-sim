@@ -4,6 +4,9 @@ extends RefCounted
 ## damage types and Down state from systems-map.md §6. Nobody dies yet.
 
 const Beast = preload("res://scripts/beast.gd")
+const MA = preload("res://scripts/martial_arts.gd")
+const Encounter = preload("res://scripts/beast_encounter.gd")
+const BD = preload("res://scripts/beast_data.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 
 const DUEL_START := 960      # Hour of the Monkey, 4:00 p.m.
@@ -12,18 +15,8 @@ const DUEL_SPOT_A := Vector2i(21, 21)
 const DUEL_SPOT_B := Vector2i(22, 21)
 const MAX_ROUNDS := 25
 
-const STYLES := [
-	{"name": "Iron Ox Palm", "move": "ox palm", "verb": "slams", "dmg": "internal"},
-	{"name": "Swallow-Step Sword", "move": "swallow thrust", "verb": "pierces", "dmg": "cut"},
-	{"name": "Drunken Willow Fist", "move": "willow sway", "verb": "staggers into", "dmg": "bruise"},
-	{"name": "Crane Wing Staff", "move": "crane sweep", "verb": "sweeps", "dmg": "bruise"},
-	{"name": "Alley-Cat Brawling", "move": "cheap kick", "verb": "kicks", "dmg": "bruise"},
-	{"name": "Cold Moon Needle Hand", "move": "needle jab", "verb": "jabs", "dmg": "internal"},
-	{"name": "Mountain Goat Headbutt", "move": "headbutt", "verb": "headbutts", "dmg": "bruise"},
-]
-const SIG_A := ["Falling", "Hungry", "Seven-Star", "Weeping", "Thunder", "Lazy", "Iron", "Golden", "Broken", "Midnight"]
-const SIG_B := ["Lotus", "Tiger", "Teapot", "Willow", "Dragon", "Moon", "Turnip", "Crane", "Monkey", "River"]
-const SIG_C := ["Palm", "Kick", "Sweep", "Thrust", "Fist", "Elbow"]
+## Styles and signature moves live in martial_arts.gd. STYLES is kept as an alias for old callers.
+const STYLES := MA.STYLES
 
 ## Legendary blades: wuxia is sword fantasy. Each power is a damage type plus a trick.
 const BLADE_POWERS := {
@@ -46,18 +39,28 @@ var fights: Array = []          # {kind, a, b, yield_at, rounds, event}
 var beast = null
 var pending_duels: Array = []   # duel events for future days
 var duel_count := 0
+var encounter = null            # beast_encounter.gd: omens, sealing, taming, bargaining, trophies
+var _guard := {}                # fighters with a raised guard this round (the "guard" effect)
 var _acc := 0.0
+
+
+func _get_encounter():
+	if encounter == null:
+		encounter = Encounter.new()
+		encounter.sim = sim
+		encounter.rng = rng
+		encounter.combat = self
+	return encounter
 
 
 # ---------------------------------------------------------------- generation (used by the cast generator)
 
-static func make_style(r: RandomNumberGenerator) -> Dictionary:
-	return STYLES[r.randi_range(0, STYLES.size() - 1)].duplicate()
+static func make_style(r: RandomNumberGenerator, disciple_traits: Dictionary = {}) -> Dictionary:
+	return MA.make_style(r, disciple_traits)
 
 
 static func make_signature(r: RandomNumberGenerator, style: Dictionary) -> Dictionary:
-	var nm := "%s %s %s" % [SIG_A[r.randi_range(0, SIG_A.size() - 1)], SIG_B[r.randi_range(0, SIG_B.size() - 1)], SIG_C[r.randi_range(0, SIG_C.size() - 1)]]
-	return {"name": nm, "verb": "unleashes the %s on" % nm, "dmg": style["dmg"], "power": 1.9}
+	return MA.make_signature(r, style)
 
 
 static func make_blade(r: RandomNumberGenerator) -> Dictionary:
@@ -79,6 +82,8 @@ func step(m: float) -> void:
 
 
 func _round() -> void:
+	_guard.clear()
+	_get_encounter().foreshadow()
 	_check_duels()
 	for f in fights.duplicate():
 		_fight_round(f)
@@ -94,20 +99,45 @@ func wound_word(amount: float, dmg: String) -> String:
 	return "a terrible " + what
 
 
+## How hard a fighter is to hit: their own evasion, their style's guard, a raised guard this round.
+func _evasion(f) -> float:
+	var e: float = f.evasion
+	if "style" in f:
+		e += float(f.style.get("guard", 0.0))
+	if _guard.has(f.get_instance_id()):
+		e += 0.15
+	return e
+
+
+## Formations (great-beasts.md §4): disciples who like each other fight a beast better side by side.
+func _formation_bonus(att, def) -> float:
+	if not (def is Beast) or not ("rel" in att):
+		return 0.0
+	var bonus := 0.0
+	for o in sim.cast:
+		if o != att and o.activity == "fight_beast" and _near(o.tile, def.tile, 2) and float(att.rel_to(o.id)["affection"]) > 0.3:
+			bonus += 0.04
+	return minf(bonus, 0.12)
+
+
 ## One attack. Fortune quietly tilts the odds (doubly so if the temple's focus is a blade).
-func exchange(att, def, kind: String) -> void:
+## Against a beast the blow lands on a body part (beast.gd take_move_hit).
+func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 	if att.is_down() or def.is_down():
 		return
 	if att.stunned > 0:
 		att.stunned -= 1
 		return
-	var move: Dictionary = att.pick_move(rng)
+	var move: Dictionary = move_override if not move_override.is_empty() else att.pick_move(rng)
 	var luck := 2.0 if sim.focus["blessing"] == "combat" else 1.0
-	var chance: float = 0.55 + (att.combat_skill() - def.combat_skill()) * 0.5 + att.fortune * luck - def.fortune * 0.5 * luck - def.evasion
+	var chance: float = 0.55 + (att.combat_skill() + _formation_bonus(att, def) - def.combat_skill()) * 0.5 + att.fortune * luck - def.fortune * 0.5 * luck - _evasion(def)
 	chance = clampf(chance, 0.1, 0.95)
 	var sig: bool = move.get("signature", false)
 	if sig:
 		att.say(move["name"] + "!!")
+	var effect: String = move.get("effect", "")
+	if effect == "guard":
+		_guard[att.get_instance_id()] = true
 	if rng.randf() >= chance:
 		if kind == "duel" or sig:
 			sim.log_event("%s's %s misses %s." % [att.label(), move["name"], def.label()], true)
@@ -115,19 +145,55 @@ func exchange(att, def, kind: String) -> void:
 	var amount: float = 0.07 * float(move["power"]) * (0.6 + att.combat_skill()) * rng.randf_range(0.7, 1.3)
 	if kind == "spar":
 		amount *= 0.4
-	var dealt: float = def.take_hit(move["dmg"], amount)
-	var effect: String = move.get("effect", "")
+	var dealt := 0.0
+	var part_txt := ""
+	var note := ""
+	if def is Beast:
+		var res: Dictionary = def.take_move_hit(move, amount, att)
+		dealt = res["dealt"]
+		note = res["note"]
+		if res["part"] != null and (sig or effect == "sever" or res["broke"]):
+			part_txt = " on the %s" % res["part"]["name"]
+		# Spines and thorns hurt bare hands.
+		if def.has_ability("thorns") and "style" in att and att.style.get("family", "") in ["fist", "palm", "leg"] and not move.get("blade", false):
+			att.take_hit("cut", 0.02)
+	elif att is Beast:
+		var p: float = MA.phase_mult(move.get("element", ""), def.style.get("element", "") if "style" in def else "")
+		dealt = def.take_hit(move["dmg"], amount * p)
+		if move.get("poison", false):
+			dealt += def.take_hit("internal", amount * 0.3)
+		if encounter != null:
+			encounter.on_beast_hit(att, def)
+	else:
+		var p2: float = MA.phase_mult(move.get("element", ""), def.style.get("element", "") if "style" in def else "")
+		dealt = def.take_hit(move["dmg"], amount * p2)
 	if effect == "drain":
 		att.heal_some(dealt * 0.6)
 	elif effect == "stun" and rng.randf() < 0.35:
 		def.stunned = 1
-	if kind != "beast" or sig or effect != "":
+	elif effect == "sweep" and not (def is Beast) and rng.randf() < 0.25:
+		def.stunned = 1
+	if kind != "beast" or sig or effect in ["drain", "stun"] and def.stunned > 0 or note == "passes through" or note == "overcomes":
 		var extra := ""
 		if effect == "drain":
 			extra = " and drinks the strength from it"
-		elif effect == "stun" and def.stunned > 0:
+		elif effect in ["stun", "sweep"] and def.stunned > 0:
 			extra = ", leaving them stunned"
-		sim.log_event("%s %s %s: %s%s." % [att.label(), move["verb"], def.label(), wound_word(dealt, move["dmg"]), extra], true)
+		match note:
+			"passes through":
+				extra += ". The blow passes half through it"
+			"overcomes":
+				extra += ". The five phases favour the blow"
+			"resisted":
+				extra += ". It shrugs much of it off"
+		sim.log_event("%s %s %s%s: %s%s." % [att.label(), move["verb"], def.label(), part_txt, wound_word(dealt, move["dmg"]), extra], true)
+	if effect == "combo" and not def.is_down() and rng.randf() < 0.6:
+		var again := move.duplicate()
+		again["effect"] = ""
+		again["power"] = float(move["power"]) * 0.6
+		again["signature"] = false
+		exchange(att, def, kind, again)
+		return
 	if def.is_down():
 		sim.log_event("[b]%s is Down![/b]" % def.label(), true)
 		def.on_downed(att)
@@ -316,7 +382,7 @@ static func _near(p: Vector2i, q: Vector2i, r: int) -> bool:
 	return absi(p.x - q.x) + absi(p.y - q.y) <= r
 
 
-# ---------------------------------------------------------------- beasts
+# ---------------------------------------------------------------- beasts (great-beasts.md)
 
 func beast_active() -> bool:
 	return beast != null and (beast.state == "hunting" or beast.state == "fleeing")
@@ -325,26 +391,31 @@ func beast_active() -> bool:
 func summon_beast() -> void:
 	if beast != null:
 		return
-	beast = Beast.new()
-	beast.sim = sim
-	beast.map = sim.map
-	beast.rng = rng
-	beast.generate(sim.beasts_seen == 0)
+	var enc = _get_encounter()
+	beast = enc.take_pending_beast()
 	sim.beasts_seen += 1
 	sim.add_child(beast)
-	sim.log_event("[b]A %s comes through the Mountain Gate![/b] %s" % [beast.beast_name, beast.description()], true)
+	beast.set_arrival()
+	sim.log_event(enc.arrival_text(beast), true)
+	sim.log_event("[i]%s. %s[/i]" % [beast.title, beast.legend], true)
 	sim.notices.append({"kind": "warning", "title": "WARNING", "by": "the Gatekeeper",
-		"text": "WARNING. %s is in the temple. Very big. Is not a pilgrim. Brave ones, take staff. Others, please to hide." % beast.beast_name})
+		"text": "WARNING. %s (is very bad) is in the temple. Very big. Is not a pilgrim. Brave ones, take staff. Others, please to hide." % beast.beast_name})
 	sim.notices_version += 1
 
 
 func _beast_round() -> void:
 	if beast == null:
 		return
+	var enc = _get_encounter()
 	beast.tick_minute()
 	if beast.state == "gone":
-		beast.queue_free()
-		beast = null
+		enc.on_escaped(beast)
+		_remove_beast()
+		return
+	if beast.state in ["sealed", "tamed", "bargained"]:
+		beast.slain_minutes += 1.0
+		if beast.slain_minutes > 30.0:
+			_end_peacefully()
 		return
 	if beast.state != "hunting" and beast.state != "fleeing":
 		return
@@ -352,19 +423,70 @@ func _beast_round() -> void:
 	for d in sim.cast:
 		if not d.is_down() and _near(d.tile, beast.tile, 2):
 			near.append(d)
+	enc.round_start(beast, near)
 	for d in near:
 		if d.activity == "fight_beast":
 			beast.attackers[d.id] = true
-			exchange(d, beast, "beast")
+			if not enc.act(d, beast):
+				exchange(d, beast, "beast")
+			if beast.state != "hunting" and beast.state != "fleeing":
+				break
+	enc.process_severed(beast)
 	if beast.is_down():
 		_slay_beast()
 		return
-	var targets: Array = near.filter(func(d): return not d.is_down())
-	if not targets.is_empty():
-		exchange(beast, targets[rng.randi_range(0, targets.size() - 1)], "beast")
+	if beast.state != "hunting" and beast.state != "fleeing":
+		return
+	var targets: Array = near.filter(func(d): return not d.is_down() and not enc.spares(beast, d))
+	var aggression: float = BD.TEMPERAMENTS[beast.temperament]["aggression"]
+	if not targets.is_empty() and rng.randf() < aggression:
+		var move: Dictionary = beast.pick_move(rng)
+		if move.get("swarm", false):
+			for t in targets:
+				exchange(beast, t, "beast", move)
+		else:
+			exchange(beast, _pick_target(targets), "beast", move)
 	if beast.health() < 0.25 and beast.state == "hunting":
 		beast.state = "fleeing"
-		sim.log_event("The %s is badly hurt and turns back toward the gate!" % beast.beast_name, true)
+		beast.path.clear()
+		if beast.can_fly():
+			sim.log_event("The %s is badly hurt and beats its wings to escape!" % beast.beast_name, true)
+		else:
+			sim.log_event("The %s is badly hurt and turns back%s!" % [beast.beast_name, ", wings broken, on foot" if beast.flies == false and beast.total("wing") > 0 else ""], true)
+
+
+## Vengeful beasts go for whoever hurt them; the rest take what's in reach.
+func _pick_target(targets: Array):
+	if beast.temperament == "vengeful":
+		var best = null
+		var best_w := 0.0
+		for t in targets:
+			var w := float(beast.wounders.get(t.id, 0.0))
+			if w > best_w:
+				best_w = w
+				best = t
+		if best != null:
+			return best
+	if beast.temperament == "hungry":
+		var weakest = targets[0]
+		for t in targets:
+			if t.health() < weakest.health():
+				weakest = t
+		return weakest
+	return targets[rng.randi_range(0, targets.size() - 1)]
+
+
+func _remove_beast() -> void:
+	beast.queue_free()
+	beast = null
+
+
+func _end_peacefully() -> void:
+	var how: String = {"sealed": "The last talisman glow fades from the courtyard stones.",
+		"tamed": "The tamed %s pads off to its new post on the mountain path." % beast.beast_name,
+		"bargained": "The %s is gone. Only the pact remains." % beast.beast_name}.get(beast.state, "")
+	sim.log_event(how, true)
+	_remove_beast()
 
 
 func _slay_beast() -> void:
@@ -385,6 +507,7 @@ func _slay_beast() -> void:
 	sim.notices.append({"kind": "heroes", "title": "HEROES", "by": "the Prior",
 		"text": "HEROES. The %s is defeat. Thank you to %s. Tonight everybody get extra pickle." % [beast.beast_name, heroes_txt]})
 	sim.notices_version += 1
+	_get_encounter().on_slain(beast, heroes)
 	for d in sim.cast:
 		if not beast.attackers.has(d.id) and d.goal_key == "hide":
 			d.add_memory("Hid while others fought the %s." % beast.beast_name, 0.6)

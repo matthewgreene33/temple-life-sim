@@ -881,7 +881,7 @@ func describe(d) -> String:
 	s += "[b]Mood:[/b] %s   [b]Hunger:[/b] %d%%   [b]Energy:[/b] %d%%\n" % [_mood_word(d.mood), int(d.hunger * 100), int(d.energy * 100)]
 	s += "[b]Habits you've seen:[/b] %s\n" % ", ".join(PackedStringArray(d.quirks))
 	s += "[b]Feet:[/b] %s, %s\n" % [d.foot_size, d.sandal]
-	s += "[b]Fights with:[/b] %s, %s\n" % [d.style["name"], _skill_word(d.fighting)]
+	s += "[b]Fights with:[/b] %s, %s (%s)\n" % [d.style["name"], _skill_word(d.fighting), d.style.get("stance", "")]
 	if d.blade != null:
 		s += "[b]Carries:[/b] [color=#%s]%s[/color], a legendary blade %s\n" % [d.blade["glow"].to_html(false), d.blade["name"], d.blade["desc"]]
 	var hurt: Array = []
