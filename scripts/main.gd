@@ -9,6 +9,7 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const ItemWorld = preload("res://scripts/items/item_world.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -58,6 +59,7 @@ var camera: Camera2D
 var cast: Array = []
 var by_id := {}
 var items: Array = []
+var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 
 var total_minutes := START_MINUTE
 var speed_index := 1
@@ -107,6 +109,8 @@ func _ready() -> void:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+	item_world = ItemWorld.new(1)
+	item_world.adopt_cast(cast)
 
 	camera = Camera2D.new()
 	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
