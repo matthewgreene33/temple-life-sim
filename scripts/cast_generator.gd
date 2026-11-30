@@ -4,6 +4,7 @@ extends RefCounted
 
 const Disciple = preload("res://scripts/disciple.gd")
 const Lines = preload("res://scripts/lines.gd")
+const Combat = preload("res://scripts/combat.gd")
 
 const SURNAMES := ["Zhao", "Qian", "Sun", "Li", "Zhou", "Wu", "Zheng", "Wang", "Feng", "Chen",
 	"Xu", "Lin", "Pang", "Bai", "Tang", "Han", "Lu", "Gao", "Song", "Yan"]
@@ -104,7 +105,18 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 				"mark": MARKS[rng.randi_range(0, MARKS.size() - 1)], "location": "chest", "missed": false}
 			item_id += 1
 			d.items.append(item)
+		# Fighting: elders are dangerous, outer disciples mostly flail.
+		match d.role:
+			"prior":
+				d.fighting = rng.randf_range(0.6, 0.9)
+			"outer":
+				d.fighting = clampf(rng.randf_range(0.05, 0.4) + d.traits["courage"] * 0.15, 0.0, 1.0)
+			_:
+				d.fighting = rng.randf_range(0.25, 0.55)
+		d.style = Combat.make_style(rng)
+		d.signature = Combat.make_signature(rng, d.style)
 		cast.append(d)
+	_give_blades(rng, cast)
 	_seed_rivalry(rng, cast)
 	return cast
 
@@ -120,6 +132,9 @@ static func _seed_rivalry(rng: RandomNumberGenerator, cast: Array) -> void:
 	schemer.traits["pride"] = maxf(schemer.traits["pride"], 0.8)
 	schemer.traits["greed"] = maxf(schemer.traits["greed"], 0.65)
 	schemer.traits["honesty"] = minf(schemer.traits["honesty"], 0.3)
+	# A coward with a grudge steals; a hothead would challenge instead (systems-map.md §13).
+	schemer.traits["temper"] = minf(schemer.traits["temper"], 0.4)
+	schemer.traits["courage"] = minf(schemer.traits["courage"], 0.45)
 	var target = null
 	for d in outers:
 		if d == schemer:
@@ -135,6 +150,22 @@ static func _seed_rivalry(rng: RandomNumberGenerator, cast: Array) -> void:
 	var r: Dictionary = schemer.rel_to(target.id)
 	r["grudge"] = 0.3
 	schemer.add_memory("%s beat me in the entrance test. Everyone clapped." % target.short_name(), 0.8)
+
+
+## Wuxia is sword fantasy: a couple of people carry legendary blades.
+static func _give_blades(rng: RandomNumberGenerator, cast: Array) -> void:
+	var holders: Array = []
+	if rng.randf() < 0.5:
+		holders.append(cast[0])
+	var others: Array = cast.filter(func(d): return d.role != "prior")
+	while holders.size() < 2:
+		var d = others[rng.randi_range(0, others.size() - 1)]
+		if not holders.has(d):
+			holders.append(d)
+	for d in holders:
+		d.blade = Combat.make_blade(rng)
+		d.fighting = minf(1.0, d.fighting + 0.1)
+		d.backstory.append("Carries %s, a legendary blade %s. Nobody agrees how they got it." % [d.blade["name"], d.blade["desc"]])
 
 
 static func _spiky(rng: RandomNumberGenerator) -> float:

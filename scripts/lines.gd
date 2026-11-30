@@ -4,8 +4,8 @@ extends RefCounted
 
 const BARKS := {
 	"wake": ["Bell is ring. Bones is not agree.", "Morning already? Who allow this.", "Up! The Way is not wait."],
-	"pray": ["Buddha, please make congee have more salt.", "Ommm... (is thinking about lunch)", "Mind is empty. Stomach also."],
-	"fortune": ["Today the Buddha's eyes are look at me specially.", "Something good is follow me today. I feel it in elbow."],
+	"pray": ["{focus}, please make congee have more salt.", "Ommm... (is thinking about lunch)", "Mind is empty. Stomach also."],
+	"fortune": ["Today {focus} is look at me specially.", "Something good is follow me today. I feel it in elbow."],
 	"dust": ["Dust, you are defeat!", "Sweep, sweep. The mind also is sweep.", "Why dust come back every day. Is it love me?"],
 	"dust_done": ["Room is clean like a monk head.", "Finish! Dust is go home."],
 	"slack": ["Small rest. Only small.", "Woodshed is very good for think about nothing.", "Chores will still be there. Is loyal."],
@@ -28,7 +28,7 @@ const BARKS := {
 	"board": ["Notice board say many thing.", "Hm. Duty again. Life is duty."],
 	"well": ["Water is calm. I am try to copy.", "Well, you are good listener."],
 	"cook": ["Congee! Congee for everybody!", "Who want extra pickle? Too bad."],
-	"incense": ["Fresh incense. Buddha nose is happy.", "Smoke go up, wishes go up."],
+	"incense": ["Fresh incense. {focus} is happy.", "Smoke go up, wishes go up."],
 	"post": ["Notice is pin. Everybody read, please.", "Paper is up. Excuses is down."],
 	"nap": ["Zzz... five more breath...", "(snoring politely)"],
 	"praised": ["Is only dust. But thank you, thank you.", "My broom and I are very honour."],

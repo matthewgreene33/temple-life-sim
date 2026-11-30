@@ -56,6 +56,7 @@ var cushions: Array = [] # prayer cushions (Vector2i)
 var beds: Array = []     # {tile, dorm}
 var training_spots: Array = []
 var astar := AStarGrid2D.new()
+var focus_id := "buddha"   # what sits on the altar: set by the simulation
 
 
 func _init() -> void:
@@ -123,7 +124,7 @@ func _build() -> void:
 
 	for def in ROOM_DEFS:
 		var r: Rect2i = def["rect"]
-		rooms[def["id"]] = def
+		rooms[def["id"]] = def.duplicate(true)
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				var t := Vector2i(x, y)
@@ -373,12 +374,36 @@ func _draw() -> void:
 	draw_string(font, Vector2(17 * TILE, 18 * TILE + 20), "Training Yard", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.2, 0.15, 0.1, 0.8))
 
 
+## The temple's holy focus, drawn across the two statue tiles.
+func _draw_focus(t: Vector2i, p: Vector2) -> void:
+	if t.x != 21:
+		return
+	var r := Rect2(p + Vector2(2, 0), Vector2(60, 32))
+	match focus_id:
+		"buddha":
+			draw_rect(r, Color(0.85, 0.68, 0.22))
+			draw_circle(r.get_center() + Vector2(0, -4), 9, Color(0.95, 0.80, 0.35))
+		"sword":
+			draw_rect(Rect2(p + Vector2(4, 16), Vector2(56, 16)), Color(0.45, 0.42, 0.40))
+			draw_rect(Rect2(p + Vector2(29, -10), Vector2(6, 28)), Color(0.85, 0.88, 0.95))
+			draw_rect(Rect2(p + Vector2(22, -14), Vector2(20, 4)), Color(0.75, 0.6, 0.2))
+		"lamp":
+			draw_rect(Rect2(p + Vector2(20, 14), Vector2(24, 16)), Color(0.75, 0.6, 0.25))
+			draw_circle(p + Vector2(32, 8), 9, Color(1.0, 0.75, 0.3))
+			draw_circle(p + Vector2(32, 8), 14, Color(1.0, 0.75, 0.3, 0.3))
+		"pearl":
+			draw_rect(Rect2(p + Vector2(14, 18), Vector2(36, 12)), Color(0.35, 0.22, 0.15))
+			draw_circle(p + Vector2(32, 10), 11, Color(0.85, 0.95, 0.92))
+		"bell":
+			draw_colored_polygon(PackedVector2Array([p + Vector2(20, 2), p + Vector2(44, 2), p + Vector2(52, 30), p + Vector2(12, 30)]), Color(0.45, 0.55, 0.40))
+
+
 func _draw_object(t: Vector2i, what: String) -> void:
 	var p := Vector2(t.x * TILE, t.y * TILE)
 	var c := tile_center(t)
 	match what:
 		"statue":
-			draw_rect(Rect2(p + Vector2(2, 2), Vector2(28, 30)), Color(0.85, 0.68, 0.22))
+			_draw_focus(t, p)
 		"altar":
 			draw_rect(Rect2(p + Vector2(1, 6), Vector2(30, 20)), Color(0.55, 0.12, 0.10))
 		"cushion":

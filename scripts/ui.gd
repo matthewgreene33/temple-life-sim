@@ -169,7 +169,7 @@ func _build_board() -> void:
 
 func _build_help() -> void:
 	var l := Label.new()
-	l.text = "WASD / arrows / right-drag: pan    Wheel: zoom    Click someone: inspect    Click a dusty floor: footprints    Space: pause    1-6: speed"
+	l.text = "WASD / arrows / right-drag: pan    Wheel: zoom    Click someone: inspect    Click a dusty floor: footprints    Space: pause    1-6: speed    B: summon a beast"
 	l.add_theme_font_size_override("font_size", 13)
 	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
 	l.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)

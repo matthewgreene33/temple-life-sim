@@ -33,6 +33,11 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | Breakfast seating: people pick seats by who they like, proud people have "their" seat, eating together builds affection, spills near the Elder, mocking and helping | `main.gd` → `choose_seat`, `meal_finished` | §8, §13 |
 | One old grudge that grows (rumination, jealousy at the Prior's praise, mockery) until a petty disciple steals from their rival during an event, hides it in the woodshed, and the victim discovers it at bedtime, reads the footprints, asks the dusters and pins a LOST notice | `main.gd` → theft section | §13, §14 |
 | Gossip: witnesses pass on what they saw at meals and chats | `main.gd` → `share_gossip` | npc-minds §6 |
+| **Temple focus**: each Season the temple centres its cultivation on something holy (the Great Buddha, a sword sealed in the mountain, an ever-burning lamp, a dragon pearl, a thunder bell), each with its own prayer blessing | `main.gd` → `FOCI` | design thread |
+| **Combat** (rudimentary, auto-resolved): one exchange of blows per game minute, damage types (bruise, cut, internal injury, frostbite, burn), the Down state, fighting styles and generated signature moves. Nobody dies yet | `scripts/combat.gd` | §6 |
+| **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
+| **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
+| **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -48,6 +53,7 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **F** | Follow the selected person |
 | WASD / arrows / right-drag, mouse wheel | Pan and zoom |
 | **R** | Start a new Season (new temple seed) |
+| **B** | Summon a beast now (a watch-mode "nudge", §24b) |
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 
@@ -67,6 +73,8 @@ scripts/main.gd        The simulation: clock, schedule, notice board, feed, seat
 scripts/temple_map.gd  Tile grid, rooms, furniture, dust, footprints, pathfinding, placeholder drawing
 scripts/disciple.gd    One person: state, the utility-AI mind, plans, placeholder drawing
 scripts/cast_generator.gd  Names, traits, quirks, items, beds, and the seeded rivalry
+scripts/combat.gd      Fights: exchanges, duels, sparring, beast encounters, styles, moves, legendary blades
+scripts/beast.gd       Procedural beasts: base bodies, stacked traits, behaviour, layered placeholder drawing
 scripts/lines.gd       Barks and catchphrases in the house broken-translation voice
 scripts/ui.gd          Clock bar, speed buttons, feed, inspect panel, notice board popup
 docs/                  Design documents

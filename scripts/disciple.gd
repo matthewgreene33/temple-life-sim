@@ -10,6 +10,7 @@ extends Node2D
 
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Lines = preload("res://scripts/lines.gd")
+const Combat = preload("res://scripts/combat.gd")
 
 const WALK_TILES_PER_MIN := 3.0
 const THINK_EVERY := 5.0
@@ -43,6 +44,20 @@ var bed_tile := Vector2i.ZERO
 var dorm := ""
 var items: Array = []          # things they own (each a Dictionary shared with sim.items)
 var fav_seat := Vector2i(-1, -1)
+
+# ---- fighting (systems-map.md §6)
+var fighting := 0.2            # skill, 0..1
+var style := {}                # fighting style (combat.gd STYLES)
+var signature := {}            # signature move
+var blade = null               # a legendary blade, or null
+var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0}
+var down := false
+var fight = null               # the fight they're in, if any
+var stunned := 0
+var evasion := 0.0
+var fame := 0.0
+var challenged := {}           # ids they've already challenged
+var hit_flash := 0.0
 
 # ---- inner state
 var rel := {}                  # other id -> {affection, respect, grudge}
@@ -99,6 +114,88 @@ func full_title() -> String:
 	return "%s %s" % [honorific, short_name()]
 
 
+func label() -> String:
+	return sim.link(self)
+
+
+func combat_skill() -> float:
+	return fighting + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0)
+
+
+func pick_move(r: RandomNumberGenerator) -> Dictionary:
+	if r.randf() < 0.2:
+		var sig: Dictionary = signature.duplicate()
+		sig["signature"] = true
+		if blade != null:
+			sig["dmg"] = blade["dmg"]
+			sig["effect"] = blade["effect"]
+		return sig
+	if blade != null:
+		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.5, "effect": blade["effect"]}
+	return {"name": style["move"], "verb": style["verb"], "dmg": style["dmg"], "power": 1.0}
+
+
+func take_hit(dmg: String, amount: float) -> float:
+	wounds[dmg] = float(wounds.get(dmg, 0.0)) + amount
+	hit_flash = 0.3
+	if health() <= 0.0 and not down:
+		down = true
+		asleep = false
+		path.clear()
+		plan.clear()
+		activity = ""
+		activity_done = Callable()
+		_release_spots()
+		goal_text = "Down, groaning on the ground"
+	return amount
+
+
+func health() -> float:
+	var w: float = wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9
+	return clampf(1.0 - w, 0.0, 1.0)
+
+
+func is_down() -> bool:
+	return down
+
+
+func heal_some(amount: float) -> void:
+	for k in wounds.keys():
+		var take := minf(float(wounds[k]), amount)
+		wounds[k] = float(wounds[k]) - take
+		amount -= take
+
+
+func on_downed(by) -> void:
+	add_memory("Was knocked Down by %s." % by.short_name(), 0.8)
+	mood = maxf(-1.0, mood - 0.3)
+
+
+func enter_fight(f: Dictionary, opponent) -> void:
+	_abort()
+	fight = f
+	activity = "fight"
+	activity_left = 9999.0
+	goal_text = "Fighting %s" % opponent.short_name()
+
+
+func leave_fight() -> void:
+	fight = null
+	if activity == "fight":
+		activity_left = 0.0
+
+
+func _heal(m: float) -> void:
+	var mult := 3.0 if (asleep or down) else 1.0
+	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004}
+	for k in rates.keys():
+		wounds[k] = maxf(0.0, float(wounds[k]) - float(rates[k]) * m * mult)
+	if down and health() > 0.35:
+		down = false
+		goal_text = "Getting up, slowly"
+		sim.log_event("%s gets back on their feet." % sim.link(self), true)
+
+
 func rel_to(other_id: int) -> Dictionary:
 	if not rel.has(other_id):
 		rel[other_id] = {"affection": 0.0, "respect": 0.0, "grudge": 0.0}
@@ -136,9 +233,13 @@ func add_grudge(other, amount: float, reason: String) -> void:
 
 ## Grudges climb a ladder (systems-map.md §13). In this slice the top rung is theft.
 func _consider_scheme(other) -> void:
+	var g: float = rel_to(other.id)["grudge"]
+	var hot_headed := tv("pride") > 0.55 and (tv("temper") > 0.6 or tv("courage") > 0.7)
+	if hot_headed and g >= 0.4 and not challenged.has(other.id) and other.role != "prior" and not down:
+		sim.combat.issue_challenge(self, other)
+		return
 	if not scheme.is_empty():
 		return
-	var g: float = rel_to(other.id)["grudge"]
 	if g < THEFT_GRUDGE:
 		return
 	var pettiness := tv("pride") * 0.4 + tv("greed") * 0.3 + (1.0 - tv("honesty")) * 0.3
@@ -160,7 +261,9 @@ func bark(kind: String, subs: Dictionary = {}) -> void:
 	if rng.randf() < 0.15:
 		say(catchphrase)
 	else:
-		say(Lines.pick(rng, kind, subs))
+		var all_subs := subs.duplicate()
+		all_subs["focus"] = sim.focus["short"]
+		say(Lines.pick(rng, kind, all_subs))
 
 
 func new_day() -> void:
@@ -196,6 +299,9 @@ func tick(m: float) -> void:
 	mood = move_toward(mood, 0.0, m * 0.0004)
 	if hunger > 0.7:
 		mood = maxf(-1.0, mood - m * 0.0005)
+	_heal(m)
+	if down:
+		return
 
 	if not path.is_empty():
 		_walk(m)
@@ -226,6 +332,10 @@ func _do_activity(m: float) -> void:
 		prayed_minutes += m
 	elif activity == "sleep" and not sim.is_night_for(self) and energy > 0.6:
 		activity_left = 0.0
+	elif activity == "hide" and not sim.combat.beast_active():
+		activity_left = 0.0
+	elif activity == "train":
+		fighting = minf(1.0, fighting + m * 0.0002 * (2.0 if sim.focus["blessing"] == "combat" else 1.0))
 	if activity_left <= 0.0:
 		var cb := activity_done
 		activity = ""
@@ -287,6 +397,14 @@ func candidates() -> Array:
 		elif scheme["stage"] == "carrying":
 			c.append({"key": "hide_loot", "score": 1.2})
 
+	# A beast in the temple: the brave fight it, everyone else hides (npc-minds.md §4).
+	if sim.combat.beast_active():
+		var brave := 0.6 * tv("courage") + 0.4 * fighting + (0.2 if blade != null else 0.0) + (0.3 if role == "prior" else 0.0)
+		if brave >= 0.5 and health() > 0.45:
+			c.append({"key": "fight_beast", "score": 1.1})
+		else:
+			c.append({"key": "hide", "score": 1.1})
+
 	# Role duties.
 	if role == "prior" and not sim.daily_posted and m >= 270.0 and m < 315.0:
 		c.append({"key": "post_notices", "score": 0.98})
@@ -301,10 +419,11 @@ func candidates() -> Array:
 		var ev_id: String = ev["id"]
 		if kind == "meal" and role == "cook" and m >= float(ev["start"]) - 45.0 and m < float(ev["end"]) and not done_events.has("cook:" + ev_id):
 			c.append({"key": "cook:" + ev_id, "score": 0.97})
-		if (kind == "prayer" or kind == "meal") and attending.get(ev_id, false) and not done_events.has(ev_id):
+		if (kind == "prayer" or kind == "meal" or kind == "duel") and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
 			var lead := lead_minutes + _travel_minutes(ev["room"])
 			if m >= float(ev["start"]) - lead and m < float(ev["end"]) - 5.0:
-				c.append({"key": "attend:" + ev_id, "score": 0.95})
+				var fighter: bool = kind == "duel" and (ev["a"] == id or ev["b"] == id)
+				c.append({"key": "attend:" + ev_id, "score": 1.05 if fighter else 0.95})
 		if kind == "chores" and m >= float(ev["start"]) and m < float(ev["end"]):
 			in_chores = true
 			if (role == "outer" or role == "incense") and not chores_done and duty_room != "":
@@ -316,6 +435,8 @@ func candidates() -> Array:
 		var afternoon := m >= 780.0 and m < 1020.0
 		if afternoon:
 			c.append({"key": "train", "score": (0.3 + 0.4 * tv("diligence") + _jitter("train")) * free_mult})
+			if health() > 0.75:
+				c.append({"key": "spar", "score": (0.2 + 0.25 * tv("diligence") + 0.2 * tv("temper") + _jitter("spar")) * free_mult})
 		c.append({"key": "chat", "score": (0.25 + 0.4 * tv("sociability") + _jitter("chat")) * free_mult})
 		var unread := 0.2 if notices_read < sim.notices_version else -0.1
 		c.append({"key": "board", "score": (0.15 + 0.3 * tv("curiosity") + unread + _jitter("board")) * free_mult})
@@ -327,6 +448,8 @@ func candidates() -> Array:
 
 
 func reconsider() -> void:
+	if down or fight != null:
+		return
 	var cands := candidates()
 	var best = null
 	var best_score := -1.0
@@ -430,6 +553,24 @@ func make_plan(key: String) -> Array:
 			return [{"walk": TempleMap.HIDE_SPOT, "text": "Carrying something hidden in a sleeve"},
 				{"act": "hide", "mins": 2.0, "text": "Hiding the loot in a hollow log", "cover": "Poking around the woodshed",
 					"done": Callable(sim, "hide_loot").bind(self)}]
+		"fight_beast":
+			return [{"call": _approach_beast}]
+		"hide":
+			return [{"walk": bed_tile, "text": "Running to hide"},
+				{"act": "hide", "mins": 600.0, "text": "Hiding under the bed, shaking"}]
+		"spar":
+			var partner = null
+			for o in sim.cast:
+				if o != self and o.activity == "train" and o.fight == null and not o.is_down() and float(rel_to(o.id)["grudge"]) < 0.3:
+					partner = o
+					break
+			if partner == null:
+				return []
+			var near: Vector2i = partner.tile + Vector2i(1, 0)
+			if not map.walkable(near):
+				near = partner.tile
+			return [{"walk": near, "text": "Going to spar with %s" % partner.short_name()},
+				{"call": _try_spar.bind(partner)}]
 		"train":
 			var spot: Vector2i = map.training_spots[(id * 7 + sim.day()) % map.training_spots.size()]
 			return [{"walk": spot, "text": "Heading to the training yard"},
@@ -463,6 +604,14 @@ func make_plan(key: String) -> Array:
 func _plan_event(ev: Dictionary) -> Array:
 	if ev.is_empty():
 		return []
+	if ev["kind"] == "duel":
+		if ev["a"] == id or ev["b"] == id:
+			var spot: Vector2i = Combat.DUEL_SPOT_A if ev["a"] == id else Combat.DUEL_SPOT_B
+			return [{"walk": spot, "text": "Walking out to the duel"},
+				{"act": "await_duel", "until": ev["end"], "text": "Waiting for the duel, cracking knuckles"}]
+		var ring: Vector2i = sim.duel_watch_spot(self)
+		return [{"walk": ring, "text": "Going to watch the duel"},
+			{"act": "watch", "until": ev["end"], "text": "Watching the duel", "done": _finish_watch.bind(ev)}]
 	if ev["kind"] == "prayer":
 		if role == "prior":
 			return [{"walk": TempleMap.PRIOR_SPOT, "text": "Walking to lead prayer"},
@@ -502,6 +651,31 @@ func _plan_dust() -> Array:
 
 
 # ---------------------------------------------------------------- step callbacks
+
+func _approach_beast() -> Array:
+	var b = sim.combat.beast
+	if b == null:
+		return []
+	var target: Vector2i = b.tile
+	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if map.walkable(b.tile + off):
+			target = b.tile + off
+			break
+	if blade != null and rng.randf() < 0.3:
+		say("%s, wake up!" % blade["name"])
+	return [{"walk": target, "text": "Charging the %s" % b.beast_name},
+		{"act": "fight_beast", "mins": 2.0, "text": "Fighting the %s" % b.beast_name}]
+
+
+func _try_spar(partner) -> Array:
+	if absi(partner.tile.x - tile.x) + absi(partner.tile.y - tile.y) <= 2:
+		sim.combat.start_spar(self, partner)
+	return []
+
+
+func _finish_watch(ev: Dictionary) -> void:
+	done_events[ev["id"]] = true
+
 
 func _arrive_bed() -> Array:
 	sim.check_chest(self)
@@ -564,6 +738,8 @@ func _process(delta: float) -> void:
 	position = p + Vector2((id % 3) - 1, (id % 2)) * 3.0
 	if bark_left > 0.0:
 		bark_left -= delta
+	if hit_flash > 0.0:
+		hit_flash -= delta
 	queue_redraw()
 
 
@@ -571,8 +747,23 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	if selected:
 		draw_arc(Vector2.ZERO, 16, 0, TAU, 24, Color(1, 0.9, 0.2), 2.5)
+	if down:
+		draw_rect(Rect2(Vector2(-14, -2), Vector2(26, 10)), robe)
+		draw_circle(Vector2(-16, 3), 6, skin)
+		draw_string(font, Vector2(-22, -6), "x_x", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.4, 0.4))
+		draw_string(font, Vector2(-30, 26), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.9))
+		return
+	if blade != null:
+		var glow: Color = blade["glow"]
+		draw_line(Vector2(8, 8), Vector2(18, -14), Color(glow, 0.35), 5.0)
+		draw_line(Vector2(8, 8), Vector2(18, -14), glow.lightened(0.3), 2.0)
 	draw_circle(Vector2(0, 4), 10, robe)
 	draw_circle(Vector2(0, -8), 6.5, skin)
+	if hit_flash > 0.0:
+		draw_arc(Vector2.ZERO, 14, 0, TAU, 20, Color(1, 0.2, 0.2, 0.9), 3.0)
+	if health() < 0.7:
+		draw_rect(Rect2(Vector2(-12, -22), Vector2(24, 3)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(Vector2(-12, -22), Vector2(24 * health(), 3)), Color(0.9, 0.25, 0.2))
 	if role == "prior":
 		draw_circle(Vector2(0, -14), 3, Color(0.4, 0.2, 0.1))
 	if asleep:

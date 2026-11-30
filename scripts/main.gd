@@ -8,6 +8,7 @@ const Disciple = preload("res://scripts/disciple.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
+const Combat = preload("res://scripts/combat.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -18,6 +19,19 @@ const SPEEDS := [0.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]   # game minutes per real 
 const START_MINUTE := 270.0   # 4:30 a.m. on day 1
 const DAY_ROLLOVER := 240.0   # new day's bookkeeping at 4:00 a.m.
 const PERIODS := ["Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"]
+## The holy focus of the temple's cultivation. Not always a Buddha: anything epic enough.
+const FOCI := [
+	{"id": "buddha", "name": "the Great Buddha", "hall": "Hall of the Great Buddha", "short": "Buddha",
+		"blessing": "fortune", "blessing_text": "extra Fortune"},
+	{"id": "sword", "name": "the Sword Sealed in the Mountain", "hall": "Hall of the Sealed Sword", "short": "Sealed Sword",
+		"blessing": "combat", "blessing_text": "Fortune counts double in a fight, and training goes faster"},
+	{"id": "lamp", "name": "the Ever-Burning Lotus Lamp", "hall": "Hall of the Lotus Lamp", "short": "Lotus Lamp",
+		"blessing": "mood", "blessing_text": "a lighter heart for the day"},
+	{"id": "pearl", "name": "the Sleeping Dragon Pearl", "hall": "Hall of the Dragon Pearl", "short": "Dragon Pearl",
+		"blessing": "health", "blessing_text": "wounds heal"},
+	{"id": "bell", "name": "the Thunder Bell of the First Abbot", "hall": "Hall of the Thunder Bell", "short": "Thunder Bell",
+		"blessing": "energy", "blessing_text": "a burst of energy"},
+]
 const DUTY_ROOMS := ["buddha_hall", "west_dorm", "east_dorm", "refectory", "woodshed"]
 
 ## The daily routine. The Prior pins it on the notice board each morning (§25).
@@ -34,6 +48,10 @@ const SCHEDULE := [
 ]
 
 var rng := RandomNumberGenerator.new()
+var focus: Dictionary = {}
+var combat
+var beasts_seen := 0
+var beast_at := -1.0
 var map
 var ui
 var camera: Camera2D
@@ -77,6 +95,12 @@ func _ready() -> void:
 	map = TempleMap.new()
 	add_child(map)
 	map.seed_dust(rng)
+	focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
+	map.focus_id = focus["id"]
+	map.rooms["buddha_hall"]["name"] = focus["hall"]
+	combat = Combat.new()
+	combat.sim = self
+	combat.rng = rng
 
 	cast = CastGenerator.generate(rng, map, self)
 	for d in cast:
@@ -95,6 +119,7 @@ func _ready() -> void:
 	add_child(ui)
 
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
+	log_event("This temple's cultivation centres on [b]%s[/b]. Praying before it at dawn brings %s." % [focus["name"], focus["blessing_text"]], true)
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -192,6 +217,7 @@ func _sim_step(m: float) -> void:
 	map.add_dust(m)
 	for d in cast:
 		d.tick(m)
+	combat.step(m)
 
 
 func _once(key: String) -> bool:
@@ -209,7 +235,7 @@ func _fire_hooks(m: float) -> void:
 				"bell":
 					log_event("The morning bell rings from the drum tower.", true)
 				"prayer":
-					log_event("Incense smoke and chanting: [b]morning prayer[/b] begins in the Hall of the Great Buddha.", true)
+					log_event("Incense smoke and chanting: [b]morning prayer[/b] begins in the %s." % map.room_name("buddha_hall"), true)
 				"meal":
 					log_event("Gong! [b]%s[/b] in the Refectory." % ev["name"], true)
 				"chores":
@@ -220,6 +246,9 @@ func _fire_hooks(m: float) -> void:
 		post_daily_notices(null)
 	if m >= 1060.0 and _once("praise"):
 		_evening_praise()
+	if beast_at >= 0.0 and total_minutes >= beast_at:
+		beast_at = -1.0
+		combat.summon_beast()
 
 
 func _new_day() -> void:
@@ -235,6 +264,12 @@ func _new_day() -> void:
 		if d.role == "incense":
 			d.duty_room = "buddha_hall"
 		d.new_day()
+	combat.add_todays_duels()
+	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
+	if day() == 2 and beasts_seen == 0:
+		beast_at = (day() - 1) * 1440.0 + 900.0
+	elif day() > 2 and combat.beast == null and rng.randf() < 0.25:
+		beast_at = (day() - 1) * 1440.0 + rng.randf_range(540.0, 1080.0)
 	map.forget_old_prints(total_minutes, 2880.0)
 	if day() > 1:
 		log_event("[b]Day %d of the Season.[/b]" % day(), true)
@@ -255,6 +290,22 @@ func log_event(text: String, public: bool) -> void:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
+
+
+# ---------------------------------------------------------------- duels
+
+## A spot in the ring of spectators around the duelling ground.
+func duel_watch_spot(d) -> Vector2i:
+	var ring: Array = []
+	for y in range(18, 25):
+		for x in range(17, 27):
+			var t := Vector2i(x, y)
+			var dist := absi(x - 21) + absi(y - 21)
+			if dist >= 3 and dist <= 4 and map.walkable(t) and map.room_at(t) == "courtyard":
+				ring.append(t)
+	if ring.is_empty():
+		return TempleMap.BOARD_FRONT
+	return ring[(d.id * 5) % ring.size()]
 
 
 # ---------------------------------------------------------------- footprints
@@ -305,7 +356,7 @@ func post_lost_notice(d) -> void:
 	if d.suspects.has(it["id"]) and d.tv("pride") > 0.5 and d.tv("honesty") < 0.6:
 		var s = by_id[d.suspects[it["id"]]]
 		text += " Somebody who wear %s is know what I mean." % s.sandal
-	text += " Who take it, Buddha is watching you."
+	text += " Who take it, %s is watching you." % focus["short"]
 	notices.append({"kind": "lost", "title": "LOST", "by": d.full_title(), "text": text})
 	notices_version += 1
 	log_event("%s pins a LOST notice for their %s on the board." % [link(d), it["name"]], true)
@@ -328,6 +379,15 @@ func grant_fortune(d, minutes_prayed: float) -> void:
 	var altar_clean: float = 1.0 - map.room_avg_dust("buddha_hall")
 	var f: float = 0.03 + 0.08 * altar_clean + 0.05 * d.tv("piety") + (0.04 if incense_lit else 0.0)
 	d.fortune = f
+	match focus["blessing"]:
+		"fortune":
+			d.fortune += 0.03
+		"mood":
+			d.mood = minf(1.0, d.mood + 0.15)
+		"health":
+			d.heal_some(0.15)
+		"energy":
+			d.energy = minf(1.0, d.energy + 0.2)
 	log_event("%s leaves prayer with hidden Fortune +%d%% (altar %d%% clean%s)." % [link(d), int(f * 100.0), int(altar_clean * 100.0), ", incense lit" if incense_lit else ""], false)
 	if f > 0.13:
 		d.bark("fortune")
@@ -760,6 +820,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				follow = selected != null and not follow
 			KEY_R:
 				new_season()
+			KEY_B:
+				combat.summon_beast()
 			KEY_ESCAPE:
 				select(null)
 				ui.close_board()
@@ -819,10 +881,24 @@ func describe(d) -> String:
 	s += "[b]Mood:[/b] %s   [b]Hunger:[/b] %d%%   [b]Energy:[/b] %d%%\n" % [_mood_word(d.mood), int(d.hunger * 100), int(d.energy * 100)]
 	s += "[b]Habits you've seen:[/b] %s\n" % ", ".join(PackedStringArray(d.quirks))
 	s += "[b]Feet:[/b] %s, %s\n" % [d.foot_size, d.sandal]
+	s += "[b]Fights with:[/b] %s, %s\n" % [d.style["name"], _skill_word(d.fighting)]
+	if d.blade != null:
+		s += "[b]Carries:[/b] [color=#%s]%s[/color], a legendary blade %s\n" % [d.blade["glow"].to_html(false), d.blade["name"], d.blade["desc"]]
+	var hurt: Array = []
+	for k in d.wounds.keys():
+		if float(d.wounds[k]) > 0.03:
+			hurt.append(k if k != "internal" else "internal injury")
+	if d.down:
+		s += "[color=#ff8080][b]DOWN[/b][/color] "
+	if not hurt.is_empty():
+		s += "[b]Wounds:[/b] %s (health %d%%)\n" % [", ".join(PackedStringArray(hurt)), int(d.health() * 100.0)]
+	if d.fame > 0.0:
+		s += "[b]Fame:[/b] %.1f\n" % d.fame
 	if all_seeing:
 		s += "\n[b]Traits[/b]\n"
 		for t in CastGenerator.TRAITS:
 			s += "  %-12s %s %.2f\n" % [t, _bar(d.tv(t)), d.tv(t)]
+		s += "[b]Signature move:[/b] %s   [b]Fighting skill:[/b] %.2f\n" % [d.signature["name"], d.fighting]
 		s += "[b]Coping:[/b] %s   [b]Says:[/b] \"%s\"\n" % [d.coping, d.catchphrase]
 		s += "[b]Fortune today:[/b] +%d%%%s\n" % [int(d.fortune * 100.0), "" if d.fortune > 0.0 else " (did not pray)"]
 		s += "[b]Backstory:[/b] %s\n" % " ".join(PackedStringArray(d.backstory))
@@ -882,6 +958,18 @@ func describe_tile(t: Vector2i) -> String:
 				who = "  (%s)" % by_id[p["who"]].short_name()
 			s += "  %s %s, Day %d %s%s\n" % [p["size"], p["sandal"], int(p["t"] / 1440.0) + 1, fmt_time(fmod(p["t"], 1440.0)), who]
 	return s
+
+
+static func _skill_word(v: float) -> String:
+	if v > 0.75:
+		return "a master"
+	if v > 0.5:
+		return "skilled"
+	if v > 0.3:
+		return "competent"
+	if v > 0.15:
+		return "a beginner"
+	return "hopeless"
 
 
 static func _mood_word(m: float) -> String:
