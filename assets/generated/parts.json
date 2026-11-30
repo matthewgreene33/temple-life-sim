@@ -1,0 +1,221 @@
+{
+ "sprite_layers_draw_order": [
+  "body",
+  "legwear",
+  "shoes",
+  "robe",
+  "sash",
+  "face",
+  "beard",
+  "hair"
+ ],
+ "bodies": [
+  "child_m",
+  "child_f",
+  "slim_m",
+  "slim_f",
+  "average_m",
+  "average_f",
+  "broad_m",
+  "broad_f",
+  "heavy_m",
+  "heavy_f",
+  "elder_m",
+  "elder_f"
+ ],
+ "robes": [
+  "work_tunic",
+  "standard",
+  "formal"
+ ],
+ "hairstyles": [
+  "topknot",
+  "ponytail",
+  "long",
+  "twin_buns",
+  "braid",
+  "cropped",
+  "shaved"
+ ],
+ "beards": [
+  "moustache",
+  "goatee",
+  "full",
+  "long"
+ ],
+ "sprite_faces": [
+  "plain",
+  "bright",
+  "narrow",
+  "stern",
+  "soft"
+ ],
+ "legwear": [
+  "trousers",
+  "wrapped"
+ ],
+ "shoes": [
+  "cloth",
+  "sandals"
+ ],
+ "sashes": [
+  "knot"
+ ],
+ "portrait": {
+  "head_shapes": [
+   "oval",
+   "round",
+   "square",
+   "long",
+   "heart"
+  ],
+  "eyes": [
+   "almond",
+   "round",
+   "narrow",
+   "droopy",
+   "sharp"
+  ],
+  "brows": [
+   "thin",
+   "thick",
+   "straight",
+   "arched"
+  ],
+  "noses": [
+   "button",
+   "straight",
+   "broad",
+   "hooked"
+  ],
+  "extras": [
+   "blush",
+   "freckles",
+   "wrinkles",
+   "mole",
+   "scar"
+  ],
+  "emotions": [
+   "neutral",
+   "happy",
+   "sad",
+   "angry",
+   "scared",
+   "smug",
+   "shocked",
+   "sleepy",
+   "sick"
+  ],
+  "draw_order": [
+   "body",
+   "robe",
+   "nose",
+   "extra",
+   "mouth",
+   "eyes",
+   "brows",
+   "beard",
+   "hair"
+  ]
+ },
+ "palette_families": {
+  "skin": [
+   "porcelain",
+   "ivory",
+   "warm",
+   "honey",
+   "olive",
+   "tan",
+   "bronze",
+   "umber"
+  ],
+  "hair": [
+   "black",
+   "blue_black",
+   "dark_brown",
+   "brown",
+   "salt_pepper",
+   "grey",
+   "white"
+  ],
+  "cloth": [
+   "outer_grey",
+   "inner_ochre",
+   "core_saffron",
+   "elder_red",
+   "abbot_gold",
+   "novice_brown",
+   "hall_indigo",
+   "hall_jade",
+   "hall_crimson",
+   "hall_plum",
+   "hall_sky",
+   "hall_umber",
+   "lay_blue",
+   "lay_green",
+   "lay_rose",
+   "undyed",
+   "dark_cloth"
+  ],
+  "shoes": [
+   "black_cloth",
+   "straw",
+   "brown_leather",
+   "white_sock"
+  ],
+  "ties": [
+   "red",
+   "white",
+   "black",
+   "blue",
+   "jade"
+  ],
+  "pins": [
+   "wood",
+   "jade",
+   "silver",
+   "gold"
+  ],
+  "eyes": [
+   "dark",
+   "brown",
+   "amber",
+   "grey"
+  ]
+ },
+ "ranks": {
+  "outer": {
+   "robe": "work_tunic",
+   "cloth": "outer_grey",
+   "ordained": false
+  },
+  "inner": {
+   "robe": "standard",
+   "cloth": "inner_ochre",
+   "ordained": false
+  },
+  "core": {
+   "robe": "standard",
+   "cloth": "core_saffron",
+   "ordained": true
+  },
+  "elder": {
+   "robe": "formal",
+   "cloth": "elder_red",
+   "ordained": true
+  },
+  "abbot": {
+   "robe": "formal",
+   "cloth": "abbot_gold",
+   "ordained": true
+  }
+ },
+ "halls": [
+  "hall_indigo",
+  "hall_jade",
+  "hall_crimson",
+  "hall_plum",
+  "hall_sky",
+  "hall_umber"
+ ]
+}
