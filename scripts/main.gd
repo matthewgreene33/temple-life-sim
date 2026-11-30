@@ -9,6 +9,7 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Kitchen = preload("res://scripts/kitchen.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +51,7 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var kitchen
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -101,12 +103,17 @@ func _ready() -> void:
 	combat = Combat.new()
 	combat.sim = self
 	combat.rng = rng
+	kitchen = Kitchen.new()
+	kitchen.sim = self
+	kitchen.rng = rng
+	add_child(kitchen)
 
 	cast = CastGenerator.generate(rng, map, self)
 	for d in cast:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+	kitchen.setup()
 
 	camera = Camera2D.new()
 	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
@@ -218,6 +225,7 @@ func _sim_step(m: float) -> void:
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
+	kitchen.step(m)
 
 
 func _once(key: String) -> bool:
@@ -286,7 +294,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 2000:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -589,6 +597,7 @@ func chat_finished(a, b) -> void:
 
 ## Beliefs travel between people who eat and talk together (npc-minds.md §6).
 func share_gossip(teller, listener) -> void:
+	kitchen.share_gossip(teller, listener)
 	for key in teller.beliefs.keys():
 		if listener.beliefs.has(key):
 			continue
@@ -822,6 +831,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				new_season()
 			KEY_B:
 				combat.summon_beast()
+			KEY_P:
+				kitchen.nudge_poison()
 			KEY_ESCAPE:
 				select(null)
 				ui.close_board()
@@ -939,6 +950,7 @@ func describe(d) -> String:
 		var mems: Array = d.memories.slice(maxi(0, d.memories.size() - 6))
 		for mm in mems:
 			s += "  Day %d %s: %s\n" % [mm["day"], fmt_time(mm["time"]), mm["text"]]
+	s += kitchen.describe_person(d)
 	return s
 
 
@@ -957,6 +969,7 @@ func describe_tile(t: Vector2i) -> String:
 			if all_seeing:
 				who = "  (%s)" % by_id[p["who"]].short_name()
 			s += "  %s %s, Day %d %s%s\n" % [p["size"], p["sandal"], int(p["t"] / 1440.0) + 1, fmt_time(fmod(p["t"], 1440.0)), who]
+	s += kitchen.describe_tile(t)
 	return s
 
 

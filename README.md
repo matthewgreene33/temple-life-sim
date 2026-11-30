@@ -38,6 +38,11 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
 | **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
 | **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
+| **Kitchen and supplies**: ingredient stores that rot faster when the storeroom is warm (an optional cold cellar keeps tofu and greens), porters every third day, a menu cooked from what's left, meal quality that moves mood, energy and grudges, ginger soup in the cold, and food sickness when a lazy or stingy cook keeps spoiled food | `scripts/kitchen.gd` | §4b, §8 |
+| **Supply chores**: a kitchen rota pinned on the board for carrying water from the well (slower when it freezes), chopping and hauling firewood (counts as training), and filling the courtyard lamps at dusk. An empty vat or wood bin ruins the meal and the cook scolds whoever skipped it | `kitchen.gd` | §5 |
+| **Extra dumplings**: the cook slips extra portions to favourites and to anyone who sweet-talks the kitchen (a greedy cook makes them carry water for it). Onlookers get jealous, and the rumour spreads. People who ate the extras later vouch for the cook | `kitchen.gd` | §13 |
+| **The kitchen as a gossip hub**: everyone who delivers water or wood or begs a snack trades rumours with the cook | `kitchen.gd` | npc-minds §6 |
+| **Poisoning**: a ruthless disciple with a deep grudge takes rat bane from the woodshed and rubs it into their target's bowl when the kitchen is empty. When someone collapses, every head turns to the cook first. The Prior questions the cook, the cook's dumpling friends vouch, witnesses may speak up (or stay afraid), and a cunning poisoner whispers that it was the cook. Press **P** to nudge a plot | `kitchen.gd` | §8, §15 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -54,6 +59,7 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | WASD / arrows / right-drag, mouse wheel | Pan and zoom |
 | **R** | Start a new Season (new temple seed) |
 | **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+| **P** | Start a poison plot now (another nudge) |
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 
