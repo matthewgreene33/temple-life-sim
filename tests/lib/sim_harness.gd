@@ -1,0 +1,47 @@
+## Spins up the real main scene headlessly and drives the clock by hand.
+extends RefCounted
+
+const MainScene := preload("res://scenes/main.tscn")
+const TempleMap := preload("res://scripts/temple_map.gd")
+
+
+## Adds a fresh temple to the tree with a fixed seed, paused so only advance() moves time.
+static func start(tree: SceneTree, seed: int) -> Node:
+	if MainScene == null:
+		return null
+	var sim = MainScene.instantiate()
+	if sim == null or sim.get_script() == null:
+		return null
+	sim.season_seed = seed
+	sim.set("_next_seed", 0)
+	tree.root.add_child(sim)   # runs _ready: map, cast, ui, day 1
+	sim.speed_index = 0        # freeze the real-time clock; tests step it themselves
+	return sim
+
+
+## Advances the sim by whole game minutes, exactly as _process would.
+## on_minute (optional) is called after each minute with the sim.
+static func advance(sim: Node, minutes: int, on_minute := Callable()) -> void:
+	for i in minutes:
+		sim._sim_step(1.0)
+		if on_minute.is_valid():
+			on_minute.call(sim)
+
+
+static func stop(sim: Node) -> void:
+	if is_instance_valid(sim):
+		sim.get_parent().remove_child(sim)
+		sim.free()
+
+
+static func in_bounds(t: Vector2i) -> bool:
+	return t.x >= 0 and t.y >= 0 and t.x < TempleMap.W and t.y < TempleMap.H
+
+
+static func plain_feed(sim: Node) -> Array:
+	var out: Array = []
+	var re := RegEx.new()
+	re.compile("\\[[^\\]]*\\]")
+	for f in sim.feed:
+		out.append(re.sub(f["text"], "", true))
+	return out
