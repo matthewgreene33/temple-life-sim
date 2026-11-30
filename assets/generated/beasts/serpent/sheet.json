@@ -1,0 +1,47 @@
+{
+ "cell": [
+  96,
+  96
+ ],
+ "pivot": [
+  48,
+  88
+ ],
+ "cols": 4,
+ "rows": [
+  {
+   "anim": "idle",
+   "facing": "down",
+   "frames": 4
+  },
+  {
+   "anim": "idle",
+   "facing": "left",
+   "frames": 4
+  },
+  {
+   "anim": "idle",
+   "facing": "right",
+   "frames": 4
+  },
+  {
+   "anim": "idle",
+   "facing": "up",
+   "frames": 4
+  }
+ ],
+ "layers": [
+  "body",
+  "belly",
+  "stripes",
+  "horns",
+  "organics"
+ ],
+ "emission": "organics_e.png",
+ "organics_slots": {
+  "8": "eye",
+  "9": "pupil slit",
+  "10": "tongue",
+  "11": "fang"
+ }
+}

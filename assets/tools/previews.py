@@ -199,7 +199,8 @@ def diorama(path='hd2d_courtyard_night.png', day=False):
             else:
                 k = 'flagstone_%d' % rng.integers(3)
             alb[ty * 32:(ty + 1) * 32, tx * 32:(tx + 1) * 32] = tiles[k]
-            nrm[ty * 32:(ty + 1) * 32, tx * 32:(tx + 1) * 32] = tn[k]
+            tnk = tn[k] * np.array([0.45, 0.45, 1.0])     # flatter ground relief
+            nrm[ty * 32:(ty + 1) * 32, tx * 32:(tx + 1) * 32] = tnk / np.linalg.norm(tnk, axis=-1, keepdims=True)
     # pillars on the wall
     pil = np.array(Image.open(os.path.join(GEN, 'tiles', 'pillar_red.png')).convert('RGBA'))
     piln = np.array(Image.open(os.path.join(GEN, 'tiles', 'pillar_red_n.png')).convert('RGB')).astype(float) / 127.5 - 1
@@ -242,8 +243,8 @@ def diorama(path='hd2d_courtyard_night.png', day=False):
         lights = [((-0.4, 0.6, 0.7), (1.0, 0.95, 0.85), 0.9, False)]
         amb = (0.55, 0.56, 0.6)
     else:
-        lights = [((x, y + 4, 26, 70), (1.0, 0.62, 0.3), 1.9, True) for x, y in lanterns]
-        lights.append(((268, 200, 30, 80), (1.0, 0.45, 0.15), 2.2, True))       # the burning beast lights the yard
+        lights = [((x, y + 4, 26, 70), (1.0, 0.62, 0.3), 1.25, True) for x, y in lanterns]
+        lights.append(((268, 200, 30, 80), (1.0, 0.45, 0.15), 1.6, True))       # the burning beast lights the yard
         lights.append(((-0.2, 0.7, 0.6), (0.35, 0.45, 0.8), 0.35, False))     # moon
         amb = (0.10, 0.12, 0.22)
     lit = Cm.light(alb, nrm, lights, ambient=amb, emission=emi).astype(float) / 255.0
