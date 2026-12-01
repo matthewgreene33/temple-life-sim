@@ -9,6 +9,8 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Crime = preload("res://scripts/crime.gd")
+const Discipline = preload("res://scripts/discipline.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +52,8 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var crime        # theft, clues and the grudge ladder (crime.gd)
+var law          # the Hall of Discipline (discipline.gd)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -107,6 +111,8 @@ func _ready() -> void:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+	crime = Crime.new()
+	crime.setup(self)
 
 	camera = Camera2D.new()
 	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
@@ -120,6 +126,8 @@ func _ready() -> void:
 
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
 	log_event("This temple's cultivation centres on [b]%s[/b]. Praying before it at dawn brings %s." % [focus["name"], focus["blessing_text"]], true)
+	law = Discipline.new()
+	law.setup(self)
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -218,6 +226,8 @@ func _sim_step(m: float) -> void:
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
+	crime.step(m)
+	law.step(m)
 
 
 func _once(key: String) -> bool:
@@ -265,6 +275,8 @@ func _new_day() -> void:
 			d.duty_room = "buddha_hall"
 		d.new_day()
 	combat.add_todays_duels()
+	crime.new_day()
+	law.new_day()
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
 	if day() == 2 and beasts_seen == 0:
 		beast_at = (day() - 1) * 1440.0 + 900.0
@@ -286,7 +298,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 1500:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -589,101 +601,22 @@ func chat_finished(a, b) -> void:
 
 ## Beliefs travel between people who eat and talk together (npc-minds.md §6).
 func share_gossip(teller, listener) -> void:
-	for key in teller.beliefs.keys():
-		if listener.beliefs.has(key):
-			continue
-		var b: Dictionary = teller.beliefs[key]
-		var thief = by_id[b["thief"]]
-		if teller == thief:
-			continue
-		if teller.tv("honesty") < 0.25 and rng.randf() < 0.5:
-			continue
-		var copy := b.duplicate()
-		copy["source"] = "heard from " + teller.short_name()
-		listener.beliefs[key] = copy
-		if listener.id == b["victim"]:
-			listener.suspects[b["item_id"]] = thief.id
-			listener.bark("heard_rumour", {"thief": thief.given_name})
-			listener.add_grudge(thief, 0.35, "was seen at my chest")
-			log_event("%s hears from %s that %s was seen at their chest." % [link(listener), link(teller), link(thief)], true)
-		else:
-			log_event("%s whispers to %s about %s and the %s." % [link(teller), link(listener), link(thief), b["item"]], false)
+	crime.share_gossip(teller, listener)
 
 
 # ---------------------------------------------------------------- theft (systems-map.md §14)
 
+## The theft loop itself lives in crime.gd; these stay here for callers in other files.
 func theft_window(thief, victim) -> bool:
-	var m := minute_of_day()
-	if m >= 1260.0 or m < 300.0:
-		return false
-	var has_loot := false
-	for it in victim.items:
-		if it["location"] == "chest":
-			has_loot = true
-	if not has_loot:
-		return false
-	if map.room_at(victim.tile) == victim.dorm:
-		return false
-	var dist := absi(victim.tile.x - victim.bed_tile.x) + absi(victim.tile.y - victim.bed_tile.y)
-	if dist < 12:
-		return false
-	for d in cast:
-		if d != thief and not d.asleep and map.room_at(d.tile) == victim.dorm:
-			return false
-	return true
+	return crime.theft_window(thief, victim)
 
 
 func do_theft(thief, victim) -> void:
-	var best = null
-	var best_score := -1.0
-	for it in victim.items:
-		if it["location"] != "chest":
-			continue
-		var s: float = float(it["value"]) * (0.5 + thief.tv("greed")) + rng.randf()
-		if s > best_score:
-			best_score = s
-			best = it
-	if best == null:
-		thief.scheme.clear()
-		return
-	best["location"] = "carried by " + thief.short_name()
-	thief.carrying = best
-	thief.scheme["stage"] = "carrying"
-	thief.add_memory("Took %s's %s from their chest." % [victim.short_name(), best["name"]], 0.9)
-	log_event("%s takes %s's %s (marked with %s) from the chest in the %s." % [link(thief), link(victim), best["name"], best["mark"], map.room_name(victim.dorm)], false)
-	# Anyone awake in the room might see it. Good Fortune helps the thief stay unseen.
-	for d in cast:
-		if d == thief or d.asleep:
-			continue
-		var dist := absi(d.tile.x - thief.tile.x) + absi(d.tile.y - thief.tile.y)
-		if dist > 6:
-			continue
-		# Same room: likely to notice. Outside: only through the paper walls.
-		var notice: float = 0.4 + 0.4 * d.tv("curiosity")
-		if map.room_at(d.tile) != victim.dorm:
-			notice = 0.15 + 0.2 * d.tv("curiosity")
-		if not roll(thief, 1.0 - notice):
-			var key: String = "theft:%d" % best["id"]
-			d.beliefs[key] = {"thief": thief.id, "victim": victim.id, "item": best["name"], "item_id": best["id"], "source": "saw it"}
-			d.bark("witness", {"thief": thief.given_name, "victim": victim.given_name})
-			d.add_memory("Saw %s open %s's chest." % [thief.short_name(), victim.short_name()], 0.8)
-			log_event("%s sees %s at %s's chest!" % [link(d), link(thief), link(victim)], false)
+	crime.do_theft(thief, victim)
 
 
 func hide_loot(thief) -> void:
-	var it = thief.carrying
-	if it == null:
-		return
-	it["location"] = "hidden in a hollow log in the Woodshed"
-	thief.carrying = null
-	thief.scheme["stage"] = "done"
-	var victim = by_id[thief.scheme["target"]]
-	var r: Dictionary = thief.rel_to(victim.id)
-	r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.3)
-	thief.mood = minf(1.0, thief.mood + 0.2)
-	thief.bark("hide")
-	thief.add_memory("Hid the %s in the hollow log. Feels even now." % it["name"], 0.7)
-	log_event("%s hides the %s in a hollow log in the Woodshed. Grudge eases." % [link(thief), it["name"]], false)
+	crime.hide_loot(thief)
 
 
 ## Dusting is detective work (systems-map.md §9, §14): a duster who wipes away
@@ -711,58 +644,9 @@ func _resident_feet(dorm_id: String) -> Dictionary:
 	return resident
 
 
-## Owners check their chest at bedtime. A missing item starts the detective work.
+## Owners check their chest at bedtime. A missing item starts the detective work (crime.gd).
 func check_chest(d) -> void:
-	for it in d.items:
-		if it["location"] == "chest" or it["missed"]:
-			continue
-		it["missed"] = true
-		d.mood = maxf(-1.0, d.mood - 0.4)
-		d.bark("loss", {"item": it["name"]})
-		d.add_memory("My %s is gone from my chest." % it["name"], 0.9)
-		log_event("%s opens their chest: the %s is gone!" % [link(d), it["name"]], true)
-		_investigate(d, it)
-		d.pending_notice = it
-
-
-func _investigate(victim, it) -> void:
-	if victim.suspects.has(it["id"]):
-		return
-	# Footprints in the dust that don't belong to anyone who sleeps in this room.
-	var resident := _resident_feet(victim.dorm)
-	var foreign: Array = []
-	for p in map.prints_in_room(victim.dorm):
-		var k: String = p["sandal"] + "|" + p["size"]
-		if not resident.has(k):
-			foreign.append(p)
-	var p0: Dictionary = {}
-	if not foreign.is_empty():
-		p0 = foreign[foreign.size() - 1]
-	else:
-		# The floor was dusted since. Ask whoever swept it today (if they'll talk).
-		for c in print_clues:
-			if c["dorm"] != victim.dorm or total_minutes - float(c["t"]) > 1440.0:
-				continue
-			var sweeper = by_id[c["by"]]
-			if sweeper == victim or (sweeper.tv("honesty") > 0.3 and float(sweeper.rel_to(victim.id)["grudge"]) < 0.3):
-				p0 = c
-				if sweeper != victim:
-					log_event("%s asks around. %s remembers sweeping away %s %s prints by the beds this morning." % [link(victim), link(sweeper), c["size"], c["sandal"]], true)
-	if p0.is_empty():
-		log_event("%s searches the floor. The dust shows nothing strange." % link(victim), false)
-		return
-	var matches: Array = cast.filter(func(d): return d.dorm != victim.dorm and d.sandal == p0["sandal"] and d.foot_size == p0["size"])
-	victim.bark("suspect")
-	if matches.size() == 1:
-		var s = matches[0]
-		victim.suspects[it["id"]] = s.id
-		victim.add_grudge(s, 0.3, "footprints by my chest")
-		log_event("%s studies %s %s prints in the dust and thinks of %s." % [link(victim), p0["size"], p0["sandal"], link(s)], false)
-	else:
-		var names: Array = []
-		for s in matches:
-			names.append(s.short_name())
-		log_event("%s finds %s %s prints in the dust. Could be %s." % [link(victim), p0["size"], p0["sandal"], " or ".join(PackedStringArray(names))], false)
+	crime.check_chest(d)
 
 
 # ---------------------------------------------------------------- camera and input
@@ -894,6 +778,7 @@ func describe(d) -> String:
 		s += "[b]Wounds:[/b] %s (health %d%%)\n" % [", ".join(PackedStringArray(hurt)), int(d.health() * 100.0)]
 	if d.fame > 0.0:
 		s += "[b]Fame:[/b] %.1f\n" % d.fame
+	s += law.describe(d)
 	if all_seeing:
 		s += "\n[b]Traits[/b]\n"
 		for t in CastGenerator.TRAITS:
@@ -947,6 +832,8 @@ func describe_tile(t: Vector2i) -> String:
 	if map.is_indoor_floor(t):
 		s += "Dust: %d%%\n" % int(map.dust[map.idx(t)] * 100.0)
 		s += "Room average dust: %d%%\n" % int(map.room_avg_dust(map.room_at(t)) * 100.0)
+	if all_seeing:
+		s += crime.describe_tile(t)
 	var arr: Array = map.prints.get(t, [])
 	if arr.is_empty():
 		s += "No footprints here."
