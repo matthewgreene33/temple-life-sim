@@ -84,4 +84,5 @@ docs/                  Design documents
 
 - Ring 2: the Discipline Hall and Precepts, reporting and confronting a thief, finding the hidden item.
 - Room temperature (§4b), now in the design.
-- Swap the circles for the layered disciple sprites (disciple-sprites.md §12, step 1) in an HD-2D lit scene.
+- Swap the circles for the layered disciple sprites in the HD-2D lit scene: the pipeline is in
+  `scripts/render/` with a demo at `scenes/hd2d_demo.tscn` (see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)).
