@@ -68,10 +68,18 @@ func refresh() -> void:
 	var d = sim.selected
 	if d != null and not is_instance_valid(d):
 		d = null
-	if d == null and sim.selected_tile.x < 0:
+	if d == null and sim.selected_tile.x < 0 and sim.info.is_empty():
 		visible = false
 		return
 	visible = true
+	if d == null and not sim.info.is_empty():
+		portrait.visible = false
+		follow_button.visible = false
+		seeing_button.visible = false
+		name_label.text = sim.info["title"]
+		sub_label.text = sim.info["sub"]
+		body.text = sim.info["body"]
+		return
 	follow_button.set_pressed_no_signal(sim.follow)
 	seeing_button.visible = sim.mode.watch
 	seeing_button.set_pressed_no_signal(sim.all_seeing)

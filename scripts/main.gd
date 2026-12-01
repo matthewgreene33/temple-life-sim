@@ -11,6 +11,7 @@ const PlayMode = preload("res://scripts/watch/play_mode.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
 const WorldGen = preload("res://scripts/worldgen/world_gen.gd")
+const TempleLore = preload("res://scripts/worldgen/temple_lore.gd")
 const Clans = preload("res://scripts/worldgen/clans.gd")
 const MindSystem = preload("res://scripts/mind/mind_system.gd")
 const Progression = preload("res://scripts/progression.gd")
@@ -99,6 +100,7 @@ var _feed_n := 0
 var all_seeing := false
 var selected = null
 var selected_tile := Vector2i(-1, -1)
+var info: Dictionary = {}   # lore page shown in the inspect panel: {title, sub, body}
 var follow := false
 var _map_redraw := 0.0
 var _ui_refresh := 0.0
@@ -883,6 +885,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				ui.toggle_board()
 			KEY_TAB:
 				set_all_seeing(not all_seeing)
+			KEY_T:
+				show_temple_info()
 			KEY_F:
 				follow = selected != null and not follow
 			KEY_R:
@@ -924,12 +928,28 @@ func _click(world: Vector2) -> void:
 	if t == map.BOARD or t == map.BOARD_FRONT:
 		ui.toggle_board()
 		return
+	if map.objects.get(t, "") == "statue":
+		show_focus_info()
+		return
 	select(null)
 	selected_tile = t
 	ui.refresh()
 
 
+func show_focus_info() -> void:
+	select(null)
+	info = TempleLore.focus_page(temple, focus)
+	ui.refresh()
+
+
+func show_temple_info() -> void:
+	select(null)
+	info = TempleLore.temple_page(temple, focus)
+	ui.refresh()
+
+
 func select(d) -> void:
+	info = {}
 	if selected != null:
 		selected.selected = false
 	selected = d

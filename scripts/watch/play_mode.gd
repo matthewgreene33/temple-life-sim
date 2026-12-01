@@ -421,6 +421,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		var obj: String = map.objects.get(t, "")
 		if obj == "statue":
 			items.append(["Kneel and pray before %s" % sim.focus["short"], func(): _order({"kind": "pray_focus"})])
+			items.append(["Read about %s" % sim.focus["short"], func(): sim.show_focus_info()])
 		elif obj == "cushion":
 			items.append(["Kneel and pray here", func(): _order({"kind": "pray", "tile": t})])
 		elif obj == "seat":

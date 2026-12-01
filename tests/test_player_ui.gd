@@ -120,6 +120,29 @@ func test_context_theft_actions() -> void:
 	H.stop(sim)
 
 
+func test_lore_pages_and_season_hud() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	sim.show_focus_info()
+	assert_true(sim.info.has("body") and String(sim.info["body"]).length() > 200, "focus page has a story")
+	sim.ui.refresh()
+	assert_true(sim.ui.inspect.visible, "info shows in the inspect panel")
+	sim.show_temple_info()
+	assert_true(String(sim.info["body"]).contains("Precepts"), "temple page lists precepts")
+	sim.select(null)
+	assert_true(sim.info.is_empty(), "select clears the page")
+	# Every focus kind has a story.
+	var TL = preload("res://scripts/worldgen/temple_lore.gd")
+	for kind in TL.ORIGINS.keys():
+		var f := {"id": kind, "name": "the thing", "hall": "Hall", "blessing_text": "luck", "god_name": "Mo"}
+		assert_true(String(TL.focus_page({}, f)["body"]).length() > 100, "story for %s" % kind)
+	sim.season._hud_panel.visible = false
+	sim.season.new_day()
+	assert_true(sim.season._hud_panel.visible, "season panel returns on a new day")
+	H.stop(sim)
+
+
 func test_morning_prayer_grants_fortune() -> void:
 	var sim = _start()
 	if sim == null:

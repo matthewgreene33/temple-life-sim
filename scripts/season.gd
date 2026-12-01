@@ -65,6 +65,7 @@ var burned := {}                     # room id -> true
 var _acc := 0.0
 var _hud: Label
 var _hud_layer: CanvasLayer
+var _hud_panel: PanelContainer
 var _scroll: PanelContainer
 var _t := 0.0
 
@@ -131,6 +132,8 @@ func _minute() -> void:
 
 
 func new_day() -> void:
+	if _hud_panel != null:
+		_hud_panel.visible = true   # the closed Season panel comes back each morning
 	if ended:
 		return
 	if sim.day() > 1:
@@ -565,11 +568,20 @@ func _build_hud() -> void:
 	sb.set_corner_radius_all(6)
 	sb.set_content_margin_all(8)
 	p.add_theme_stylebox_override("panel", sb)
-	p.position = Vector2(10, 96)
+	p.position = Vector2(10, 150)
 	_hud_layer.add_child(p)
+	_hud_panel = p
+	var row := HBoxContainer.new()
+	p.add_child(row)
 	_hud = Label.new()
 	_hud.add_theme_font_size_override("font_size", 14)
-	p.add_child(_hud)
+	row.add_child(_hud)
+	var close := Button.new()
+	close.text = "x"
+	close.focus_mode = Control.FOCUS_NONE
+	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	close.pressed.connect(func(): p.visible = false)
+	row.add_child(close)
 
 
 func hud_text() -> String:
@@ -663,6 +675,10 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _hud != null and sim != null:
 		_hud.text = hud_text()
+		# Sit just under the clock panel wherever it ends up.
+		if sim.ui != null and sim.ui.clock != null and sim.ui.clock.get_parent() != null:
+			var top: Control = sim.ui.clock.get_parent().get_parent()
+			_hud_panel.position.y = top.get_global_rect().end.y + 6.0
 	queue_redraw()
 
 
