@@ -1,0 +1,1265 @@
+{
+ "_doc": "Personality data for NPC minds (npc-minds.md §3). Traits are 0..1. Tag weights say how much each trait (scaled to -1..+1 around 0.5) makes an action tag attractive.",
+ "traits": [
+  "courage",
+  "diligence",
+  "pride",
+  "greed",
+  "piety",
+  "sociability",
+  "honesty",
+  "temper",
+  "curiosity",
+  "kindness",
+  "ambition",
+  "humour",
+  "vanity",
+  "loyalty",
+  "imagination",
+  "romance"
+ ],
+ "trait_phrases": {
+  "courage+": {
+   "adj": "fearless",
+   "noun": "daredevil",
+   "clause": "would walk into a fire on a dare"
+  },
+  "courage-": {
+   "adj": "timid",
+   "noun": "scaredy-cat",
+   "clause": "jumps at their own shadow"
+  },
+  "diligence+": {
+   "adj": "tireless",
+   "noun": "workhorse",
+   "clause": "has never once missed a chore"
+  },
+  "diligence-": {
+   "adj": "lazy",
+   "noun": "layabout",
+   "clause": "can fall asleep standing up"
+  },
+  "pride+": {
+   "adj": "proud",
+   "noun": "snob",
+   "clause": "will never admit a mistake"
+  },
+  "pride-": {
+   "adj": "humble",
+   "noun": "doormat",
+   "clause": "apologises to the furniture"
+  },
+  "greed+": {
+   "adj": "grasping",
+   "noun": "miser",
+   "clause": "measures everything in silver"
+  },
+  "greed-": {
+   "adj": "open-handed",
+   "noun": "giver",
+   "clause": "gives away their own lunch"
+  },
+  "piety+": {
+   "adj": "devout",
+   "noun": "zealot",
+   "clause": "prays even in their sleep"
+  },
+  "piety-": {
+   "adj": "irreverent",
+   "noun": "heretic",
+   "clause": "yawns through every sutra"
+  },
+  "sociability+": {
+   "adj": "chatty",
+   "noun": "gossip",
+   "clause": "cannot keep quiet for one stick of incense"
+  },
+  "sociability-": {
+   "adj": "solitary",
+   "noun": "hermit",
+   "clause": "trusts books over people"
+  },
+  "honesty+": {
+   "adj": "blunt",
+   "noun": "truth-teller",
+   "clause": "cannot tell even a polite lie"
+  },
+  "honesty-": {
+   "adj": "sly",
+   "noun": "liar",
+   "clause": "lies even when the truth is easier"
+  },
+  "temper+": {
+   "adj": "hot-headed",
+   "noun": "brawler",
+   "clause": "picks fights with doors"
+  },
+  "temper-": {
+   "adj": "placid",
+   "noun": "still pond",
+   "clause": "has never once raised their voice"
+  },
+  "curiosity+": {
+   "adj": "nosy",
+   "noun": "snoop",
+   "clause": "must open every closed box"
+  },
+  "curiosity-": {
+   "adj": "incurious",
+   "noun": "creature of habit",
+   "clause": "eats the same thing every day"
+  },
+  "kindness+": {
+   "adj": "gentle",
+   "noun": "soft heart",
+   "clause": "feeds every stray on the mountain"
+  },
+  "kindness-": {
+   "adj": "cruel",
+   "noun": "bully",
+   "clause": "laughs when others fall"
+  },
+  "ambition+": {
+   "adj": "ambitious",
+   "noun": "climber",
+   "clause": "means to be Abbot one day"
+  },
+  "ambition-": {
+   "adj": "contented",
+   "noun": "drifter",
+   "clause": "wants nothing at all"
+  },
+  "humour+": {
+   "adj": "joking",
+   "noun": "clown",
+   "clause": "turns every disaster into a joke"
+  },
+  "humour-": {
+   "adj": "grim",
+   "noun": "grump",
+   "clause": "has never laughed at anything"
+  },
+  "vanity+": {
+   "adj": "vain",
+   "noun": "dandy",
+   "clause": "checks their reflection in every puddle"
+  },
+  "vanity-": {
+   "adj": "scruffy",
+   "noun": "ragbag",
+   "clause": "has not combed their hair since spring"
+  },
+  "loyalty+": {
+   "adj": "loyal",
+   "noun": "sworn friend",
+   "clause": "would die for their friends"
+  },
+  "loyalty-": {
+   "adj": "fickle",
+   "noun": "turncoat",
+   "clause": "would sell anyone for a dumpling"
+  },
+  "imagination+": {
+   "adj": "dreamy",
+   "noun": "dreamer",
+   "clause": "sees omens in the congee"
+  },
+  "imagination-": {
+   "adj": "literal",
+   "noun": "plain speaker",
+   "clause": "does not understand metaphors"
+  },
+  "romance+": {
+   "adj": "lovesick",
+   "noun": "romantic",
+   "clause": "falls in love once a week"
+  },
+  "romance-": {
+   "adj": "cold-hearted",
+   "noun": "stone heart",
+   "clause": "thinks love poems are a waste of ink"
+  }
+ },
+ "values": {
+  "honour": "honour",
+  "family": "family",
+  "knowledge": "knowledge",
+  "the_way": "the Buddha's way",
+  "strength": "strength",
+  "comfort": "comfort",
+  "beauty": "beauty",
+  "wealth": "wealth",
+  "friendship": "friendship",
+  "freedom": "freedom",
+  "tradition": "tradition",
+  "fame": "fame"
+ },
+ "value_traits": {
+  "honour": {
+   "pride": 0.4,
+   "honesty": 0.4
+  },
+  "family": {
+   "loyalty": 0.5,
+   "kindness": 0.2
+  },
+  "knowledge": {
+   "curiosity": 0.6
+  },
+  "the_way": {
+   "piety": 0.8
+  },
+  "strength": {
+   "courage": 0.4,
+   "temper": 0.2
+  },
+  "comfort": {
+   "diligence": -0.5
+  },
+  "beauty": {
+   "vanity": 0.4,
+   "imagination": 0.3
+  },
+  "wealth": {
+   "greed": 0.7
+  },
+  "friendship": {
+   "sociability": 0.4,
+   "loyalty": 0.4
+  },
+  "freedom": {
+   "piety": -0.4,
+   "curiosity": 0.3
+  },
+  "tradition": {
+   "piety": 0.4,
+   "curiosity": -0.4
+  },
+  "fame": {
+   "vanity": 0.4,
+   "ambition": 0.4
+  }
+ },
+ "value_clauses": {
+  "honour": "would rather die than lose face",
+  "family": "lives for the letters from home",
+  "knowledge": "would trade a meal for a book",
+  "the_way": "means to reach enlightenment this Season",
+  "strength": "respects only those who can beat them",
+  "comfort": "knows every sunny spot in the temple",
+  "beauty": "cannot walk past a plum blossom",
+  "wealth": "counts their coins every night",
+  "friendship": "would die for their friends",
+  "freedom": "is always looking over the wall",
+  "tradition": "knows every rule by heart",
+  "fame": "wants their name carved somewhere, anywhere"
+ },
+ "topics": {
+  "dragon": "dragons",
+  "ghost": "ghosts",
+  "gold": "gold",
+  "fire": "fire",
+  "water": "water",
+  "cats": "cats",
+  "heights": "heights",
+  "capital": "the capital",
+  "prior": "the Prior",
+  "alchemy": "alchemy",
+  "poetry": "poetry",
+  "blood": "blood",
+  "foreigners": "foreigners",
+  "prophecy": "prophecy",
+  "red": "the colour red",
+  "food": "food",
+  "animals": "animals",
+  "weapons": "weapons",
+  "books": "books",
+  "music": "music",
+  "stars": "the stars",
+  "beast": "monsters",
+  "wine": "wine",
+  "gambling": "dice",
+  "insects": "insects",
+  "flowers": "flowers",
+  "darkness": "the dark",
+  "kites": "kites",
+  "frogs": "frogs",
+  "dogs": "dogs",
+  "cranes": "cranes",
+  "treasure": "treasure",
+  "mountains": "the mountain",
+  "love": "love",
+  "curse": "curses",
+  "relic": "relics"
+ },
+ "obsession_topics": [
+  "dragon",
+  "ghost",
+  "gold",
+  "fire",
+  "cats",
+  "alchemy",
+  "poetry",
+  "prophecy",
+  "food",
+  "weapons",
+  "books",
+  "stars",
+  "wine",
+  "gambling",
+  "insects",
+  "kites",
+  "frogs",
+  "cranes",
+  "treasure",
+  "relic",
+  "love"
+ ],
+ "fear_topics": [
+  "ghost",
+  "fire",
+  "water",
+  "cats",
+  "heights",
+  "blood",
+  "darkness",
+  "insects",
+  "dogs",
+  "beast",
+  "curse",
+  "frogs",
+  "prophecy"
+ ],
+ "backstory_hooks": {
+  "love:dragon": "Grandmother told dragon stories every night.",
+  "love:ghost": "Once spoke to a ghost in the family well. Says it was polite.",
+  "fear:ghost": "Once saw a ghost in the well. Still checks.",
+  "fear:fire": "Their village burned down when they were six.",
+  "love:fire": "Grew up at a blacksmith's forge and misses the heat.",
+  "fear:water": "Nearly drowned in the river delta floods.",
+  "love:water": "A fisherman's child who swims like an otter.",
+  "fear:cats": "A cat once stole their entire birthday fish and stared at them while eating it.",
+  "love:cats": "Was raised half by a grandmother and half by her eleven cats.",
+  "fear:heights": "Fell off a roof at eight. Remembers every tile.",
+  "covet:gold": "Their family lost everything in one bad harvest.",
+  "love:gold": "Son or daughter of a salt merchant. Can hear a coin drop across a room.",
+  "love:alchemy": "An uncle sold 'immortality pills' at the market. He is not immortal.",
+  "love:poetry": "Copied out the whole Book of Songs by candlelight at eleven.",
+  "fear:blood": "Fainted at their own father's pig slaughter.",
+  "love:prophecy": "A fortune teller said they would 'change the temple forever'. Believes it.",
+  "fear:prophecy": "A fortune teller predicted something terrible. Will not say what.",
+  "love:food": "Father is a famous cook. Hates congee as a result.",
+  "love:weapons": "Their family guarded caravans for four generations.",
+  "love:books": "Sent here after reading a book they were not supposed to read.",
+  "love:stars": "Slept on the roof every summer night as a child.",
+  "love:wine": "Grew up above a wine shop. Knows every vintage by smell.",
+  "love:gambling": "Was a pickpocket and dice cheat in the capital. Says reformed.",
+  "fear:insects": "Woke up once with a centipede on their face.",
+  "love:insects": "Keeps a cricket in a tiny bamboo cage.",
+  "love:kites": "Once flew a kite so high it vanished. Still believes it reached Heaven.",
+  "love:frogs": "Won a frog-jumping contest three years running.",
+  "fear:dogs": "Chased off a farm by dogs, twice, the same week.",
+  "love:cranes": "Nursed a wounded crane back to health on the family farm.",
+  "covet:treasure": "Has a treasure map from a dying beggar. It is almost certainly fake.",
+  "love:treasure": "Has a treasure map from a dying beggar. It is almost certainly fake.",
+  "love:relic": "Grandfather was a grave robber. They are making up for it. Probably.",
+  "fear:curse": "Their family is under a curse, according to their mother.",
+  "fear:darkness": "Was locked in a grain cellar overnight as punishment.",
+  "fear:beast": "A tiger took the family ox. Nobody believed them.",
+  "love:love": "Sent here after an embarrassing incident with a magistrate's son.",
+  "fear:frogs": "Swallowed a tadpole once. Believes it is still in there.",
+  "covet:wine": "Grew up above a wine shop. Knows every vintage by smell.",
+  "covet:weapons": "Their family guarded caravans for four generations."
+ },
+ "_tag_traits_doc": "How attractive an action tag is, from traits (each trait scaled to -1..+1 around 0.5).",
+ "tag_traits": {
+  "chore": {
+   "diligence": 0.9,
+   "piety": 0.2
+  },
+  "lazy": {
+   "diligence": -0.9
+  },
+  "social": {
+   "sociability": 0.8
+  },
+  "solitary": {
+   "sociability": -0.7
+  },
+  "gossip": {
+   "sociability": 0.5,
+   "honesty": -0.3,
+   "curiosity": 0.3
+  },
+  "kind": {
+   "kindness": 0.9
+  },
+  "cruel": {
+   "kindness": -0.8,
+   "temper": 0.3
+  },
+  "mischief": {
+   "humour": 0.6,
+   "diligence": -0.3,
+   "piety": -0.3,
+   "courage": 0.2
+  },
+  "funny": {
+   "humour": 0.9
+  },
+  "romantic": {
+   "romance": 0.9,
+   "imagination": 0.3
+  },
+  "pious": {
+   "piety": 0.9
+  },
+  "violent": {
+   "temper": 0.7,
+   "courage": 0.3,
+   "kindness": -0.3
+  },
+  "martial": {
+   "courage": 0.4,
+   "diligence": 0.3,
+   "ambition": 0.3
+  },
+  "secret": {
+   "honesty": -0.4,
+   "courage": 0.2
+  },
+  "showy": {
+   "vanity": 0.8,
+   "pride": 0.4,
+   "sociability": 0.2
+  },
+  "forbidden": {
+   "piety": -0.6,
+   "courage": 0.4,
+   "honesty": -0.3
+  },
+  "creative": {
+   "imagination": 0.8,
+   "curiosity": 0.2
+  },
+  "explore": {
+   "curiosity": 0.8,
+   "courage": 0.3
+  },
+  "learning": {
+   "curiosity": 0.6,
+   "diligence": 0.3
+  },
+  "greedy": {
+   "greed": 0.9,
+   "honesty": -0.2
+  },
+  "generous": {
+   "greed": -0.6,
+   "kindness": 0.5
+  },
+  "scheming": {
+   "ambition": 0.5,
+   "honesty": -0.6,
+   "pride": 0.2
+  },
+  "ambitious": {
+   "ambition": 0.9
+  },
+  "animals": {
+   "kindness": 0.5,
+   "curiosity": 0.3
+  },
+  "dangerous": {
+   "courage": 0.9
+  },
+  "weird": {
+   "imagination": 0.8,
+   "honesty": 0.0,
+   "curiosity": 0.3
+  },
+  "comfort": {
+   "diligence": -0.5
+  },
+  "loyal": {
+   "loyalty": 0.9
+  },
+  "honest": {
+   "honesty": 0.8
+  },
+  "proud": {
+   "pride": 0.8
+  },
+  "humble": {
+   "pride": -0.7,
+   "kindness": 0.2
+  }
+ },
+ "_emotion_doc": "valence feeds mood; decay is per game minute; tags = which action tags this emotion pulls toward.",
+ "emotions": {
+  "joy": {
+   "valence": 1.0,
+   "decay": 0.006,
+   "emote": "♪",
+   "adverb": "cheerfully",
+   "tags": {
+    "social": 0.3,
+    "showy": 0.3,
+    "funny": 0.2,
+    "generous": 0.3
+   }
+  },
+  "fear": {
+   "valence": -0.9,
+   "decay": 0.008,
+   "emote": "!!",
+   "adverb": "nervously",
+   "tags": {
+    "pious": 0.4,
+    "solitary": 0.3,
+    "dangerous": -0.8,
+    "forbidden": -0.5
+   }
+  },
+  "anger": {
+   "valence": -0.7,
+   "decay": 0.006,
+   "emote": "#",
+   "adverb": "angrily",
+   "tags": {
+    "violent": 0.8,
+    "cruel": 0.5,
+    "martial": 0.4,
+    "kind": -0.4
+   }
+  },
+  "shame": {
+   "valence": -0.8,
+   "decay": 0.004,
+   "emote": "///",
+   "adverb": "with head bowed",
+   "tags": {
+    "solitary": 0.6,
+    "chore": 0.3,
+    "showy": -0.7,
+    "social": -0.3
+   }
+  },
+  "pride": {
+   "valence": 0.6,
+   "decay": 0.005,
+   "emote": "^",
+   "adverb": "proudly",
+   "tags": {
+    "showy": 0.6,
+    "proud": 0.4
+   }
+  },
+  "envy": {
+   "valence": -0.5,
+   "decay": 0.004,
+   "emote": "~",
+   "adverb": "sourly",
+   "tags": {
+    "scheming": 0.6,
+    "cruel": 0.3,
+    "gossip": 0.4,
+    "martial": 0.2
+   }
+  },
+  "awe": {
+   "valence": 0.6,
+   "decay": 0.005,
+   "emote": "*",
+   "adverb": "in wonder",
+   "tags": {
+    "pious": 0.4,
+    "explore": 0.3,
+    "creative": 0.3
+   }
+  },
+  "disgust": {
+   "valence": -0.5,
+   "decay": 0.008,
+   "emote": "x",
+   "adverb": "with a curled lip",
+   "tags": {
+    "solitary": 0.3,
+    "cruel": 0.2
+   }
+  },
+  "love": {
+   "valence": 0.8,
+   "decay": 0.002,
+   "emote": "<3",
+   "adverb": "dreamily",
+   "tags": {
+    "romantic": 0.9,
+    "creative": 0.3,
+    "kind": 0.2
+   }
+  },
+  "grief": {
+   "valence": -1.0,
+   "decay": 0.0015,
+   "emote": "...",
+   "adverb": "sadly",
+   "tags": {
+    "solitary": 0.5,
+    "pious": 0.3,
+    "social": -0.2
+   }
+  },
+  "curiosity": {
+   "valence": 0.3,
+   "decay": 0.006,
+   "emote": "?",
+   "adverb": "eagerly",
+   "tags": {
+    "explore": 0.8,
+    "learning": 0.6,
+    "forbidden": 0.2
+   }
+  },
+  "suspicion": {
+   "valence": -0.3,
+   "decay": 0.004,
+   "emote": "?!",
+   "adverb": "suspiciously",
+   "tags": {
+    "gossip": 0.4,
+    "explore": 0.2,
+    "secret": 0.2
+   }
+  }
+ },
+ "_needs_doc": "Needs grow from 0 (fine) to 1 (desperate). rate is per game minute, multiplied by (0.5 + trait) when a trait is named.",
+ "needs": {
+  "fun": {
+   "rate": 0.0009,
+   "trait": "humour"
+  },
+  "social": {
+   "rate": 0.0007,
+   "trait": "sociability"
+  },
+  "spirit": {
+   "rate": 0.0004,
+   "trait": "piety"
+  },
+  "comfort": {
+   "rate": 0.0004,
+   "trait": ""
+  },
+  "esteem": {
+   "rate": 0.0003,
+   "trait": "pride"
+  },
+  "novelty": {
+   "rate": 0.0006,
+   "trait": "curiosity"
+  }
+ },
+ "_activity_needs_doc": "What the existing slice's activities already satisfy (per game minute).",
+ "activity_needs": {
+  "pray": {
+   "spirit": -0.02
+  },
+  "lead_prayer": {
+   "spirit": -0.02
+  },
+  "eat": {
+   "social": -0.01,
+   "comfort": -0.005
+  },
+  "chat": {
+   "social": -0.03,
+   "fun": -0.005
+  },
+  "nap": {
+   "comfort": -0.02
+  },
+  "sit": {
+   "comfort": -0.015
+  },
+  "train": {
+   "esteem": -0.004
+  },
+  "watch": {
+   "fun": -0.02,
+   "novelty": -0.01
+  },
+  "read": {
+   "novelty": -0.01
+  },
+  "look": {
+   "novelty": -0.01
+  }
+ },
+ "coping": {
+  "lash out": "snap_at_someone",
+  "hide": "hide_in_woodshed",
+  "joke": "tell_joke",
+  "pray": "pray_alone",
+  "work harder": "extra_chores",
+  "eat": "raid_kitchen",
+  "gossip": "gossip_session",
+  "go quiet": "sit_alone",
+  "seek a friend": "confide_in_friend",
+  "run to the waterfall": "waterfall_training",
+  "make up stories": "tell_tall_tale"
+ },
+ "coping_traits": {
+  "lash out": {
+   "temper": 1.0
+  },
+  "hide": {
+   "courage": -1.0
+  },
+  "joke": {
+   "humour": 1.0
+  },
+  "pray": {
+   "piety": 1.0
+  },
+  "work harder": {
+   "diligence": 1.0
+  },
+  "eat": {
+   "diligence": -0.5,
+   "greed": 0.4
+  },
+  "gossip": {
+   "sociability": 0.6,
+   "honesty": -0.4
+  },
+  "go quiet": {
+   "sociability": -1.0
+  },
+  "seek a friend": {
+   "loyalty": 0.6,
+   "sociability": 0.4
+  },
+  "run to the waterfall": {
+   "courage": 0.4,
+   "diligence": 0.4
+  },
+  "make up stories": {
+   "imagination": 0.8,
+   "honesty": -0.5
+  }
+ },
+ "_growth_doc": "Memories with these tags, counted at the end of a day, nudge traits a little (npc-minds.md §5).",
+ "growth": [
+  {
+   "tag": "survived_fear",
+   "trait": "courage",
+   "amount": 0.03
+  },
+  {
+   "tag": "humiliated",
+   "trait": "kindness",
+   "amount": -0.02
+  },
+  {
+   "tag": "humiliated",
+   "trait": "temper",
+   "amount": 0.02
+  },
+  {
+   "tag": "praised",
+   "trait": "pride",
+   "amount": 0.02
+  },
+  {
+   "tag": "praised",
+   "trait": "diligence",
+   "amount": 0.01
+  },
+  {
+   "tag": "caught",
+   "trait": "honesty",
+   "amount": 0.01
+  },
+  {
+   "tag": "got_away",
+   "trait": "honesty",
+   "amount": -0.02
+  },
+  {
+   "tag": "got_away",
+   "trait": "courage",
+   "amount": 0.01
+  },
+  {
+   "tag": "helped",
+   "trait": "kindness",
+   "amount": 0.015
+  },
+  {
+   "tag": "rejected",
+   "trait": "romance",
+   "amount": -0.03
+  },
+  {
+   "tag": "won_fight",
+   "trait": "courage",
+   "amount": 0.02
+  },
+  {
+   "tag": "lost_fight",
+   "trait": "pride",
+   "amount": -0.02
+  },
+  {
+   "tag": "laughed",
+   "trait": "humour",
+   "amount": 0.01
+  }
+ ],
+ "voices": {
+  "formal_tics": [
+   "Is proper.",
+   "As the sutra say.",
+   "Please to understand."
+  ],
+  "casual_tics": [
+   "Aiya.",
+   "Eh?",
+   "Ha!"
+  ],
+  "boast_tics": [
+   "Nobody do it better.",
+   "Of course, is me.",
+   "Watch and learn."
+  ],
+  "humble_tics": [
+   "Only small thing.",
+   "Sorry, sorry.",
+   "I am not worthy, but..."
+  ],
+  "terse_tics": [
+   "Hm.",
+   "No.",
+   "..."
+  ],
+  "dreamy_tics": [
+   "Is fate!",
+   "Heaven is whisper this.",
+   "I see it in my dream."
+  ]
+ },
+ "archetypes": [
+  {
+   "id": "bully",
+   "set": {
+    "kindness": 0.1,
+    "temper": 0.85
+   }
+  },
+  {
+   "id": "coward",
+   "set": {
+    "courage": 0.08
+   }
+  },
+  {
+   "id": "saint",
+   "set": {
+    "kindness": 0.92,
+    "piety": 0.8
+   }
+  },
+  {
+   "id": "schemer",
+   "set": {
+    "honesty": 0.1,
+    "ambition": 0.85
+   }
+  },
+  {
+   "id": "dreamer",
+   "set": {
+    "imagination": 0.92
+   }
+  },
+  {
+   "id": "clown",
+   "set": {
+    "humour": 0.92
+   }
+  },
+  {
+   "id": "grump",
+   "set": {
+    "humour": 0.08,
+    "temper": 0.7
+   }
+  },
+  {
+   "id": "romantic",
+   "set": {
+    "romance": 0.92
+   }
+  },
+  {
+   "id": "zealot",
+   "set": {
+    "piety": 0.95
+   },
+   "value": "tradition"
+  }
+ ],
+ "archetype_tests": {
+  "bully": {
+   "kindness": [
+    "<",
+    0.25
+   ],
+   "temper": [
+    ">",
+    0.6
+   ]
+  },
+  "coward": {
+   "courage": [
+    "<",
+    0.2
+   ]
+  },
+  "saint": {
+   "kindness": [
+    ">",
+    0.8
+   ],
+   "piety": [
+    ">",
+    0.6
+   ]
+  },
+  "schemer": {
+   "honesty": [
+    "<",
+    0.25
+   ],
+   "ambition": [
+    ">",
+    0.6
+   ]
+  },
+  "dreamer": {
+   "imagination": [
+    ">",
+    0.8
+   ]
+  },
+  "clown": {
+   "humour": [
+    ">",
+    0.8
+   ]
+  },
+  "grump": {
+   "humour": [
+    "<",
+    0.2
+   ],
+   "temper": [
+    ">",
+    0.5
+   ]
+  },
+  "romantic": {
+   "romance": [
+    ">",
+    0.8
+   ]
+  },
+  "zealot": {
+   "piety": [
+    ">",
+    0.85
+   ]
+  }
+ },
+ "_contradictions_doc": "One planned contradiction per NPC (npc-minds.md §9.4). if = trait tests; apply adds affinities or flags.",
+ "contradictions": [
+  {
+   "id": "brave_fears_cats",
+   "if": {
+    "courage": [
+     ">",
+     0.6
+    ]
+   },
+   "fear": "cats",
+   "text": "but is terrified of cats"
+  },
+  {
+   "id": "brave_fears_dark",
+   "if": {
+    "courage": [
+     ">",
+     0.6
+    ]
+   },
+   "fear": "darkness",
+   "text": "but sleeps with a candle lit"
+  },
+  {
+   "id": "pious_gambler",
+   "if": {
+    "piety": [
+     ">",
+     0.65
+    ]
+   },
+   "love": "gambling",
+   "text": "but cannot resist a dice game"
+  },
+  {
+   "id": "bully_feeds_dog",
+   "if": {
+    "kindness": [
+     "<",
+     0.3
+    ]
+   },
+   "love": "dogs",
+   "text": "but secretly feeds the stray dog"
+  },
+  {
+   "id": "coward_brave_for_friends",
+   "if": {
+    "courage": [
+     "<",
+     0.3
+    ]
+   },
+   "flag": "brave_for_friends",
+   "text": "but is braver than anyone when a friend is in danger"
+  },
+  {
+   "id": "miser_gives_to_kids",
+   "if": {
+    "greed": [
+     ">",
+     0.65
+    ]
+   },
+   "flag": "secret_giver",
+   "text": "but leaves coins for the youngest disciples"
+  },
+  {
+   "id": "grump_loves_flowers",
+   "if": {
+    "humour": [
+     "<",
+     0.35
+    ]
+   },
+   "love": "flowers",
+   "text": "but talks softly to the plum tree"
+  },
+  {
+   "id": "liar_honest_with_prior",
+   "if": {
+    "honesty": [
+     "<",
+     0.3
+    ]
+   },
+   "flag": "honest_to_prior",
+   "text": "but never once lied to the Prior"
+  },
+  {
+   "id": "scholar_loves_fights",
+   "if": {
+    "curiosity": [
+     ">",
+     0.65
+    ]
+   },
+   "love": "weapons",
+   "text": "but sneaks out to watch every fight"
+  },
+  {
+   "id": "vain_loves_mud",
+   "if": {
+    "vanity": [
+     ">",
+     0.65
+    ]
+   },
+   "love": "frogs",
+   "text": "but will happily lie in mud to catch a frog"
+  },
+  {
+   "id": "hothead_writes_poems",
+   "if": {
+    "temper": [
+     ">",
+     0.65
+    ]
+   },
+   "love": "poetry",
+   "text": "but writes delicate poems about moonlight"
+  },
+  {
+   "id": "saint_wine",
+   "if": {
+    "kindness": [
+     ">",
+     0.65
+    ]
+   },
+   "love": "wine",
+   "text": "but hides a jar of plum wine under the bed"
+  }
+ ],
+ "reactions": {
+  "joy": [
+   "Ha!",
+   "Wah, good!",
+   "Hee hee."
+  ],
+  "fear": [
+   "Aiya!",
+   "No no no no.",
+   "(hides behind a pillar)"
+  ],
+  "anger": [
+   "Hmph!",
+   "Who allow this?!"
+  ],
+  "shame": [
+   "(wants to disappear)",
+   "Do not look at me."
+  ],
+  "pride": [
+   "As expected.",
+   "Hm. Good."
+  ],
+  "envy": [
+   "Lucky. Very lucky. Too lucky.",
+   "Hm. Why not me?"
+  ],
+  "awe": [
+   "Wah...",
+   "Heaven..."
+  ],
+  "disgust": [
+   "Shameful.",
+   "Tch."
+  ],
+  "love": [
+   "(heart is doing kung fu)"
+  ],
+  "grief": [
+   "...",
+   "(eyes very wet)"
+  ],
+  "curiosity": [
+   "Eh? What is that?",
+   "I must know."
+  ],
+  "suspicion": [
+   "Hmmm. Very suspicious.",
+   "I am watching you."
+  ]
+ },
+ "technique_parts": {
+  "a": [
+   "Drunken",
+   "Hungry",
+   "Furious",
+   "Sleepy",
+   "Flying",
+   "Crooked",
+   "Thousand-Hand",
+   "Iron",
+   "Weeping",
+   "Invisible",
+   "Backwards",
+   "Polite"
+  ],
+  "b": [
+   "Goose",
+   "Turnip",
+   "Crane",
+   "Tiger",
+   "Grandmother",
+   "Toad",
+   "Broom",
+   "Monk",
+   "Dumpling",
+   "Cloud",
+   "Dragon",
+   "Teapot"
+  ],
+  "c": [
+   "Kicks the Moon",
+   "Falls Upstairs",
+   "Steals the Peach",
+   "Sweeps the Floor",
+   "Bows Too Deeply",
+   "Swallows the River",
+   "Slaps the Mountain",
+   "Forgets Its Name",
+   "Sneezes at Heaven"
+  ]
+ },
+ "pets": {
+  "cranes": "crane",
+  "frogs": "very large frog",
+  "cats": "stray cat",
+  "dogs": "stray dog",
+  "insects": "fighting cricket",
+  "animals": "fox kit",
+  "_default": "temple goat"
+ },
+ "explore_finds": [
+  "a hidden cave behind a waterfall",
+  "the source of the stream",
+  "a ruined shrine with no name",
+  "a very large frog that looked at them knowingly",
+  "an old monk's grave covered in moss",
+  "a view of three valleys and the far capital",
+  "a cliff path that ends in nothing",
+  "bones of something big"
+ ],
+ "smears": [
+  "{rival} sleeps through prayer with eyes open",
+  "{rival} cheats at dice",
+  "{rival} talks badly about the Prior",
+  "{rival} steals pickles",
+  "{rival} cannot read",
+  "{rival} was expelled from another temple"
+ ],
+ "obsession_places": {
+  "dragon": "hall",
+  "relic": "hall",
+  "books": "hall",
+  "prophecy": "hall",
+  "stars": "courtyard",
+  "cats": "courtyard",
+  "flowers": "courtyard",
+  "frogs": "well",
+  "cranes": "well",
+  "water": "well",
+  "fire": "kitchen",
+  "food": "kitchen",
+  "wine": "kitchen",
+  "weapons": "training",
+  "gambling": "woodshed",
+  "ghost": "woodshed",
+  "kites": "gate",
+  "treasure": "courtyard",
+  "gold": "bed",
+  "alchemy": "bed",
+  "poetry": "well",
+  "insects": "courtyard",
+  "love": "near_crush",
+  "_default": "courtyard"
+ }
+}

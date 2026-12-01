@@ -1,0 +1,29 @@
+{
+  "_doc": "Quirks and habits (npc-minds.md §3e): small, visible, repeated. lines = barks shown now and then while idle or walking. actions = score bonus for library actions.",
+  "quirks": [
+    {"text": "always counts the koi", "lines": ["(counting koi) ...seventeen, eighteen...", "One koi is missing. No, there it is."], "actions": {"sit_by_pond": 0.4}},
+    {"text": "hums while sweeping", "lines": ["Hmm hm hmmm~", "(humming a village song)"], "actions": {"extra_chores": 0.1}},
+    {"text": "sleeps with a knife under the pillow", "lines": ["(pats sleeve where the knife is)"], "actions": {}},
+    {"text": "bows too deeply", "lines": ["(bows until forehead nearly touch floor)", "Humble greeting! Very humble!"], "actions": {"curry_favour": 0.2}},
+    {"text": "collects pebbles", "lines": ["Oh! Good pebble.", "(pockets another pebble)"], "actions": {"collect_pebbles": 0.5}},
+    {"text": "talks to objects", "lines": ["Good morning, broom.", "Bell, you look tired today."], "actions": {"talk_to_object": 0.5}},
+    {"text": "eats rice one grain at a time", "lines": ["One. Two. Three...", "(still eating, grain by grain)"], "actions": {}},
+    {"text": "never sits with their back to a door", "lines": ["(moves stool to face the door)"], "actions": {}},
+    {"text": "cracks knuckles before every task", "lines": ["(crack crack crack)", "Knuckles is ready."], "actions": {"show_off_forms": 0.1}},
+    {"text": "names every broom", "lines": ["Come, Old Bristle. We work.", "This broom is call Little Thunder."], "actions": {"extra_chores": 0.15, "talk_to_object": 0.2}},
+    {"text": "sneezes at incense", "lines": ["Ah... ah... CHOO!", "(sneezing at the smoke)"], "actions": {}},
+    {"text": "walks only on the cracks", "lines": ["Crack, crack, crack... safe.", "(hops over a whole flagstone)"], "actions": {}},
+    {"text": "keeps a dream diary", "lines": ["Last night I dream of a giant turnip. Must write down.", "(scribbling in a little book)"], "actions": {"write_dream_diary": 0.6}},
+    {"text": "laughs at own jokes first", "lines": ["Ha! Hahaha! Wait, I have not said it yet.", "(already laughing)"], "actions": {"tell_joke": 0.3}},
+    {"text": "feeds the temple cats in secret", "lines": ["Psst. Kitty. Fish skin.", "(a cat follows them everywhere)"], "actions": {"play_with_cats": 0.6}},
+    {"text": "sighs at the mountains", "lines": ["(long sigh at the far peaks)", "Over there is something. I know it."], "actions": {"gaze_at_mountains": 0.5}},
+    {"text": "polishes their sandals every evening", "lines": ["Sandal must shine like moon.", "(polishing, polishing)"], "actions": {"mend_sandals": 0.4, "admire_reflection": 0.2}},
+    {"text": "writes letters home they never send", "lines": ["Dear Mother... no. Start again.", "(folds a letter and hides it)"], "actions": {"write_home": 0.6}},
+    {"text": "salutes the Prior's empty chair", "lines": ["(salutes the empty chair, very serious)"], "actions": {}},
+    {"text": "tests every railing before leaning on it", "lines": ["(shakes railing) ...Hm. Is acceptable."], "actions": {}},
+    {"text": "carries a cricket in a tiny cage", "lines": ["Shh, General Chirp is sleeping.", "(the cage chirps)"], "actions": {"catch_insects": 0.5}},
+    {"text": "practises signature in the dust", "lines": ["(writes own name in the dust, very beautifully)"], "actions": {"practise_calligraphy": 0.4}},
+    {"text": "eats when nervous", "lines": ["(produces a bun from nowhere)", "Is stress bun. Do not ask."], "actions": {"raid_kitchen": 0.3}},
+    {"text": "quotes their grandmother constantly", "lines": ["My grandmother say: never trust a quiet goose.", "Grandmother would not approve. Or she would. She was strange."], "actions": {}}
+  ]
+}
