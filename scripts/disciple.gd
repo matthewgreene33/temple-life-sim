@@ -11,6 +11,8 @@ extends Node2D
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Cultivation = preload("res://scripts/cultivation.gd")
+const Progression = preload("res://scripts/progression.gd")
 
 const WALK_TILES_PER_MIN := 3.0
 const THINK_EVERY := 5.0
@@ -58,6 +60,30 @@ var evasion := 0.0
 var fame := 0.0
 var challenged := {}           # ids they've already challenged
 var hit_flash := 0.0
+
+# ---- rank, jobs and cultivation (progression.gd, cultivation.gd)
+var rank_level := 0            # 0 Outer, 1 Inner, 2 Core, 3 Elder
+var rank_since := 1            # day of their last promotion
+var merit := 0.0
+var sister := false
+var job := ""                  # today's chore or hall job (progression.gd JOBS)
+var job_count := 0
+var hall_job := ""             # the job their hall gives them once Inner
+var ordained := false
+var vocation := false          # wants to be ordained one day
+var dharma_name := ""
+var hair := "topknot"          # lay disciples keep their own hair until ordination
+var hair_color := Color(0.08, 0.07, 0.06)
+var skills := {}               # skill -> 0..1, improves with practice
+var realm := 0                 # cultivation realm (cultivation.gd REALMS)
+var layer := 1
+var qi := 0.0                  # progress through the current layer, 0..1
+var meridians := 1.0           # second health bar for cultivation (systems-map.md §6)
+var techniques: Array = []     # technique ids
+var tech_progress := {}        # technique id -> 0..1 (half-learned)
+var deviation := {}            # {kind: "wild"/"rampage", left: minutes}
+var teach_acc := 0.0
+var treated_day := 0
 
 # ---- inner state
 var rel := {}                  # other id -> {affection, respect, grudge}
@@ -124,6 +150,9 @@ func combat_skill() -> float:
 
 
 func pick_move(r: RandomNumberGenerator) -> Dictionary:
+	var tech: Dictionary = sim.cultivation.pick_technique(self, r)
+	if not tech.is_empty():
+		return tech
 	if r.randf() < 0.2:
 		var sig: Dictionary = signature.duplicate()
 		sig["signature"] = true
@@ -343,6 +372,8 @@ func _do_activity(m: float) -> void:
 		activity_left = 0.0
 	elif activity == "train":
 		fighting = minf(1.0, fighting + m * 0.0002 * (2.0 if sim.focus["blessing"] == "combat" else 1.0))
+	if activity != "":
+		sim.cultivation.on_activity(self, activity, m)
 	if activity_left <= 0.0:
 		var cb := activity_done
 		activity = ""
@@ -433,7 +464,7 @@ func candidates() -> Array:
 				c.append({"key": "attend:" + ev_id, "score": 1.05 if fighter else 0.95})
 		if kind == "chores" and m >= float(ev["start"]) and m < float(ev["end"]):
 			in_chores = true
-			if (role == "outer" or role == "incense") and not chores_done and duty_room != "":
+			if not chores_done and job != "":
 				c.append({"key": "chores", "score": 0.45 + 0.45 * tv("diligence")})
 				c.append({"key": "slack", "score": (1.0 - tv("diligence")) * 0.75 + (0.1 if mood < -0.2 else 0.0) + _jitter("slack")})
 
@@ -449,6 +480,8 @@ func candidates() -> Array:
 		c.append({"key": "board", "score": (0.15 + 0.3 * tv("curiosity") + unread + _jitter("board")) * free_mult})
 		c.append({"key": "well", "score": (0.15 + (0.2 if mood < 0.0 else 0.0) + _jitter("well")) * free_mult})
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
+	c.append_array(sim.progression.candidates(self, m))
+	c.append_array(sim.cultivation.candidates(self, m, night, in_chores))
 
 	if mind != null:
 		c.append_array(mind.candidates(night, in_chores))
@@ -539,7 +572,9 @@ func make_plan(key: String) -> Array:
 			return [{"walk": bed_tile, "text": "Going to bed"}, {"call": _arrive_bed},
 				{"act": "sleep", "mins": 600.0, "text": "Sleeping", "done": _on_wake}]
 		"chores":
-			return _plan_dust()
+			if job == "dust":
+				return _plan_dust()
+			return sim.progression.plan_job(self)
 		"slack":
 			var spot: Vector2i = map.NAP_SPOT if rng.randf() < 0.6 else map.random_courtyard_tile(rng)
 			return [{"walk": spot, "text": "Wandering away from chores"},
@@ -610,12 +645,14 @@ func make_plan(key: String) -> Array:
 		"wander":
 			return [{"walk": map.random_courtyard_tile(rng), "text": "Strolling the courtyard"},
 				{"act": "look", "mins": 5.0, "text": "Looking at the clouds"}]
-	return []
+	return sim.cultivation.make_plan(self, key)
 
 
 func _plan_event(ev: Dictionary) -> Array:
 	if ev.is_empty():
 		return []
+	if Progression.MY_KINDS.has(ev["kind"]):
+		return sim.progression.plan_event(self, ev)
 	if ev["kind"] == "duel":
 		if ev["a"] == id or ev["b"] == id:
 			var spot: Vector2i = map.DUEL_SPOT_A if ev["a"] == id else map.DUEL_SPOT_B
@@ -776,8 +813,8 @@ func _draw() -> void:
 	if health() < 0.7:
 		draw_rect(Rect2(Vector2(-12, -22), Vector2(24, 3)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(Vector2(-12, -22), Vector2(24 * health(), 3)), Color(0.9, 0.25, 0.2))
-	if role == "prior":
-		draw_circle(Vector2(0, -14), 3, Color(0.4, 0.2, 0.1))
+	Progression.draw_overlays(self)
+	Cultivation.draw_overlays(self)
 	if asleep:
 		draw_string(font, Vector2(8, -14), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.9, 1))
 	if carrying != null and sim.all_seeing:

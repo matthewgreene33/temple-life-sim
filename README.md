@@ -43,6 +43,8 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Witnesses, rumours and gossip**: people who see something appraise it (loves, fears, values, rivals), remember it and may catch rule-breakers. Rumours spread in chats, grow in the telling, get pinned on rivals by liars, and can reach the Prior | `mind_system.gd` → `_witnesses`, `gossip` | npc-minds §4, §6 |
 | **Ambitions and schemes**: a Season ambition each (19 kinds), multi-step, where each step is reached by whichever method fits the person best (the honest ask, the sly steal). Humiliation can create a revenge ambition | `data/mind/ambitions.json`, `mind.gd` → `pick_ambition` | npc-minds §7 |
 | **Distinct casts**: every person gets a one-line hook built from their spikes or is rerolled; the cast is balanced against coverage targets (bully, coward, saint, schemer, dreamer, clown, grump, romantic, zealot) and near-copies are rejected | `scripts/mind/mind_generator.gd` | npc-minds §9 |
+| **Ranks and jobs**: Outer → Inner → Core → Elder. A daily duty rota mixes dusting with sweeping, carrying water and chopping wood; Inner disciples are sent to a hall (kitchen, works, discipline, scripture, healing) with its own job. Merit from chores, prayer, praise and lectures; the Prior posts **rank examinations** in the training yard and ties new sashes on the spot. Lay disciples keep their hair until a **head-shaving ordination** (or a jade-crown one, if the god forbids razors); friends who come are remembered, friends who don't are too | `scripts/progression.gd` | §2, §25, disciple-sprites |
+| **Cultivation**: six skills that improve with practice (sweeping trains stance, water trains strength, wood trains striking...), the first sensing of qi, meditation filling layers of Qi Condensation → Foundation → Core, risky breakthroughs, **qi deviation** (coughing blood, a wild temper, or a rampage that seniors stop by sealing acupoints), meridians as a second health bar, techniques shaped by the temple's focus (and god's domains, once there is a god), teachers who correct students in the yard, treat deviations, and give **lectures** | `scripts/cultivation.gd` | §6, §10 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -79,6 +81,8 @@ scripts/temple_map.gd  Tile grid, rooms, furniture, dust, footprints, pathfindin
 scripts/disciple.gd    One person: state, the utility-AI mind, plans, placeholder drawing
 scripts/cast_generator.gd  Names, traits, quirks, items, beds, and the seeded rivalry
 scripts/combat.gd      Fights: exchanges, duels, sparring, beast encounters, styles, moves, legendary blades
+scripts/progression.gd Ranks, jobs and duty rota, merit, exams and promotions, ordination, lectures
+scripts/cultivation.gd Skills, qi and realms, meditation, breakthroughs, qi deviation, techniques, teaching
 scripts/beast.gd       Procedural beasts: base bodies, stacked traits, behaviour, layered placeholder drawing
 scripts/lines.gd       Barks and catchphrases in the house broken-translation voice
 scripts/ui.gd          Clock bar, speed buttons, feed, inspect panel, notice board popup
