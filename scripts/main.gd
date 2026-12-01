@@ -17,6 +17,7 @@ const MindSystem = preload("res://scripts/mind/mind_system.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
 const Season = preload("res://scripts/season.gd")
+const Kitchen = preload("res://scripts/kitchen.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -70,6 +71,7 @@ var minds                      # scripts/mind/mind_system.gd: gossip, gatherings
 var progression
 var cultivation
 var season               # the Season clock, endings and hidden hearts (season.gd)
+var kitchen
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -131,6 +133,10 @@ func _ready() -> void:
 	combat = Combat.new()
 	combat.sim = self
 	combat.rng = rng
+	kitchen = Kitchen.new()
+	kitchen.sim = self
+	kitchen.rng = rng
+	add_child(kitchen)
 
 	minds = MindSystem.new(self)
 	cast = CastGenerator.generate(rng, map, self)
@@ -144,6 +150,7 @@ func _ready() -> void:
 	progression.setup(self)
 	cultivation = Cultivation.new()
 	cultivation.setup(self)
+	kitchen.setup()
 
 	camera = Camera2D.new()
 	camera.position = map.temple_center() + Vector2(120, 0)
@@ -273,6 +280,7 @@ func _sim_step(m: float) -> void:
 	cultivation.step(m)
 	progression.step(m)
 	season.step(m)
+	kitchen.step(m)
 
 
 func _once(key: String) -> bool:
@@ -649,6 +657,7 @@ func chat_finished(a, b) -> void:
 
 ## Beliefs travel between people who eat and talk together (npc-minds.md §6).
 func share_gossip(teller, listener) -> void:
+	kitchen.share_gossip(teller, listener)
 	for key in teller.beliefs.keys():
 		if listener.beliefs.has(key):
 			continue
@@ -897,6 +906,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				season.ring_bell("a nudge from Heaven", "the watcher's wish")
 			KEY_H:
 				season.hearts.start_raid_now()
+			KEY_K:
+				kitchen.nudge_poison()
 			KEY_ESCAPE:
 				select(null)
 				ui.close_board()
@@ -1047,6 +1058,7 @@ func describe(d) -> String:
 		var mems: Array = d.memories.slice(maxi(0, d.memories.size() - 6))
 		for mm in mems:
 			s += "  Day %d %s: %s\n" % [mm["day"], fmt_time(mm["time"]), mm["text"]]
+	s += kitchen.describe_person(d)
 	return s
 
 
@@ -1065,6 +1077,7 @@ func describe_tile(t: Vector2i) -> String:
 			if all_seeing:
 				who = "  (%s)" % by_id[p["who"]].short_name()
 			s += "  %s %s, Day %d %s%s\n" % [p["size"], p["sandal"], int(p["t"] / 1440.0) + 1, fmt_time(fmod(p["t"], 1440.0)), who]
+	s += kitchen.describe_tile(t)
 	return s
 
 

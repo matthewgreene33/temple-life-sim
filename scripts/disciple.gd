@@ -52,7 +52,7 @@ var fighting := 0.2            # skill, 0..1
 var style := {}                # fighting style (combat.gd STYLES)
 var signature := {}            # signature move
 var blade = null               # a legendary blade, or null
-var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0}
+var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0, "poison": 0.0}
 var down := false
 var fight = null               # the fight they're in, if any
 var stunned := 0
@@ -181,7 +181,7 @@ func take_hit(dmg: String, amount: float) -> float:
 
 
 func health() -> float:
-	var w: float = wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9
+	var w: float = wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9 + wounds["poison"] * 1.0
 	return clampf(1.0 - w, 0.0, 1.0)
 
 
@@ -217,7 +217,7 @@ func leave_fight() -> void:
 
 func _heal(m: float) -> void:
 	var mult := 3.0 if (asleep or down) else 1.0
-	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004}
+	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004, "poison": 0.0004}
 	for k in rates.keys():
 		wounds[k] = maxf(0.0, float(wounds[k]) - float(rates[k]) * m * mult)
 	if down and health() > 0.35:
@@ -325,7 +325,10 @@ func new_day() -> void:
 # ---------------------------------------------------------------- simulation tick
 
 func tick(m: float) -> void:
-	hunger = minf(1.0, hunger + 0.0011 * m)
+	if activity == "eat":
+		hunger = maxf(0.0, hunger - 0.045 * m)   # a bowl actually fills you, minute by minute
+	else:
+		hunger = minf(1.0, hunger + 0.0011 * m)
 	if asleep:
 		energy = minf(1.0, energy + m / 400.0)
 	else:
@@ -489,6 +492,7 @@ func candidates() -> Array:
 	# The Season's own goals: the Great Bell, fire buckets, raids and hidden hearts (season.gd).
 	c.append_array(sim.season.extra_candidates(self))
 
+	c.append_array(sim.kitchen.candidates_for(self, night, in_chores))
 	var now: float = sim.total_minutes
 	return c.filter(func(x): return float(blocked.get(x["key"], -1.0)) < now)
 
@@ -567,6 +571,8 @@ func make_plan(key: String) -> Array:
 		return _plan_event(sim.event_by_id(key.substr(7)))
 	if key.begins_with("mind:"):
 		return mind.make_plan(key.substr(5)) if mind != null else []
+	if key.begins_with("kitchen:"):
+		return sim.kitchen.make_plan(self, key)
 	if key.begins_with("cook:"):
 		var ev: Dictionary = sim.event_by_id(key.substr(5))
 		return [{"walk": map.COOK_SPOT, "text": "Hurrying to the stove"},
@@ -752,6 +758,7 @@ func _finish_meal(ev: Dictionary) -> void:
 	done_events[ev["id"]] = true
 	hunger = 0.0
 	mood = minf(1.0, mood + 0.05)
+	sim.kitchen.on_eat(self, ev)
 	sim.meal_finished(self)
 	_release_spots()
 
@@ -759,6 +766,7 @@ func _finish_meal(ev: Dictionary) -> void:
 func _finish_cooking(key: String) -> void:
 	done_events[key] = true
 	hunger = 0.0
+	sim.kitchen.on_cook_done(self, key.substr(5))
 
 
 func _dusted(t: Vector2i) -> void:

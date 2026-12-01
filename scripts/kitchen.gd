@@ -1,0 +1,1406 @@
+extends Node2D
+## The kitchen and the temple's supplies (systems-map.md §4b, §5, §8, §13, §15).
+##
+## The cook is only a role: anyone with the "cook" role stands at the stove. This file owns
+## everything around them:
+##   * Stores: batches of ingredients whose freshness rots faster when the storeroom is warm.
+##   * Meals: what the cook can make from the stores, water and firewood, and how good it is.
+##     Quality moves mood, energy and grudges. Spoiled food can make people sick.
+##   * Extra dumplings: the cook's favourites and anyone who sweet-talks the kitchen get more.
+##     It buys favours, and it makes the proud jealous.
+##   * The kitchen as a gossip hub: everyone who delivers water or wood or begs a snack trades
+##     rumours with the cook.
+##   * Supply chores: carrying water from the well, chopping and hauling firewood, filling lamps.
+##   * Poisoning: a ruthless grudge-holder takes rat bane from the woodshed and rubs it into
+##     their target's bowl. When someone collapses, everyone looks at the cook first.
+##
+## Hooks in other files are one-liners: main.gd calls step(), share_gossip(), describe_person(),
+## describe_tile() and nudge_poison(); disciple.gd calls candidates_for(), make_plan(), on_eat()
+## and on_cook_done(). Other systems can call receive(), take_firewood(), take_water(),
+## storeroom_temperature(), dark_at() and start_poison_scheme().
+
+const TempleMap = preload("res://scripts/temple_map.gd")
+
+# ---------------------------------------------------------------- places (refectory row 27, woodshed)
+
+var JARS := [Vector2i(2, 27), Vector2i(3, 27)]          # storage jars and sacks
+var PANTRY_SPOT := Vector2i(3, 26)
+var SHELF := [Vector2i(6, 27), Vector2i(7, 27)]         # everyone's bowl on a shelf
+var SHELF_SPOT := Vector2i(6, 26)
+var VAT := Vector2i(9, 27)
+var VAT_SPOT := Vector2i(9, 26)
+var BIN := Vector2i(10, 27)                              # firewood by the stove
+var BIN_SPOT := Vector2i(10, 26)
+var OIL_JAR := Vector2i(36, 22)
+var OIL_SPOT := Vector2i(36, 23)
+var BANE_JAR := Vector2i(37, 22)                         # rat bane, kept for the rats in the stores
+var BANE_SPOT := Vector2i(37, 23)
+var CHOP_SPOT := Vector2i(38, 24)
+var LAMP_TILES := [Vector2i(20, 10), Vector2i(23, 10), Vector2i(12, 4), Vector2i(31, 4), Vector2i(14, 20), Vector2i(34, 23)]
+
+# ---------------------------------------------------------------- cuisine (varies by temple and chef)
+
+const REGIONS := [
+	{"name": "wheat country", "staple": {"rice": "plain boiled rice", "millet": "golden millet porridge", "flour": "steamed mantou buns"},
+		"dumpling": "jiaozi", "side": {"greens": "stir-fried cabbage", "tofu": "braised tofu", "pickles": "pickled turnip"}, "soup": "scallion and ginger soup"},
+	{"name": "rice country", "staple": {"rice": "rice congee", "millet": "thin millet gruel", "flour": "rice-flour cakes"},
+		"dumpling": "sticky rice dumplings", "side": {"greens": "bok choy", "tofu": "silken tofu", "pickles": "pickled mustard greens"}, "soup": "ginger soup"},
+	{"name": "forest mountains", "staple": {"rice": "mushroom rice", "millet": "chestnut millet", "flour": "buckwheat noodles"},
+		"dumpling": "wild-herb dumplings", "side": {"greens": "mountain ferns", "tofu": "smoked tofu", "pickles": "pickled bamboo shoots"}, "soup": "pine-needle broth"},
+	{"name": "tea country", "staple": {"rice": "tea-scented rice", "millet": "millet porridge", "flour": "tea-leaf buns"},
+		"dumpling": "jasmine dumplings", "side": {"greens": "steamed tea greens", "tofu": "tea-braised tofu", "pickles": "pickled tea stems"}, "soup": "hot tea broth"},
+]
+const FEAST := {"fruit": "temple fruit", "rice": "sweet rice cakes", "salt": "salted plums", "incense": "incense-smoked tofu",
+	"songs": "festival noodles", "swords": "iron-pan bread", "paper money": "golden fried dough", "wine": "rice-wine sweets",
+	"blood": "red date cakes"}
+const CHEF_TOUCH := [["temper", "peppery"], ["kindness", "honeyed"], ["diligence", "carefully seasoned"], ["curiosity", "experimental"],
+	["pride", "elegantly plated"], ["greed", "very salty"], ["piety", "blessed"]]
+
+var cuisine: Dictionary = {}
+
+## The temple's food follows its region (drawn from the god and the site) and its god's offerings.
+func _make_cuisine() -> void:
+	var seed_name := "temple"
+	if not sim.temple.is_empty():
+		seed_name = sim.temple["god"]["name"]
+	cuisine = REGIONS[absi(hash(seed_name)) % REGIONS.size()].duplicate(true)
+	cuisine["feast"] = "festival sweets"
+	if not sim.temple.is_empty():
+		for o in sim.temple["god"]["offerings"]:
+			if FEAST.has(o):
+				cuisine["feast"] = FEAST[o]
+				break
+
+
+func _chef_touch(c) -> String:
+	if c == null:
+		return ""
+	var best := 0.62
+	var word := ""
+	for p in CHEF_TOUCH:
+		var v: float = c.tv(p[0])
+		if v > best:
+			best = v
+			word = p[1]
+	return word
+
+
+func _holy_day() -> bool:
+	if sim.temple.is_empty():
+		return false
+	for h in sim.temple["festivals"]:
+		if int(h["day"]) == sim.day():
+			return true
+	return false
+
+
+## What is on the tables for this meal, once the cook has served it. "" before then.
+func dish_for(ev: Dictionary) -> String:
+	if not meal.is_empty() and meal["ev"] == ev.get("id", ""):
+		return meal["dish"]
+	return ""
+
+
+# ---------------------------------------------------------------- tuning
+
+## One unit of an ingredient feeds the whole temple one meal. perish = freshness lost per day at 10°C.
+const INGREDIENTS := {
+	"rice": {"name": "rice", "perish": 0.01, "kind": "staple"},
+	"millet": {"name": "millet", "perish": 0.01, "kind": "staple"},
+	"flour": {"name": "wheat flour", "perish": 0.02, "kind": "staple"},
+	"greens": {"name": "greens", "perish": 0.35, "kind": "side", "cellar": true},
+	"tofu": {"name": "tofu", "perish": 0.6, "kind": "side", "cellar": true},
+	"pickles": {"name": "pickled radish", "perish": 0.005, "kind": "side"},
+	"ginger": {"name": "ginger", "perish": 0.05, "kind": "extra"},
+}
+const START_STORES := {"rice": 6.0, "millet": 3.0, "flour": 3.0, "greens": 3.0, "tofu": 2.0, "pickles": 4.0, "ginger": 2.0}
+const DELIVERY := {"rice": 5.0, "millet": 2.0, "flour": 3.0, "greens": 3.0, "tofu": 2.0, "pickles": 2.0, "ginger": 1.0}
+const SPOILED := 0.25           # freshness below this is off
+
+const CLIMATES := [
+	{"name": "deep winter", "base": -3.0},
+	{"name": "late autumn", "base": 6.0},
+	{"name": "early spring", "base": 10.0},
+	{"name": "high summer", "base": 25.0},
+]
+
+const VAT_MAX := 20.0           # buckets
+const WATER_PER_MEAL := 4.0
+const BIN_MAX := 12.0           # bundles of split wood by the stove
+const WOOD_PER_MEAL := 2.0
+const OIL_PER_LAMP := 0.2       # jar units to fill one empty lamp
+
+const RUTHLESS := 0.55          # how cold-blooded someone must be to poison
+const POISON_GRUDGE := 0.6      # grudge at which they consider it
+
+const KBARKS := {
+	"good_food": ["Very nourish! Cook, you are hero.", "Today congee is like poem.", "Stomach is sing."],
+	"bad_food": ["Congee is taste like sandal.", "Cook, is this food or punishment?", "Rice is burn. Also my hope."],
+	"thin": ["This is not meal. This is wet idea of meal.", "Gruel. Again. Stomach is file complaint."],
+	"extra": ["Two extra dumpling? Cook is my mother now.", "Shh. Cook like me."],
+	"jealous": ["Why {who} get extra dumpling? I also have mouth.", "Cook has favourite. Is very clear."],
+	"beg": ["Cook, you look very handsome today. Any dumpling?", "Small snack for poor disciple?", "I smell something. Is it for me?"],
+	"shoo": ["Out! Kitchen is not your mother!", "Dumpling is for supper. Go!"],
+	"give": ["Here. Do not tell anybody.", "Take, take. Quiet!"],
+	"water": ["Bucket is heavy. Arms is make friends with ground.", "Well is deep. Patience is deeper."],
+	"wood": ["Hya! Wood is enemy!", "Chop, chop. Is also training.", "Axe, today we are brothers."],
+	"lamps": ["Light for the dark corners.", "Oil, oil. Night is coming."],
+	"sort": ["Smell this tofu. No, really, smell.", "Is still fine. Smell only a little.", "Into the pig bucket, sad greens."],
+	"sick": ["Stomach is... going on journey...", "Aiya. Something in congee is not friend."],
+	"accused": ["Me? I feed you every day and this is thanks?", "My kitchen is clean! Clean like Buddha!"],
+	"warily": ["(sniffs congee for long time)", "I let you taste first.", "Is this bowl... mine?"],
+	"vouch": ["Cook would never. Cook give me dumpling.", "Cook is good heart. Look elsewhere."],
+	"frozen": ["Well is frozen. Bring axe for the water.", "Ice is thick like Elder's eyebrows."],
+}
+
+# ---------------------------------------------------------------- state
+
+var sim
+var rng: RandomNumberGenerator
+var map
+
+var stores: Array = []              # {key, qty, fresh}
+var water := 12.0
+var firewood := 6.0                 # split, by the stove
+var split_wood := 8.0               # split, stacked in the woodshed
+var lamp_oil := 4.0                 # units in the woodshed jar
+var lamps: Array = []               # {tile, oil 0..1}
+var rat_bane := 3                   # doses in the woodshed jar
+var rat_bane_checked := 3           # what the jar held last time anyone looked
+var has_cellar := false
+var climate: Dictionary = {}
+var weather_offset := 0.0
+var stove_heat := 0.0
+var auto_deliveries := true         # set false once a Gate Office system brings supplies
+
+var skill := {}                     # cook id -> skill 0..1
+var served := {}                    # "day:event id" -> meal record
+var meal: Dictionary = {}           # the meal being eaten now
+var rota := {}                      # "water"/"wood"/"lamps" -> disciple id
+var supply_done := {}               # chore -> true when finished today
+var sorted_today := {}              # cook id -> true once the stores are checked
+var envied := {}                    # "day:observer:recipient" -> true, so envy stings once a day
+var begged := {}                    # disciple id -> true, once a day
+var promised := {}                  # disciple id -> true: extra dumplings at the next meal
+var favours := {}                   # disciple id -> how many extra portions they owe the cook for
+var rumours := {}                   # disciple id -> {key: rumour}
+var schemes := {}                   # schemer id -> {target, stage, plot}
+var tainted := {}                   # target id -> {by, dose, plot}
+var plots := {}                     # plot id -> {schemer, target, witnesses: {id: strength}, day}
+var incidents: Array = []           # pending investigations
+var suspected_cook := 0.0           # how much the temple distrusts its cook right now
+var _next_plot := 1
+var _last_day := -1
+var _last_hour := -1
+
+
+## The hand-made map's coordinates, shifted onto whatever layout this temple generated:
+## refectory things hang off the cook spot (mirrored when the layout is), woodshed things off its room.
+func _relocate() -> void:
+	var cs: Vector2i = map.COOK_SPOT
+	var sx := 1 if map.objects.get(cs + Vector2i(1, 1), "") == "stove" else -1
+	var r := func(t: Vector2i) -> Vector2i: return Vector2i(cs.x + sx * (t.x - 11), cs.y + (t.y - 26))
+	JARS = JARS.map(r)
+	PANTRY_SPOT = r.call(PANTRY_SPOT)
+	SHELF = SHELF.map(r)
+	SHELF_SPOT = r.call(SHELF_SPOT)
+	VAT = r.call(VAT)
+	VAT_SPOT = r.call(VAT_SPOT)
+	BIN = r.call(BIN)
+	BIN_SPOT = r.call(BIN_SPOT)
+	if map.rooms.has("woodshed"):
+		var rect: Rect2i = map.rooms["woodshed"]["rect"]
+		var w := func(t: Vector2i) -> Vector2i:
+			var dx: int = t.x - 35
+			if sx == -1:
+				dx = rect.size.x - 1 - dx
+			return Vector2i(rect.position.x + dx, rect.position.y + (t.y - 21))
+		OIL_JAR = w.call(OIL_JAR)
+		OIL_SPOT = w.call(OIL_SPOT)
+		BANE_JAR = w.call(BANE_JAR)
+		BANE_SPOT = w.call(BANE_SPOT)
+		CHOP_SPOT = w.call(CHOP_SPOT)
+	var rect2: Rect2i = map.rooms["refectory"]["rect"]
+	var lamps_new: Array = []
+	for t in LAMP_TILES:
+		lamps_new.append(t)
+	LAMP_TILES = lamps_new
+
+
+func setup() -> void:
+	map = sim.map
+	_relocate()
+	_make_cuisine()
+	climate = CLIMATES[rng.randi_range(0, CLIMATES.size() - 1)]
+	has_cellar = rng.randf() < 0.5
+	for k in START_STORES.keys():
+		stores.append({"key": k, "qty": START_STORES[k], "fresh": rng.randf_range(0.55, 0.95)})
+	for t in LAMP_TILES:
+		if map.walkable(t):
+			lamps.append({"tile": t, "oil": 1.0})
+	for t in JARS + SHELF + [VAT, BIN, OIL_JAR, BANE_JAR]:
+		map.kind[map.idx(t)] = TempleMap.SOLID
+		map.astar.set_point_solid(t, true)
+	for d in sim.cast:
+		if d.role == "cook":
+			skill[d.id] = clampf(0.25 + 0.4 * d.tv("diligence") + rng.randf_range(0.0, 0.3), 0.0, 1.0)
+	sim.log_event("It is %s on the mountain. The kitchen has %s and %s." % [climate["name"],
+		"a cold cellar" if has_cellar else "no cellar", _stores_summary()], true)
+
+
+# ---------------------------------------------------------------- the clock
+
+func step(m: float) -> void:
+	var mod: float = sim.minute_of_day()
+	if sim.day() != _last_day and mod >= 240.0:
+		_last_day = sim.day()
+		_new_day()
+	_spoil(m)
+	_burn_lamps(m, mod)
+	stove_heat = maxf(0.0, stove_heat - m / 60.0)
+	for ev in sim.events_today:
+		if ev["kind"] != "meal":
+			continue
+		var key := "%d:%s" % [sim.day(), ev["id"]]
+		if mod >= float(ev["start"]) and mod < float(ev["end"]) and not served.has(key):
+			_serve(ev, key)
+		elif mod >= float(ev["end"]) and meal.get("key", "") == key:
+			meal = {}
+	if auto_deliveries and sim.day() % 3 == 0 and mod >= 600.0 and _once("delivery"):
+		_porters_arrive()
+	if mod >= 330.0 and _once("kitchen_notice"):
+		_post_notice()
+	if mod >= 1250.0 and _once("dark_check"):
+		_dark_check()
+	var hour := int(sim.total_minutes / 60.0)
+	if hour != _last_hour:
+		_last_hour = hour
+		_consider_poisoners()
+	for inc in incidents.duplicate():
+		if sim.total_minutes >= float(inc["at"]):
+			incidents.erase(inc)
+			_investigate(inc)
+
+
+func _once(key: String) -> bool:
+	return sim._once("kitchen:" + key)
+
+
+func _new_day() -> void:
+	weather_offset = clampf(weather_offset + rng.randf_range(-3.0, 3.0), -6.0, 6.0)
+	supply_done.clear()
+	begged.clear()
+	envied.clear()
+	for id in rumours.keys():
+		for key in rumours[id].keys():
+			if key.begins_with("favour:") and int(key.split(":")[1]) < sim.day() - 2:
+				rumours[id].erase(key)
+	sorted_today.clear()
+	var outers: Array = sim.cast.filter(func(d): return d.role == "outer")
+	rota.clear()
+	if outers.size() >= 3:
+		var base: int = (sim.day() * 3) % outers.size()
+		rota["water"] = outers[base].id
+		rota["wood"] = outers[(base + 1) % outers.size()].id
+		rota["lamps"] = outers[(base + 2) % outers.size()].id
+	suspected_cook = maxf(0.0, suspected_cook - 0.15)
+
+
+# ---------------------------------------------------------------- temperature and spoilage
+
+## Outdoor temperature, °C. Uses a weather system if another part of the game provides one.
+func outdoor_temperature() -> float:
+	if sim.has_method("outdoor_temperature"):
+		return sim.outdoor_temperature()
+	var mod: float = sim.minute_of_day()
+	return float(climate.get("base", 10.0)) + weather_offset + 5.0 * cos((mod - 900.0) / 1440.0 * TAU)
+
+
+## The storeroom sits in the corner of the refectory, so the stove warms it while cooking.
+func storeroom_temperature() -> float:
+	if sim.has_method("room_temperature"):
+		return sim.room_temperature("refectory")
+	return outdoor_temperature() * 0.6 + 6.0 + stove_heat * 8.0
+
+
+func cellar_temperature() -> float:
+	return clampf(float(climate.get("base", 10.0)) * 0.3 + 2.0, 0.0, 9.0)
+
+
+## RimWorld-style: rot doubles for every 10°C of warmth and nearly stops when frozen.
+static func rot_factor(temp_c: float) -> float:
+	if temp_c <= 0.0:
+		return 0.05
+	return pow(2.0, (temp_c - 10.0) / 10.0)
+
+
+func _spoil(m: float) -> void:
+	var room := rot_factor(storeroom_temperature())
+	var cellar := rot_factor(cellar_temperature())
+	for b in stores:
+		var def: Dictionary = INGREDIENTS[b["key"]]
+		var f: float = cellar if (has_cellar and def.get("cellar", false)) else room
+		b["fresh"] = maxf(0.0, float(b["fresh"]) - float(def["perish"]) / 1440.0 * f * m)
+
+
+func amount(key: String) -> float:
+	var q := 0.0
+	for b in stores:
+		if b["key"] == key:
+			q += float(b["qty"])
+	return q
+
+
+func spoiled_amount() -> float:
+	var q := 0.0
+	for b in stores:
+		if float(b["fresh"]) < SPOILED:
+			q += float(b["qty"])
+	return q
+
+
+## Public: the Gate Office, the gardens or a forager can add food or oil.
+func receive(key: String, qty: float, fresh: float = 0.95) -> void:
+	if key == "lamp_oil":
+		lamp_oil += qty
+		return
+	if key == "firewood":
+		split_wood += qty
+		return
+	if not INGREDIENTS.has(key):
+		return
+	stores.append({"key": key, "qty": qty, "fresh": fresh})
+
+
+## Public: braziers, the bathhouse or the pill furnace can draw on the same supplies.
+func take_firewood(qty: float) -> float:
+	var got := minf(qty, split_wood)
+	split_wood -= got
+	return got
+
+
+func take_water(qty: float) -> float:
+	var got := minf(qty, water)
+	water -= got
+	return got
+
+
+## Takes one meal's worth of an ingredient, oldest batches first. Returns its freshness, or -1.
+func _use(key: String, qty: float = 1.0) -> float:
+	var need := qty
+	var fresh_sum := 0.0
+	var got := 0.0
+	for b in stores:
+		if need <= 0.0:
+			break
+		if b["key"] != key or float(b["qty"]) <= 0.0:
+			continue
+		var take := minf(need, float(b["qty"]))
+		b["qty"] = float(b["qty"]) - take
+		need -= take
+		got += take
+		fresh_sum += take * float(b["fresh"])
+	stores = stores.filter(func(b): return float(b["qty"]) > 0.001)
+	if got <= 0.0:
+		return -1.0
+	return fresh_sum / got
+
+
+func _stores_summary() -> String:
+	var parts: Array = []
+	for k in INGREDIENTS.keys():
+		var q := amount(k)
+		if q > 0.0:
+			parts.append("%s %.0f" % [INGREDIENTS[k]["name"], q])
+	if parts.is_empty():
+		return "empty stores"
+	return "stores of " + ", ".join(PackedStringArray(parts))
+
+
+func _porters_arrive() -> void:
+	for k in DELIVERY.keys():
+		receive(k, DELIVERY[k], rng.randf_range(0.8, 1.0))
+	lamp_oil += 3.0
+	sim.log_event("Porters puff up the mountain road with sacks of rice, flour, greens, tofu and a jar of lamp oil.", true)
+
+
+# ---------------------------------------------------------------- meals
+
+func cook() -> Variant:
+	for d in sim.cast:
+		if d.role == "cook":
+			return d
+	return null
+
+
+func cook_skill(d) -> float:
+	if d == null:
+		return 0.1
+	return float(skill.get(d.id, 0.4))
+
+
+func _serve(ev: Dictionary, key: String) -> void:
+	var c = cook()
+	var at_stove: bool = c != null and not c.down and (c.activity == "cook" or c.goal_key == "cook:" + ev["id"])
+	var cold: bool = outdoor_temperature() < 8.0
+	var dumplings: bool = ev["id"] == "supper" and amount("flour") >= 1.0 and (amount("greens") >= 1.0 or amount("tofu") >= 1.0)
+	var parts: Array = []
+	var freshness: Array = []
+	var q := 0.0
+	var thin := false
+	var spoil := 0.0
+	var staple := ""
+	if dumplings:
+		staple = "flour"
+	else:
+		for k in ["rice", "millet", "flour"]:
+			if amount(k) >= 1.0:
+				staple = k
+				break
+	if staple == "":
+		thin = true
+		var scrape := 0.0
+		for k in ["rice", "millet", "flour"]:
+			scrape = maxf(scrape, _use(k, amount(k)))
+		parts.append("thin gruel")
+	else:
+		var f := _use(staple)
+		freshness.append(f)
+		parts.append(cuisine["staple"][staple])
+	var side := ""
+	for k in (["greens", "tofu"] if dumplings else ["tofu", "greens", "pickles"]):
+		if amount(k) >= 1.0:
+			side = k
+			break
+	if side != "":
+		var fs := _use(side)
+		freshness.append(fs)
+		if not dumplings:
+			parts.append("with " + cuisine["side"][side])
+	if dumplings:
+		parts = ["%s (%s filling)" % [cuisine["dumpling"], "tofu" if side == "tofu" else "vegetable"]]
+	var ginger := false
+	if cold and amount("ginger") >= 0.5:
+		freshness.append(_use("ginger", 0.5))
+		ginger = true
+		parts.append("and " + cuisine["soup"])
+	var feast: bool = _holy_day() and not thin
+	if feast:
+		parts.append("and " + cuisine["feast"] + " for the holy day")
+
+	# Water and firewood.
+	var water_ok := water >= WATER_PER_MEAL
+	water = maxf(0.0, water - WATER_PER_MEAL)
+	var wood_ok := firewood >= WOOD_PER_MEAL
+	firewood = maxf(0.0, firewood - WOOD_PER_MEAL)
+	stove_heat = 1.0
+
+	var avg_fresh := 0.7
+	if not freshness.is_empty():
+		avg_fresh = 0.0
+		for f in freshness:
+			avg_fresh += f
+			if f < SPOILED:
+				spoil += (SPOILED - f) / SPOILED / freshness.size()
+		avg_fresh /= freshness.size()
+	if at_stove:
+		q = 0.2 + 0.5 * cook_skill(c) + 0.25 * (avg_fresh - 0.5) + 0.08 * c.mood + c.fortune * 0.5
+		skill[c.id] = minf(1.0, cook_skill(c) + 0.004)
+	else:
+		q = 0.12
+		parts = ["cold leftovers nobody cooked"]
+	var touch := _chef_touch(c) if at_stove else ""
+	if touch != "":
+		parts[0] = touch + " " + parts[0]
+		q += 0.04
+	q += (0.1 if feast else 0.0)
+	q += (0.05 if side != "" else -0.15) + (0.05 if ginger else 0.0) + (0.05 if dumplings else 0.0)
+	q += rng.randf_range(-0.08, 0.08)
+	var problems: Array = []
+	if not water_ok:
+		q -= 0.25
+		problems.append("not enough water, so it's scorched")
+	if not wood_ok:
+		q -= 0.2
+		problems.append("the fire ran out of wood, so it's half raw")
+	if thin:
+		q = minf(q, 0.15)
+	q = clampf(q, 0.0, 1.0)
+
+	# Extra portions: whoever charmed the cook today, plus the cook's favourite.
+	var extra: Array = []
+	if at_stove:
+		for id in promised.keys():
+			extra.append(id)
+		var fav = null
+		var best := 0.25
+		for o in sim.cast:
+			if o == c or extra.has(o.id):
+				continue
+			var a: float = c.rel_to(o.id)["affection"]
+			if a > best:
+				best = a
+				fav = o
+		if fav != null:
+			extra.append(fav.id)
+	promised.clear()
+
+	var dish := " ".join(PackedStringArray(parts))
+	meal = {"key": key, "ev": ev["id"], "dish": dish, "quality": q, "grade": grade_word(q), "spoil": spoil,
+		"extra": extra, "dumplings": dumplings, "thin": thin, "ginger": ginger, "cook": c.id if c != null else -1,
+		"problems": problems, "sick": []}
+	served[key] = meal
+	var line := "Today's %s: [b]%s[/b] (%s)." % [ev["name"].to_lower(), dish, meal["grade"]]
+	if not problems.is_empty():
+		line += " Trouble: %s." % ", ".join(PackedStringArray(problems))
+	sim.log_event(line, true)
+	if spoil > 0.0:
+		sim.log_event("Some of the %s in that pot had gone off. (risk of food sickness %d%%)" % [dish, int(spoil * 60.0)], false)
+	if at_stove and not water_ok and rota.has("water") and not supply_done.get("water", false):
+		var slacker = sim.by_id[rota["water"]]
+		c.add_grudge(slacker, 0.12, "left the water vat empty")
+		sim.log_event("%s bangs a ladle on the empty vat: \"%s! Where is my water?\"" % [sim.link(c), slacker.given_name], true)
+	if at_stove and not wood_ok and rota.has("wood") and not supply_done.get("wood", false):
+		var lazy = sim.by_id[rota["wood"]]
+		c.add_grudge(lazy, 0.12, "no firewood for the stove")
+		sim.log_event("%s glares at the empty firewood bin and mutters %s's name." % [sim.link(c), lazy.given_name], true)
+
+
+static func grade_word(q: float) -> String:
+	if q < 0.2:
+		return "burnt and sad"
+	if q < 0.45:
+		return "plain"
+	if q < 0.7:
+		return "good"
+	return "very nourish"
+
+
+## disciple.gd calls this when someone finishes eating at a meal.
+func on_eat(d, ev: Dictionary) -> void:
+	if meal.is_empty() or meal["ev"] != ev.get("id", ""):
+		return
+	var q: float = meal["quality"]
+	if meal["thin"]:
+		d.hunger = 0.45
+	d.mood = clampf(d.mood + (q - 0.45) * 0.35, -1.0, 1.0)
+	if q >= 0.7:
+		d.energy = minf(1.0, d.energy + 0.1)
+	if meal["ginger"]:
+		d.wounds["chill"] = maxf(0.0, float(d.wounds.get("chill", 0.0)) - 0.15)
+	var c = sim.by_id.get(meal["cook"])
+	if c != null and c != d:
+		if q >= 0.7 and rng.randf() < 0.25:
+			_say(d, "good_food")
+			d.add_affection(c, 0.03)
+		elif meal["thin"] and rng.randf() < 0.4:
+			_say(d, "thin")
+		elif q < 0.3 and rng.randf() < 0.35:
+			_say(d, "bad_food")
+			if d.tv("temper") > 0.6 or d.tv("pride") > 0.7:
+				d.add_grudge(c, 0.06, "the food was %s" % meal["grade"])
+		if suspected_cook > 0.3 and _believes_cook_poisoner(d) and rng.randf() < 0.3:
+			_say(d, "warily")
+	if d.id in meal["extra"] and c != null and c != d:
+		_extra_portion(d, c)
+	# The bowl on the shelf.
+	if tainted.has(d.id):
+		var t: Dictionary = tainted[d.id]
+		tainted.erase(d.id)
+		_poisoned(d, t)
+		return
+	var spoil: float = meal["spoil"]
+	if spoil > 0.0 and not sim.roll(d, 1.0 - spoil * 0.6):
+		_food_sickness(d)
+
+
+## The cook eats standing at the stove after the meal is served.
+func on_cook_done(d, ev_id: String) -> void:
+	on_eat(d, {"id": ev_id})
+
+
+func _extra_portion(d, c) -> void:
+	var what: String = "two extra dumplings" if meal["dumplings"] else "an extra scoop"
+	d.hunger = 0.0
+	d.mood = minf(1.0, d.mood + 0.1)
+	d.add_affection(c, 0.08)
+	favours[d.id] = int(favours.get(d.id, 0)) + 1
+	if rng.randf() < 0.4:
+		_say(d, "extra")
+	sim.log_event("%s slips %s %s." % [sim.link(c), sim.link(d), what], true)
+	# Who saw it? Neighbours at the table, and anyone sharp-eyed and greedy in the hall.
+	var seen := 0
+	for o in sim.cast:
+		if o == d or o == c or o.asleep or o.activity != "eat":
+			continue
+		var dist: int = absi(o.tile.x - d.tile.x) + absi(o.tile.y - d.tile.y)
+		var p: float = 0.7 if dist <= 2 else 0.15 + 0.3 * o.tv("curiosity")
+		if rng.randf() > p:
+			continue
+		seen += 1
+		_add_rumour(o, "favour:%d:%d" % [sim.day(), d.id], {"type": "favour", "who": d.id, "what": what})
+		_jealousy(o, d, c, what)
+	if seen == 0:
+		sim.log_event("Nobody notices the extra %s." % ("dumplings" if meal["dumplings"] else "scoop"), false)
+
+
+func _jealousy(o, d, c, what: String) -> void:
+	var seen_key := "%d:%d:%d" % [sim.day(), o.id, d.id]
+	if envied.has(seen_key):
+		return
+	envied[seen_key] = true
+	var envy: float = 0.5 * o.tv("pride") + 0.4 * o.tv("greed") + 0.2 * o.hunger - 0.3 * o.tv("kindness")
+	if envy < 0.35:
+		return
+	var aff: float = o.rel_to(d.id)["affection"]
+	if aff > 0.4:
+		return
+	if rng.randf() < 0.5:
+		_say(o, "jealous", {"who": d.given_name})
+	o.add_grudge(d, 0.04 + 0.1 * envy, "got %s and I didn't" % what)
+	if envy > 0.6 and c != null and rng.randf() < 0.5:
+		o.add_grudge(c, 0.04, "the cook has favourites")
+
+
+func _food_sickness(d) -> void:
+	d.take_hit("poison", rng.randf_range(0.15, 0.35))
+	d.mood = maxf(-1.0, d.mood - 0.25)
+	_say(d, "sick")
+	d.add_memory("Got sick after %s." % meal["dish"], 0.6)
+	sim.log_event("%s turns green and runs for the latrine. (food sickness)" % sim.link(d), true)
+	meal["sick"].append(d.id)
+	_open_incident({"kind": "spoiled", "victims": [d.id], "plot": -1, "meal": meal["key"], "dish": meal["dish"]})
+
+
+# ---------------------------------------------------------------- supply chores
+
+## disciple.gd adds these to the goals it scores.
+func candidates_for(d, night: bool, in_chores: bool) -> Array:
+	var c: Array = []
+	if night or d.down:
+		return c
+	var m: float = sim.minute_of_day()
+	var ev: Dictionary = sim.current_event()
+	var at_meal: bool = not ev.is_empty() and ev["kind"] == "meal"
+	var free: bool = (m >= 780.0 and m < 1020.0) or (m >= 1095.0 and m < 1250.0)
+
+	# The poisoner's plot outranks almost everything.
+	if schemes.has(d.id):
+		var s: Dictionary = schemes[d.id]
+		if s["stage"] == "fetch" and not at_meal and _woodshed_quiet(d):
+			c.append({"key": "kitchen:fetch_bane", "score": 1.15})
+		elif s["stage"] == "carry" and _kitchen_window(d):
+			c.append({"key": "kitchen:taint", "score": 1.15})
+
+	if d.role == "cook":
+		if m >= 450.0 and m < 690.0 and not sorted_today.has(d.id):
+			c.append({"key": "kitchen:sort", "score": 0.55 + 0.35 * d.tv("diligence")})
+		if free and not at_meal:
+			c.append({"key": "kitchen:tend", "score": 0.4 + 0.3 * d.tv("diligence") + d._jitter("tend")})
+		return c
+
+	# Supply rota: water and wood during chores, lamps at dusk.
+	for chore in ["water", "wood"]:
+		if rota.get(chore, -1) == d.id and in_chores and not supply_done.get(chore, false):
+			c.append({"key": "kitchen:" + chore, "score": 0.5 + 0.4 * d.tv("diligence") + _urgency(chore)})
+	if rota.get("lamps", -1) == d.id and m >= 1110.0 and m < 1250.0 and not supply_done.get("lamps", false):
+		c.append({"key": "kitchen:lamps", "score": 0.7 + 0.25 * d.tv("diligence")})
+	# Anyone kind pitches in when the vat or bin is nearly empty.
+	if (in_chores or free) and d.tv("kindness") > 0.6:
+		for chore in ["water", "wood"]:
+			if _urgency(chore) >= 0.3:
+				c.append({"key": "kitchen:" + chore, "score": 0.35 + 0.3 * d.tv("kindness")})
+
+	# Sweet-talking the cook for a snack.
+	if free and not at_meal and not begged.has(d.id):
+		var k = cook()
+		if k != null and not k.asleep and not k.down and map.room_at(k.tile) == "refectory":
+			var want: float = 0.1 + 0.35 * d.hunger + 0.3 * d.tv("greed") + 0.1 * d.tv("sociability") + d._jitter("beg")
+			c.append({"key": "kitchen:beg", "score": want})
+	return c
+
+
+func _urgency(chore: String) -> float:
+	match chore:
+		"water":
+			return clampf((10.0 - water) / 20.0, 0.0, 0.5)
+		"wood":
+			return clampf((6.0 - firewood) / 12.0, 0.0, 0.5)
+	return 0.0
+
+
+func make_plan(d, key: String) -> Array:
+	match key:
+		"kitchen:water":
+			var frozen := outdoor_temperature() < -2.0
+			return [{"walk": map.WELL_SIDE, "text": "Carrying buckets to the well"},
+				{"act": "draw_water", "mins": 10.0 if frozen else 4.0, "text": "Breaking the ice on the well" if frozen else "Drawing water",
+					"done": _drew_water.bind(d, frozen)},
+				{"walk": VAT_SPOT, "text": "Carrying two full buckets on a yoke"},
+				{"act": "pour", "mins": 1.0, "text": "Pouring water into the kitchen vat", "done": _poured.bind(d)}]
+		"kitchen:wood":
+			if split_wood >= 4.0 and firewood < BIN_MAX - 2.0:
+				return [{"walk": CHOP_SPOT, "text": "Fetching split wood"},
+					{"act": "load", "mins": 2.0, "text": "Loading firewood onto a back frame"},
+					{"walk": BIN_SPOT, "text": "Carrying firewood to the kitchen"},
+					{"act": "stack", "mins": 2.0, "text": "Stacking wood by the stove", "done": _hauled.bind(d)}]
+			return [{"walk": CHOP_SPOT, "text": "Going to chop wood"},
+				{"act": "chop", "mins": 20.0, "text": "Chopping firewood", "done": _chopped.bind(d)}]
+		"kitchen:lamps":
+			var p: Array = [{"walk": OIL_SPOT, "text": "Fetching the oil can"},
+				{"act": "fill_can", "mins": 2.0, "text": "Filling the oil can"}]
+			for i in lamps.size():
+				p.append({"walk": lamps[i]["tile"], "text": "Going round the lamps"})
+				p.append({"act": "fill_lamp", "mins": 1.5, "text": "Filling and lighting a lamp", "done": _filled_lamp.bind(d, i)})
+			p.append({"call": _lamps_finished.bind(d)})
+			return p
+		"kitchen:beg":
+			var k = cook()
+			if k == null:
+				return []
+			var near: Vector2i = k.tile + Vector2i(0, -1)
+			if not map.walkable(near):
+				near = k.tile
+			return [{"walk": near, "text": "Wandering into the kitchen, sniffing"},
+				{"act": "chat", "mins": 6.0, "text": "Sweet-talking the cook", "done": _begged.bind(d)}]
+		"kitchen:sort":
+			return [{"walk": PANTRY_SPOT, "text": "Checking the stores"},
+				{"act": "sort", "mins": 15.0, "text": "Sniffing jars and sorting the stores", "done": _sorted.bind(d)}]
+		"kitchen:tend":
+			return [{"walk": map.COOK_SPOT, "text": "Back to the kitchen"},
+				{"act": "tend", "mins": 30.0, "text": "Chopping greens and watching the pot"}]
+		"kitchen:fetch_bane":
+			return [{"walk": BANE_SPOT, "text": "Slipping into the woodshed", "cover": "Walking to the woodshed"},
+				{"act": "fetch_bane", "mins": 3.0, "text": "Scooping rat bane into a paper twist", "cover": "Poking around the woodshed",
+					"done": _took_bane.bind(d)}]
+		"kitchen:taint":
+			return [{"walk": SHELF_SPOT, "text": "Slipping into the empty kitchen", "cover": "Looking for a snack"},
+				{"act": "taint", "mins": 2.0, "text": "Rubbing rat bane into %s's bowl" % sim.by_id[schemes[d.id]["target"]].short_name(),
+					"cover": "Looking at the bowls", "done": _tainted.bind(d)}]
+	return []
+
+
+func _drew_water(d, frozen: bool) -> void:
+	d.energy = maxf(0.0, d.energy - 0.03)
+	if frozen or rng.randf() < 0.25:
+		_say(d, "frozen" if frozen else "water")
+
+
+func _poured(d) -> void:
+	water = minf(VAT_MAX, water + 2.0)
+	_kitchen_chat(d)
+	if water >= VAT_MAX - 3.0:
+		_chore_done(d, "water", "The kitchen vat is full again.")
+
+
+func _chopped(d) -> void:
+	split_wood += 3.0
+	d.energy = maxf(0.0, d.energy - 0.05)
+	d.fighting = minf(1.0, d.fighting + 0.004)   # chopping wood is training (systems-map.md §5)
+	if rng.randf() < 0.3:
+		_say(d, "wood")
+
+
+func _hauled(d) -> void:
+	var moved := minf(minf(4.0, split_wood), BIN_MAX - firewood)
+	split_wood -= moved
+	firewood += moved
+	_kitchen_chat(d)
+	if firewood >= BIN_MAX - 2.0:
+		_chore_done(d, "wood", "The firewood bin by the stove is stacked high.")
+
+
+func _filled_lamp(d, i: int) -> void:
+	if i >= lamps.size():
+		return
+	var need: float = (1.0 - float(lamps[i]["oil"])) * OIL_PER_LAMP
+	if lamp_oil < need:
+		lamps[i]["oil"] = float(lamps[i]["oil"]) + lamp_oil / OIL_PER_LAMP
+		lamp_oil = 0.0
+		return
+	lamp_oil -= need
+	lamps[i]["oil"] = 1.0
+
+
+func _lamps_finished(d) -> Array:
+	_chore_done(d, "lamps", "The lamps are lit around the courtyard." if lamp_oil > 0.0 else "The oil jar is empty. Some lamps stay dark.")
+	if rng.randf() < 0.4:
+		_say(d, "lamps")
+	return []
+
+
+func _chore_done(d, chore: String, text: String) -> void:
+	if supply_done.get(chore, false):
+		return
+	supply_done[chore] = true
+	sim.log_event("%s (%s)" % [text, sim.link(d)], true)
+	var c = cook()
+	if c != null and c != d:
+		c.add_affection(d, 0.04)
+
+
+func _burn_lamps(m: float, mod: float) -> void:
+	if mod < 1140.0 and mod >= 330.0:
+		return
+	for l in lamps:
+		l["oil"] = maxf(0.0, float(l["oil"]) - m / 600.0)
+
+
+func lamp_lit(l: Dictionary) -> bool:
+	var mod: float = sim.minute_of_day()
+	return (mod >= 1140.0 or mod < 330.0) and float(l["oil"]) > 0.0
+
+
+## Public: true if a tile is outdoors at night with no lit lamp nearby. Thieves love it.
+func dark_at(t: Vector2i) -> bool:
+	var mod: float = sim.minute_of_day()
+	if mod < 1200.0 and mod >= 300.0:
+		return false
+	for l in lamps:
+		if lamp_lit(l) and absi(l["tile"].x - t.x) + absi(l["tile"].y - t.y) <= 5:
+			return false
+	return true
+
+
+func _dark_check() -> void:
+	var dark := 0
+	for l in lamps:
+		if not lamp_lit(l):
+			dark += 1
+	if dark > lamps.size() / 2:
+		sim.log_event("Half the courtyard lamps are dark tonight. Good night for thieves.", true)
+
+
+# ---------------------------------------------------------------- the cook's own work
+
+func _sorted(d) -> void:
+	sorted_today[d.id] = true
+	var off := spoiled_amount()
+	if off <= 0.0:
+		sim.log_event("%s checks the stores: %s." % [sim.link(d), _stores_summary()], false)
+		return
+	var careful: float = 0.3 + 0.5 * d.tv("diligence") + 0.3 * d.tv("honesty") - 0.4 * d.tv("greed")
+	_say(d, "sort")
+	if rng.randf() < careful:
+		stores = stores.filter(func(b): return float(b["fresh"]) >= SPOILED)
+		sim.log_event("%s throws out %.0f meals' worth of spoiled food. The pigs downhill will eat well." % [sim.link(d), off], true)
+	else:
+		sim.log_event("%s sniffs the old tofu and greens, shrugs, and keeps them. \"Is still fine.\"" % sim.link(d), false)
+
+
+func _begged(d) -> void:
+	begged[d.id] = true
+	var k = cook()
+	if k == null or absi(k.tile.x - d.tile.x) + absi(k.tile.y - d.tile.y) > 3:
+		return
+	_say(d, "beg")
+	var chance: float = 0.25 + 0.6 * float(k.rel_to(d.id)["affection"]) + 0.2 * d.tv("sociability") - 0.15 * k.tv("honesty") + 0.1 * k.tv("kindness")
+	_kitchen_chat(d)
+	if sim.roll(d, chance):
+		_say(k, "give")
+		d.hunger = maxf(0.0, d.hunger - 0.3)
+		d.mood = minf(1.0, d.mood + 0.1)
+		d.add_affection(k, 0.08)
+		k.add_affection(d, 0.05)
+		promised[d.id] = true
+		var deal := ""
+		if k.tv("greed") > 0.5 and rota.get("water", -1) != d.id:
+			# A greedy cook trades food for labour: carry water tomorrow.
+			deal = " In return, %s will carry water." % d.given_name
+			supply_done.erase("water")
+			rota["water"] = d.id
+		sim.log_event("%s wheedles a snack out of %s and is promised extra at the next meal.%s" % [sim.link(d), sim.link(k), deal], true)
+		for o in sim.cast:
+			if o != d and o != k and not o.asleep and map.room_at(o.tile) == "refectory":
+				_jealousy(o, d, k, "a snack from the kitchen")
+	else:
+		_say(k, "shoo")
+		d.mood = maxf(-1.0, d.mood - 0.05)
+		sim.log_event("%s tries to charm %s out of a snack and is chased out with a ladle." % [sim.link(d), sim.link(k)], true)
+
+
+# ---------------------------------------------------------------- gossip hub
+
+## Everyone who comes into the kitchen trades rumours with the cook (npc-minds.md §6).
+func _kitchen_chat(d) -> void:
+	var k = cook()
+	if k == null or k == d or k.asleep or k.down:
+		return
+	if absi(k.tile.x - d.tile.x) + absi(k.tile.y - d.tile.y) > 5:
+		return
+	sim.share_gossip(k, d)
+	sim.share_gossip(d, k)
+	if rng.randf() < 0.15:
+		sim.log_event("%s and %s trade whispers over the stove." % [sim.link(k), sim.link(d)], true)
+
+
+func _add_rumour(o, key: String, data: Dictionary) -> void:
+	if not rumours.has(o.id):
+		rumours[o.id] = {}
+	rumours[o.id][key] = data
+
+
+func _believes_cook_poisoner(d) -> bool:
+	var k = cook()
+	if k == null or not rumours.has(d.id):
+		return false
+	for r in rumours[d.id].values():
+		if r["type"] == "poison" and r["suspect"] == k.id:
+			return true
+	return false
+
+
+## main.gd calls this from share_gossip, so kitchen rumours ride on every chat and meal.
+func share_gossip(teller, listener) -> void:
+	if teller == listener or not rumours.has(teller.id):
+		return
+	for key in rumours[teller.id].keys():
+		if rumours.has(listener.id) and rumours[listener.id].has(key):
+			continue
+		var r: Dictionary = rumours[teller.id][key]
+		if r["type"] == "favour":
+			if r["who"] == listener.id or rng.randf() < 0.7:
+				continue
+			_add_rumour(listener, key, r)
+			_jealousy(listener, sim.by_id[r["who"]], null, r["what"] + " (so they say)")
+		elif r["type"] == "poison":
+			if r["suspect"] == teller.id:
+				continue
+			_add_rumour(listener, key, r)
+			var s = sim.by_id[r["suspect"]]
+			var v = sim.by_id[r["victim"]]
+			if listener == s:
+				listener.mood = maxf(-1.0, listener.mood - 0.08)
+				if s.role == "cook":
+					_say(s, "accused")
+				continue
+			listener.add_affection(s, -0.1)
+			if float(listener.rel_to(v.id)["affection"]) > 0.3:
+				listener.add_grudge(s, 0.15, "they say %s poisoned %s" % [s.given_name, v.given_name])
+			sim.log_event("%s whispers to %s that %s poisoned %s." % [sim.link(teller), sim.link(listener), sim.link(s), sim.link(v)], false)
+
+
+# ---------------------------------------------------------------- poisoning (systems-map.md §8, §13, §15)
+
+func ruthlessness(d) -> float:
+	return (1.0 - d.tv("kindness")) * 0.4 + (1.0 - d.tv("honesty")) * 0.3 + d.tv("temper") * 0.15 + d.tv("pride") * 0.15
+
+
+## Grudges climb a ladder. Above theft and duels sits poison, for the cold-blooded.
+func _consider_poisoners() -> void:
+	for d in sim.cast:
+		if schemes.has(d.id) or d.down or d.role == "prior" or ruthlessness(d) < RUTHLESS:
+			continue
+		var worst = null
+		var g := POISON_GRUDGE
+		for oid in d.rel.keys():
+			if float(d.rel[oid]["grudge"]) >= g and oid != d.id:
+				g = float(d.rel[oid]["grudge"])
+				worst = sim.by_id[oid]
+		if worst != null and rng.randf() < 0.35:
+			start_poison_scheme(d, worst, "a grudge that won't heal")
+
+
+## Public, so hidden-heart antagonists (a planted spy told to poison an Elder) can use it too.
+func start_poison_scheme(d, target, reason: String) -> void:
+	if schemes.has(d.id) or d == target:
+		return
+	schemes[d.id] = {"target": target.id, "stage": "fetch", "plot": -1}
+	d.add_memory("Decided %s should taste something bitter." % target.short_name(), 0.95)
+	d.say("(staring at %s's bowl)" % target.given_name)
+	sim.log_event("%s decides to poison %s (%s). First, rat bane from the woodshed." % [sim.link(d), sim.link(target), reason], false)
+
+
+## A watch-mode nudge (P): the coldest heart with the worst grudge starts a poison plot now.
+func nudge_poison() -> void:
+	var best = null
+	var best_target = null
+	var best_score := -INF
+	for d in sim.cast:
+		if schemes.has(d.id) or d.down:
+			continue
+		for o in sim.cast:
+			if o == d:
+				continue
+			var s: float = ruthlessness(d) + float(d.rel_to(o.id)["grudge"]) + rng.randf() * 0.2
+			if s > best_score:
+				best_score = s
+				best = d
+				best_target = o
+	if best == null:
+		return
+	var r: Dictionary = best.rel_to(best_target.id)
+	r["grudge"] = maxf(float(r["grudge"]), POISON_GRUDGE)
+	start_poison_scheme(best, best_target, "a nudge from the heavens")
+
+
+func _woodshed_quiet(d) -> bool:
+	if rat_bane <= 0:
+		return false
+	for o in sim.cast:
+		if o != d and not o.asleep and map.room_at(o.tile) == "woodshed" and o.activity != "nap":
+			return false
+	return true
+
+
+## Nobody else in the kitchen. The cook can poison anytime they're alone; anyone else needs
+## the cook out of the room.
+func _kitchen_window(d) -> bool:
+	var m: float = sim.minute_of_day()
+	if m >= 1250.0 or m < 300.0:
+		return false
+	var ev: Dictionary = sim.current_event()
+	if not ev.is_empty() and ev["kind"] == "meal":
+		return false
+	for o in sim.cast:
+		if o == d or o.asleep:
+			continue
+		if map.room_at(o.tile) == "refectory":
+			return false
+	return true
+
+
+func _took_bane(d) -> void:
+	if not schemes.has(d.id) or rat_bane <= 0:
+		return
+	rat_bane -= 1
+	schemes[d.id]["stage"] = "carry"
+	var plot := _next_plot
+	_next_plot += 1
+	schemes[d.id]["plot"] = plot
+	plots[plot] = {"schemer": d.id, "target": schemes[d.id]["target"], "witnesses": {}, "day": sim.day()}
+	d.add_memory("Took a twist of rat bane from the woodshed.", 0.8)
+	sim.log_event("%s pockets a twist of rat bane from the woodshed jar." % sim.link(d), false)
+	_witness_check(d, plot, 4, 0.25, "taking something from the rat bane jar")
+
+
+func _tainted(d) -> void:
+	if not schemes.has(d.id):
+		return
+	var s: Dictionary = schemes[d.id]
+	var target = sim.by_id[s["target"]]
+	tainted[target.id] = {"by": d.id, "dose": rng.randf_range(0.75, 1.1), "plot": s["plot"]}
+	s["stage"] = "waiting"
+	d.add_memory("Rubbed rat bane into %s's bowl." % target.short_name(), 0.95)
+	sim.log_event("%s rubs rat bane into %s's bowl on the kitchen shelf." % [sim.link(d), sim.link(target)], false)
+	_witness_check(d, s["plot"], 7, 0.45, "fiddling with %s's bowl" % target.given_name)
+	# A cunning poisoner gets ahead of the story and points at the kitchen.
+	if d.role != "cook" and d.tv("honesty") < 0.3 and cook() != null:
+		_add_rumour(d, "poison:%d" % s["plot"], {"type": "poison", "suspect": cook().id, "victim": target.id, "plot": s["plot"]})
+
+
+func _witness_check(d, plot: int, radius: int, base: float, what: String) -> void:
+	for o in sim.cast:
+		if o == d or o.asleep or o.down:
+			continue
+		var dist: int = absi(o.tile.x - d.tile.x) + absi(o.tile.y - d.tile.y)
+		if dist > radius:
+			continue
+		var notice: float = base + 0.35 * o.tv("curiosity") - 0.03 * dist
+		if not sim.roll(d, 1.0 - notice):
+			var strength := 1.0 if dist <= 3 else 0.5
+			plots[plot]["witnesses"][o.id] = strength
+			o.add_memory("Saw %s %s." % [d.short_name(), what], 0.6 + 0.2 * strength)
+			sim.log_event("%s sees %s %s." % [sim.link(o), sim.link(d), what], false)
+
+
+func _poisoned(d, t: Dictionary) -> void:
+	d.take_hit("poison", float(t["dose"]))
+	d.mood = maxf(-1.0, d.mood - 0.5)
+	d.add_memory("Collapsed after eating. Poison!", 1.0)
+	var poisoner = sim.by_id[t["by"]]
+	if schemes.has(poisoner.id):
+		schemes.erase(poisoner.id)
+		var r: Dictionary = poisoner.rel_to(d.id)
+		r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.5)
+		poisoner.add_memory("Watched %s fall. It is done." % d.short_name(), 0.9)
+	if d.down:
+		sim.log_event("[color=#ff9090]%s clutches their stomach and collapses at the table![/color]" % sim.link(d), true)
+	else:
+		sim.log_event("[color=#ff9090]%s doubles over, retching. Something in their bowl was wrong.[/color]" % sim.link(d), true)
+	if not meal.is_empty():
+		meal["sick"].append(d.id)
+	_open_incident({"kind": "poison", "victims": [d.id], "plot": t["plot"], "meal": meal.get("key", ""), "dish": meal.get("dish", "food")})
+
+
+func _open_incident(inc: Dictionary) -> void:
+	# Several sick at one meal are one incident.
+	for other in incidents:
+		if other["meal"] == inc["meal"] and inc["meal"] != "":
+			for v in inc["victims"]:
+				if not other["victims"].has(v):
+					other["victims"].append(v)
+			if inc["kind"] == "poison":
+				other["kind"] = "poison"
+				other["plot"] = inc["plot"]
+			return
+	inc["at"] = sim.total_minutes + 25.0
+	incidents.append(inc)
+	var k = cook()
+	if k != null and not inc["victims"].has(k.id):
+		sim.log_event("Every head in the Refectory turns slowly toward %s." % sim.link(k), true)
+		suspected_cook += 0.3
+
+
+## The Prior asks questions. The cook is always asked first.
+func _investigate(inc: Dictionary) -> void:
+	var k = cook()
+	var judge = null
+	for d in sim.cast:
+		if d.role == "prior" and not d.down:
+			judge = d
+	if judge == null:
+		judge = sim.by_id[inc["victims"][0]]
+	var victims: Array = []
+	for v in inc["victims"]:
+		victims.append(sim.by_id[v])
+	var vnames: Array = victims.map(func(v): return v.short_name())
+	sim.log_event("%s gathers everyone in the Refectory to ask who made %s sick." % [sim.link(judge), " and ".join(PackedStringArray(vnames))], true)
+
+	var scores := {}
+	if k != null and not inc["victims"].has(k.id):
+		scores[k.id] = 0.5 + (0.3 if inc["kind"] == "spoiled" else 0.0) - 0.3 * float(judge.rel_to(k.id)["affection"]) + suspected_cook * 0.2
+		sim.log_event("%s questions %s first. %s" % [sim.link(judge), sim.link(k), "\"Me? I feed you every day!\""], true)
+		_say(k, "accused")
+		k.face -= 0.1
+		k.mood = maxf(-1.0, k.mood - 0.2)
+		# Everyone the cook ever slipped extra dumplings to speaks up.
+		var vouchers: Array = []
+		for o in sim.cast:
+			if o != k and int(favours.get(o.id, 0)) > 0 and float(o.rel_to(k.id)["affection"]) > 0.1 and o.tv("honesty") > 0.25:
+				vouchers.append(o)
+		for o in vouchers:
+			scores[k.id] = float(scores[k.id]) - 0.12
+		if not vouchers.is_empty():
+			_say(vouchers[0], "vouch")
+			var names: Array = vouchers.map(func(o): return o.short_name())
+			sim.log_event("%s %s up for the cook. (%s eaten the cook's extra dumplings.)" % [" and ".join(PackedStringArray(names)), "speaks" if names.size() == 1 else "speak", "They have" if names.size() > 1 else "Has"], true)
+
+	var plot: Dictionary = plots.get(inc["plot"], {})
+	if inc["kind"] == "poison" and not plot.is_empty():
+		# The woodshed jar.
+		if rat_bane < rat_bane_checked:
+			sim.log_event("Someone checks the woodshed: the rat bane jar is lighter than it should be. This was no spoiled tofu.", true)
+			rat_bane_checked = rat_bane
+		var schemer = sim.by_id[plot["schemer"]]
+		for wid in plot["witnesses"].keys():
+			var w = sim.by_id[wid]
+			if w == schemer:
+				continue
+			var fear: float = maxf(0.0, schemer.fighting - w.fighting) * 0.5
+			var speak: float = 0.3 + 0.5 * w.tv("honesty") + 0.3 * float(w.rel_to(inc["victims"][0]).get("affection", 0.0)) - fear - 0.3 * float(w.rel_to(schemer.id)["affection"])
+			if sim.roll(w, speak):
+				scores[schemer.id] = float(scores.get(schemer.id, 0.0)) + float(plot["witnesses"][wid])
+				sim.log_event("%s steps forward: \"I saw %s by the bowls.\"" % [sim.link(w), sim.link(schemer)], true)
+			else:
+				sim.log_event("%s saw %s at the bowls, and says nothing." % [sim.link(w), sim.link(schemer)], false)
+	elif inc["kind"] == "spoiled":
+		var off := spoiled_amount()
+		if off > 0.0 or inc["dish"].find("tofu") >= 0 or inc["dish"].find("greens") >= 0:
+			sim.log_event("%s sniffs the stores. Some of it has turned. \"Not poison. Carelessness.\"" % sim.link(judge), true)
+			if k != null:
+				k.face -= 0.15
+				var rr: Dictionary = judge.rel_to(k.id)
+				rr["respect"] = float(rr["respect"]) - 0.1
+				k.add_memory("Scolded before everyone for spoiled food.", 0.7)
+				suspected_cook = maxf(0.0, suspected_cook - 0.2)
+			return
+
+	var accused = null
+	var best := 0.45
+	for id in scores.keys():
+		if float(scores[id]) > best:
+			best = float(scores[id])
+			accused = sim.by_id[id]
+	if accused == null:
+		sim.log_event("Nobody is named. The case is left open, and people eat warily.", true)
+		if k != null and not inc["victims"].has(k.id):
+			for d in sim.cast:
+				if d != k and rng.randf() < 0.5:
+					_add_rumour(d, "poison:%d" % inc.get("plot", -1), {"type": "poison", "suspect": k.id, "victim": inc["victims"][0], "plot": inc.get("plot", -1)})
+		return
+	var truth: bool = not plot.is_empty() and accused.id == plot["schemer"]
+	accused.face -= 0.4
+	accused.mood = maxf(-1.0, accused.mood - 0.4)
+	for v in victims:
+		if v != accused:
+			v.add_grudge(accused, 0.5, "poisoned my food")
+	if accused.role == "cook":
+		suspected_cook += 0.4
+		sim.log_event("%s names %s: \"The pot is yours. The fault is yours.\" The cook is barred from the stove's spice jar and watched at every meal." % [sim.link(judge), sim.link(accused)], true)
+		if not truth:
+			accused.add_grudge(judge, 0.2, "blamed me for poison")
+		if not truth and not plot.is_empty():
+			sim.log_event("%s, who really did it, keeps very still." % sim.link(sim.by_id[plot["schemer"]]), false)
+	else:
+		sim.log_event("%s names %s as the poisoner. %s is sent to kneel in the Reflection Cave, and nobody sits beside them." % [sim.link(judge), sim.link(accused), accused.given_name], true)
+		accused.add_memory("Exposed as a poisoner before the whole temple.", 1.0)
+		if k != null:
+			suspected_cook = maxf(0.0, suspected_cook - 0.4)
+			k.mood = minf(1.0, k.mood + 0.2)
+	for d in sim.cast:
+		if d != accused:
+			_add_rumour(d, "poison:%d" % inc.get("plot", -1), {"type": "poison", "suspect": accused.id, "victim": inc["victims"][0], "plot": inc.get("plot", -1)})
+
+
+# ---------------------------------------------------------------- notice board
+
+func _post_notice() -> void:
+	sim.notices = sim.notices.filter(func(n): return n["kind"] != "kitchen")
+	var t := "FROM THE KITCHEN.\n"
+	for chore in ["water", "wood", "lamps"]:
+		if rota.has(chore):
+			var who = sim.by_id[rota[chore]]
+			t += "  %s: %s\n" % [{"water": "Carry water to the vat", "wood": "Chop and haul firewood", "lamps": "Fill the lamps at dusk"}[chore], who.short_name()]
+	t += "Stores: %s.\n" % _stores_summary()
+	t += "Outside it is %d degrees. " % int(round(outdoor_temperature()))
+	t += "Do not touch the rat bane in the woodshed. Is for rats. Only rats."
+	var k = cook()
+	sim.notices.append({"kind": "kitchen", "title": "Kitchen rota", "by": k.full_title() if k != null else "the kitchen", "text": t})
+	sim.notices_version += 1
+
+
+# ---------------------------------------------------------------- inspect
+
+func describe_person(d) -> String:
+	var s := ""
+	if float(d.wounds.get("poison", 0.0)) > 0.05:
+		s += "[color=#b0e080]Sick to the stomach[/color]\n"
+	if d.role == "cook":
+		s += "[b]Cooking:[/b] %s" % _skill_word(cook_skill(d))
+		if suspected_cook > 0.3:
+			s += "  [color=#ff9090](the temple suspects them)[/color]"
+		s += "\n"
+	if favours.has(d.id):
+		s += "[b]Extra portions from the cook:[/b] %d\n" % int(favours[d.id])
+	for key in ["water", "wood", "lamps"]:
+		if rota.get(key, -1) == d.id:
+			s += "[b]Kitchen duty:[/b] %s%s\n" % [key, " (done)" if supply_done.get(key, false) else ""]
+	if sim.all_seeing:
+		if schemes.has(d.id):
+			var sc: Dictionary = schemes[d.id]
+			s += "[color=#ff8080][b]Scheme:[/b] poison %s (%s)[/color]\n" % [sim.by_id[sc["target"]].short_name(), sc["stage"]]
+		if tainted.has(d.id):
+			s += "[color=#ff8080]Their bowl is poisoned.[/color]\n"
+		s += "[b]Ruthlessness:[/b] %.2f\n" % ruthlessness(d)
+	if s == "":
+		return ""
+	return "\n[b]Kitchen[/b]\n" + s
+
+
+func describe_tile(t: Vector2i) -> String:
+	if map.room_at(t) != "refectory" and map.room_at(t) != "woodshed":
+		return ""
+	var s := "\n[b]Kitchen and supplies[/b]\n"
+	s += "Cuisine: %s style. " % cuisine.get("name", "plain")
+	if not meal.is_empty():
+		s += "On the tables now: [b]%s[/b] (%s).\n" % [meal["dish"], meal["grade"]]
+	else:
+		s += "No meal is out right now.\n"
+	s += "Stores: %s\n" % _stores_summary()
+	var off := spoiled_amount()
+	if off > 0.0:
+		s += "[color=#c0a060]Some of it smells off (%.0f meals' worth).[/color]\n" % off
+	s += "Storeroom %d°C, outside %d°C%s\n" % [int(round(storeroom_temperature())), int(round(outdoor_temperature())),
+		", cellar %d°C" % int(round(cellar_temperature())) if has_cellar else ""]
+	s += "Water vat: %d of %d buckets   Firewood by stove: %d   Split in woodshed: %d\n" % [int(water), int(VAT_MAX), int(firewood), int(split_wood)]
+	s += "Lamp oil: %.1f jars' worth\n" % lamp_oil
+	if sim.all_seeing:
+		s += "Rat bane doses in the woodshed jar: %d\n" % rat_bane
+		for b in stores:
+			s += "  %s x%.1f, fresh %d%%\n" % [INGREDIENTS[b["key"]]["name"], b["qty"], int(float(b["fresh"]) * 100.0)]
+	return s
+
+
+## Bowls on the refectory tables while a meal is being eaten, and the dish name over the room.
+func _draw_meal(T: int) -> void:
+	if meal.is_empty() or map == null:
+		return
+	var q: float = meal["quality"]
+	var col := Color(0.85, 0.72, 0.45) if q > 0.45 else Color(0.55, 0.5, 0.42)
+	if q > 0.7:
+		col = Color(0.95, 0.8, 0.4)
+	for s in sim.map.seats:
+		var tbl := Vector2i(s.x, s.y + 1 if map.objects.get(Vector2i(s.x, s.y + 1), "") == "table" else s.y - 1)
+		if map.objects.get(tbl, "") != "table":
+			continue
+		var c := Vector2(tbl * T) + Vector2(16, 16)
+		var seat_here: bool = sim.seat_occ.has(s)
+		var off := Vector2(0, -5 if tbl.y > s.y else 5)
+		draw_circle(c + off, 6, Color(0.92, 0.9, 0.84))
+		if seat_here:
+			draw_circle(c + off, 4, col)
+	var font := ThemeDB.fallback_font
+	var rr: Rect2i = map.rooms["refectory"]["rect"]
+	draw_string(font, Vector2(rr.position.x * T + 6, rr.position.y * T + 14), "%s: %s" % [meal["ev"].capitalize(), meal["dish"]],
+		HORIZONTAL_ALIGNMENT_LEFT, 12 * T, 13, Color(1, 0.95, 0.75))
+
+
+static func _skill_word(v: float) -> String:
+	if v > 0.75:
+		return "a master of the wok"
+	if v > 0.5:
+		return "a good cook"
+	if v > 0.3:
+		return "competent"
+	return "dangerous with a ladle"
+
+
+func _say(d, kind: String, subs: Dictionary = {}) -> void:
+	var arr: Array = KBARKS.get(kind, [])
+	if arr.is_empty():
+		return
+	var line: String = arr[rng.randi_range(0, arr.size() - 1)]
+	for k in subs.keys():
+		line = line.replace("{" + k + "}", str(subs[k]))
+	d.say(line)
+
+
+# ---------------------------------------------------------------- drawing (placeholder art)
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	var T: int = TempleMap.TILE
+	_draw_meal(T)
+	# Storage jars.
+	for i in JARS.size():
+		var p: Vector2 = Vector2(JARS[i] * T)
+		draw_circle(p + Vector2(10, 18), 9, Color(0.55, 0.36, 0.22))
+		draw_circle(p + Vector2(23, 20), 7, Color(0.62, 0.48, 0.30))
+		if spoiled_amount() > 0.0 and i == 0:
+			draw_circle(p + Vector2(16, 6), 3, Color(0.55, 0.7, 0.3, 0.7))
+	# Bowl shelf.
+	for t in SHELF:
+		var p: Vector2 = Vector2(t * T)
+		draw_rect(Rect2(p + Vector2(0, 6), Vector2(32, 20)), Color(0.42, 0.26, 0.14))
+		for j in 3:
+			draw_circle(p + Vector2(6 + j * 10, 14), 4, Color(0.9, 0.88, 0.82))
+	if sim.all_seeing and not tainted.is_empty():
+		draw_circle(Vector2(SHELF[0] * T) + Vector2(16, 14), 7, Color(0.4, 1.0, 0.4, 0.6))
+	# Water vat with its level.
+	var vp := Vector2(VAT * T)
+	draw_circle(vp + Vector2(16, 16), 13, Color(0.35, 0.30, 0.26))
+	draw_circle(vp + Vector2(16, 16), 10.0 * clampf(water / VAT_MAX, 0.05, 1.0), Color(0.25, 0.45, 0.65))
+	# Firewood bin.
+	var bp := Vector2(BIN * T)
+	draw_rect(Rect2(bp + Vector2(2, 4), Vector2(28, 26)), Color(0.30, 0.22, 0.14))
+	for j in int(clampf(firewood / 3.0, 0.0, 4.0)):
+		draw_rect(Rect2(bp + Vector2(4, 24 - j * 6), Vector2(24, 4)), Color(0.58, 0.40, 0.22))
+	# Woodshed jars.
+	draw_circle(Vector2(OIL_JAR * T) + Vector2(16, 16), 10, Color(0.62, 0.52, 0.20))
+	draw_circle(Vector2(BANE_JAR * T) + Vector2(16, 18), 8, Color(0.30, 0.33, 0.28))
+	draw_line(Vector2(BANE_JAR * T) + Vector2(12, 14), Vector2(BANE_JAR * T) + Vector2(20, 22), Color(0.9, 0.9, 0.85), 1.5)
+	draw_line(Vector2(BANE_JAR * T) + Vector2(20, 14), Vector2(BANE_JAR * T) + Vector2(12, 22), Color(0.9, 0.9, 0.85), 1.5)
+	# Stove smoke while cooking.
+	if stove_heat > 0.0:
+		var sp := Vector2(map.COOK_SPOT * T) + Vector2(32, 16)
+		draw_circle(sp, 6.0 + 4.0 * stove_heat, Color(0.8, 0.8, 0.8, 0.25 * stove_heat))
+	# Lamps.
+	for l in lamps:
+		var c: Vector2 = Vector2(l["tile"] * T) + Vector2(16, 16)
+		if lamp_lit(l):
+			draw_circle(c, 40, Color(1.0, 0.75, 0.3, 0.12))
+		draw_rect(Rect2(c + Vector2(-4, -12), Vector2(8, 10)), Color(0.85, 0.25, 0.15) if lamp_lit(l) else Color(0.35, 0.2, 0.15))

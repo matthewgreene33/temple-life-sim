@@ -148,7 +148,8 @@ func available_action() -> Dictionary:
 		if not ev.is_empty() and ev["kind"] == "meal":
 			if done_events.has(ev["id"]):
 				return {"label": "Sit (you already ate)", "kind": "sit", "event": {}}
-			return {"label": "Sit down for %s" % ev["name"].to_lower(), "kind": "eat", "event": ev}
+			var dish: String = sim.kitchen.dish_for(ev)
+			return {"label": "Sit down for %s%s" % [ev["name"].to_lower(), (": " + dish) if dish != "" else ""], "kind": "eat", "event": ev}
 		return {"label": "Sit on the bench", "kind": "sit", "event": {}}
 	if tile == sim.map.INCENSE_SPOT and not sim.incense_lit and m >= 240.0 and m < 720.0:
 		return {"label": "Light fresh incense", "kind": "incense"}
@@ -246,7 +247,11 @@ func _private_prayer() -> void:
 func _eat(ev: Dictionary) -> void:
 	sim._take_seat(self, tile)
 	var eat_for := minf(20.0, float(ev["end"]) - sim.minute_of_day())
-	_start("eat", maxf(eat_for, 3.0), "Eating %s" % ev["name"].to_lower(), _finish_meal.bind(ev))
+	var dish: String = sim.kitchen.dish_for(ev)
+	var what: String = ev["name"].to_lower() if dish == "" else dish
+	_start("eat", maxf(eat_for, 3.0), "Eating %s" % what, _finish_meal.bind(ev))
+	if dish != "":
+		say("Mm. %s." % dish.capitalize())
 
 
 func _player_dusted(t: Vector2i) -> void:
