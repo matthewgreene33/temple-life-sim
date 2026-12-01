@@ -49,6 +49,12 @@ func reconsider() -> void:
 
 # ---------------------------------------------------------------- walking (real time, 4-way)
 
+func _abort() -> void:
+	super._abort()
+	step_target = NO_STEP
+	step_progress = 0.0
+
+
 func is_busy() -> bool:
 	return down or fight != null or activity != ""
 

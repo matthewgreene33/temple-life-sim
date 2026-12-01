@@ -314,3 +314,30 @@ func test_ui_panels_render() -> void:
 	ui.toast("hello")
 	assert_true(ui.toast_box.get_child_count() > 0, "toasts show")
 	H.stop(sim)
+
+
+## Real frames (not just sim steps): the UI, camera, director, shroud and pause filter all tick.
+func test_live_frames_in_both_modes() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	sim.set_speed(3)
+	for i in 90:
+		await tree.process_frame
+	sim.toggle_pause()
+	for i in 10:
+		await tree.process_frame
+	assert_true(sim.ui.held_breath.visible, "the held-breath filter shows while paused")
+	sim.mode.set_watch(true)
+	sim.set_speed(6)
+	sim.mode.toggle_director()
+	sim.set_all_seeing(true)
+	for i in 120:
+		await tree.process_frame
+	sim.mode.skip_to_next_event()
+	for i in 60:
+		await tree.process_frame
+	assert_true(sim.total_minutes > 300.0, "time moved (%.0f)" % sim.total_minutes)
+	sim.mode.set_watch(false)
+	sim.speed_index = 0
+	H.stop(sim)

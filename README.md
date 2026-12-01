@@ -38,22 +38,41 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
 | **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
 | **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
-| Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
+| Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `scripts/ui/`, `main.gd` → `describe` | §24 |
 
-### Controls
+### Play mode and watch mode
 
-| Key / mouse | Does |
-|---|---|
-| Click a person | Inspect them (click a name in the feed to jump to them) |
-| Click a dusty floor tile | See the footprints on it (who left them is only shown in All-seeing) |
-| Click the notice board, or **N** | Read the notice board |
-| **Space** | Pause / resume |
-| **1**–**6** | Speed: 1x, 2x, 4x, 8x, 16x, 32x game minutes per second (1x ≈ 24 real minutes a day) |
-| **Tab** | All-seeing view (watch mode's "god view") |
-| **F** | Follow the selected person |
-| WASD / arrows / right-drag, mouse wheel | Pan and zoom |
-| **R** | Start a new Season (new temple seed) |
-| **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+The Season starts in **play mode**: you are a new outer disciple (gold marker), with a bed, a
+belonging, and a line on the duty rota like everyone else. Press **P** to switch to **watch mode**,
+where your disciple runs on autopilot and you get the god view (§24b). The choice is remembered
+when you start a new Season.
+
+| Key / mouse | Play mode | Watch mode |
+|---|---|---|
+| **WASD** / arrows | Walk (4-way, tile by tile). While paused: pan | Pan |
+| **E** | Interact: talk, read the board, kneel on a cushion at prayer, sit at a bench at a meal, dust a dusty floor, light incense, train, sleep in your bed, sit by the well | |
+| **Space** | Pause. The temple holds its breath: you can pan, zoom and inspect, but not act | Pause |
+| **1**–**6** | Speed (play mode stops at 4x) | Speed 1x to 32x |
+| **.** | | Skip to the next scheduled event (stops early if something big happens) |
+| **G** | | Auto-director: the camera cuts between highlights, with "meanwhile" shots between |
+| **Tab** | | All-seeing (traits, schemes, secret feed lines) |
+| **C** | Camera back to you | |
+| Click a person | Inspect (only what you know) | Inspect (fair view, or everything with All-seeing) |
+| **F** | Follow the selected person | Follow |
+| **N** / **J** | Notice board / your journal | Notice board / journal |
+| Right-drag, wheel | Pan, zoom | Pan, zoom |
+| **R** / **B** | New Season / summon a beast | |
+
+**What your character knows (§24d).** In play mode the feed shows what you saw: news from
+elsewhere arrives later marked *(heard)*, and secrets never arrive. Rooms you have never entered are
+shrouded. The inspect panel learns people the way you would: names when you get close, their
+spikiest traits first as you spend time near them, habits after a while, how they feel about you,
+and rumours you have heard.
+
+**The notice board (§25b).** Read it (N, or E at the board), set **Remind me** on any event for a
+chime an hour before, and post your own notice while standing at the board: an invitation to tea
+(people who read the board decide whether to come, by how much they like you), a LOST notice, a
+CHALLENGE to a duel, or free text.
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 
@@ -76,7 +95,10 @@ scripts/cast_generator.gd  Names, traits, quirks, items, beds, and the seeded ri
 scripts/combat.gd      Fights: exchanges, duels, sparring, beast encounters, styles, moves, legendary blades
 scripts/beast.gd       Procedural beasts: base bodies, stacked traits, behaviour, layered placeholder drawing
 scripts/lines.gd       Barks and catchphrases in the house broken-translation voice
-scripts/ui.gd          Clock bar, speed buttons, feed, inspect panel, notice board popup
+scripts/ui.gd          Wires the UI together: watch bar, feed, toasts, hint line
+scripts/ui/            Clock dial, inspect panel + portrait slot, notice board/journal, pause filter
+scripts/player/        The player character (a Disciple the player drives)
+scripts/watch/         Play/watch mode, camera, auto-director, what the player knows, the shroud
 docs/                  Design documents
 ```
 
