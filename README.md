@@ -38,6 +38,7 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
 | **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
 | **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
+| **Ghosts, letters and family feuds** (rare ghosts with unfinished business that move on with a blessing or turn poltergeist; letters from home that bring news, debts, marriages and summons, and can be snooped, stolen, forged or lost in the rain; families with histories, starting bonuses, blood feuds that escalate or end through apology, mediation, sworn siblinghood, marriage, saving a life or fighting a beast together) | `scripts/kin/` | §27, §28, §29 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -54,6 +55,7 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | WASD / arrows / right-drag, mouse wheel | Pan and zoom |
 | **R** | Start a new Season (new temple seed) |
 | **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+| **G** / **L** / **K** | Nudges: raise a ghost, send someone an urgent letter, stir up a family feud |
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 

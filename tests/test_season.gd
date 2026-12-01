@@ -49,7 +49,8 @@ func test_simulated_season() -> void:
 
 	assert_true(bad.is_empty(), "invariants broken: %s" % str(bad.keys().slice(0, 8)))
 	assert_eq(sim.day(), DAYS + 1, "clock reached the next day")
-	assert_eq(sim.cast.size(), 12, "nobody vanished (nobody dies yet)")
+	var away: int = sim.kin.away.size() + sim.kin.gone.size() if sim.get("kin") != null else 0
+	assert_eq(sim.cast.size() + away, 12, "nobody vanished (people may leave by letter, but nobody dies yet)")
 	assert_gte(sim.beasts_seen, 1, "the day-2 beast came through the gate")
 	assert_gte(sim.notices.size(), 1, "notices were pinned on the board")
 

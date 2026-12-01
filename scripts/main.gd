@@ -9,6 +9,7 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Kin = preload("res://scripts/kin/kin.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +51,7 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -107,6 +109,10 @@ func _ready() -> void:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+
+	kin = Kin.new()
+	add_child(kin)
+	kin.setup(self)
 
 	camera = Camera2D.new()
 	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
@@ -218,6 +224,8 @@ func _sim_step(m: float) -> void:
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
+	if kin != null:
+		kin.step(m)
 
 
 func _once(key: String) -> bool:
@@ -273,6 +281,8 @@ func _new_day() -> void:
 	map.forget_old_prints(total_minutes, 2880.0)
 	if day() > 1:
 		log_event("[b]Day %d of the Season.[/b]" % day(), true)
+	if kin != null:
+		kin.new_day()
 
 
 # ---------------------------------------------------------------- feed
@@ -286,7 +296,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 3000:   # long enough to keep a few days of history once many systems log
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -928,6 +938,8 @@ func describe(d) -> String:
 		shown += 1
 	if shown == 0:
 		s += "  (nobody in particular yet)\n"
+	if kin != null:
+		s += kin.describe(d)
 	s += "\n[b]Belongings[/b]\n"
 	for it in d.items:
 		if all_seeing:
