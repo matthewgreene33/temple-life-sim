@@ -1,0 +1,585 @@
+extends Node
+## Play mode and watch mode (systems-map.md §1, §24, §25b).
+##
+## Owns everything about how a person experiences the simulation, so main.gd stays the sim:
+##   - the player character (spawned into the cast) and their controls
+##   - play mode vs watch mode (P), the speed cap in play mode, "skip to next event"
+##   - the camera: free pan, follow, return-to-you, and the auto-director's cuts
+##   - what the player knows (knowledge.gd) and the shroud over unvisited rooms
+##   - reminders, the journal, and notices the player posts (tea, LOST, CHALLENGE, free text)
+##
+## main.gd calls into this node from a handful of one-line hooks:
+##   _ready (create), speed()/set_speed() (skip and cap), _move_camera(), _unhandled_input(),
+##   log_event() (on_event + entry_visible), set_all_seeing() (allows_all_seeing).
+
+const TempleMap = preload("res://scripts/temple_map.gd")
+const CastGenerator = preload("res://scripts/cast_generator.gd")
+const Combat = preload("res://scripts/combat.gd")
+const Lines = preload("res://scripts/lines.gd")
+const PlayerCharacter = preload("res://scripts/player/player_character.gd")
+const Knowledge = preload("res://scripts/watch/knowledge.gd")
+const Director = preload("res://scripts/watch/director.gd")
+const Shroud = preload("res://scripts/watch/shroud.gd")
+
+const PLAY_MAX_SPEED := 3          # index into main.SPEEDS: 4x is the fastest in play mode
+const SKIP_SPEED := 240.0          # game minutes per real second while skipping
+const PAN_SPEED := 600.0
+const TEA_PLACES := [
+	{"name": "the well", "room": "courtyard", "spot": Vector2i(29, 17)},
+	{"name": "the Refectory", "room": "refectory", "spot": Vector2i(7, 22)},
+	{"name": "the Training Yard", "room": "courtyard", "spot": Vector2i(22, 22)},
+	{"name": "the old tree in the east courtyard", "room": "courtyard", "spot": Vector2i(37, 16)},
+]
+
+## Survives "New Season" (the scene reloads), so watchers stay watchers.
+static var start_watch := false
+
+var sim
+var watch := false
+var player = null
+var knowledge
+var director
+var shroud
+var detached := false
+var skipping := false
+var skip_until := 0.0
+var skip_reason := ""
+var reminders: Array = []          # {key, name, day, start, fired}
+var journal := {}                  # key -> {name, day, start, where}
+var gatherings: Array = []         # tea parties the player hosts
+var _tea_count := 0
+var _url_re := RegEx.new()
+var _chime: AudioStreamPlayer
+var _last_day := 0
+
+
+func _ready() -> void:
+	_url_re.compile("\\[url=(\\d+)\\]")
+	knowledge = Knowledge.new()
+	knowledge.sim = sim
+	director = Director.new()
+	director.sim = sim
+	_spawn_player()
+	shroud = Shroud.new()
+	shroud.sim = sim
+	shroud.z_index = 20
+	sim.add_child(shroud)
+	_chime = AudioStreamPlayer.new()
+	_chime.stream = _make_chime()
+	_chime.volume_db = -6.0
+	add_child(_chime)
+	watch = start_watch
+	player.set_controlled(not watch)
+	_last_day = sim.day()
+
+
+# ---------------------------------------------------------------- the player character
+
+func _spawn_player() -> void:
+	var g := RandomNumberGenerator.new()
+	g.seed = int(sim.season_seed) * 31 + 7
+	var p = PlayerCharacter.new()
+	p.sim = sim
+	p.map = sim.map
+	p.rng = sim.rng
+	p.id = sim.cast.size()
+	var used := {}
+	for d in sim.cast:
+		used[d.surname] = true
+	var nm: Array = CastGenerator._unique_name(g, used)
+	p.surname = nm[0]
+	p.given_name = nm[1]
+	p.honorific = "Sister" if g.randf() < 0.5 else "Brother"
+	for t in CastGenerator.TRAITS:
+		p.traits[t] = CastGenerator._spiky(g)
+	p.role = "outer"
+	p.rank = "Outer disciple (new arrival)"
+	p.hall = "No hall"
+	p.age = g.randi_range(15, 19)
+	p.robe = Color(0.62, 0.62, 0.64).lerp(Color(0.85, 0.7, 0.35), 0.18)
+	p.skin = Color(0.93, 0.78, 0.62).lerp(Color(0.62, 0.45, 0.32), g.randf())
+	p.home = CastGenerator.HOMES[g.randi_range(0, CastGenerator.HOMES.size() - 1)]
+	p.quirks = CastGenerator._pick_n(g, CastGenerator.QUIRKS, 2)
+	p.coping = CastGenerator.COPING[g.randi_range(0, CastGenerator.COPING.size() - 1)]
+	p.catchphrase = Lines.CATCHPHRASES[g.randi_range(0, Lines.CATCHPHRASES.size() - 1)]
+	p.backstory = ["Arrived at the Mountain Gate three days ago with one bundle and a lot of hope."]
+	p.sandal = CastGenerator.SANDALS[g.randi_range(0, CastGenerator.SANDALS.size() - 1)]
+	p.foot_size = CastGenerator.SIZES[g.randi_range(0, CastGenerator.SIZES.size() - 1)]
+	var bed := _free_bed(p.id)
+	p.bed_tile = bed["tile"]
+	p.dorm = bed["dorm"]
+	p.tile = p.bed_tile
+	var next_item := 0
+	for it in sim.items:
+		next_item = maxi(next_item, int(it["id"]) + 1)
+	for it in CastGenerator._pick_n(g, CastGenerator.ITEMS, 1):
+		var item := {"id": next_item, "name": it["name"], "value": it["value"], "owner": p.id,
+			"mark": CastGenerator.MARKS[g.randi_range(0, CastGenerator.MARKS.size() - 1)], "location": "chest", "missed": false}
+		p.items.append(item)
+	p.fighting = g.randf_range(0.12, 0.32)
+	p.style = Combat.make_style(g)
+	p.signature = Combat.make_signature(g, p.style)
+	sim.cast.append(p)
+	sim.by_id[p.id] = p
+	sim.items.append_array(p.items)
+	sim.add_child(p)
+	player = p
+
+
+func _free_bed(id: int) -> Dictionary:
+	var taken := {}
+	for d in sim.cast:
+		taken[d.bed_tile] = true
+	var want: int = (id % 2) * 8 + id / 2
+	if want < sim.map.beds.size() and not taken.has(sim.map.beds[want]["tile"]):
+		return sim.map.beds[want]
+	for b in sim.map.beds:
+		if not taken.has(b["tile"]):
+			return b
+	return sim.map.beds[0]
+
+
+func is_player(d) -> bool:
+	return d != null and d == player
+
+
+# ---------------------------------------------------------------- modes and speed
+
+func set_watch(on: bool) -> void:
+	watch = on
+	start_watch = on
+	player.set_controlled(not on)
+	skipping = false
+	if not on:
+		director.auto = false
+		if sim.all_seeing:
+			sim.set_all_seeing(false)
+		if sim.speed_index > PLAY_MAX_SPEED:
+			sim.set_speed(PLAY_MAX_SPEED)
+		detached = false
+		sim.log_event("You take up your own life again: %s." % sim.link(player), true)
+	else:
+		sim.log_event("You step back and watch. %s carries on without you." % sim.link(player), true)
+	if sim.ui != null:
+		sim.ui.rebuild_feed()
+		sim.ui.refresh()
+
+
+func allows_all_seeing() -> bool:
+	return watch
+
+
+func max_speed_index() -> int:
+	return 6 if watch else PLAY_MAX_SPEED
+
+
+func speed_override() -> float:
+	return SKIP_SPEED if skipping else -1.0
+
+
+## Watch mode "skip to next event" (§24b): run fast until the next thing on the schedule
+## starts, or until the director spots something worth stopping for.
+func skip_to_next_event() -> void:
+	if not watch:
+		_toast("Skipping is for watch mode (P).")
+		return
+	if skipping:
+		skipping = false
+		return
+	var m: float = sim.minute_of_day()
+	var best := INF
+	var best_name := ""
+	for ev in sim.events_today:
+		var s := float(ev["start"])
+		if s > m + 1.0 and s < best:
+			best = s
+			best_name = ev["name"]
+	var base: float = float(sim.day() - 1) * 1440.0
+	if best == INF:
+		best = 1440.0 + 300.0
+		best_name = "the morning bell"
+	skip_until = base + best - 2.0
+	skip_reason = best_name
+	skipping = true
+	if sim.speed_index == 0:
+		sim.set_speed(sim.speed_before_pause)
+	_toast("Skipping ahead to %s..." % best_name)
+
+
+# ---------------------------------------------------------------- per frame
+
+func _process(delta: float) -> void:
+	var paused: bool = sim.speed_index == 0 and not skipping
+	if skipping and sim.total_minutes >= skip_until:
+		skipping = false
+		_toast("Now: %s" % skip_reason)
+	# The player walks in real time, a bit quicker when the sim runs faster.
+	if not watch and not paused:
+		var dir := _held_direction()
+		var rate := 3.5 * sqrt(maxf(1.0, float(sim.speed())))
+		player.drive(dir, delta, rate)
+		if dir != Vector2i.ZERO:
+			detached = false
+			sim.follow = false
+	if not watch and not paused:
+		knowledge.update(delta * float(sim.speed()))
+	director.update(delta)
+	if _last_day != sim.day():
+		_last_day = sim.day()
+		gatherings = gatherings.filter(func(g): return int(g["day"]) == sim.day())
+	_check_reminders()
+	_run_gatherings()
+
+
+func _held_direction() -> Vector2i:
+	# One axis at a time: 4-way movement, the most recent axis wins ties by order here.
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		return Vector2i(0, -1)
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		return Vector2i(0, 1)
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		return Vector2i(-1, 0)
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		return Vector2i(1, 0)
+	return Vector2i.ZERO
+
+
+## Called by main._move_camera every frame, paused or not (§24a: the camera never freezes).
+func update_camera(delta: float) -> void:
+	var cam: Camera2D = sim.camera
+	var keys_pan: bool = watch or sim.speed_index == 0
+	if keys_pan:
+		var dir := Vector2.ZERO
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			dir.x -= 1
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			dir.x += 1
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			dir.y -= 1
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			dir.y += 1
+		if dir != Vector2.ZERO:
+			detached = true
+			sim.follow = false
+			director.user_hold = 8.0
+			cam.position += dir * PAN_SPEED * delta / cam.zoom.x
+			return
+	var target = director.camera_target()
+	if target == null and sim.follow and sim.selected != null:
+		target = sim.selected
+	if target == null and not watch and not detached:
+		target = player
+	if target != null:
+		cam.position = cam.position.lerp(target.position, minf(1.0, delta * 5.0))
+
+
+func jump_camera_to(tile: Vector2i) -> void:
+	detached = true
+	sim.follow = false
+	director.user_hold = 8.0
+	sim.camera.position = sim.map.tile_center(tile)
+
+
+func recentre() -> void:
+	detached = false
+	sim.follow = false
+	director.user_hold = 0.0
+	if not watch:
+		sim.select(null)
+
+
+# ---------------------------------------------------------------- input
+
+## Returns true when the event was handled here and main should ignore it.
+func handle_input(event: InputEvent) -> bool:
+	if event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0:
+		detached = true
+		director.user_hold = 8.0
+		return false
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return false
+	match event.keycode:
+		KEY_E:
+			_interact()
+			return true
+		KEY_P:
+			set_watch(not watch)
+			return true
+		KEY_G:
+			toggle_director()
+			return true
+		KEY_PERIOD:
+			skip_to_next_event()
+			return true
+		KEY_J:
+			sim.ui.toggle_journal()
+			return true
+		KEY_C:
+			recentre()
+			return true
+		KEY_TAB:
+			if not watch:
+				_toast("All-seeing is for watch mode (P). In your own life you only know what you have seen.")
+				return true
+		KEY_ESCAPE:
+			if sim.ui.close_popups():
+				return true
+	return false
+
+
+func toggle_director() -> void:
+	if not watch:
+		_toast("The auto-director is for watch mode (P).")
+		return
+	director.auto = not director.auto
+	director.user_hold = 0.0
+	director.quiet = 999.0
+	_toast("Auto-director %s." % ("on: the camera will cut to whatever is interesting" if director.auto else "off"))
+	sim.ui.refresh()
+
+
+func _interact() -> void:
+	if watch:
+		_toast("You are watching. Press P to take control of %s." % player.short_name())
+		return
+	if sim.speed_index == 0:
+		_toast("Paused: you can look around, but not act.")
+		return
+	var kind: String = player.interact()
+	if kind == "board":
+		sim.ui.open_board()
+
+
+func interact_hint() -> String:
+	if watch or player == null:
+		return ""
+	if sim.speed_index == 0:
+		return "Paused: look around, click anyone to inspect"
+	var a: Dictionary = player.available_action()
+	if a.is_empty():
+		return ""
+	return "E: " + String(a["label"])
+
+
+# ---------------------------------------------------------------- feed hooks
+
+## Every feed entry passes through here as it is logged.
+func on_event(entry: Dictionary) -> void:
+	var ids: Array = []
+	for m in _url_re.search_all(entry["text"]):
+		var i := int(m.get_string(1))
+		if not ids.has(i):
+			ids.append(i)
+	entry["ids"] = ids
+	entry["where"] = Vector2i(-1, -1)
+	if not ids.is_empty() and sim.by_id.has(ids[0]):
+		entry["where"] = sim.by_id[ids[0]].tile
+	elif sim.combat != null and sim.combat.beast != null and is_instance_valid(sim.combat.beast) and entry["text"].contains(sim.combat.beast.beast_name):
+		entry["where"] = sim.combat.beast.tile
+	if watch:
+		entry["known"] = entry["public"]
+	else:
+		knowledge.judge(entry)
+	if entry_visible(entry):
+		director.on_entry(entry)
+		if skipping and float(entry.get("interest", 0.0)) >= 0.8:
+			skipping = false
+			_toast("Stopped skipping: something is happening.")
+
+
+func entry_visible(entry: Dictionary) -> bool:
+	if watch:
+		return entry["public"] or sim.all_seeing
+	return bool(entry.get("known", entry["public"]))
+
+
+# ---------------------------------------------------------------- reminders and journal (§25b)
+
+## Every event the player can read about: today's schedule plus duels set for later days.
+func upcoming_events() -> Array:
+	var out: Array = []
+	var m: float = sim.minute_of_day()
+	for ev in sim.events_today:
+		if float(ev["end"]) > m:
+			out.append({"key": "%d:%s" % [sim.day(), ev["id"]], "name": ev["name"], "day": sim.day(),
+				"start": float(ev["start"]), "where": sim.map.room_name(ev["room"]) if ev["room"] != "" else ""})
+	if sim.combat != null:
+		for ev in sim.combat.pending_duels:
+			out.append({"key": "%d:%s" % [ev["day"], ev["id"]], "name": ev["name"], "day": int(ev["day"]),
+				"start": float(ev["start"]), "where": "Training Yard"})
+	return out
+
+
+func note_read(events: Array) -> void:
+	for e in events:
+		journal[e["key"]] = e
+
+
+func has_reminder(key: String) -> bool:
+	for r in reminders:
+		if r["key"] == key:
+			return true
+	return false
+
+
+func toggle_reminder(e: Dictionary) -> void:
+	for r in reminders:
+		if r["key"] == e["key"]:
+			reminders.erase(r)
+			return
+	var r := e.duplicate()
+	r["fired"] = false
+	reminders.append(r)
+	journal[e["key"]] = e
+
+
+func _check_reminders() -> void:
+	var now: float = sim.total_minutes
+	for r in reminders:
+		if r["fired"]:
+			continue
+		var at: float = float(int(r["day"]) - 1) * 1440.0 + float(r["start"])
+		if now >= at - 60.0:
+			r["fired"] = true
+			var left := int(maxf(0.0, at - now))
+			_toast("[b]Reminder:[/b] %s %s." % [r["name"], "in %d minutes" % left if left > 0 else "is starting now"])
+			_chime.play()
+
+
+# ---------------------------------------------------------------- posting notices (§25b)
+
+func can_post_here() -> bool:
+	if watch:
+		return true
+	return absi(player.tile.x - TempleMap.BOARD_FRONT.x) + absi(player.tile.y - TempleMap.BOARD_FRONT.y) <= 2
+
+
+func _pin(title: String, text: String, kind: String) -> void:
+	sim.notices.append({"kind": kind, "title": title, "by": player.full_title(), "text": text})
+	sim.notices_version += 1
+	player.notices_read = sim.notices_version
+
+
+func post_free(title: String, text: String) -> void:
+	_pin(title.to_upper() if title != "" else "NOTICE", text, "player")
+	sim.log_event("%s pins a notice on the board: \"%s\"" % [sim.link(player), title if title != "" else text.left(40)], true)
+
+
+func post_lost(item: Dictionary, reward: int) -> void:
+	var text := "LOST: %s, marked with %s. Is very precious to %s. If you find, please return. Reward: %d coin and big thank." % [item["name"], item["mark"], player.full_title(), reward]
+	_pin("LOST", text, "lost")
+	sim.log_event("%s pins a LOST notice for their %s on the board." % [sim.link(player), item["name"]], true)
+
+
+func post_challenge(target) -> void:
+	if target == null or target == player:
+		return
+	sim.combat.issue_challenge(player, target)
+
+
+## Tea at a time today. NPCs who read the board (or hear about it) decide whether to come,
+## using the same signals as any gathering (§25d): liking for the host, sociability, grudges.
+func post_tea(start_minute: float, place_index: int) -> bool:
+	if start_minute <= sim.minute_of_day() + 20.0:
+		return false
+	var place: Dictionary = TEA_PLACES[clampi(place_index, 0, TEA_PLACES.size() - 1)]
+	_tea_count += 1
+	var ev := {"id": "tea%d" % _tea_count, "name": "Tea with %s" % player.short_name(), "kind": "gathering",
+		"start": start_minute, "end": start_minute + 45.0, "room": place["room"], "spot": place["spot"],
+		"host": player.id}
+	sim.events_today.append(ev)
+	var text := "INVITE. %s is make tea at %s, %s. Everybody welcome. Bring cup. Do not bring trouble." % [player.full_title(), place["name"], sim.fmt_time(start_minute)]
+	_pin("TEA", text, "invite")
+	gatherings.append({"ev": ev, "day": sim.day(), "version": sim.notices_version, "decided": false, "done": false})
+	player.attending[ev["id"]] = true
+	sim.log_event("%s pins an invitation: tea at %s, %s." % [sim.link(player), place["name"], sim.fmt_time(start_minute)], true)
+	return true
+
+
+func _run_gatherings() -> void:
+	var m: float = sim.minute_of_day()
+	for g in gatherings:
+		var ev: Dictionary = g["ev"]
+		if int(g["day"]) != sim.day():
+			continue
+		if not g["decided"] and m >= float(ev["start"]) - 60.0:
+			g["decided"] = true
+			for d in sim.cast:
+				if d == player or d.role == "prior" and sim.rng.randf() < 0.7:
+					continue
+				var heard: bool = d.notices_read >= int(g["version"]) or sim.rng.randf() < 0.2
+				if not heard:
+					continue
+				var r: Dictionary = d.rel_to(player.id)
+				var chance: float = 0.1 + 0.35 * d.tv("sociability") + 0.15 * d.tv("curiosity") + 0.8 * float(r["affection"]) - 1.2 * float(r["grudge"])
+				if d.role == "cook" and m < 1095.0:
+					chance *= 0.3
+				d.attending[ev["id"]] = sim.rng.randf() < chance
+		if not g["done"] and m >= float(ev["end"]):
+			g["done"] = true
+			_finish_tea(ev)
+
+
+func _finish_tea(ev: Dictionary) -> void:
+	var spot: Vector2i = ev["spot"]
+	var came: Array = []
+	for d in sim.cast:
+		if d == player:
+			continue
+		if absi(d.tile.x - spot.x) + absi(d.tile.y - spot.y) <= 3 or d.done_events.has(ev["id"]):
+			came.append(d)
+	var host_there: bool = absi(player.tile.x - spot.x) + absi(player.tile.y - spot.y) <= 3
+	if came.is_empty():
+		sim.log_event("Nobody comes to %s. The tea goes cold." % ev["name"].to_lower(), true)
+		player.mood = maxf(-1.0, player.mood - 0.15)
+		return
+	var names: Array = []
+	for d in came:
+		names.append(sim.link(d))
+		if host_there:
+			d.add_affection(player, 0.12)
+			player.add_affection(d, 0.12)
+			d.add_memory("Drank tea with %s by %s." % [player.short_name(), sim.map.room_name(ev["room"])], 0.4)
+			sim.share_gossip(d, player)
+			sim.share_gossip(player, d)
+		else:
+			d.add_grudge(player, 0.05, "invited me to tea and never came")
+	for a in came:
+		for b in came:
+			if a != b:
+				a.add_affection(b, 0.04)
+	if host_there:
+		player.mood = minf(1.0, player.mood + 0.1 * came.size())
+		sim.log_event("%s: %s came. Tea, gossip, one cup broken." % [ev["name"], ", ".join(PackedStringArray(names))], true)
+	else:
+		sim.log_event("%s came to %s, but the host never showed up." % [", ".join(PackedStringArray(names)), ev["name"].to_lower()], true)
+
+
+# ---------------------------------------------------------------- small helpers
+
+func _toast(text: String) -> void:
+	if sim.ui != null:
+		sim.ui.toast(text)
+
+
+## A small two-note temple chime for reminders, built in code (no audio files yet).
+func _make_chime() -> AudioStreamWAV:
+	var rate := 22050
+	var secs := 1.1
+	var n := int(rate * secs)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var f := 880.0 if t < 0.35 else 659.25
+		var t0 := t if t < 0.35 else t - 0.35
+		var env := exp(-t0 * 5.0)
+		var v := sin(TAU * f * t) * 0.6 + sin(TAU * f * 2.01 * t) * 0.15
+		var s := int(clampf(v * env, -1.0, 1.0) * 26000.0)
+		data.encode_s16(i * 2, s)
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.stereo = false
+	w.data = data
+	return w

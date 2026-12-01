@@ -457,7 +457,7 @@ func candidates() -> Array:
 		var ev_id: String = ev["id"]
 		if kind == "meal" and role == "cook" and m >= float(ev["start"]) - 45.0 and m < float(ev["end"]) and not done_events.has("cook:" + ev_id):
 			c.append({"key": "cook:" + ev_id, "score": 0.97})
-		if (kind == "prayer" or kind == "meal" or kind == "duel") and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
+		if (kind == "prayer" or kind == "meal" or kind == "duel" or ev.has("spot")) and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
 			var lead := lead_minutes + _travel_minutes(ev["room"])
 			if m >= float(ev["start"]) - lead and m < float(ev["end"]) - 5.0:
 				var fighter: bool = kind == "duel" and (ev["a"] == id or ev["b"] == id)

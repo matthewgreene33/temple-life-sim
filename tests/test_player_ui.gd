@@ -1,0 +1,343 @@
+## The player character, play/watch mode, the director, knowledge limits and the UI panels.
+extends "res://tests/lib/test_case.gd"
+
+const H := preload("res://tests/lib/sim_harness.gd")
+const TempleMap := preload("res://scripts/temple_map.gd")
+const Director := preload("res://scripts/watch/director.gd")
+const SEED := 777
+
+
+func _start():
+	var sim = H.start(tree, SEED)
+	if sim == null:
+		fail("main scene did not start")
+		return null
+	if sim.mode.watch:
+		sim.mode.set_watch(false)
+	return sim
+
+
+func _to_minute(sim, m: float) -> void:
+	H.advance(sim, int(m - sim.minute_of_day()))
+
+
+func _place(sim, t: Vector2i) -> void:
+	var p = sim.mode.player
+	p._abort()
+	p.tile = t
+	p.facing = Vector2i(0, 1)
+
+
+func test_player_joins_the_cast() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var p = sim.mode.player
+	assert_not_null(p, "player exists")
+	assert_true(sim.cast.has(p), "player is in the cast")
+	assert_eq(sim.by_id[p.id], p, "player is findable by id")
+	assert_true(p.controlled, "play mode: the player is in control")
+	var beds := {}
+	for d in sim.cast:
+		assert_false(beds.has(d.bed_tile), "%s has their own bed" % d.short_name())
+		beds[d.bed_tile] = true
+	assert_eq(p.items.size(), 1, "player owns one thing")
+	assert_ne(p.duty_room, "", "the rota gives the player a duty")
+	H.stop(sim)
+
+
+func test_four_way_walking() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 330.0)
+	var p = sim.mode.player
+	_place(sim, TempleMap.BOARD_FRONT + Vector2i(0, 1))
+	var start: Vector2i = p.tile
+	p.drive(Vector2i(1, 0), 0.0, 4.0)
+	p.drive(Vector2i(1, 0), 0.5, 4.0)    # finish the step
+	assert_eq(p.tile, start + Vector2i(1, 0), "walked one tile east")
+	assert_eq(p.facing, Vector2i(1, 0), "faces east")
+	# Walls stop you.
+	_place(sim, Vector2i(1, 15))
+	p.drive(Vector2i(-1, 0), 0.0, 4.0)
+	p.drive(Vector2i(-1, 0), 0.5, 4.0)
+	assert_eq(p.tile, Vector2i(1, 15), "can't walk into the outer wall")
+	H.stop(sim)
+
+
+func test_morning_prayer_grants_fortune() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 316.0)
+	var p = sim.mode.player
+	var cushion := Vector2i(-1, -1)
+	for c in sim.map.cushions:
+		if not sim.cushion_occ.has(c):
+			cushion = c
+			break
+	_place(sim, cushion)
+	var a: Dictionary = p.available_action()
+	assert_eq(a.get("kind", ""), "pray", "a cushion offers prayer")
+	assert_eq(p.interact(), "pray", "interact prays")
+	assert_eq(p.activity, "pray", "praying")
+	_to_minute(sim, 362.0)
+	assert_true(p.fortune > 0.0, "prayer granted Fortune (%.2f)" % p.fortune)
+	assert_eq(p.activity, "", "prayer ended with the event")
+	H.stop(sim)
+
+
+func test_sitting_at_breakfast() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 380.0)
+	var p = sim.mode.player
+	p.hunger = 0.8
+	var seat := Vector2i(-1, -1)
+	for s in sim.map.seats:
+		if not sim.seat_occ.has(s):
+			seat = s
+			break
+	_place(sim, seat)
+	assert_eq(p.available_action().get("kind", ""), "eat", "an empty seat at breakfast offers a meal")
+	p.interact()
+	assert_eq(sim.seat_occ.get(seat, -1), p.id, "the seat is taken by the player")
+	H.advance(sim, 25)
+	assert_eq(p.hunger < 0.1, true, "ate breakfast")
+	assert_false(sim.seat_occ.get(seat, -1) == p.id, "left the seat after eating")
+	H.stop(sim)
+
+
+func test_dusting_chores() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 440.0)
+	var p = sim.mode.player
+	var t := Vector2i(5, 13)
+	var r: Rect2i = sim.map.rooms[p.duty_room]["rect"]
+	t = r.get_center()
+	for y in range(r.position.y + 1, r.end.y - 1):
+		for x in range(r.position.x + 1, r.end.x - 1):
+			var c := Vector2i(x, y)
+			if sim.map.walkable(c) and sim.map.objects.get(c, "") == "":
+				t = c
+	sim.map.dust[sim.map.idx(t)] = 0.8
+	_place(sim, t)
+	assert_eq(p.available_action().get("kind", ""), "dust", "a dusty floor offers dusting")
+	p.interact()
+	H.advance(sim, 8)
+	assert_true(sim.map.dust[sim.map.idx(t)] < 0.5, "dust went down")
+	assert_true(float(sim.dust_credit.get(p.id, 0.0)) > 0.0, "the Prior's tally saw it")
+	H.stop(sim)
+
+
+func test_watch_mode_and_speed_cap() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var mode = sim.mode
+	sim.set_all_seeing(true)
+	assert_false(sim.all_seeing, "no All-seeing while playing")
+	sim.set_speed(6)
+	assert_eq(sim.speed_index, mode.PLAY_MAX_SPEED, "play mode caps the speed")
+	mode.set_watch(true)
+	assert_false(mode.player.controlled, "watch mode: autopilot")
+	sim.set_all_seeing(true)
+	assert_true(sim.all_seeing, "All-seeing allowed while watching")
+	sim.set_speed(6)
+	assert_eq(sim.speed_index, 6, "full speed while watching")
+	# The autopilot player lives a normal day.
+	H.advance(sim, 200)
+	assert_ne(mode.player.goal_text, "", "autopilot is doing something")
+	mode.set_watch(false)
+	assert_false(sim.all_seeing, "back to play turns All-seeing off")
+	assert_true(mode.player.controlled, "back in control")
+	mode.set_watch(false)
+	H.stop(sim)
+
+
+func test_skip_to_next_event() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var mode = sim.mode
+	mode.set_watch(true)
+	sim.set_speed(1)
+	mode.skip_to_next_event()
+	assert_true(mode.skipping, "skipping")
+	assert_eq(sim.speed(), mode.SKIP_SPEED, "runs fast while skipping")
+	var guard := 0
+	while mode.skipping and guard < 2000:
+		H.advance(sim, 1)
+		mode._process(0.0)
+		guard += 1
+	assert_false(mode.skipping, "the skip ends")
+	assert_true(sim.minute_of_day() >= 290.0 and sim.minute_of_day() <= 310.0, "stopped near the morning bell (%.0f)" % sim.minute_of_day())
+	mode.set_watch(false)
+	H.stop(sim)
+
+
+func test_knowledge_limits_the_feed() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var mode = sim.mode
+	var p = mode.player
+	_place(sim, Vector2i(5, 5) if p.dorm == "west_dorm" else Vector2i(38, 5))
+	sim.log_event("A secret thing (%s)." % sim.link(sim.cast[0]), false)
+	var secret: Dictionary = sim.feed[sim.feed.size() - 1]
+	assert_false(mode.entry_visible(secret), "secrets stay hidden in play mode")
+	# Someone far away, in another building.
+	var far = null
+	for d in sim.cast:
+		if d != p and sim.map.room_at(d.tile) != sim.map.room_at(p.tile):
+			far = d
+			break
+	if far == null:
+		far = sim.cast[0]
+		far.tile = Vector2i(8, 22)
+	sim.log_event("%s does something far away." % sim.link(far), true)
+	var e: Dictionary = sim.feed[sim.feed.size() - 1]
+	assert_false(mode.entry_visible(e), "unwitnessed news isn't known yet")
+	assert_eq(mode.knowledge.hearsay.size() > 0, true, "it's on its way as hearsay")
+	H.advance(sim, 200)
+	mode.knowledge.update(1.0)
+	assert_true(mode.entry_visible(e), "it arrives later as hearsay")
+	assert_true(e.get("heard", false), "marked as heard")
+	sim.log_event("The bell rings.", true)
+	assert_true(mode.entry_visible(sim.feed[sim.feed.size() - 1]), "temple-wide events are known at once")
+	H.stop(sim)
+
+
+func test_knowledge_grows_with_time() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var k = sim.mode.knowledge
+	var o = sim.cast[3]
+	o.tile = sim.mode.player.tile + Vector2i(1, 0)
+	assert_eq(k.revealed_traits(o).size(), 0, "a stranger at first")
+	k.update(200.0)
+	assert_true(k.knows_name(o), "learned their name")
+	assert_true(k.revealed_traits(o).size() >= 3, "noticed a few traits")
+	H.stop(sim)
+
+
+func test_posting_notices_and_tea() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var mode = sim.mode
+	_to_minute(sim, 700.0)
+	var before: int = sim.notices.size()
+	mode.post_free("Broom", "Who is borrow my good broom, please to return.")
+	assert_eq(sim.notices.size(), before + 1, "free notice pinned")
+	mode.post_lost(mode.player.items[0], 10)
+	assert_eq(sim.notices[sim.notices.size() - 1]["kind"], "lost", "LOST notice pinned")
+	assert_true(mode.post_tea(840.0, 0), "tea invitation pinned")
+	var ev: Dictionary = sim.event_by_id("tea1")
+	assert_false(ev.is_empty(), "tea is on today's schedule")
+	for d in sim.cast:
+		d.notices_read = sim.notices_version
+		if d != mode.player:
+			d.add_affection(mode.player, 0.6)
+	mode.toggle_reminder({"key": "1:tea1", "name": ev["name"], "day": sim.day(), "start": 840.0, "where": ""})
+	assert_true(mode.has_reminder("1:tea1"), "reminder set")
+	_to_minute(sim, 785.0)
+	mode._process(0.0)
+	assert_true(mode.reminders[0]["fired"], "reminder chimed an hour before")
+	var coming := 0
+	for d in sim.cast:
+		if d.attending.get("tea1", false) and d != mode.player:
+			coming += 1
+	assert_true(coming > 0, "somebody decided to come to tea (%d)" % coming)
+	_place(sim, ev["spot"])
+	_to_minute(sim, 890.0)
+	mode._process(0.0)
+	assert_true(mode.gatherings[0]["done"], "tea finished")
+	H.stop(sim)
+
+
+func test_director_scores_and_cuts() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var mode = sim.mode
+	assert_true(float(Director.score("[b]The duel begins![/b]")[0]) >= 0.9, "a duel is a highlight")
+	assert_true(float(Director.score("The bell rings.")[0]) < 0.3, "a bell is not")
+	mode.set_watch(true)
+	mode.toggle_director()
+	assert_true(mode.director.auto, "auto-director on")
+	var a = sim.cast[4]
+	sim.log_event("[b]The duel begins![/b] %s faces someone." % sim.link(a), true)
+	assert_eq(mode.director.camera_target(), a, "the camera cuts to the duel")
+	mode.director.shot_age = 99.0
+	mode.director.quiet = 99.0
+	mode.director.update(0.1)
+	assert_not_null(mode.director.camera_target(), "a 'meanwhile' shot between highlights")
+	mode.set_watch(false)
+	assert_false(mode.director.auto, "the director is a watch-mode thing")
+	H.stop(sim)
+
+
+func test_ui_panels_render() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var ui = sim.ui
+	H.advance(sim, 120)
+	for d in sim.cast:
+		sim.select(d)
+		ui.refresh()
+		assert_true(ui.inspect.visible, "inspect opens for %s" % d.short_name())
+		assert_true(ui.inspect.body.text.length() > 10, "inspect has text for %s" % d.short_name())
+	sim.mode.set_watch(true)
+	sim.set_all_seeing(true)
+	sim.select(sim.cast[1])
+	ui.refresh()
+	assert_true(ui.inspect.body.text.contains("Traits"), "all-seeing inspect shows traits")
+	sim.mode.set_watch(false)
+	sim.select(null)
+	for tab in ["board", "post", "journal"]:
+		ui.board.open(tab)
+		ui.refresh()
+		assert_true(ui.board.visible, "%s tab opens" % tab)
+	assert_true(sim.mode.journal.size() > 0, "reading the board fills the journal")
+	ui.close_popups()
+	assert_false(ui.board.visible, "Escape closes the board")
+	ui.clock.refresh()
+	assert_true(ui.clock.big.text.contains("Hour of the"), "clock shows the double-hour")
+	ui.rebuild_feed()
+	ui.toast("hello")
+	assert_true(ui.toast_box.get_child_count() > 0, "toasts show")
+	H.stop(sim)
+
+
+## Real frames (not just sim steps): the UI, camera, director, shroud and pause filter all tick.
+func test_live_frames_in_both_modes() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	sim.set_speed(3)
+	for i in 90:
+		await tree.process_frame
+	sim.toggle_pause()
+	for i in 10:
+		await tree.process_frame
+	assert_true(sim.ui.held_breath.visible, "the held-breath filter shows while paused")
+	sim.mode.set_watch(true)
+	sim.set_speed(6)
+	sim.mode.toggle_director()
+	sim.set_all_seeing(true)
+	for i in 120:
+		await tree.process_frame
+	sim.mode.skip_to_next_event()
+	for i in 60:
+		await tree.process_frame
+	assert_true(sim.total_minutes > 300.0, "time moved (%.0f)" % sim.total_minutes)
+	sim.mode.set_watch(false)
+	sim.speed_index = 0
+	H.stop(sim)

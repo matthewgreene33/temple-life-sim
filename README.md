@@ -46,21 +46,41 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Ranks and jobs**: Outer → Inner → Core → Elder. A daily duty rota mixes dusting with sweeping, carrying water and chopping wood; Inner disciples are sent to a hall (kitchen, works, discipline, scripture, healing) with its own job. Merit from chores, prayer, praise and lectures; the Prior posts **rank examinations** in the training yard and ties new sashes on the spot. Lay disciples keep their hair until a **head-shaving ordination** (or a jade-crown one, if the god forbids razors); friends who come are remembered, friends who don't are too | `scripts/progression.gd` | §2, §25, disciple-sprites |
 | **Cultivation**: six skills that improve with practice (sweeping trains stance, water trains strength, wood trains striking...), the first sensing of qi, meditation filling layers of Qi Condensation → Foundation → Core, risky breakthroughs, **qi deviation** (coughing blood, a wild temper, or a rampage that seniors stop by sealing acupoints), meridians as a second health bar, techniques shaped by the temple's focus (and god's domains, once there is a god), teachers who correct students in the yard, treat deviations, and give **lectures** | `scripts/cultivation.gd` | §6, §10 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
+| Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `scripts/ui/`, `main.gd` → `describe` | §24 |
 
-### Controls
+### Play mode and watch mode
 
-| Key / mouse | Does |
-|---|---|
-| Click a person | Inspect them (click a name in the feed to jump to them) |
-| Click a dusty floor tile | See the footprints on it (who left them is only shown in All-seeing) |
-| Click the notice board, or **N** | Read the notice board |
-| **Space** | Pause / resume |
-| **1**–**6** | Speed: 1x, 2x, 4x, 8x, 16x, 32x game minutes per second (1x ≈ 24 real minutes a day) |
-| **Tab** | All-seeing view (watch mode's "god view") |
-| **F** | Follow the selected person |
-| WASD / arrows / right-drag, mouse wheel | Pan and zoom |
-| **R** | Start a new Season (new temple seed) |
-| **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+The Season starts in **play mode**: you are a new outer disciple (gold marker), with a bed, a
+belonging, and a line on the duty rota like everyone else. Press **P** to switch to **watch mode**,
+where your disciple runs on autopilot and you get the god view (§24b). The choice is remembered
+when you start a new Season.
+
+| Key / mouse | Play mode | Watch mode |
+|---|---|---|
+| **WASD** / arrows | Walk (4-way, tile by tile). While paused: pan | Pan |
+| **E** | Interact: talk, read the board, kneel on a cushion at prayer, sit at a bench at a meal, dust a dusty floor, light incense, train, sleep in your bed, sit by the well | |
+| **Space** | Pause. The temple holds its breath: you can pan, zoom and inspect, but not act | Pause |
+| **1**–**6** | Speed (play mode stops at 4x) | Speed 1x to 32x |
+| **.** | | Skip to the next scheduled event (stops early if something big happens) |
+| **G** | | Auto-director: the camera cuts between highlights, with "meanwhile" shots between |
+| **Tab** | | All-seeing (traits, schemes, secret feed lines) |
+| **C** | Camera back to you | |
+| Click a person | Inspect (only what you know) | Inspect (fair view, or everything with All-seeing) |
+| **F** | Follow the selected person | Follow |
+| **N** / **J** | Notice board / your journal | Notice board / journal |
+| Right-drag, wheel | Pan, zoom | Pan, zoom |
+| **R** / **B** | New Season / summon a beast | |
+
+**What your character knows (§24d).** In play mode the feed shows what you saw: news from
+elsewhere arrives later marked *(heard)*, and secrets never arrive. Rooms you have never entered are
+shrouded. The inspect panel learns people the way you would: names when you get close, their
+spikiest traits first as you spend time near them, habits after a while, how they feel about you,
+and rumours you have heard.
+
+**The notice board (§25b).** Read it (N, or E at the board), set **Remind me** on any event for a
+chime an hour before, and post your own notice while standing at the board: an invitation to tea
+(people who read the board decide whether to come, by how much they like you), a LOST notice, a
+CHALLENGE to a duel, or free text.
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 
@@ -89,6 +109,10 @@ scripts/ui.gd          Clock bar, speed buttons, feed, inspect panel, notice boa
 scripts/mind/          NPC minds: mind.gd (one person), mind_system.gd (gossip, gatherings, outcomes),
                        mind_generator.gd (distinct casts), mind_data.gd (loads data/mind/)
 data/mind/             Personality tables, quirks, ambitions, and the action library (one JSON array per file)
+scripts/ui.gd          Wires the UI together: watch bar, feed, toasts, hint line
+scripts/ui/            Clock dial, inspect panel + portrait slot, notice board/journal, pause filter
+scripts/player/        The player character (a Disciple the player drives)
+scripts/watch/         Play/watch mode, camera, auto-director, what the player knows, the shroud
 docs/                  Design documents
 ```
 

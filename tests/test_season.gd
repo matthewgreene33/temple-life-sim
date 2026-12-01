@@ -11,7 +11,7 @@ func test_temple_starts_sane() -> void:
 	if not _sim_ok(sim):
 		return
 	assert_eq(sim.season_seed, SEED, "seed")
-	assert_eq(sim.cast.size(), 12, "cast size")
+	assert_eq(sim.cast.size(), 13, "cast size (12 generated + the player character)")
 	assert_eq(sim.by_id.size(), sim.cast.size(), "ids unique")
 	assert_false(sim.focus.is_empty(), "temple has a focus")
 	assert_eq(sim.day(), 1, "starts on day 1")
@@ -24,7 +24,7 @@ func test_temple_starts_sane() -> void:
 	assert_eq(roles.get("prior", 0), 1, "one Prior")
 	assert_eq(roles.get("cook", 0), 1, "one cook")
 	assert_eq(roles.get("incense", 0), 1, "one incense keeper")
-	assert_eq(roles.get("outer", 0), 9, "nine outer disciples")
+	assert_eq(roles.get("outer", 0), 10, "nine outer disciples + the player")
 	H.stop(sim)
 
 
@@ -49,7 +49,7 @@ func test_simulated_season() -> void:
 
 	assert_true(bad.is_empty(), "invariants broken: %s" % str(bad.keys().slice(0, 8)))
 	assert_eq(sim.day(), DAYS + 1, "clock reached the next day")
-	assert_eq(sim.cast.size(), 12, "nobody vanished (nobody dies yet)")
+	assert_eq(sim.cast.size(), 13, "nobody vanished (nobody dies yet)")
 	assert_gte(sim.beasts_seen, 1, "the day-2 beast came through the gate")
 	assert_gte(sim.notices.size(), 1, "notices were pinned on the board")
 
