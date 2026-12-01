@@ -10,7 +10,7 @@ const MindData = preload("res://scripts/mind/mind_data.gd")
 
 const MAX_MEMORIES := 60
 const DAY_CAP := 0.9          # free-time actions stay below scheduled events (0.95)
-const NIGHT_BONUS := 0.3      # night actions compete with sleep (1.0)
+const NIGHT_BONUS := 0.15     # night actions compete with sleep (1.0)
 const NIGHT_CAP := 1.2
 const AMBITION_BONUS := 0.5
 const TOP_CANDIDATES := 6
@@ -54,6 +54,7 @@ var novel_chapters := 0
 var silent_until := -1.0
 var ambition := {}             # {id, name, step, count, method, target, stuck}
 var done_ambitions: Array = []
+var done_with := {}            # action id -> {partner id: true}, for once-per-partner actions
 
 # ---- debug / expression
 var last_scores: Array = []    # [[score, key]] from the last think, for the inspect panel
@@ -142,7 +143,8 @@ func _grow() -> void:
 		var before: float = d.tv(t)
 		d.traits[t] = clampf(before + float(rule["amount"]) * float(n), 0.02, 0.98)
 		if absf(d.traits[t] - before) > 0.04:
-			sim.log_event("%s seems a little %s than before." % [sim.link(d), ("more " + t) if d.traits[t] > before else ("less " + t)], false)
+			var ph: Dictionary = p["trait_phrases"].get(t + ("+" if d.traits[t] > before else "-"), {})
+			sim.log_event("%s is growing more %s." % [sim.link(d), ph.get("adj", t)], false)
 	day_tags.clear()
 
 
@@ -362,6 +364,8 @@ func _req_ok(a: Dictionary) -> bool:
 		return false
 	if req.get("has_pet", false) and pet == "":
 		return false
+	if req.get("no_pet", false) and pet != "":
+		return false
 	if req.get("has_manual", false) and not has_manual:
 		return false
 	if req.has("society_members") and society.get("members", []).size() < int(req["society_members"]):
@@ -369,6 +373,9 @@ func _req_ok(a: Dictionary) -> bool:
 	if req.has("mood_below") and d.mood >= float(req["mood_below"]):
 		return false
 	if a["once_per_day"] and today.has(a["id"]):
+		return false
+	# The temple's own officers do not break its rules (yet).
+	if a["forbidden"] and d.role == "prior":
 		return false
 	return true
 
@@ -395,6 +402,8 @@ func candidates(night: bool, in_chores: bool) -> Array:
 			partner = sim.minds.choose_partner(d, a["partner"])
 			if partner == null:
 				continue
+			if a.get("once_per_partner", false) and done_with.get(id, {}).has(partner.id):
+				continue
 		var s := score_action(a, partner)
 		if coping:
 			s += 0.6 * stressed   # the pressure valve (§3f)
@@ -416,7 +425,8 @@ func candidates(night: bool, in_chores: bool) -> Array:
 		if not today.has("brave_moment"):
 			today["brave_moment"] = 1
 			d.say("(remembers %s laughing at breakfast)" % brave.given_name)
-			sim.log_event("%s, who is afraid of everything, sees %s in danger and runs at the beast." % [sim.link(d), sim.link(brave)], true)
+			var who_text := "who is afraid of everything" if d.tv("courage") < 0.35 else "with no thought for themselves"
+			sim.log_event("%s, %s, sees %s in danger and runs at the beast." % [sim.link(d), who_text, sim.link(brave)], true)
 			remember("Ran at a beast to save %s. Legs still shaking." % brave.short_name(), 0.9, ["survived_fear"], ["beast"], [brave.id], 0.5)
 	return out
 
@@ -440,7 +450,7 @@ func score_action(a: Dictionary, partner) -> float:
 	for v in a["values"].keys():
 		s += 0.15 * float(values.get(v, 0.0)) * float(a["values"][v])
 	if a["forbidden"]:
-		s -= (tv("piety") * 0.3 + (1.0 - tv("courage")) * 0.2)
+		s -= (tv("piety") * 0.5 + (1.0 - tv("courage")) * 0.3)
 	s -= float(a["risk"]) * (1.0 - tv("courage")) * 0.6
 	for qt in d.quirks:
 		var q: Dictionary = MindData.quirk_by_text(qt)
@@ -607,7 +617,14 @@ func _choose_method() -> void:
 			best = id
 	ambition["method"] = best
 	if best != "":
-		sim.log_event("%s plans to %s by: %s." % [sim.link(d), fill(step.get("text", "get on")).to_lower(), MindData.action(best)["name"].to_lower()], false)
+		var st: String = step.get("text", "get on")
+		sim.log_event("%s plans to %s by: %s." % [sim.link(d), fill(st.substr(0, 1).to_lower() + st.substr(1)), MindData.action(best)["name"].to_lower()], false)
+
+
+## A failed attempt does not count toward the current step.
+func setback() -> void:
+	if not ambition.is_empty():
+		ambition["count"] = int(ambition["count"]) - 1
 
 
 func complete_ambition() -> void:

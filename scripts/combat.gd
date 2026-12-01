@@ -333,6 +333,8 @@ func summon_beast() -> void:
 	sim.beasts_seen += 1
 	sim.add_child(beast)
 	sim.log_event("[b]A %s comes through the Mountain Gate![/b] %s" % [beast.beast_name, beast.description()], true)
+	if sim.minds != null:
+		sim.minds.notice_all(["beast", "blood"], "A %s came through the Mountain Gate." % beast.beast_name, 0.5)
 	sim.notices.append({"kind": "warning", "title": "WARNING", "by": "the Gatekeeper",
 		"text": "WARNING. %s is in the temple. Very big. Is not a pilgrim. Brave ones, take staff. Others, please to hide." % beast.beast_name})
 	sim.notices_version += 1

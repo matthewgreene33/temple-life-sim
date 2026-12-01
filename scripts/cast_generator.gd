@@ -5,6 +5,7 @@ extends RefCounted
 const Disciple = preload("res://scripts/disciple.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const MindGenerator = preload("res://scripts/mind/mind_generator.gd")
 
 const SURNAMES := ["Zhao", "Qian", "Sun", "Li", "Zhou", "Wu", "Zheng", "Wang", "Feng", "Chen",
 	"Xu", "Lin", "Pang", "Bai", "Tang", "Han", "Lu", "Gao", "Song", "Yan"]
@@ -116,8 +117,10 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 		d.style = Combat.make_style(rng)
 		d.signature = Combat.make_signature(rng, d.style)
 		cast.append(d)
+	MindGenerator.shape_cast(rng, cast)   # npc-minds.md §9: spiky, distinct people
 	_give_blades(rng, cast)
 	_seed_rivalry(rng, cast)
+	MindGenerator.finish_cast(rng, cast)
 	return cast
 
 
