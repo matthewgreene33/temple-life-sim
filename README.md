@@ -45,6 +45,9 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Distinct casts**: every person gets a one-line hook built from their spikes or is rerolled; the cast is balanced against coverage targets (bully, coward, saint, schemer, dreamer, clown, grump, romantic, zealot) and near-copies are rejected | `scripts/mind/mind_generator.gd` | npc-minds §9 |
 | **Ranks and jobs**: Outer → Inner → Core → Elder. A daily duty rota mixes dusting with sweeping, carrying water and chopping wood; Inner disciples are sent to a hall (kitchen, works, discipline, scripture, healing) with its own job. Merit from chores, prayer, praise and lectures; the Prior posts **rank examinations** in the training yard and ties new sashes on the spot. Lay disciples keep their hair until a **head-shaving ordination** (or a jade-crown one, if the god forbids razors); friends who come are remembered, friends who don't are too | `scripts/progression.gd` | §2, §25, disciple-sprites |
 | **Cultivation**: six skills that improve with practice (sweeping trains stance, water trains strength, wood trains striking...), the first sensing of qi, meditation filling layers of Qi Condensation → Foundation → Core, risky breakthroughs, **qi deviation** (coughing blood, a wild temper, or a rampage that seniors stop by sealing acupoints), meridians as a second health bar, techniques shaped by the temple's focus (and god's domains, once there is a god), teachers who correct students in the yard, treat deviations, and give **lectures** | `scripts/cultivation.gd` | §6, §10 |
+| **The Season** (`scripts/season.gd`): a 6 to 9 day clock and a reason it closes. On the last day the **Great Bell** rings and an incense stick burns for two hours; whoever reaches the Mountain Gate in time **descends**. The Prior rings it early when things go badly (or the Elders vote if the Prior is Down or disgraced). **Ruin endings**: fire, the Guardian Array's seal breaking, a raid or army holding the hall, plague, schism, or the god turning away (Divine Favour falls to 0). An end-of-Season Chronicle summary lists every life, every hidden heart's goals and the big moments | `season.gd` | §1, §5, §15 |
+| **Hidden hearts** (`scripts/hidden_hearts.gd`): eight secret antagonists with goals and ways to be found out. Planted Disciple (village contact, then night sabotage: Array stones, the altar sutra, poisoned tea, a defiled altar), Black Banner Inside Man (signals the raid, loots the offering box), Schism Leader (whispers a faction, then revolts), Carrier of the Restless Dead (corpse qi spreads, the taken rise at night, a cure takes days), Night Blade (smoke in the woodshed, a knife at a bedside), Gate Kicker (challenges disciples at the gate, confesses a secret when beaten), Yaoguai in Disguise (fox, snake, tiger or crane; tells, weak to the bell; spared or driven out), Petty Thief (the existing theft system). Witnesses and light sleepers add suspicion until the heart is **exposed** | `hidden_hearts.gd` | §15 |
+| **Raids** (`scripts/outsider.gd`): the Black Banner Sect by night (by surprise over the back cliff if their inside man signalled) aiming for the altar or an Array stone, or an invading army at dawn with two days' warning. The brave defend, the rest hide; raiders torch halls and flee when beaten | `hidden_hearts.gd`, `outsider.gd` | §15 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `scripts/ui/`, `main.gd` → `describe` | §24 |
 
@@ -81,6 +84,20 @@ and rumours you have heard.
 chime an hour before, and post your own notice while standing at the board: an invitation to tea
 (people who read the board decide whether to come, by how much they like you), a LOST notice, a
 CHALLENGE to a duel, or free text.
+| Key / mouse | Does |
+|---|---|
+| Click a person | Inspect them (click a name in the feed to jump to them) |
+| Click a dusty floor tile | See the footprints on it (who left them is only shown in All-seeing) |
+| Click the notice board, or **N** | Read the notice board |
+| **Space** | Pause / resume |
+| **1**–**6** | Speed: 1x, 2x, 4x, 8x, 16x, 32x game minutes per second (1x ≈ 24 real minutes a day) |
+| **Tab** | All-seeing view (watch mode's "god view") |
+| **F** | Follow the selected person |
+| WASD / arrows / right-drag, mouse wheel | Pan and zoom |
+| **R** | Start a new Season (new temple seed) |
+| **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+| **G** | Ring the Great Bell now (start the Descent) |
+| **H** | Start the Season's raid now |
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 

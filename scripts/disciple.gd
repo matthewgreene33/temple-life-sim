@@ -486,6 +486,9 @@ func candidates() -> Array:
 	if mind != null:
 		c.append_array(mind.candidates(night, in_chores))
 
+	# The Season's own goals: the Great Bell, fire buckets, raids and hidden hearts (season.gd).
+	c.append_array(sim.season.extra_candidates(self))
+
 	var now: float = sim.total_minutes
 	return c.filter(func(x): return float(blocked.get(x["key"], -1.0)) < now)
 
@@ -558,6 +561,8 @@ func _travel_minutes(room_id: String) -> float:
 # ---------------------------------------------------------------- plans
 
 func make_plan(key: String) -> Array:
+	if key.begins_with("season:"):
+		return sim.season.plan_for(self, key)
 	if key.begins_with("attend:"):
 		return _plan_event(sim.event_by_id(key.substr(7)))
 	if key.begins_with("mind:"):
