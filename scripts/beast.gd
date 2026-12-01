@@ -57,7 +57,7 @@ var stunned := 0
 var hit_flash := 0.0
 var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0}
 
-var tile := Vector2i(21, 28)
+var tile := Vector2i(21, 28)   # set to map.GATE_INSIDE when it arrives
 var path: Array = []
 var state := "hunting"   # hunting, fleeing, slain, gone
 var minutes_here := 0.0
@@ -101,7 +101,7 @@ func generate(first: bool) -> void:
 	beast_name = " ".join(PackedStringArray(adjs + [base["name"]]))
 	if not suffixes.is_empty():
 		beast_name += " with " + " and ".join(PackedStringArray(suffixes))
-	tile = Vector2i(21, 28)
+	tile = map.GATE_INSIDE
 
 
 func description() -> String:
@@ -182,12 +182,12 @@ func tick_minute() -> void:
 		state = "fleeing"
 		sim.log_event("The %s grows bored and turns back toward the gate." % beast_name, true)
 	if state == "fleeing":
-		if tile == Vector2i(21, 28):
+		if tile == map.GATE_INSIDE:
 			state = "gone"
 			sim.log_event("The %s escapes down the mountain. It may come back." % beast_name, true)
 			return
 		if path.is_empty():
-			path = map.find_path(tile, Vector2i(21, 28))
+			path = map.find_path(tile, map.GATE_INSIDE)
 	else:
 		_repath -= 1.0
 		if _repath <= 0.0:

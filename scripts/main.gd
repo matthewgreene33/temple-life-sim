@@ -9,9 +9,16 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const WorldGen = preload("res://scripts/worldgen/world_gen.gd")
+const Clans = preload("res://scripts/worldgen/clans.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
+## The world (pantheon and clans) stays the same across Seasons; the Season seed picks this
+## Season's god and temple from it. (Saving a per-player world is a later step.)
+@export var world_seed := 1
+## Off = the hand-made map from the first slice, with a random focus.
+@export var generate_temple := true
 
 static var _next_seed := 0
 
@@ -49,6 +56,8 @@ const SCHEDULE := [
 
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
+var world: Dictionary = {}     # pantheon + clans (scripts/worldgen/world_gen.gd)
+var temple: Dictionary = {}    # this Season's god, layout, precepts, festivals, history
 var combat
 var beasts_seen := 0
 var beast_at := -1.0
@@ -92,10 +101,17 @@ func _ready() -> void:
 	season_seed = s
 	rng.seed = s
 
-	map = TempleMap.new()
+	world = WorldGen.get_world(world_seed)
+	if generate_temple:
+		temple = WorldGen.generate_temple(world, rng)
+	if not temple.is_empty() and not temple["layout"].is_empty():
+		map = TempleMap.new(temple["layout"])
+		focus = temple["focus"]
+	else:
+		map = TempleMap.new()
+		focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
 	add_child(map)
 	map.seed_dust(rng)
-	focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
 	map.focus_id = focus["id"]
 	map.rooms["buddha_hall"]["name"] = focus["hall"]
 	combat = Combat.new()
@@ -107,9 +123,11 @@ func _ready() -> void:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+	if not world.is_empty():
+		Clans.apply_to_cast(cast, world["clans"], rng)
 
 	camera = Camera2D.new()
-	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
+	camera.position = map.temple_center() + Vector2(120, 0)
 	camera.zoom = Vector2(0.85, 0.85)
 	add_child(camera)
 	camera.make_current()
@@ -120,6 +138,9 @@ func _ready() -> void:
 
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
 	log_event("This temple's cultivation centres on [b]%s[/b]. Praying before it at dawn brings %s." % [focus["name"], focus["blessing_text"]], true)
+	if not temple.is_empty():
+		for line in WorldGen.intro_lines(temple):
+			log_event(line, true)
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -286,7 +307,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 1000:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -297,14 +318,15 @@ func log_event(text: String, public: bool) -> void:
 ## A spot in the ring of spectators around the duelling ground.
 func duel_watch_spot(d) -> Vector2i:
 	var ring: Array = []
-	for y in range(18, 25):
-		for x in range(17, 27):
+	var c: Vector2i = map.DUEL_SPOT_A
+	for y in range(c.y - 4, c.y + 5):
+		for x in range(c.x - 4, c.x + 6):
 			var t := Vector2i(x, y)
-			var dist := absi(x - 21) + absi(y - 21)
+			var dist := absi(x - c.x) + absi(y - c.y)
 			if dist >= 3 and dist <= 4 and map.walkable(t) and map.room_at(t) == "courtyard":
 				ring.append(t)
 	if ring.is_empty():
-		return TempleMap.BOARD_FRONT
+		return map.BOARD_FRONT
 	return ring[(d.id * 5) % ring.size()]
 
 
@@ -370,7 +392,7 @@ func read_board(d) -> void:
 
 func light_incense(d) -> void:
 	incense_lit = true
-	log_event("%s lights fresh incense before the Great Buddha." % link(d), true)
+	log_event("%s lights fresh incense before %s." % [link(d), focus["name"]], true)
 
 
 func grant_fortune(d, minutes_prayed: float) -> void:
@@ -839,7 +861,7 @@ func _click(world: Vector2) -> void:
 		select(best)
 		return
 	var t: Vector2i = map.world_to_tile(world)
-	if t == TempleMap.BOARD or t == TempleMap.BOARD_FRONT:
+	if t == map.BOARD or t == map.BOARD_FRONT:
 		ui.toggle_board()
 		return
 	select(null)

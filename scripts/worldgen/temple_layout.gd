@@ -96,7 +96,8 @@ static func validate(L: Dictionary) -> Array:
 	var seen := _flood(L, start)
 	var must: Array = []
 	for k in L["spots"].keys():
-		must.append([k, L["spots"][k]])
+		if _kind(L, L["spots"][k]) != SOLID:   # the burner, board and well are things, not places
+			must.append([k, L["spots"][k]])
 	for id in L["rooms"].keys():
 		for d in L["rooms"][id]["doors"]:
 			must.append(["door of " + id, d])

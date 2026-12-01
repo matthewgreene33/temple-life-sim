@@ -8,8 +8,6 @@ const TempleMap = preload("res://scripts/temple_map.gd")
 
 const DUEL_START := 960      # Hour of the Monkey, 4:00 p.m.
 const DUEL_END := 1010
-const DUEL_SPOT_A := Vector2i(21, 21)
-const DUEL_SPOT_B := Vector2i(22, 21)
 const MAX_ROUNDS := 25
 
 const STYLES := [
@@ -297,8 +295,8 @@ func _check_duels() -> void:
 			continue
 		var a = sim.by_id[ev["a"]]
 		var b = sim.by_id[ev["b"]]
-		var a_here: bool = _near(a.tile, DUEL_SPOT_A, 2) and not a.is_down() and a.fight == null
-		var b_here: bool = _near(b.tile, DUEL_SPOT_B, 2) and not b.is_down() and b.fight == null
+		var a_here: bool = _near(a.tile, sim.map.DUEL_SPOT_A, 2) and not a.is_down() and a.fight == null
+		var b_here: bool = _near(b.tile, sim.map.DUEL_SPOT_B, 2) and not b.is_down() and b.fight == null
 		if a_here and b_here:
 			ev["started"] = true
 			start_fight("duel", a, b, ev)

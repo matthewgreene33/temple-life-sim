@@ -3,30 +3,38 @@ extends Node2D
 ## Placeholder art: everything is drawn with coloured rectangles in _draw().
 
 const TILE := 32
-const W := 44
-const H := 30
+## The grid is a fixed canvas; the temple occupies temple_w x temple_h of it (from the
+## generated layout), and the rest is the mountain around the walls.
+const W := 60
+const H := 60
 
 const GROUND := 0   # outdoor courtyard
 const FLOOR := 1    # indoor floor (gathers dust)
 const WALL := 2
 const SOLID := 3    # furniture you can't walk through
+const WATER := 4    # ponds (cross by bridge)
+const ROCK := 5     # the mountain outside the walls
 
 const DUST_PER_MINUTE := 0.0007   # about one full layer per game day
 const PRINT_DUST := 0.2           # dust needed before footprints show
 
-# Fixed spots that the AI walks to.
-const BOARD := Vector2i(21, 14)
-const BOARD_FRONT := Vector2i(21, 15)
-const BURNER := Vector2i(21, 12)
-const WELL := Vector2i(29, 16)
-const WELL_SIDE := Vector2i(29, 17)
-const PRIOR_SPOT := Vector2i(21, 4)
-const INCENSE_SPOT := Vector2i(20, 3)
-const COOK_SPOT := Vector2i(11, 26)
-const REFECTORY_ENTRY := Vector2i(12, 22)
-const HIDE_SPOT := Vector2i(39, 27)
-const NAP_SPOT := Vector2i(37, 26)
+# Spots that the AI walks to. Set by the layout (these defaults are the hand-made map's).
+var BOARD := Vector2i(21, 14)
+var BOARD_FRONT := Vector2i(21, 15)
+var BURNER := Vector2i(21, 12)
+var WELL := Vector2i(29, 16)
+var WELL_SIDE := Vector2i(29, 17)
+var PRIOR_SPOT := Vector2i(21, 4)
+var INCENSE_SPOT := Vector2i(20, 3)
+var COOK_SPOT := Vector2i(11, 26)
+var REFECTORY_ENTRY := Vector2i(12, 22)
+var HIDE_SPOT := Vector2i(39, 27)
+var NAP_SPOT := Vector2i(37, 26)
+var GATE_INSIDE := Vector2i(21, 28)
+var DUEL_SPOT_A := Vector2i(21, 21)
+var DUEL_SPOT_B := Vector2i(22, 21)
 
+## The hand-made map from the first slice, used if no generated layout is given.
 const ROOM_DEFS := [
 	{"id": "buddha_hall", "name": "Hall of the Great Buddha", "rect": Rect2i(15, 1, 14, 9),
 		"doors": [Vector2i(21, 9), Vector2i(22, 9)], "floor": Color(0.46, 0.31, 0.22)},
@@ -40,10 +48,13 @@ const ROOM_DEFS := [
 		"doors": [Vector2i(35, 24)], "floor": Color(0.36, 0.30, 0.22)},
 ]
 
-const COURTYARD_A := Color(0.56, 0.54, 0.47)
-const COURTYARD_B := Color(0.53, 0.51, 0.44)
-const WALL_COLOR := Color(0.24, 0.15, 0.12)
+var COURTYARD_A := Color(0.56, 0.54, 0.47)
+var COURTYARD_B := Color(0.53, 0.51, 0.44)
+var WALL_COLOR := Color(0.24, 0.15, 0.12)
+var ROCK_COLOR := Color(0.27, 0.28, 0.27)
+var ACCENT_COLOR := Color(0.66, 0.16, 0.14)
 const DUST_COLOR := Color(0.70, 0.62, 0.46)
+const WATER_COLOR := Color(0.22, 0.40, 0.50)
 
 var kind := PackedInt32Array()
 var dust := PackedFloat32Array()
@@ -52,15 +63,33 @@ var objects := {}        # Vector2i -> String
 var prints := {}         # Vector2i -> Array of {who, sandal, size, t}
 var rooms := {}          # id -> room def
 var seats: Array = []    # refectory seats (Vector2i)
+var seat_across := {}    # seat -> the seat facing it across the table
+var head_seats: Array = []
 var cushions: Array = [] # prayer cushions (Vector2i)
 var beds: Array = []     # {tile, dorm}
 var training_spots: Array = []
+var courtyard_tiles: Array = []
 var astar := AStarGrid2D.new()
 var focus_id := "buddha"   # what sits on the altar: set by the simulation
 
+## From the generated layout (empty on the hand-made map).
+var layout := {}
+var temple_w := 44
+var temple_h := 30
+var gates: Array = [{"name": "Mountain Gate", "tiles": [Vector2i(21, 29), Vector2i(22, 29)], "dir": Vector2i(0, -1), "main": true}]
+var areas: Array = []
+var labels: Array = []
+var spirit_wall: Array = []
+var array_nodes: Array = []
+var feng_shui := {"score": 1.0, "rooms": {}, "paths": [], "notes": []}
 
-func _init() -> void:
-	_build()
+
+func _init(generated_layout: Dictionary = {}) -> void:
+	if generated_layout.is_empty():
+		_build()
+	else:
+		_build_from(generated_layout)
+	_finish()
 
 
 func idx(t: Vector2i) -> int:
@@ -104,7 +133,77 @@ func world_to_tile(p: Vector2) -> Vector2i:
 	return Vector2i(int(floor(p.x / TILE)), int(floor(p.y / TILE)))
 
 
+## The centre of the temple grounds in world pixels (for the camera).
+func temple_center() -> Vector2:
+	return Vector2(temple_w * TILE * 0.5, temple_h * TILE * 0.5)
+
+
+## How exposed a room is to spirits travelling in straight lines (0 = safe, ~0.6 = wide open).
+## Events and mood can read this (systems-map.md §30e).
+func spirit_risk(room_id: String) -> float:
+	return float(feng_shui.get("rooms", {}).get(room_id, 0.0))
+
+
+## Which generated extra building or outdoor area a tile is in ("" if none).
+func area_at(t: Vector2i) -> String:
+	for a in areas:
+		if (a["rect"] as Rect2i).has_point(t):
+			return a["id"]
+	return ""
+
+
 # ---------------------------------------------------------------- building
+
+func _build_from(L: Dictionary) -> void:
+	layout = L
+	kind = L["kind"].duplicate()
+	room_ids = L["room_ids"].duplicate()
+	var n := W * H
+	dust.resize(n)
+	for i in n:
+		dust[i] = 0.0
+	objects = L["objects"].duplicate()
+	rooms = L["rooms"].duplicate(true)
+	seats = L["seats"].duplicate()
+	seat_across = L["seat_across"].duplicate()
+	head_seats = L["head_seats"].duplicate()
+	cushions = L["cushions"].duplicate()
+	beds = L["beds"].duplicate(true)
+	training_spots = L["training_spots"].duplicate()
+	temple_w = L["w"]
+	temple_h = L["h"]
+	gates = L["gates"].duplicate(true)
+	areas = L["areas"].duplicate(true)
+	labels = L["labels"].duplicate(true)
+	spirit_wall = L["spirit_wall"].duplicate()
+	array_nodes = L["array_nodes"].duplicate()
+	feng_shui = L["feng_shui"]
+	for k in L["spots"].keys():
+		set(k, L["spots"][k])
+	var pal: Dictionary = L["palette"]
+	WALL_COLOR = pal["wall"]
+	ACCENT_COLOR = pal["accent"]
+	ROCK_COLOR = pal["rock"]
+	COURTYARD_A = pal["ground"]
+	COURTYARD_B = pal["ground"].darkened(0.05)
+
+
+func _finish() -> void:
+	courtyard_tiles.clear()
+	for y in temple_h:
+		for x in temple_w:
+			var t := Vector2i(x, y)
+			if walkable(t) and room_ids[idx(t)] == "courtyard":
+				courtyard_tiles.append(t)
+	astar.region = Rect2i(0, 0, W, H)
+	astar.cell_size = Vector2(1, 1)
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	astar.update()
+	for y in H:
+		for x in W:
+			var t := Vector2i(x, y)
+			astar.set_point_solid(t, not walkable(t))
+
 
 func _build() -> void:
 	var n := W * H
@@ -112,15 +211,16 @@ func _build() -> void:
 	dust.resize(n)
 	room_ids.resize(n)
 	for i in n:
-		kind[i] = GROUND
+		var inside := i % W < temple_w and i / W < temple_h
+		kind[i] = GROUND if inside else ROCK
 		dust[i] = 0.0
-		room_ids[i] = "courtyard"
-	for x in W:
+		room_ids[i] = "courtyard" if inside else "outside"
+	for x in temple_w:
 		kind[idx(Vector2i(x, 0))] = WALL
-		kind[idx(Vector2i(x, H - 1))] = WALL
-	for y in H:
+		kind[idx(Vector2i(x, temple_h - 1))] = WALL
+	for y in temple_h:
 		kind[idx(Vector2i(0, y))] = WALL
-		kind[idx(Vector2i(W - 1, y))] = WALL
+		kind[idx(Vector2i(temple_w - 1, y))] = WALL
 
 	for def in ROOM_DEFS:
 		var r: Rect2i = def["rect"]
@@ -158,6 +258,11 @@ func _build() -> void:
 			var s := Vector2i(x, y)
 			seats.append(s)
 			objects[s] = "seat"
+		seat_across[Vector2i(x, 19)] = Vector2i(x, 21)
+		seat_across[Vector2i(x, 21)] = Vector2i(x, 19)
+		seat_across[Vector2i(x, 23)] = Vector2i(x, 25)
+		seat_across[Vector2i(x, 25)] = Vector2i(x, 23)
+	head_seats = [Vector2i(3, 19), Vector2i(3, 21)]
 	_solid("stove", [Vector2i(11, 27), Vector2i(12, 27)])
 
 	# Woodshed
@@ -172,15 +277,7 @@ func _build() -> void:
 	for y in range(19, 24, 2):
 		for x in range(17, 27, 2):
 			training_spots.append(Vector2i(x, y))
-
-	astar.region = Rect2i(0, 0, W, H)
-	astar.cell_size = Vector2(1, 1)
-	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-	astar.update()
-	for y in H:
-		for x in W:
-			var t := Vector2i(x, y)
-			astar.set_point_solid(t, not walkable(t))
+	labels.append({"text": "Training Yard", "tile": Vector2i(17, 18), "size": 13, "dark": true})
 
 
 func _solid(obj_name: String, tiles: Array) -> void:
@@ -213,11 +310,9 @@ func find_path(from: Vector2i, to: Vector2i) -> Array:
 
 
 func random_courtyard_tile(rng: RandomNumberGenerator) -> Vector2i:
-	for _i in 50:
-		var t := Vector2i(rng.randi_range(13, 31), rng.randi_range(11, 27))
-		if walkable(t) and room_at(t) == "courtyard":
-			return t
-	return BOARD_FRONT
+	if courtyard_tiles.is_empty():
+		return BOARD_FRONT
+	return courtyard_tiles[rng.randi_range(0, courtyard_tiles.size() - 1)]
 
 
 # ---------------------------------------------------------------- seats
@@ -228,19 +323,13 @@ func seat_neighbors(s: Vector2i) -> Array:
 		var n: Vector2i = s + off
 		if objects.get(n, "") == "seat":
 			out.append(n)
-	# Across the table: rows 19<->21 and 23<->25.
-	var across := Vector2i(-1, -1)
-	if s.y == 19 or s.y == 23:
-		across = s + Vector2i(0, 2)
-	elif s.y == 21 or s.y == 25:
-		across = s - Vector2i(0, 2)
-	if objects.get(across, "") == "seat":
-		out.append(across)
+	if seat_across.has(s):
+		out.append(seat_across[s])
 	return out
 
 
 func is_head_seat(s: Vector2i) -> bool:
-	return s.x == 3 and (s.y == 19 or s.y == 21)
+	return head_seats.has(s)
 
 
 # ---------------------------------------------------------------- dust and footprints
@@ -341,7 +430,11 @@ func _draw() -> void:
 			var k := kind[i]
 			var rid: String = room_ids[i]
 			var col: Color
-			if k == WALL:
+			if k == ROCK:
+				col = ROCK_COLOR.lightened(0.04 * float((x * 7 + y * 13) % 3))
+			elif k == WATER:
+				col = WATER_COLOR.lightened(0.05 * float((x + y) % 2))
+			elif k == WALL:
 				col = WALL_COLOR
 			elif rid == "courtyard":
 				col = COURTYARD_A if (x + y) % 2 == 0 else COURTYARD_B
@@ -362,22 +455,41 @@ func _draw() -> void:
 	for t in objects.keys():
 		_draw_object(t, objects[t])
 
-	# Mountain gate in the south wall.
-	for gx in [21, 22]:
-		draw_rect(Rect2(Vector2(gx * TILE, (H - 1) * TILE), Vector2(TILE, TILE)), Color(0.66, 0.16, 0.14))
-	draw_string(font, Vector2(19 * TILE + 8, (H - 1) * TILE + 21), "Mountain Gate", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.7))
+	# Raised thresholds on every door, if the builders cared about spirits.
+	if layout.get("thresholds", false):
+		for id in rooms.keys():
+			for d in rooms[id]["doors"]:
+				draw_rect(Rect2(Vector2(d.x * TILE, d.y * TILE + TILE - 6), Vector2(TILE, 5)), Color(0.30, 0.18, 0.10))
+
+	# Gates in the outer wall.
+	for g in gates:
+		for gt in g["tiles"]:
+			draw_rect(Rect2(Vector2(gt.x * TILE, gt.y * TILE), Vector2(TILE, TILE)), ACCENT_COLOR.lightened(0.15))
+		var first: Vector2i = g["tiles"][0]
+		var gp := Vector2(first.x * TILE - 32, first.y * TILE + 21)
+		if g["dir"].x != 0:
+			gp = Vector2(first.x * TILE + (8 if g["dir"].x > 0 else -150), first.y * TILE - 6)
+		draw_string(font, gp, g["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.7))
+		if g.get("main", false) and layout.get("door_guardians", false):
+			for gt in g["tiles"]:
+				draw_circle(tile_center(gt), 7, Color(0.95, 0.75, 0.2))
 
 	for id in rooms.keys():
 		var rr: Rect2i = rooms[id]["rect"]
 		draw_string(font, Vector2(rr.position.x * TILE + 6, rr.position.y * TILE + 21), rooms[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.92, 0.75))
 	draw_string(font, Vector2(BOARD.x * TILE - 30, BOARD.y * TILE - 4), "Notice Board", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 0.85))
-	draw_string(font, Vector2(17 * TILE, 18 * TILE + 20), "Training Yard", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.2, 0.15, 0.1, 0.8))
+	for lb in labels:
+		var lt: Vector2i = lb["tile"]
+		var lc := Color(0.2, 0.15, 0.1, 0.8) if lb.get("dark", false) else Color(1, 0.92, 0.75)
+		draw_string(font, Vector2(lt.x * TILE, lt.y * TILE + 20), lb["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(lb.get("size", 13)), lc)
+	for an in array_nodes:
+		draw_circle(tile_center(an), 4, Color(0.55, 0.85, 0.95, 0.5))
 
 
 ## The temple's holy focus, drawn across the two statue tiles.
 func _draw_focus(t: Vector2i, p: Vector2) -> void:
-	if t.x != 21:
-		return
+	if objects.get(t - Vector2i(1, 0), "") == "statue":
+		return   # drawn once, across both tiles, from the left one
 	var r := Rect2(p + Vector2(2, 0), Vector2(60, 32))
 	match focus_id:
 		"buddha":
@@ -396,6 +508,28 @@ func _draw_focus(t: Vector2i, p: Vector2) -> void:
 			draw_circle(p + Vector2(32, 10), 11, Color(0.85, 0.95, 0.92))
 		"bell":
 			draw_colored_polygon(PackedVector2Array([p + Vector2(20, 2), p + Vector2(44, 2), p + Vector2(52, 30), p + Vector2(12, 30)]), Color(0.45, 0.55, 0.40))
+		"tree":
+			draw_rect(Rect2(p + Vector2(28, 10), Vector2(8, 22)), Color(0.38, 0.25, 0.14))
+			draw_circle(p + Vector2(32, 6), 18, Color(0.22, 0.45, 0.24))
+			draw_circle(p + Vector2(22, 10), 8, Color(0.85, 0.25, 0.25))
+		"star":
+			draw_circle(p + Vector2(32, 18), 13, Color(0.20, 0.20, 0.26))
+			draw_circle(p + Vector2(32, 18), 18, Color(0.55, 0.65, 1.0, 0.25))
+		"body":
+			draw_rect(Rect2(p + Vector2(10, 4), Vector2(44, 26)), Color(0.55, 0.12, 0.10))
+			draw_circle(p + Vector2(32, 12), 7, Color(0.70, 0.60, 0.45))
+			draw_rect(Rect2(p + Vector2(24, 18), Vector2(16, 12)), Color(0.85, 0.65, 0.25))
+		"bones":
+			for j in 5:
+				draw_rect(Rect2(p + Vector2(6 + j * 11, 6 + (j % 2) * 4), Vector2(4, 20)), Color(0.90, 0.88, 0.80))
+			draw_circle(p + Vector2(54, 12), 8, Color(0.92, 0.90, 0.82))
+		"spring":
+			draw_circle(p + Vector2(32, 18), 15, Color(0.45, 0.42, 0.40))
+			draw_circle(p + Vector2(32, 18), 11, Color(0.45, 0.75, 0.85))
+		"mirror":
+			draw_rect(Rect2(p + Vector2(26, 20), Vector2(12, 12)), Color(0.40, 0.25, 0.15))
+			draw_circle(p + Vector2(32, 12), 13, Color(0.70, 0.55, 0.25))
+			draw_circle(p + Vector2(32, 12), 10, Color(0.80, 0.85, 0.82))
 
 
 func _draw_object(t: Vector2i, what: String) -> void:
@@ -440,3 +574,38 @@ func _draw_object(t: Vector2i, what: String) -> void:
 		"tree":
 			draw_circle(c, 15, Color(0.24, 0.42, 0.22))
 			draw_circle(c + Vector2(-4, -4), 8, Color(0.32, 0.52, 0.28))
+		"spirit_wall":
+			draw_rect(Rect2(p, Vector2(TILE, TILE)), ACCENT_COLOR)
+			draw_rect(Rect2(p + Vector2(0, 2), Vector2(TILE, 4)), Color(0.20, 0.30, 0.25))
+		"bridge":
+			draw_rect(Rect2(p, Vector2(TILE, TILE)), Color(0.55, 0.38, 0.22))
+			draw_rect(Rect2(p + Vector2(0, 14), Vector2(TILE, 3)), Color(0.42, 0.28, 0.16))
+		"secret_door":
+			draw_rect(Rect2(p + Vector2(4, 2), Vector2(24, 28)), WALL_COLOR.lightened(0.08))
+		"cot", "chest", "screen", "paving", "stage", "herb", "cabbage":
+			draw_rect(Rect2(p + Vector2(3, 3), Vector2(26, 26)), _prop_colour(what))
+		_:
+			if PROP_COLOURS.has(what):
+				draw_rect(Rect2(p + Vector2(2, 2), Vector2(28, 28)), _prop_colour(what))
+				draw_string(ThemeDB.fallback_font, p + Vector2(9, 22), PROP_COLOURS[what][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+
+
+## Placeholder looks for the generated buildings' furniture: colour and a one-letter glyph.
+const PROP_COLOURS := {
+	"shelf": [Color(0.36, 0.22, 0.12), "S"], "desk": [Color(0.50, 0.32, 0.18), "D"], "herb_shelf": [Color(0.30, 0.42, 0.22), "H"],
+	"cane_rack": [Color(0.40, 0.26, 0.14), "C"], "bench": [Color(0.42, 0.28, 0.16), "b"], "weapon_rack": [Color(0.45, 0.45, 0.50), "W"],
+	"coal": [Color(0.12, 0.12, 0.12), "c"], "forge": [Color(0.65, 0.25, 0.10), "F"], "anvil": [Color(0.25, 0.25, 0.28), "A"],
+	"jar_shelf": [Color(0.48, 0.40, 0.30), "J"], "furnace": [Color(0.60, 0.42, 0.15), "F"], "tablet": [Color(0.15, 0.10, 0.08), "T"],
+	"bone_niche": [Color(0.80, 0.78, 0.70), "o"], "ledger_shelf": [Color(0.36, 0.22, 0.12), "L"], "tub": [Color(0.35, 0.55, 0.60), "~"],
+	"bucket": [Color(0.40, 0.30, 0.20), "u"], "rice_sack": [Color(0.85, 0.80, 0.65), "R"], "great_bell": [Color(0.45, 0.55, 0.40), "B"],
+	"great_drum": [Color(0.60, 0.18, 0.12), "D"], "lumber": [Color(0.55, 0.40, 0.22), "="], "tool_rack": [Color(0.40, 0.40, 0.42), "t"],
+	"small_altar": [Color(0.55, 0.12, 0.10), "a"], "grave": [Color(0.55, 0.55, 0.55), "+"], "armillary": [Color(0.70, 0.55, 0.25), "*"],
+	"watch_post": [Color(0.35, 0.22, 0.14), "^"], "lantern": [Color(0.85, 0.35, 0.15), "l"], "rock": [Color(0.42, 0.42, 0.40), ""],
+	"cot": [Color(0.80, 0.78, 0.70), ""], "chest": [Color(0.42, 0.24, 0.12), ""], "screen": [Color(0.75, 0.68, 0.55), ""],
+	"paving": [Color(0.62, 0.60, 0.56), ""], "stage": [Color(0.55, 0.30, 0.20), ""], "herb": [Color(0.35, 0.55, 0.28), ""],
+	"cabbage": [Color(0.45, 0.62, 0.35), ""],
+}
+
+
+func _prop_colour(what: String) -> Color:
+	return PROP_COLOURS.get(what, [Color(0.5, 0.5, 0.5), ""])[0]

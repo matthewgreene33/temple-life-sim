@@ -504,7 +504,7 @@ func _release_spots() -> void:
 
 
 func _travel_minutes(room_id: String) -> float:
-	var target := TempleMap.BOARD_FRONT
+	var target: Vector2i = map.BOARD_FRONT
 	if map.rooms.has(room_id):
 		var r: Rect2i = map.rooms[room_id]["rect"]
 		target = r.get_center()
@@ -519,7 +519,7 @@ func make_plan(key: String) -> Array:
 		return _plan_event(sim.event_by_id(key.substr(7)))
 	if key.begins_with("cook:"):
 		var ev: Dictionary = sim.event_by_id(key.substr(5))
-		return [{"walk": TempleMap.COOK_SPOT, "text": "Hurrying to the stove"},
+		return [{"walk": map.COOK_SPOT, "text": "Hurrying to the stove"},
 			{"act": "cook", "until": ev["end"], "text": "Cooking and serving %s" % ev["name"].to_lower(), "bark": "cook",
 				"done": _finish_cooking.bind(key)}]
 	match key:
@@ -529,19 +529,19 @@ func make_plan(key: String) -> Array:
 		"chores":
 			return _plan_dust()
 		"slack":
-			var spot: Vector2i = TempleMap.NAP_SPOT if rng.randf() < 0.6 else map.random_courtyard_tile(rng)
+			var spot: Vector2i = map.NAP_SPOT if rng.randf() < 0.6 else map.random_courtyard_tile(rng)
 			return [{"walk": spot, "text": "Wandering away from chores"},
 				{"act": "nap", "mins": 40.0, "text": "Napping instead of dusting", "bark": "slack", "done": _slacked}]
 		"post_notices":
-			return [{"walk": TempleMap.BOARD_FRONT, "text": "Carrying today's notices"},
+			return [{"walk": map.BOARD_FRONT, "text": "Carrying today's notices"},
 				{"act": "post", "mins": 5.0, "text": "Pinning today's notices", "bark": "post",
 					"done": Callable(sim, "post_daily_notices").bind(self)}]
 		"light_incense":
-			return [{"walk": TempleMap.INCENSE_SPOT, "text": "Fetching fresh incense"},
+			return [{"walk": map.INCENSE_SPOT, "text": "Fetching fresh incense"},
 				{"act": "incense", "mins": 4.0, "text": "Lighting incense at the altar", "bark": "incense",
 					"done": Callable(sim, "light_incense").bind(self)}]
 		"post_lost":
-			return [{"walk": TempleMap.BOARD_FRONT, "text": "Taking a notice to the board"},
+			return [{"walk": map.BOARD_FRONT, "text": "Taking a notice to the board"},
 				{"act": "post", "mins": 4.0, "text": "Pinning up a LOST notice",
 					"done": Callable(sim, "post_lost_notice").bind(self)}]
 		"steal":
@@ -550,7 +550,7 @@ func make_plan(key: String) -> Array:
 				{"act": "steal", "mins": 3.0, "text": "Opening %s's chest" % victim.short_name(), "cover": "Rummaging near a bed",
 					"done": Callable(sim, "do_theft").bind(self, victim)}]
 		"hide_loot":
-			return [{"walk": TempleMap.HIDE_SPOT, "text": "Carrying something hidden in a sleeve"},
+			return [{"walk": map.HIDE_SPOT, "text": "Carrying something hidden in a sleeve"},
 				{"act": "hide", "mins": 2.0, "text": "Hiding the loot in a hollow log", "cover": "Poking around the woodshed",
 					"done": Callable(sim, "hide_loot").bind(self)}]
 		"fight_beast":
@@ -586,14 +586,14 @@ func make_plan(key: String) -> Array:
 				{"act": "chat", "mins": 10.0, "text": "Chatting with %s" % friend.short_name(),
 					"done": Callable(sim, "chat_finished").bind(self, friend)}]
 		"board":
-			var spot: Vector2i = TempleMap.BOARD_FRONT + Vector2i(rng.randi_range(-2, 2), rng.randi_range(0, 1))
+			var spot: Vector2i = map.BOARD_FRONT + Vector2i(rng.randi_range(-2, 2), rng.randi_range(0, 1))
 			if not map.walkable(spot):
-				spot = TempleMap.BOARD_FRONT
+				spot = map.BOARD_FRONT
 			return [{"walk": spot, "text": "Going to read the notice board"},
 				{"act": "read", "mins": 5.0, "text": "Reading the notice board", "bark": "board",
 					"done": Callable(sim, "read_board").bind(self)}]
 		"well":
-			return [{"walk": TempleMap.WELL_SIDE, "text": "Walking to the well"},
+			return [{"walk": map.WELL_SIDE, "text": "Walking to the well"},
 				{"act": "sit", "mins": 20.0, "text": "Sitting by the well", "bark": "well", "done": _rested}]
 		"wander":
 			return [{"walk": map.random_courtyard_tile(rng), "text": "Strolling the courtyard"},
@@ -606,7 +606,7 @@ func _plan_event(ev: Dictionary) -> Array:
 		return []
 	if ev["kind"] == "duel":
 		if ev["a"] == id or ev["b"] == id:
-			var spot: Vector2i = Combat.DUEL_SPOT_A if ev["a"] == id else Combat.DUEL_SPOT_B
+			var spot: Vector2i = map.DUEL_SPOT_A if ev["a"] == id else map.DUEL_SPOT_B
 			return [{"walk": spot, "text": "Walking out to the duel"},
 				{"act": "await_duel", "until": ev["end"], "text": "Waiting for the duel, cracking knuckles"}]
 		var ring: Vector2i = sim.duel_watch_spot(self)
@@ -614,7 +614,7 @@ func _plan_event(ev: Dictionary) -> Array:
 			{"act": "watch", "until": ev["end"], "text": "Watching the duel", "done": _finish_watch.bind(ev)}]
 	if ev["kind"] == "prayer":
 		if role == "prior":
-			return [{"walk": TempleMap.PRIOR_SPOT, "text": "Walking to lead prayer"},
+			return [{"walk": map.PRIOR_SPOT, "text": "Walking to lead prayer"},
 				{"act": "lead_prayer", "until": ev["end"], "text": "Leading morning prayer", "done": _finish_prayer.bind(ev)}]
 		var c: Vector2i = sim.claim_cushion(self)
 		if c.x < 0:
@@ -623,7 +623,7 @@ func _plan_event(ev: Dictionary) -> Array:
 		return [{"walk": c, "text": "Walking to morning prayer"},
 			{"act": "pray", "until": ev["end"], "text": "Praying at dawn", "bark": "pray", "done": _finish_prayer.bind(ev)}]
 	# Meals: walk to the door, then pick a seat based on who is already sitting where.
-	return [{"walk": TempleMap.REFECTORY_ENTRY, "text": "Walking to %s" % ev["name"].to_lower()},
+	return [{"walk": map.REFECTORY_ENTRY, "text": "Walking to %s" % ev["name"].to_lower()},
 		{"call": _choose_seat.bind(ev)}]
 
 
