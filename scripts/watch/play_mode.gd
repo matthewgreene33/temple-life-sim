@@ -451,7 +451,7 @@ func _check_reminders() -> void:
 func can_post_here() -> bool:
 	if watch:
 		return true
-	return absi(player.tile.x - TempleMap.BOARD_FRONT.x) + absi(player.tile.y - TempleMap.BOARD_FRONT.y) <= 2
+	return absi(player.tile.x - sim.map.BOARD_FRONT.x) + absi(player.tile.y - sim.map.BOARD_FRONT.y) <= 2
 
 
 func _pin(title: String, text: String, kind: String) -> void:

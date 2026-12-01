@@ -311,7 +311,7 @@ func qi_density(d) -> float:
 		base += 0.25 * (1.0 - map.room_avg_dust("buddha_hall")) + (0.15 if sim.incense_lit else 0.0)
 		if fid == "buddha" or fid == "lamp":
 			base += 0.1
-	var near_well: bool = absi(d.tile.x - TempleMap.WELL.x) + absi(d.tile.y - TempleMap.WELL.y) <= 2
+	var near_well: bool = absi(d.tile.x - map.WELL.x) + absi(d.tile.y - map.WELL.y) <= 2
 	if near_well:
 		base += 0.3 if fid == "pearl" else 0.15
 	if fid == "sword" and room == "courtyard":
@@ -665,18 +665,18 @@ func make_plan(d, key: String) -> Array:
 	match key:
 		"meditate":
 			var c: Vector2i = sim.claim_cushion(d)
-			var spot: Vector2i = c if c.x >= 0 else TempleMap.WELL_SIDE
+			var spot: Vector2i = c if c.x >= 0 else map.WELL_SIDE
 			return [{"walk": spot, "text": "Going to meditate"},
 				{"act": "meditate", "mins": 40.0 + 20.0 * d.tv("diligence"), "text": "Meditating (%s)" % realm_name(d),
 					"done": Callable(self, "_finish_sit").bind(d)}]
 		"breathe":
-			var spot2: Vector2i = TempleMap.WELL_SIDE if rng.randf() < 0.5 else map.random_courtyard_tile(rng)
+			var spot2: Vector2i = map.WELL_SIDE if rng.randf() < 0.5 else map.random_courtyard_tile(rng)
 			return [{"walk": spot2, "text": "Finding a quiet spot"},
 				{"act": "breathe", "mins": 30.0, "text": "Copying the seniors' breathing exercises"}]
 		"teach":
 			var spot3: Vector2i = map.training_spots[(d.id * 3) % map.training_spots.size()] + Vector2i(0, -1)
 			if not map.walkable(spot3):
-				spot3 = TempleMap.BOARD_FRONT
+				spot3 = map.BOARD_FRONT
 			return [{"walk": spot3, "text": "Walking to the training yard to teach"},
 				{"act": "teach", "mins": 45.0, "text": "Watching the disciples train, stick in hand"}]
 		"treat":

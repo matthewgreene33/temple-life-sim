@@ -17,9 +17,10 @@ extends Node2D
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Hearts = preload("res://scripts/hidden_hearts.gd")
 
-const GATE := Vector2i(21, 28)
-const BACK_CLIFF := Vector2i(30, 1)
-const ALTAR_SPOT := Vector2i(20, 3)
+# Set from the generated map in setup() (the layout moves these).
+var GATE := Vector2i(21, 28)
+var BACK_CLIFF := Vector2i(30, 1)
+var ALTAR_SPOT := Vector2i(20, 3)
 const BELL_MINUTES := 120.0          # one stick of incense in the Great Hall
 const BELL_HOUR := 900.0             # the scheduled bell rings at 3 p.m. on the last day
 
@@ -72,11 +73,13 @@ var _t := 0.0
 
 func setup() -> void:
 	z_index = 2
-	length_days = rng.randi_range(6, 9)
+	GATE = sim.map.GATE_INSIDE
+	ALTAR_SPOT = sim.map.INCENSE_SPOT
+	length_days = rng.randi_range(Tuning.SEASON_DAYS_MIN, Tuning.SEASON_DAYS_MAX)
 	close_reason = CLOSE_REASONS[rng.randi_range(0, CLOSE_REASONS.size() - 1)]
 	if _external_array() == null:
-		var spots := [["Bell Stone", Vector2i(25, 26)], ["Well Stone", Vector2i(30, 16)],
-			["Altar Stone", Vector2i(24, 3)], ["Back Cliff Stone", Vector2i(30, 3)]]
+		var spots := [["Bell Stone", GATE + Vector2i(4, -2)], ["Well Stone", sim.map.WELL_SIDE + Vector2i(1, -1)],
+			["Altar Stone", ALTAR_SPOT + Vector2i(4, 0)], ["Back Cliff Stone", Vector2i(30, 3)]]
 		for s in spots:
 			nodes.append({"name": s[0], "tile": _walkable_near(s[1]), "charge": rng.randf_range(0.7, 0.95)})
 	hearts = Hearts.new()
@@ -529,7 +532,7 @@ func plan_for(d, key: String) -> Array:
 			return []
 		var doors: Array = sim.map.rooms[room]["doors"]
 		var door: Vector2i = doors[d.id % doors.size()]
-		return [{"walk": TempleMap.WELL_SIDE, "text": "Running for a bucket"},
+		return [{"walk": sim.map.WELL_SIDE, "text": "Running for a bucket"},
 			{"act": "draw_water", "mins": 1.5, "text": "Hauling water from the well"},
 			{"walk": door, "text": "Running a bucket to the %s" % sim.map.room_name(room)},
 			{"act": "throw_water", "mins": 1.0, "text": "Throwing water on the flames", "done": douse.bind(room, d)}]

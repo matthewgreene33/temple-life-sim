@@ -129,7 +129,7 @@ func available_action() -> Dictionary:
 	if person != null:
 		return {"label": "Talk to %s" % person.short_name(), "kind": "talk", "who": person}
 
-	if front == TempleMap.BOARD or tile == TempleMap.BOARD_FRONT:
+	if front == sim.map.BOARD or tile == sim.map.BOARD_FRONT:
 		return {"label": "Read the notice board", "kind": "board"}
 
 	var obj: String = map.objects.get(tile, "")
@@ -150,11 +150,11 @@ func available_action() -> Dictionary:
 				return {"label": "Sit (you already ate)", "kind": "sit", "event": {}}
 			return {"label": "Sit down for %s" % ev["name"].to_lower(), "kind": "eat", "event": ev}
 		return {"label": "Sit on the bench", "kind": "sit", "event": {}}
-	if tile == TempleMap.INCENSE_SPOT and not sim.incense_lit and m >= 240.0 and m < 720.0:
+	if tile == sim.map.INCENSE_SPOT and not sim.incense_lit and m >= 240.0 and m < 720.0:
 		return {"label": "Light fresh incense", "kind": "incense"}
 	if tile == bed_tile:
 		return {"label": "Lie down and sleep", "kind": "sleep"}
-	if front == TempleMap.WELL or tile == TempleMap.WELL_SIDE:
+	if front == sim.map.WELL or tile == sim.map.WELL_SIDE:
 		return {"label": "Sit by the well", "kind": "well"}
 	if tile in map.training_spots:
 		return {"label": "Practise horse stance", "kind": "train"}

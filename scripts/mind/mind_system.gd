@@ -135,17 +135,17 @@ func resolve_where(d, a: Dictionary, partner) -> Vector2i:
 		"courtyard":
 			return sim.map.random_courtyard_tile(rng)
 		"well":
-			return TempleMap.WELL_SIDE
+			return sim.map.WELL_SIDE
 		"nap":
-			return TempleMap.NAP_SPOT
+			return sim.map.NAP_SPOT
 		"board":
-			return TempleMap.BOARD_FRONT
+			return sim.map.BOARD_FRONT
 		"gate":
 			return Vector2i(21 + rng.randi_range(0, 1), TempleMap.H - 2)
 		"woodshed":
 			return _room_tile("woodshed")
 		"kitchen":
-			return _near(TempleMap.COOK_SPOT)
+			return _near(sim.map.COOK_SPOT)
 		"hall":
 			return _room_tile("buddha_hall")
 		"refectory":
@@ -157,7 +157,7 @@ func resolve_where(d, a: Dictionary, partner) -> Vector2i:
 		"training":
 			return sim.map.training_spots[rng.randi_range(0, sim.map.training_spots.size() - 1)]
 		"quiet":
-			var opts := [TempleMap.NAP_SPOT, TempleMap.WELL_SIDE, _room_tile("woodshed")]
+			var opts := [sim.map.NAP_SPOT, sim.map.WELL_SIDE, _room_tile("woodshed")]
 			return opts[rng.randi_range(0, opts.size() - 1)]
 		"room:duty":
 			return _room_tile(d.duty_room) if d.duty_room != "" else sim.map.random_courtyard_tile(rng)

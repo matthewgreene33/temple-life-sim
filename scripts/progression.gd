@@ -346,9 +346,9 @@ func plan_job(d) -> Array:
 	var mins: float = float(j["mins"]) * (1.3 - 0.5 * d.tv("diligence"))
 	match d.job:
 		"water":
-			return [{"walk": TempleMap.WELL_SIDE, "text": "Fetching water from the well"},
+			return [{"walk": map.WELL_SIDE, "text": "Fetching water from the well"},
 				{"act": "job", "mins": 2.0, "text": "Drawing water"},
-				{"walk": TempleMap.REFECTORY_ENTRY, "text": "Carrying two buckets to the kitchen"},
+				{"walk": map.REFECTORY_ENTRY, "text": "Carrying two buckets to the kitchen"},
 				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
 		"wood":
 			return [{"walk": Vector2i(39, 22) + Vector2i(0, d.job_count % 3), "text": "Going to the woodpile"},
@@ -584,7 +584,7 @@ func plan_event(d, ev: Dictionary) -> Array:
 	match ev["kind"]:
 		"lecture":
 			if d.id == ev["teacher"]:
-				return [{"walk": TempleMap.PRIOR_SPOT, "text": "Walking to give a lecture"},
+				return [{"walk": map.PRIOR_SPOT, "text": "Walking to give a lecture"},
 					{"act": "lecture", "until": ev["end"], "text": "Lecturing on \"%s\"" % ev["topic"]["title"], "bark": "lecture", "done": done}]
 			return _sit_in_hall(d, "Walking to the lecture", {"act": "listen", "until": ev["end"], "text": "Listening to the lecture", "done": done})
 		"exam":
@@ -599,7 +599,7 @@ func plan_event(d, ev: Dictionary) -> Array:
 				{"act": "watch", "until": ev["end"], "text": "Watching the examination", "done": done}]
 		"ordination":
 			if d.id == ev["officiant"]:
-				return [{"walk": TempleMap.PRIOR_SPOT, "text": "Fetching the razor"},
+				return [{"walk": map.PRIOR_SPOT, "text": "Fetching the razor"},
 					{"act": "officiate", "until": ev["end"], "text": "Officiating at the ordination", "done": done}]
 			if d.id == ev["candidate"]:
 				return [{"walk": KNEEL_SPOT, "text": "Walking to be ordained"},
