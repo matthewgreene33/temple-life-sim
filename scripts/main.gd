@@ -9,6 +9,7 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Structures = preload("res://scripts/structures.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +51,7 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var structures   # breakable temple, Hall of Works and the Guardian Array (structures.gd)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -95,6 +97,9 @@ func _ready() -> void:
 	map = TempleMap.new()
 	add_child(map)
 	map.seed_dust(rng)
+	structures = Structures.new()
+	structures.setup(self, map, rng)
+	add_child(structures)
 	focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
 	map.focus_id = focus["id"]
 	map.rooms["buddha_hall"]["name"] = focus["hall"]
@@ -218,6 +223,7 @@ func _sim_step(m: float) -> void:
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
+	structures.step(m)
 
 
 func _once(key: String) -> bool:
@@ -286,7 +292,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 2000:   # many systems log now; keep a few days of history
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -693,12 +699,16 @@ func note_prints_while_dusting(duster, t: Vector2i) -> void:
 	if dorm_id != "west_dorm" and dorm_id != "east_dorm":
 		return
 	var resident := _resident_feet(dorm_id)
+	var seen := {}   # one memory and feed line per kind of print, not one per footprint
 	for p in map.prints_near(t):
 		var k: String = p["sandal"] + "|" + p["size"]
 		if resident.has(k):
 			continue
 		print_clues.append({"dorm": dorm_id, "sandal": p["sandal"], "size": p["size"], "who": p["who"],
 			"by": duster.id, "t": total_minutes})
+		if seen.has(k):
+			continue
+		seen[k] = true
 		duster.add_memory("Swept away %s %s prints near a bed in the %s." % [p["size"], p["sandal"], map.room_name(dorm_id)], 0.3)
 		log_event("%s sweeps away %s %s prints near a bed in the %s." % [link(duster), p["size"], p["sandal"], map.room_name(dorm_id)], false)
 
@@ -947,6 +957,8 @@ func describe_tile(t: Vector2i) -> String:
 	if map.is_indoor_floor(t):
 		s += "Dust: %d%%\n" % int(map.dust[map.idx(t)] * 100.0)
 		s += "Room average dust: %d%%\n" % int(map.room_avg_dust(map.room_at(t)) * 100.0)
+	if structures != null:
+		s += structures.describe_tile(t)
 	var arr: Array = map.prints.get(t, [])
 	if arr.is_empty():
 		s += "No footprints here."

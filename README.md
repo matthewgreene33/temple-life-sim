@@ -38,6 +38,9 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
 | **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
 | **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
+| **Breakable temple**: walls (timber), paper screens, the Mountain Gate, furniture, stone outer wall and per-room tile roofs all have hit points. Fights, beasts (horned ones gore, flame ones scorch), storms, tremors and fire wear them down; broken walls become holes you can walk through; smashed things leave rubble that powders the floor with dust | `scripts/structures.gd` | §9 |
+| **Hall of Works**: the three handiest disciples volunteer (the best is Master of Works). They notice damage, fetch timber, paper, roof tiles or stone from the woodshed stockpile and fix it on their own initiative; diligent people clear rubble and salvage some of it. Porters bring a little more each morning | `structures.gd` → `candidates_for`, `make_plan` | §5, §9, npc-minds §4 |
+| **Guardian Array**: four sealing nodes (the hall node plus three of six spots each Season) slowly lose charge. Offerings, fresh spirit stones and correct inscriptions keep them up. A weak Array brings tremors, nightmares and a WARNING notice; if a node sits empty or the whole seal fails, the Season ends in **Ruin** and the Chronicle names who was to blame | `scripts/guardian_array.gd` | §1, §5 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -54,6 +57,10 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | WASD / arrows / right-drag, mouse wheel | Pan and zoom |
 | **R** | Start a new Season (new temple seed) |
 | **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+| Click any tile | Inspect its material, condition, roof, rubble, Array node and the stockpile |
+| **E** | Fix the selected tile yourself (uses stockpile materials), tend a selected Array node, or clear its rubble |
+| **O** | Post a WORK ORDER for the selected tile: the Hall of Works does it first |
+| **X** / **T** | Nudges: smash the selected tile / shake the temple with a tremor |
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 
