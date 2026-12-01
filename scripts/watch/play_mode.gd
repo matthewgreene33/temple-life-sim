@@ -406,6 +406,15 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if not watch:
 				items.append(["Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who})])
 				items.append(["Challenge %s to a duel" % who.short_name(), func(): _order({"kind": "challenge", "who": who})])
+				if who.activity == "train":
+					items.append(["Spar with %s" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): _do_spar(who)})])
+				if sim.cultivation.is_teacher(who) and not _lessons_from(who).is_empty():
+					items.append(["Ask %s for a lesson" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): _do_lesson(who)})])
+				for it in player.items:
+					if it["missed"] and it["location"] != "chest":
+						items.append(["Confront %s about your %s" % [who.short_name(), it["name"]], func(): _order({"kind": "call", "who": who, "fn": func(): _do_confront(who, it)})])
+				if who.carrying != null and who.carrying["owner"] == player.id:
+					items.append(["Snatch back your %s from %s" % [who.carrying["name"], who.short_name()], func(): _order({"kind": "call", "who": who, "fn": func(): _do_snatch(who)})])
 			items.append(["Inspect %s" % who.short_name(), func(): sim.select(who)])
 	var t: Vector2i = map.world_to_tile(world)
 	if not watch:
@@ -420,6 +429,26 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			items.append(["Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT})])
 		if t == player.bed_tile:
 			items.append(["Lie down and sleep", func(): _order({"kind": "sleep", "tile": t})])
+		for owner in sim.cast:
+			if owner.bed_tile != t:
+				continue
+			if owner == player:
+				items.append(["Check your chest", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_own_chest()})])
+			else:
+				items.append(["Search %s's chest" % owner.short_name(), func(): _order({"kind": "call", "tile": t, "fn": func(): _do_search_chest(owner)})])
+				items.append(["Steal from %s's chest" % owner.short_name(), func(): _order({"kind": "call", "tile": t, "fn": func(): _do_steal(owner)})])
+				if player.carrying != null and player.carrying["owner"] == owner.id:
+					items.append(["Slip the %s back into the chest" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)})])
+		if obj == "log":
+			if player.carrying != null:
+				items.append(["Hide the %s in the hollow log" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_hide()})])
+			items.append(["Search the hollow log", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_search_log()})])
+		if obj == "well" or t == map.WELL_SIDE:
+			items.append(["Sit by the well", func(): _order({"kind": "act", "tile": map.WELL_SIDE, "want": ["well"]})])
+		if t == map.INCENSE_SPOT or obj == "burner":
+			items.append(["Light incense", func(): _order({"kind": "act", "tile": map.INCENSE_SPOT, "want": ["incense"]})])
+		if t in map.training_spots:
+			items.append(["Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]})])
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
 			items.append(["Dust here", func(): _order({"kind": "dust", "tile": t})])
 		if map.walkable(t):
@@ -468,10 +497,27 @@ func _order(o: Dictionary) -> void:
 
 func _plan_path() -> void:
 	var goal: Vector2i = player.tile
-	if _pending.has("who"):
+	if _pending.get("near", false) and _pending.has("tile"):
+		var best := -1
+		_pending.erase("goal")
+		for dv in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var n: Vector2i = _pending["tile"] + dv
+			if not sim.map.walkable(n):
+				continue
+			var l: int = 0 if n == player.tile else sim.map.find_path(player.tile, n).size()
+			if (l > 0 or n == player.tile) and (best < 0 or l < best):
+				best = l
+				_pending["goal"] = n
+		if best >= 0:
+			goal = _pending["goal"]
+	elif _pending.has("who"):
 		goal = _pending["who"].tile
 	elif _pending.has("tile"):
 		goal = _pending["tile"]
+	if _pending.get("near", false) and not _pending.has("goal"):
+		_toast("You can't get there.")
+		_pending = {}
+		return
 	_walk_path = sim.map.find_path(player.tile, goal)
 	if _walk_path.is_empty() and goal != player.tile and not _pending.has("who"):
 		_toast("You can't get there.")
@@ -518,6 +564,16 @@ func _arrive(o: Dictionary) -> void:
 				post_challenge(who)
 			else:
 				player.interact()
+		"call":
+			if o.has("who") and absi(o["who"].tile.x - player.tile.x) + absi(o["who"].tile.y - player.tile.y) > 1:
+				return
+			o["fn"].call()
+		"act":
+			var a2: Dictionary = player.available_action()
+			if not a2.is_empty() and a2["kind"] in o["want"]:
+				_interact()
+			else:
+				_toast("You can't do that here right now.")
 		_:
 			var a: Dictionary = player.available_action()
 			var want := {"pray": ["pray"], "sit": ["sit", "eat"], "dust": ["dust"], "sleep": ["sleep"], "board": ["board"]}
@@ -525,6 +581,147 @@ func _arrive(o: Dictionary) -> void:
 				_interact()
 			else:
 				_toast("You can't do that here right now.")
+
+
+# ---------------------------------------------------------------- context actions
+
+func _do_spar(who) -> void:
+	if not sim.combat.start_spar(player, who):
+		_toast("%s isn't up for sparring right now." % who.short_name())
+
+
+func _lessons_from(t) -> Array:
+	return t.techniques.filter(func(id): return not player.techniques.has(id) and sim.cultivation.meets(player, sim.cultivation.by_id[id], 0.0))
+
+
+func _do_lesson(t) -> void:
+	var ls := _lessons_from(t)
+	if ls.is_empty():
+		_toast("%s has nothing to teach you yet." % t.short_name())
+		return
+	var id: String = ls[0]
+	player.say("Teacher, would you show me?")
+	var learned: bool = sim.cultivation.study(player, id, 0.4, t)
+	player.add_affection(t, 0.05)
+	_toast("%s shows you the %s%s" % [t.short_name(), sim.cultivation.by_id[id]["name"], " and you have it!" if learned else ". You are getting there."])
+
+
+func _do_confront(who, it: Dictionary) -> void:
+	player.say("%s, where is my %s?" % [who.given_name, it["name"]])
+	if it["location"] == "carried by " + who.short_name():
+		it["location"] = "chest"
+		it["missed"] = false
+		who.carrying = null
+		who.face -= 0.1
+		who.add_grudge(player, 0.2, "caught me with the %s" % it["name"])
+		player.mood = minf(1.0, player.mood + 0.2)
+		sim.log_event("%s confronts %s and gets the %s back." % [sim.link(player), sim.link(who), it["name"]], true)
+	else:
+		player.face -= 0.1
+		who.add_grudge(player, 0.2, "accused me of theft")
+		sim.log_event("%s accuses %s of taking the %s. %s is offended." % [sim.link(player), sim.link(who), it["name"], who.short_name()], true)
+
+
+func _do_snatch(who) -> void:
+	var it = who.carrying
+	if it == null:
+		return
+	if who.asleep or sim.rng.randf() < 0.5:
+		it["location"] = "chest"
+		it["missed"] = false
+		who.carrying = null
+		player.mood = minf(1.0, player.mood + 0.2)
+		sim.log_event("%s snatches the %s back from %s." % [sim.link(player), it["name"], sim.link(who)], true)
+	else:
+		who.add_grudge(player, 0.15, "grabbed at me")
+		sim.log_event("%s grabs for the %s but %s twists away." % [sim.link(player), it["name"], sim.link(who)], true)
+
+
+func _do_own_chest() -> void:
+	var missing := false
+	for it in player.items:
+		if it["location"] != "chest":
+			missing = true
+	if missing:
+		sim.check_chest(player)
+		_toast("Something is missing from your chest!")
+	else:
+		var names: Array = player.items.map(func(i): return "%s (%s)" % [i["name"], i["mark"]])
+		_toast("Your chest: %s. All there." % ", ".join(PackedStringArray(names)))
+
+
+func _do_search_chest(owner) -> void:
+	player._start("look", 3.0, "Searching %s's chest" % owner.short_name(), _search_done.bind(owner))
+
+
+func _search_done(owner) -> void:
+	var names: Array = []
+	for it in owner.items:
+		if it["location"] == "chest":
+			names.append("%s (%s)" % [it["name"], it["mark"]])
+	if names.is_empty():
+		_toast("%s's chest is empty." % owner.short_name())
+	else:
+		_toast("In %s's chest: %s." % [owner.short_name(), ", ".join(PackedStringArray(names))])
+	for d in sim.cast:
+		if d != player and not d.asleep and sim.map.room_at(d.tile) == sim.map.room_at(player.tile) and sim.rng.randf() < 0.4:
+			d.add_grudge(player, 0.1, "was rummaging in %s's chest" % owner.short_name())
+			d.bark("suspect")
+			break
+
+
+func _do_steal(owner) -> void:
+	if player.carrying != null:
+		_toast("Your hands are full already.")
+		return
+	if not owner.items.any(func(i): return i["location"] == "chest"):
+		_toast("Nothing left in %s's chest." % owner.short_name())
+		return
+	player._start("look", 2.0, "Fumbling with %s's chest" % owner.short_name(), _steal_done.bind(owner))
+
+
+func _steal_done(owner) -> void:
+	player.scheme = {"type": "steal", "target": owner.id, "stage": "start"}
+	sim.do_theft(player, owner)
+	if player.carrying != null:
+		_toast("You pocket the %s. Hide it, or put it back." % player.carrying["name"])
+
+
+func _do_return(owner) -> void:
+	var it = player.carrying
+	if it == null:
+		return
+	it["location"] = "chest"
+	player.carrying = null
+	player.mood = minf(1.0, player.mood + 0.1)
+	_toast("You slip the %s back. Nobody is the wiser, you hope." % it["name"])
+
+
+func _do_hide() -> void:
+	if player.carrying == null:
+		return
+	if not player.scheme.has("target"):
+		player.scheme = {"type": "steal", "target": player.carrying["owner"], "stage": "carrying"}
+	sim.hide_loot(player)
+	_toast("The loot is in the hollow log.")
+
+
+func _do_search_log() -> void:
+	var found: Array = []
+	for d in sim.cast:
+		for it in d.items:
+			if String(it["location"]).begins_with("hidden in a hollow log"):
+				found.append(it)
+	if found.is_empty():
+		_toast("Only beetles in the hollow log.")
+		return
+	var it: Dictionary = found[0]
+	if player.carrying != null:
+		_toast("You see a %s in the log, but your hands are full." % it["name"])
+		return
+	it["location"] = "carried by " + player.short_name()
+	player.carrying = it
+	_toast("You take the %s (%s) from the log. It belongs to %s." % [it["name"], it["mark"], sim.by_id[it["owner"]].short_name()])
 
 
 # ---------------------------------------------------------------- feed hooks

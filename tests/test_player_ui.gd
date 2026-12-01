@@ -93,6 +93,33 @@ func test_context_orders_walk_and_pray() -> void:
 	H.stop(sim)
 
 
+func test_context_theft_actions() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 400.0)
+	var m = sim.mode
+	var p = m.player
+	var victim = null
+	for d in sim.cast:
+		if d != p and not d.items.is_empty():
+			victim = d
+			break
+	_place(sim, victim.bed_tile)
+	m._do_search_chest(victim)
+	m._do_steal(victim)
+	H.advance(sim, 5)
+	assert_not_null(p.carrying, "stole an item")
+	m._do_hide()
+	assert_true(p.carrying == null, "hid it in the log")
+	m._do_search_log()
+	assert_not_null(p.carrying, "found it in the log again")
+	m._do_return(victim)
+	assert_eq(victim.items[0]["location"], "chest", "returned to the chest")
+	m._do_own_chest()
+	H.stop(sim)
+
+
 func test_morning_prayer_grants_fortune() -> void:
 	var sim = _start()
 	if sim == null:
