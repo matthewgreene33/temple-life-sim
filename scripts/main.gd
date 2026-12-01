@@ -7,6 +7,7 @@ const TempleMap = preload("res://scripts/temple_map.gd")
 const Disciple = preload("res://scripts/disciple.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
+const PlayMode = preload("res://scripts/watch/play_mode.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
 
@@ -54,6 +55,7 @@ var beasts_seen := 0
 var beast_at := -1.0
 var map
 var ui
+var mode            # play/watch mode, the player character, camera and director (watch/play_mode.gd)
 var camera: Camera2D
 var cast: Array = []
 var by_id := {}
@@ -74,7 +76,8 @@ var print_clues: Array = []    # strangers' footprints that dusters swept away
 
 var notices: Array = []
 var notices_version := 0
-var feed: Array = []           # {text, public}
+var feed: Array = []           # {text, public, n, t} + where/ids/known/interest from play_mode.gd
+var _feed_n := 0
 var all_seeing := false
 var selected = null
 var selected_tile := Vector2i(-1, -1)
@@ -113,6 +116,10 @@ func _ready() -> void:
 	camera.zoom = Vector2(0.85, 0.85)
 	add_child(camera)
 	camera.make_current()
+
+	mode = PlayMode.new()
+	mode.sim = self
+	add_child(mode)
 
 	ui = TempleUI.new()
 	ui.sim = self
@@ -175,11 +182,13 @@ func event_by_id(id: String) -> Dictionary:
 
 
 func speed() -> float:
+	if mode != null and mode.skipping:
+		return mode.speed_override()
 	return SPEEDS[speed_index]
 
 
 func set_speed(i: int) -> void:
-	speed_index = clampi(i, 0, SPEEDS.size() - 1)
+	speed_index = clampi(i, 0, mode.max_speed_index() if mode != null else SPEEDS.size() - 1)
 	if speed_index > 0:
 		speed_before_pause = speed_index
 	ui.refresh()
@@ -285,11 +294,16 @@ func log_event(text: String, public: bool) -> void:
 	var line := "[color=#a89a80]Day %d %s[/color]  %s" % [day(), fmt_time(minute_of_day()), text]
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
-	feed.append({"text": line, "public": public})
+	_feed_n += 1
+	var entry := {"text": line, "public": public, "n": _feed_n, "t": total_minutes}
+	feed.append(entry)
 	if feed.size() > 400:
 		feed.remove_at(0)
-	if ui != null and (public or all_seeing):
-		ui.append_feed(line)
+	if mode != null:
+		mode.on_event(entry)   # who/where it happened, what the player knows, director interest
+	var shown: bool = mode.entry_visible(entry) if mode != null else (public or all_seeing)
+	if ui != null and shown:
+		ui.append_feed(entry)
 
 
 # ---------------------------------------------------------------- duels
@@ -768,6 +782,9 @@ func _investigate(victim, it) -> void:
 # ---------------------------------------------------------------- camera and input
 
 func _move_camera(delta: float) -> void:
+	if mode != null:
+		mode.update_camera(delta)   # pan, follow, return-to-player, auto-director
+		return
 	var dir := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		dir.x -= 1
@@ -785,6 +802,8 @@ func _move_camera(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if mode != null and mode.handle_input(event):
+		return
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
@@ -860,6 +879,8 @@ func select(d) -> void:
 
 
 func set_all_seeing(on: bool) -> void:
+	if on and mode != null and not mode.allows_all_seeing():
+		on = false   # All-seeing is watch mode only (systems-map.md §24d)
 	all_seeing = on
 	ui.rebuild_feed()
 	ui.refresh()

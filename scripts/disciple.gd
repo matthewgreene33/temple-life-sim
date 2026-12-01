@@ -419,7 +419,7 @@ func candidates() -> Array:
 		var ev_id: String = ev["id"]
 		if kind == "meal" and role == "cook" and m >= float(ev["start"]) - 45.0 and m < float(ev["end"]) and not done_events.has("cook:" + ev_id):
 			c.append({"key": "cook:" + ev_id, "score": 0.97})
-		if (kind == "prayer" or kind == "meal" or kind == "duel") and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
+		if (kind == "prayer" or kind == "meal" or kind == "duel" or ev.has("spot")) and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
 			var lead := lead_minutes + _travel_minutes(ev["room"])
 			if m >= float(ev["start"]) - lead and m < float(ev["end"]) - 5.0:
 				var fighter: bool = kind == "duel" and (ev["a"] == id or ev["b"] == id)
@@ -604,6 +604,13 @@ func make_plan(key: String) -> Array:
 func _plan_event(ev: Dictionary) -> Array:
 	if ev.is_empty():
 		return []
+	# Any event with a "spot" is a gathering (tea, a game of go...): go there, stay till it ends.
+	if ev.has("spot") and ev["kind"] != "duel":
+		var spot: Vector2i = ev["spot"] + Vector2i(id % 3 - 1, id % 2)
+		if not map.walkable(spot):
+			spot = ev["spot"]
+		return [{"walk": spot, "text": "Going to %s" % ev["name"]},
+			{"act": "gather", "until": ev["end"], "text": "At %s" % ev["name"], "done": _finish_watch.bind(ev)}]
 	if ev["kind"] == "duel":
 		if ev["a"] == id or ev["b"] == id:
 			var spot: Vector2i = Combat.DUEL_SPOT_A if ev["a"] == id else Combat.DUEL_SPOT_B

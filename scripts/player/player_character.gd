@@ -1,0 +1,274 @@
+extends "res://scripts/disciple.gd"
+## The player's own disciple (systems-map.md §1, §24a).
+##
+## A normal Disciple in every way the simulation cares about: they sit in the cast, get hungry,
+## get a duty on the rota, earn Fortune at prayer, make friends at breakfast, can be stolen
+## from or challenged. The difference is who decides what they do:
+##   controlled = true   the player walks them tile by tile (4-way) and acts with Interact.
+##   controlled = false  "autopilot": the ordinary utility-AI mind drives them (watch mode).
+##
+## Interactions reuse the Disciple's own step callbacks (_finish_prayer, _finish_meal,
+## _dusted ...) so the player follows exactly the same rules as everyone else.
+
+const NO_STEP := Vector2i(-9999, -9999)
+
+var controlled := true
+var facing := Vector2i(0, 1)
+var step_target := NO_STEP
+var step_progress := 0.0
+var you_pulse := 0.0
+
+
+func _ready() -> void:
+	goal_text = "Asleep"
+
+
+# ---------------------------------------------------------------- mind on / off
+
+func set_controlled(on: bool) -> void:
+	if on == controlled:
+		return
+	controlled = on
+	_abort()
+	step_target = NO_STEP
+	step_progress = 0.0
+	goal_key = ""
+	if on:
+		goal_text = "Standing, deciding what to do"
+	else:
+		goal_text = "Looking around"
+		think_timer = 0.0
+
+
+## While the player is in control, the utility-AI never picks goals for this disciple.
+func reconsider() -> void:
+	if controlled:
+		return
+	super.reconsider()
+
+
+# ---------------------------------------------------------------- walking (real time, 4-way)
+
+func is_busy() -> bool:
+	return down or fight != null or activity != ""
+
+
+func is_stepping() -> bool:
+	return step_target != NO_STEP
+
+
+## Called every frame by the play mode with the held direction (one axis only).
+## tiles_per_sec is real time, so walking feels the same at every sim speed.
+func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
+	if not controlled or down or fight != null:
+		return
+	if is_stepping():
+		step_progress += delta * tiles_per_sec
+		if step_progress >= 1.0:
+			tile = step_target
+			step_target = NO_STEP
+			step_progress = 0.0
+			sim.on_step(self, tile)
+		else:
+			return
+	if dir == Vector2i.ZERO:
+		return
+	facing = dir
+	if activity != "":
+		if activity == "fight":
+			return
+		_abort()
+		goal_text = "Walking"
+	var next: Vector2i = tile + dir
+	if map.walkable(next):
+		step_target = next
+		step_progress = 0.0
+		goal_text = "Walking"
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	you_pulse = fmod(you_pulse + delta, 1.2)
+	if controlled and is_stepping():
+		position = map.tile_center(tile).lerp(map.tile_center(step_target), clampf(step_progress, 0.0, 1.0))
+
+
+func _draw() -> void:
+	super._draw()
+	# A small gold marker so you can always find yourself in a crowd.
+	var bob := sin(you_pulse / 1.2 * TAU) * 2.0
+	var top := Vector2(0, -30 + bob)
+	draw_colored_polygon(PackedVector2Array([top + Vector2(-5, -6), top + Vector2(5, -6), top]), Color(1, 0.82, 0.3))
+	if controlled and not down:
+		var f := Vector2(facing) * 13.0
+		draw_line(f * 0.6, f, Color(1, 0.82, 0.3, 0.8), 2.0)
+
+
+# ---------------------------------------------------------------- interacting
+
+## What Interact would do right now. Returns {} when there is nothing to do here.
+## {label, kind, ...extra}
+func available_action() -> Dictionary:
+	if not controlled or down or fight != null:
+		return {}
+	if activity != "":
+		return {"label": "Stop %s" % _activity_word(), "kind": "stop"}
+	var front: Vector2i = tile + facing
+	var m: float = sim.minute_of_day()
+
+	# People first: someone in front of you, or right beside you.
+	var person = _person_near(front)
+	if person == null:
+		person = _person_near(tile)
+	if person != null:
+		return {"label": "Talk to %s" % person.short_name(), "kind": "talk", "who": person}
+
+	if front == TempleMap.BOARD or tile == TempleMap.BOARD_FRONT:
+		return {"label": "Read the notice board", "kind": "board"}
+
+	var obj: String = map.objects.get(tile, "")
+	var ev: Dictionary = sim.current_event()
+	if obj == "cushion":
+		var other: int = sim.cushion_occ.get(tile, -1)
+		if other >= 0 and other != id:
+			return {}
+		if not ev.is_empty() and ev["kind"] == "prayer" and not done_events.has(ev["id"]):
+			return {"label": "Kneel for morning prayer", "kind": "pray", "event": ev}
+		return {"label": "Kneel and pray a little", "kind": "pray", "event": {}}
+	if obj == "seat":
+		var who: int = sim.seat_occ.get(tile, -1)
+		if who >= 0 and who != id:
+			return {}
+		if not ev.is_empty() and ev["kind"] == "meal":
+			if done_events.has(ev["id"]):
+				return {"label": "Sit (you already ate)", "kind": "sit", "event": {}}
+			return {"label": "Sit down for %s" % ev["name"].to_lower(), "kind": "eat", "event": ev}
+		return {"label": "Sit on the bench", "kind": "sit", "event": {}}
+	if tile == TempleMap.INCENSE_SPOT and not sim.incense_lit and m >= 240.0 and m < 720.0:
+		return {"label": "Light fresh incense", "kind": "incense"}
+	if tile == bed_tile:
+		return {"label": "Lie down and sleep", "kind": "sleep"}
+	if front == TempleMap.WELL or tile == TempleMap.WELL_SIDE:
+		return {"label": "Sit by the well", "kind": "well"}
+	if tile in map.training_spots:
+		return {"label": "Practise horse stance", "kind": "train"}
+	if map.is_indoor_floor(tile) and map.dust[map.idx(tile)] > 0.12:
+		var duty: bool = map.room_at(tile) == duty_room and _in_chores()
+		return {"label": "Dust here" + (" (your duty)" if duty else ""), "kind": "dust"}
+	return {}
+
+
+func interact() -> String:
+	var a := available_action()
+	if a.is_empty():
+		return ""
+	match a["kind"]:
+		"stop":
+			_abort()
+			goal_text = "Standing"
+		"talk":
+			_talk(a["who"])
+		"board":
+			sim.read_board(self)
+		"pray":
+			_pray(a["event"])
+		"eat":
+			_eat(a["event"])
+		"sit":
+			_start("sit", 10.0, "Sitting on the bench", _rested)
+		"incense":
+			_start("incense", 4.0, "Lighting incense at the altar", Callable(sim, "light_incense").bind(self))
+		"sleep":
+			sim.check_chest(self)
+			_start("sleep", 600.0, "Sleeping", _on_wake)
+		"well":
+			_start("sit", 20.0, "Sitting by the well", _rested)
+		"train":
+			_start("train", 30.0, "Practising horse stance", _trained)
+		"dust":
+			var t := tile
+			_start("dust", 6.0 - 3.0 * tv("diligence"), "Dusting the %s" % map.room_name(map.room_at(t)), _player_dusted.bind(t))
+	return a["kind"]
+
+
+func _start(act: String, mins: float, text: String, done: Callable) -> void:
+	plan = [{"act": act, "mins": mins, "text": text, "done": done}]
+	_next_step()
+
+
+func _start_until(act: String, until: float, text: String, done: Callable) -> void:
+	plan = [{"act": act, "until": until, "text": text, "done": done}]
+	_next_step()
+
+
+func _person_near(t: Vector2i):
+	for o in sim.cast:
+		if o == self or o.is_down():
+			continue
+		if o.tile == t:
+			return o
+	return null
+
+
+func _talk(o) -> void:
+	if o.asleep:
+		say("(%s is asleep. Better not.)" % o.given_name)
+		return
+	say("%s %s! Have you eaten?" % [o.honorific, o.given_name])
+	if o.activity in ["", "look", "sit", "read", "wander", "train"]:
+		o.bark("chat")
+	_start("chat", 10.0, "Chatting with %s" % o.short_name(), Callable(sim, "chat_finished").bind(self, o))
+	if sim.get("mode") != null:
+		sim.mode.knowledge.on_chat(o)
+
+
+func _pray(ev: Dictionary) -> void:
+	sim.cushion_occ[tile] = id
+	cushion = tile
+	prayed_minutes = 0.0
+	if not ev.is_empty():
+		_start_until("pray", float(ev["end"]), "Praying at dawn", _finish_prayer.bind(ev))
+	else:
+		_start("pray", 15.0, "Praying quietly", _private_prayer)
+
+
+func _private_prayer() -> void:
+	sim.release_cushion(self)
+	mood = minf(1.0, mood + 0.1)
+
+
+func _eat(ev: Dictionary) -> void:
+	sim._take_seat(self, tile)
+	var eat_for := minf(20.0, float(ev["end"]) - sim.minute_of_day())
+	_start("eat", maxf(eat_for, 3.0), "Eating %s" % ev["name"].to_lower(), _finish_meal.bind(ev))
+
+
+func _player_dusted(t: Vector2i) -> void:
+	_dusted(t)
+	if map.room_at(t) == duty_room and not chores_done and map.room_avg_dust(duty_room) < 0.08:
+		chores_done = true
+		sim.log_event("%s finishes dusting the %s." % [sim.link(self), map.room_name(duty_room)], true)
+
+
+func _in_chores() -> bool:
+	var ev: Dictionary = sim.current_event()
+	return not ev.is_empty() and ev["kind"] == "chores"
+
+
+func _activity_word() -> String:
+	match activity:
+		"pray":
+			return "praying"
+		"eat":
+			return "eating"
+		"sleep":
+			return "sleeping"
+		"dust":
+			return "dusting"
+		"chat":
+			return "chatting"
+		"train":
+			return "training"
+		"incense":
+			return "lighting incense"
+	return "sitting"
