@@ -11,7 +11,7 @@ const SEASONS := [
 	{"id": "spring", "name": "Spring", "base": 11.0, "swing": 5.0},
 	{"id": "summer", "name": "Summer", "base": 24.0, "swing": 6.0},
 	{"id": "autumn", "name": "Autumn", "base": 10.0, "swing": 5.0},
-	{"id": "winter", "name": "Winter", "base": -4.0, "swing": 4.0},
+	{"id": "winter", "name": "Winter", "base": -1.0, "swing": 5.0},
 ]
 const DAYS_PER_SEASON := 6
 

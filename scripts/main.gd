@@ -9,6 +9,7 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Outdoors = preload("res://scripts/outdoors/outdoors.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +51,8 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var outdoors            # weather, garden, Medicine Hall, sickness (scripts/outdoors/)
+var weather             # the same weather object as outdoors.weather, for other systems
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -107,6 +110,12 @@ func _ready() -> void:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+
+	outdoors = Outdoors.new()
+	add_child(outdoors)
+	move_child(outdoors, map.get_index() + 1)   # draw the garden under people
+	outdoors.setup(self)
+	weather = outdoors.weather
 
 	camera = Camera2D.new()
 	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
@@ -215,6 +224,7 @@ func _sim_step(m: float) -> void:
 		_new_day()
 	_fire_hooks(mod)
 	map.add_dust(m)
+	outdoors.step(m)
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
@@ -264,6 +274,8 @@ func _new_day() -> void:
 		if d.role == "incense":
 			d.duty_room = "buddha_hall"
 		d.new_day()
+	if outdoors != null:
+		outdoors.new_day()
 	combat.add_todays_duels()
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
 	if day() == 2 and beasts_seen == 0:
@@ -286,7 +298,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 1500:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -892,6 +904,7 @@ func describe(d) -> String:
 		s += "[color=#ff8080][b]DOWN[/b][/color] "
 	if not hurt.is_empty():
 		s += "[b]Wounds:[/b] %s (health %d%%)\n" % [", ".join(PackedStringArray(hurt)), int(d.health() * 100.0)]
+	s += outdoors.describe_extra(d)
 	if d.fame > 0.0:
 		s += "[b]Fame:[/b] %.1f\n" % d.fame
 	if all_seeing:
@@ -957,6 +970,7 @@ func describe_tile(t: Vector2i) -> String:
 			if all_seeing:
 				who = "  (%s)" % by_id[p["who"]].short_name()
 			s += "  %s %s, Day %d %s%s\n" % [p["size"], p["sandal"], int(p["t"] / 1440.0) + 1, fmt_time(fmod(p["t"], 1440.0)), who]
+	s += outdoors.describe_tile(t)
 	return s
 
 

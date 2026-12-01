@@ -50,6 +50,7 @@ var seeds := {}                # rare seed id -> count
 var area := Rect2i()           # garden bed area (for drawing)
 var harvested_total := 0
 var frost_logged := -1
+var planted_logged := -1
 
 
 func setup(s, r: RandomNumberGenerator, plot_tiles: Array, bed_area: Rect2i) -> void:
@@ -96,11 +97,11 @@ func veg_total() -> int:
 	return n
 
 
-func plot_at(t: Vector2i):
+func plot_at(t: Vector2i) -> Dictionary:
 	for p in plots:
 		if p["tile"] == t:
 			return p
-	return null
+	return {}
 
 
 ## The gardener's choice: herbs the Hall of Healing is short of, else vegetables, in season.
@@ -111,7 +112,7 @@ func pick_crop_for(season: String, p: Dictionary) -> String:
 	var options: Array = []
 	for id in CROPS.keys():
 		var c: Dictionary = CROPS[id]
-		if season in c["seasons"]:
+		if season in c["seasons"] and float(c["min"]) <= sim.outdoors.weather.outdoor_temp_c() + 3.0:
 			var want := 1.0
 			if c["type"] == "herb":
 				want += maxf(0.0, 3.0 - float(store.get(id, 0))) * 0.6
@@ -154,7 +155,9 @@ func step(m: float) -> void:
 		p["weeds"] = minf(1.0, float(p["weeds"]) + m * 0.00025 * (1.5 if rain > 0.0 else 1.0))
 		# Temperature: frost bites tender crops, heat wilts them.
 		if t < float(c["min"]):
-			p["health"] = float(p["health"]) - m * (float(c["min"]) - t) * 0.0015
+			# Lying snow tucks the beds in like a quilt.
+			var cover: float = 1.0 - 0.6 * w.snow_depth
+			p["health"] = float(p["health"]) - m * (float(c["min"]) - t) * 0.00025 * cover
 			frosted += 1
 		elif t > float(c["max"]):
 			p["health"] = float(p["health"]) - m * (t - float(c["max"])) * 0.0006 * (2.0 if float(p["water"]) < 0.2 else 1.0)
@@ -175,10 +178,12 @@ func step(m: float) -> void:
 			p["growth"] = minf(1.0, float(p["growth"]) + m * rate)
 		if not p["pests"] and rng.randf() < m * 0.00004 * (2.0 if w.season_id() == "summer" else 1.0):
 			p["pests"] = true
-	for p in died:
-		var cname := crop_name(p["crop"])
-		sim.log_event("The %s in the garden has died%s." % [cname, " of frost" if frosted > 0 else ""], true)
-		_clear(p)
+	if not died.is_empty():
+		var names := {}
+		for p in died:
+			names[crop_name(p["crop"])] = true
+			_clear(p)
+		sim.log_event("In the garden, the %s died%s." % [", ".join(PackedStringArray(names.keys())), " of frost" if frosted > 0 else ""], true)
 	if frosted > 2 and frost_logged != sim.day():
 		frost_logged = sim.day()
 		sim.log_event("[b]Frost[/b] whitens the garden. The tender plants droop.", true)
@@ -201,10 +206,10 @@ func next_job() -> Dictionary:
 	if not ripe.is_empty():
 		return {"job": "harvest", "plots": ripe.slice(0, 3)}
 	var bare := plots.filter(func(p): return p["crop"] == "")
-	if not bare.is_empty() and w.outdoor_temp_c() > -6.0:
+	if not bare.is_empty():
 		var can_plant := false
 		for id in CROPS.keys():
-			if season in CROPS[id]["seasons"]:
+			if season in CROPS[id]["seasons"] and float(CROPS[id]["min"]) <= w.outdoor_temp_c() + 3.0:
 				can_plant = true
 		if can_plant:
 			return {"job": "plant", "plots": bare.slice(0, 3)}
@@ -258,8 +263,9 @@ func do_job(d, job: String, ps: Array) -> String:
 				p["water"] = maxf(float(p["water"]), 0.5)
 				p["planted"] = sim.total_minutes
 				names.append(crop_name(c))
-			if not names.is_empty():
-				said = "%s plants %s." % [sim.link(d), ", ".join(PackedStringArray(names))]
+			if not names.is_empty() and planted_logged != sim.day():
+				planted_logged = sim.day()
+				said = "%s is out planting %s in the garden." % [sim.link(d), ", ".join(PackedStringArray(names))]
 		"water":
 			for p in ps:
 				p["water"] = 1.0
@@ -278,8 +284,8 @@ func do_job(d, job: String, ps: Array) -> String:
 func _try_cross(d, p: Dictionary) -> void:
 	var t: Vector2i = p["tile"]
 	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var o = plot_at(t + off)
-		if o == null or o["crop"] == "" or o["crop"] == p["crop"]:
+		var o: Dictionary = plot_at(t + off)
+		if o.is_empty() or o["crop"] == "" or o["crop"] == p["crop"]:
 			continue
 		if not CROPS[o["crop"]].get("spirit", false):
 			continue

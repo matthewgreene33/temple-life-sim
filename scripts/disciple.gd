@@ -50,7 +50,7 @@ var fighting := 0.2            # skill, 0..1
 var style := {}                # fighting style (combat.gd STYLES)
 var signature := {}            # signature move
 var blade = null               # a legendary blade, or null
-var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0}
+var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0, "sick": 0.0}
 var down := false
 var fight = null               # the fight they're in, if any
 var stunned := 0
@@ -151,7 +151,7 @@ func take_hit(dmg: String, amount: float) -> float:
 
 
 func health() -> float:
-	var w: float = wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9
+	var w: float = wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9 + float(wounds.get("sick", 0.0))
 	return clampf(1.0 - w, 0.0, 1.0)
 
 
@@ -443,6 +443,9 @@ func candidates() -> Array:
 		c.append({"key": "well", "score": (0.15 + (0.2 if mood < 0.0 else 0.0) + _jitter("well")) * free_mult})
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
 
+	if sim.outdoors != null:
+		c.append_array(sim.outdoors.candidates(self, night, in_chores))
+
 	var now: float = sim.total_minutes
 	return c.filter(func(x): return float(blocked.get(x["key"], -1.0)) < now)
 
@@ -517,6 +520,8 @@ func _travel_minutes(room_id: String) -> float:
 func make_plan(key: String) -> Array:
 	if key.begins_with("attend:"):
 		return _plan_event(sim.event_by_id(key.substr(7)))
+	if key.begins_with("w:"):
+		return sim.outdoors.make_plan(self, key)
 	if key.begins_with("cook:"):
 		var ev: Dictionary = sim.event_by_id(key.substr(5))
 		return [{"walk": TempleMap.COOK_SPOT, "text": "Hurrying to the stove"},

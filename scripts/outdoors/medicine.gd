@@ -23,7 +23,7 @@ const GRADE_POWER := [0.4, 1.0, 1.3, 1.7]
 const ILLNESS := {
 	"cold": {"name": "chill fever", "hurt": 0.45, "spread": 0.003},
 	"fever": {"name": "high fever", "hurt": 0.7, "spread": 0.002},
-	"plague": {"name": "the Weeping Cough", "hurt": 1.05, "spread": 0.014},
+	"plague": {"name": "the Weeping Cough", "hurt": 1.05, "spread": 0.03},
 }
 const PLAGUE_INCUBATE := 900.0     # minutes before symptoms
 const CARE_GAP := 240.0            # minutes before the same patient needs seeing again
@@ -170,7 +170,7 @@ func _progress(d, m: float) -> void:
 					sim.log_event("%s is coughing and weeping, red-eyed. People step back." % sim.link(d), true)
 				# The body fights back after about three days; treatment and rest speed it up.
 				var fight: float = 0.0 if float(i["age"]) < PLAGUE_INCUBATE + 2880.0 else 0.0006
-				var delta: float = 0.00035 - fight - (0.0007 if treated else 0.0) - (0.00012 if resting else 0.0)
+				var delta: float = 0.00035 - fight - (0.0005 if treated else 0.0) - (0.00012 if resting else 0.0)
 				sev = clampf(sev + m * delta, 0.0, 1.0)
 				if sev > 0.3:
 					i["known"] = true
@@ -194,7 +194,8 @@ func _progress(d, m: float) -> void:
 	if d.health() <= 0.0 and not d.down:
 		d.take_hit("sick", 0.0)
 		sim.log_event("%s collapses, burning with fever!" % sim.link(d), true)
-	if float(i["age"]) > 600.0 and sev <= 0.01:
+	var settled: float = PLAGUE_INCUBATE + 600.0 if i["kind"] == "plague" else 600.0
+	if float(i["age"]) > settled and sev <= 0.01:
 		_recover(d, i)
 
 
@@ -226,7 +227,7 @@ func _spread(m: float) -> void:
 			continue
 		var src = sim.by_id[sid]
 		var room: String = map.room_at(src.tile)
-		var reach := 2 if room == "courtyard" else 4
+		var reach := 2 if room == "courtyard" else 5
 		var base: float = float(ILLNESS[i["kind"]]["spread"]) * (m / 5.0) * maxf(0.4, float(i["sev"]) + 0.3)
 		if ward_until.get(room, 0.0) > sim.total_minutes:
 			base *= 0.4
