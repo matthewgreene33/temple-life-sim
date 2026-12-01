@@ -187,7 +187,7 @@ func _draw_ending(r: Rect2) -> void:
 	if ruin:
 		Painter.fire(self, Vector2(r.position.x + r.size.x * 0.5, H - 60), r.size.x * 0.7, 120, rng)
 	else:
-		Painter.pine(self, Vector2(r.end.x - 70, H - 40), 260, rng, 0.5)
+		Painter.pine(self, Vector2(r.position.x + r.size.x * 0.62, H - 40), 230, rng, 0.45)
 	var y := 56.0
 	y += _text(Vector2(x, y), "HOW IT END" if not ruin else "HOW IT FALL", w, 22, Painter.ink(0.9)) + 10
 	y += _text(Vector2(x, y), str(data.get("ending_line", "")), w, 17, Painter.ink(0.85)) + 20

@@ -9,6 +9,8 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
+const Divination = preload("res://scripts/voice/divination.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +52,7 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var chronicle             # the Season's Chronicle (scripts/chronicle/chronicle.gd)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -107,6 +110,10 @@ func _ready() -> void:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+
+	chronicle = Chronicle.new()
+	add_child(chronicle)
+	chronicle.begin(self)
 
 	camera = Camera2D.new()
 	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
@@ -271,6 +278,8 @@ func _new_day() -> void:
 	elif day() > 2 and combat.beast == null and rng.randf() < 0.25:
 		beast_at = (day() - 1) * 1440.0 + rng.randf_range(540.0, 1080.0)
 	map.forget_old_prints(total_minutes, 2880.0)
+	if chronicle != null:
+		Divination.morning_draw(self, chronicle.rng)
 	if day() > 1:
 		log_event("[b]Day %d of the Season.[/b]" % day(), true)
 
@@ -507,6 +516,8 @@ func _spill(d, neighbours: Array) -> void:
 	d.bark("spill")
 	d.face -= 0.05
 	log_event("%s spills congee all down their robe." % link(d), true)
+	chronicle.record("spill", 0.3, [d] + neighbours.slice(0, 1))
+	chronicle.tag(d, "spiller")
 	for n in neighbours:
 		if n.role != "prior" and n.tv("kindness") < 0.35:
 			n.bark("mock")
@@ -538,6 +549,8 @@ func _evening_praise() -> void:
 	best.face += 0.1
 	best.mood = minf(1.0, best.mood + 0.3)
 	best.bark("praised")
+	chronicle.record("praise", 0.3, [best, prior])
+	chronicle.tag(best, "praised")
 	best.add_memory("The Prior praised my dusting in front of everyone.", 0.7)
 	# Jealousy (systems-map.md §13): the proud who already dislike them take it badly.
 	for d in cast:
@@ -650,6 +663,9 @@ func do_theft(thief, victim) -> void:
 	thief.carrying = best
 	thief.scheme["stage"] = "carrying"
 	thief.add_memory("Took %s's %s from their chest." % [victim.short_name(), best["name"]], 0.9)
+	chronicle.record("theft", 0.9, [thief, victim], {"thief": thief.short_name(), "victim": victim.short_name(), "item": best["name"]}, victim.dorm)
+	chronicle.tag(thief, "thief")
+	chronicle.tag(victim, "victim", {"item": best["name"]})
 	log_event("%s takes %s's %s (marked with %s) from the chest in the %s." % [link(thief), link(victim), best["name"], best["mark"], map.room_name(victim.dorm)], false)
 	# Anyone awake in the room might see it. Good Fortune helps the thief stay unseen.
 	for d in cast:
@@ -721,6 +737,7 @@ func check_chest(d) -> void:
 		d.bark("loss", {"item": it["name"]})
 		d.add_memory("My %s is gone from my chest." % it["name"], 0.9)
 		log_event("%s opens their chest: the %s is gone!" % [link(d), it["name"]], true)
+		chronicle.record("theft_found", 0.7, [d], {"victim": d.short_name(), "item": it["name"]}, d.dorm)
 		_investigate(d, it)
 		d.pending_notice = it
 
@@ -822,6 +839,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				new_season()
 			KEY_B:
 				combat.summon_beast()
+			KEY_C:
+				open_chronicle()
+			KEY_H:
+				chronicle.open_archive()
 			KEY_ESCAPE:
 				select(null)
 				ui.close_board()
@@ -865,7 +886,14 @@ func set_all_seeing(on: bool) -> void:
 	ui.refresh()
 
 
+## Peek at the Chronicle so far (the Season-ending system calls chronicle.show(data) for the real one).
+func open_chronicle() -> void:
+	set_speed(0)
+	chronicle.show({"ending": "unfinished", "day": day()})
+
+
 func new_season() -> void:
+	chronicle.archive_now({"ending": "unfinished", "day": day()})
 	_next_seed = randi() % 1000000 + 1
 	get_tree().reload_current_scene()
 

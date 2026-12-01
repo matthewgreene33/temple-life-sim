@@ -54,6 +54,8 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | WASD / arrows / right-drag, mouse wheel | Pan and zoom |
 | **R** | Start a new Season (new temple seed) |
 | **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+| **C** | Unroll the Chronicle so far (E inside it saves a PNG, A opens the archive, Esc closes) |
+| **H** | Chronicle archive: every past Season's scroll |
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 
@@ -77,8 +79,25 @@ scripts/combat.gd      Fights: exchanges, duels, sparring, beast encounters, sty
 scripts/beast.gd       Procedural beasts: base bodies, stacked traits, behaviour, layered placeholder drawing
 scripts/lines.gd       Barks and catchphrases in the house broken-translation voice
 scripts/ui.gd          Clock bar, speed buttons, feed, inspect panel, notice board popup
+scripts/voice/         The house broken-translation voice: template engine (voice.gd) and fortune sticks (divination.gd)
+data/voice/            All the text as JSON: barks, notices, names, divination poems, UI strings, Chronicle text
+scripts/chronicle/     The end-of-Season Chronicle: recorder, ink-wash painter, scroll screen, archive and PNG export
+tools/render_chronicle.gd  Simulate a Season and save its scroll as a PNG (needs a renderer, not --headless)
 docs/                  Design documents
 ```
+
+## The house voice and the Chronicle
+
+Every line the game says in its own voice comes from `data/voice/*.json`, so writers can add lines without
+touching code. Templates use `{var}` (with `{var|fallback}` and `.cap`), `#symbol#` for shared grammar
+(`#food#`, `#names.blade_adj#`) and `~(a|b)` for inline choices; `Voice.mangle()` breaks clean English with
+the regex rules in `core.json`. Front doors: `Voice.say(rng, "barks.wake")`, `Voice.notice(rng, "lost", subs)`,
+`Voice.make_name(rng, "blade")`, `Voice.ui("menu.new_season")`, `Divination.draw(rng, ["theft"])`.
+
+Each morning someone shakes the fortune cup: the poem's hint line reads what the sim knows is coming
+(a beast, a duel, a plotted theft) and it is pinned on the board. Systems record moments with
+`sim.chronicle.record(kind, weight, actors, subs)`; at the Season's end `sim.chronicle.show(season_data)`
+paints the scroll, archives it to `user://chronicles/` and can export it as a PNG.
 
 ## Next steps (from systems-map.md §21)
 

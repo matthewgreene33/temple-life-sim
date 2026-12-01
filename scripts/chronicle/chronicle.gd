@@ -285,9 +285,11 @@ func _lives(trng: RandomNumberGenerator, extra: Dictionary, ending: String) -> A
 
 func _verdict_key(id: int, d) -> String:
 	var t: Dictionary = tags.get(id, {})
-	for k in ["hero", "thief", "duel_win", "victim", "duel_loss", "praised", "coward", "spiller"]:
+	for k in ["hero", "thief", "duel_win", "victim", "duel_loss", "praised", "coward"]:
 		if t.has(k):
 			return k
+	if int(t.get("spiller", 0)) >= 2:
+		return "spiller"
 	if d != null and is_instance_valid(d) and d.get("rel") != null:
 		var aff := 0.0
 		var worst := 0.0
@@ -302,6 +304,8 @@ func _verdict_key(id: int, d) -> String:
 			return "grudge"
 		if aff > 1.5:
 			return "beloved"
+	if t.has("spiller"):
+		return "spiller"
 	return "quiet"
 
 

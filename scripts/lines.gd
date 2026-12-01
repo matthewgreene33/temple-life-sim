@@ -1,6 +1,9 @@
 extends RefCounted
 ## Barks and notice text, in the house broken-translation voice.
-## Content lives here (not in code paths) so it can grow without touching the AI.
+## The full template library now lives in data/voice/barks.json (see scripts/voice/voice.gd);
+## pick() uses it when a kind exists there and falls back to the table below otherwise.
+
+const Voice = preload("res://scripts/voice/voice.gd")
 
 const BARKS := {
 	"wake": ["Bell is ring. Bones is not agree.", "Morning already? Who allow this.", "Up! The Way is not wait."],
@@ -42,6 +45,8 @@ const CATCHPHRASES := [
 ]
 
 static func pick(rng: RandomNumberGenerator, kind: String, subs: Dictionary = {}) -> String:
+	if Voice.has("barks." + kind):
+		return Voice.bark(rng, kind, subs)
 	var options: Array = BARKS.get(kind, ["..."])
 	var line: String = options[rng.randi_range(0, options.size() - 1)]
 	for k in subs.keys():

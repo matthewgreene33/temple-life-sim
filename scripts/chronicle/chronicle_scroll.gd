@@ -20,7 +20,7 @@ var hint: Label
 var archive_panel: PanelContainer
 var archive_list: ItemList
 var archive_rows: Array = []
-var offset := 0.0
+var pan_x := 0.0
 var target_offset := 0.0
 var unroll := 0.0
 var dragging := false
@@ -115,7 +115,7 @@ func _fit() -> void:
 func show_data(d: Dictionary) -> void:
 	data = d
 	paper.set_data(d)
-	offset = 0.0
+	pan_x = 0.0
 	target_offset = 0.0
 	unroll = 0.0
 	visible = true
@@ -133,8 +133,8 @@ func _process(delta: float) -> void:
 	clip.size.x = lerpf(60.0, vs.x, eased)
 	var max_off := maxf(0.0, w - vs.x)
 	target_offset = clampf(target_offset, 0.0, max_off)
-	offset = lerpf(offset, target_offset, minf(1.0, delta * 10.0))
-	var x := -offset
+	pan_x = lerpf(pan_x, target_offset, minf(1.0, delta * 10.0))
+	var x := -pan_x
 	if w < vs.x:
 		x = (vs.x - w) * 0.5
 	paper.position = Vector2(x, 10)
@@ -178,7 +178,7 @@ func _on_root_input(event: InputEvent) -> void:
 				dragging = event.pressed
 	elif event is InputEventMouseMotion and dragging:
 		target_offset -= event.relative.x
-		offset = target_offset
+		pan_x = target_offset
 
 
 func _toast(t: String) -> void:
