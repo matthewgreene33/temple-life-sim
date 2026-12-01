@@ -9,6 +9,8 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Progression = preload("res://scripts/progression.gd")
+const Cultivation = preload("res://scripts/cultivation.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +52,8 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var progression
+var cultivation
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -107,6 +111,10 @@ func _ready() -> void:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+	progression = Progression.new()
+	progression.setup(self)
+	cultivation = Cultivation.new()
+	cultivation.setup(self)
 
 	camera = Camera2D.new()
 	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
@@ -218,6 +226,8 @@ func _sim_step(m: float) -> void:
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
+	cultivation.step(m)
+	progression.step(m)
 
 
 func _once(key: String) -> bool:
@@ -257,14 +267,11 @@ func _new_day() -> void:
 	incense_lit = false
 	dust_credit.clear()
 	events_today = SCHEDULE.duplicate(true)
-	var outers: Array = cast.filter(func(d): return d.role == "outer")
-	for i in outers.size():
-		outers[i].duty_room = DUTY_ROOMS[(i + day()) % DUTY_ROOMS.size()]
+	progression.assign_duties()
 	for d in cast:
-		if d.role == "incense":
-			d.duty_room = "buddha_hall"
 		d.new_day()
 	combat.add_todays_duels()
+	progression.new_day()
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
 	if day() == 2 and beasts_seen == 0:
 		beast_at = (day() - 1) * 1440.0 + 900.0
@@ -286,7 +293,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 2000:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -330,14 +337,7 @@ func post_daily_notices(by) -> void:
 	sched += "Please not to be late. The congee is wait for nobody."
 	notices.append({"kind": "daily", "title": "Today's routine", "by": poster, "text": sched})
 
-	var rota := "DUTY ROTA. Dusting today:\n"
-	for room in DUTY_ROOMS:
-		var names: Array = []
-		for d in cast:
-			if d.duty_room == room:
-				names.append(d.short_name())
-		rota += "  %s: %s\n" % [map.room_name(room), ", ".join(PackedStringArray(names)) if not names.is_empty() else "(nobody)"]
-	rota += "Dust is the enemy of the Way. Also of the nose."
+	var rota: String = progression.rota_text()
 	notices.append({"kind": "daily", "title": "Duty rota", "by": poster, "text": rota})
 	notices_version += 1
 	if by != null:
@@ -894,6 +894,7 @@ func describe(d) -> String:
 		s += "[b]Wounds:[/b] %s (health %d%%)\n" % [", ".join(PackedStringArray(hurt)), int(d.health() * 100.0)]
 	if d.fame > 0.0:
 		s += "[b]Fame:[/b] %.1f\n" % d.fame
+	s += progression.describe(d, all_seeing)
 	if all_seeing:
 		s += "\n[b]Traits[/b]\n"
 		for t in CastGenerator.TRAITS:

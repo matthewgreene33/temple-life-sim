@@ -55,7 +55,7 @@ const JOB_PRACTICE := {
 	"copy": {"scripture": 1.0},
 	"herbs": {"scripture": 0.6, "breathing": 0.4},
 }
-const BASE_RATE := 0.0009
+const BASE_RATE := 0.0006
 const MARTIAL := ["stance", "striking", "footwork"]
 
 ## Which technique tags the temple's focus favours.
@@ -264,7 +264,7 @@ func learn_mult(d, act: String) -> float:
 func practise(d, skill: String, amount: float) -> void:
 	var before: float = float(d.skills.get(skill, 0.0))
 	# Diminishing returns: the last steps of mastery take the longest.
-	var gain: float = amount * (1.0 - before * 0.85)
+	var gain: float = amount * (1.0 - before) * (1.0 - 0.5 * before)
 	d.skills[skill] = minf(1.0, before + gain)
 	if MARTIAL.has(skill):
 		d.fighting = minf(1.0, d.fighting + gain * 0.35)
@@ -345,11 +345,11 @@ func _meditate(d, m: float) -> void:
 		_try_sense(d, m)
 		return
 	var calm: float = 1.0 - 0.5 * absf(d.mood) * (1.0 if d.mood < 0.0 else 0.3) - 0.3 * d.tv("temper")
-	var gain: float = 0.0045 * m * (0.4 + d.skills["breathing"]) * qi_density(d) * maxf(0.2, calm) * tech_mult(d, "qi")
+	var gain: float = 0.0022 * m * (0.4 + d.skills["breathing"]) * qi_density(d) * maxf(0.2, calm) * tech_mult(d, "qi")
 	gain *= 1.0 + d.fortune
 	if teacher_near(d) != null:
 		gain *= 1.3
-	gain /= 1.0 + 0.6 * float(d.realm - 1)
+	gain /= 1.0 + 1.5 * float(d.realm - 1)
 	if not d.deviation.is_empty():
 		gain *= 0.3
 	d.qi += gain
@@ -386,7 +386,7 @@ func breakthrough(d) -> void:
 	if major and d.realm >= REALMS.size() - 1:
 		d.qi = 1.0
 		return
-	var risk: float = (0.32 if major else 0.07)
+	var risk: float = (0.32 if major else 0.1)
 	risk += 0.2 * (1.0 - d.meridians)
 	risk += 0.12 * maxf(0.0, -d.mood)
 	risk += 0.06 * d.tv("temper")
@@ -527,7 +527,7 @@ func teacher_near(d):
 
 func _teach_tick(t, m: float) -> void:
 	t.teach_acc += m
-	if t.teach_acc < 15.0:
+	if t.teach_acc < 25.0:
 		return
 	t.teach_acc = 0.0
 	var students: Array = []
@@ -631,6 +631,8 @@ func candidates(d, m: float, night: bool, in_chores: bool) -> Array:
 			var s: float = 0.25 + 0.3 * d.tv("piety") + 0.2 * d.tv("diligence") + d._jitter("meditate")
 			if evening:
 				s += 0.15
+			elif is_teacher(d):
+				s *= 0.7   # afternoons belong to the students
 			c.append({"key": "meditate", "score": s * free_mult})
 		elif evening:
 			# Outer disciples are not taught meditation, but the pious and curious copy what they see.

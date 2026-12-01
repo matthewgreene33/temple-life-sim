@@ -292,7 +292,8 @@ func step(_m: float) -> void:
 			continue
 		if m >= float(ev["start"]) and _once("start:" + ev["id"]):
 			_on_start(ev)
-		if m >= float(ev["end"]) - 1.0 and _once("end:" + ev["id"]):
+		# Resolve while attendees are still in place (they stop wanting to attend at end - 3).
+		if m >= float(ev["end"]) - 4.0 and _once("end:" + ev["id"]):
 			_resolve(ev)
 
 

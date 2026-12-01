@@ -38,6 +38,8 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
 | **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
 | **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
+| **Ranks and jobs**: Outer → Inner → Core → Elder. A daily duty rota mixes dusting with sweeping, carrying water and chopping wood; Inner disciples are sent to a hall (kitchen, works, discipline, scripture, healing) with its own job. Merit from chores, prayer, praise and lectures; the Prior posts **rank examinations** in the training yard and ties new sashes on the spot. Lay disciples keep their hair until a **head-shaving ordination** (or a jade-crown one, if the god forbids razors); friends who come are remembered, friends who don't are too | `scripts/progression.gd` | §2, §25, disciple-sprites |
+| **Cultivation**: six skills that improve with practice (sweeping trains stance, water trains strength, wood trains striking...), the first sensing of qi, meditation filling layers of Qi Condensation → Foundation → Core, risky breakthroughs, **qi deviation** (coughing blood, a wild temper, or a rampage that seniors stop by sealing acupoints), meridians as a second health bar, techniques shaped by the temple's focus (and god's domains, once there is a god), teachers who correct students in the yard, treat deviations, and give **lectures** | `scripts/cultivation.gd` | §6, §10 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -74,6 +76,8 @@ scripts/temple_map.gd  Tile grid, rooms, furniture, dust, footprints, pathfindin
 scripts/disciple.gd    One person: state, the utility-AI mind, plans, placeholder drawing
 scripts/cast_generator.gd  Names, traits, quirks, items, beds, and the seeded rivalry
 scripts/combat.gd      Fights: exchanges, duels, sparring, beast encounters, styles, moves, legendary blades
+scripts/progression.gd Ranks, jobs and duty rota, merit, exams and promotions, ordination, lectures
+scripts/cultivation.gd Skills, qi and realms, meditation, breakthroughs, qi deviation, techniques, teaching
 scripts/beast.gd       Procedural beasts: base bodies, stacked traits, behaviour, layered placeholder drawing
 scripts/lines.gd       Barks and catchphrases in the house broken-translation voice
 scripts/ui.gd          Clock bar, speed buttons, feed, inspect panel, notice board popup
