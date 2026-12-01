@@ -94,7 +94,7 @@ func _spawn_player() -> void:
 	for t in CastGenerator.TRAITS:
 		p.traits[t] = CastGenerator._spiky(g)
 	p.role = "outer"
-	p.rank = "Outer disciple (new arrival)"
+	p.rank = "Outer disciple"
 	p.hall = "No hall"
 	p.age = g.randi_range(15, 19)
 	p.robe = Color(0.62, 0.62, 0.64).lerp(Color(0.85, 0.7, 0.35), 0.18)

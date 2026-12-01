@@ -20,7 +20,7 @@ func test_whole_seasons_always_end() -> void:
 		assert_true(sim.season.ended, "seed %d: the Season ended by the last day" % seed)
 		var data: Dictionary = sim.season.chronicle_data()
 		assert_has(["descent", "ruin"], data["ending"], "seed %d: ending kind" % seed)
-		assert_eq((data["lives"] as Array).size(), 12, "seed %d: a Chronicle line for every life" % seed)
+		assert_eq((data["lives"] as Array).size(), sim.cast.size(), "seed %d: a Chronicle line for every life" % seed)
 		for l in data["lives"]:
 			assert_ne(l["fate"], "", "seed %d: %s has a fate" % [seed, l["name"]])
 		H.stop(sim)
