@@ -38,6 +38,7 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
 | **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
 | **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
+| **Fire, smoke and temperature**: fire spreads tile to tile over wood, paper, straw and lamp oil and burns through timber walls and paper screens; smoke pools under roofs and leaves only through open doors, windows, smoke holes and chimneys; chimneys gather soot and get blocked (nests, snow, fallen tiles) and must be swept; every room has a temperature from braziers, stoves, bodies and fires against leaks to the outdoors; people cough, tire, burn, freeze and go Down. The brave run bucket lines from the well, others flee the smoke, someone throws open the windows | `scripts/env/` | §4, §4b, §9 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -54,6 +55,8 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | WASD / arrows / right-drag, mouse wheel | Pan and zoom |
 | **R** | Start a new Season (new temple seed) |
 | **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+| **L** | Knock over an oil lamp where someone is standing (starts a fire) |
+| **T** | Show each room's temperature (always shown in All-seeing) |
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 

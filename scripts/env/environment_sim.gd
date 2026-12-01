@@ -163,6 +163,7 @@ var last_cause := ""          # what started the most recent fire
 var last_culprit = null       # who, if anyone (a person object)
 var ruin_called := false
 var _wet_any := false
+var _mark := PackedByteArray()
 var _jobs_timer := 0.0
 
 
@@ -1139,31 +1140,41 @@ func _step_smoke(m: float) -> void:
 	var n := W * H
 	if _smoke_next.size() != n:
 		_smoke_next.resize(n)
-	# Only simulate the box around tiles that have smoke (plus a margin to spread into).
+	# Only simulate tiles that have smoke and their open neighbours.
+	if _mark.size() != n:
+		_mark.resize(n)
+	_mark.fill(0)
+	var act := PackedInt32Array()
 	var total := 0.0
-	var x0 := W
-	var y0 := H
-	var x1 := -1
-	var y1 := -1
 	for i in n:
 		var sv := smoke[i]
-		if sv > 0.0:
-			total += sv
-			var xx := i % W
-			var yy := i / W
-			x0 = mini(x0, xx)
-			x1 = maxi(x1, xx)
-			y0 = mini(y0, yy)
-			y1 = maxi(y1, yy)
+		if sv <= 0.0:
+			continue
+		total += sv
+		if _mark[i] == 0:
+			_mark[i] = 1
+			act.append(i)
+		var j := i - 1
+		if j >= 0 and _mark[j] == 0 and air[j] > 0.0:
+			_mark[j] = 1
+			act.append(j)
+		j = i + 1
+		if j < n and _mark[j] == 0 and air[j] > 0.0:
+			_mark[j] = 1
+			act.append(j)
+		j = i - W
+		if j >= 0 and _mark[j] == 0 and air[j] > 0.0:
+			_mark[j] = 1
+			act.append(j)
+		j = i + W
+		if j < n and _mark[j] == 0 and air[j] > 0.0:
+			_mark[j] = 1
+			act.append(j)
 	_smoke_total = total
 	if total < 0.0005:
 		if total > 0.0:
 			smoke.fill(0.0)
 		return
-	x0 = maxi(0, x0 - 1)
-	y0 = maxi(0, y0 - 1)
-	x1 = mini(W - 1, x1 + 1)
-	y1 = mini(H - 1, y1 + 1)
 	var ws := wind()
 	# Venting capacity of each region: chimneys draw, smoke holes vent, roof holes clear.
 	var vent_rate := {}
@@ -1198,36 +1209,31 @@ func _step_smoke(m: float) -> void:
 		var vr4: float = SMOKE_CRACK_LEAK + float(vent_rate.get(r4["id"], 0.0)) / maxf(1.0, float(r4["count"])) * 6.0
 		keep[r4["id"]] = exp(-vr4 * m)
 	var crack_keep := exp(-SMOKE_CRACK_LEAK * m)
-	for y in range(y0, y1 + 1):
-		for x in range(x0, x1 + 1):
-			_smoke_cell(y * W + x, x, y, k, out_clear, keep, crack_keep)
-	for y in range(y0, y1 + 1):
-		for x in range(x0, x1 + 1):
-			var i := y * W + x
-			smoke[i] = _smoke_next[i]
-
-
-func _smoke_cell(i: int, x: int, y: int, k: float, out_clear: float, keep: PackedFloat32Array, crack_keep: float) -> void:
+	for i in act:
 		var s0 := smoke[i]
-		var a := air[i]
+		var ai := air[i]
+		var x := i % W
 		var flow := 0.0
-		if a > 0.0:
-			if x > 0:
-				flow += minf(a, air[i - 1]) * (smoke[i - 1] - s0)
-			if x < W - 1:
-				flow += minf(a, air[i + 1]) * (smoke[i + 1] - s0)
-			if y > 0:
-				flow += minf(a, air[i - W]) * (smoke[i - W] - s0)
-			if y < H - 1:
-				flow += minf(a, air[i + W]) * (smoke[i + W] - s0)
+		if x > 0:
+			flow += minf(ai, air[i - 1]) * (smoke[i - 1] - s0)
+		if x < W - 1:
+			flow += minf(ai, air[i + 1]) * (smoke[i + 1] - s0)
+		if i >= W:
+			flow += minf(ai, air[i - W]) * (smoke[i - W] - s0)
+		if i < n - W:
+			flow += minf(ai, air[i + W]) * (smoke[i + W] - s0)
 		var s1 := s0 + k * flow
-		if s1 > 0.0:
+		if s1 > 0.003:
 			if roof[i] == 0:
 				s1 *= out_clear
 			else:
 				var r3 := region[i]
 				s1 *= keep[r3] if r3 >= 0 else crack_keep
-		_smoke_next[i] = clampf(s1, 0.0, SMOKE_MAX) if s1 > 0.0001 else 0.0
+			_smoke_next[i] = minf(s1, SMOKE_MAX)
+		else:
+			_smoke_next[i] = 0.0
+	for i in act:
+		smoke[i] = _smoke_next[i]
 
 
 # ---------------------------------------------------------------- temperature
