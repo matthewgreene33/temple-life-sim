@@ -225,7 +225,7 @@ func _build_names(g: RandomNumberGenerator) -> void:
 		words.append(D.ASPECTS[k]["word"])
 	if aspect_ids.size() < 2:
 		words.append(D.ELEMENTS[element_id]["name"])
-	var size_word := "" if size_id == "large" else D.SIZES[size_id]["name"] + " "
+	var size_word: String = "" if size_id == "large" else D.SIZES[size_id]["name"] + " "
 	beast_name = size_word + " ".join(PackedStringArray(words + [base["name"]]))
 	# Legend title (§2g): place + feature + mood, in house broken-translation style.
 	var place: String = D.PLACES[g.randi_range(0, D.PLACES.size() - 1)]

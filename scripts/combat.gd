@@ -49,7 +49,6 @@ func _get_encounter():
 		encounter = Encounter.new()
 		encounter.sim = sim
 		encounter.rng = rng
-		encounter.combat = self
 	return encounter
 
 
@@ -173,7 +172,11 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		def.stunned = 1
 	elif effect == "sweep" and not (def is Beast) and rng.randf() < 0.25:
 		def.stunned = 1
-	if kind != "beast" or sig or effect in ["drain", "stun"] and def.stunned > 0 or note == "passes through" or note == "overcomes":
+	var explain: bool = note != "" and encounter != null and encounter.first_note(note)
+	if not explain:
+		note = ""
+	# Duels are told blow by blow; spars and beast fights only report the memorable moments.
+	if kind == "duel" or sig or effect in ["drain", "stun"] and def.stunned > 0 and kind != "spar" or explain:
 		var extra := ""
 		if effect == "drain":
 			extra = " and drinks the strength from it"

@@ -17,13 +17,14 @@ const RETURN_CHANCE := 0.4
 
 var sim
 var rng: RandomNumberGenerator
-var combat
+# combat.gd owns this. Reach it as sim.combat: a back-reference would be a RefCounted cycle (a leak).
+var _noted := {}          # combat notes ("passes through", ...) already explained this visit
 
 var lore := {}            # seed -> {title, name, known:{}, disproved:{}, tame, visits, fate, pact, base, sealed_day}
 var chronicle: Array = [] # Chronicle entries: {day, text}
 var statues: Array = []   # names of beasts with a statue in the courtyard
 var sealed: Array = []    # beasts sealed under the temple (temple memory, systems-map.md §18)
-var pending = null        # the next beast, generated ahead so omens can describe it
+var pending = null        # {seed, first} of the next beast, chosen ahead so omens can describe it
 var omens: Array = []     # [{at, text, kind}]
 var omens_shown := 0
 var approach := {}        # disciple id -> "fight" | "seal" | "tame" | "bargain"
@@ -38,14 +39,20 @@ var _trophy_id := 100000
 
 ## Called every minute. If the sim has scheduled a beast and we haven't prepared one, do it now.
 func foreshadow() -> void:
-	if sim.beast_at < 0.0 or pending != null or combat.beast != null:
+	if sim.beast_at < 0.0 or pending != null or sim.combat.beast != null:
 		_tick_omens()
 		return
-	pending = _choose_next_beast()
+	pending = _choose_next()
+	var pb = _build(pending)
+	_omens_for(pb)
+	pb.free()
+
+
+func _omens_for(pb) -> void:
 	var now: float = sim.total_minutes
 	var lead: float = float(sim.beast_at) - now
 	omens.clear()
-	var L: Dictionary = lore[pending.seed_value]
+	var L: Dictionary = lore[pb.seed_value]
 	if lead > 30.0:
 		var first_at := now + maxf(1.0, lead - maxf(OMEN_LEAD_MIN, lead * 0.8))
 		var mid := now + lead * 0.5
@@ -53,9 +60,9 @@ func foreshadow() -> void:
 		if int(L["visits"]) > 0:
 			omens.append({"at": first_at, "kind": "return", "text": "The %s has been seen on the lower path again. It remembers the way." % L["name"]})
 		else:
-			omens.append({"at": first_at, "kind": "tracks", "text": "Foragers come back pale: they found %s." % D.TRACKS[pending.base_id]})
-			omens.append({"at": mid, "kind": "element", "text": D.ELEMENTS[pending.element_id]["omen"]})
-		omens.append({"at": late, "kind": "eyes", "text": _eyes_omen(pending)})
+			omens.append({"at": first_at, "kind": "tracks", "text": "Foragers come back pale: they found %s." % D.TRACKS[pb.base_id]})
+			omens.append({"at": mid, "kind": "element", "text": D.ELEMENTS[pb.element_id]["omen"]})
+		omens.append({"at": late, "kind": "eyes", "text": _eyes_omen(pb)})
 
 
 func _eyes_omen(b) -> String:
@@ -81,9 +88,9 @@ func _tick_omens() -> void:
 			sim.notices.append({"kind": "warning", "title": "BEWARE", "by": "the Gatekeeper",
 				"text": "BEWARE. %s Do not walk at night. Do not walk at day also, if possible." % livestock})
 			sim.notices_version += 1
-			_research(pending)
+			_research_pending()
 		elif o["kind"] == "return":
-			_research(pending)
+			_research_pending()
 
 
 ## The most curious literate soul goes to the Scripture Pavilion (great-beasts.md §2f: research).
@@ -117,28 +124,38 @@ func learn(b, w: String, how: String, who) -> void:
 	if L["known"].has(w):
 		return
 	L["known"][w] = true
-	var by := (" (%s)" % sim.link(who)) if who != null else ""
+	var by: String = (" (%s)" % sim.link(who)) if who != null else ""
 	sim.log_event("[b]Weakness found:[/b] the %s fears %s. Learned from %s%s." % [b.beast_name, D.WEAKNESSES[w]["name"], how, by], true)
 	sim.notices.append({"kind": "warning", "title": "KNOW YOUR BEAST", "by": who.full_title() if who != null else "the Pavilion",
 		"text": "KNOW YOUR BEAST. The %s is afraid of %s. Please to carry some. Is not a joke." % [b.beast_name, D.WEAKNESSES[w]["name"]]})
 	sim.notices_version += 1
 
 
-func _choose_next_beast():
+func _research_pending() -> void:
+	var pb = _build(pending)
+	_research(pb)
+	pb.free()
+
+
+## Builds the beast node for a {seed, first} spec. The caller owns (and must free or add) it.
+func _build(spec: Dictionary):
 	var b = Beast.new()
 	b.sim = sim
 	b.map = sim.map
 	b.rng = rng
+	b.generate_from(int(spec["seed"]), bool(spec["first"]))
+	_ensure_lore(b)
+	return b
+
+
+func _choose_next() -> Dictionary:
 	var returning: Array = []
 	for s in lore.keys():
 		if lore[s]["fate"] == "escaped" or lore[s]["fate"] == "driven off":
 			returning.append(s)
 	if not returning.is_empty() and rng.randf() < RETURN_CHANCE:
-		b.generate_from(int(returning[rng.randi_range(0, returning.size() - 1)]), false)
-	else:
-		b.generate_from(rng.randi(), sim.beasts_seen == 0)
-	_ensure_lore(b)
-	return b
+		return {"seed": int(returning[rng.randi_range(0, returning.size() - 1)]), "first": false}
+	return {"seed": rng.randi(), "first": sim.beasts_seen == 0}
 
 
 func _ensure_lore(b) -> void:
@@ -149,15 +166,15 @@ func _ensure_lore(b) -> void:
 
 ## combat.summon_beast() takes the prepared beast (or makes one on the spot, e.g. the B key).
 func take_pending_beast():
-	var b = pending
+	var spec: Dictionary = pending if pending != null else _choose_next()
 	pending = null
 	omens.clear()
-	if b == null:
-		b = _choose_next_beast()
+	var b = _build(spec)
 	var L: Dictionary = lore[b.seed_value]
 	L["visits"] = int(L["visits"]) + 1
 	b.visits = int(L["visits"])
 	approach.clear()
+	_noted.clear()
 	seal_progress = 0.0
 	bargained_this_visit = false
 	_ability_acc = 0.0
@@ -215,6 +232,14 @@ func _pick_approaches(b, near: Array) -> void:
 				sim.log_event("%s stops fighting: \"Don't kill it. Seal it!\" Out comes a talisman." % sim.link(d), true)
 
 
+## True the first time a combat note comes up this visit, so the feed explains it once, not every blow.
+func first_note(note: String) -> bool:
+	if note == "" or _noted.has(note):
+		return false
+	_noted[note] = true
+	return true
+
+
 func is_peaceful(d) -> bool:
 	var a: String = approach.get(d.id, "fight")
 	return a == "tame" or a == "bargain" or a == "seal"
@@ -259,7 +284,7 @@ func _try_weakness(d, b) -> bool:
 	var amount: float = 0.07 * float(info["mult"]) * (0.6 + d.combat_skill())
 	b.take_move_hit({"dmg": "internal", "signature": true}, amount, d)
 	sim.log_event("The %s %s." % [b.beast_name, info["flinch"]], true)
-	if b.health() < 0.65 and rng.randf() < 0.25 and b.state == "hunting":
+	if b.health() < 0.5 and rng.randf() < 0.12 and b.state == "hunting":
 		drive_off(b, "%s and %s" % [D.WEAKNESSES[w]["name"], sim.link(d)])
 	return true
 
@@ -285,7 +310,7 @@ func _watch_for_weakness(b) -> void:
 # ---------------------------------------------------------------- sealing (§4: seal it with talismans)
 
 func _seal_step(d, b) -> void:
-	var weak_bonus := (1.0 - b.health()) * 0.08
+	var weak_bonus: float = (1.0 - b.health()) * 0.08
 	var gain: float = 0.015 + 0.04 * d.tv("piety") + weak_bonus
 	if sim.focus.get("blessing", "") == "combat":
 		gain *= 1.2

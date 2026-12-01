@@ -74,6 +74,7 @@ var print_clues: Array = []    # strangers' footprints that dusters swept away
 
 var notices: Array = []
 var notices_version := 0
+const FEED_MAX := 1500        # lines kept in the event feed (beasts and duels are chatty)
 var feed: Array = []           # {text, public}
 var all_seeing := false
 var selected = null
@@ -286,7 +287,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > FEED_MAX:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
