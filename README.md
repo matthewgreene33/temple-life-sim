@@ -38,6 +38,11 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
 | **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
 | **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
+| **NPC minds** (npc-minds.md): 16 traits pushed to spikes, ranked values, loves/fears/covets and one obsession, a planned contradiction, quirks that show up as barks, a coping style, a voice. Six needs, twelve emotions that decay into mood and show as emote bubbles, memories that fade, grow opinions and slowly shift traits | `scripts/mind/mind.gd`, `data/mind/personality.json`, `quirks.json` | npc-minds §3-§5, §8 |
+| **"Do everything" action library**: ~96 actions as JSON (chores, cats, ghost stories, pranks, sneaking to the village, inventing terrible techniques, kite flights, love letters, confessions, secret societies, blackmail, framing a rival...). Each lists tags, topics, needs, emotions, partner, risk, rumour text and lines. Utility scoring picks them from personality, needs, emotions, values and ambitions. Some are **gatherings** others join or watch | `data/mind/actions/*.json`, `scripts/mind/mind_system.gd` | npc-minds §1, §7 |
+| **Witnesses, rumours and gossip**: people who see something appraise it (loves, fears, values, rivals), remember it and may catch rule-breakers. Rumours spread in chats, grow in the telling, get pinned on rivals by liars, and can reach the Prior | `mind_system.gd` → `_witnesses`, `gossip` | npc-minds §4, §6 |
+| **Ambitions and schemes**: a Season ambition each (19 kinds), multi-step, where each step is reached by whichever method fits the person best (the honest ask, the sly steal). Humiliation can create a revenge ambition | `data/mind/ambitions.json`, `mind.gd` → `pick_ambition` | npc-minds §7 |
+| **Distinct casts**: every person gets a one-line hook built from their spikes or is rerolled; the cast is balanced against coverage targets (bully, coward, saint, schemer, dreamer, clown, grump, romantic, zealot) and near-copies are rejected | `scripts/mind/mind_generator.gd` | npc-minds §9 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -77,6 +82,9 @@ scripts/combat.gd      Fights: exchanges, duels, sparring, beast encounters, sty
 scripts/beast.gd       Procedural beasts: base bodies, stacked traits, behaviour, layered placeholder drawing
 scripts/lines.gd       Barks and catchphrases in the house broken-translation voice
 scripts/ui.gd          Clock bar, speed buttons, feed, inspect panel, notice board popup
+scripts/mind/          NPC minds: mind.gd (one person), mind_system.gd (gossip, gatherings, outcomes),
+                       mind_generator.gd (distinct casts), mind_data.gd (loads data/mind/)
+data/mind/             Personality tables, quirks, ambitions, and the action library (one JSON array per file)
 docs/                  Design documents
 ```
 
