@@ -16,12 +16,11 @@ func _ready() -> void:
 	layer.layer = 5
 	add_child(layer)
 	_label = Label.new()
-	_label.anchor_left = 1.0
-	_label.anchor_right = 1.0
-	_label.offset_left = -430.0
-	_label.offset_right = -12.0
-	_label.offset_top = 44.0
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# Sits to the right of the clock bar, left of the feed panel.
+	_label.offset_left = 740.0
+	_label.offset_right = 1150.0
+	_label.offset_top = 22.0
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	_label.add_theme_constant_override("outline_size", 4)
