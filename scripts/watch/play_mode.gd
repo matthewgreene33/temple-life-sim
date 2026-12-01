@@ -52,6 +52,12 @@ var _tea_count := 0
 var _url_re := RegEx.new()
 var _chime: AudioStreamPlayer
 var _last_day := 0
+var _walk_path: Array = []         # tiles still to walk (click-to-walk / context menu)
+var _pending: Dictionary = {}      # action to perform on arrival: {kind, who?, tile?}
+var _menu: PopupMenu
+var _menu_actions: Array = []
+var _rc_pos := Vector2.ZERO
+var _rc_dragged := false
 
 
 func _ready() -> void:
@@ -222,6 +228,11 @@ func _process(delta: float) -> void:
 	# The player walks in real time, a bit quicker when the sim runs faster.
 	if not watch and not paused:
 		var dir := _held_direction()
+		if dir != Vector2i.ZERO:
+			_walk_path.clear()
+			_pending = {}
+		else:
+			dir = _auto_direction()
 		var rate := 3.5 * sqrt(maxf(1.0, float(sim.speed())))
 		player.drive(dir, delta, rate)
 		if dir != Vector2i.ZERO:
@@ -298,6 +309,15 @@ func recentre() -> void:
 
 ## Returns true when the event was handled here and main should ignore it.
 func handle_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed:
+			_rc_pos = event.position
+			_rc_dragged = false
+		elif not _rc_dragged:
+			_open_context_menu(sim.get_global_mouse_position(), event.position)
+			return true
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and event.position.distance_to(_rc_pos) > 6.0:
+		_rc_dragged = true
 	if event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0:
 		detached = true
 		director.user_hold = 8.0
@@ -365,6 +385,146 @@ func interact_hint() -> String:
 	if a.is_empty():
 		return ""
 	return "E: " + String(a["label"])
+
+
+# ---------------------------------------------------------------- right-click context menu
+
+func _open_context_menu(world: Vector2, screen: Vector2) -> void:
+	var map = sim.map
+	var items: Array = []   # [label, Callable]
+	var who = null
+	var best := 22.0
+	for d in sim.cast:
+		var dist: float = d.position.distance_to(world)
+		if dist < best:
+			best = dist
+			who = d
+	if who != null:
+		if who == player:
+			items.append(["Inspect yourself", func(): sim.select(who)])
+		else:
+			if not watch:
+				items.append(["Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who})])
+				items.append(["Challenge %s to a duel" % who.short_name(), func(): _order({"kind": "challenge", "who": who})])
+			items.append(["Inspect %s" % who.short_name(), func(): sim.select(who)])
+	var t: Vector2i = map.world_to_tile(world)
+	if not watch:
+		var obj: String = map.objects.get(t, "")
+		if obj == "statue":
+			items.append(["Kneel and pray before %s" % sim.focus["short"], func(): _order({"kind": "pray_focus"})])
+		elif obj == "cushion":
+			items.append(["Kneel and pray here", func(): _order({"kind": "pray", "tile": t})])
+		elif obj == "seat":
+			items.append(["Sit here", func(): _order({"kind": "sit", "tile": t})])
+		if t == map.BOARD or t == map.BOARD_FRONT:
+			items.append(["Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT})])
+		if t == player.bed_tile:
+			items.append(["Lie down and sleep", func(): _order({"kind": "sleep", "tile": t})])
+		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
+			items.append(["Dust here", func(): _order({"kind": "dust", "tile": t})])
+		if map.walkable(t):
+			items.append(["Walk here", func(): _order({"kind": "walk", "tile": t})])
+	if items.is_empty():
+		return
+	if _menu == null:
+		_menu = PopupMenu.new()
+		_menu.id_pressed.connect(func(i: int): _menu_actions[i].call())
+		sim.ui.add_child(_menu)
+	_menu.clear()
+	_menu_actions = []
+	for it in items:
+		_menu.add_item(it[0], _menu_actions.size())
+		_menu_actions.append(it[1])
+	var pos := Vector2i(screen)
+	if not sim.get_viewport().is_embedding_subwindows():
+		pos += sim.get_window().position
+	_menu.popup(Rect2i(pos, Vector2i.ZERO))
+
+
+func _order(o: Dictionary) -> void:
+	if sim.speed_index == 0:
+		_toast("Paused: you can look around, but not act.")
+		return
+	_walk_path.clear()
+	_pending = o
+	if o["kind"] == "pray_focus":
+		var best := Vector2i(-1, -1)
+		var best_len := 1 << 30
+		for c in sim.map.cushions:
+			if sim.cushion_occ.has(c) and sim.cushion_occ[c] != player.id:
+				continue
+			var p: Array = sim.map.find_path(player.tile, c) if c != player.tile else []
+			if (p.is_empty() and c != player.tile) or p.size() >= best_len:
+				continue
+			best_len = p.size()
+			best = c
+		if best == Vector2i(-1, -1):
+			_toast("Every cushion before %s is taken." % sim.focus["short"])
+			_pending = {}
+			return
+		_pending = {"kind": "pray", "tile": best}
+	_plan_path()
+
+
+func _plan_path() -> void:
+	var goal: Vector2i = player.tile
+	if _pending.has("who"):
+		goal = _pending["who"].tile
+	elif _pending.has("tile"):
+		goal = _pending["tile"]
+	_walk_path = sim.map.find_path(player.tile, goal)
+	if _walk_path.is_empty() and goal != player.tile and not _pending.has("who"):
+		_toast("You can't get there.")
+		_pending = {}
+	elif _pending.has("who") and not _walk_path.is_empty():
+		_walk_path.pop_back()   # stop next to them, not on them
+
+
+## Direction for this frame while following a clicked destination.
+func _auto_direction() -> Vector2i:
+	if _pending.is_empty() or player.is_stepping():
+		return Vector2i.ZERO
+	if _pending.has("who"):
+		var o = _pending["who"]
+		if absi(o.tile.x - player.tile.x) + absi(o.tile.y - player.tile.y) <= 1:
+			_walk_path.clear()
+		elif _walk_path.is_empty():
+			_plan_path()
+	while not _walk_path.is_empty() and _walk_path[0] == player.tile:
+		_walk_path.pop_front()
+	if not _walk_path.is_empty():
+		var d: Vector2i = _walk_path[0] - player.tile
+		if absi(d.x) + absi(d.y) == 1:
+			return d
+		_plan_path()   # knocked off course
+		return Vector2i.ZERO
+	var o := _pending
+	_pending = {}
+	_arrive(o)
+	return Vector2i.ZERO
+
+
+func _arrive(o: Dictionary) -> void:
+	match o["kind"]:
+		"walk":
+			return
+		"talk", "challenge":
+			var who = o["who"]
+			if absi(who.tile.x - player.tile.x) + absi(who.tile.y - player.tile.y) > 1:
+				return
+			if who.tile != player.tile:
+				player.facing = who.tile - player.tile
+			if o["kind"] == "challenge":
+				post_challenge(who)
+			else:
+				player.interact()
+		_:
+			var a: Dictionary = player.available_action()
+			var want := {"pray": ["pray"], "sit": ["sit", "eat"], "dust": ["dust"], "sleep": ["sleep"], "board": ["board"]}
+			if not a.is_empty() and a["kind"] in want.get(o["kind"], []):
+				_interact()
+			else:
+				_toast("You can't do that here right now.")
 
 
 # ---------------------------------------------------------------- feed hooks

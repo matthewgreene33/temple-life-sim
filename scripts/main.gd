@@ -853,8 +853,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_LEFT:
 				_click(get_global_mouse_position())
 			MOUSE_BUTTON_WHEEL_UP:
+				if _mouse_over_panel():
+					return
 				camera.zoom = (camera.zoom * 1.1).clamp(Vector2(0.4, 0.4), Vector2(3, 3))
 			MOUSE_BUTTON_WHEEL_DOWN:
+				if _mouse_over_panel():
+					return
 				camera.zoom = (camera.zoom / 1.1).clamp(Vector2(0.4, 0.4), Vector2(3, 3))
 	elif event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0:
 		follow = false
@@ -892,6 +896,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				select(null)
 				ui.close_board()
+
+
+## True when the cursor is over a side panel (inspect, feed, board...), so the wheel scrolls
+## it instead of zooming the world.
+func _mouse_over_panel() -> bool:
+	var h := get_viewport().gui_get_hovered_control()
+	if h == null:
+		return false
+	var vp := get_viewport().get_visible_rect().size
+	var r := h.get_global_rect()
+	return r.size.x < vp.x * 0.9 or r.size.y < vp.y * 0.9
 
 
 func _click(world: Vector2) -> void:

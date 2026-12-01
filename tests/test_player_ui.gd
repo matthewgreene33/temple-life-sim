@@ -66,6 +66,33 @@ func test_four_way_walking() -> void:
 	H.stop(sim)
 
 
+func test_context_orders_walk_and_pray() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 400.0)
+	sim.set_speed(1)
+	var m = sim.mode
+	var p = m.player
+	_place(sim, sim.map.BOARD_FRONT + Vector2i(0, 1))
+	var goal: Vector2i = sim.map.BOARD_FRONT + Vector2i(3, 1)
+	m._order({"kind": "walk", "tile": goal})
+	var guard := 0
+	while (not m._pending.is_empty() or p.tile != goal) and guard < 40:
+		var dir: Vector2i = m._auto_direction()
+		p.drive(dir, 1.0, 4.0)
+		guard += 1
+	assert_eq(p.tile, goal, "click-to-walk arrives")
+	m._order({"kind": "pray_focus"})
+	guard = 0
+	while not m._pending.is_empty() and guard < 200:
+		p.drive(m._auto_direction(), 1.0, 4.0)
+		guard += 1
+	assert_eq(sim.map.objects.get(p.tile, ""), "cushion", "pray-at-focus walks to a cushion")
+	assert_eq(p.activity, "pray", "and kneels")
+	H.stop(sim)
+
+
 func test_morning_prayer_grants_fortune() -> void:
 	var sim = _start()
 	if sim == null:
