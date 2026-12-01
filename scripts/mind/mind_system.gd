@@ -96,7 +96,7 @@ func choose_partner(d, spec: String):
 					continue
 				s += o.fighting * 3.0 + o.fame
 			"bullied":
-				if o.face > -0.1 and not o.mind.day_tags.has("humiliated"):
+				if o.face > -0.1 and not (o.mind != null and o.mind.day_tags.has("humiliated")):
 					continue
 				s += -o.face
 			_:

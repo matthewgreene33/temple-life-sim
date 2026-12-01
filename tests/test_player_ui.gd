@@ -52,7 +52,7 @@ func test_four_way_walking() -> void:
 		return
 	_to_minute(sim, 330.0)
 	var p = sim.mode.player
-	_place(sim, TempleMap.BOARD_FRONT + Vector2i(0, 1))
+	_place(sim, sim.map.BOARD_FRONT + Vector2i(0, 1))
 	var start: Vector2i = p.tile
 	p.drive(Vector2i(1, 0), 0.0, 4.0)
 	p.drive(Vector2i(1, 0), 0.5, 4.0)    # finish the step

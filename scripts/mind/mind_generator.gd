@@ -41,6 +41,14 @@ static func shape_cast(rng: RandomNumberGenerator, cast: Array) -> void:
 		done.append(d)
 
 
+## A late arrival (the player character) gets a mind rolled the same way.
+static func add_one(rng: RandomNumberGenerator, d) -> void:
+	d.mind = Mind.new()
+	d.mind.setup(d)
+	_roll(rng, d, {})
+	_build_hook(d)
+
+
 ## Called after the rivalry and blades: crushes, rivals, backstory, final hooks.
 static func finish_cast(rng: RandomNumberGenerator, cast: Array) -> void:
 	for d in cast:

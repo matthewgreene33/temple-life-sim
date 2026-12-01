@@ -17,6 +17,7 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Lines = preload("res://scripts/lines.gd")
 const PlayerCharacter = preload("res://scripts/player/player_character.gd")
+const MindGenerator = preload("res://scripts/mind/mind_generator.gd")
 const Knowledge = preload("res://scripts/watch/knowledge.gd")
 const Director = preload("res://scripts/watch/director.gd")
 const Shroud = preload("res://scripts/watch/shroud.gd")
@@ -121,6 +122,11 @@ func _spawn_player() -> void:
 	p.signature = Combat.make_signature(g, p.style)
 	sim.cast.append(p)
 	sim.by_id[p.id] = p
+	MindGenerator.add_one(sim.rng, p)
+	if sim.progression != null:
+		sim.progression.setup_disciple(p)
+	if sim.cultivation != null:
+		sim.cultivation.setup_disciple(p)
 	sim.items.append_array(p.items)
 	sim.add_child(p)
 	player = p
