@@ -9,6 +9,7 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Season = preload("res://scripts/season.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +51,7 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var season               # the Season clock, endings and hidden hearts (season.gd)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -117,6 +119,12 @@ func _ready() -> void:
 	ui = TempleUI.new()
 	ui.sim = self
 	add_child(ui)
+
+	season = Season.new()
+	season.sim = self
+	season.rng = rng
+	add_child(season)
+	season.setup()
 
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
 	log_event("This temple's cultivation centres on [b]%s[/b]. Praying before it at dawn brings %s." % [focus["name"], focus["blessing_text"]], true)
@@ -194,7 +202,7 @@ func toggle_pause() -> void:
 func _process(delta: float) -> void:
 	_move_camera(delta)
 	var mins := delta * speed()
-	while mins > 0.0:
+	while mins > 0.0 and not season.ended:
 		var step := minf(mins, 1.0)
 		_sim_step(step)
 		mins -= step
@@ -218,6 +226,7 @@ func _sim_step(m: float) -> void:
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
+	season.step(m)
 
 
 func _once(key: String) -> bool:
@@ -252,6 +261,7 @@ func _fire_hooks(m: float) -> void:
 
 
 func _new_day() -> void:
+	season.new_day()
 	day_started = day()
 	daily_posted = false
 	incense_lit = false
@@ -277,6 +287,11 @@ func _new_day() -> void:
 
 # ---------------------------------------------------------------- feed
 
+## The one way any system ends the Season (systems-map.md §1). kind: "descent" or "ruin".
+func end_season(kind: String, cause: String, blame: String = "") -> void:
+	season.end_season(kind, cause, blame)
+
+
 func link(d) -> String:
 	return "[url=%d]%s[/url]" % [d.id, d.short_name()]
 
@@ -286,7 +301,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 3000:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -822,6 +837,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				new_season()
 			KEY_B:
 				combat.summon_beast()
+			KEY_G:
+				season.ring_bell("a nudge from Heaven", "the watcher's wish")
+			KEY_H:
+				season.hearts.start_raid_now()
 			KEY_ESCAPE:
 				select(null)
 				ui.close_board()
@@ -928,6 +947,7 @@ func describe(d) -> String:
 		shown += 1
 	if shown == 0:
 		s += "  (nobody in particular yet)\n"
+	s += season.describe_extra(d)
 	s += "\n[b]Belongings[/b]\n"
 	for it in d.items:
 		if all_seeing:

@@ -38,6 +38,9 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **Legendary blades**: a couple of people carry named magic swords (frost, thunder-stun, blood-drinking, flame, jade) | `combat.gd` → `make_blade` | |
 | **Duels**: hot-headed proud disciples with a grudge pin a CHALLENGE on the board; the duel happens at the Hour of the Monkey with a ring of spectators; honour, face and respect shift with the result. Friendly sparring in the training yard | `combat.gd` | §12, §13, §25c |
 | **Procedural beasts** (Forgotten Beast style): a base body (snake, toad, centipede) plus 1 to 3 stacked traits that change palette, add parts and moves: Darkness, Vampire, Horned, Frost, Flame, Iron Scales, Many-Eyed. The first one, always a snake, comes through the gate on day 2. The brave fight it, the timid hide | `scripts/beast.gd`, `combat.gd` | reference talk |
+| **The Season** (`scripts/season.gd`): a 6 to 9 day clock and a reason it closes. On the last day the **Great Bell** rings and an incense stick burns for two hours; whoever reaches the Mountain Gate in time **descends**. The Prior rings it early when things go badly (or the Elders vote if the Prior is Down or disgraced). **Ruin endings**: fire, the Guardian Array's seal breaking, a raid or army holding the hall, plague, schism, or the god turning away (Divine Favour falls to 0). An end-of-Season Chronicle summary lists every life, every hidden heart's goals and the big moments | `season.gd` | §1, §5, §15 |
+| **Hidden hearts** (`scripts/hidden_hearts.gd`): eight secret antagonists with goals and ways to be found out. Planted Disciple (village contact, then night sabotage: Array stones, the altar sutra, poisoned tea, a defiled altar), Black Banner Inside Man (signals the raid, loots the offering box), Schism Leader (whispers a faction, then revolts), Carrier of the Restless Dead (corpse qi spreads, the taken rise at night, a cure takes days), Night Blade (smoke in the woodshed, a knife at a bedside), Gate Kicker (challenges disciples at the gate, confesses a secret when beaten), Yaoguai in Disguise (fox, snake, tiger or crane; tells, weak to the bell; spared or driven out), Petty Thief (the existing theft system). Witnesses and light sleepers add suspicion until the heart is **exposed** | `hidden_hearts.gd` | §15 |
+| **Raids** (`scripts/outsider.gd`): the Black Banner Sect by night (by surprise over the back cliff if their inside man signalled) aiming for the altar or an Array stone, or an invading army at dawn with two days' warning. The brave defend, the rest hide; raiders torch halls and flee when beaten | `hidden_hearts.gd`, `outsider.gd` | §15 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 
 ### Controls
@@ -54,6 +57,8 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | WASD / arrows / right-drag, mouse wheel | Pan and zoom |
 | **R** | Start a new Season (new temple seed) |
 | **B** | Summon a beast now (a watch-mode "nudge", §24b) |
+| **G** | Ring the Great Bell now (start the Descent) |
+| **H** | Start the Season's raid now |
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 
