@@ -27,7 +27,8 @@ const Season = preload("res://scripts/season.gd")
 
 static var _next_seed := 0
 
-const SPEEDS := [0.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]   # game minutes per real second
+# Game minutes per real second; 1x is set by Tuning.DAY_REAL_MINUTES (the old build was 1.0, i.e. 24 real minutes a day).
+const SPEEDS := [0.0, Tuning.GAME_MIN_PER_SEC, Tuning.GAME_MIN_PER_SEC * 2, Tuning.GAME_MIN_PER_SEC * 4, Tuning.GAME_MIN_PER_SEC * 8, Tuning.GAME_MIN_PER_SEC * 16, Tuning.GAME_MIN_PER_SEC * 32]
 const START_MINUTE := 270.0   # 4:30 a.m. on day 1
 const DAY_ROLLOVER := 240.0   # new day's bookkeeping at 4:00 a.m.
 const PERIODS := ["Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"]
