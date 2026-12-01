@@ -9,6 +9,7 @@ const CastGenerator = preload("res://scripts/cast_generator.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Rituals = preload("res://scripts/rituals.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -50,6 +51,7 @@ const SCHEDULE := [
 var rng := RandomNumberGenerator.new()
 var focus: Dictionary = {}
 var combat
+var rituals
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -95,6 +97,8 @@ func _ready() -> void:
 	map = TempleMap.new()
 	add_child(map)
 	map.seed_dust(rng)
+	rituals = Rituals.new()   # drawn just above the map, below people
+	add_child(rituals)
 	focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
 	map.focus_id = focus["id"]
 	map.rooms["buddha_hall"]["name"] = focus["hall"]
@@ -107,6 +111,7 @@ func _ready() -> void:
 		by_id[d.id] = d
 		items.append_array(d.items)
 		add_child(d)
+	rituals.setup(self)
 
 	camera = Camera2D.new()
 	camera.position = Vector2(TempleMap.W * TempleMap.TILE * 0.5 + 120, TempleMap.H * TempleMap.TILE * 0.5)
@@ -218,6 +223,7 @@ func _sim_step(m: float) -> void:
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
+	rituals.step(m)
 
 
 func _once(key: String) -> bool:
@@ -233,7 +239,7 @@ func _fire_hooks(m: float) -> void:
 		if m >= float(ev["start"]) and _once("start:" + ev["id"]):
 			match ev["kind"]:
 				"bell":
-					log_event("The morning bell rings from the drum tower.", true)
+					pass   # rituals.gd reports how the morning drum and bell went (§30b)
 				"prayer":
 					log_event("Incense smoke and chanting: [b]morning prayer[/b] begins in the %s." % map.room_name("buddha_hall"), true)
 				"meal":
@@ -265,6 +271,7 @@ func _new_day() -> void:
 			d.duty_room = "buddha_hall"
 		d.new_day()
 	combat.add_todays_duels()
+	rituals.new_day()
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
 	if day() == 2 and beasts_seen == 0:
 		beast_at = (day() - 1) * 1440.0 + 900.0
@@ -286,7 +293,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 400:
+	if feed.size() > 2000:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -378,6 +385,7 @@ func grant_fortune(d, minutes_prayed: float) -> void:
 		return
 	var altar_clean: float = 1.0 - map.room_avg_dust("buddha_hall")
 	var f: float = 0.03 + 0.08 * altar_clean + 0.05 * d.tv("piety") + (0.04 if incense_lit else 0.0)
+	f = rituals.adjust_fortune(d, f)
 	d.fortune = f
 	match focus["blessing"]:
 		"fortune":
@@ -928,6 +936,7 @@ func describe(d) -> String:
 		shown += 1
 	if shown == 0:
 		s += "  (nobody in particular yet)\n"
+	s += rituals.describe_person(d)
 	s += "\n[b]Belongings[/b]\n"
 	for it in d.items:
 		if all_seeing:

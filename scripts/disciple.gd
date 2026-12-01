@@ -443,6 +443,7 @@ func candidates() -> Array:
 		c.append({"key": "well", "score": (0.15 + (0.2 if mood < 0.0 else 0.0) + _jitter("well")) * free_mult})
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
 
+	c.append_array(sim.rituals.candidates_for(self, m, night))   # rites, drum, sticks, Ghost Month (rituals.gd)
 	var now: float = sim.total_minutes
 	return c.filter(func(x): return float(blocked.get(x["key"], -1.0)) < now)
 
@@ -517,6 +518,8 @@ func _travel_minutes(room_id: String) -> float:
 func make_plan(key: String) -> Array:
 	if key.begins_with("attend:"):
 		return _plan_event(sim.event_by_id(key.substr(7)))
+	if key.begins_with("rite:"):
+		return sim.rituals.make_plan(self, key.substr(5))
 	if key.begins_with("cook:"):
 		var ev: Dictionary = sim.event_by_id(key.substr(5))
 		return [{"walk": TempleMap.COOK_SPOT, "text": "Hurrying to the stove"},

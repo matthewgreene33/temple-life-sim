@@ -186,7 +186,7 @@ func refresh() -> void:
 		return
 	var ev: Dictionary = sim.current_event()
 	var now: String = "between bells" if ev.is_empty() else ev["name"]
-	clock_label.text = "Day %d of the Season  ·  %s  ·  %s\nNow: %s      Season seed %d" % [sim.day(), sim.period_name(), sim.fmt_time(sim.minute_of_day()), now, sim.season_seed]
+	clock_label.text = "Day %d of the Season  ·  %s  ·  %s\nNow: %s      %s      Season seed %d" % [sim.day(), sim.period_name(), sim.fmt_time(sim.minute_of_day()), now, sim.rituals.status_line(), sim.season_seed]
 	for i in speed_buttons.size():
 		speed_buttons[i].set_pressed_no_signal(i == sim.speed_index)
 	seeing_button.set_pressed_no_signal(sim.all_seeing)
