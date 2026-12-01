@@ -1,0 +1,508 @@
+[
+ {
+  "id": "carve_figure",
+  "name": "Carve a wooden figure",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "solitary"
+  ],
+  "where": "woodshed",
+  "when": "free",
+  "mins": 30,
+  "needs": {
+   "fun": 0.25,
+   "novelty": 0.1
+  },
+  "emo": {
+   "joy": 0.1
+  },
+  "text": "Whittling a little wooden {topic}",
+  "lines": [
+   "Nose too big. Is style.",
+   "(tongue out, whittling)"
+  ]
+ },
+ {
+  "id": "paint_scroll",
+  "name": "Paint a scroll",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "solitary",
+   "showy"
+  ],
+  "topics": [
+   "flowers",
+   "mountains"
+  ],
+  "where": "bed",
+  "when": "free",
+  "mins": 35,
+  "needs": {
+   "fun": 0.25,
+   "esteem": 0.1
+  },
+  "values": {
+   "beauty": 1
+  },
+  "text": "Painting mountains on a scroll",
+  "lines": [
+   "Mountain. Cloud. Another mountain. Masterpiece.",
+   "Ink is my sword."
+  ]
+ },
+ {
+  "id": "practise_calligraphy",
+  "name": "Practise calligraphy",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "learning",
+   "solitary"
+  ],
+  "topics": [
+   "books"
+  ],
+  "where": "refectory",
+  "when": "free",
+  "mins": 25,
+  "needs": {
+   "esteem": 0.1,
+   "spirit": 0.1
+  },
+  "values": {
+   "tradition": 1,
+   "beauty": 1
+  },
+  "text": "Brushing the same character over and over",
+  "lines": [
+   "Character for 'patience'. Ninety-ninth time.",
+   "Brush is heavy today."
+  ]
+ },
+ {
+  "id": "compose_music",
+  "name": "Compose a song",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "solitary"
+  ],
+  "topics": [
+   "music"
+  ],
+  "where": "well",
+  "when": "free",
+  "mins": 25,
+  "needs": {
+   "fun": 0.2,
+   "novelty": 0.2
+  },
+  "text": "Humming bits of a new song",
+  "lines": [
+   "Da da DUM... no, da DUM da.",
+   "This song is about a lonely turnip."
+  ]
+ },
+ {
+  "id": "write_novel",
+  "name": "Write the great temple novel",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "secret",
+   "solitary"
+  ],
+  "topics": [
+   "books"
+  ],
+  "where": "bed",
+  "when": "free",
+  "mins": 40,
+  "needs": {
+   "fun": 0.3,
+   "novelty": 0.2
+  },
+  "emo": {
+   "joy": 0.1
+  },
+  "secret": true,
+  "outcome": "novel",
+  "text": "Writing chapter after chapter of a novel about the temple",
+  "cover": "Writing letters",
+  "lines": [
+   "Chapter Nine: The Prior's Eyebrows Awaken.",
+   "Every character is invent. Every one. (all real)"
+  ]
+ },
+ {
+  "id": "brew_tea",
+  "name": "Brew special tea",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "comfort",
+   "generous"
+  ],
+  "where": "kitchen",
+  "partner": "friend",
+  "when": "free",
+  "mins": 20,
+  "needs": {
+   "comfort": 0.2,
+   "social": 0.1
+  },
+  "partner_emo": {
+   "joy": 0.1
+  },
+  "rel": {
+   "affection": 0.05
+  },
+  "text": "Brewing a pot of special tea for {partner}",
+  "lines": [
+   "Three leaves, one flower, and a secret.",
+   "Tea first. Thinking later."
+  ]
+ },
+ {
+  "id": "build_kite",
+  "name": "Build a kite",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "funny"
+  ],
+  "topics": [
+   "kites"
+  ],
+  "where": "woodshed",
+  "when": "free",
+  "mins": 35,
+  "needs": {
+   "fun": 0.3,
+   "novelty": 0.2
+  },
+  "text": "Lashing bamboo and paper into a huge kite",
+  "lines": [
+   "Wings must be bigger. Much bigger.",
+   "Big enough to carry a person? Maybe."
+  ]
+ },
+ {
+  "id": "kite_flight",
+  "name": "Try to fly off the mountain on a kite",
+  "cat": "adventure",
+  "tags": [
+   "dangerous",
+   "weird",
+   "showy",
+   "forbidden"
+  ],
+  "topics": [
+   "kites",
+   "heights"
+  ],
+  "where": "gate",
+  "when": "free",
+  "mins": 15,
+  "req": {
+   "min": {
+    "courage": 0.5,
+    "imagination": 0.6
+   }
+  },
+  "risk": 0.6,
+  "outcome": "kite_flight",
+  "fame": 0.15,
+  "gathering": {
+   "max": 8,
+   "watch_text": "Watching someone try to fly",
+   "join_emo": {
+    "awe": 0.2,
+    "fear": 0.1,
+    "joy": 0.1
+   },
+   "join_needs": {
+    "fun": 0.4,
+    "novelty": 0.4
+   }
+  },
+  "text": "Strapping themselves to a giant kite at the edge of the mountain",
+  "lines": [
+   "Today, the sky! Tomorrow, the moon!",
+   "Somebody push. Gently. NOT THAT GENTLE."
+  ],
+  "rumour": {
+   "text": "{who} tried to fly off the mountain on a kite",
+   "grander": [
+    "{who} flew all the way to the village on a kite",
+    "{who} flew to the moon and came back with a rabbit"
+   ],
+   "juicy": 0.9,
+   "valence": 0.2
+  },
+  "log": "[b]{who} runs off the edge of the mountain strapped to a giant kite.[/b]"
+ },
+ {
+  "id": "invent_machine",
+  "name": "Invent a machine",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "weird",
+   "learning"
+  ],
+  "where": "woodshed",
+  "when": "free",
+  "mins": 40,
+  "req": {
+   "min": {
+    "curiosity": 0.55
+   }
+  },
+  "needs": {
+   "novelty": 0.4,
+   "fun": 0.2
+  },
+  "risk": 0.1,
+  "outcome": "machine",
+  "text": "Building an automatic rice-stirring machine",
+  "lines": [
+   "Gears go here. Pulley go... somewhere.",
+   "It work! It... no. It catch fire."
+  ],
+  "log": "{who} builds a rice-stirring machine in the woodshed."
+ },
+ {
+  "id": "cross_breed_herbs",
+  "name": "Cross-breed herbs",
+  "cat": "creative",
+  "tags": [
+   "learning",
+   "creative",
+   "solitary"
+  ],
+  "topics": [
+   "flowers",
+   "alchemy"
+  ],
+  "where": "courtyard",
+  "when": "free",
+  "mins": 30,
+  "needs": {
+   "novelty": 0.25
+  },
+  "text": "Grafting herbs in the garden",
+  "lines": [
+   "Ginseng plus mint equal... minseng?",
+   "Grow, little monster, grow."
+  ]
+ },
+ {
+  "id": "explore_back_hill",
+  "name": "Explore the back of the mountain",
+  "cat": "adventure",
+  "tags": [
+   "explore",
+   "dangerous"
+  ],
+  "topics": [
+   "mountains"
+  ],
+  "where": "gate",
+  "when": "free",
+  "mins": 60,
+  "needs": {
+   "novelty": 0.6,
+   "fun": 0.3
+  },
+  "emo": {
+   "curiosity": -0.3,
+   "joy": 0.1
+  },
+  "risk": 0.08,
+  "outcome": "explore",
+  "text": "Out exploring the back of the mountain",
+  "lines": [
+   "Where does the stream begin? I will know today.",
+   "Cave! Cave! There is a cave!"
+  ]
+ },
+ {
+  "id": "map_secret_passages",
+  "name": "Map secret passages",
+  "cat": "adventure",
+  "tags": [
+   "explore",
+   "secret",
+   "learning"
+  ],
+  "where": "hall",
+  "when": "free",
+  "mins": 30,
+  "needs": {
+   "novelty": 0.4
+  },
+  "emo": {
+   "curiosity": -0.1
+  },
+  "secret": true,
+  "outcome": "explore",
+  "text": "Tapping on walls and drawing a map",
+  "cover": "Admiring the carvings",
+  "lines": [
+   "Tap tap... hollow! I knew it!",
+   "(scribbles on a very secret map)"
+  ]
+ },
+ {
+  "id": "hunt_treasure",
+  "name": "Follow a rumour of buried treasure",
+  "cat": "adventure",
+  "tags": [
+   "explore",
+   "greedy",
+   "secret"
+  ],
+  "topics": [
+   "treasure",
+   "gold"
+  ],
+  "where": "courtyard",
+  "when": "free",
+  "mins": 40,
+  "needs": {
+   "novelty": 0.4,
+   "fun": 0.2
+  },
+  "secret": true,
+  "outcome": "treasure",
+  "text": "Digging under the old pine",
+  "cover": "Gardening, enthusiastically",
+  "lines": [
+   "Ten paces from the pine, three from the stone...",
+   "Clink! ...a pot. Just a pot."
+  ],
+  "log": "{who} digs a suspicious hole under the old pine."
+ },
+ {
+  "id": "search_for_animal",
+  "name": "Look for an animal to tame",
+  "cat": "adventure",
+  "tags": [
+   "animals",
+   "explore"
+  ],
+  "topics": [
+   "animals",
+   "cranes",
+   "frogs"
+  ],
+  "where": "gate",
+  "when": "free",
+  "mins": 40,
+  "needs": {
+   "novelty": 0.3,
+   "fun": 0.2
+  },
+  "outcome": "find_pet",
+  "text": "Searching the slopes for a {pet}",
+  "lines": [
+   "Here, little friend. I have rice.",
+   "Shh. Do not scare it."
+  ],
+  "req": {
+   "no_pet": true
+  }
+ },
+ {
+  "id": "feed_pet",
+  "name": "Feed and train their pet",
+  "cat": "adventure",
+  "tags": [
+   "animals",
+   "kind"
+  ],
+  "where": "courtyard",
+  "when": "free",
+  "mins": 20,
+  "req": {
+   "has_pet": true
+  },
+  "needs": {
+   "fun": 0.3,
+   "social": 0.15
+  },
+  "emo": {
+   "joy": 0.2,
+   "love": 0.05
+  },
+  "outcome": "pet_train",
+  "text": "Teaching their {pet} kung fu",
+  "lines": [
+   "Horse stance! No, {pet}, HORSE stance.",
+   "Good {pet}. Very deadly."
+  ],
+  "log": "{who} is teaching their {pet} kung fu in the courtyard."
+ },
+ {
+  "id": "research_topic",
+  "name": "Research an obsession in the scriptures",
+  "cat": "adventure",
+  "tags": [
+   "learning",
+   "solitary"
+  ],
+  "topics": [
+   "books"
+  ],
+  "where": "hall",
+  "when": "free",
+  "mins": 40,
+  "req": {
+   "obsession": true
+  },
+  "needs": {
+   "novelty": 0.4
+  },
+  "emo": {
+   "curiosity": -0.2,
+   "joy": 0.1
+  },
+  "outcome": "research",
+  "text": "Reading old scrolls about {topic}",
+  "lines": [
+   "Here! A mention of {topic}! ...no, it say 'dragon fruit'.",
+   "Third scroll. Still nothing. Keep going."
+  ]
+ },
+ {
+  "id": "visit_obsession",
+  "name": "Visit the object of obsession",
+  "cat": "adventure",
+  "tags": [
+   "weird",
+   "solitary"
+  ],
+  "where": "obsession",
+  "when": "free",
+  "mins": 20,
+  "req": {
+   "obsession_object": true
+  },
+  "needs": {
+   "novelty": 0.2,
+   "fun": 0.2
+  },
+  "emo": {
+   "awe": 0.1,
+   "joy": 0.15
+  },
+  "text": "Sitting with {topic}, talking softly",
+  "lines": [
+   "Good evening, old friend.",
+   "I brought you congee. You like congee, yes?"
+  ]
+ }
+]

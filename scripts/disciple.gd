@@ -80,6 +80,7 @@ var scheme := {}               # {type: "steal", target, stage}
 var carrying = null
 var pending_notice = null
 var notices_read := -1
+var mind = null                # scripts/mind/mind.gd: personality, emotions, beliefs, ambitions
 
 # ---- what they're doing
 var tile := Vector2i.ZERO
@@ -211,6 +212,8 @@ func add_memory(text: String, salience: float) -> void:
 	memories.append({"day": dnum, "time": t, "text": text, "salience": salience})
 	if memories.size() > 30:
 		memories.remove_at(0)
+	if mind != null:
+		mind.on_memory(text, salience)
 
 
 func add_affection(other, amount: float) -> void:
@@ -286,6 +289,8 @@ func new_day() -> void:
 			add_grudge(sim.by_id[k], 0.08, "still think about it every night")
 		else:
 			rel[k]["grudge"] = maxf(0.0, g - 0.03)
+	if mind != null:
+		mind.new_day()
 
 
 # ---------------------------------------------------------------- simulation tick
@@ -300,6 +305,8 @@ func tick(m: float) -> void:
 	if hunger > 0.7:
 		mood = maxf(-1.0, mood - m * 0.0005)
 	_heal(m)
+	if mind != null:
+		mind.tick(m)
 	if down:
 		return
 
@@ -443,6 +450,9 @@ func candidates() -> Array:
 		c.append({"key": "well", "score": (0.15 + (0.2 if mood < 0.0 else 0.0) + _jitter("well")) * free_mult})
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
 
+	if mind != null:
+		c.append_array(mind.candidates(night, in_chores))
+
 	var now: float = sim.total_minutes
 	return c.filter(func(x): return float(blocked.get(x["key"], -1.0)) < now)
 
@@ -517,6 +527,8 @@ func _travel_minutes(room_id: String) -> float:
 func make_plan(key: String) -> Array:
 	if key.begins_with("attend:"):
 		return _plan_event(sim.event_by_id(key.substr(7)))
+	if key.begins_with("mind:"):
+		return mind.make_plan(key.substr(5)) if mind != null else []
 	if key.begins_with("cook:"):
 		var ev: Dictionary = sim.event_by_id(key.substr(5))
 		return [{"walk": map.COOK_SPOT, "text": "Hurrying to the stove"},
@@ -771,6 +783,8 @@ func _draw() -> void:
 	if carrying != null and sim.all_seeing:
 		draw_circle(Vector2(9, 6), 3, Color(0.3, 1, 0.5))
 	draw_string(font, Vector2(-30, 26), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.9))
+	if mind != null:
+		mind.draw_over(self, font)
 	if bark_left > 0.0 and bark_text != "":
 		var w := font.get_string_size(bark_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
 		var r := Rect2(Vector2(-w * 0.5, -40), Vector2(w, 18))

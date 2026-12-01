@@ -11,6 +11,7 @@ const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
 const WorldGen = preload("res://scripts/worldgen/world_gen.gd")
 const Clans = preload("res://scripts/worldgen/clans.gd")
+const MindSystem = preload("res://scripts/mind/mind_system.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -59,6 +60,7 @@ var focus: Dictionary = {}
 var world: Dictionary = {}     # pantheon + clans (scripts/worldgen/world_gen.gd)
 var temple: Dictionary = {}    # this Season's god, layout, precepts, festivals, history
 var combat
+var minds                      # scripts/mind/mind_system.gd: gossip, gatherings, appraisal
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -118,6 +120,7 @@ func _ready() -> void:
 	combat.sim = self
 	combat.rng = rng
 
+	minds = MindSystem.new(self)
 	cast = CastGenerator.generate(rng, map, self)
 	for d in cast:
 		by_id[d.id] = d
@@ -307,7 +310,7 @@ func log_event(text: String, public: bool) -> void:
 	if not public:
 		line = "[color=#7fb0d0](secret)[/color] " + line
 	feed.append({"text": line, "public": public})
-	if feed.size() > 1000:
+	if feed.size() > Tuning.FEED_CAP:
 		feed.remove_at(0)
 	if ui != null and (public or all_seeing):
 		ui.append_feed(line)
@@ -607,6 +610,9 @@ func chat_finished(a, b) -> void:
 	a.bark("chat")
 	share_gossip(a, b)
 	share_gossip(b, a)
+	minds.gossip(a, b)
+	minds.gossip(b, a)
+	minds.share_story(a, b)
 
 
 ## Beliefs travel between people who eat and talk together (npc-minds.md §6).
@@ -901,6 +907,8 @@ func describe(d) -> String:
 		doing = d.cover_text
 	s += "\n[b]Right now:[/b] %s\n" % doing
 	s += "[b]Mood:[/b] %s   [b]Hunger:[/b] %d%%   [b]Energy:[/b] %d%%\n" % [_mood_word(d.mood), int(d.hunger * 100), int(d.energy * 100)]
+	if d.mind != null:
+		s += d.mind.describe(all_seeing)
 	s += "[b]Habits you've seen:[/b] %s\n" % ", ".join(PackedStringArray(d.quirks))
 	s += "[b]Feet:[/b] %s, %s\n" % [d.foot_size, d.sandal]
 	s += "[b]Fights with:[/b] %s, %s\n" % [d.style["name"], _skill_word(d.fighting)]

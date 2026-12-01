@@ -1,0 +1,592 @@
+{
+ "_doc": "Season ambitions and schemes (npc-minds.md §7). 'when' = trait tests [op, value] plus optional flags (obsession, crush, rival, loves:<topic>). 'steps' run in order; each step lists methods (library action ids) and the mind picks the one that best fits its personality, so the same goal is reached by different routes. 'weight' biases generation. Text may use {topic}, {rival}, {crush}, {pet}.",
+ "ambitions": [
+  {
+   "id": "become_inner",
+   "name": "Become an inner disciple this Season",
+   "weight": 1.0,
+   "when": {
+    "ambition": [
+     ">",
+     0.65
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "train_secretly",
+      "waterfall_training",
+      "show_off_forms",
+      "chop_wood"
+     ],
+     "times": 3,
+     "text": "Get stronger"
+    },
+    {
+     "do": [
+      "curry_favour",
+      "gift_elder",
+      "extra_chores"
+     ],
+     "times": 2,
+     "text": "Win the Prior's favour"
+    },
+    {
+     "do": [
+      "petition_prior"
+     ],
+     "times": 1,
+     "text": "Ask for promotion"
+    }
+   ],
+   "done_text": "{who} has been noticed by the Prior. Their name is written in the inner register."
+  },
+  {
+   "id": "win_crush",
+   "name": "Win the heart of {crush}",
+   "weight": 1.2,
+   "when": {
+    "crush": true
+   },
+   "steps": [
+    {
+     "do": [
+      "leave_anonymous_gift",
+      "write_poem_about",
+      "share_food"
+     ],
+     "times": 2,
+     "text": "Show {crush} in small ways"
+    },
+    {
+     "do": [
+      "write_love_letter",
+      "brew_tea",
+      "sing_song"
+     ],
+     "times": 1,
+     "text": "Find the courage"
+    },
+    {
+     "do": [
+      "confess_crush"
+     ],
+     "times": 1,
+     "text": "Confess"
+    }
+   ]
+  },
+  {
+   "id": "revenge",
+   "name": "Get even with {rival}",
+   "weight": 1.0,
+   "when": {
+    "rival": true
+   },
+   "steps": [
+    {
+     "do": [
+      "train_secretly",
+      "spread_rumour",
+      "prank_nail_sandals",
+      "prank_salt_tea"
+     ],
+     "times": 2,
+     "text": "Prepare"
+    },
+    {
+     "do": [
+      "challenge_rival",
+      "frame_rival",
+      "sabotage_rival",
+      "forge_letter",
+      "mock_someone"
+     ],
+     "times": 1,
+     "text": "Strike"
+    }
+   ],
+   "done_text": "{who} feels honour is satisfied with {rival}. For now."
+  },
+  {
+   "id": "understand_obsession",
+   "name": "Understand {topic}",
+   "weight": 1.3,
+   "when": {
+    "obsession": true
+   },
+   "steps": [
+    {
+     "do": [
+      "research_topic",
+      "visit_obsession",
+      "talk_to_object"
+     ],
+     "times": 3,
+     "text": "Learn everything about {topic}"
+    },
+    {
+     "do": [
+      "build_tiny_shrine",
+      "carve_figure",
+      "write_dream_diary",
+      "claim_vision"
+     ],
+     "times": 1,
+     "text": "Honour {topic}"
+    },
+    {
+     "do": [
+      "visit_obsession",
+      "research_topic",
+      "tell_tall_tale"
+     ],
+     "times": 3,
+     "text": "Get closer to {topic}"
+    }
+   ],
+   "done_text": "{who} now knows more about {topic} than anyone alive. They will tell you. At length."
+  },
+  {
+   "id": "prove_ghosts",
+   "name": "Prove that ghosts are real",
+   "weight": 0.8,
+   "when": {
+    "loves:ghost": true
+   },
+   "steps": [
+    {
+     "do": [
+      "talk_to_ghost",
+      "tell_ghost_story"
+     ],
+     "times": 3,
+     "text": "Find a ghost"
+    },
+    {
+     "do": [
+      "claim_vision",
+      "tell_tall_tale"
+     ],
+     "times": 1,
+     "text": "Tell the world"
+    }
+   ]
+  },
+  {
+   "id": "raise_animal",
+   "name": "Tame and raise an animal",
+   "weight": 0.9,
+   "when": {
+    "kindness": [
+     ">",
+     0.45
+    ],
+    "any_loves": [
+     "animals",
+     "cranes",
+     "frogs",
+     "cats",
+     "dogs",
+     "insects"
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "search_for_animal"
+     ],
+     "times": 1,
+     "text": "Find a {pet}"
+    },
+    {
+     "do": [
+      "feed_pet"
+     ],
+     "times": 3,
+     "text": "Teach the {pet} kung fu"
+    }
+   ],
+   "done_text": "{who}'s {pet} can now do a passable horse stance."
+  },
+  {
+   "id": "invent_style",
+   "name": "Invent a new kung fu style",
+   "weight": 0.9,
+   "when": {
+    "imagination": [
+     ">",
+     0.6
+    ],
+    "courage": [
+     ">",
+     0.35
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "copy_technique",
+      "train_secretly",
+      "waterfall_training"
+     ],
+     "times": 2,
+     "text": "Study"
+    },
+    {
+     "do": [
+      "invent_technique"
+     ],
+     "times": 2,
+     "text": "Invent"
+    },
+    {
+     "do": [
+      "show_off_forms"
+     ],
+     "times": 1,
+     "text": "Show the temple"
+    }
+   ]
+  },
+  {
+   "id": "write_novel",
+   "name": "Write the great temple novel",
+   "weight": 0.8,
+   "when": {
+    "imagination": [
+     ">",
+     0.6
+    ],
+    "any_loves": [
+     "books",
+     "poetry"
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "write_novel"
+     ],
+     "times": 4,
+     "text": "Write"
+    }
+   ],
+   "done_text": "{who} finishes a novel about the temple and leaves it lying in the Refectory. Everybody reads it. Everybody is in it."
+  },
+  {
+   "id": "secret_society",
+   "name": "Found a secret society",
+   "weight": 0.8,
+   "when": {
+    "sociability": [
+     ">",
+     0.55
+    ],
+    "ambition": [
+     ">",
+     0.45
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "recruit_member"
+     ],
+     "times": 2,
+     "text": "Recruit members"
+    },
+    {
+     "do": [
+      "hold_secret_meeting"
+     ],
+     "times": 2,
+     "text": "Hold meetings"
+    }
+   ]
+  },
+  {
+   "id": "find_treasure",
+   "name": "Find the buried treasure",
+   "weight": 0.8,
+   "when": {
+    "any_loves": [
+     "treasure",
+     "gold"
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "map_secret_passages",
+      "explore_back_hill",
+      "gossip_session"
+     ],
+     "times": 2,
+     "text": "Follow the clues"
+    },
+    {
+     "do": [
+      "hunt_treasure"
+     ],
+     "times": 2,
+     "text": "Dig"
+    }
+   ]
+  },
+  {
+   "id": "become_immortal",
+   "name": "Become immortal",
+   "weight": 0.7,
+   "when": {
+    "imagination": [
+     ">",
+     0.55
+    ],
+    "any_loves": [
+     "alchemy",
+     "prophecy",
+     "stars"
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "cross_breed_herbs",
+      "research_topic"
+     ],
+     "times": 2,
+     "text": "Gather ingredients"
+    },
+    {
+     "do": [
+      "eat_weird_pill"
+     ],
+     "times": 2,
+     "text": "Test the pill"
+    },
+    {
+     "do": [
+      "meditate"
+     ],
+     "times": 1,
+     "text": "Ascend"
+    }
+   ]
+  },
+  {
+   "id": "fly",
+   "name": "Fly off the mountain",
+   "weight": 0.8,
+   "when": {
+    "imagination": [
+     ">",
+     0.65
+    ],
+    "courage": [
+     ">",
+     0.5
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "build_kite"
+     ],
+     "times": 3,
+     "text": "Build wings"
+    },
+    {
+     "do": [
+      "kite_flight"
+     ],
+     "times": 1,
+     "text": "Fly"
+    }
+   ]
+  },
+  {
+   "id": "see_over_mountain",
+   "name": "Find out what is over the mountain",
+   "weight": 0.7,
+   "when": {
+    "curiosity": [
+     ">",
+     0.7
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "gaze_at_mountains",
+      "map_secret_passages"
+     ],
+     "times": 1,
+     "text": "Plan the route"
+    },
+    {
+     "do": [
+      "explore_back_hill"
+     ],
+     "times": 3,
+     "text": "Go further each time"
+    }
+   ]
+  },
+  {
+   "id": "sworn_bond",
+   "name": "Swear brotherhood with a true friend",
+   "weight": 0.8,
+   "when": {
+    "loyalty": [
+     ">",
+     0.65
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "share_food",
+      "confide_in_friend",
+      "play_go",
+      "brew_tea"
+     ],
+     "times": 3,
+     "text": "Grow close"
+    },
+    {
+     "do": [
+      "swear_brotherhood"
+     ],
+     "times": 1,
+     "text": "Swear the oath"
+    }
+   ]
+  },
+  {
+   "id": "get_rich",
+   "name": "Get rich",
+   "weight": 0.8,
+   "when": {
+    "greed": [
+     ">",
+     0.7
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "play_dice",
+      "hunt_treasure",
+      "blackmail"
+     ],
+     "times": 3,
+     "text": "Make money, any way"
+    }
+   ]
+  },
+  {
+   "id": "enlightenment",
+   "name": "Reach enlightenment before the Season ends",
+   "weight": 0.9,
+   "when": {
+    "piety": [
+     ">",
+     0.75
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "meditate",
+      "pray_alone",
+      "fast",
+      "vow_of_silence"
+     ],
+     "times": 4,
+     "text": "Practise"
+    },
+    {
+     "do": [
+      "meditate"
+     ],
+     "times": 1,
+     "text": "Break through"
+    }
+   ]
+  },
+  {
+   "id": "be_famous",
+   "name": "Be the most famous disciple on the mountain",
+   "weight": 0.8,
+   "when": {
+    "vanity": [
+     ">",
+     0.7
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "show_off_forms",
+      "sing_song",
+      "claim_vision",
+      "climb_bell_tower",
+      "break_stone_head"
+     ],
+     "times": 3,
+     "text": "Be seen"
+    }
+   ]
+  },
+  {
+   "id": "acquire_wine",
+   "name": "Get hold of some wine",
+   "weight": 0.6,
+   "when": {
+    "loves:wine": true
+   },
+   "steps": [
+    {
+     "do": [
+      "smuggle_wine",
+      "sneak_to_village",
+      "raid_kitchen"
+     ],
+     "times": 1,
+     "text": "Get the wine"
+    }
+   ]
+  },
+  {
+   "id": "greatest_prankster",
+   "name": "Pull the greatest prank in temple history",
+   "weight": 0.9,
+   "when": {
+    "humour": [
+     ">",
+     0.7
+    ]
+   },
+   "steps": [
+    {
+     "do": [
+      "prank_salt_tea",
+      "prank_nail_sandals",
+      "draw_moustache"
+     ],
+     "times": 2,
+     "text": "Warm up"
+    },
+    {
+     "do": [
+      "prank_latrine_ghost",
+      "ring_bell_3am"
+     ],
+     "times": 1,
+     "text": "The big one"
+    }
+   ]
+  }
+ ]
+}

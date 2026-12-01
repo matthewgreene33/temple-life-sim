@@ -1,0 +1,655 @@
+[
+ {
+  "id": "gossip_session",
+  "name": "Gossip about someone",
+  "cat": "social",
+  "tags": [
+   "gossip",
+   "social"
+  ],
+  "where": "partner",
+  "partner": "friend",
+  "when": "free",
+  "mins": 12,
+  "needs": {
+   "social": 0.3,
+   "fun": 0.15
+  },
+  "rel": {
+   "affection": 0.04
+  },
+  "outcome": "gossip",
+  "text": "Whispering with {partner}",
+  "lines": [
+   "Did you hear? No? Come closer.",
+   "I tell you, but you did not hear from me."
+  ],
+  "log": "{who} and {partner} put their heads together and whisper."
+ },
+ {
+  "id": "share_food",
+  "name": "Share food with a friend",
+  "cat": "social",
+  "tags": [
+   "generous",
+   "kind",
+   "social"
+  ],
+  "topics": [
+   "food"
+  ],
+  "where": "partner",
+  "partner": "friend",
+  "when": "free",
+  "mins": 8,
+  "needs": {
+   "social": 0.2
+  },
+  "emo": {
+   "joy": 0.1
+  },
+  "partner_emo": {
+   "joy": 0.2
+  },
+  "rel": {
+   "affection": 0.1
+  },
+  "values": {
+   "friendship": 1
+  },
+  "text": "Sharing a bun with {partner}",
+  "lines": [
+   "Half for you. Bigger half.",
+   "Eat! You look like a stick."
+  ],
+  "log": "{who} shares a bun with {partner}."
+ },
+ {
+  "id": "flatter",
+  "name": "Flatter someone",
+  "cat": "social",
+  "tags": [
+   "scheming",
+   "social"
+  ],
+  "where": "partner",
+  "partner": "anyone",
+  "when": "free",
+  "mins": 5,
+  "needs": {
+   "social": 0.1
+  },
+  "rel": {
+   "affection": 0.04
+  },
+  "text": "Flattering {partner}",
+  "lines": [
+   "Your horse stance is like a mountain!",
+   "Such shiny head today, very holy."
+  ]
+ },
+ {
+  "id": "mock_someone",
+  "name": "Mock someone",
+  "cat": "social",
+  "tags": [
+   "cruel",
+   "funny",
+   "showy"
+  ],
+  "where": "partner",
+  "partner": "rival",
+  "when": "free",
+  "mins": 4,
+  "needs": {
+   "fun": 0.2,
+   "esteem": 0.15
+  },
+  "emo": {
+   "pride": 0.1
+  },
+  "partner_emo": {
+   "anger": 0.3,
+   "shame": 0.3
+  },
+  "rel": {
+   "grudge": 0.15,
+   "affection": -0.1
+  },
+  "text": "Mocking {partner}",
+  "lines": [
+   "Look! It walks like a duck that lost a bet!",
+   "Ha! Even the cat is laugh at you."
+  ],
+  "partner_lines": [
+   "Say again. I dare you.",
+   "(face goes very red)"
+  ],
+  "memory": {
+   "partner_text": "{who} mocked me in front of everyone.",
+   "partner_tags": [
+    "humiliated"
+   ],
+   "salience": 0.5
+  },
+  "log": "{who} mocks {partner} loudly in the courtyard.",
+  "values": {
+   "honour": -1
+  }
+ },
+ {
+  "id": "tell_ghost_story",
+  "name": "Tell ghost stories at night",
+  "cat": "social",
+  "tags": [
+   "social",
+   "funny",
+   "creative"
+  ],
+  "topics": [
+   "ghost",
+   "darkness"
+  ],
+  "where": "dorm",
+  "when": "evening",
+  "mins": 30,
+  "needs": {
+   "fun": 0.35,
+   "social": 0.3
+  },
+  "emo": {
+   "joy": 0.15
+  },
+  "gathering": {
+   "max": 6,
+   "watch_text": "Listening to ghost stories, wide-eyed",
+   "join_emo": {
+    "fear": 0.25,
+    "joy": 0.15
+   },
+   "join_needs": {
+    "fun": 0.3,
+    "social": 0.2
+   }
+  },
+  "text": "Telling ghost stories by candlelight",
+  "lines": [
+   "...and when she turned around, she had NO FACE.",
+   "And that is why nobody use the north latrine."
+  ],
+  "log": "{who} gathers people around a candle in the {room} for ghost stories."
+ },
+ {
+  "id": "tell_joke",
+  "name": "Tell a joke (badly)",
+  "cat": "social",
+  "tags": [
+   "funny",
+   "social",
+   "showy"
+  ],
+  "where": "partner",
+  "partner": "anyone",
+  "when": "free",
+  "mins": 4,
+  "needs": {
+   "fun": 0.2,
+   "social": 0.15
+  },
+  "emo": {
+   "joy": 0.15,
+   "shame": -0.2,
+   "grief": -0.1
+  },
+  "outcome": "joke",
+  "text": "Telling {partner} a joke",
+  "lines": [
+   "Why monk cross the road? To reach other side of attachment! Ha!",
+   "Two monks and a goose walk into a temple..."
+  ],
+  "log": "{who} tells {partner} a joke."
+ },
+ {
+  "id": "teach_younger",
+  "name": "Teach a younger disciple",
+  "cat": "social",
+  "tags": [
+   "kind",
+   "social",
+   "learning"
+  ],
+  "where": "partner",
+  "partner": "younger",
+  "when": "free",
+  "mins": 20,
+  "needs": {
+   "esteem": 0.2,
+   "social": 0.15
+  },
+  "emo": {
+   "pride": 0.1
+  },
+  "partner_emo": {
+   "joy": 0.1
+  },
+  "rel": {
+   "affection": 0.08,
+   "respect": 0.1
+  },
+  "partner_skill": {
+   "fighting": 0.01
+  },
+  "text": "Showing {partner} the proper stance",
+  "lines": [
+   "No, no. Knee over toe. Like this.",
+   "Again! Slower! Good!"
+  ],
+  "log": "{who} spends an hour correcting {partner}'s stance."
+ },
+ {
+  "id": "apologise",
+  "name": "Apologise",
+  "cat": "social",
+  "tags": [
+   "humble",
+   "honest",
+   "kind"
+  ],
+  "where": "partner",
+  "partner": "rival",
+  "when": "free",
+  "mins": 6,
+  "needs": {
+   "social": 0.1
+  },
+  "emo": {
+   "shame": -0.2
+  },
+  "outcome": "apologise",
+  "req": {
+   "min": {
+    "kindness": 0.45
+   }
+  },
+  "text": "Apologising to {partner}",
+  "lines": [
+   "I was wrong. There. I say it.",
+   "Sorry. Very sorry. Big sorry."
+  ],
+  "log": "{who} bows and apologises to {partner}.",
+  "once_per_partner": true
+ },
+ {
+  "id": "play_dice",
+  "name": "Play dice behind the woodshed",
+  "cat": "social",
+  "tags": [
+   "forbidden",
+   "social",
+   "greedy",
+   "secret"
+  ],
+  "topics": [
+   "gambling"
+  ],
+  "where": "woodshed",
+  "when": "free",
+  "mins": 40,
+  "needs": {
+   "fun": 0.4,
+   "social": 0.2
+  },
+  "emo": {
+   "joy": 0.1
+  },
+  "forbidden": true,
+  "secret": true,
+  "outcome": "gamble",
+  "gathering": {
+   "max": 5,
+   "watch_text": "Crouching in the dice circle",
+   "join_emo": {
+    "joy": 0.1
+   },
+   "join_needs": {
+    "fun": 0.3
+   },
+   "join_tags": [
+    "forbidden",
+    "greedy"
+   ]
+  },
+  "text": "Running a dice game behind the woodpile",
+  "cover": "Stacking firewood",
+  "lines": [
+   "Big! Big! Come on, big!",
+   "Heaven, give me sixes."
+  ],
+  "rumour": {
+   "text": "{who} runs a dice game behind the woodshed",
+   "grander": [
+    "{who} lost a whole month of rice at dice",
+    "{who} gambles with the village bandits"
+   ],
+   "juicy": 0.6,
+   "valence": -0.4
+  },
+  "log": "{who} rattles dice behind the woodshed."
+ },
+ {
+  "id": "play_go",
+  "name": "Play go",
+  "cat": "social",
+  "tags": [
+   "learning",
+   "social"
+  ],
+  "where": "partner",
+  "partner": "friend",
+  "when": "free",
+  "mins": 35,
+  "needs": {
+   "fun": 0.25,
+   "social": 0.2,
+   "novelty": 0.1
+  },
+  "rel": {
+   "affection": 0.04,
+   "respect": 0.05
+  },
+  "text": "Playing go with {partner}",
+  "lines": [
+   "Hm. Hm. Hmmmm.",
+   "You think I did not see that? I saw that."
+  ]
+ },
+ {
+  "id": "sing_song",
+  "name": "Sing a village song",
+  "cat": "social",
+  "tags": [
+   "showy",
+   "creative",
+   "social"
+  ],
+  "topics": [
+   "music"
+  ],
+  "where": "courtyard",
+  "when": "free",
+  "mins": 15,
+  "needs": {
+   "fun": 0.25,
+   "esteem": 0.1
+  },
+  "emo": {
+   "joy": 0.15
+  },
+  "gathering": {
+   "max": 5,
+   "watch_text": "Listening to a village song",
+   "join_emo": {
+    "joy": 0.15
+   },
+   "join_needs": {
+    "fun": 0.2
+   }
+  },
+  "text": "Singing a song from home",
+  "lines": [
+   "♪ The river is long, my love is longer ♪",
+   "♪ Oh buffalo, oh buffalo ♪"
+  ],
+  "log": "{who} sings a song from home in the courtyard."
+ },
+ {
+  "id": "play_flute",
+  "name": "Play the flute",
+  "cat": "social",
+  "tags": [
+   "creative",
+   "showy"
+  ],
+  "topics": [
+   "music"
+  ],
+  "where": "well",
+  "when": "evening",
+  "mins": 20,
+  "needs": {
+   "fun": 0.2,
+   "comfort": 0.1
+  },
+  "emo": {
+   "joy": 0.1,
+   "grief": -0.1
+  },
+  "gathering": {
+   "max": 4,
+   "watch_text": "Listening to the flute",
+   "join_emo": {
+    "joy": 0.1,
+    "awe": 0.05
+   },
+   "join_needs": {
+    "comfort": 0.1
+   }
+  },
+  "text": "Playing a sad tune on a bamboo flute",
+  "lines": [
+   "(a thin, sweet tune floats over the wall)"
+  ]
+ },
+ {
+  "id": "confide_in_friend",
+  "name": "Confide in a friend",
+  "cat": "social",
+  "tags": [
+   "social",
+   "loyal"
+  ],
+  "where": "partner",
+  "partner": "friend",
+  "when": "free",
+  "mins": 15,
+  "needs": {
+   "social": 0.3
+  },
+  "emo": {
+   "grief": -0.2,
+   "fear": -0.15,
+   "shame": -0.15
+  },
+  "rel": {
+   "affection": 0.08
+  },
+  "self_rel": {
+   "affection": 0.06
+  },
+  "outcome": "confide",
+  "text": "Pouring their heart out to {partner}",
+  "lines": [
+   "I can only tell you this.",
+   "Promise you never say."
+  ]
+ },
+ {
+  "id": "snap_at_someone",
+  "name": "Snap at someone",
+  "cat": "social",
+  "tags": [
+   "violent",
+   "cruel"
+  ],
+  "where": "partner",
+  "partner": "anyone",
+  "when": "day",
+  "mins": 3,
+  "emo": {
+   "anger": -0.3
+  },
+  "partner_emo": {
+   "anger": 0.15,
+   "fear": 0.1
+  },
+  "rel": {
+   "grudge": 0.08,
+   "affection": -0.08
+  },
+  "text": "Snapping at {partner}",
+  "lines": [
+   "What are YOU looking at?",
+   "Move! You are in my air!"
+  ],
+  "partner_lines": [
+   "...Sorry?",
+   "Eh? What I do?"
+  ],
+  "log": "{who} snaps at {partner} for no reason anyone can see."
+ },
+ {
+  "id": "swear_brotherhood",
+  "name": "Swear sworn brotherhood under the peach tree",
+  "cat": "social",
+  "tags": [
+   "loyal",
+   "showy",
+   "romantic"
+  ],
+  "where": "courtyard",
+  "partner": "friend",
+  "when": "free",
+  "mins": 20,
+  "req": {
+   "min": {
+    "loyalty": 0.55
+   },
+   "friend_affection": 0.45
+  },
+  "needs": {
+   "social": 0.5,
+   "esteem": 0.2
+  },
+  "emo": {
+   "joy": 0.4,
+   "pride": 0.2
+  },
+  "partner_emo": {
+   "joy": 0.4
+  },
+  "rel": {
+   "affection": 0.3
+  },
+  "self_rel": {
+   "affection": 0.3
+  },
+  "outcome": "sworn",
+  "values": {
+   "friendship": 1,
+   "honour": 1
+  },
+  "text": "Swearing sworn brotherhood with {partner}",
+  "lines": [
+   "Not born on the same day, but we die on the same day!",
+   "Heaven and Earth, witness us!"
+  ],
+  "memory": {
+   "text": "Swore brotherhood with {partner} under the peach tree.",
+   "partner_text": "Swore brotherhood with {who} under the peach tree.",
+   "salience": 0.9
+  },
+  "log": "[b]{who} and {partner} swear sworn brotherhood[/b], kneeling under the peach tree.",
+  "once_per_partner": true
+ },
+ {
+  "id": "show_off_forms",
+  "name": "Show off forms in the courtyard",
+  "cat": "martial",
+  "tags": [
+   "showy",
+   "martial"
+  ],
+  "where": "courtyard",
+  "when": "free",
+  "mins": 15,
+  "needs": {
+   "esteem": 0.35,
+   "fun": 0.1
+  },
+  "emo": {
+   "pride": 0.2
+  },
+  "skill": {
+   "fighting": 0.003
+  },
+  "fame": 0.02,
+  "gathering": {
+   "max": 6,
+   "watch_text": "Watching someone show off",
+   "join_emo": {
+    "awe": 0.05,
+    "envy": 0.05
+   },
+   "join_needs": {
+    "fun": 0.1
+   }
+  },
+  "text": "Showing off forms where everyone can see",
+  "lines": [
+   "Hya! You see that? Nobody see that? Again!",
+   "Crane Spreads Wings! Ahem. Again, for the back row."
+  ],
+  "log": "{who} performs forms in the middle of the courtyard, very loudly."
+ },
+ {
+  "id": "tell_tall_tale",
+  "name": "Tell a tall tale",
+  "cat": "social",
+  "tags": [
+   "social",
+   "weird",
+   "showy"
+  ],
+  "where": "refectory",
+  "when": "free",
+  "mins": 10,
+  "req": {
+   "max": {
+    "honesty": 0.55
+   },
+   "min": {
+    "imagination": 0.5
+   }
+  },
+  "needs": {
+   "esteem": 0.25,
+   "fun": 0.2,
+   "social": 0.15
+  },
+  "emo": {
+   "fear": -0.2,
+   "shame": -0.2,
+   "grief": -0.15,
+   "pride": 0.15
+  },
+  "outcome": "tall_tale",
+  "gathering": {
+   "max": 6,
+   "watch_text": "Listening to an unlikely story",
+   "join_emo": {
+    "awe": 0.1,
+    "joy": 0.1
+   },
+   "join_needs": {
+    "fun": 0.2,
+    "novelty": 0.15
+   }
+  },
+  "text": "Telling everyone an amazing (untrue) story",
+  "lines": [
+   "And then {topic} look at me, and say: 'You. You are chosen.'",
+   "I swear on my grandmother's sandals, it happen!"
+  ],
+  "log": "{who} tells the Refectory an amazing story about {topic}."
+ }
+]
