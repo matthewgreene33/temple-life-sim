@@ -719,6 +719,9 @@ func _draw() -> void:
 					var st: Dictionary = building_styles[side_room]
 					var tint: Color = st["tint"]
 					VectoraithTiles.draw_side_panel(self, r, st["wall"], tint, not ws)
+					# true corner post where the wall's run starts or turns
+					if not wn or not ws:
+						VectoraithTiles.draw_corner_cap(self, Rect2(r.position + Vector2(0, -2), r.size), st["wall"] == "wall_red")
 				else:
 					VectoraithTiles.draw_wall(self, r, Color.WHITE, vert)
 				# Depth: the wall casts a soft shadow onto the floor to its south and east.

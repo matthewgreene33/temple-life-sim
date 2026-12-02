@@ -172,6 +172,15 @@ static func draw_side_panel(ci: CanvasItem, rect: Rect2, wall: String, tint: Col
 	return true
 
 
+## The pack's true corner post (from the walls sheet): dark stone cap, or the gold one.
+static func draw_corner_cap(ci: CanvasItem, rect: Rect2, gold: bool) -> bool:
+	texture()
+	if _walls == null:
+		return false
+	ci.draw_texture_rect_region(_walls, rect, Rect2(64.0 if gold else 0.0, 0, 32, 32))
+	return true
+
+
 static func draw_wall(ci: CanvasItem, rect: Rect2, tint := Color.WHITE, vertical := false) -> bool:
 	texture()
 	if _floor_tex == null:
