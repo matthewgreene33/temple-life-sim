@@ -17,6 +17,7 @@ var darkness := 0.0
 func _ready() -> void:
 	z_index = 40
 	_cycle = DayNight.new()
+	add_child(_cycle)   # it is a Node: parent it so it is freed with the layer (no leak at exit)
 	_mod = CanvasModulate.new()
 	add_child(_mod)
 	var g := Gradient.new()
