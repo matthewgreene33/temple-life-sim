@@ -1369,8 +1369,9 @@ func _draw() -> void:
 	# Storage jars.
 	for i in JARS.size():
 		var p: Vector2 = Vector2(JARS[i] * T)
-		draw_circle(p + Vector2(10, 18), 9, Color(0.55, 0.36, 0.22))
-		draw_circle(p + Vector2(23, 20), 7, Color(0.62, 0.48, 0.30))
+		if not VectoraithTiles.draw_prop(self, "jar", p):
+			draw_circle(p + Vector2(10, 18), 9, Color(0.55, 0.36, 0.22))
+			draw_circle(p + Vector2(23, 20), 7, Color(0.62, 0.48, 0.30))
 		if spoiled_amount() > 0.0 and i == 0:
 			draw_circle(p + Vector2(16, 6), 3, Color(0.55, 0.7, 0.3, 0.7))
 	# Bowl shelf.
@@ -1383,18 +1384,25 @@ func _draw() -> void:
 		draw_circle(Vector2(SHELF[0] * T) + Vector2(16, 14), 7, Color(0.4, 1.0, 0.4, 0.6))
 	# Water vat with its level.
 	var vp := Vector2(VAT * T)
-	draw_circle(vp + Vector2(16, 16), 13, Color(0.35, 0.30, 0.26))
-	draw_circle(vp + Vector2(16, 16), 10.0 * clampf(water / VAT_MAX, 0.05, 1.0), Color(0.25, 0.45, 0.65))
+	if VectoraithTiles.draw_prop(self, "barrel", vp):
+		# the barrel's water line: a blue sliver that sinks as the vat empties
+		draw_rect(Rect2(vp + Vector2(9, 8), Vector2(14, 3.0 + 5.0 * clampf(water / VAT_MAX, 0.0, 1.0))), Color(0.25, 0.5, 0.75, 0.9))
+	else:
+		draw_circle(vp + Vector2(16, 16), 13, Color(0.35, 0.30, 0.26))
+		draw_circle(vp + Vector2(16, 16), 10.0 * clampf(water / VAT_MAX, 0.05, 1.0), Color(0.25, 0.45, 0.65))
 	# Firewood bin.
 	var bp := Vector2(BIN * T)
-	draw_rect(Rect2(bp + Vector2(2, 4), Vector2(28, 26)), Color(0.30, 0.22, 0.14))
-	for j in int(clampf(firewood / 3.0, 0.0, 4.0)):
-		draw_rect(Rect2(bp + Vector2(4, 24 - j * 6), Vector2(24, 4)), Color(0.58, 0.40, 0.22))
+	if firewood > 0.5 and VectoraithTiles.draw_prop(self, "logs", bp):
+		pass
+	elif not VectoraithTiles.draw_prop(self, "branches", bp):
+		draw_rect(Rect2(bp + Vector2(2, 4), Vector2(28, 26)), Color(0.30, 0.22, 0.14))
 	# Woodshed jars.
-	draw_circle(Vector2(OIL_JAR * T) + Vector2(16, 16), 10, Color(0.62, 0.52, 0.20))
-	draw_circle(Vector2(BANE_JAR * T) + Vector2(16, 18), 8, Color(0.30, 0.33, 0.28))
-	draw_line(Vector2(BANE_JAR * T) + Vector2(12, 14), Vector2(BANE_JAR * T) + Vector2(20, 22), Color(0.9, 0.9, 0.85), 1.5)
-	draw_line(Vector2(BANE_JAR * T) + Vector2(20, 14), Vector2(BANE_JAR * T) + Vector2(12, 22), Color(0.9, 0.9, 0.85), 1.5)
+	if not VectoraithTiles.draw_prop(self, "jar", Vector2(OIL_JAR * T), Color(1.0, 0.9, 0.5)):
+		draw_circle(Vector2(OIL_JAR * T) + Vector2(16, 16), 10, Color(0.62, 0.52, 0.20))
+	if not VectoraithTiles.draw_prop(self, "jar", Vector2(BANE_JAR * T), Color(0.55, 0.62, 0.5)):
+		draw_circle(Vector2(BANE_JAR * T) + Vector2(16, 18), 8, Color(0.30, 0.33, 0.28))
+		draw_line(Vector2(BANE_JAR * T) + Vector2(12, 14), Vector2(BANE_JAR * T) + Vector2(20, 22), Color(0.9, 0.9, 0.85), 1.5)
+		draw_line(Vector2(BANE_JAR * T) + Vector2(20, 14), Vector2(BANE_JAR * T) + Vector2(12, 22), Color(0.9, 0.9, 0.85), 1.5)
 	# Stove smoke while cooking.
 	if stove_heat > 0.0:
 		var sp := Vector2(map.COOK_SPOT * T) + Vector2(32, 16)

@@ -210,6 +210,41 @@ func _build_from(L: Dictionary) -> void:
 	COURTYARD_B = pal["ground"].darkened(0.05)
 
 
+## Ponds the layout generator made (blocks of WATER tiles) get the pack's pond art too.
+func _register_layout_ponds() -> void:
+	var seen := {}
+	for y in temple_h:
+		for x in temple_w:
+			var t := Vector2i(x, y)
+			if kind[idx(t)] != WATER or seen.has(t) or _in_pond(t):
+				continue
+			var lo := t
+			var hi := t
+			var stack: Array = [t]
+			var count := 0
+			seen[t] = true
+			while not stack.is_empty():
+				var c: Vector2i = stack.pop_back()
+				count += 1
+				lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+				hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+				for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var n: Vector2i = c + dv
+					if in_bounds(n) and kind[idx(n)] == WATER and not seen.has(n):
+						seen[n] = true
+						stack.append(n)
+			var rect := Rect2i(lo, hi - lo + Vector2i(1, 1))
+			if rect.size.x >= 3 and rect.size.y >= 2 and float(count) >= 0.8 * float(rect.size.x * rect.size.y):
+				ponds.append(rect)
+
+
+func _in_pond(t: Vector2i) -> bool:
+	for pr in ponds:
+		if pr.has_point(t):
+			return true
+	return false
+
+
 func _draw_pond_rim(t: Vector2i, r: Rect2) -> void:
 	var rim := Color(0.80, 0.78, 0.70)
 	for dv in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
@@ -226,6 +261,7 @@ func _draw_pond_rim(t: Vector2i, r: Rect2) -> void:
 ## Ponds and trees never cut a key spot off from the rest of the temple.
 func apply_theme(theme_name: String, rng: RandomNumberGenerator, pond_count: int, tree_count: int) -> void:
 	theme = theme_name
+	_register_layout_ponds()
 	var key: Array = _key_tiles()
 	var base: Dictionary = _reach(BOARD_FRONT)
 	var need: Array = key.filter(func(t): return base.has(t))
@@ -240,7 +276,7 @@ func apply_theme(theme_name: String, rng: RandomNumberGenerator, pond_count: int
 		if courtyard_tiles.is_empty():
 			break
 		var o: Vector2i = courtyard_tiles[rng.randi_range(0, courtyard_tiles.size() - 1)]
-		var sz := Vector2i(rng.randi_range(3, 5), rng.randi_range(2, 4))
+		var sz: Vector2i = [Vector2i(3, 3), Vector2i(5, 4), Vector2i(5, 5), Vector2i(5, 4)][rng.randi_range(0, 3)]   # the pack's pond sprite sizes
 		var rect := Rect2i(o, sz)
 		if _pond_fits(rect, blocked):
 			var saved: Array = []
@@ -631,9 +667,12 @@ func _draw() -> void:
 			else:
 				col = rooms[rid]["floor"]
 			if k != ROCK:   # the mountain outside the walls is drawn by the scenery layer
-				draw_rect(r, col)
+				draw_rect(r, COURTYARD_A if (k == WATER and _in_pond(t)) else col)
 			if bridge_tiles.has(t):
 				VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4)
+			elif k == WATER and _in_pond(t):
+				# ground under the corners of the pack's octagonal pond sprite, drawn over it below
+				VectoraithTiles.draw_terrain(self, r, "grass" if theme == "stone" else theme, (x * 7 + y * 11 + x / 2) % 4)
 			elif k == WATER and VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4):
 				_draw_pond_rim(t, r)
 			elif rid == "courtyard" and theme != "stone" and (k == GROUND or k == FLOOR) and not paths.has(t) \
@@ -668,6 +707,10 @@ func _draw() -> void:
 					draw_circle(r.position + o, 2.5, Color(0.18, 0.12, 0.08, 0.85))
 					draw_circle(r.position + o + Vector2(0, 5), 2.0, Color(0.18, 0.12, 0.08, 0.85))
 
+	for pr in ponds:
+		var frame: int = int(Time.get_ticks_msec() / 450) % 3
+		var variant: int = 0 if (pr.position.x + pr.position.y) % 2 == 0 else 2
+		VectoraithTiles.draw_pond(self, Rect2(Vector2(pr.position) * TILE, Vector2(pr.size) * TILE), frame, variant)
 	for sp in bridges:
 		VectoraithTiles.draw_bridge(self, Rect2(Vector2(sp.position.x * TILE - 4, sp.position.y * TILE + 2), Vector2(sp.size.x * TILE + 8, 28)))
 	for st in steps:
@@ -771,31 +814,40 @@ func _draw_object(t: Vector2i, what: String) -> void:
 		"cushion":
 			draw_circle(c, 9, Color(0.85, 0.52, 0.18))
 		"bed":
-			draw_rect(Rect2(p + Vector2(3, 3), Vector2(26, 26)), Color(0.78, 0.72, 0.58))
-			draw_rect(Rect2(p + Vector2(5, 4), Vector2(22, 7)), Color(0.95, 0.93, 0.88))
-			# chest at the foot of the bed
-			draw_rect(Rect2(p + Vector2(9, 22), Vector2(14, 8)), Color(0.42, 0.24, 0.12))
+			if VectoraithTiles.has_prop("bench_half"):
+				VectoraithTiles.draw_prop(self, "bench_half", p, Color(0.92, 0.86, 0.72))     # a plank cot
+				draw_rect(Rect2(p + Vector2(5, 4), Vector2(22, 6)), Color(0.95, 0.93, 0.88))   # pillow
+				VectoraithTiles.draw_prop(self, "chest", p + Vector2(4, 12), Color.WHITE)       # chest at the foot, from the pack
+			else:
+				draw_rect(Rect2(p + Vector2(3, 3), Vector2(26, 26)), Color(0.78, 0.72, 0.58))
+				draw_rect(Rect2(p + Vector2(5, 4), Vector2(22, 7)), Color(0.95, 0.93, 0.88))
+				draw_rect(Rect2(p + Vector2(9, 22), Vector2(14, 8)), Color(0.42, 0.24, 0.12))
 		"table":
-			draw_rect(Rect2(p + Vector2(0, 4), Vector2(32, 24)), Color(0.50, 0.30, 0.16))
-			draw_circle(c, 4, Color(0.92, 0.90, 0.84))
+			# the pack's wooden bench planks, tinted to a darker table
+			if not VectoraithTiles.draw_prop(self, "bench_half", p + Vector2(0, 2), Color(0.78, 0.56, 0.38)):
+				draw_rect(Rect2(p + Vector2(0, 4), Vector2(32, 24)), Color(0.50, 0.30, 0.16))
 		"seat":
-			draw_rect(Rect2(p + Vector2(4, 10), Vector2(24, 12)), Color(0.36, 0.22, 0.12))
+			if not VectoraithTiles.draw_prop(self, "bench_half", p):
+				draw_rect(Rect2(p + Vector2(4, 10), Vector2(24, 12)), Color(0.36, 0.22, 0.12))
 		"stove":
 			draw_rect(Rect2(p + Vector2(1, 4), Vector2(30, 26)), Color(0.30, 0.28, 0.27))
 			draw_circle(c + Vector2(0, 4), 6, Color(0.95, 0.45, 0.12))
 		"woodpile":
-			for j in 3:
-				draw_rect(Rect2(p + Vector2(2, 4 + j * 9), Vector2(28, 7)), Color(0.48, 0.32, 0.18))
+			if not VectoraithTiles.draw_prop(self, "logs", p):
+				for j in 3:
+					draw_rect(Rect2(p + Vector2(2, 4 + j * 9), Vector2(28, 7)), Color(0.48, 0.32, 0.18))
 		"log":
-			draw_rect(Rect2(p + Vector2(1, 9), Vector2(30, 14)), Color(0.44, 0.29, 0.16))
-			draw_circle(p + Vector2(4, 16), 5, Color(0.12, 0.08, 0.05))
+			if not VectoraithTiles.draw_prop(self, "branches", p):
+				draw_rect(Rect2(p + Vector2(1, 9), Vector2(30, 14)), Color(0.44, 0.29, 0.16))
+				draw_circle(p + Vector2(4, 16), 5, Color(0.12, 0.08, 0.05))
 		"board":
 			draw_rect(Rect2(p + Vector2(0, 2), Vector2(32, 26)), Color(0.40, 0.24, 0.12))
 			draw_rect(Rect2(p + Vector2(4, 6), Vector2(10, 12)), Color(0.96, 0.93, 0.82))
 			draw_rect(Rect2(p + Vector2(17, 8), Vector2(11, 14)), Color(0.96, 0.93, 0.82))
 		"burner":
-			draw_circle(c, 12, Color(0.55, 0.42, 0.22))
-			draw_circle(c, 6, Color(0.25, 0.2, 0.15))
+			if not VectoraithTiles.draw_prop(self, "urn", p):
+				draw_circle(c, 12, Color(0.55, 0.42, 0.22))
+				draw_circle(c, 6, Color(0.25, 0.2, 0.15))
 		"well":
 			if not VectoraithTiles.draw(self, "well", p):
 				draw_circle(c, 14, Color(0.50, 0.50, 0.52))
@@ -822,9 +874,21 @@ func _draw_object(t: Vector2i, what: String) -> void:
 		"cot", "chest", "screen", "paving", "stage", "herb", "cabbage":
 			draw_rect(Rect2(p + Vector2(3, 3), Vector2(26, 26)), _prop_colour(what))
 		_:
+			if PROP_ART.has(what) and VectoraithTiles.draw_prop(self, PROP_ART[what], p):
+				return
 			if PROP_COLOURS.has(what):
 				draw_rect(Rect2(p + Vector2(2, 2), Vector2(28, 28)), _prop_colour(what))
 				draw_string(ThemeDB.fallback_font, p + Vector2(9, 22), PROP_COLOURS[what][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+
+
+## Which of the pack's pieces stands in for each piece of building furniture.
+const PROP_ART := {
+	"shelf": "crates", "desk": "chest", "herb_shelf": "crates", "cane_rack": "fence", "bench": "bench_half", "weapon_rack": "fence",
+	"coal": "jar", "forge": "urn", "anvil": "jar", "jar_shelf": "crates", "furnace": "urn", "tablet": "stele", "bone_niche": "stele",
+	"ledger_shelf": "crates", "tub": "barrel", "bucket": "barrel", "rice_sack": "jar", "great_bell": "urn", "great_drum": "barrel",
+	"lumber": "logs", "tool_rack": "fence", "small_altar": "urn", "grave": "stele", "armillary": "urn", "watch_post": "lantern_post",
+	"lantern": "lantern_post", "rock": "bush", "cot": "bench_half", "chest": "chest",
+}
 
 
 ## Placeholder looks for the generated buildings' furniture: colour and a one-letter glyph.
