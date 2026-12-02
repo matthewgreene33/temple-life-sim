@@ -261,7 +261,7 @@ func _build_lights() -> void:
 	# Altar candles burn day and night; the incense burner glows; the stove has its fire.
 	for p in [Vector3(21.25, 0, 3.6), Vector3(22.75, 0, 3.6)]:
 		_add_light("candle", p, false)
-	_add_light("hearth", tile_pos(TempleMap.BURNER) + Vector3(0, -0.1, 0), false, false)
+	_add_light("hearth", tile_pos(map.BURNER) + Vector3(0, -0.1, 0), false, false)
 	_add_light("hearth", Vector3(12.0, 0, 27.4), false, false)
 
 

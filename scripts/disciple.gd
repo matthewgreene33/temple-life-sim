@@ -13,6 +13,8 @@ const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
 const Progression = preload("res://scripts/progression.gd")
+const DiscipleSprite2D = preload("res://scripts/render/disciple_sprite_2d.gd")
+var _art_tried := false
 const EnvReactions = preload("res://scripts/env/env_reactions.gd")
 const MartialArts = preload("res://scripts/martial_arts.gd")
 
@@ -832,7 +834,16 @@ func _rested() -> void:
 
 # ---------------------------------------------------------------- drawing (placeholder art)
 
+var _art = null   # the layered HD-2D sprite, when the generated art is present
+
+
 func _process(delta: float) -> void:
+	if _art == null and sim != null and DiscipleSprite2D.available() and not _art_tried:
+		_art_tried = true
+		_art = DiscipleSprite2D.new()
+		add_child(_art)
+		_art.setup(self)
+		queue_redraw()
 	var p: Vector2 = map.tile_center(tile)
 	if not path.is_empty():
 		p = p.lerp(map.tile_center(path[0]), clampf(move_progress, 0.0, 1.0))
@@ -859,8 +870,9 @@ func _draw() -> void:
 		var glow: Color = blade["glow"]
 		draw_line(Vector2(8, 8), Vector2(18, -14), Color(glow, 0.35), 5.0)
 		draw_line(Vector2(8, 8), Vector2(18, -14), glow.lightened(0.3), 2.0)
-	draw_circle(Vector2(0, 4), 10, robe)
-	draw_circle(Vector2(0, -8), 6.5, skin)
+	if _art == null:
+		draw_circle(Vector2(0, 4), 10, robe)
+		draw_circle(Vector2(0, -8), 6.5, skin)
 	if hit_flash > 0.0:
 		draw_arc(Vector2.ZERO, 14, 0, TAU, 20, Color(1, 0.2, 0.2, 0.9), 3.0)
 	if health() < 0.7:
