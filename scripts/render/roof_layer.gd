@@ -40,10 +40,20 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _draw_exterior() -> void:
+	var g: Vector2i = sim.map.GATE_INSIDE
+	var T: int = sim.map.TILE
+	# The gate arch spans the path; the lions flank it.
+	VectoraithTiles.draw(self, "gate_arch", Vector2(g.x * T, (g.y + 1) * T - 32))
+	VectoraithTiles.draw(self, "lion_l", Vector2((g.x - 3) * T, g.y * T))
+	VectoraithTiles.draw(self, "lion_r", Vector2((g.x + 3) * T, g.y * T))
+
+
 func _draw() -> void:
 	var tex := VectoraithTiles.texture()
 	if tex == null or sim == null or sim.map == null:
 		return
+	_draw_exterior()
 	if _atlas == null:
 		_atlas = AtlasTexture.new()
 		_atlas.atlas = tex

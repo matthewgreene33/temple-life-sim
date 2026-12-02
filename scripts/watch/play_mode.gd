@@ -529,7 +529,11 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		_fill_menu(_menu, groups[0]["items"])
 	else:
 		var n := 0
+		var direct: Array = []
 		for g in groups:
+			if g["title"] == "Ground":   # just "Walk here": top level, not a submenu of its own
+				direct = g["items"]
+				continue
 			var sub := PopupMenu.new()
 			sub.name = "sub%d" % n
 			n += 1
@@ -537,6 +541,10 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			_menu.add_child(sub)
 			_fill_menu(sub, g["items"])
 			_menu.add_submenu_node_item(g["title"], sub)
+		if not direct.is_empty():
+			if _menu.item_count > 0:
+				_menu.add_separator()
+			_fill_menu(_menu, direct)
 	var pos := Vector2i(screen)
 	if not sim.get_viewport().is_embedding_subwindows():
 		pos += sim.get_window().position
