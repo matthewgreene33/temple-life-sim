@@ -36,12 +36,15 @@ const BACKSTORIES := [
 ]
 
 const CAST_SIZE := 12
+const Elders = preload("res://scripts/elders.gd")
 
 
 static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 	var cast: Array = []
 	var used_names := {}
 	var item_id := 0
+	# The temple's extra Elders replace the last outer-disciple slots (the Prior is always an Elder).
+	var elder_slots: int = Elders.extra_count(rng)
 	for i in CAST_SIZE:
 		var d = Disciple.new()
 		d.sim = sim
@@ -80,12 +83,21 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 				d.traits["piety"] = maxf(d.traits["piety"], 0.75)
 				d.robe = Color(0.36, 0.46, 0.58)
 			_:
-				d.role = "outer"
-				d.rank = "Outer disciple"
-				d.hall = "No hall"
-				d.honorific = "Sister" if sister else "Brother"
-				d.age = rng.randi_range(14, 22)
-				d.robe = Color(0.62, 0.62, 0.64)
+				if i >= CAST_SIZE - elder_slots:
+					d.role = "elder"
+					d.rank = "Elder"
+					d.hall = "Elders' Court"
+					d.honorific = "Elder"
+					d.age = rng.randi_range(46, 74)
+					d.traits["piety"] = maxf(d.traits["piety"], 0.55)
+					d.robe = Color(0.55, 0.18, 0.16)
+				else:
+					d.role = "outer"
+					d.rank = "Outer disciple"
+					d.hall = "No hall"
+					d.honorific = "Sister" if sister else "Brother"
+					d.age = rng.randi_range(14, 22)
+					d.robe = Color(0.62, 0.62, 0.64)
 		d.robe = d.robe.lerp(Color(rng.randf(), rng.randf(), rng.randf()), 0.12)
 		d.skin = Color(0.93, 0.78, 0.62).lerp(Color(0.62, 0.45, 0.32), rng.randf())
 		d.home = HOMES[rng.randi_range(0, HOMES.size() - 1)]
@@ -108,7 +120,7 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 			d.items.append(item)
 		# Fighting: elders are dangerous, outer disciples mostly flail.
 		match d.role:
-			"prior":
+			"prior", "elder":
 				d.fighting = rng.randf_range(0.6, 0.9)
 			"outer":
 				d.fighting = clampf(rng.randf_range(0.05, 0.4) + d.traits["courage"] * 0.15, 0.0, 1.0)
