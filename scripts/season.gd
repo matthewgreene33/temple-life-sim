@@ -337,6 +337,14 @@ func douse(room: String, d) -> void:
 
 
 func burning_room_found() -> String:
+	# The real fire system (scripts/env) takes over from the fallback fire.
+	var env = sim.get("env")
+	if env != null and env.fire_count() > 0:
+		var tiles: Array = env.burning_tiles()
+		if not tiles.is_empty():
+			var room: String = sim.map.room_at(tiles[0])
+			if room != "courtyard":
+				return room
 	for room in fires.keys():
 		if fires[room]["found"]:
 			return room
@@ -366,7 +374,7 @@ func _consider_early_bell() -> void:
 		danger = "the Guardian Array is failing"
 	elif favour < 0.12:
 		danger = "Heaven has gone cold"
-	elif burning_room_found() == "buddha_hall" and float(fires["buddha_hall"]["i"]) > 0.6:
+	elif burning_room_found() == "buddha_hall" and (not fires.has("buddha_hall") or float(fires["buddha_hall"]["i"]) > 0.6):
 		danger = "the Great Hall is burning"
 	else:
 		danger = hearts.danger_reason()
@@ -501,7 +509,7 @@ func extra_candidates(d) -> Array:
 	if state == "bell" and not fates.has(d.id) and not hearts.held(d):
 		c.append({"key": "season:descend", "score": 1.3})
 	var room := burning_room_found()
-	if room != "":
+	if room != "" and sim.get("env") == null:   # with the real fire system, scripts/env/env_reactions.gd handles fire-fighting
 		var brave: float = 0.6 * d.tv("courage") + 0.3 * d.tv("diligence") + (0.3 if d.role == "prior" else 0.0)
 		if sim.map.room_at(d.tile) == room and brave < 0.45:
 			c.append({"key": "season:flee", "score": 1.16})

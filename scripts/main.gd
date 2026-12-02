@@ -18,6 +18,7 @@ const Progression = preload("res://scripts/progression.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
 const Season = preload("res://scripts/season.gd")
 const Kitchen = preload("res://scripts/kitchen.gd")
+const EnvSim = preload("res://scripts/env/environment_sim.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -75,6 +76,7 @@ var kitchen
 var beasts_seen := 0
 var beast_at := -1.0
 var map
+var env                        # fire, smoke and temperature (scripts/env/environment_sim.gd)
 var ui
 var mode            # play/watch mode, the player character, camera and director (watch/play_mode.gd)
 var camera: Camera2D
@@ -130,6 +132,10 @@ func _ready() -> void:
 	map.seed_dust(rng)
 	map.focus_id = focus["id"]
 	map.rooms["buddha_hall"]["name"] = focus["hall"]
+	env = EnvSim.new()
+	add_child(env)   # before the cast, so fire is drawn under people (smoke draws over them)
+	env.setup(map, self, s)
+	env.env_event.connect(_on_env_event)
 	combat = Combat.new()
 	combat.sim = self
 	combat.rng = rng
@@ -281,6 +287,7 @@ func _sim_step(m: float) -> void:
 	progression.step(m)
 	season.step(m)
 	kitchen.step(m)
+	env.step(m, cast)
 
 
 func _once(key: String) -> bool:
@@ -332,8 +339,68 @@ func _new_day() -> void:
 	elif day() > 2 and combat.beast == null and rng.randf() < 0.25:
 		beast_at = (day() - 1) * 1440.0 + rng.randf_range(540.0, 1080.0)
 	map.forget_old_prints(total_minutes, 2880.0)
+	env.new_day()
 	if day() > 1:
 		log_event("[b]Day %d of the Season.[/b]" % day(), true)
+
+
+# ---------------------------------------------------------------- fire, smoke and temperature
+
+## Start a fire. The second argument may be a cause (String) or a culprit (a person);
+## reason is the cause text when a culprit is given. Used by weather (lightning) and villains.
+func start_fire(tile: Vector2i, culprit_or_cause = "", reason: String = "") -> bool:
+	var culprit = null
+	var cause := reason
+	if culprit_or_cause is String:
+		cause = culprit_or_cause if reason == "" else reason
+	else:
+		culprit = culprit_or_cause
+	return env.ignite(tile, cause, false, culprit)
+
+
+## Watch-mode nudge (L): a lamp is knocked over in a room where someone is.
+func knock_over_lamp() -> void:
+	var spots: Array = []
+	for d in cast:
+		if map.is_indoor_floor(d.tile):
+			spots.append(d.tile)
+	var t: Vector2i = spots[rng.randi_range(0, spots.size() - 1)] if not spots.is_empty() else Vector2i(6, 5)
+	env.ignite(t, "a knocked-over oil lamp", true)
+
+
+func _on_env_event(kind: String, data: Dictionary) -> void:
+	var room: String = str(data.get("room", ""))
+	match kind:
+		"fire_started":
+			var cause: String = str(data.get("cause", ""))
+			log_event("[color=orange][b]Fire![/b][/color] The %s catches in the %s%s." % [data.get("material", "wood"), room, (" (" + cause + ")") if cause != "" else ""], true)
+		"fire_spread":
+			log_event("The fire spreads through the %s." % room, true)
+		"fire_out":
+			log_event("The last flames die. Smoke drifts over blackened timber.", true)
+		"smoke_thick":
+			log_event("Thick smoke fills the %s." % room, true)
+		"wall_broken":
+			log_event("A %s gives way%s." % [data.get("what", "wall"), " in the fire" if data.get("cause", "") == "fire" else ""], true)
+		"wall_repaired":
+			log_event("The %s is mended." % data.get("what", "wall"), true)
+		"chimney_dirty":
+			log_event("The chimney over the %s is thick with soot. Someone should sweep it." % room, false)
+		"chimney_blocked":
+			log_event("The chimney over the %s is blocked by %s." % [room, data.get("why", "something")], false)
+		"chimney_fire":
+			log_event("[color=orange]Soot catches fire in the %s chimney![/color]" % room, true)
+		"chimney_swept":
+			log_event("Someone sweeps the chimney clean.", true)
+		"object_burned":
+			log_event("The %s in the %s burns to ash." % [data.get("object", "thing"), room], true)
+		"room_vented":
+			var by = data.get("by")
+			log_event("%s throws open the doors and windows of the %s." % [link(by) if by != null else "Someone", room], true)
+		"person_overcome":
+			var p = data.get("person")
+			var why: String = {"smoke": "the smoke", "fire": "the flames", "cold": "the cold", "heat": "the heat"}.get(data.get("cause", ""), "the air")
+			log_event("[b]%s is overcome by %s and goes Down.[/b]" % [link(p), why], true)
 
 
 # ---------------------------------------------------------------- feed
@@ -384,6 +451,8 @@ func duel_watch_spot(d) -> Vector2i:
 
 func on_step(d, t: Vector2i) -> void:
 	map.leave_print(t, {"who": d.id, "sandal": d.sandal, "size": d.foot_size, "t": total_minutes})
+	if env != null:
+		env.on_step(d, t)
 
 
 # ---------------------------------------------------------------- notice board
@@ -908,6 +977,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				season.hearts.start_raid_now()
 			KEY_K:
 				kitchen.nudge_poison()
+			KEY_L:
+				knock_over_lamp()
+			KEY_Y:
+				env.show_temps = not env.show_temps
 			KEY_ESCAPE:
 				select(null)
 				ui.close_board()
@@ -1059,6 +1132,9 @@ func describe(d) -> String:
 		for mm in mems:
 			s += "  Day %d %s: %s\n" % [mm["day"], fmt_time(mm["time"]), mm["text"]]
 	s += kitchen.describe_person(d)
+	var env_line: String = env.status_text(d) if env != null else ""
+	if env_line != "":
+		s += "\n[b]Air[/b]: %s\n" % env_line
 	return s
 
 
@@ -1078,6 +1154,8 @@ func describe_tile(t: Vector2i) -> String:
 				who = "  (%s)" % by_id[p["who"]].short_name()
 			s += "  %s %s, Day %d %s%s\n" % [p["size"], p["sandal"], int(p["t"] / 1440.0) + 1, fmt_time(fmod(p["t"], 1440.0)), who]
 	s += kitchen.describe_tile(t)
+	if env != null:
+		s += "\n" + env.describe_tile(t)
 	return s
 
 

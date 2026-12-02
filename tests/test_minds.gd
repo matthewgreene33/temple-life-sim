@@ -66,7 +66,7 @@ func test_minds_live_three_days() -> void:
 				var v2: float = d.mind.emo[e]
 				if is_nan(v2) or v2 < 0.0 or v2 > 1.0:
 					bad["%s emotion %s=%s" % [d.short_name(), e, v2]] = true
-	H.advance(sim, 3 * 1440, check)
+	H.advance(sim, 4 * 1440, check)
 	assert_true(bad.is_empty(), "mind values stay in range: %s" % str(bad.keys().slice(0, 5)))
 	var kinds := {}
 	var rumours_heard := 0

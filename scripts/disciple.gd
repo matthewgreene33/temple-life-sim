@@ -13,6 +13,7 @@ const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
 const Progression = preload("res://scripts/progression.gd")
+const EnvReactions = preload("res://scripts/env/env_reactions.gd")
 
 const WALK_TILES_PER_MIN := 3.0
 const THINK_EVERY := 5.0
@@ -446,6 +447,12 @@ func candidates() -> Array:
 		else:
 			c.append({"key": "hide", "score": 1.1})
 
+	# Fire, smoke, chimneys (environment_sim.gd): the brave fight fire, everyone flees smoke.
+	if sim.get("env") != null:
+		var es: Dictionary = sim.env.suggest_for(self)
+		if not es.is_empty():
+			c.append({"key": es["key"], "score": es["score"]})
+
 	# Role duties.
 	if role == "prior" and not sim.daily_posted and m >= 270.0 and m < 315.0:
 		c.append({"key": "post_notices", "score": 0.98})
@@ -567,6 +574,8 @@ func _travel_minutes(room_id: String) -> float:
 func make_plan(key: String) -> Array:
 	if key.begins_with("season:"):
 		return sim.season.plan_for(self, key)
+	if key.begins_with("env"):
+		return EnvReactions.plan_for(self, key)
 	if key.begins_with("attend:"):
 		return _plan_event(sim.event_by_id(key.substr(7)))
 	if key.begins_with("mind:"):
