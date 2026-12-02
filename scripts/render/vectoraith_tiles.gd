@@ -5,6 +5,9 @@ extends RefCounted
 const SHEET := "res://assets/third_party/vectoraith_medieval_chinese/buildings_1_32x32.png"
 const WALLS := "res://assets/third_party/vectoraith_medieval_chinese/walls_32x32.png"
 const WALL_FACE := Rect2(16, 108, 32, 32)   # plaster wall face from the autotile sheet
+const SHEET0 := "res://assets/third_party/vectoraith_medieval_chinese/buildings_0_32x32.png"
+## Flagstone floor tiles in sheet 0 (the "infrastructure" set).
+const FLOORS := [Rect2(0, 128, 32, 32), Rect2(32, 128, 32, 32), Rect2(64, 128, 32, 32), Rect2(0, 224, 32, 32)]
 const SHEET2 := "res://assets/third_party/vectoraith_medieval_chinese/buildings_2_32x32.png"
 
 ## name -> [source Rect2i in the sheet, draw offset from the tile's top-left]
@@ -22,6 +25,7 @@ const CROPS := {
 static var _tex: Texture2D
 static var _tex2: Texture2D
 static var _walls: Texture2D
+static var _floor_tex: Texture2D
 static var _tried := false
 
 
@@ -34,6 +38,12 @@ static func texture() -> Texture2D:
 			var img := Image.load_from_file(SHEET)
 			if img:
 				_tex = ImageTexture.create_from_image(img)
+		if ResourceLoader.exists(SHEET0):
+			_floor_tex = load(SHEET0)
+		elif FileAccess.file_exists(SHEET0):
+			var img0 := Image.load_from_file(SHEET0)
+			if img0:
+				_floor_tex = ImageTexture.create_from_image(img0)
 		if ResourceLoader.exists(WALLS):
 			_walls = load(WALLS)
 		elif FileAccess.file_exists(WALLS):
@@ -47,6 +57,15 @@ static func texture() -> Texture2D:
 			if img2:
 				_tex2 = ImageTexture.create_from_image(img2)
 	return _tex
+
+
+## A flagstone floor tile; `variant` picks one of a few stones, `tint` colours it for the room.
+static func draw_floor(ci: CanvasItem, rect: Rect2, variant: int, tint := Color.WHITE) -> bool:
+	texture()
+	if _floor_tex == null:
+		return false
+	ci.draw_texture_rect_region(_floor_tex, rect, FLOORS[posmod(variant, FLOORS.size())], tint)
+	return true
 
 
 ## A wall tile drawn from the autotile sheet (plaster face with a dark tiled cap).

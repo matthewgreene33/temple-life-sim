@@ -465,6 +465,9 @@ func _draw() -> void:
 			else:
 				col = rooms[rid]["floor"]
 			draw_rect(r, col)
+			if k != WALL and k != ROCK and k != WATER and not (rid == "" and k == GROUND):
+				var stone_tint := Color.WHITE if rid == "courtyard" else Color(1, 1, 1).lerp(col.lightened(0.35), 0.75)
+				VectoraithTiles.draw_floor(self, r, (x * 3 + y * 5 + (x / 3) * 7) % 4, stone_tint)
 			if k == WALL:
 				VectoraithTiles.draw_wall(self, r, Color(1, 0.96, 0.9).lerp(WALL_COLOR.lightened(0.5), 0.25))
 			if k == GROUND and paths.has(t):
