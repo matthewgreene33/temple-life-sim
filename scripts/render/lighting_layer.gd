@@ -34,6 +34,13 @@ func _ready() -> void:
 	material = mat
 
 
+func _exit_tree() -> void:
+	# Drop our resources so a headless run that quits with the scene up doesn't report
+	# "resources still in use at exit".
+	_glow = null
+	material = null
+
+
 func _process(delta: float) -> void:
 	if sim == null:
 		return
