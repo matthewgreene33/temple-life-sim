@@ -27,6 +27,7 @@ const Discipline = preload("res://scripts/discipline.gd")
 const Kin = preload("res://scripts/kin/kin.gd")
 const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
+const ItemWorld = preload("res://scripts/items/item_world.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -100,6 +101,7 @@ var camera: Camera2D
 var cast: Array = []
 var by_id := {}
 var items: Array = []
+var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 
 var total_minutes := START_MINUTE
 var speed_index := 1
@@ -195,6 +197,8 @@ func _ready() -> void:
 	kin = Kin.new()
 	add_child(kin)
 	kin.setup(self)
+	item_world = ItemWorld.new(1)
+	item_world.adopt_cast(cast)
 
 	camera = Camera2D.new()
 	camera.position = map.temple_center() + Vector2(120, 0)

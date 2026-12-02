@@ -8,6 +8,7 @@ const MA = preload("res://scripts/martial_arts.gd")
 const Encounter = preload("res://scripts/beast_encounter.gd")
 const BD = preload("res://scripts/beast_data.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
+const BladeForge = preload("res://scripts/items/blade_forge.gd")
 
 const DUEL_START := 960      # Hour of the Monkey, 4:00 p.m.
 const DUEL_END := 1010
@@ -61,12 +62,16 @@ static func make_signature(r: RandomNumberGenerator, style: Dictionary) -> Dicti
 
 
 static func make_blade(r: RandomNumberGenerator) -> Dictionary:
-	var keys := BLADE_POWERS.keys()
-	var power: String = keys[r.randi_range(0, keys.size() - 1)]
-	var p: Dictionary = BLADE_POWERS[power]
-	var names: Array = p["names"]
-	var nm := "%s %s" % [names[r.randi_range(0, names.size() - 1)], BLADE_SUFFIX[r.randi_range(0, BLADE_SUFFIX.size() - 1)]]
-	return {"name": nm, "power": power, "dmg": p["dmg"], "effect": p["effect"], "glow": p["glow"], "desc": p["desc"]}
+	# Procedural legendary blades (scripts/items/blade_forge.gd, systems-map.md §26). The dictionary
+	# keeps the old shape (name, power, dmg, effect, glow, desc) and adds "item", the full blade Item.
+	# The blade gets its own RNG, seeded by the same three draws the old generator made, so the
+	# rest of the Season (and every seed-based test) rolls out exactly as before.
+	var a := r.randi_range(0, BLADE_POWERS.size() - 1)
+	var b := r.randi_range(0, 2)
+	var c := r.randi_range(0, BLADE_SUFFIX.size() - 1)
+	var sub := RandomNumberGenerator.new()
+	sub.seed = hash([r.seed, a, b, c, r.state])
+	return BladeForge.combat_dict(sub)
 
 
 # ---------------------------------------------------------------- main loop
