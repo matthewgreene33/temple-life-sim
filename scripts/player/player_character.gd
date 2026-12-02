@@ -23,7 +23,6 @@ var tools: Array = []     # carried tools: "broom" gates dusting, taken from the
 func _ready() -> void:
 	goal_text = "Asleep"
 	coins = 5
-	coins = 5
 
 
 # ---------------------------------------------------------------- mind on / off
