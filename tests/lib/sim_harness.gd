@@ -3,6 +3,7 @@ extends RefCounted
 
 const MainScene := preload("res://scenes/main.tscn")
 const TempleMap := preload("res://scripts/temple_map.gd")
+const PlayMode := preload("res://scripts/watch/play_mode.gd")
 
 
 ## Adds a fresh temple to the tree with a fixed seed, paused so only advance() moves time.
@@ -14,6 +15,9 @@ static func start(tree: SceneTree, seed: int) -> Node:
 		return null
 	sim.season_seed = seed
 	sim.set("_next_seed", 0)
+	# Watch mode is remembered across Seasons in a static; a test that switched to it must not
+	# change how the next test's Season plays out (the player idles instead of running on autopilot).
+	PlayMode.start_watch = false
 	tree.root.add_child(sim)   # runs _ready: map, cast, ui, day 1
 	sim.speed_index = 0        # freeze the real-time clock; tests step it themselves
 	return sim
