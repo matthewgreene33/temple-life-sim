@@ -28,6 +28,7 @@ const Kin = preload("res://scripts/kin/kin.gd")
 const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
+const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
 const TallProp = preload("res://scripts/render/tall_prop.gd")
@@ -158,6 +159,7 @@ func _ready() -> void:
 		focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
 	add_child(map)
 	map.seed_dust(rng)
+	_apply_courtyard_theme()
 	rituals = Rituals.new()   # drawn just above the map, below people
 	add_child(rituals)
 	structures = Structures.new()
@@ -400,6 +402,46 @@ func _fire_hooks(m: float) -> void:
 	if beast_at >= 0.0 and total_minutes >= beast_at:
 		beast_at = -1.0
 		combat.summon_beast()
+
+
+## The god's character shapes the grounds: a natural deity gets grass, ponds and trees, a
+## contemplative one raked sand, a craft god bare earth, a martial or lawful one flagstones.
+func _apply_courtyard_theme() -> void:
+	if temple.is_empty() or temple["layout"].is_empty():
+		return
+	var god: Dictionary = temple["god"]
+	var domains: Array = god["domains"]
+	var group: String = Pantheon.group_of(str(domains[0]))
+	var wet: bool = domains.any(func(d): return d in ["Rivers", "Springs", "Sea", "Rain"])
+	var name_ := "stone"
+	var ponds := 0
+	var trees := 3
+	match group:
+		"life":
+			name_ = "grass"
+			ponds = 2
+			trees = 10
+		"sky":
+			name_ = "grass"
+			ponds = 1 + (1 if wet else 0)
+			trees = 5
+		"earth":
+			name_ = "grass" if wet else "dirt"
+			ponds = 2 if wet else 0
+			trees = 6
+		"craft":
+			name_ = "dirt"
+			trees = 3
+		"mind":
+			name_ = "sand"
+			ponds = 1
+			trees = 4
+		_:
+			name_ = "stone"
+			trees = 3
+	var trng := RandomNumberGenerator.new()
+	trng.seed = season_seed * 977 + int(god["id"])
+	map.apply_theme(name_, trng, ponds, trees)
 
 
 func _new_day() -> void:
