@@ -509,14 +509,14 @@
  },
  {
   "id": "swear_brotherhood",
-  "name": "Swear sworn brotherhood in the courtyard",
+  "name": "Swear sworn brotherhood",
   "cat": "social",
   "tags": [
    "loyal",
    "showy",
    "romantic"
   ],
-  "where": "courtyard",
+  "where": "partner",
   "partner": "friend",
   "when": "free",
   "mins": 20,
@@ -554,11 +554,11 @@
    "Heaven and Earth, witness us!"
   ],
   "memory": {
-   "text": "Swore brotherhood with {partner} in the courtyard.",
-   "partner_text": "Swore brotherhood with {who} in the courtyard.",
+   "text": "Swore brotherhood with {partner} {place}.",
+   "partner_text": "Swore brotherhood with {who} {place}.",
    "salience": 0.9
   },
-  "log": "[b]{who} and {partner} swear sworn brotherhood[/b], kneeling in the courtyard.",
+  "log": "[b]{who} and {partner} swear sworn brotherhood[/b], kneeling together {place}.",
   "once_per_partner": true
  },
  {

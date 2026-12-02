@@ -675,6 +675,9 @@ func _evening_praise() -> void:
 			best = by_id[id]
 	if best == null or prior == null:
 		return
+	# The Prior can only praise someone who is within earshot at supper.
+	if absi(prior.tile.x - best.tile.x) + absi(prior.tile.y - best.tile.y) > 12:
+		return
 	prior.say("%s dust like a storm today. Everyone, look and learn." % best.given_name)
 	log_event("At supper, %s praises %s: \"Dust like a storm today. Everyone, look and learn.\"" % [link(prior), link(best)], true)
 	best.face += 0.1

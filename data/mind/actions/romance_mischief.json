@@ -16,9 +16,9 @@
    "req": {"crush": true}, "needs": {"fun": 0.1, "novelty": 0.1}, "emo": {"love": 0.1, "joy": 0.05},
    "text": "Writing a poem about {partner}", "lines": ["'Like plum blossom in snow...' Good. Very good.", "What rhyme with {partner_name}?"]},
 
-  {"id": "prank_salt_tea", "name": "Put salt in someone's tea", "cat": "mischief", "tags": ["mischief", "funny", "secret"], "where": "kitchen", "partner": "rival_or_anyone", "when": "day", "mins": 4,
+  {"id": "prank_salt_tea", "name": "Put salt in someone's tea", "cat": "mischief", "tags": ["mischief", "funny", "secret"], "where": "partner", "partner": "rival_or_anyone", "when": "day", "mins": 4,
    "needs": {"fun": 0.4}, "emo": {"joy": 0.2}, "partner_emo": {"anger": 0.2, "disgust": 0.3}, "rel": {"grudge": 0.05}, "secret": true,
-   "text": "Pouring salt into {partner}'s teapot", "cover": "Making tea", "lines": ["Hee hee hee.", "Tea will be very... memorable."], "partner_lines": ["PTUI! Who did this?!"],
+   "text": "Slipping salt into {partner}'s teacup", "cover": "Making tea", "lines": ["Hee hee hee.", "Tea will be very... memorable."], "partner_lines": ["PTUI! Who did this?!"],
    "rumour": {"text": "{who} salted {partner}'s tea", "grander": ["{who} poisoned {partner}'s tea", "{who} tried to poison {partner} with a whole sack of salt"], "juicy": 0.6, "valence": -0.2},
    "log": "{who} salts {partner}'s tea. {partner} spits it across the room."},
   {"id": "prank_nail_sandals", "name": "Nail someone's sandals to the floor", "cat": "mischief", "tags": ["mischief", "funny", "secret", "cruel"], "where": "partner_bed", "partner": "rival_or_anyone", "when": "day", "mins": 6,
