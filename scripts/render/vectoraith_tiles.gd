@@ -46,12 +46,18 @@ const PROPS := {
 	"hay": [2, Rect2i(190, 478, 62, 34)],
 	# sheet 0: low stone fence, and a lantern string between two red posts (anchored at its left post)
 	"fence": [0, Rect2i(432, 320, 32, 20)],
+	# sheets 4 and 5: a gold-roofed shrine, stone urns, and the five-storey pagoda (drawn at half size)
+	"shrine": [4, Rect2i(416, 0, 66, 150), "", 0.6],
+	"urns": [4, Rect2i(416, 240, 66, 46)],
+	"pagoda": [5, Rect2i(352, 45, 160, 467), "", 0.5],
 	"lantern_string": [0, Rect2i(364, 400, 136, 50), "left"],
 }
 const BRIDGE := Rect2(0, 366, 160, 25)   # stone arch bridge, sheet 0
 
 static var _tex: Texture2D
 static var _tex2: Texture2D
+static var _tex4: Texture2D
+static var _tex5: Texture2D
 static var _walls: Texture2D
 static var _doors: Texture2D
 static var _terrain_tex: Texture2D
@@ -92,6 +98,8 @@ static func texture() -> Texture2D:
 			var img3 := Image.load_from_file(WALLS)
 			if img3:
 				_walls = ImageTexture.create_from_image(img3)
+		_tex4 = _load_sheet("res://assets/third_party/vectoraith_medieval_chinese/buildings_4_32x32.png")
+		_tex5 = _load_sheet("res://assets/third_party/vectoraith_medieval_chinese/buildings_5_32x32.png")
 		if ResourceLoader.exists(SHEET2):
 			_tex2 = load(SHEET2)
 		elif FileAccess.file_exists(SHEET2):
@@ -167,6 +175,16 @@ static func draw_bridge(ci: CanvasItem, rect: Rect2) -> bool:
 	return true
 
 
+static func _load_sheet(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		return load(path)
+	if FileAccess.file_exists(path):
+		var img := Image.load_from_file(path)
+		if img:
+			return ImageTexture.create_from_image(img)
+	return null
+
+
 static func has_prop(name: String) -> bool:
 	texture()
 	return PROPS.has(name) and _tex != null
@@ -184,12 +202,18 @@ static func draw_prop(ci: CanvasItem, name: String, tile_pos: Vector2, tile := 3
 			tx = _floor_tex
 		2:
 			tx = _tex2
+		4:
+			tx = _tex4
+		5:
+			tx = _tex5
 	if tx == null:
 		return false
-	var pos := tile_pos + Vector2((tile - src.size.x) * 0.5, tile - src.size.y)
+	var sc: float = float(p[3]) if p.size() > 3 else 1.0
+	var size := Vector2(src.size) * sc
+	var pos := tile_pos + Vector2((tile - size.x) * 0.5, tile - size.y)
 	if p.size() > 2 and p[2] == "left":
-		pos = tile_pos + Vector2(tile * 0.5 - 6.0, tile - src.size.y)
-	ci.draw_texture_rect_region(tx, Rect2(pos, Vector2(src.size)), Rect2(src))
+		pos = tile_pos + Vector2(tile * 0.5 - 6.0, tile - size.y)
+	ci.draw_texture_rect_region(tx, Rect2(pos, size), Rect2(src))
 	return true
 
 

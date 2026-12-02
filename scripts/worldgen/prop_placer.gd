@@ -90,6 +90,23 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 		if clear and try.call(t, "lantern_string") and try.call(far, "none"):
 			strings += 1
 			placed += 2
+	# Landmarks: a pagoda for temples that can afford one, a small shrine with urns near the Hall.
+	if wealth > 0.35:
+		for t in courtyard:
+			var side_ok: bool = not blocked.has(t + Vector2i(-1, 0)) and not blocked.has(t + Vector2i(1, 0))
+			if side_ok and try.call(t, "pagoda"):
+				try.call(t + Vector2i(-1, 0), "none")
+				try.call(t + Vector2i(1, 0), "none")
+				placed += 1
+				break
+	for t in courtyard:
+		if try.call(t, "shrine"):
+			placed += 1
+			break
+	for t in courtyard:
+		if try.call(t, "urns"):
+			placed += 1
+			break
 	# A cart and a signpost near the Mountain Gate.
 	var g: Vector2i = map.GATE_INSIDE
 	for off in [Vector2i(-5, -2), Vector2i(5, -2), Vector2i(-6, -3), Vector2i(6, -3)]:
