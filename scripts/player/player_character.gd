@@ -17,10 +17,13 @@ var facing := Vector2i(0, 1)
 var step_target := NO_STEP
 var step_progress := 0.0
 var you_pulse := 0.0
+var tools: Array = []     # carried tools: "broom" gates dusting, taken from the woodshed
 
 
 func _ready() -> void:
 	goal_text = "Asleep"
+	coins = 5
+	coins = 5
 
 
 # ---------------------------------------------------------------- mind on / off
@@ -53,6 +56,10 @@ func _abort() -> void:
 	super._abort()
 	step_target = NO_STEP
 	step_progress = 0.0
+
+
+func has_tool(t: String) -> bool:
+	return tools.has(t)
 
 
 func is_busy() -> bool:
@@ -159,7 +166,7 @@ func available_action() -> Dictionary:
 		return {"label": "Sit by the well", "kind": "well"}
 	if tile in map.training_spots:
 		return {"label": "Practise horse stance", "kind": "train"}
-	if map.is_indoor_floor(tile) and map.dust[map.idx(tile)] > 0.12:
+	if map.is_indoor_floor(tile) and map.dust[map.idx(tile)] > 0.12 and has_tool("broom"):
 		var duty: bool = map.room_at(tile) == duty_room and _in_chores()
 		return {"label": "Dust here" + (" (your duty)" if duty else ""), "kind": "dust"}
 	return {}

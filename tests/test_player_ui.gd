@@ -175,6 +175,27 @@ func test_lore_pages_and_season_hud() -> void:
 	H.stop(sim)
 
 
+func test_pickpocket_and_inventory() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 400.0)
+	var p = sim.mode.player
+	var v = null
+	for d in sim.cast:
+		if d != p:
+			v = d
+			break
+	var before: int = p.coins
+	for i in 12:
+		sim.mode._do_pickpocket(v)
+	assert_true(p.coins != before or v.coins != 3, "pickpocketing moved some coins or got caught")
+	sim.ui.toggle_inventory()
+	assert_true(sim.ui.inventory.visible, "E opens the inventory")
+	sim.ui.toggle_inventory()
+	H.stop(sim)
+
+
 func test_morning_prayer_grants_fortune() -> void:
 	var sim = _start()
 	if sim == null:
@@ -228,6 +249,9 @@ func test_dusting_chores() -> void:
 		return
 	_to_minute(sim, 440.0)
 	var p = sim.mode.player
+	assert_false(p.has_tool("broom"), "no broom at first")
+	sim.mode._do_broom(true)
+	assert_true(p.has_tool("broom"), "broom taken from the shed")
 	var t := Vector2i(5, 13)
 	var r: Rect2i = sim.map.rooms[p.duty_room]["rect"]
 	t = r.get_center()

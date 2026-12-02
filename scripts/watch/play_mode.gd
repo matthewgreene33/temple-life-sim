@@ -326,7 +326,8 @@ func handle_input(event: InputEvent) -> bool:
 		return false
 	match event.keycode:
 		KEY_E:
-			_interact()
+			if not watch:
+				sim.ui.toggle_inventory()
 			return true
 		KEY_P:
 			set_watch(not watch)
@@ -381,10 +382,7 @@ func interact_hint() -> String:
 		return ""
 	if sim.speed_index == 0:
 		return "Paused: look around, click anyone to inspect"
-	var a: Dictionary = player.available_action()
-	if a.is_empty():
-		return ""
-	return "E: " + String(a["label"])
+	return ""
 
 
 # ---------------------------------------------------------------- right-click context menu
@@ -406,6 +404,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if not watch:
 				items.append(["Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who})])
 				items.append(["Challenge %s to a duel" % who.short_name(), func(): _order({"kind": "challenge", "who": who})])
+				items.append(["Pickpocket %s" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): _do_pickpocket(who)})])
 				if who.activity == "train":
 					items.append(["Spar with %s" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): _do_spar(who)})])
 				if sim.cultivation.is_teacher(who) and not _lessons_from(who).is_empty():
@@ -424,8 +423,22 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			items.append(["Read about %s" % sim.focus["short"], func(): sim.show_focus_info()])
 		elif obj == "cushion":
 			items.append(["Kneel and pray here", func(): _order({"kind": "pray", "tile": t})])
-		elif obj == "seat":
-			items.append(["Sit here", func(): _order({"kind": "sit", "tile": t})])
+		elif obj == "seat" or obj == "table":
+			var seat_t: Vector2i = t
+			if obj == "table":
+				seat_t = Vector2i(-1, -1)
+				for dv in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+					var n: Vector2i = t + dv
+					if map.objects.get(n, "") == "seat" and not sim.seat_occ.has(n):
+						seat_t = n
+						break
+			if seat_t.x >= 0:
+				var ev: Dictionary = sim.current_event()
+				var dish: String = sim.kitchen.dish_for(ev) if not ev.is_empty() else ""
+				if not ev.is_empty() and ev["kind"] == "meal" and not player.done_events.has(ev["id"]):
+					items.append(["Sit and eat%s" % ((": " + dish) if dish != "" else ""), func(): _order({"kind": "eat", "tile": seat_t})])
+				elif obj == "seat":
+					items.append(["Sit here", func(): _order({"kind": "sit", "tile": seat_t})])
 		if t == map.BOARD or t == map.BOARD_FRONT:
 			items.append(["Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT})])
 		if t == player.bed_tile:
@@ -440,6 +453,11 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				items.append(["Steal from %s's chest" % owner.short_name(), func(): _order({"kind": "call", "tile": t, "fn": func(): _do_steal(owner)})])
 				if player.carrying != null and player.carrying["owner"] == owner.id:
 					items.append(["Slip the %s back into the chest" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)})])
+		if obj == "woodpile" or obj == "log":
+			if player.has_tool("broom"):
+				items.append(["Put the broom back in the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(false)})])
+			else:
+				items.append(["Take a broom from the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(true)})])
 		if obj == "log":
 			if player.carrying != null:
 				items.append(["Hide the %s in the hollow log" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_hide()})])
@@ -451,7 +469,10 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if t in map.training_spots:
 			items.append(["Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]})])
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
-			items.append(["Dust here", func(): _order({"kind": "dust", "tile": t})])
+			if player.has_tool("broom"):
+				items.append(["Dust here", func(): _order({"kind": "dust", "tile": t})])
+			else:
+				items.append(["Dust here (you need a broom from the shed)", func(): _toast("Fetch a broom from the woodshed first."), true])
 		if map.walkable(t):
 			items.append(["Walk here", func(): _order({"kind": "walk", "tile": t})])
 	if items.is_empty():
@@ -464,6 +485,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 	_menu_actions = []
 	for it in items:
 		_menu.add_item(it[0], _menu_actions.size())
+		if it.size() > 2 and it[2]:
+			_menu.set_item_disabled(_menu.item_count - 1, true)
 		_menu_actions.append(it[1])
 	var pos := Vector2i(screen)
 	if not sim.get_viewport().is_embedding_subwindows():
@@ -586,7 +609,7 @@ func _arrive(o: Dictionary) -> void:
 				_toast("You can't do that here right now.")
 		_:
 			var a: Dictionary = player.available_action()
-			var want := {"pray": ["pray"], "sit": ["sit", "eat"], "dust": ["dust"], "sleep": ["sleep"], "board": ["board"]}
+			var want := {"eat": ["eat"], "pray": ["pray"], "sit": ["sit", "eat"], "dust": ["dust"], "sleep": ["sleep"], "board": ["board"]}
 			if not a.is_empty() and a["kind"] in want.get(o["kind"], []):
 				_interact()
 			else:
@@ -594,6 +617,43 @@ func _arrive(o: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------- context actions
+
+func _do_broom(take: bool) -> void:
+	if take and not player.has_tool("broom"):
+		player.tools.append("broom")
+		_toast("You take a broom from the shed. Now you can dust.")
+	elif not take:
+		player.tools.erase("broom")
+		_toast("The broom goes back in the shed.")
+
+
+func _do_pickpocket(who) -> void:
+	var chance: float = 0.4 + 0.25 * (1.0 - who.tv("curiosity")) + (0.3 if who.asleep else 0.0) - 0.15 * player.tv("honesty")
+	if sim.roll(player, clampf(chance, 0.1, 0.9)):
+		var take: int = mini(sim.rng.randi_range(1, 3), maxi(1, who.coins))
+		who.coins = maxi(0, who.coins - take)
+		player.coins += take
+		var line := "You lift %d coin%s from %s's sleeve." % [take, "" if take == 1 else "s", who.short_name()]
+		if who.carrying != null and who.carrying["owner"] != player.id and player.carrying == null:
+			player.carrying = who.carrying
+			player.carrying["location"] = "carried by " + player.short_name()
+			who.carrying = null
+			line += " And the %s, too." % player.carrying["name"]
+		_toast(line)
+		if sim.rng.randf() < 0.25:
+			for d in sim.cast:
+				if d != player and d != who and not d.asleep and absi(d.tile.x - player.tile.x) + absi(d.tile.y - player.tile.y) <= 5:
+					d.add_memory("Saw %s's hand in %s's sleeve." % [player.short_name(), who.short_name()], 0.7)
+					d.bark("witness", {"thief": player.given_name, "victim": who.given_name})
+					sim.log_event("%s sees %s's hand in %s's sleeve!" % [sim.link(d), sim.link(player), sim.link(who)], false)
+					break
+	else:
+		who.add_grudge(player, 0.25, "caught my sleeve")
+		player.face -= 0.1
+		who.say("Hey! Hands to yourself, %s!" % player.given_name)
+		sim.log_event("%s catches %s with a hand in their sleeve." % [sim.link(who), sim.link(player)], true)
+		_toast("%s caught you! That will not be forgotten." % who.short_name())
+
 
 func _do_spar(who) -> void:
 	if not sim.combat.start_spar(player, who):

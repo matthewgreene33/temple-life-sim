@@ -8,6 +8,7 @@ const ClockHud = preload("res://scripts/ui/clock_hud.gd")
 const InspectPanel = preload("res://scripts/ui/inspect_panel.gd")
 const NoticeBoardPanel = preload("res://scripts/ui/notice_board_panel.gd")
 const HeldBreath = preload("res://scripts/ui/held_breath.gd")
+const InventoryPanel = preload("res://scripts/ui/inventory_panel.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
 
 const SPEED_LABELS := ["Pause", "1x", "2x", "4x", "8x", "16x", "32x"]
@@ -24,6 +25,7 @@ var highlights_only: CheckButton
 var feed_text: RichTextLabel
 var inspect
 var board
+var inventory
 var held_breath
 var hint_label: Label
 var toast_box: VBoxContainer
@@ -45,6 +47,10 @@ func _ready() -> void:
 	board.sim = sim
 	board.ui = self
 	add_child(board)
+	inventory = InventoryPanel.new()
+	inventory.sim = sim
+	inventory.ui = self
+	add_child(inventory)
 	_build_hint_and_toasts()
 	_build_help()
 
@@ -174,7 +180,7 @@ func _build_help() -> void:
 func _help_text() -> String:
 	if sim.mode.watch:
 		return "WATCHING   WASD/right-drag: pan   Wheel: zoom   Click: inspect   F: follow   G: auto-director   .: next event   Space: pause   1-6: speed   Tab: all-seeing   P: play"
-	return "PLAYING   WASD: walk   E: interact   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch"
+	return "PLAYING   WASD: walk   Right-click: act   E: inventory   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch"
 
 
 # ---------------------------------------------------------------- per frame
@@ -317,6 +323,10 @@ func open_board() -> void:
 	board.open("board")
 
 
+func toggle_inventory() -> void:
+	inventory.toggle()
+
+
 func toggle_journal() -> void:
 	board.toggle("journal")
 
@@ -327,6 +337,9 @@ func close_board() -> void:
 
 ## Escape closes the topmost popup. Returns true if something was closed.
 func close_popups() -> bool:
+	if inventory.visible:
+		inventory.visible = false
+		return true
 	if board.visible:
 		board.visible = false
 		return true

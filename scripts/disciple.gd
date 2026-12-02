@@ -105,6 +105,7 @@ var lead_minutes := 10.0
 var duty_room := ""
 var scheme := {}               # {type: "steal", target, stage}
 var carrying = null
+var coins := 3
 var pending_notice = null
 var notices_read := -1
 var mind = null                # scripts/mind/mind.gd: personality, emotions, beliefs, ambitions
