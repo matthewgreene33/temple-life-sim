@@ -33,6 +33,7 @@ const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
 const PropPlacer = preload("res://scripts/worldgen/prop_placer.gd")
 const SceneryLayer = preload("res://scripts/render/scenery_layer.gd")
+const VoxelView = preload("res://scripts/voxel/voxel_view.gd")
 const TallProp = preload("res://scripts/render/tall_prop.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
@@ -250,6 +251,8 @@ func _ready() -> void:
 	mode = PlayMode.new()
 	mode.sim = self
 	add_child(mode)
+	if OS.get_environment("TEMPLE_VOXEL") == "1":
+		call_deferred("_start_voxel")
 
 	ui = TempleUI.new()
 	ui.sim = self
@@ -520,6 +523,13 @@ func _make_building_styles() -> void:
 		var jit := func(c: Color) -> Color:
 			return Color(clampf(c.r * r.randf_range(0.92, 1.06), 0.0, 1.0), clampf(c.g * r.randf_range(0.92, 1.06), 0.0, 1.0), clampf(c.b * r.randf_range(0.92, 1.06), 0.0, 1.0))
 		map.building_styles[id] = {"wall": w["wall"], "tint": jit.call(w["tint"]), "roof_tint": jit.call(rf["roof_tint"]), "gold": rf["gold"], "wall_name": w["name"], "roof_name": rf["name"]}
+
+
+## Prototype: show the temple as voxel 3D blocks (see scripts/voxel/voxel_view.gd).
+func _start_voxel() -> void:
+	var v = VoxelView.new()
+	add_child(v)
+	v.setup(self)
 
 
 func _new_day() -> void:

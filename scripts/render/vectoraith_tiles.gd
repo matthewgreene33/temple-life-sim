@@ -65,6 +65,11 @@ static var _floor_tex: Texture2D
 static var _tried := false
 
 
+static func terrain_texture() -> Texture2D:
+	texture()
+	return _terrain_tex
+
+
 static func texture() -> Texture2D:
 	if not _tried:
 		_tried = true
