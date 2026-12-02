@@ -31,6 +31,7 @@ const ItemWorld = preload("res://scripts/items/item_world.gd")
 const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
+const PropPlacer = preload("res://scripts/worldgen/prop_placer.gd")
 const TallProp = preload("res://scripts/render/tall_prop.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
@@ -219,7 +220,11 @@ func _ready() -> void:
 	y_sort_enabled = true   # people sort against tall props (trees) by their feet
 	for t in map.objects.keys():
 		var what: String = map.objects[t]
-		if (what == "tree" or what == "lantern") and VectoraithTiles.has(what):
+		if what.begins_with("prop:"):
+			var pp = TallProp.new()
+			add_child(pp)
+			pp.setup(map, t, what.substr(5), what)
+		elif (what == "tree" or what == "lantern") and VectoraithTiles.has(what):
 			var tp = TallProp.new()
 			add_child(tp)
 			tp.setup(map, t, what, what)
@@ -458,6 +463,7 @@ func _apply_courtyard_theme() -> void:
 	var trng := RandomNumberGenerator.new()
 	trng.seed = season_seed * 977 + int(god["id"])
 	map.apply_theme(name_, trng, ponds, trees)
+	PropPlacer.place(map, trng, name_, float(temple.get("wealth", 0.5)))
 
 
 ## Every building gets its own procedurally chosen look when the temple is made: wall material

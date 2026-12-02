@@ -281,6 +281,19 @@ func apply_theme(theme_name: String, rng: RandomNumberGenerator, pond_count: int
 	_rebuild_courtyard_list()
 
 
+## Sets a decorative prop on a courtyard tile (impassable) if nothing important gets cut off.
+func place_prop(t: Vector2i, prop: String, need: Array) -> bool:
+	objects[t] = "prop:" + prop
+	kind[idx(t)] = SOLID
+	astar.set_point_solid(t, true)
+	if _all_reachable(need):
+		return true
+	objects.erase(t)
+	kind[idx(t)] = GROUND
+	astar.set_point_solid(t, false)
+	return false
+
+
 func _rebuild_courtyard_list() -> void:
 	courtyard_tiles.clear()
 	for y in temple_h:
@@ -720,6 +733,8 @@ const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 
 
 func _draw_object(t: Vector2i, what: String) -> void:
+	if what.begins_with("prop:"):
+		return   # tileset props are y-sorted TallProp nodes (scripts/render/tall_prop.gd)
 	var p := Vector2(t.x * TILE, t.y * TILE)
 	var c := tile_center(t)
 	match what:

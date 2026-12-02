@@ -36,6 +36,16 @@ const CROPS := {
 	"lion_r": [Rect2i(320, 40, 32, 56), Vector2i(0, -24), 2],
 }
 
+## Free-standing props (sheet 1 unless marked 2): name -> [sheet, source rect].
+const PROPS := {
+	"bench": [1, Rect2i(66, 4, 60, 26)], "signboard": [1, Rect2i(192, 74, 64, 52)], "lantern_post": [1, Rect2i(166, 128, 18, 94)],
+	"stele": [1, Rect2i(158, 150, 34, 50)], "jar": [1, Rect2i(352, 222, 34, 34)], "barrel": [1, Rect2i(418, 222, 30, 34)],
+	"hedge": [1, Rect2i(448, 224, 64, 32)], "banner": [1, Rect2i(160, 326, 64, 90)], "crates": [1, Rect2i(224, 384, 32, 64)],
+	"signpost": [1, Rect2i(482, 350, 26, 32)], "bush": [1, Rect2i(224, 288, 32, 32)],
+	"big_tree": [2, Rect2i(26, 256, 76, 86)], "guardian": [2, Rect2i(354, 14, 28, 50)], "cart": [2, Rect2i(164, 354, 90, 62)],
+	"hay": [2, Rect2i(190, 478, 62, 34)],
+}
+
 static var _tex: Texture2D
 static var _tex2: Texture2D
 static var _walls: Texture2D
@@ -142,6 +152,25 @@ static func draw_wall(ci: CanvasItem, rect: Rect2, tint := Color.WHITE, vertical
 static func texture2() -> Texture2D:
 	texture()
 	return _tex2
+
+
+static func has_prop(name: String) -> bool:
+	texture()
+	return PROPS.has(name) and _tex != null
+
+
+## Draws a prop standing on the tile whose top-left is `tile_pos`: centred, resting on the tile's bottom edge.
+static func draw_prop(ci: CanvasItem, name: String, tile_pos: Vector2, tile := 32.0) -> bool:
+	if not has_prop(name):
+		return false
+	var p: Array = PROPS[name]
+	var src: Rect2i = p[1]
+	var tx: Texture2D = _tex2 if int(p[0]) == 2 else _tex
+	if tx == null:
+		return false
+	var pos := tile_pos + Vector2((tile - src.size.x) * 0.5, tile - src.size.y)
+	ci.draw_texture_rect_region(tx, Rect2(pos, Vector2(src.size)), Rect2(src))
+	return true
 
 
 static func has(name: String) -> bool:
