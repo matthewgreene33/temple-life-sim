@@ -231,7 +231,7 @@ func _ready() -> void:
 
 	camera = Camera2D.new()
 	camera.position = map.temple_center() + Vector2(120, 0)
-	camera.zoom = Vector2(0.85, 0.85)
+	camera.zoom = Vector2(0.85, 0.85 * TempleMap.OBLIQUE_Y)
 	add_child(camera)
 	camera.make_current()
 
@@ -331,7 +331,22 @@ func toggle_pause() -> void:
 
 # ---------------------------------------------------------------- main loop
 
+## Things that stand upright are scaled back against the camera's vertical squash.
+func _stand_upright() -> void:
+	var inv: float = 1.0 / TempleMap.OBLIQUE_Y
+	for d in cast:
+		if d.scale.y != inv:
+			d.scale = Vector2(1.0, inv)
+	if combat != null and combat.beast != null and combat.beast.scale.y != inv:
+		combat.beast.scale = Vector2(1.0, inv)
+	if season != null and season.hearts != null:
+		for u in season.hearts.units:
+			if is_instance_valid(u) and u.scale.y != inv:
+				u.scale = Vector2(1.0, inv)
+
+
 func _process(delta: float) -> void:
+	_stand_upright()
 	_move_camera(delta)
 	var mins := delta * speed()
 	while mins > 0.0 and not season.ended:
@@ -939,7 +954,7 @@ func _move_camera(delta: float) -> void:
 		dir.y += 1
 	if dir != Vector2.ZERO:
 		follow = false
-		camera.position += dir * 600.0 * delta / camera.zoom.x
+		camera.position += dir * 600.0 * delta / camera.zoom
 	elif follow and selected != null:
 		camera.position = camera.position.lerp(selected.position, minf(1.0, delta * 5.0))
 
@@ -954,14 +969,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_UP:
 				if _mouse_over_panel():
 					return
-				camera.zoom = (camera.zoom * 1.1).clamp(Vector2(0.4, 0.4), Vector2(3, 3))
+				var zz: float = clampf(camera.zoom.x * 1.1, 0.4, 3.0)
+				camera.zoom = Vector2(zz, zz * TempleMap.OBLIQUE_Y)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if _mouse_over_panel():
 					return
-				camera.zoom = (camera.zoom / 1.1).clamp(Vector2(0.4, 0.4), Vector2(3, 3))
+				var zz2: float = clampf(camera.zoom.x / 1.1, 0.4, 3.0)
+				camera.zoom = Vector2(zz2, zz2 * TempleMap.OBLIQUE_Y)
 	elif event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0:
 		follow = false
-		camera.position -= event.relative / camera.zoom.x
+		camera.position -= event.relative / camera.zoom
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:

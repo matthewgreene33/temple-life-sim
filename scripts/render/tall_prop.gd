@@ -17,6 +17,7 @@ func setup(m, t: Vector2i, crop: String, obj: String) -> void:
 	prop = crop
 	object_name = obj
 	position = Vector2(t.x * m.TILE, (t.y + 1) * m.TILE)   # y-sort key: the bottom of the tile
+	scale = Vector2(1.0, 1.0 / m.OBLIQUE_Y)   # stands upright against the camera tilt
 
 
 func _process(_delta: float) -> void:

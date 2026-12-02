@@ -283,7 +283,7 @@ func update_camera(delta: float) -> void:
 			detached = true
 			sim.follow = false
 			director.user_hold = 8.0
-			cam.position += dir * PAN_SPEED * delta / cam.zoom.x
+			cam.position += dir * PAN_SPEED * delta / cam.zoom
 			return
 	var target = director.camera_target()
 	if target == null and sim.follow and sim.selected != null:

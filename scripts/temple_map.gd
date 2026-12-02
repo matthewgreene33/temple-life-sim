@@ -2,6 +2,9 @@ extends Node2D
 ## The temple grounds as a tile grid: rooms, furniture, dust, footprints and paths.
 ## Placeholder art: everything is drawn with coloured rectangles in _draw().
 
+## Oblique view: the camera squashes the vertical axis by this much (a ~38 degree tilt), and
+## anything that should stand upright (people, trees, buildings' fronts) scales back by 1/OBLIQUE_Y.
+const OBLIQUE_Y := 0.78
 const TILE := 32
 ## The grid is a fixed canvas; the temple occupies temple_w x temple_h of it (from the
 ## generated layout), and the rest is the mountain around the walls.
@@ -654,7 +657,9 @@ func _draw() -> void:
 
 	for id in rooms.keys():
 		var rr: Rect2i = rooms[id]["rect"]
-		draw_string(font, Vector2(rr.position.x * TILE + 6, rr.position.y * TILE + 21), rooms[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.92, 0.75))
+		draw_set_transform(Vector2(rr.position.x * TILE + 6, rr.position.y * TILE + 21), 0.0, Vector2(1.0, 1.0 / OBLIQUE_Y))   # upright text
+		draw_string(font, Vector2.ZERO, rooms[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.92, 0.75))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	draw_string(font, Vector2(BOARD.x * TILE - 30, BOARD.y * TILE - 4), "Notice Board", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 0.85))
 	for lb in labels:
 		var lt: Vector2i = lb["tile"]

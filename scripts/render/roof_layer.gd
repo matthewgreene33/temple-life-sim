@@ -7,7 +7,7 @@ const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const ROOF_REGION := Rect2(32, 56, 32, 32)
 const COVER_ALPHA := 0.96
 const FADE_SPEED := 4.0
-const FACADE_H := 36.0   # height of the front wall; the roof sits on top of it, raised by this much
+const FACADE_H := 46.0   # height of the front wall; the roof sits on top of it, raised by this much
 
 var sim
 var alpha := {}          # room id -> current opacity
@@ -85,9 +85,9 @@ func _draw_wall_caps() -> void:
 		if m.kind[m.idx(t)] != m.WALL:
 			continue
 		var p := Vector2(t.x * T, t.y * T)
-		draw_rect(Rect2(p + Vector2(-1, -12), Vector2(T + 2, 12)), Color(0.22, 0.24, 0.29))
-		draw_rect(Rect2(p + Vector2(-1, -12), Vector2(T + 2, 3)), Color(0.50, 0.52, 0.58))
-		draw_rect(Rect2(p + Vector2(-1, -3), Vector2(T + 2, 3)), Color(0.55, 0.14, 0.12))
+		draw_rect(Rect2(p + Vector2(-1, -22), Vector2(T + 2, 22)), Color(0.22, 0.24, 0.29))
+		draw_rect(Rect2(p + Vector2(-1, -22), Vector2(T + 2, 4)), Color(0.50, 0.52, 0.58))
+		draw_rect(Rect2(p + Vector2(-1, -5), Vector2(T + 2, 5)), Color(0.55, 0.14, 0.12))
 
 
 func _draw_exterior() -> void:
