@@ -68,6 +68,28 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 			if around.has_point(t) and not rect.has_point(t) and try.call(t, stores[rng.randi_range(0, stores.size() - 1)]):
 				n += 1
 		placed += n
+	# Low stone fences along the north and south edges of each pond.
+	for rect in map.ponds:
+		for yy in [rect.position.y - 1, rect.end.y]:
+			for xx in range(rect.position.x, rect.end.x):
+				if (xx + yy) % 2 == 0 and try.call(Vector2i(xx, yy), "fence"):
+					placed += 1
+	# Lantern strings: a red post at each end, hung with lanterns, across open courtyard.
+	var strings := 0
+	for t in courtyard:
+		if strings >= (2 if natural else 1):
+			break
+		var far := Vector2i(t.x + 4, t.y)
+		if blocked.has(t) or blocked.has(far):
+			continue
+		var clear := true
+		for dx in range(0, 5):
+			var q := Vector2i(t.x + dx, t.y)
+			if map.paths.has(q) or map.objects.has(q) or not map.walkable(q) or map.room_ids[map.idx(q)] != "courtyard":
+				clear = false
+		if clear and try.call(t, "lantern_string") and try.call(far, "none"):
+			strings += 1
+			placed += 2
 	# A cart and a signpost near the Mountain Gate.
 	var g: Vector2i = map.GATE_INSIDE
 	for off in [Vector2i(-5, -2), Vector2i(5, -2), Vector2i(-6, -3), Vector2i(6, -3)]:

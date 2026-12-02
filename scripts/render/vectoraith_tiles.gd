@@ -44,7 +44,11 @@ const PROPS := {
 	"signpost": [1, Rect2i(482, 350, 26, 32)], "bush": [1, Rect2i(224, 288, 32, 32)],
 	"big_tree": [2, Rect2i(26, 256, 76, 86)], "guardian": [2, Rect2i(354, 14, 28, 50)], "cart": [2, Rect2i(164, 354, 90, 62)],
 	"hay": [2, Rect2i(190, 478, 62, 34)],
+	# sheet 0: low stone fence, and a lantern string between two red posts (anchored at its left post)
+	"fence": [0, Rect2i(432, 320, 32, 20)],
+	"lantern_string": [0, Rect2i(364, 400, 136, 50), "left"],
 }
+const BRIDGE := Rect2(0, 366, 160, 25)   # stone arch bridge, sheet 0
 
 static var _tex: Texture2D
 static var _tex2: Texture2D
@@ -154,6 +158,15 @@ static func texture2() -> Texture2D:
 	return _tex2
 
 
+## A stone bridge stretched over `rect` (world pixels).
+static func draw_bridge(ci: CanvasItem, rect: Rect2) -> bool:
+	texture()
+	if _floor_tex == null:
+		return false
+	ci.draw_texture_rect_region(_floor_tex, rect, BRIDGE)
+	return true
+
+
 static func has_prop(name: String) -> bool:
 	texture()
 	return PROPS.has(name) and _tex != null
@@ -165,10 +178,17 @@ static func draw_prop(ci: CanvasItem, name: String, tile_pos: Vector2, tile := 3
 		return false
 	var p: Array = PROPS[name]
 	var src: Rect2i = p[1]
-	var tx: Texture2D = _tex2 if int(p[0]) == 2 else _tex
+	var tx: Texture2D = _tex
+	match int(p[0]):
+		0:
+			tx = _floor_tex
+		2:
+			tx = _tex2
 	if tx == null:
 		return false
 	var pos := tile_pos + Vector2((tile - src.size.x) * 0.5, tile - src.size.y)
+	if p.size() > 2 and p[2] == "left":
+		pos = tile_pos + Vector2(tile * 0.5 - 6.0, tile - src.size.y)
 	ci.draw_texture_rect_region(tx, Rect2(pos, Vector2(src.size)), Rect2(src))
 	return true
 

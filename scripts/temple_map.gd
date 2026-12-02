@@ -83,7 +83,9 @@ var training_spots: Array = []
 var courtyard_tiles: Array = []
 var theme := "stone"          # courtyard ground: stone, grass, dirt or sand (set by the god's character)
 var building_styles := {}   # room id -> {wall, tint, roof_tint, gold}: generated per building by main.gd
-var ponds: Array = []         # Rect2i of ponds made by apply_theme
+var ponds: Array = []
+var bridges: Array = []        # Rect2i spans of stone bridges across ponds
+var bridge_tiles := {}         # Rect2i of ponds made by apply_theme
 var astar := AStarGrid2D.new()
 var focus_id := "buddha"   # what sits on the altar: set by the simulation
 
@@ -278,7 +280,26 @@ func apply_theme(theme_name: String, rng: RandomNumberGenerator, pond_count: int
 			objects.erase(t)
 			kind[idx(t)] = GROUND
 			astar.set_point_solid(t, false)
+	_add_bridges(rng)
 	_rebuild_courtyard_list()
+
+
+## A stone arch bridge across each pond that is wide enough, so ponds are crossed, not walked round.
+func _add_bridges(_rng: RandomNumberGenerator) -> void:
+	for rect in ponds:
+		if rect.size.x < 3 or rect.size.y < 2:
+			continue
+		var row: int = rect.position.y + rect.size.y / 2
+		var span := Rect2i(rect.position.x, row, rect.size.x, 1)
+		# Both ends must meet walkable ground for the bridge to connect anything.
+		if not walkable(Vector2i(rect.position.x - 1, row)) or not walkable(Vector2i(rect.end.x, row)):
+			continue
+		for x in range(span.position.x, span.end.x):
+			var t := Vector2i(x, row)
+			bridge_tiles[t] = true
+			kind[idx(t)] = GROUND
+			astar.set_point_solid(t, false)
+		bridges.append(span)
 
 
 ## Sets a decorative prop on a courtyard tile (impassable) if nothing important gets cut off.
@@ -610,7 +631,9 @@ func _draw() -> void:
 			else:
 				col = rooms[rid]["floor"]
 			draw_rect(r, col)
-			if k == WATER and VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4):
+			if bridge_tiles.has(t):
+				VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4)
+			elif k == WATER and VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4):
 				_draw_pond_rim(t, r)
 			elif rid == "courtyard" and theme != "stone" and (k == GROUND or k == FLOOR) and not paths.has(t) \
 					and VectoraithTiles.draw_terrain(self, r, theme, (x * 7 + y * 11 + x / 2) % 4):
@@ -644,6 +667,8 @@ func _draw() -> void:
 					draw_circle(r.position + o, 2.5, Color(0.18, 0.12, 0.08, 0.85))
 					draw_circle(r.position + o + Vector2(0, 5), 2.0, Color(0.18, 0.12, 0.08, 0.85))
 
+	for sp in bridges:
+		VectoraithTiles.draw_bridge(self, Rect2(Vector2(sp.position.x * TILE - 4, sp.position.y * TILE + 2), Vector2(sp.size.x * TILE + 8, 28)))
 	for st in steps:
 		for j in 4:
 			draw_rect(Rect2(Vector2(st.x * TILE + 2, st.y * TILE + 3 + j * 7), Vector2(TILE - 4, 3)), COURTYARD_A.lightened(0.18))
