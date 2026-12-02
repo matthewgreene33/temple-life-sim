@@ -95,8 +95,17 @@ func test_layouts_are_valid_for_many_gods() -> void:
 		var hall_risk: float = L["feng_shui"]["rooms"]["buddha_hall"]
 		if L["spirit_wall"].is_empty() and L["bridge_kind"] != "zigzag":
 			without_wall += 1
-			# Terrace walls with off-axis stairs also block the straight spirit line.
-			assert_true(hall_risk > 0.0 or not L["terraces"].is_empty(), "layout %d: open axis exposes the main hall" % i)
+			# A Hall whose door looks straight down an open line to the gate is exposed. (Halls off the
+			# gate's line, or behind a terrace wall or pond, are not on the spirits' path.)
+			var gate: Vector2i = L["gates"][0]["tiles"][0]
+			var door: Vector2i = L["rooms"]["buddha_hall"]["doors"][0]
+			var open_line: bool = absi(door.x - gate.x) <= 1
+			for y in range(door.y + 1, gate.y):
+				var k: int = L["kind"][y * TempleLayout.GRID_W + gate.x]
+				if k == TempleLayout.WALL or k == TempleLayout.WATER or k == TempleLayout.ROCK:
+					open_line = false
+			if open_line:
+				assert_true(hall_risk > 0.0, "layout %d: open axis exposes the main hall" % i)
 		elif not L["spirit_wall"].is_empty():
 			with_wall += 1
 			assert_eq(hall_risk, 0.0, "layout %d: spirit wall protects the main hall" % i)

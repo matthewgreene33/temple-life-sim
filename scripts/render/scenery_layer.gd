@@ -71,8 +71,8 @@ func _draw() -> void:
 	# --- ground
 	for y in range(y0, y1):
 		for x in range(x0, x1):
-			if x >= 0 and x < tw and y >= 0 and y < th:
-				continue
+			if x >= 0 and x < tw and y >= 0 and y < th and map.kind[map.idx(Vector2i(x, y))] != map.ROCK:
+				continue   # inside the walls; the mountain in the bays between the temple's blocks is drawn here too
 			var r := Rect2(Vector2(x * T, y * T), Vector2(T, T))
 			var mountain: bool = y < 0 or x < -2 or x >= tw + 3
 			var kind_name := "dirt" if mountain else ground
@@ -109,6 +109,19 @@ func _draw() -> void:
 	_blit(int(PALACE[0]), PALACE[1], Vector2((tw * 0.5) * T, -2.0 * T), 0.5, Color(0.85, 0.88, 0.95))
 	_blit(int(FORTRESS[0]), FORTRESS[1], Vector2((tw + 9) * T, (th * 0.5) * T), 0.45, Color(0.88, 0.9, 0.95))
 	# --- woods: trees and shrubs on the grass and the mountainside
+	# Trees in the bays of mountain the temple's outline wraps around.
+	for y in range(1, th - 1):
+		for x in range(1, tw - 1):
+			if rng.randf() > 0.09:
+				continue
+			var clear := true
+			for dy in range(-1, 3):
+				for dx in range(-1, 2):
+					var nt := Vector2i(x + dx, y + dy)
+					if map.in_bounds(nt) and nt.x < tw and nt.y < th and map.kind[map.idx(nt)] != map.ROCK:
+						clear = false
+			if clear:
+				_blit(1, Rect2i(224, 288, 32, 64), Vector2(x * T + 16, y * T + T), 1.0)
 	for i in 170:
 		var tx: int = rng.randi_range(x0, x1 - 1)
 		var ty: int = rng.randi_range(y0, y1 - 1)
