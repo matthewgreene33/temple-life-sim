@@ -46,6 +46,10 @@ const ROOM_DEFS := [
 		"doors": [Vector2i(13, 21), Vector2i(13, 22)], "floor": Color(0.40, 0.33, 0.25)},
 	{"id": "woodshed", "name": "Woodshed", "rect": Rect2i(35, 21, 8, 8),
 		"doors": [Vector2i(35, 24)], "floor": Color(0.36, 0.30, 0.22)},
+	{"id": "elders_court", "name": "Elders' Court", "rect": Rect2i(1, 11, 10, 5),
+		"doors": [Vector2i(5, 15)], "floor": Color(0.45, 0.34, 0.26)},
+	{"id": "prior_quarters", "name": "Prior's Quarters", "rect": Rect2i(34, 11, 9, 5),
+		"doors": [Vector2i(34, 13)], "floor": Color(0.47, 0.33, 0.24)},
 ]
 
 var COURTYARD_A := Color(0.56, 0.54, 0.47)
@@ -66,7 +70,12 @@ var seats: Array = []    # refectory seats (Vector2i)
 var seat_across := {}    # seat -> the seat facing it across the table
 var head_seats: Array = []
 var cushions: Array = [] # prayer cushions (Vector2i)
-var beds: Array = []     # {tile, dorm}
+var beds: Array = []     # {tile, dorm}: the dormitory beds (outer and inner disciples)
+var elder_beds: Array = []   # {tile, dorm}: the Elders' Court cells
+var prior_bed := {}          # {tile, dorm}: the Prior's own bed
+var paths := {}              # Vector2i -> true: worn stone paths (drawn, walkable ground)
+var steps: Array = []        # stairs through terrace retaining walls
+var terraces: Array = []
 var training_spots: Array = []
 var courtyard_tiles: Array = []
 var astar := AStarGrid2D.new()
@@ -169,6 +178,11 @@ func _build_from(L: Dictionary) -> void:
 	head_seats = L["head_seats"].duplicate()
 	cushions = L["cushions"].duplicate()
 	beds = L["beds"].duplicate(true)
+	elder_beds = L.get("elder_beds", []).duplicate(true)
+	prior_bed = L.get("prior_bed", {}).duplicate(true)
+	paths = L.get("paths", {}).duplicate()
+	steps = L.get("steps", []).duplicate()
+	terraces = L.get("terraces", []).duplicate(true)
 	training_spots = L["training_spots"].duplicate()
 	temple_w = L["w"]
 	temple_h = L["h"]
@@ -251,6 +265,16 @@ func _build() -> void:
 		beds.append({"tile": t, "dorm": "east_dorm"})
 		objects[t] = "bed"
 
+	# Elders' Court: four cells in a row. The Prior sleeps in a building of their own.
+	for x in [2, 4, 6, 8]:
+		var et := Vector2i(x, 12)
+		elder_beds.append({"tile": et, "dorm": "elders_court"})
+		objects[et] = "bed"
+	_solid("table", [Vector2i(5, 13)])
+	prior_bed = {"tile": Vector2i(36, 12), "dorm": "prior_quarters"}
+	objects[prior_bed["tile"]] = "bed"
+	_solid("desk", [Vector2i(39, 13)])
+
 	# Refectory: two long tables, benches both sides.
 	for x in range(3, 11):
 		_solid("table", [Vector2i(x, 20), Vector2i(x, 24)])
@@ -273,7 +297,7 @@ func _build() -> void:
 	_solid("board", [BOARD])
 	_solid("burner", [BURNER])
 	_solid("well", [WELL])
-	_solid("tree", [Vector2i(6, 14), Vector2i(37, 15), Vector2i(17, 27), Vector2i(28, 27)])
+	_solid("tree", [Vector2i(13, 13), Vector2i(31, 13), Vector2i(17, 27), Vector2i(28, 27)])
 	for y in range(19, 24, 2):
 		for x in range(17, 27, 2):
 			training_spots.append(Vector2i(x, y))
@@ -441,6 +465,8 @@ func _draw() -> void:
 			else:
 				col = rooms[rid]["floor"]
 			draw_rect(r, col)
+			if k == GROUND and paths.has(t):
+				draw_rect(r.grow(-1.0), col.darkened(0.14))
 			if k == FLOOR and rid != "courtyard" and dust[i] > 0.02:
 				var dc := DUST_COLOR
 				dc.a = dust[i] * 0.55
@@ -452,6 +478,9 @@ func _draw() -> void:
 					draw_circle(r.position + o, 2.5, Color(0.18, 0.12, 0.08, 0.85))
 					draw_circle(r.position + o + Vector2(0, 5), 2.0, Color(0.18, 0.12, 0.08, 0.85))
 
+	for st in steps:
+		for j in 4:
+			draw_rect(Rect2(Vector2(st.x * TILE + 2, st.y * TILE + 3 + j * 7), Vector2(TILE - 4, 3)), COURTYARD_A.lightened(0.18))
 	for t in objects.keys():
 		_draw_object(t, objects[t])
 

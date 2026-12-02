@@ -92,3 +92,4 @@ func test_minds_live_three_days() -> void:
 	for d in sim.cast:
 		assert_true("Mind" in sim.describe(d), "describe shows the mind for %s" % d.short_name())
 	H.stop(sim)
+

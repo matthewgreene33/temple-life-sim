@@ -12,7 +12,9 @@ extends RefCounted
 ##   opts: {"weights": Pantheon.temple_weights(god), "wealth": 0..1, "god": god (optional)}
 ##
 ## The slice's simulation needs a few rooms and spots to exist, so every layout always has:
-##   rooms buddha_hall, west_dorm, east_dorm (8 beds each, west first), refectory, woodshed
+##   rooms buddha_hall, west_dorm, east_dorm (8 beds each, west first), refectory, woodshed,
+##         prior_quarters (the Prior's own building, one bed -> prior_bed),
+##         elders_court (a courtyard of cells for the other Elders, 4 beds -> elder_beds)
 ##   spots BOARD, BOARD_FRONT, BURNER, WELL, WELL_SIDE, PRIOR_SPOT, INCENSE_SPOT, COOK_SPOT,
 ##         REFECTORY_ENTRY, HIDE_SPOT, NAP_SPOT, GATE_INSIDE, DUEL_SPOT_A, DUEL_SPOT_B
 ## Extra rooms and outdoor areas are additions the rest of the game can pick up as it grows.
@@ -33,7 +35,8 @@ const GRID_H := 60
 ## centre: one solid prop in the middle.
 const BUILDINGS := {
 	"scripture_pavilion": {"name": "Scripture Pavilion", "floor": Color(0.42, 0.34, 0.30), "wall": ["shelf"], "centre": "desk", "high": true},
-	"abbot_quarters": {"name": "Abbot's Quarters", "floor": Color(0.47, 0.33, 0.24), "wall": ["screen"], "floor_props": ["bed"], "centre": "desk", "high": true},
+	"prior_quarters": {"name": "Prior's Quarters", "floor": Color(0.47, 0.33, 0.24), "wall": ["screen"], "centre": "desk", "high": true},
+	"elders_court": {"name": "Elders' Court", "floor": Color(0.45, 0.34, 0.26), "high": true},
 	"healing_hall": {"name": "Hall of Healing", "floor": Color(0.44, 0.40, 0.31), "wall": ["herb_shelf"], "floor_props": ["cot", "cot", "cot"], "pair": "discipline_hall"},
 	"discipline_hall": {"name": "Hall of Discipline", "floor": Color(0.38, 0.28, 0.24), "wall": ["cane_rack", "bench"], "centre": "desk", "pair": "healing_hall"},
 	"armoury": {"name": "Armoury", "floor": Color(0.36, 0.33, 0.31), "wall": ["weapon_rack"], "pair": "forge_court"},
@@ -103,6 +106,10 @@ static func validate(L: Dictionary) -> Array:
 			must.append(["door of " + id, d])
 	for b in L["beds"]:
 		must.append(["bed", b["tile"]])
+	for b in L["elder_beds"]:
+		must.append(["elder bed", b["tile"]])
+	if not L["prior_bed"].is_empty():
+		must.append(["prior bed", L["prior_bed"]["tile"]])
 	for s in L["seats"]:
 		must.append(["seat", s])
 	for c in L["cushions"]:
@@ -114,6 +121,8 @@ static func validate(L: Dictionary) -> Array:
 			problems.append("%s at %s unreachable" % [m[0], str(m[1])])
 	if L["beds"].size() < 16:
 		problems.append("only %d beds" % L["beds"].size())
+	if L["elder_beds"].size() < 4 or L["prior_bed"].is_empty():
+		problems.append("Elders have no quarters")
 	return problems
 
 
@@ -137,9 +146,26 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 	var y_main := 9
 	var y_gap := y_main + hb
 	var y_mid0 := y_gap + 1
-	var mid_h := 12
+	var mid_h := rng.randi_range(12, 13) if n_mid == 1 else 12
+	var y_mid: Array = []
+	for k in n_mid:
+		y_mid.append(y_mid0 + k * mid_h + (0 if k == 0 else 1))
 	var y_front := y_mid0 + n_mid * mid_h
 	var h := y_front + 13
+	var margin := rng.randi_range(2, 3)        # how far the side buildings sit from the outer wall
+	var side_w := rng.randi_range(11, 13)          # width of the side buildings
+	# The outline: each band of the grounds sits a few tiles in from the outer wall, so the
+	# compound steps in and out along the mountain (funnel, bulge, zigzag...) instead of a box.
+	var ins := {"back": 0, "main": 0, "mid": 0, "front": 0}
+	if rng.randf() < 0.8:
+		ins["back"] = rng.randi_range(0, maxi(0, mini(6, w / 2 - 7 - margin - side_w)))
+		ins["main"] = rng.randi_range(0, 3)
+		ins["mid"] = rng.randi_range(0, mini(3, side_w - 9))
+		ins["front"] = rng.randi_range(0, 3)
+	var ib: int = ins["back"]
+	var im: int = ins["main"]
+	var imid: int = ins["mid"]
+	var i_front: int = ins["front"]
 	var cx := w / 2
 	var ax0 := cx - 1
 	var ax1 := cx
@@ -168,6 +194,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		"beds": [], "seats": [], "seat_across": {}, "head_seats": [], "cushions": [], "training_spots": [],
 		"spots": {}, "gates": [], "spirit_wall": [], "thresholds": thresholds, "door_guardians": door_guardians,
 		"bridge": [], "bridge_kind": "", "secret_door": Vector2i(-1, -1), "array_nodes": [],
+		"elder_beds": [], "prior_bed": {}, "paths": {}, "steps": [], "terraces": [],
 		"palette": {
 			"wall": PALETTES.get(colour, PALETTES["red"]).lerp(Color(0.24, 0.15, 0.12), 0.45),
 			"accent": PALETTES.get(colour, PALETTES["red"]),
@@ -219,23 +246,24 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		L["secret_door"] = sd
 		L["notes"].append("A loose panel behind the statue opens onto the back terrace. Almost nobody knows.")
 
-	_dorm(L, "west_dorm", "West Dormitory", Rect2i(1, y_main, 11, hb), false, dorm_doors_south)
-	_dorm(L, "east_dorm", "East Dormitory", Rect2i(w - 12, y_main, 11, hb), true, dorm_doors_south)
+	_dorm(L, "west_dorm", "West Dormitory", Rect2i(1 + im, y_main, 11, hb), false, dorm_doors_south)
+	_dorm(L, "east_dorm", "East Dormitory", Rect2i(w - 12 - im, y_main, 11, hb), true, dorm_doors_south)
 
 	# ---- choose the extra buildings for the slots.
 	var slots: Array = []
 	slots.append({"id": "HC", "rect": Rect2i(cx - 6, 1, 12, 7), "door": "S", "high": true})
-	slots.append({"id": "HL", "rect": Rect2i(3, 1, 11, 7), "door": "S", "high": true, "pair_with": "HR"})
-	slots.append({"id": "HR", "rect": Rect2i(w - 14, 1, 11, 7), "door": "S", "high": true, "pair_with": "HL"})
+	slots.append({"id": "HL", "rect": Rect2i(margin + 1 + ib, 1, side_w - 1, 7), "door": "S", "high": true, "pair_with": "HR"})
+	slots.append({"id": "HR", "rect": Rect2i(w - margin - side_w - ib, 1, side_w - 1, 7), "door": "S", "high": true, "pair_with": "HL"})
 	for k in n_mid:
-		var ym := y_mid0 + k * mid_h + (0 if k == 0 else 1)
-		slots.append({"id": "ML%d" % k, "rect": Rect2i(2, ym, 12, 9), "door": "E", "pair_with": "MR%d" % k})
-		slots.append({"id": "MR%d" % k, "rect": Rect2i(w - 14, ym, 12, 9), "door": "W", "pair_with": "ML%d" % k})
+		var ym: int = y_mid[k]
+		slots.append({"id": "ML%d" % k, "rect": Rect2i(margin + imid, ym, side_w - imid, 9), "door": "E", "pair_with": "MR%d" % k})
+		slots.append({"id": "MR%d" % k, "rect": Rect2i(w - margin - side_w, ym, side_w - imid, 9), "door": "W", "pair_with": "ML%d" % k})
 	var assign := _assign_buildings(rng, slots, build_w)
 	var ruined_slot := ""
 	if wealth < 0.35 and not assign.is_empty():
-		var keys := assign.keys()
-		ruined_slot = keys[rng.randi_range(0, keys.size() - 1)]
+		var keys := assign.keys().filter(func(k): return assign[k] != "prior_quarters" and assign[k] != "elders_court")
+		if not keys.is_empty():
+			ruined_slot = keys[rng.randi_range(0, keys.size() - 1)]
 	for s in slots:
 		if not assign.has(s["id"]):
 			_fill_empty_slot(L, rng, s)
@@ -265,15 +293,15 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 
 	# Second courtyard (bigger temples): a garden or a pond around the axis.
 	if n_mid > 1:
-		var y2 := y_mid0 + mid_h + 1
+		var y2: int = y_mid[1]
 		for p in [Vector2i(cx - 5, y2 + 2), Vector2i(cx + 4, y2 + 2), Vector2i(cx - 5, y2 + 7), Vector2i(cx + 4, y2 + 7)]:
 			_solid(L, "tree" if rng.randf() < 0.5 else "lantern", [p])
 		L["labels"].append({"text": "Inner Courtyard", "tile": Vector2i(cx - 4, y2 + 4), "size": 12, "dark": true})
 
 	# ---- front band: refectory on one side, woodshed on the other.
 	var ref_west := rng.randf() < 0.7
-	_refectory(L, Rect2i(1 if ref_west else w - 14, y_front, 13, 12), not ref_west)
-	_woodshed(L, Rect2i(w - 9 if ref_west else 1, y_front + 4, 8, 8), not ref_west)
+	_refectory(L, Rect2i(1 + i_front if ref_west else w - 14 - i_front, y_front, 13, 12), not ref_west)
+	_woodshed(L, Rect2i(w - 9 - i_front if ref_west else 1 + i_front, y_front + 4, 8, 8), not ref_west)
 
 	# Mountain Gate, spirit wall, pond and bridge.
 	var gate_tiles := [Vector2i(ax0, h - 1), Vector2i(ax1, h - 1)]
@@ -291,7 +319,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		_pond(L, Rect2i(cx - 4, y_front + 1, 8, 5), zigzag)
 	if side_gate:
 		var west_side := rng.randf() < 0.5
-		var gx := 0 if west_side else w - 1
+		var gx := im if west_side else w - 1 - im
 		L["gates"].append({"name": "Woodcutters' Gate", "tiles": [Vector2i(gx, y_gap)], "dir": Vector2i(1 if west_side else -1, 0), "main": false})
 		L["notes"].append("A woodcutters' gate was knocked through the %s wall in a hurry, in a straight line with the dormitory doors." % ("west" if west_side else "east"))
 	if watch_posts:
@@ -300,6 +328,14 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		if _kind(L, t) == GROUND and L["room_ids"][_i(t)] == "courtyard":
 			_solid(L, "tree", [t])
 
+	# ---- the shape of the grounds: an irregular outline, terraces climbing the slope, worn paths.
+	_carve_outline(L, ins, y_main, y_gap, y_front)
+	_notches(L, rng)
+	var rows: Array = [y_gap, y_front - 1]
+	if n_mid > 1:
+		rows.append(y_mid[1] - 1)
+	_terraces(L, rng, rows, margin + side_w, 0.8 if site == "peak" or site == "cliff" else 0.4)
+	_paths(L)
 	_place_array_nodes(L, rng)
 	L["feng_shui"] = analyse_feng_shui(L)
 	return L
@@ -311,14 +347,15 @@ static func _assign_buildings(rng: RandomNumberGenerator, slots: Array, build_w:
 		if BUILDINGS.has(k) and float(build_w[k]) > 0.0:
 			pool[k] = float(build_w[k])
 	var assign := {}
-	# The highest, most private spot: the Scripture Pavilion if the god cares for learning, else the Abbot.
+	# The highest, most private spot on the axis is always the Prior's own building. The Elders get
+	# a walled court of their own on one side of it; the Scripture Pavilion may take the other.
 	var scholarly := float(pool.get("scripture_pavilion", 0.0)) > 1.0
-	assign["HC"] = "scripture_pavilion" if scholarly else "abbot_quarters"
-	pool.erase(assign["HC"])
-	var side_high := "abbot_quarters" if scholarly else "scripture_pavilion"
-	if rng.randf() < 0.8:
-		assign["HL" if rng.randf() < 0.5 else "HR"] = side_high
-	pool.erase(side_high)
+	assign["HC"] = "prior_quarters"
+	var elder_side := "HL" if rng.randf() < 0.5 else "HR"
+	assign[elder_side] = "elders_court"
+	if scholarly or rng.randf() < 0.75:
+		assign["HR" if elder_side == "HL" else "HL"] = "scripture_pavilion"
+	pool.erase("scripture_pavilion")
 	for s in slots:
 		if assign.has(s["id"]) or pool.is_empty():
 			continue
@@ -343,7 +380,7 @@ static func _place_building(L: Dictionary, rng: RandomNumberGenerator, b: String
 	var r: Rect2i = slot["rect"]
 	if def.get("small", false):
 		r = Rect2i(r.position + Vector2i(2, 1), Vector2i(maxi(7, r.size.x - 4), maxi(6, r.size.y - 2)))
-	elif rng.randf() < 0.4:
+	elif rng.randf() < 0.4 and b != "prior_quarters" and b != "elders_court":
 		r = Rect2i(r.position + Vector2i(1, 0), Vector2i(r.size.x - 2, r.size.y))   # some variation in size
 	var name: String = def["name"]
 	if def.get("outdoor", false):
@@ -363,7 +400,14 @@ static func _place_building(L: Dictionary, rng: RandomNumberGenerator, b: String
 		floor_col = floor_col.darkened(0.3)
 		L["notes"].append("The %s burned in a fire years ago and was never properly rebuilt." % def["name"])
 	_room(L, b, name, r, [door], floor_col, {"building": b, "ruined": ruined})
+	if b == "elders_court":
+		_elders_court(L, r)
+		return
 	_furnish(L, rng, b, def, r, [door])
+	if b == "prior_quarters":
+		var bed := r.position + Vector2i(2, 2)
+		L["objects"][bed] = "bed"
+		L["prior_bed"] = {"tile": bed, "dorm": b}
 
 
 static func _furnish(L: Dictionary, rng: RandomNumberGenerator, id: String, def: Dictionary, r: Rect2i, doors: Array) -> void:
@@ -439,6 +483,19 @@ static func _dorm(L: Dictionary, id: String, name: String, r: Rect2i, mirror: bo
 		L["objects"][t] = "bed"
 
 
+## The Elders' Court: four cells in a row under the north wall and a tea table, all of it
+## walled off from the dormitories. One bed each for up to three Elders (and a spare).
+static func _elders_court(L: Dictionary, r: Rect2i) -> void:
+	var inner := Rect2i(r.position + Vector2i(1, 1), r.size - Vector2i(2, 2))
+	for off in [0, 2, 4, 6]:
+		var t := inner.position + Vector2i(off, 0)
+		L["objects"][t] = "bed"
+		L["elder_beds"].append({"tile": t, "dorm": "elders_court"})
+	_solid(L, "table", [inner.get_center() + Vector2i(0, 1)])
+	L["objects"][inner.position + Vector2i(1, 2)] = "chest"
+	L["objects"][inner.position + Vector2i(inner.size.x - 2, 2)] = "chest"
+
+
 static func _refectory(L: Dictionary, r: Rect2i, mirror: bool) -> void:
 	var m := func(rel: Vector2i) -> Vector2i:
 		return r.position + Vector2i((r.size.x - 1 - rel.x) if mirror else rel.x, rel.y)
@@ -467,6 +524,217 @@ static func _woodshed(L: Dictionary, r: Rect2i, mirror: bool) -> void:
 	_solid(L, "log", [m.call(Vector2i(5, 6))])
 	L["spots"]["HIDE_SPOT"] = m.call(Vector2i(4, 6))
 	L["spots"]["NAP_SPOT"] = m.call(Vector2i(2, 5))
+
+
+## Fills the strip outside each band's inset with mountain rock and walls its edge.
+static func _carve_outline(L: Dictionary, ins: Dictionary, y_main: int, y_gap: int, y_front: int) -> void:
+	var w: int = L["w"]
+	var h: int = L["h"]
+	var cut := false
+	for y in h:
+		var i: int = ins["back"] if y < y_main else (ins["main"] if y <= y_gap else (ins["mid"] if y < y_front else ins["front"]))
+		if i <= 0:
+			continue
+		cut = true
+		for x in range(0, i):
+			for xx in [x, w - 1 - x]:
+				var t := Vector2i(xx, y)
+				_put(L, t, ROCK)
+				L["room_ids"][_i(t)] = "outside"
+				L["objects"].erase(t)
+	# Wall every open tile that touches the rock.
+	for y in h:
+		for x in w:
+			var t := Vector2i(x, y)
+			if _kind(L, t) != GROUND:
+				continue
+			for off in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+				if _kind(L, t + off) == ROCK and L["room_ids"][_i(t + off)] == "outside" and _in_temple(L, t + off):
+					_put(L, t, WALL)
+					break
+	if cut:
+		L["notes"].append("The compound steps in as it climbs: the builders walled only what the mountain left them.")
+
+
+## Cuts the corners off the compound where nothing is built there, so the outline follows the
+## mountain instead of a ruled rectangle. Bigger notches are tried first and shrink to fit.
+static func _notches(L: Dictionary, rng: RandomNumberGenerator) -> void:
+	var w: int = L["w"]
+	var h: int = L["h"]
+	var made := 0
+	for corner in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		if rng.randf() > 0.5:
+			continue
+		var want_w := rng.randi_range(4, 9)
+		var want_h := rng.randi_range(3, 7)
+		for shrink in 6:
+			var nw := maxi(3, want_w - shrink)
+			var nh := maxi(2, want_h - shrink)
+			var x0 := 0 if corner.x == 0 else w - nw
+			var y0 := 0 if corner.y == 0 else h - nh
+			var n := Rect2i(x0, y0, nw, nh)
+			if _notch_free(L, n, corner):
+				_apply_notch(L, n, corner)
+				made += 1
+				break
+	if made > 0:
+		L["notes"].append("The walls follow the mountain: %d corner%s of the grounds have been cut away by the rock." % [made, "s" if made > 1 else ""])
+
+
+static func _notch_free(L: Dictionary, n: Rect2i, corner: Vector2i) -> bool:
+	var bx := n.end.x if corner.x == 0 else n.position.x - 1
+	var by := n.end.y if corner.y == 0 else n.position.y - 1
+	var x_lo := mini(n.position.x, bx)
+	var x_hi := maxi(n.end.x - 1, bx)
+	var y_lo := mini(n.position.y, by)
+	var y_hi := maxi(n.end.y - 1, by)
+	for y in range(y_lo, y_hi + 1):
+		for x in range(x_lo, x_hi + 1):
+			var t := Vector2i(x, y)
+			if L["gates"].any(func(g): return g["tiles"].any(func(gt): return (gt - t).abs().x + (gt - t).abs().y <= 2)):
+				return false
+			var k := _kind(L, t)
+			if k != GROUND and k != WALL:
+				return false
+			if L["room_ids"][_i(t)] != "courtyard" or L["objects"].has(t):
+				return false
+	return true
+
+
+static func _apply_notch(L: Dictionary, n: Rect2i, corner: Vector2i) -> void:
+	var bx := n.end.x if corner.x == 0 else n.position.x - 1
+	var by := n.end.y if corner.y == 0 else n.position.y - 1
+	for y in range(n.position.y, n.end.y):
+		for x in range(n.position.x, n.end.x):
+			var t := Vector2i(x, y)
+			_put(L, t, ROCK)
+			L["room_ids"][_i(t)] = "outside"
+	# New wall along the cut edges.
+	for y in range(n.position.y, n.end.y):
+		_put(L, Vector2i(bx, y), WALL)
+	for x in range(n.position.x, n.end.x):
+		_put(L, Vector2i(x, by), WALL)
+	_put(L, Vector2i(bx, by), WALL)
+
+
+## Retaining walls across the grounds with stairs through them: each side of one is a level
+## higher than the other. The stairs sit off the axis more often than not, and a wall with no
+## stairs on the axis also blocks the straight line spirits like to travel.
+static func _terraces(L: Dictionary, rng: RandomNumberGenerator, rows: Array, lane_x: int, chance: float) -> void:
+	var w: int = L["w"]
+	var cx: int = L["cx"]
+	for y in rows:
+		if rng.randf() > chance:
+			continue
+		var snap := _snapshot(L)
+		var off: int = [0, 0, -4, 4, -6, 6][rng.randi_range(0, 5)]
+		var stair_x: Array = [cx - 1 + off, cx + off]
+		if rng.randf() < 0.4:
+			stair_x.append_array([cx - 2 + off, cx + 1 + off])
+		# Side stairs by the lanes so every building on the level can reach the others.
+		stair_x.append_array([lane_x + 1, lane_x + 2, w - lane_x - 3, w - lane_x - 2])
+		for d_room in L["rooms"].values():
+			for d in d_room["doors"]:
+				if d.y == y - 1:
+					stair_x.append(d.x)
+		for g in L["gates"]:
+			for gt in g["tiles"]:
+				if gt.y == y:
+					stair_x.append(gt.x + (1 if g["dir"].x > 0 else -1))
+		var wall_tiles: Array = []
+		var steps: Array = []
+		for x in range(1, w - 1):
+			var t := Vector2i(x, y)
+			if _kind(L, t) != GROUND or L["room_ids"][_i(t)] != "courtyard" or L["objects"].has(t):
+				continue
+			if x in stair_x:
+				steps.append(t)
+			else:
+				wall_tiles.append(t)
+		if wall_tiles.size() < 12:
+			continue
+		for t in wall_tiles:
+			_put(L, t, WALL)
+		L["steps"].append_array(steps)
+		L["terraces"].append({"row": y, "steps": steps})
+		if not validate(L).is_empty():
+			_restore(L, snap)
+			L["steps"] = snap["steps"]
+			L["terraces"] = snap["terraces"]
+	if not L["terraces"].is_empty():
+		var n: int = L["terraces"].size()
+		L["notes"].append("The grounds climb the mountain in %d level%s, joined by stairs." % [n + 1, "s" if n + 1 > 1 else ""])
+
+
+static func _snapshot(L: Dictionary) -> Dictionary:
+	return {"kind": L["kind"].duplicate(), "objects": L["objects"].duplicate(), "steps": L["steps"].duplicate(),
+		"terraces": L["terraces"].duplicate(true)}
+
+
+static func _restore(L: Dictionary, snap: Dictionary) -> void:
+	L["kind"] = snap["kind"]
+	L["objects"] = snap["objects"]
+
+
+## Worn stone paths from the Mountain Gate to every door and gathering place. Paths prefer long
+## straight runs with few turns, and later paths merge into earlier ones.
+static func _paths(L: Dictionary) -> void:
+	var start: Vector2i = L["spots"]["GATE_INSIDE"]
+	var targets: Array = []
+	for id in L["rooms"].keys():
+		for d in L["rooms"][id]["doors"]:
+			for off in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+				var o: Vector2i = d + off
+				if _kind(L, o) == GROUND and L["room_ids"][_i(o)] == "courtyard":
+					targets.append(o)
+					break
+	for k in ["BOARD_FRONT", "WELL_SIDE"]:
+		targets.append(L["spots"][k])
+	var paths: Dictionary = L["paths"]
+	paths[start] = true
+	for tgt in targets:
+		for t in _route(L, start, tgt, paths):
+			if not L["objects"].has(t):
+				paths[t] = true
+
+
+## A* over open ground with a penalty for turning and a discount for existing path.
+static func _route(L: Dictionary, from: Vector2i, to: Vector2i, existing: Dictionary) -> Array:
+	var dirs: Array = [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]
+	var best := {}      # [tile, dir] -> cost
+	var prev := {}
+	var open: Array = [[0.0, 0.0, from, -1]]   # [priority, cost, tile, dir]
+	var goal_key = null
+	while not open.is_empty():
+		var bi := 0
+		for i in open.size():
+			if open[i][0] < open[bi][0]:
+				bi = i
+		var cur: Array = open.pop_at(bi)
+		var ck := [cur[2], cur[3]]
+		if best.has(ck) and best[ck] < cur[1]:
+			continue
+		if cur[2] == to:
+			goal_key = ck
+			break
+		for di in 4:
+			var n: Vector2i = cur[2] + dirs[di]
+			var k := _kind(L, n)
+			if k != GROUND or L["room_ids"][_i(n)] != "courtyard":
+				continue
+			var cost: float = cur[1] + (0.35 if existing.has(n) else 1.0) + (1.2 if cur[3] != -1 and cur[3] != di else 0.0)
+			var nk := [n, di]
+			if best.has(nk) and best[nk] <= cost:
+				continue
+			best[nk] = cost
+			prev[nk] = ck
+			open.append([cost + 0.95 * float(absi(n.x - to.x) + absi(n.y - to.y)), cost, n, di])
+	var out: Array = []
+	var key = goal_key
+	while key != null:
+		out.append(key[0])
+		key = prev.get(key, null)
+	return out
 
 
 ## A pond across the axis. A zigzag bridge shakes off spirits; a straight one invites them.

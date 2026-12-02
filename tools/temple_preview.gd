@@ -63,6 +63,12 @@ func _render(L: Dictionary, focus: Dictionary) -> Image:
 					c = L["rooms"][rid]["floor"] if L["rooms"].has(rid) else Color(0.4, 0.3, 0.2)
 				TempleLayout.SOLID:
 					c = Color(0.25, 0.2, 0.15)
+				TempleLayout.ROCK:
+					c = pal["rock"]
+			if k == TempleLayout.GROUND and L["paths"].has(Vector2i(x, y)):
+				c = c.darkened(0.16)
+			if k == TempleLayout.GROUND and L["steps"].has(Vector2i(x, y)):
+				c = c.lightened(0.25)
 			if (x + y) % 2 == 0 and k == TempleLayout.GROUND:
 				c = c.darkened(0.04)
 			img.fill_rect(Rect2i(x * PX, y * PX, PX, PX), c)

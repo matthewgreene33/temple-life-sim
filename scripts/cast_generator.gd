@@ -45,6 +45,7 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 	var item_id := 0
 	# The temple's extra Elders replace the last outer-disciple slots (the Prior is always an Elder).
 	var elder_slots: int = Elders.extra_count(rng)
+	var elders_seated := 0
 	for i in CAST_SIZE:
 		var d = Disciple.new()
 		d.sim = sim
@@ -107,7 +108,13 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 		d.backstory = _pick_n(rng, BACKSTORIES, 1)
 		d.sandal = SANDALS[rng.randi_range(0, SANDALS.size() - 1)]
 		d.foot_size = SIZES[rng.randi_range(0, SIZES.size() - 1)]
+		# The Prior and the Elders sleep in their own quarters; everyone else in the dormitories.
 		var bed: Dictionary = map.beds[(i % 2) * 8 + i / 2]
+		if d.role == "prior" and not map.prior_bed.is_empty():
+			bed = map.prior_bed
+		elif d.role == "elder" and not map.elder_beds.is_empty():
+			bed = map.elder_beds[mini(elders_seated, map.elder_beds.size() - 1)]
+			elders_seated += 1
 		d.bed_tile = bed["tile"]
 		d.dorm = bed["dorm"]
 		d.tile = d.bed_tile
