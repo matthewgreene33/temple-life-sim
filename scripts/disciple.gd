@@ -862,7 +862,8 @@ func _draw() -> void:
 	if health() < 0.7:
 		draw_rect(Rect2(Vector2(-12, -22), Vector2(24, 3)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(Vector2(-12, -22), Vector2(24 * health(), 3)), Color(0.9, 0.25, 0.2))
-	Progression.draw_overlays(self)
+	if _art == null:
+		Progression.draw_overlays(self)   # the old hair, sash and crown shapes; the layered art draws its own
 	Cultivation.draw_overlays(self)
 	if asleep:
 		draw_string(font, Vector2(8, -14), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.9, 1))
