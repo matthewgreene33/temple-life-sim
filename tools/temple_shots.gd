@@ -31,13 +31,14 @@ func _run() -> void:
 		var vp := root.get_visible_rect().size
 		var tw: float = map.temple_w * T
 		var th: float = map.temple_h * T
-		var z := minf(vp.x / (tw + 160.0), vp.y / ((th + 360.0) * map.OBLIQUE_Y))
+		var z := minf(vp.x / (tw + 480.0), vp.y / ((th + 640.0) * map.OBLIQUE_Y))
 		sim.follow = false
 		if sim.mode != null:
 			sim.mode.set("detached", true)
-		for c in sim.get_children():
-			if c is CanvasLayer:
-				c.visible = false
+		if sim.mode != null and sim.mode.has_method("set_watch"):
+			sim.mode.set_watch(true)
+		for c in sim.find_children("*", "CanvasLayer", true, false):
+			c.visible = false
 		for _f in 20:
 			sim.camera.zoom = Vector2(z, z * map.OBLIQUE_Y)
 			sim.camera.position = Vector2(tw * 0.5, th * 0.5 - 40.0)
