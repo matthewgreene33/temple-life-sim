@@ -57,11 +57,15 @@ func place_nodes() -> void:
 
 ## The preferred tile if it is free, else the nearest open tile that keeps a walkable neighbour.
 func _free_spot(want: Vector2i) -> Vector2i:
+	var keep_off := {}
+	if map.has_method("spare_plot_tiles"):
+		for t in map.spare_plot_tiles():   # left open for the Medicine Hall
+			keep_off[t] = true
 	for r in 4:
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				var t := want + Vector2i(dx, dy)
-				if not map.walkable(t) or map.objects.has(t) or map.room_at(t) == "" :
+				if not map.walkable(t) or map.objects.has(t) or map.room_at(t) == "" or keep_off.has(t):
 					continue
 				var open := 0
 				for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
