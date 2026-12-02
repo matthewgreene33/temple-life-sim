@@ -3,6 +3,8 @@ extends RefCounted
 ## drawn in place of the plain placeholder shapes. Crops are {sheet rect, size in tiles-high}.
 
 const SHEET := "res://assets/third_party/vectoraith_medieval_chinese/buildings_1_32x32.png"
+const WALLS := "res://assets/third_party/vectoraith_medieval_chinese/walls_32x32.png"
+const WALL_FACE := Rect2(16, 108, 32, 32)   # plaster wall face from the autotile sheet
 const SHEET2 := "res://assets/third_party/vectoraith_medieval_chinese/buildings_2_32x32.png"
 
 ## name -> [source Rect2i in the sheet, draw offset from the tile's top-left]
@@ -19,6 +21,7 @@ const CROPS := {
 
 static var _tex: Texture2D
 static var _tex2: Texture2D
+static var _walls: Texture2D
 static var _tried := false
 
 
@@ -31,6 +34,12 @@ static func texture() -> Texture2D:
 			var img := Image.load_from_file(SHEET)
 			if img:
 				_tex = ImageTexture.create_from_image(img)
+		if ResourceLoader.exists(WALLS):
+			_walls = load(WALLS)
+		elif FileAccess.file_exists(WALLS):
+			var img3 := Image.load_from_file(WALLS)
+			if img3:
+				_walls = ImageTexture.create_from_image(img3)
 		if ResourceLoader.exists(SHEET2):
 			_tex2 = load(SHEET2)
 		elif FileAccess.file_exists(SHEET2):
@@ -38,6 +47,16 @@ static func texture() -> Texture2D:
 			if img2:
 				_tex2 = ImageTexture.create_from_image(img2)
 	return _tex
+
+
+## A wall tile drawn from the autotile sheet (plaster face with a dark tiled cap).
+static func draw_wall(ci: CanvasItem, rect: Rect2, tint := Color.WHITE) -> bool:
+	texture()
+	if _walls == null:
+		return false
+	ci.draw_texture_rect_region(_walls, rect, WALL_FACE, tint)
+	ci.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 3)), Color(0.20, 0.21, 0.25))
+	return true
 
 
 static func has(name: String) -> bool:

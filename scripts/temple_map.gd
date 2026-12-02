@@ -465,6 +465,8 @@ func _draw() -> void:
 			else:
 				col = rooms[rid]["floor"]
 			draw_rect(r, col)
+			if k == WALL:
+				VectoraithTiles.draw_wall(self, r, Color(1, 0.96, 0.9).lerp(WALL_COLOR.lightened(0.5), 0.25))
 			if k == GROUND and paths.has(t):
 				draw_rect(r.grow(-1.0), col.darkened(0.14))
 			if k == FLOOR and rid != "courtyard" and dust[i] > 0.02:
