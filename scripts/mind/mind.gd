@@ -749,4 +749,4 @@ func draw_over(node: Node2D, font: Font) -> void:
 	if e == "":
 		return
 	var mark: String = MindData.personality()["emotions"][e]["emote"]
-	node.draw_string(font, Vector2(9, -16), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.95, 0.6))
+	node.draw_string(font, Vector2(10, -40), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.95, 0.6))
