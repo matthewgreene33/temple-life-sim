@@ -606,7 +606,14 @@ func _draw() -> void:
 				var ws: bool = in_bounds(t + Vector2i(0, 1)) and kind[idx(t + Vector2i(0, 1))] == WALL
 				var we: bool = in_bounds(t + Vector2i(1, 0)) and kind[idx(t + Vector2i(1, 0))] == WALL
 				var ww: bool = in_bounds(t + Vector2i(-1, 0)) and kind[idx(t + Vector2i(-1, 0))] == WALL
-				VectoraithTiles.draw_wall(self, r, Color.WHITE, (wn or ws) and not (we or ww))
+				var vert: bool = (wn or ws) and not (we or ww)
+				VectoraithTiles.draw_wall(self, r, Color.WHITE, vert)
+				# Depth: the wall casts a soft shadow onto the floor to its south and east.
+				if not ws and in_bounds(t + Vector2i(0, 1)) and kind[idx(t + Vector2i(0, 1))] != WALL:
+					draw_rect(Rect2(r.position + Vector2(0, TILE), Vector2(TILE, 7)), Color(0, 0, 0, 0.26))
+					draw_rect(Rect2(r.position + Vector2(0, TILE + 7), Vector2(TILE, 4)), Color(0, 0, 0, 0.12))
+				if vert and not we and in_bounds(t + Vector2i(1, 0)) and kind[idx(t + Vector2i(1, 0))] != WALL:
+					draw_rect(Rect2(r.position + Vector2(TILE, 0), Vector2(6, TILE)), Color(0, 0, 0, 0.2))
 			if k == GROUND and paths.has(t):
 				draw_rect(r.grow(-1.0), col.darkened(0.14))
 			if k == FLOOR and rid != "courtyard" and dust[i] > 0.02:
