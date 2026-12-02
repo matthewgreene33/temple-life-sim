@@ -90,6 +90,7 @@ const PALETTES := {
 
 static func generate(rng: RandomNumberGenerator, opts: Dictionary = {}) -> Dictionary:
 	for attempt in 12:
+		_attempt = attempt
 		var L := _try_generate(rng, opts)
 		if L.is_empty():
 			push_warning("temple layout attempt %d gave up: %s" % [attempt + 1, last_fail])
@@ -153,6 +154,7 @@ static func validate(L: Dictionary) -> Array:
 #     furniture is arranged, and its look (roof form, ridge ornaments, pillar colour).
 
 const CELL := 6
+static var _attempt := 0
 static var last_fail := ""   # why the last attempt gave up (for tools/layout_stats.gd)
 const NC := 10   # GRID_W / CELL: blocks across and down
 
@@ -224,7 +226,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		plan["max_h"] = mini(int(plan["max_h"]), 7)
 		plan["max_w"] = NC
 		plan["side"] = float(plan["side"]) + 0.6
-	var target := int(52 + wealth * 28.0 + rng.randi_range(-3, 3))
+	var target := int(54 + wealth * 26.0 + rng.randi_range(-3, 3))
 	target = mini(target, int(float(plan["max_w"] * plan["max_h"]) * 0.8))
 	var sym := rng.randf() < float(plan["sym"])
 
@@ -409,6 +411,23 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 	if not _place(L, rng, "elders_court", elder_size, ["S", "E", "W"], near_hall, false):
 		last_fail = "if not _place(L, rng, 'elders_court', elder_size, "
 		return {}
+
+	# ---- an empty plot kept for a building the temple adds later (the Medicine Hall, 9 x 7,
+	# with open ground all round it).
+	sat = _sat_pair(L)
+	var plot_score := func(r: Rect2i, _s: String) -> float:
+		return -absf(_d(L, r.get_center()) - 0.6) + rng.randf() * 0.5
+	var plot := _best_rect(L, sat, Vector2i(11, 9), [""], plot_score, rng, Callable(), false)
+	L["spare_plot"] = Rect2i()
+	if plot.is_empty() and _attempt < 8:
+		last_fail = "no spare plot for a later building"
+		return {}   # try another footprint: a temple with no room to grow is cramped
+	if not plot.is_empty():
+		var pr: Rect2i = plot["rect"]
+		for y in range(pr.position.y, pr.end.y):
+			for x in range(pr.position.x, pr.end.x):
+				_reserve(L, Vector2i(x, y), 2)
+		L["spare_plot"] = pr.grow(-1)
 
 	# ---- the god's extra buildings, as many as fit.
 	var extras := _choose_extras(rng, build_w, wealth)

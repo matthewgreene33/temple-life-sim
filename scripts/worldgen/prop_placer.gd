@@ -14,6 +14,8 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
 				blocked[t + Vector2i(dx, dy)] = true
+	for t in map.spare_plot_tiles():
+		blocked[t] = true
 	var base: Dictionary = map._reach(map.BOARD_FRONT)
 	var need: Array = key.filter(func(t): return base.has(t))
 	var try := func(t: Vector2i, prop: String) -> bool:

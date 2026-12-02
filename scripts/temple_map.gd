@@ -234,6 +234,8 @@ func apply_theme(theme_name: String, rng: RandomNumberGenerator, pond_count: int
 		for dy in range(-2, 3):
 			for dx in range(-2, 3):
 				blocked[t + Vector2i(dx, dy)] = true
+	for t in spare_plot_tiles():
+		blocked[t] = true
 	var tries := 0
 	while ponds.size() < pond_count and tries < 60:
 		tries += 1
@@ -313,6 +315,20 @@ func place_prop(t: Vector2i, prop: String, need: Array) -> bool:
 	kind[idx(t)] = GROUND
 	astar.set_point_solid(t, false)
 	return false
+
+
+## The open plot the layout kept for a building added later (the Medicine Hall), with its ring.
+## Ponds, trees and props keep off it.
+func spare_plot_tiles() -> Array:
+	var out: Array = []
+	var plot: Rect2i = layout.get("spare_plot", Rect2i())
+	if plot.size.x <= 0:
+		return out
+	var g := plot.grow(1)
+	for y in range(g.position.y, g.end.y):
+		for x in range(g.position.x, g.end.x):
+			out.append(Vector2i(x, y))
+	return out
 
 
 func _rebuild_courtyard_list() -> void:

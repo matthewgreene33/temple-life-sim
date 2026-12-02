@@ -112,6 +112,10 @@ func _rect_fits(r: Rect2i, allow_trees: bool) -> bool:
 
 func _carve_hall() -> void:
 	var cands: Array = []
+	# The temple layout may have kept a plot open for it.
+	var plot: Rect2i = map.layout.get("spare_plot", Rect2i())
+	if plot.size == HALL_SIZE and _rect_fits(plot, true):
+		cands.append([-1000, plot])
 	for allow_trees in [false, true]:
 		for y in range(1, TempleMap.H - HALL_SIZE.y):
 			for x in range(1, TempleMap.W - HALL_SIZE.x):
