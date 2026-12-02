@@ -288,6 +288,8 @@ func step(_m: float) -> void:
 	if m >= 1150.0 and _once("review"):
 		_evening_review()
 	for ev in sim.events_today:
+		if ev["kind"] == "lecture" and m >= float(ev["start"]) and m < float(ev["end"]) - 3.0 and _once("speak:%d" % int(m / 4.0)):
+			_lecture_speaks(ev)
 		if not MY_KINDS.has(ev["kind"]):
 			continue
 		if m >= float(ev["start"]) and _once("start:" + ev["id"]):
@@ -295,6 +297,44 @@ func step(_m: float) -> void:
 		# Resolve while attendees are still in place (they stop wanting to attend at end - 3).
 		if m >= float(ev["end"]) - 4.0 and _once("end:" + ev["id"]):
 			_resolve(ev)
+
+
+const LECTURE_SPEECH := [
+	"\"Breath first. The sword, the brush and the broom all start with breath.\"",
+	"\"A student who is certain has stopped learning. Sit lower.\"",
+	"\"Again: %s. Listen to what I do not say.\"",
+	"\"The old masters wrote it down so you would not have to suffer finding it out. Suffer anyway, but read first.\"",
+	"\"Pain is the cheapest teacher and the most expensive. Choose a cheaper one.\"",
+	"\"On %s: three mistakes, and you will make all three. I did.\"",
+	"\"Who is sleeping? No one? Good. The fan stays in my sleeve.\"",
+]
+
+
+## The teacher actually lectures: a line every few minutes, heard by anyone in the hall.
+func _lecture_speaks(ev: Dictionary) -> void:
+	var t = sim.by_id.get(ev["teacher"])
+	if t == null or t.is_down() or map.room_at(t.tile) != ev["room"]:
+		return
+	var line: String = LECTURE_SPEECH[rng.randi_range(0, LECTURE_SPEECH.size() - 1)]
+	if "%s" in line:
+		line = line % ev["topic"]["title"]
+	t.say(line.trim_prefix("\"").trim_suffix("\""))
+	var p = sim.mode.player if sim.get("mode") != null else null
+	if p != null and map.room_at(p.tile) == ev["room"] and sim.ui != null:
+		sim.ui.toast("%s: %s" % [t.full_title(), line], 6.0)
+
+
+## True while a lecture is on and this person is sitting through it (not the teacher):
+## ambient chatter and barks are held back so the lecture can be heard.
+func lecture_hush(d) -> bool:
+	var m: float = sim.minute_of_day()
+	for ev in sim.events_today:
+		if ev["kind"] != "lecture" or m < float(ev["start"]) or m >= float(ev["end"]):
+			continue
+		if d.id == ev["teacher"]:
+			return false
+		return d.goal_key == "attend:" + ev["id"] or map.room_at(d.tile) == ev["room"]
+	return false
 
 
 func _once(key: String) -> bool:
@@ -622,6 +662,9 @@ func _finish_attend(d, ev: Dictionary) -> void:
 
 
 func _present(d, ev: Dictionary) -> bool:
+	# The player attends by being in the room and standing still, not by an AI goal.
+	if d.get("controlled") == true:
+		return not d.is_down() and not d.is_stepping() and ev.has("room") and map.room_at(d.tile) == ev["room"]
 	return d.goal_key == "attend:" + ev["id"] and d.path.is_empty() and d.activity != "" and not d.is_down()
 
 

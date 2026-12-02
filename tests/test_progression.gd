@@ -121,6 +121,28 @@ func test_lecture_teaches_a_technique() -> void:
 	H.stop(sim)
 
 
+func test_lecture_counts_the_player_and_hushes_barks() -> void:
+	var sim = H.start(tree, 33)
+	var prog = sim.progression
+	var p = sim.mode.player
+	var ev := {"id": "lecture_test", "kind": "lecture", "name": "Lecture: Test", "start": 795, "end": 845,
+		"room": "buddha_hall", "teacher": _prior(sim).id, "topic": {"skill": "stance", "title": "Test"}}
+	sim.events_today.append(ev)
+	var hall: Rect2i = sim.map.rooms["buddha_hall"]["rect"]
+	p.tile = hall.get_center()
+	assert_true(prog._present(p, ev), "the player standing in the hall counts as attending")
+	p.tile = sim.map.BOARD_FRONT
+	assert_false(prog._present(p, ev), "outside the hall they do not")
+	# Barks are held back for anyone sitting in the lecture, but not for the teacher.
+	H.advance(sim, 800 - int(sim.minute_of_day()) + 24 * 60 * (0 if sim.minute_of_day() < 800 else 1))
+	var other = _outer(sim)
+	other.tile = hall.get_center()
+	other.bark_left = 0.0
+	other.bark("chat")
+	assert_eq(other.bark_left, 0.0, "no bark during the lecture")
+	H.stop(sim)
+
+
 func test_season_climbs_the_ladder() -> void:
 	var sim = H.start(tree, 33)
 	sim.season.length_days = 14   # the Season must not end the climb early

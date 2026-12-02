@@ -284,6 +284,8 @@ func say(text: String) -> void:
 
 
 func bark(kind: String, subs: Dictionary = {}) -> void:
+	if sim.progression != null and sim.progression.lecture_hush(self):
+		return   # quiet during a lecture
 	if rng.randf() < 0.15:
 		say(catchphrase)
 	else:
