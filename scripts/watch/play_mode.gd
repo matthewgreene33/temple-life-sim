@@ -391,42 +391,55 @@ func interact_hint() -> String:
 
 # ---------------------------------------------------------------- right-click context menu
 
+## Right-click menu. Everything under the cursor is a "subject" (each person, the object or
+## spot on the tile, the temple fabric, the ground). One subject lists its actions directly;
+## several subjects list their names, and hovering a name opens its actions to the right.
 func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 	var map = sim.map
-	var items: Array = []   # [label, Callable]
-	var who = null
-	var best := 22.0
+	var groups: Array = []   # {title, items: [[label, Callable, disabled]]}
+	var gi := {}
+	var add := func(title: String, label: String, fn: Callable, disabled := false) -> void:
+		if not gi.has(title):
+			gi[title] = groups.size()
+			groups.append({"title": title, "items": []})
+		groups[gi[title]]["items"].append([label, fn, disabled])
+	var t: Vector2i = map.world_to_tile(world)
+	# --- people under the cursor (nearest first)
+	var near_people: Array = []
 	for d in sim.cast:
 		var dist: float = d.position.distance_to(world)
-		if dist < best:
-			best = dist
-			who = d
-	if who != null:
+		if dist < 22.0 and not d.get("gone"):
+			near_people.append([dist, d])
+	near_people.sort_custom(func(a, b): return a[0] < b[0])
+	for pr in near_people:
+		var who = pr[1]
+		var title: String = "You (%s)" % who.short_name() if who == player else who.short_name()
 		if who == player:
-			items.append(["Inspect yourself", func(): sim.select(who)])
-		else:
-			if not watch:
-				items.append(["Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who})])
-				items.append(["Challenge %s to a duel" % who.short_name(), func(): _order({"kind": "challenge", "who": who})])
-				items.append(["Pickpocket %s" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): _do_pickpocket(who)})])
-				if who.activity == "train":
-					items.append(["Spar with %s" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): _do_spar(who)})])
-				if sim.cultivation.is_teacher(who) and not _lessons_from(who).is_empty():
-					items.append(["Ask %s for a lesson" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): _do_lesson(who)})])
-				for it in player.items:
-					if it["missed"] and it["location"] != "chest":
-						items.append(["Confront %s about your %s" % [who.short_name(), it["name"]], func(): _order({"kind": "call", "who": who, "fn": func(): _do_confront(who, it)})])
-				if who.carrying != null and who.carrying["owner"] == player.id:
-					items.append(["Snatch back your %s from %s" % [who.carrying["name"], who.short_name()], func(): _order({"kind": "call", "who": who, "fn": func(): _do_snatch(who)})])
-			items.append(["Inspect %s" % who.short_name(), func(): sim.select(who)])
-	var t: Vector2i = map.world_to_tile(world)
+			add.call(title, "Inspect yourself", func(): sim.select(who))
+			continue
+		if not watch:
+			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
+			add.call(title, "Challenge to a duel", func(): _order({"kind": "challenge", "who": who}))
+			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "fn": func(): _do_pickpocket(who)}))
+			if who.activity == "train":
+				add.call(title, "Spar", func(): _order({"kind": "call", "who": who, "fn": func(): _do_spar(who)}))
+			if sim.cultivation.is_teacher(who) and not _lessons_from(who).is_empty():
+				add.call(title, "Ask for a lesson", func(): _order({"kind": "call", "who": who, "fn": func(): _do_lesson(who)}))
+			for it in player.items:
+				if it["missed"] and it["location"] != "chest":
+					add.call(title, "Confront about your %s" % it["name"], func(): _order({"kind": "call", "who": who, "fn": func(): _do_confront(who, it)}))
+			if who.carrying != null and who.carrying["owner"] == player.id:
+				add.call(title, "Snatch back your %s" % who.carrying["name"], func(): _order({"kind": "call", "who": who, "fn": func(): _do_snatch(who)}))
+		add.call(title, "Inspect", func(): sim.select(who))
+	# --- what stands on the tile
+	var obj: String = map.objects.get(t, "")
 	if not watch:
-		var obj: String = map.objects.get(t, "")
 		if obj == "statue":
-			items.append(["Kneel and pray before %s" % sim.focus["short"], func(): _order({"kind": "pray_focus"})])
-			items.append(["Read about %s" % sim.focus["short"], func(): sim.show_focus_info()])
+			var ft: String = sim.focus["short"]
+			add.call(ft, "Kneel and pray before it", func(): _order({"kind": "pray_focus"}))
+			add.call(ft, "Read about it", func(): sim.show_focus_info())
 		elif obj == "cushion":
-			items.append(["Kneel and pray here", func(): _order({"kind": "pray", "tile": t})])
+			add.call("Prayer cushion", "Kneel and pray here", func(): _order({"kind": "pray", "tile": t}))
 		elif obj == "seat" or obj == "table":
 			var seat_t: Vector2i = t
 			if obj == "table":
@@ -436,68 +449,117 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					if map.objects.get(n, "") == "seat" and not sim.seat_occ.has(n):
 						seat_t = n
 						break
+			var ttl: String = "Table" if obj == "table" else "Bench"
 			if seat_t.x >= 0:
 				var ev: Dictionary = sim.current_event()
 				var dish: String = sim.kitchen.dish_for(ev) if not ev.is_empty() else ""
 				if not ev.is_empty() and ev["kind"] == "meal" and not player.done_events.has(ev["id"]):
-					items.append(["Sit and eat%s" % ((": " + dish) if dish != "" else ""), func(): _order({"kind": "eat", "tile": seat_t})])
+					add.call(ttl, "Sit and eat%s" % ((": " + dish) if dish != "" else ""), func(): _order({"kind": "eat", "tile": seat_t}))
 				elif obj == "seat":
-					items.append(["Sit here", func(): _order({"kind": "sit", "tile": seat_t})])
+					add.call(ttl, "Sit here", func(): _order({"kind": "sit", "tile": seat_t}))
 		if t == map.BOARD or t == map.BOARD_FRONT:
-			items.append(["Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT})])
+			add.call("Notice board", "Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT}))
 		if t == player.bed_tile:
-			items.append(["Lie down and sleep", func(): _order({"kind": "sleep", "tile": t})])
+			add.call("Your bed", "Lie down and sleep", func(): _order({"kind": "sleep", "tile": t}))
 		for owner in sim.cast:
 			if owner.bed_tile != t:
 				continue
 			if owner == player:
-				items.append(["Check your chest", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_own_chest()})])
+				add.call("Your chest", "Check your chest", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_own_chest()}))
 			else:
-				items.append(["Search %s's chest" % owner.short_name(), func(): _order({"kind": "call", "tile": t, "fn": func(): _do_search_chest(owner)})])
-				items.append(["Steal from %s's chest" % owner.short_name(), func(): _order({"kind": "call", "tile": t, "fn": func(): _do_steal(owner)})])
+				var ct: String = "%s's chest" % owner.short_name()
+				add.call(ct, "Search it", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_search_chest(owner)}))
+				add.call(ct, "Steal from it", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_steal(owner)}))
 				if player.carrying != null and player.carrying["owner"] == owner.id:
-					items.append(["Slip the %s back into the chest" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)})])
+					add.call(ct, "Slip the %s back" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)}))
 		if sim.rituals != null and t.distance_to(sim.rituals.STICKS_SPOT) <= 1.5:
-			items.append(["Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "fn": func(): _do_stick()})])
+			add.call("Cup of fortune sticks", "Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "fn": func(): _do_stick()}))
+		if sim.rituals != null and t.distance_to(sim.rituals.DRUM_SPOT) <= 1.5:
+			add.call("Drum and bell", "Strike the drum and ring the bell", func(): _order({"kind": "call", "tile": sim.rituals.DRUM_SPOT, "fn": func(): _do_drum()}))
 		if obj == "woodpile" or obj == "log":
+			var wt: String = "Woodpile" if obj == "woodpile" else "Hollow log"
 			if player.has_tool("broom"):
-				items.append(["Put the broom back in the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(false)})])
+				add.call(wt, "Put the broom back in the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(false)}))
 			else:
-				items.append(["Take a broom from the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(true)})])
+				add.call(wt, "Take a broom from the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(true)}))
 		if obj == "log":
 			if player.carrying != null:
-				items.append(["Hide the %s in the hollow log" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_hide()})])
-			items.append(["Search the hollow log", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_search_log()})])
+				add.call("Hollow log", "Hide the %s inside" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_hide()}))
+			add.call("Hollow log", "Search it", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_search_log()}))
 		if obj == "well" or t == map.WELL_SIDE:
-			items.append(["Sit by the well", func(): _order({"kind": "act", "tile": map.WELL_SIDE, "want": ["well"]})])
+			add.call("Well", "Sit by the well", func(): _order({"kind": "act", "tile": map.WELL_SIDE, "want": ["well"]}))
 		if t == map.INCENSE_SPOT or obj == "burner":
-			items.append(["Light incense", func(): _order({"kind": "act", "tile": map.INCENSE_SPOT, "want": ["incense"]})])
+			add.call("Incense burner", "Light incense", func(): _order({"kind": "act", "tile": map.INCENSE_SPOT, "want": ["incense"]}))
+		# --- the temple fabric (Hall of Works)
+		var st = sim.get("structures")
+		if st != null:
+			var broken: bool = st.parts.has(t) and st.hp_frac(t) < 1.0
+			var rid: String = map.room_at(t)
+			var roof_bad: bool = st.roofs.has(rid) and st.roof_frac(rid) < 1.0 and not st.parts.has(t)
+			var rub: bool = st.debris.has(t)
+			var ni: int = st.array.node_index_at(t)
+			if broken or roof_bad or rub or ni >= 0:
+				var ft2: String = st.parts[t]["name"].capitalize() if st.parts.has(t) else ("Guardian Array stone" if ni >= 0 else ("Rubble" if rub else "Roof of the %s" % map.room_name(rid)))
+				add.call(ft2, "Lend a hand (repair or tend)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "fn": func(): st.player_repair(t)}))
+				if broken or roof_bad:
+					add.call(ft2, "Post a work order", func(): st.post_work_order(t))
+			if watch == false and (st.parts.has(t) or roof_bad):
+				pass
+		# --- the ground itself
 		if t in map.training_spots:
-			items.append(["Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]})])
+			add.call("Training ground", "Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]}))
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
 			if player.has_tool("broom"):
-				items.append(["Dust here", func(): _order({"kind": "dust", "tile": t})])
+				add.call("Floor", "Dust here", func(): _order({"kind": "dust", "tile": t}))
 			else:
-				items.append(["Dust here (you need a broom from the shed)", func(): _toast("Fetch a broom from the woodshed first."), true])
+				add.call("Floor", "Dust here (you need a broom from the shed)", func(): _toast("Fetch a broom from the woodshed first."), true)
 		if map.walkable(t):
-			items.append(["Walk here", func(): _order({"kind": "walk", "tile": t})])
-	if items.is_empty():
+			add.call("Ground", "Walk here", func(): _order({"kind": "walk", "tile": t}))
+	if groups.is_empty():
 		return
 	if _menu == null:
 		_menu = PopupMenu.new()
 		_menu.id_pressed.connect(func(i: int): _menu_actions[i].call())
 		sim.ui.add_child(_menu)
+	for c in _menu.get_children():
+		c.queue_free()
 	_menu.clear()
 	_menu_actions = []
-	for it in items:
-		_menu.add_item(it[0], _menu_actions.size())
-		if it.size() > 2 and it[2]:
-			_menu.set_item_disabled(_menu.item_count - 1, true)
-		_menu_actions.append(it[1])
+	if groups.size() == 1:
+		_fill_menu(_menu, groups[0]["items"])
+	else:
+		var n := 0
+		for g in groups:
+			var sub := PopupMenu.new()
+			sub.name = "sub%d" % n
+			n += 1
+			sub.id_pressed.connect(func(i: int): _menu_actions[i].call())
+			_menu.add_child(sub)
+			_fill_menu(sub, g["items"])
+			_menu.add_submenu_node_item(g["title"], sub)
 	var pos := Vector2i(screen)
 	if not sim.get_viewport().is_embedding_subwindows():
 		pos += sim.get_window().position
 	_menu.popup(Rect2i(pos, Vector2i.ZERO))
+
+
+func _fill_menu(m: PopupMenu, items: Array) -> void:
+	for it in items:
+		m.add_item(it[0], _menu_actions.size())
+		if it.size() > 2 and it[2]:
+			m.set_item_disabled(m.item_count - 1, true)
+		_menu_actions.append(it[1])
+
+
+func _do_drum() -> void:
+	var r = sim.rituals
+	if sim.minute_of_day() > 330.0 and r.drum_result == "":
+		_toast("The morning drum was never struck today. It is too late to wake the temple.")
+		return
+	if r.drum_result != "":
+		_toast("The morning drum has already been struck today.")
+		return
+	r._drum_done(player)
 
 
 func _order(o: Dictionary) -> void:

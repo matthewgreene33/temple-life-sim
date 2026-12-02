@@ -3,7 +3,7 @@ extends Node2D
 ## and roof has a material and hit points. Fights, beasts, fire, storms and tremors wear it down,
 ## smashed things leave debris, and builder-minded disciples of the Hall of Works notice the
 ## damage and fix it on their own initiative, using materials from the woodshed stockpile.
-## The player can lend a hand (E) or post a work order (O) on a selected tile.
+## The player can lend a hand or post a work order from the right-click menu.
 ##
 ## Also owns the Guardian Array (guardian_array.gd), whose neglect ends the Season in Ruin.
 ##
@@ -873,14 +873,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var t: Vector2i = sim.selected_tile
 	match event.keycode:
-		KEY_E:
-			if t.x >= 0:
-				player_repair(t)
-				get_viewport().set_input_as_handled()
-		KEY_O:
-			if t.x >= 0:
-				post_work_order(t)
-				get_viewport().set_input_as_handled()
 		KEY_X:
 			# Watch-mode nudge (like B for a beast): give the selected tile a hard knock.
 			if t.x >= 0:
@@ -891,7 +883,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					if roofs.has(rid):
 						damage_roof(rid, float(roofs[rid]["max"]) * 0.3, "blow")
 				get_viewport().set_input_as_handled()
-		KEY_T:
+		KEY_Q:
 			tremor(0.6)
 			sim.log_event("[b]The ground shudders.[/b] (watch-mode nudge)", true)
 			get_viewport().set_input_as_handled()

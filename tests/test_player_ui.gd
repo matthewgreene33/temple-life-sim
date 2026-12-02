@@ -196,6 +196,34 @@ func test_pickpocket_and_inventory() -> void:
 	H.stop(sim)
 
 
+func test_context_menu_groups_subjects_into_submenus() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 400.0)
+	var m = sim.mode
+	var other = null
+	for d in sim.cast:
+		if d != m.player:
+			other = d
+			break
+	var c: Vector2i = sim.map.cushions[0]
+	other.tile = c
+	other.position = sim.map.tile_center(c)
+	m._open_context_menu(sim.map.tile_center(c), Vector2(300, 300))
+	var menu: PopupMenu = m._menu
+	assert_not_null(menu, "a menu opened")
+	assert_gte(menu.item_count, 2, "a person and the cushion are listed as separate entries")
+	var has_sub := false
+	for i in menu.item_count:
+		if menu.get_item_submenu_node(i) != null:
+			has_sub = true
+	assert_true(has_sub, "entries open submenus")
+	m._open_context_menu(sim.map.tile_center(sim.map.BOARD_FRONT + Vector2i(0, 3)), Vector2(300, 300))
+	assert_gte(menu.item_count, 1, "a lone subject lists its actions directly")
+	H.stop(sim)
+
+
 func test_morning_prayer_grants_fortune() -> void:
 	var sim = _start()
 	if sim == null:
