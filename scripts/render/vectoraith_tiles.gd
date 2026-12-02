@@ -6,6 +6,8 @@ const SHEET := "res://assets/third_party/vectoraith_medieval_chinese/buildings_1
 const WALLS := "res://assets/third_party/vectoraith_medieval_chinese/walls_32x32.png"
 const WALL_FACE := Rect2(16, 108, 32, 32)   # plaster wall face from the autotile sheet
 const RED_COLUMN := Rect2(261, 176, 22, 32)   # the narrow red wall panel for walls running north-south
+const RED_FLAT := Rect2(318, 133, 24, 10)    # flat red lacquer from the red band
+const WHITE_FLAT := Rect2(446, 133, 24, 10)  # flat plaster from the plaster band
 const WHITE_WALL := Rect2(440, 129, 32, 29)   # plaster wall band with stone plinth, sheet 0
 const RED_WALL := Rect2(310, 129, 32, 29)   # red wall band with stone plinth, sheet 0
 const SHEET0 := "res://assets/third_party/vectoraith_medieval_chinese/buildings_0_32x32.png"
@@ -155,6 +157,21 @@ static func draw_floor(ci: CanvasItem, rect: Rect2, variant: int, tint := Color.
 
 
 ## A wall tile drawn from the autotile sheet (plaster face with a dark tiled cap).
+## The side of a building: a flat panel from the plaster or lacquer band (no stripes), tinted to the
+## building's walls, with the stone plinth only on the last tile of the run.
+static func draw_side_panel(ci: CanvasItem, rect: Rect2, wall: String, tint: Color, foot: bool) -> bool:
+	texture()
+	if _floor_tex == null:
+		return false
+	var flat: Rect2 = RED_FLAT if wall == "wall_red" else WHITE_FLAT
+	ci.draw_texture_rect_region(_floor_tex, rect, flat, tint)
+	ci.draw_rect(Rect2(rect.position + Vector2(rect.size.x - 4, 0), Vector2(4, rect.size.y)), Color(0, 0, 0, 0.22))   # shaded edge
+	ci.draw_rect(Rect2(rect.position, Vector2(2, rect.size.y)), Color(0.15, 0.12, 0.1, 0.55))
+	if foot:
+		ci.draw_texture_rect_region(_floor_tex, Rect2(rect.position + Vector2(0, rect.size.y - 8), Vector2(rect.size.x, 8)), Rect2(446, 150, 24, 8), tint)
+	return true
+
+
 static func draw_wall(ci: CanvasItem, rect: Rect2, tint := Color.WHITE, vertical := false) -> bool:
 	texture()
 	if _floor_tex == null:

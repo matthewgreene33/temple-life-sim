@@ -238,6 +238,17 @@ func _register_layout_ponds() -> void:
 				ponds.append(rect)
 
 
+## The room whose east or west edge this wall tile is part of ("" for the temple's boundary walls).
+func _side_wall_room(t: Vector2i) -> String:
+	for id in rooms.keys():
+		if id == "courtyard":
+			continue
+		var rr: Rect2i = rooms[id]["rect"]
+		if t.y >= rr.position.y - 1 and t.y <= rr.end.y and (t.x == rr.position.x - 1 or t.x == rr.end.x):
+			return id
+	return ""
+
+
 func _in_pond(t: Vector2i) -> bool:
 	for pr in ponds:
 		if pr.has_point(t):
@@ -686,8 +697,30 @@ func _draw() -> void:
 				var ws: bool = in_bounds(t + Vector2i(0, 1)) and kind[idx(t + Vector2i(0, 1))] == WALL
 				var we: bool = in_bounds(t + Vector2i(1, 0)) and kind[idx(t + Vector2i(1, 0))] == WALL
 				var ww: bool = in_bounds(t + Vector2i(-1, 0)) and kind[idx(t + Vector2i(-1, 0))] == WALL
-				var vert: bool = (wn or ws) and not (we or ww)
-				VectoraithTiles.draw_wall(self, r, Color.WHITE, vert)
+				# Which way does this wall run? Count the run each way, so thick walls and corners
+				# still pick the side the building sees instead of a stripe of band tiles.
+				var vrun := 1
+				var hrun := 1
+				for dv in [Vector2i(0, -1), Vector2i(0, 1)]:
+					var q: Vector2i = t + dv
+					while in_bounds(q) and kind[idx(q)] == WALL and vrun < 12:
+						vrun += 1
+						q += dv
+				for dv in [Vector2i(-1, 0), Vector2i(1, 0)]:
+					var q2: Vector2i = t + dv
+					while in_bounds(q2) and kind[idx(q2)] == WALL and hrun < 12:
+						hrun += 1
+						q2 += dv
+				var vert: bool = vrun > hrun
+				var side_room := _side_wall_room(t) if vert else ""
+				if side_room != "" and building_styles.has(side_room):
+					# The side of a building: one plain panel in the building's own wall colour with
+					# a plinth at the foot, instead of the facade band repeated tile by tile.
+					var st: Dictionary = building_styles[side_room]
+					var tint: Color = st["tint"]
+					VectoraithTiles.draw_side_panel(self, r, st["wall"], tint, not ws)
+				else:
+					VectoraithTiles.draw_wall(self, r, Color.WHITE, vert)
 				# Depth: the wall casts a soft shadow onto the floor to its south and east.
 				if not ws and in_bounds(t + Vector2i(0, 1)) and kind[idx(t + Vector2i(0, 1))] != WALL:
 					draw_rect(Rect2(r.position + Vector2(0, TILE), Vector2(TILE, 7)), Color(0, 0, 0, 0.26))
