@@ -1,0 +1,150 @@
+{
+  "_about": "Fortune sticks (systems-map.md §30a). A poem is four lines: opening (by mood of the rating), hint (by what the game knows will or may happen today), advice (by rating), closing. readings are what the Incense Keeper says it means. Hints may use {place}, {item}, {who_sign}, {time}.",
+
+  "ratings": [
+    {"id": "great_fortune", "name": "Great Fortune", "mood": "good", "delta": 0.06, "w": 1},
+    {"id": "good_fortune", "name": "Good Fortune", "mood": "good", "delta": 0.03, "w": 3},
+    {"id": "middle_fortune", "name": "Middle Fortune", "mood": "mid", "delta": 0.0, "w": 4},
+    {"id": "small_fortune", "name": "Small Fortune", "mood": "mid", "delta": 0.01, "w": 3},
+    {"id": "misfortune", "name": "Misfortune", "mood": "bad", "delta": -0.03, "w": 2},
+    {"id": "great_misfortune", "name": "Great Misfortune", "mood": "bad", "delta": -0.06, "w": 1}
+  ],
+
+  "opening": {
+    "good": [
+      "Plum is blossom on the bare branch.",
+      "The carp is jump and the river is applaud.",
+      "Sun climb the east stairs with clean sandals.",
+      "Two cranes is share one pine and nobody argue.",
+      "The moon is full like a monk after festival.",
+      "Spring wind is open every door politely."
+    ],
+    "mid": [
+      "Cloud cover half the mountain. Other half is fine.",
+      "Tea is warm, but not hot. Is drinkable.",
+      "The river go around the stone. Stone is not move.",
+      "Bamboo bend in wind. Bamboo is not complain.",
+      "Fog in the valley. Path is there. Probably.",
+      "A sparrow sit on the bell. Bell is not ring."
+    ],
+    "bad": [
+      "Crow is sit on the roof of the Hall and count.",
+      "The lantern is flicker though there is no wind.",
+      "Frost bite the plum before it can bloom.",
+      "The well is speak in a voice that is not water.",
+      "Black cloud is eat the moon, slowly, with chopsticks.",
+      "Bridge is creak like old man's knee."
+    ]
+  },
+
+  "hint": {
+    "theft": [
+      "When crane is fly from east, keep your bowl near the heart.",
+      "A quiet foot is visit the place where you sleep.",
+      "The box that is close is not always the box that is full.",
+      "Mouse is not steal rice when cat is in the room. Where is cat?",
+      "Something you love is learning to walk without you.",
+      "Dust is write a name. Read the floor."
+    ],
+    "beast": [
+      "Through the gate come a guest who is not bow.",
+      "Mountain is open its mouth. Something is come out.",
+      "Many legs is climb the stairs that were made for two.",
+      "Even the {animal|tiger} hide today. Ask why.",
+      "The {time|Hour of the Monkey} bring teeth.",
+      "Brave stick and broom will be very useful. Also legs."
+    ],
+    "duel": [
+      "Two roosters, one yard. Feathers will fly at the Hour of the Monkey.",
+      "Old anger is sharpen its sword in public.",
+      "Face will be win and face will be lose before supper.",
+      "Two dragons is look at the same pearl.",
+      "Stand in a circle and you will see a lesson."
+    ],
+    "fire": [
+      "The kitchen dragon is wake up hungry.",
+      "Red flower is bloom where no flower is plant.",
+      "Keep the bucket full and the lamp far.",
+      "Smoke is the letter fire write before it arrive."
+    ],
+    "visitor": [
+      "A stranger's sandals is on the road. Sweep the stairs.",
+      "Dust on the road, guest at the gate.",
+      "Somebody far is think of this temple today."
+    ],
+    "rain": [
+      "Heaven is fill its bucket. Bring in the washing.",
+      "The frogs is very confident today.",
+      "Cloud is heavy like cook's ladle."
+    ],
+    "letter": [
+      "A paper bird is fly toward your name.",
+      "Ink from far away is dry on the way to you."
+    ],
+    "praise": [
+      "Who sweep with whole heart will be seen by the eyebrow.",
+      "Small broom, big reward.",
+      "The Prior's mouth is open for sweet words today."
+    ],
+    "spill": [
+      "The bowl is restless. Hold with two hands.",
+      "Congee is dream of freedom.",
+      "Sit far from the one who laugh."
+    ],
+    "grudge": [
+      "An old splinter is still in the heart. It is grow.",
+      "Who smile at you at breakfast is count your faults at supper.",
+      "The snake under the floorboard is remember your step."
+    ],
+    "ghost": [
+      "Somebody is sit in the empty seat.",
+      "The cold corner is not empty.",
+      "Do not answer when the well say your name."
+    ],
+    "quiet": [
+      "Nothing will happen. Pay attention to the nothing.",
+      "The day is a clean bowl. Fill it with care.",
+      "Sweep, eat, sleep. This is also the Way.",
+      "Even an empty day is have a bottom."
+    ]
+  },
+
+  "advice": {
+    "great_fortune": ["Walk boldly; Heaven is carry your bag.", "Whatever you begin today, the gods is clap.", "Even your mistakes is lucky today."],
+    "good_fortune": ["Smile at the cook. It will return as dumpling.", "Help a stranger; luck is have good memory.", "Good day to ask, good day to give."],
+    "middle_fortune": ["Do not start, do not stop. Continue.", "Half the bowl is still the bowl.", "Speak little. Listen medium."],
+    "small_fortune": ["Small gift is coming. Do not be greedy for big one.", "Look down: luck is the size of a coin.", "Be content with the pickle."],
+    "misfortune": ["Stay near the incense and far from the argument.", "Do not lend your broom.", "Keep your mouth closed and your chest locked."],
+    "great_misfortune": ["Stay in bed. Bed is the safest sect.", "Pray twice. Eat once. Trust nobody's congee.", "Today even your shadow is plot against you."]
+  },
+
+  "closing": [
+    "Who understand this, understand.",
+    "The stick has spoken. The stick is tired now.",
+    "Heaven write it; you read it.",
+    "This is the fate. Or is the wind.",
+    "Remember the number. Forget the worry.",
+    "If not clear, shake the cup tomorrow."
+  ],
+
+  "reading": {
+    "theft": ["Lock your chest, child. And watch the feet of your friends.", "Something will go missing. Maybe your patience. Maybe your bowl."],
+    "beast": ["Hm. Today, sleep with your staff. Also with your eyes open.", "A big thing come. I do not know what. I know it is big."],
+    "duel": ["There will be blood in the yard. Small amount. Hopefully.", "Somebody face is about to change shape."],
+    "fire": ["Fire. Or a very angry cook. Same thing.", "Keep water near. Keep incense far."],
+    "visitor": ["A guest. Sweep the stairs, hide the good tea.", "Somebody is coming. Pray it is not the tax man."],
+    "rain": ["Rain. The stick is very sure. The stick has knee pain.", "Bring an umbrella or bring a good attitude."],
+    "letter": ["News from home. Maybe good. Maybe your aunt.", "A letter. Read it sitting down."],
+    "praise": ["Work hard today. Somebody important is watch.", "The Prior is in good mood. Use it."],
+    "spill": ["Hold your bowl with two hands at breakfast. Trust me.", "Wear your old robe today."],
+    "grudge": ["Somebody is not forgive you. Is it you who forget?", "Be kind to the one who frown. Or be fast."],
+    "ghost": ["Light an extra stick for the hungry ones.", "Do not walk alone after the drum."],
+    "quiet": ["A quiet day. Very rare. Very suspicious.", "Nothing. Enjoy it. Is like dessert."]
+  },
+
+  "reaction": {
+    "good": ["#barks.divination_good#"],
+    "mid": ["#barks.divination_mid#"],
+    "bad": ["#barks.divination_bad#"]
+  }
+}

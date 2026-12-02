@@ -268,6 +268,8 @@ func _end_fight(f: Dictionary, winner, loser) -> void:
 	_end_watchers(ev)
 	if winner == null:
 		sim.log_event("[b]The duel ends in a draw.[/b] %s and %s are both too stubborn to fall." % [a.label(), b.label()], true)
+		if sim.chronicle != null:
+			sim.chronicle.record("duel_draw", 0.7, [a, b])
 		var ra: Dictionary = a.rel_to(b.id)
 		var rb: Dictionary = b.rel_to(a.id)
 		ra["respect"] = float(ra["respect"]) + 0.15
@@ -275,6 +277,10 @@ func _end_fight(f: Dictionary, winner, loser) -> void:
 		return
 	var yielded := "" if loser.is_down() else " yields"
 	sim.log_event("[b]%s wins the duel![/b] %s%s." % [winner.label(), loser.label(), yielded if yielded != "" else " lies in the dust"], true)
+	if sim.chronicle != null:
+		sim.chronicle.record("duel", 0.85, [winner, loser], {"winner": winner.short_name(), "loser": loser.short_name()}, "courtyard")
+		sim.chronicle.tag(winner, "duel_win")
+		sim.chronicle.tag(loser, "duel_loss")
 	winner.face += 0.2
 	winner.fame += 0.1
 	winner.mood = minf(1.0, winner.mood + 0.3)
@@ -318,6 +324,8 @@ func issue_challenge(challenger, target) -> void:
 		challenger.face += 0.05
 		target.say("Hm. No. I am busy. With... life.")
 		sim.log_event("%s challenges %s to a duel. %s refuses and loses face." % [sim.link(challenger), sim.link(target), sim.link(target)], true)
+		if sim.chronicle != null:
+			sim.chronicle.record("duel_refused", 0.4, [challenger, target])
 		return
 	duel_count += 1
 	var dnum: int = sim.day()
@@ -406,6 +414,8 @@ func summon_beast() -> void:
 	sim.log_event("[i]%s. %s[/i]" % [beast.title, beast.legend], true)
 	if sim.minds != null:
 		sim.minds.notice_all(["beast", "blood"], "A %s came through the Mountain Gate." % beast.beast_name, 0.5)
+	if sim.chronicle != null:
+		sim.chronicle.record("beast_arrives", 0.95, sim.cast.slice(0, 3), {"beast": beast.beast_name, "body": beast.base_id}, "gate")
 	sim.notices.append({"kind": "warning", "title": "WARNING", "by": "the Gatekeeper",
 		"text": "WARNING. %s (is very bad) is in the temple. Very big. Is not a pilgrim. Brave ones, take staff. Others, please to hide." % beast.beast_name})
 	sim.notices_version += 1
@@ -457,6 +467,8 @@ func _beast_round() -> void:
 	if beast.health() < 0.25 and beast.state == "hunting":
 		beast.state = "fleeing"
 		beast.path.clear()
+		if sim.chronicle != null:
+			sim.chronicle.record("beast_fled", 0.6, targets.slice(0, 3), {"beast": beast.beast_name, "body": beast.base_id})
 		if beast.can_fly():
 			sim.log_event("The %s is badly hurt and beats its wings to escape!" % beast.beast_name, true)
 		else:
@@ -511,6 +523,10 @@ func _slay_beast() -> void:
 		h.fighting = minf(1.0, h.fighting + 0.05)
 		h.add_memory("Fought the %s and won." % beast.beast_name, 1.0)
 	var heroes_txt := ", ".join(PackedStringArray(names))
+	if sim.chronicle != null:
+		sim.chronicle.record("beast_slain", 1.0, heroes, {"beast": beast.beast_name, "body": beast.base_id, "heroes": heroes_txt})
+		for h in heroes:
+			sim.chronicle.tag(h, "hero")
 	sim.log_event("[b]The %s is slain![/b] Heroes: %s." % [beast.beast_name, heroes_txt], true)
 	sim.notices.append({"kind": "heroes", "title": "HEROES", "by": "the Prior",
 		"text": "HEROES. The %s is defeat. Thank you to %s. Tonight everybody get extra pickle." % [beast.beast_name, heroes_txt]})
@@ -519,5 +535,7 @@ func _slay_beast() -> void:
 	for d in sim.cast:
 		if not beast.attackers.has(d.id) and d.goal_key == "hide":
 			d.add_memory("Hid while others fought the %s." % beast.beast_name, 0.6)
+			if sim.chronicle != null:
+				sim.chronicle.tag(d, "coward")
 			if d.tv("pride") > 0.6:
 				d.mood = maxf(-1.0, d.mood - 0.2)

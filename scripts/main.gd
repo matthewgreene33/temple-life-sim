@@ -28,6 +28,8 @@ const Kin = preload("res://scripts/kin/kin.gd")
 const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
+const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
+const Divination = preload("res://scripts/voice/divination.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -91,6 +93,7 @@ var law          # the Hall of Discipline (discipline.gd)
 var clans                      # the world's real clans, seen through the adapter the kin systems read
 var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
 var structures   # breakable temple, Hall of Works and the Guardian Array (structures.gd)
+var chronicle             # the Season's Chronicle (scripts/chronicle/chronicle.gd)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -199,6 +202,10 @@ func _ready() -> void:
 	kin.setup(self)
 	item_world = ItemWorld.new(1)
 	item_world.adopt_cast(cast)
+
+	chronicle = Chronicle.new()
+	add_child(chronicle)
+	chronicle.begin(self)
 
 	camera = Camera2D.new()
 	camera.position = map.temple_center() + Vector2(120, 0)
@@ -400,6 +407,8 @@ func _new_day() -> void:
 		beast_at = (day() - 1) * 1440.0 + rng.randf_range(540.0, 1080.0)
 	map.forget_old_prints(total_minutes, 2880.0)
 	env.new_day()
+	if chronicle != null:
+		Divination.morning_draw(self, chronicle.rng)
 	if day() > 1:
 		log_event("[b]Day %d of the Season.[/b]" % day(), true)
 	if kin != null:
@@ -706,6 +715,8 @@ func _spill(d, neighbours: Array) -> void:
 	d.bark("spill")
 	d.face -= 0.05
 	log_event("%s spills congee all down their robe." % link(d), true)
+	chronicle.record("spill", 0.3, [d] + neighbours.slice(0, 1))
+	chronicle.tag(d, "spiller")
 	for n in neighbours:
 		if n.role != "prior" and n.tv("kindness") < 0.35:
 			n.bark("mock")
@@ -740,6 +751,8 @@ func _evening_praise() -> void:
 	best.face += 0.1
 	best.mood = minf(1.0, best.mood + 0.3)
 	best.bark("praised")
+	chronicle.record("praise", 0.3, [best, prior])
+	chronicle.tag(best, "praised")
 	best.add_memory("The Prior praised my dusting in front of everyone.", 0.7)
 	# Jealousy (systems-map.md §13): the proud who already dislike them take it badly.
 	for d in cast:
@@ -925,6 +938,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				knock_over_lamp()
 			KEY_Y:
 				env.show_temps = not env.show_temps
+			KEY_V:
+				open_chronicle()
+			KEY_Z:
+				chronicle.open_archive()
 			KEY_ESCAPE:
 				select(null)
 				ui.close_board()
@@ -998,7 +1015,14 @@ func set_all_seeing(on: bool) -> void:
 	ui.refresh()
 
 
+## Peek at the Chronicle so far (the Season-ending system calls chronicle.show(data) for the real one).
+func open_chronicle() -> void:
+	set_speed(0)
+	chronicle.show({"ending": "unfinished", "day": day()})
+
+
 func new_season() -> void:
+	chronicle.archive_now({"ending": "unfinished", "day": day()})
 	_next_seed = randi() % 1000000 + 1
 	get_tree().reload_current_scene()
 
