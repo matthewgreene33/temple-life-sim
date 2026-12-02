@@ -101,7 +101,11 @@ func setup(s) -> void:
 	var pool := STASH_POOL.duplicate(true)
 	for st in pool:
 		st["tile"] = _near(st["tile"])
-	pool.shuffle()
+	for i in range(pool.size() - 1, 0, -1):   # seeded: Array.shuffle() uses the global RNG
+		var j: int = rng.randi_range(0, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
 	for st in pool:
 		if stashes.size() >= 4:
 			break
