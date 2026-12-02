@@ -868,20 +868,20 @@ func _draw() -> void:
 	if hit_flash > 0.0:
 		draw_arc(Vector2.ZERO, 14, 0, TAU, 20, Color(1, 0.2, 0.2, 0.9), 3.0)
 	if health() < 0.7:
-		draw_rect(Rect2(Vector2(-12, -46), Vector2(24, 3)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(Vector2(-12, -46), Vector2(24 * health(), 3)), Color(0.9, 0.25, 0.2))
+		draw_rect(Rect2(Vector2(-12, -56), Vector2(24, 3)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(Vector2(-12, -56), Vector2(24 * health(), 3)), Color(0.9, 0.25, 0.2))
 	if _art == null:
 		Progression.draw_overlays(self)   # the old hair, sash and crown shapes; the layered art draws its own
 	Cultivation.draw_overlays(self)
 	if asleep:
-		draw_string(font, Vector2(10, -38), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.9, 1))
+		draw_string(font, Vector2(24, -40), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.9, 1))
 	if carrying != null and sim.all_seeing:
 		draw_circle(Vector2(9, 6), 3, Color(0.3, 1, 0.5))
-	draw_string(font, Vector2(-30, 30), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.9))
+	draw_string(font, Vector2(-30, -38), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.95))   # just above the head
 	if mind != null:
 		mind.draw_over(self, font)
 	if bark_left > 0.0 and bark_text != "":
 		var w := font.get_string_size(bark_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
-		var r := Rect2(Vector2(-w * 0.5, -68), Vector2(w, 18))
+		var r := Rect2(Vector2(-w * 0.5, -84), Vector2(w, 18))
 		draw_rect(r, Color(1, 0.98, 0.92, 0.92))
 		draw_string(font, r.position + Vector2(5, 13), bark_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.1, 0.08, 0.06))

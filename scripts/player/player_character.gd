@@ -126,11 +126,11 @@ func _draw() -> void:
 	super._draw()
 	# A small gold marker so you can always find yourself in a crowd.
 	var bob := sin(you_pulse / 1.2 * TAU) * 2.0
-	var top := Vector2(0, -50 + bob)
+	var top := Vector2(0, -66 + bob)
 	draw_colored_polygon(PackedVector2Array([top + Vector2(-5, -6), top + Vector2(5, -6), top]), Color(1, 0.82, 0.3))
 	if _act_total > 0.0 and not down:
 		# Progress ring above-left: faint full circle, gold arc filling as the action completes.
-		var c := Vector2(-20, -46)
+		var c := Vector2(-42, -44)
 		var frac := clampf(1.0 - activity_left / _act_total, 0.0, 1.0)
 		draw_arc(c, 7.0, 0.0, TAU, 24, Color(0, 0, 0, 0.45), 4.0)
 		if frac > 0.0:
