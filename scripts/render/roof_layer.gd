@@ -12,6 +12,7 @@ var sim
 var alpha := {}          # room id -> current opacity
 var _atlas: AtlasTexture
 var hovered_room := ""
+var _gold: AtlasTexture
 
 
 func _ready() -> void:
@@ -58,6 +59,11 @@ func _draw() -> void:
 		_atlas = AtlasTexture.new()
 		_atlas.atlas = tex
 		_atlas.region = ROOF_REGION
+		var t2: Texture2D = VectoraithTiles.texture2()
+		if t2 != null:
+			_gold = AtlasTexture.new()
+			_gold.atlas = t2
+			_gold.region = Rect2(64, 30, 32, 32)
 	var T: int = sim.map.TILE
 	for id in sim.map.rooms.keys():
 		if id == "courtyard":
@@ -67,7 +73,10 @@ func _draw() -> void:
 			continue
 		var r: Rect2i = sim.map.rooms[id]["rect"]
 		var rect := Rect2(Vector2(r.position) * T, Vector2(r.size) * T)
-		draw_texture_rect(_atlas, rect, true, Color(1, 1, 1, a))
+		var atlas: AtlasTexture = _atlas
+		if id == "buddha_hall" and _gold != null:
+			atlas = _gold   # the Hall gets the golden palace roof
+		draw_texture_rect(atlas, rect, true, Color(1, 1, 1, a))
 		# Ridge along the top and an eave line along the bottom.
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 5)), Color(0.71, 0.67, 0.61, a))
 		draw_rect(Rect2(rect.position + Vector2(0, 5), Vector2(rect.size.x, 2)), Color(0.24, 0.26, 0.29, a))

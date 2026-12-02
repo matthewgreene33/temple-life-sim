@@ -5,6 +5,7 @@ extends RefCounted
 const SHEET := "res://assets/third_party/vectoraith_medieval_chinese/buildings_1_32x32.png"
 const WALLS := "res://assets/third_party/vectoraith_medieval_chinese/walls_32x32.png"
 const WALL_FACE := Rect2(16, 108, 32, 32)   # plaster wall face from the autotile sheet
+const RED_WALL := Rect2(310, 129, 32, 29)   # red wall band with stone plinth, sheet 0
 const SHEET0 := "res://assets/third_party/vectoraith_medieval_chinese/buildings_0_32x32.png"
 ## Flagstone floor tiles in sheet 0 (the "infrastructure" set).
 const FLOORS := [Rect2(0, 128, 32, 32), Rect2(32, 128, 32, 32), Rect2(64, 128, 32, 32), Rect2(0, 224, 32, 32)]
@@ -71,11 +72,16 @@ static func draw_floor(ci: CanvasItem, rect: Rect2, variant: int, tint := Color.
 ## A wall tile drawn from the autotile sheet (plaster face with a dark tiled cap).
 static func draw_wall(ci: CanvasItem, rect: Rect2, tint := Color.WHITE) -> bool:
 	texture()
-	if _walls == null:
+	if _floor_tex == null:
 		return false
-	ci.draw_texture_rect_region(_walls, rect, WALL_FACE, tint)
-	ci.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 3)), Color(0.20, 0.21, 0.25))
+	# The red temple wall with its stone plinth (building kit in sheet 0), one tile high.
+	ci.draw_texture_rect_region(_floor_tex, rect, RED_WALL, tint)
 	return true
+
+
+static func texture2() -> Texture2D:
+	texture()
+	return _tex2
 
 
 static func has(name: String) -> bool:
