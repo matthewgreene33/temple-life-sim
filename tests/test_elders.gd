@@ -34,6 +34,12 @@ func test_skipped_chore_is_summoned_and_disciplined() -> void:
 	assert_true(culprit != null, "found someone with a chore")
 	H.advance(sim, 1000 - int(sim.minute_of_day()))
 	var text := "\n".join(PackedStringArray(H.plain_feed(sim)))
+	# Whether a round happens on day 1 depends on the seed's Elders; allow a few days.
+	var extra_days := 0
+	while not ("inspection round" in text) and extra_days < 3:
+		H.advance(sim, 1440)
+		extra_days += 1
+		text = "\n".join(PackedStringArray(H.plain_feed(sim)))
 	assert_true("inspection round" in text, "an Elder walked a round")
 	# Force a clear offence and run the judgement directly, for every strictness.
 	var elder = sim.elders.elders[0]

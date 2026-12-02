@@ -798,7 +798,7 @@ func _do_search_log() -> void:
 	var found: Array = []
 	for d in sim.cast:
 		for it in d.items:
-			if String(it["location"]).begins_with("hidden in a hollow log"):
+			if String(it["location"]).begins_with("hidden in"):
 				found.append(it)
 	if found.is_empty():
 		_toast("Only beetles in the hollow log.")
