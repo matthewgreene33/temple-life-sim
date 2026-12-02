@@ -1,121 +1,341 @@
 extends Node2D
-## A procedurally generated beast, built the Forgotten Beast way (docs/reference/df-procedural-beasts-talk.md):
-## one base body, plus stacked traits that each change the palette, add a part, and/or add a move.
-## "Snake" + Darkness + Vampire + Horned = "Darkness Vampire Snake with a Horn".
+## A procedurally generated Great Beast (great-beasts.md), built the Forgotten Beast way
+## (docs/reference/df-procedural-beasts-talk.md): one base body, stacked parts, one element and
+## one to three aspects. Each layer changes the look, adds parts and moves, and adds weaknesses.
+## "Serpent" + horn + Darkness + Vampire = "Horned Darkness Vampire Serpent".
+##
+## Beasts are fought PART BY PART (great-beasts.md §4). Every part has its own hit points.
+## Moves need parts: sever the horn and it can't charge, break both wings and it can't fly away,
+## blind every eye and it fights badly. Severed parts become trophies (beast_encounter.gd).
+##
+## Generation is seeded, so a beast that escapes can come back as the same beast.
 
+const D = preload("res://scripts/beast_data.gd")
+const MA = preload("res://scripts/martial_arts.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 
-const BASES := {
-	"snake": {"name": "Snake", "skill": 0.55, "color": Color(0.33, 0.50, 0.24), "belly": Color(0.80, 0.75, 0.45),
-		"moves": [{"name": "crushing coils", "verb": "crushes", "dmg": "bruise", "power": 1.3},
-			{"name": "fangs", "verb": "bites", "dmg": "cut", "power": 1.2}]},
-	"toad": {"name": "Toad", "skill": 0.45, "color": Color(0.45, 0.42, 0.22), "belly": Color(0.85, 0.80, 0.60),
-		"moves": [{"name": "belly slam", "verb": "slams", "dmg": "bruise", "power": 1.5},
-			{"name": "tongue lash", "verb": "lashes", "dmg": "bruise", "power": 1.0}]},
-	"centipede": {"name": "Centipede", "skill": 0.6, "color": Color(0.55, 0.20, 0.12), "belly": Color(0.90, 0.60, 0.30),
-		"moves": [{"name": "pincers", "verb": "pinches", "dmg": "cut", "power": 1.3},
-			{"name": "hundred legs", "verb": "tramples", "dmg": "cut", "power": 0.9}]},
-}
-
-## Each trait: an adjective or a "with ..." suffix, an optional palette, part, move and passive.
-const TRAITS := {
-	"darkness": {"adj": "Darkness", "tint": Color(0.12, 0.08, 0.18), "aura": Color(0.05, 0.0, 0.1, 0.35), "evasion": 0.15,
-		"note": "Shadows cling to it. Hard to hit."},
-	"vampire": {"adj": "Vampire", "tint": Color(0.75, 0.70, 0.72), "fangs": true,
-		"move": {"name": "drinking bite", "verb": "drinks from", "dmg": "cut", "power": 1.2, "effect": "drain"},
-		"note": "Its bite heals it."},
-	"horned": {"suffix": "a Horn", "horn": true,
-		"move": {"name": "horn", "verb": "gores", "dmg": "cut", "power": 1.8},
-		"note": "A great horn on its head."},
-	"frost": {"adj": "Frost", "tint": Color(0.70, 0.88, 1.0),
-		"move": {"name": "frost breath", "verb": "breathes frost on", "dmg": "chill", "power": 1.4},
-		"note": "Its breath freezes."},
-	"flame": {"adj": "Flame", "tint": Color(0.95, 0.45, 0.10), "aura": Color(1.0, 0.5, 0.1, 0.25),
-		"move": {"name": "fire breath", "verb": "breathes fire on", "dmg": "burn", "power": 1.5},
-		"note": "It glows like a forge. Its breath burns."},
-	"iron": {"suffix": "Iron Scales", "tint": Color(0.55, 0.56, 0.60), "armor": 0.4,
-		"note": "Iron scales turn blades."},
-	"eyes": {"adj": "Many-Eyed", "eyes": true, "skill": 0.15,
-		"note": "Too many eyes. It sees everything coming."},
-}
+const GATE := Vector2i(21, 28)
 
 var sim
 var map
-var rng: RandomNumberGenerator
+var rng: RandomNumberGenerator   # shared sim rng, for fighting (generation uses its own seeded rng)
 
-var base_id := "snake"
-var traits: Array = []
-var beast_name := ""
+# ---- what it is
+var seed_value := 0
+var base_id := "serpent"
+var element_id := "fire"
+var aspect_ids: Array = []
+var extra_ids: Array = []
+var size_id := "large"
+var temperament := "hungry"
+var intelligence := "dumb"
+var want := "food"
+var beast_name := ""        # "Horned Darkness Vampire Serpent"
+var title := ""             # "The Sulking Serpent of West Gorge"
+var legend := ""
+var false_lore := ""        # a weakness the villagers swear by, which is wrong
+var weaknesses: Array = []  # ids in D.WEAKNESSES
+var abilities := {}         # tag -> true
+var notes: Array = []
+
+# ---- body
+var parts: Array = []       # [{kind, name, hp, max, broken, by}]
 var color := Color.GREEN
 var belly := Color.WHITE
-var moves: Array = []
+var glow := Color(0, 0, 0, 0)
+var aura := Color(0, 0, 0, 0)
+var base_moves: Array = []
 var skill := 0.5
 var armor := 0.0
 var evasion := 0.0
+var toughness := 3.0
+var scale_f := 1.0
+var speed := 2
+var flies := false
+var phase := ""
+var resist_dmg := ""
+var weak_dmg := ""
+var value := 1.0
+var look := {}              # drawing flags collected from layers
+
+# ---- fighter interface state
 var fortune := 0.0
 var stunned := 0
+var slowed := 0
 var hit_flash := 0.0
 var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0}
+var severed: Array = []     # parts broken since the encounter last looked: [{part, by}]
 
-var tile := Vector2i(21, 28)   # set to map.GATE_INSIDE when it arrives
+# ---- behaviour
+var tile := GATE
+var exit_tile := GATE
 var path: Array = []
-var state := "hunting"   # hunting, fleeing, slain, gone
+var state := "hunting"      # hunting, fleeing, slain, gone, sealed, tamed, bargained
 var minutes_here := 0.0
 var slain_minutes := 0.0
 var attackers := {}
+var wounders := {}          # id -> damage dealt; vengeful beasts remember
+var visits := 1
 var bark_text := ""
 var bark_left := 0.0
 var _repath := 0.0
 var _t := 0.0
 
 
+# ================================================================ generation
+
 func generate(first: bool) -> void:
-	var base_keys := BASES.keys()
-	base_id = "snake" if first else base_keys[rng.randi_range(0, base_keys.size() - 1)]
-	var base: Dictionary = BASES[base_id]
-	var pool := TRAITS.keys()
-	var n := rng.randi_range(1, 3)
-	for _i in n:
-		var k: String = pool[rng.randi_range(0, pool.size() - 1)]
-		pool.erase(k)
-		traits.append(k)
+	generate_from(randi(), first)
+
+
+func generate_from(seed_in: int, first: bool) -> void:
+	seed_value = seed_in
+	var g := RandomNumberGenerator.new()
+	g.seed = seed_in
+	# Base body. The first beast of a Season is always a plain serpent, so players learn the shape.
+	if first:
+		base_id = "serpent"
+	else:
+		var keys: Array = D.BASES.keys().filter(func(k): return not D.BASES[k].get("rare", false) or g.randf() < 0.25)
+		base_id = keys[g.randi_range(0, keys.size() - 1)]
+	var base: Dictionary = D.BASES[base_id]
 	color = base["color"]
 	belly = base["belly"]
 	skill = base["skill"]
-	moves = base["moves"].duplicate(true)
-	var adjs: Array = []
-	var suffixes: Array = []
-	for k in traits:
-		var t: Dictionary = TRAITS[k]
-		if t.has("adj"):
-			adjs.append(t["adj"])
-		if t.has("suffix"):
-			suffixes.append(t["suffix"])
-		if t.has("tint"):
-			color = color.lerp(t["tint"], 0.65)
-		if t.has("move"):
-			moves.append(t["move"])
-		armor += float(t.get("armor", 0.0))
-		evasion += float(t.get("evasion", 0.0))
-		skill += float(t.get("skill", 0.0))
-	beast_name = " ".join(PackedStringArray(adjs + [base["name"]]))
-	if not suffixes.is_empty():
-		beast_name += " with " + " and ".join(PackedStringArray(suffixes))
-	tile = map.GATE_INSIDE
+	speed = base["speed"]
+	flies = base.get("flies", false)
+	base_moves = base["moves"].duplicate(true)
+	notes.append(base["feel"])
+	# Size.
+	size_id = "large" if first else _weighted(g, D.SIZES, "weight")
+	var sz: Dictionary = D.SIZES[size_id]
+	scale_f = sz["scale"]
+	toughness = sz["toughness"]
+	# Parts: the base's own, then 0-3 stacked extras (one per slot).
+	for k in base["parts"]:
+		_add_part(k)
+	var eye_count := 2
+	var n_extra := 0 if first else g.randi_range(0, 3)
+	if first and g.randf() < 0.5:
+		n_extra = 1
+	var pool: Array = D.EXTRAS.keys()
+	var slots_used := {}
+	for _i in n_extra:
+		var tries := 0
+		while tries < 12:
+			tries += 1
+			var k: String = pool[g.randi_range(0, pool.size() - 1)]
+			var e: Dictionary = D.EXTRAS[k]
+			if slots_used.has(e["slot"]) or e.get("not", []).has(base_id) or (e.get("rare", false) and g.randf() > 0.2):
+				continue
+			slots_used[e["slot"]] = true
+			extra_ids.append(k)
+			for p in e.get("add", []):
+				_add_part(p)
+			if e.has("eyes"):
+				eye_count = e["eyes"]
+			_apply_layer(e)
+			break
+	for _i in eye_count:
+		_add_part("eye")
+	# Element (one) and aspects (1-3).
+	var el_keys: Array = D.ELEMENTS.keys()
+	element_id = el_keys[g.randi_range(0, el_keys.size() - 1)]
+	var el: Dictionary = D.ELEMENTS[element_id]
+	phase = el["phase"]
+	resist_dmg = el["resist_dmg"]
+	weak_dmg = el["weak_dmg"]
+	color = color.lerp(el["tint"], 0.45)
+	glow = el["glow"]
+	armor += float(el.get("armor", 0.0))
+	evasion += float(el.get("evasion", 0.0))
+	base_moves.append(el["move"])
+	abilities[el["ability"]] = true
+	if el["weakness"] != "":
+		weaknesses.append(el["weakness"])
+	var n_asp := 1 if first else g.randi_range(1, 3)
+	var asp_pool: Array = D.ASPECTS.keys()
+	for _i in n_asp:
+		var k: String = asp_pool[g.randi_range(0, asp_pool.size() - 1)]
+		asp_pool.erase(k)
+		aspect_ids.append(k)
+		var a: Dictionary = D.ASPECTS[k]
+		if a.has("tint"):
+			color = color.lerp(a["tint"], 0.55)
+		if a.has("aura"):
+			aura = a["aura"]
+		if a.has("ability"):
+			abilities[a["ability"]] = true
+		if a.has("resist"):
+			resist_dmg = a["resist"]
+		value *= float(a.get("value", 1.0))
+		for w in a.get("weak", []):
+			if not weaknesses.has(w):
+				weaknesses.append(w)
+		_apply_layer(a)
+	# Stacking aspects stacks weaknesses (great-beasts.md §2c-bis), plus one from folklore.
+	var common: Array = D.COMMON_WEAKNESSES.filter(func(w): return not weaknesses.has(w))
+	weaknesses.append(common[g.randi_range(0, common.size() - 1)])
+	if parts.any(func(p): return p["kind"] == "horn") and g.randf() < 0.35:
+		weaknesses.append("cut_horn")
+	# Mind.
+	var temps: Array = D.TEMPERAMENTS.keys()
+	temperament = temps[g.randi_range(0, temps.size() - 1)]
+	intelligence = "dumb" if first else _weighted_int(g, D.INTELLIGENCE)
+	want = D.TEMPERAMENTS[temperament]["want"]
+	if want == "territory" and abilities.has("eat_qi"):
+		want = "qi"
+	_build_names(g)
+	tile = GATE
+
+
+func _add_part(kind: String) -> void:
+	var pk: Dictionary = D.PART_KINDS[kind]
+	var hp: float = float(pk["hp"]) * scale_f
+	parts.append({"kind": kind, "name": pk["name"], "hp": hp, "max": hp, "broken": false, "by": -1})
+
+
+func _apply_layer(layer: Dictionary) -> void:
+	if layer.has("move"):
+		base_moves.append(layer["move"])
+	if layer.has("ability"):
+		abilities[layer["ability"]] = true
+	if layer.get("flies", false):
+		flies = true
+	armor += float(layer.get("armor", 0.0))
+	evasion += float(layer.get("evasion", 0.0))
+	skill += float(layer.get("skill", 0.0))
+	for k in layer.keys():
+		if typeof(layer[k]) == TYPE_BOOL and layer[k]:
+			look[k] = true
+	if layer.has("cover"):
+		look["cover_" + str(layer["cover"])] = true
+	notes.append(layer["note"])
+
+
+func _build_names(g: RandomNumberGenerator) -> void:
+	var base: Dictionary = D.BASES[base_id]
+	# Display name: part words, then aspect words, then the base ("Horned Darkness Vampire Serpent").
+	var words: Array = []
+	for k in extra_ids:
+		var w: String = D.EXTRAS[k]["word"]
+		if not words.has(w) and words.size() < 2:
+			words.append(w)
+	for k in aspect_ids:
+		words.append(D.ASPECTS[k]["word"])
+	if aspect_ids.size() < 2:
+		words.append(D.ELEMENTS[element_id]["name"])
+	var size_word: String = "" if size_id == "large" else D.SIZES[size_id]["name"] + " "
+	beast_name = size_word + " ".join(PackedStringArray(words + [base["name"]]))
+	# Legend title (§2g): place + feature + mood, in house broken-translation style.
+	var place: String = D.PLACES[g.randi_range(0, D.PLACES.size() - 1)]
+	var mood: String = D.MOODS[g.randi_range(0, D.MOODS.size() - 1)]
+	var feature: String = words[0] if not words.is_empty() else base["name"]
+	match g.randi_range(0, 3):
+		0:
+			title = "The %s %s %s of %s" % [feature, mood, base["name"], place]
+		1:
+			title = "Lady %s Who %s at Night" % [base["name"], D.SING[g.randi_range(0, D.SING.size() - 1)]]
+		2:
+			title = "Old %s %s of %s" % [mood, base["name"], place]
+		_:
+			title = "The %s %s That Eat %s" % [mood, base["name"], D.EATS[g.randi_range(0, D.EATS.size() - 1)]]
+	var origin: String = D.ORIGINS[g.randi_range(0, D.ORIGINS.size() - 1)]
+	var deed: String = D.DEEDS[g.randi_range(0, D.DEEDS.size() - 1)]
+	legend = "The villagers say it %s, and that last spring it %s." % [origin, deed]
+	# Sometimes the legend is wrong (§2g): the villagers name a weakness it doesn't have.
+	if g.randf() < 0.4:
+		var wrong: Array = D.COMMON_WEAKNESSES.filter(func(w): return not weaknesses.has(w) and D.WEAKNESSES[w]["use"] != "")
+		if not wrong.is_empty():
+			false_lore = wrong[g.randi_range(0, wrong.size() - 1)]
+			legend += " Everyone knows it fears %s." % D.WEAKNESSES[false_lore]["name"]
+	elif g.randf() < 0.5:
+		var real: Array = weaknesses.filter(func(w): return D.WEAKNESSES[w]["use"] != "")
+		if not real.is_empty():
+			legend += " Grandmothers say it fears %s." % D.WEAKNESSES[real[0]]["name"]
+
+
+static func _weighted(g: RandomNumberGenerator, table: Dictionary, field: String) -> String:
+	var total := 0.0
+	for k in table.keys():
+		total += float(table[k][field])
+	var pick := g.randf() * total
+	for k in table.keys():
+		pick -= float(table[k][field])
+		if pick <= 0.0:
+			return k
+	return table.keys()[0]
+
+
+static func _weighted_int(g: RandomNumberGenerator, table: Dictionary) -> String:
+	var total := 0
+	for k in table.keys():
+		total += int(table[k])
+	var pick := g.randi_range(1, total)
+	for k in table.keys():
+		pick -= int(table[k])
+		if pick <= 0:
+			return k
+	return table.keys()[0]
 
 
 func description() -> String:
-	var notes: Array = []
-	for k in traits:
-		notes.append(TRAITS[k]["note"])
 	return " ".join(PackedStringArray(notes))
 
 
-func has_trait(k: String) -> bool:
-	return traits.has(k)
+func has_ability(k: String) -> bool:
+	return abilities.has(k)
 
 
-# ---------------------------------------------------------------- fighter interface (same as a disciple's)
+func has_aspect(k: String) -> bool:
+	return aspect_ids.has(k)
+
+
+func intact(kind: String) -> int:
+	var n := 0
+	for p in parts:
+		if p["kind"] == kind and not p["broken"]:
+			n += 1
+	return n
+
+
+func total(kind: String) -> int:
+	var n := 0
+	for p in parts:
+		if p["kind"] == kind:
+			n += 1
+	return n
+
+
+func can_fly() -> bool:
+	return flies and (total("wing") == 0 or intact("wing") > 0)
+
+
+func is_blind() -> bool:
+	return total("eye") > 0 and intact("eye") == 0
+
+
+func is_day() -> bool:
+	var m: float = sim.minute_of_day()
+	return m > 360.0 and m < 1110.0
+
+
+func part_report() -> String:
+	var lines: Array = []
+	var seen := {}
+	for p in parts:
+		var k: String = p["kind"]
+		if seen.has(k):
+			continue
+		seen[k] = true
+		var n := total(k)
+		var ok := intact(k)
+		if ok < n:
+			lines.append("%s: %d of %d broken" % [D.PART_KINDS[k]["name"], n - ok, n])
+	return "; ".join(PackedStringArray(lines)) if not lines.is_empty() else "unhurt"
+
+
+# ================================================================ fighter interface (same as a disciple's)
 
 func label() -> String:
 	return "[b]the %s[/b]" % beast_name
@@ -126,30 +346,159 @@ func short_name() -> String:
 
 
 func combat_skill() -> float:
-	return skill
+	var s := skill
+	if is_blind():
+		s -= 0.25
+	if weaknesses.has("sunlight") and is_day():
+		s -= 0.15
+	if slowed > 0:
+		s -= 0.1
+	return s
 
 
 func pick_move(r: RandomNumberGenerator) -> Dictionary:
-	return moves[r.randi_range(0, moves.size() - 1)]
+	var ok: Array = base_moves.filter(func(m): return not m.has("needs") or intact(m["needs"]) > 0)
+	if ok.is_empty():
+		ok = [{"name": "thrashing", "verb": "thrashes against", "dmg": "bruise", "power": 0.9}]
+	var m: Dictionary = ok[r.randi_range(0, ok.size() - 1)].duplicate()
+	m["element"] = phase
+	return m
 
 
-## Beasts are huge: wounds count for a third, and armour turns some aside.
+## Old interface: an unaimed blow.
 func take_hit(dmg: String, amount: float) -> float:
-	var dealt := amount * (1.0 - armor) / 3.0
+	return take_move_hit({"dmg": dmg}, amount, null)["dealt"]
+
+
+## A blow aimed (or not) at a part. Returns {dealt, part, broke, mult_note}.
+func take_move_hit(move: Dictionary, amount: float, attacker) -> Dictionary:
+	var dmg: String = move.get("dmg", "bruise")
+	var effect: String = move.get("effect", "")
+	var mult := 1.0
+	var note := ""
+	if effect != "shatter":
+		mult *= 1.0 - clampf(armor, 0.0, 0.7)
+	if dmg == resist_dmg:
+		mult *= 0.6
+		note = "resisted"
+	elif dmg == weak_dmg:
+		mult *= 1.5
+		note = "weak"
+	var pm: float = MA.phase_mult(move.get("element", ""), phase)
+	mult *= pm
+	if pm > 1.0:
+		note = "overcomes"
+	# Ghosts: ordinary blows pass through. Qi strikes, blades and signatures still land.
+	if has_aspect("ghost") and dmg != "internal" and effect != "disrupt" and not move.get("signature", false) and not move.get("blade", false):
+		mult *= 0.25
+		note = "passes through"
+	if has_aspect("jade") and effect == "disrupt":
+		mult *= 1.4
+	var dealt := amount * mult
 	wounds[dmg] = float(wounds.get(dmg, 0.0)) + dealt
 	hit_flash = 0.3
-	return dealt
+	if attacker != null and "id" in attacker:
+		wounders[attacker.id] = float(wounders.get(attacker.id, 0.0)) + dealt
+	# Which part?
+	var part = _choose_part(move.get("aim", ""))
+	var broke := false
+	if part != null:
+		var pd := dealt * (3.0 if effect == "sever" else 1.0) * (1.5 if effect == "sweep" and part["kind"] == "leg" else 1.0)
+		part["hp"] = float(part["hp"]) - pd
+		if part["hp"] <= 0.0 and not part["broken"]:
+			part["broken"] = true
+			part["by"] = attacker.id if attacker != null and "id" in attacker else -1
+			broke = true
+			severed.append({"part": part, "by": attacker})
+			_on_part_broken(part)
+	if effect == "sweep":
+		slowed = 3
+	return {"dealt": dealt, "part": part, "broke": broke, "note": note}
+
+
+func _choose_part(aim: String):
+	var live: Array = parts.filter(func(p): return not p["broken"])
+	if live.is_empty():
+		return null
+	if aim != "" and aim != "any" and rng.randf() < 0.65:
+		var aimed: Array = live.filter(func(p): return p["kind"] == aim)
+		if not aimed.is_empty():
+			return aimed[rng.randi_range(0, aimed.size() - 1)]
+	# Unaimed: big parts get hit more.
+	var tot := 0.0
+	for p in live:
+		tot += float(p["max"])
+	var pick := rng.randf() * tot
+	for p in live:
+		pick -= float(p["max"])
+		if pick <= 0.0:
+			return p
+	return live[0]
+
+
+func _on_part_broken(p: Dictionary) -> void:
+	match p["kind"]:
+		"eye":
+			if is_blind():
+				evasion = 0.0
+		"wing":
+			if intact("wing") == 0:
+				flies = false
+		"leg":
+			var n := total("leg")
+			if n > 0:
+				speed = maxi(1, int(round(float(D.BASES[base_id]["speed"]) * float(intact("leg")) / float(n))))
+		"spines":
+			abilities.erase("thorns")
+		"face":
+			abilities.erase("mimic")
+
+
+## Human-readable consequence of losing a part, for the log.
+func loss_text(p: Dictionary) -> String:
+	var k: String = p["kind"]
+	if intact(k) > 0:
+		match k:
+			"head":
+				return "One head falls; %d still snap." % intact(k)
+			"eye":
+				return "%d eyes left." % intact(k)
+		return ""
+	var lost: Array = []
+	for m in base_moves:
+		if m.get("needs", "") == k:
+			lost.append(m["name"])
+	var t := ""
+	match k:
+		"eye":
+			t = "It is blind!"
+		"wing":
+			t = "It can't fly away now."
+		"leg":
+			t = "It can barely drag itself along."
+		"face":
+			t = "The human face goes slack. No more voices."
+		"spines":
+			t = "The spines are gone."
+	if not lost.is_empty():
+		t += (" " if t != "" else "") + "No more %s." % " or ".join(PackedStringArray(lost))
+	return t
 
 
 func health() -> float:
 	var w := 0.0
 	for k in wounds.keys():
 		w += float(wounds[k])
-	return clampf(1.0 - w, 0.0, 1.0)
+	return clampf(1.0 - w / toughness, 0.0, 1.0)
 
 
 func is_down() -> bool:
-	return health() <= 0.0
+	if health() <= 0.0:
+		return true
+	for p in parts:
+		if p["kind"] == "body" and p["broken"]:
+			return true
+	return total("head") > 0 and intact("head") == 0
 
 
 func heal_some(amount: float) -> void:
@@ -168,7 +517,23 @@ func on_downed(_by) -> void:
 	pass
 
 
-# ---------------------------------------------------------------- behaviour
+# ================================================================ behaviour (great-beasts.md §2e)
+
+func set_arrival() -> void:
+	var gate: Vector2i = map.GATE_INSIDE
+	match D.BASES[base_id]["arrive"]:
+		"well":
+			tile = map.WELL_SIDE
+			exit_tile = map.WELL_SIDE
+		"sky":
+			tile = map.random_courtyard_tile(rng)
+			exit_tile = gate
+		_:
+			tile = gate
+			exit_tile = gate
+	if is_inside_tree():
+		position = map.tile_center(tile)
+
 
 func tick_minute() -> void:
 	if state == "slain":
@@ -177,28 +542,39 @@ func tick_minute() -> void:
 			state = "gone"
 			sim.log_event("The temple drags the %s's body out of the gate." % beast_name, true)
 		return
+	if state != "hunting" and state != "fleeing":
+		return
+	if stunned > 0:
+		return
+	if slowed > 0:
+		slowed -= 1
 	minutes_here += 1.0
-	if state == "hunting" and minutes_here > 240.0:
+	if state == "hunting" and minutes_here > float(D.TEMPERAMENTS[temperament]["stay"]):
 		state = "fleeing"
-		sim.log_event("The %s grows bored and turns back toward the gate." % beast_name, true)
+		sim.log_event("The %s grows bored and turns away." % beast_name, true)
 	if state == "fleeing":
-		if tile == map.GATE_INSIDE:
+		if can_fly():
 			state = "gone"
-			sim.log_event("The %s escapes down the mountain. It may come back." % beast_name, true)
+			sim.log_event("The %s takes to the sky and is gone over the ridge. It may come back." % beast_name, true)
+			return
+		if tile == exit_tile:
+			state = "gone"
+			var where := "back down the well" if exit_tile == map.WELL_SIDE else "down the mountain"
+			sim.log_event("The %s escapes %s. It may come back." % [beast_name, where], true)
 			return
 		if path.is_empty():
-			path = map.find_path(tile, map.GATE_INSIDE)
+			path = map.find_path(tile, exit_tile)
 	else:
 		_repath -= 1.0
 		if _repath <= 0.0:
 			_repath = 3.0
-			var prey = _nearest_prey()
+			var prey = _choose_prey()
 			if prey != null:
 				path = map.find_path(tile, prey.tile)
 				if not path.is_empty():
 					path.pop_back()   # stop next to them, not on top
-	# Two tiles a minute, stopping when someone is in reach (unless fleeing).
-	for _i in 2:
+	var steps := speed if slowed == 0 else maxi(1, speed - 1)
+	for _i in steps:
 		if path.is_empty():
 			break
 		if state == "hunting" and _someone_in_reach():
@@ -206,17 +582,30 @@ func tick_minute() -> void:
 		tile = path.pop_front()
 
 
-func _nearest_prey():
+func _choose_prey():
+	var rule: String = D.TEMPERAMENTS[temperament]["target"]
 	var best = null
-	var best_d := 9999
+	var best_score := -99999.0
 	for d in sim.cast:
 		if d.is_down() or d.asleep:
 			continue
 		var dist := absi(d.tile.x - tile.x) + absi(d.tile.y - tile.y)
+		var score := -float(dist)
 		if d.activity == "fight_beast":
-			dist -= 6
-		if dist < best_d:
-			best_d = dist
+			score += 6.0
+		match rule:
+			"weakest":
+				score += (1.0 - d.health()) * 20.0 - d.fighting * 8.0
+			"alone":
+				var company := 0
+				for o in sim.cast:
+					if o != d and absi(o.tile.x - d.tile.x) + absi(o.tile.y - d.tile.y) <= 3:
+						company += 1
+				score -= company * 5.0
+			"wounder":
+				score += float(wounders.get(d.id, 0.0)) * 60.0
+		if score > best_score:
+			best_score = score
 			best = d
 	return best
 
@@ -228,7 +617,7 @@ func _someone_in_reach() -> bool:
 	return false
 
 
-# ---------------------------------------------------------------- drawing: base body + trait layers
+# ================================================================ drawing (great-beasts.md §5: layers back to front)
 
 func _ready() -> void:
 	position = map.tile_center(tile)
@@ -244,64 +633,367 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 18:
+		var a := TAU * float(i) / 18.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, col)
+
+
 func _draw() -> void:
-	var body := color if state != "slain" else color.darkened(0.5)
-	var aura := Color(0, 0, 0, 0)
-	for k in traits:
-		if TRAITS[k].has("aura"):
-			aura = TRAITS[k]["aura"]
-	if aura.a > 0.0 and state != "slain":
-		draw_circle(Vector2.ZERO, 58 + sin(_t * 3.0) * 4.0, aura)
-	var head := Vector2.ZERO
+	var dead := state == "slain"
+	var alive := not dead
+	var body := color if alive else color.darkened(0.5)
+	if look.get("translucent", false):
+		body.a = 0.55
+	var stone: bool = look.get("cover_stone", false)
+	if stone:
+		body = body.lerp(Color(0.5, 0.5, 0.5), 0.4)
+	var dark := body.darkened(0.25)
+	var bel := belly.lerp(body, 0.4)
+	var tt := _t if alive else 0.0
+	# 0. Aura and element glow (the emission layer's halo).
+	if alive and aura.a > 0.0:
+		draw_circle(Vector2.ZERO, 58 * scale_f + sin(_t * 3.0) * 4.0, aura)
+	if alive and glow.a > 0.0:
+		draw_circle(Vector2.ZERO, 48 * scale_f, glow)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(scale_f, scale_f))
+	var a := _body_anchors(tt)
+	# 1. Back parts: wings, shell, spines.
+	var wings: Array = parts.filter(func(p): return p["kind"] == "wing")
+	for i in wings.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var root: Vector2 = a["back"]
+		var flap := sin(tt * 6.0) * 10.0
+		if wings[i]["broken"]:
+			draw_line(root, root + Vector2(-8, side * 12), dark, 3.0)
+			continue
+		var wcol := body.lightened(0.15)
+		if look.get("insect_wings", false):
+			wcol = Color(0.85, 0.9, 1.0, 0.5)
+		draw_colored_polygon(PackedVector2Array([root, root + Vector2(-26, side * (34 + flap)), root + Vector2(10, side * (26 + flap))]), wcol)
+	if look.get("shell", false):
+		_ellipse(a["back"] + Vector2(0, -4), 22, 14, Color(0.45, 0.38, 0.25) if alive else Color(0.25, 0.2, 0.15))
+	for p in parts:
+		if p["kind"] == "spines":
+			for i in 5:
+				var sp: Vector2 = a["back"] + Vector2(-20 + i * 9, -8)
+				if p["broken"]:
+					draw_line(sp, sp + Vector2(0, -3), dark, 2.0)
+				else:
+					draw_colored_polygon(PackedVector2Array([sp + Vector2(-3, 0), sp + Vector2(3, 0), sp + Vector2(0, -14 if not look.get("icicles", false) else -18)]),
+						Color(0.8, 0.92, 1.0) if look.get("icicles", false) else dark)
+	# 2. Tails.
+	var tails: Array = parts.filter(func(p): return p["kind"] == "tail")
+	for i in tails.size():
+		var root2: Vector2 = a["tail"]
+		var ang := PI + (float(i) - float(tails.size() - 1) / 2.0) * 0.35 + sin(tt * 2.0 + i) * 0.15
+		var length := 8.0 if tails[i]["broken"] else (30.0 if look.get("fox_tails", false) else 24.0)
+		var tip := root2 + Vector2(cos(ang), sin(ang)) * length
+		if look.get("scorpion", false) and i == tails.size() - 1 and not tails[i]["broken"]:
+			tip = root2 + Vector2(-10, -30)
+			draw_line(root2, tip, dark, 6.0)
+			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(8, 2), tip + Vector2(4, 10)]), Color(0.3, 0.15, 0.1))
+		elif base_id == "carp" and i == 0 and not tails[i]["broken"]:
+			draw_colored_polygon(PackedVector2Array([root2, root2 + Vector2(-20, -16), root2 + Vector2(-14, 0), root2 + Vector2(-20, 16)]), body)
+		else:
+			draw_line(root2, tip, body if not look.get("fox_tails", false) else body.lightened(0.2), 7.0 if look.get("fox_tails", false) else 5.0)
+			if look.get("hand_tail", false) and i == tails.size() - 1 and not tails[i]["broken"]:
+				draw_circle(tip, 5, Color(0.9, 0.75, 0.6))
+		if tails[i]["broken"]:
+			draw_circle(tip, 3, Color(0.6, 0.05, 0.05))
+	# 3. Legs and arms behind the body.
+	_draw_limbs("leg", a["legs"], dark, tt)
+	# 4. Base body.
+	_draw_body(a, body, bel, dark, tt)
+	_draw_limbs("arm", a["arms"], dark, tt)
+	# 5. Heads and head parts.
+	var heads: Array = parts.filter(func(p): return p["kind"] == "head")
+	var main_head: Vector2 = a["head"]
+	for i in heads.size():
+		var off := Vector2(-float(i % 3) * 6.0, (float(i) - float(heads.size() - 1) / 2.0) * 13.0)
+		var hp: Vector2 = a["head"] + off
+		if heads[i]["broken"]:
+			draw_circle(hp + Vector2(-6, 0), 5, Color(0.55, 0.05, 0.05))
+			continue
+		draw_circle(hp, a["head_r"], body)
+		if i == 0:
+			main_head = hp
+	var hr: float = a["head_r"]
+	_draw_head_parts(main_head, hr, body, dark, dead)
+	# 6. Front decorations.
+	if look.get("ribs", false) or look.get("cover_bones", false):
+		for i in 4:
+			draw_arc(a["center"] + Vector2(-10 + i * 7, 0), 8, -PI * 0.9, -PI * 0.1, 6, Color(0.92, 0.9, 0.8), 2.0)
+	if look.get("veins", false):
+		draw_line(a["center"] + Vector2(-14, -4), a["center"] + Vector2(8, 3), Color(0.8, 0.1, 0.15), 1.5)
+		draw_line(a["center"] + Vector2(-4, 6), a["center"] + Vector2(12, -5), Color(0.8, 0.1, 0.15), 1.5)
+	if look.get("boils", false):
+		for i in 5:
+			draw_circle(a["center"] + Vector2(-16 + i * 8, (i % 2) * 6 - 3), 2.5, Color(0.75, 0.8, 0.3))
+	if look.get("belly", false):
+		_ellipse(a["center"] + Vector2(0, 8), 14, 9, bel.lightened(0.1))
+		if alive:
+			for i in 3:
+				draw_circle(a["center"] + Vector2(-20 + i * 14 + sin(_t * 5.0 + i) * 4.0, 22), 3, dark)
+	if look.get("embers", false) and alive:
+		for i in 4:
+			draw_circle(a["center"] + Vector2(sin(_t * 2.0 + i * 1.7) * 18.0, -14 - fmod(_t * 20.0 + i * 9.0, 30.0)), 1.8, Color(1.0, 0.6, 0.1))
+	if look.get("eyes_everywhere", false):
+		for i in 7:
+			draw_circle(a["center"] + Vector2(-18 + i * 6, -6 + (i % 3) * 5), 1.8, Color(1.0, 0.9, 0.3) if alive else Color(0.3, 0.3, 0.3))
+	if look.get("cover_bark", false):
+		for i in 3:
+			draw_line(a["center"] + Vector2(-14 + i * 10, -8), a["center"] + Vector2(-10 + i * 10, 8), Color(0.25, 0.18, 0.1), 1.5)
+	# 7. Damage layer: cuts proportional to wounds.
+	var cuts := int((1.0 - health()) * 8.0)
+	for i in cuts:
+		var c: Vector2 = a["center"] + Vector2(-18 + (i * 7) % 36, -8 + (i * 5) % 16)
+		draw_line(c, c + Vector2(6, 4), Color(0.55, 0.05, 0.05), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if hit_flash > 0.0:
+		draw_arc(Vector2.ZERO, 44 * scale_f, 0, TAU, 24, Color(1, 0.2, 0.2, 0.8), 3.0)
+	if state == "sealed":
+		draw_arc(Vector2.ZERO, 50 * scale_f, 0, TAU, 32, Color(1.0, 0.85, 0.3, 0.8), 3.0)
+	# Health bar, name and speech.
+	var font := ThemeDB.fallback_font
+	var top := -58.0 * scale_f
+	draw_rect(Rect2(Vector2(-40, top), Vector2(80, 6)), Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(Vector2(-40, top), Vector2(80 * health(), 6)), Color(0.85, 0.2, 0.2))
+	draw_string(font, Vector2(-140, top - 6), beast_name, HORIZONTAL_ALIGNMENT_CENTER, 280, 13, Color(1, 0.85, 0.8))
+	if bark_left > 0.0:
+		draw_string(font, Vector2(-160, top - 24), bark_text, HORIZONTAL_ALIGNMENT_CENTER, 320, 13, Color(1, 1, 0.85))
+
+
+## Attachment points per base body (great-beasts.md §5: "parts follow attachment points").
+func _body_anchors(tt: float) -> Dictionary:
+	var a := {"center": Vector2.ZERO, "head": Vector2(30, -6), "head_r": 12.0, "tail": Vector2(-30, 0), "back": Vector2(0, -12),
+		"legs": [Vector2(-16, 14), Vector2(16, 14), Vector2(-8, 16), Vector2(8, 16)], "arms": [Vector2(14, -2), Vector2(18, 2)]}
 	match base_id:
-		"snake":
-			var pts: Array = []
-			for i in 12:
-				var x := -i * 9.0
-				var y := sin(_t * 4.0 + i * 0.7) * 8.0 if state != "slain" else 0.0
-				pts.append(Vector2(x + 40, y))
-			for i in range(pts.size() - 1, -1, -1):
+		"serpent":
+			a["head"] = Vector2(48, sin(tt * 4.0) * 8.0)
+			a["head_r"] = 15.0
+			a["tail"] = Vector2(-62, sin(tt * 4.0 + 7.7) * 8.0)
+			a["legs"] = [Vector2(20, 10), Vector2(0, 10), Vector2(-20, 10), Vector2(-40, 10)]
+			a["back"] = Vector2(-10, -8)
+		"cat":
+			a["head"] = Vector2(34, -14)
+			a["head_r"] = 13.0
+			a["tail"] = Vector2(-30, -4)
+		"ox":
+			a["head"] = Vector2(36, 2)
+			a["head_r"] = 14.0
+			a["tail"] = Vector2(-34, -6)
+			a["legs"] = [Vector2(-20, 16), Vector2(20, 16), Vector2(-10, 18), Vector2(10, 18)]
+		"bird":
+			a["head"] = Vector2(22, -26)
+			a["head_r"] = 10.0
+			a["tail"] = Vector2(-24, 4)
+			a["legs"] = [Vector2(-4, 18), Vector2(6, 18)]
+			a["back"] = Vector2(-2, -6)
+		"ape":
+			a["head"] = Vector2(0, -36)
+			a["head_r"] = 13.0
+			a["tail"] = Vector2(-14, 10)
+			a["legs"] = [Vector2(-10, 22), Vector2(10, 22)]
+			a["arms"] = [Vector2(-18, -16), Vector2(18, -16), Vector2(-20, -10), Vector2(20, -10)]
+			a["back"] = Vector2(0, -18)
+		"toad":
+			a["head"] = Vector2(0, -24)
+			a["head_r"] = 16.0
+			a["tail"] = Vector2(-30, 6)
+			a["legs"] = [Vector2(-30, 22), Vector2(30, 22), Vector2(-22, 26), Vector2(22, 26)]
+			a["back"] = Vector2(0, -16)
+		"centipede":
+			a["head"] = Vector2(50, 0)
+			a["head_r"] = 11.0
+			a["tail"] = Vector2(-52, sin(tt * 6.0 + 9.0) * 4.0)
+			var legs: Array = []
+			for i in 10:
+				legs.append(Vector2(-i * 10.0 + 40, sin(tt * 6.0 + i) * 4.0))
+			a["legs"] = legs
+			a["back"] = Vector2(0, -6)
+		"carp":
+			a["head"] = Vector2(30, 0)
+			a["head_r"] = 13.0
+			a["tail"] = Vector2(-30, 0)
+			a["back"] = Vector2(0, -14)
+		"dragon":
+			a["head"] = Vector2(58, sin(tt * 3.0) * 10.0 - 6.0)
+			a["head_r"] = 14.0
+			a["tail"] = Vector2(-66, sin(tt * 3.0 + 9.0) * 10.0)
+			a["legs"] = [Vector2(30, 10), Vector2(-20, 10), Vector2(10, 12), Vector2(-40, 12)]
+			a["back"] = Vector2(0, -10)
+		"mantis":
+			a["head"] = Vector2(26, -32)
+			a["head_r"] = 9.0
+			a["tail"] = Vector2(-34, 4)
+			a["legs"] = [Vector2(-20, 6), Vector2(-6, 6), Vector2(8, 6), Vector2(-28, 6)]
+			a["arms"] = [Vector2(20, -18), Vector2(24, -14)]
+			a["back"] = Vector2(-10, -6)
+	return a
+
+
+func _draw_body(a: Dictionary, body: Color, bel: Color, dark: Color, tt: float) -> void:
+	match base_id:
+		"serpent", "dragon":
+			var n := 12 if base_id == "serpent" else 14
+			var freq := 4.0 if base_id == "serpent" else 3.0
+			var amp := 8.0 if base_id == "serpent" else 10.0
+			for i in range(n - 1, -1, -1):
+				var p := Vector2(40.0 - i * 9.0 + (8.0 if base_id == "dragon" else 0.0), sin(tt * freq + i * 0.7) * amp)
 				var r := 13.0 - i * 0.6
-				draw_circle(pts[i], r, body)
-				draw_circle(pts[i] + Vector2(0, r * 0.4), r * 0.5, belly.lerp(body, 0.4))
-			head = pts[0] + Vector2(8, 0)
-			draw_circle(head, 15, body)
+				draw_circle(p, r, body)
+				draw_circle(p + Vector2(0, r * 0.4), r * 0.5, bel)
+			if base_id == "dragon" or look.get("mane", false):
+				for i in 6:
+					draw_line(Vector2(36 - i * 9, sin(tt * freq + i * 0.7) * amp - 10), Vector2(30 - i * 9, sin(tt * freq + i * 0.7) * amp - 18), Color(0.9, 0.7, 0.3), 2.0)
+		"cat":
+			_ellipse(Vector2.ZERO, 32, 16, body)
+			_ellipse(Vector2(0, 6), 22, 8, bel)
+			for i in 4:
+				draw_line(Vector2(-18 + i * 10, -14), Vector2(-14 + i * 10, -4), dark, 3.0)
+		"ox":
+			_ellipse(Vector2.ZERO, 36, 20, body)
+			_ellipse(Vector2(4, 8), 24, 9, bel)
+			draw_circle(Vector2(20, -12), 12, body)
+		"bird":
+			_ellipse(Vector2.ZERO, 22, 18, body)
+			_ellipse(Vector2(4, 6), 14, 10, bel)
+			draw_line(Vector2(10, -10), a["head"], body, 9.0)
+		"ape":
+			_ellipse(Vector2(0, -6), 20, 26, body)
+			_ellipse(Vector2(0, 0), 12, 16, bel)
 		"toad":
 			draw_circle(Vector2.ZERO, 34, body)
-			draw_circle(Vector2(0, 10), 22, belly.lerp(body, 0.3))
-			for sx in [-1, 1]:
-				draw_circle(Vector2(sx * 32, 22), 11, body.darkened(0.2))
-			head = Vector2(0, -22)
+			draw_circle(Vector2(0, 10), 22, bel)
+			for i in 6:
+				draw_circle(Vector2(-20 + i * 8, -10 + (i % 2) * 8), 3, dark)
 		"centipede":
 			for i in 10:
-				var p := Vector2(-i * 10.0 + 40, sin(_t * 6.0 + i) * 4.0)
-				draw_circle(p, 9, body)
-				for sy in [-1, 1]:
-					draw_line(p, p + Vector2(-4, sy * 16), body.darkened(0.3), 2.0)
-			head = Vector2(48, 0)
-			draw_circle(head, 11, body.darkened(0.15))
-			draw_line(head, head + Vector2(12, -8), Color(0.2, 0.1, 0.05), 3.0)
-			draw_line(head, head + Vector2(12, 8), Color(0.2, 0.1, 0.05), 3.0)
-	# Organics layer: eyes stay alive-looking whatever the palette (the talk's 6:52 point).
-	var eye_col := Color(1.0, 0.15, 0.1) if has_trait("darkness") or has_trait("vampire") else Color(1.0, 0.9, 0.3)
-	if state == "slain":
+				var p := Vector2(-i * 10.0 + 40, sin(tt * 6.0 + i) * 4.0)
+				draw_circle(p, 9, body if i % 2 == 0 else dark)
+		"carp":
+			_ellipse(Vector2.ZERO, 32, 18, body)
+			_ellipse(Vector2(2, 8), 22, 8, bel)
+			for i in 6:
+				draw_arc(Vector2(-14 + i * 7, -2), 4, -PI * 0.5, PI * 0.5, 5, dark, 1.5)
+		"mantis":
+			draw_line(Vector2(-36, 4), Vector2(0, 0), body, 10.0)
+			draw_line(Vector2(0, 0), Vector2(22, -26), body, 7.0)
+			_ellipse(Vector2(-20, 2), 18, 7, body)
+	# Fins (carp) and whiskers (dragon or extras) are parts too, drawn on the body.
+	for p in parts:
+		if p["kind"] == "fin" and not p["broken"]:
+			draw_colored_polygon(PackedVector2Array([Vector2(-4, -16), Vector2(10, -16), Vector2(-10, -30)]), dark)
+	if look.get("cover_stone", false):
+		for i in 4:
+			draw_rect(Rect2(Vector2(-18 + i * 9, -10), Vector2(8, 8)), Color(0.45, 0.45, 0.45, 0.6), false, 1.5)
+
+
+func _draw_limbs(kind: String, anchors: Array, col: Color, tt: float) -> void:
+	var limbs: Array = parts.filter(func(p): return p["kind"] == kind)
+	if limbs.is_empty() or anchors.is_empty():
+		return
+	for i in limbs.size():
+		var root: Vector2 = anchors[i % anchors.size()]
+		if i >= anchors.size():
+			root += Vector2(5, 2)
+		var swing := sin(tt * 6.0 + i * 1.3) * 4.0
+		var tip: Vector2
+		if kind == "leg":
+			tip = root + Vector2(swing, 16 if base_id != "centipede" else 0)
+			if base_id == "centipede":
+				tip = root + Vector2(-4, (16 if i % 2 == 0 else -16))
+		else:
+			tip = root + Vector2(16 + swing, 12)
+			if base_id == "mantis":
+				tip = root + Vector2(14, 8 + swing)
+		if limbs[i]["broken"]:
+			tip = root.lerp(tip, 0.35)
+			draw_line(root, tip, col, 4.0)
+			draw_circle(tip, 2.5, Color(0.6, 0.05, 0.05))
+			continue
+		draw_line(root, tip, col, 5.0 if base_id != "centipede" else 2.0)
+		if kind == "arm" and base_id == "mantis":
+			draw_line(tip, tip + Vector2(-10, 10), Color(0.85, 0.9, 0.6), 3.0)
+		elif look.get("bird_feet", false) or base_id == "bird":
+			draw_line(tip, tip + Vector2(5, 2), Color(0.9, 0.75, 0.2), 2.0)
+
+
+func _draw_head_parts(h: Vector2, hr: float, body: Color, dark: Color, dead: bool) -> void:
+	var organics: bool = not look.get("no_organics", false)
+	var eye_col := Color(1.0, 0.15, 0.1) if (has_aspect("darkness") or has_aspect("vampire") or look.get("glow_eyes", false)) else Color(1.0, 0.9, 0.3)
+	if dead:
 		eye_col = Color(0.3, 0.3, 0.3)
-	draw_circle(head + Vector2(4, -5), 3.5, eye_col)
-	draw_circle(head + Vector2(4, 5), 3.5, eye_col)
-	if has_trait("eyes"):
-		for i in 5:
-			draw_circle(head + Vector2(-6 + i * 3, -11 + (i % 2) * 22), 2.5, eye_col)
-	if has_trait("horned"):
-		draw_colored_polygon(PackedVector2Array([head + Vector2(-2, -10), head + Vector2(6, -10), head + Vector2(2, -34)]), Color(0.92, 0.88, 0.75))
-	if has_trait("vampire"):
-		draw_line(head + Vector2(10, -3), head + Vector2(13, 5), Color.WHITE, 2.0)
-		draw_line(head + Vector2(10, 3), head + Vector2(13, 11), Color.WHITE, 2.0)
-	if has_trait("iron"):
-		draw_arc(Vector2.ZERO, 30, 0, TAU, 20, Color(0.8, 0.82, 0.88, 0.5), 2.0)
-	if hit_flash > 0.0:
-		draw_arc(Vector2.ZERO, 44, 0, TAU, 24, Color(1, 0.2, 0.2, 0.8), 3.0)
-	# Health bar and name.
-	var font := ThemeDB.fallback_font
-	draw_rect(Rect2(Vector2(-40, -58), Vector2(80, 6)), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(Vector2(-40, -58), Vector2(80 * health(), 6)), Color(0.85, 0.2, 0.2))
-	draw_string(font, Vector2(-120, -64), beast_name, HORIZONTAL_ALIGNMENT_CENTER, 240, 13, Color(1, 0.85, 0.8))
+	if not organics:
+		eye_col = color.lightened(0.5)
+	# Beak / snout.
+	if base_id == "bird":
+		draw_colored_polygon(PackedVector2Array([h + Vector2(hr - 2, -3), h + Vector2(hr + 12, 1), h + Vector2(hr - 2, 4)]), Color(0.95, 0.75, 0.2))
+	if base_id == "mantis":
+		draw_colored_polygon(PackedVector2Array([h + Vector2(-hr, -hr), h + Vector2(hr, -hr), h + Vector2(0, hr + 4)]), body)
+	# Human face: the eeriest layer.
+	for p in parts:
+		if p["kind"] == "face":
+			if p["broken"]:
+				draw_line(h + Vector2(-4, -4), h + Vector2(4, 4), Color(0.6, 0.05, 0.05), 2.0)
+			else:
+				draw_circle(h + Vector2(2, 0), hr * 0.65, Color(0.92, 0.8, 0.68))
+				draw_arc(h + Vector2(2, 3), 3.5, 0.2, PI - 0.2, 6, Color(0.3, 0.1, 0.1), 1.5)
+	# Horns / antlers.
+	var horns: Array = parts.filter(func(p): return p["kind"] == "horn")
+	for i in horns.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var root := h + Vector2(-2 + (i / 2) * 5, -hr * 0.6 + (side * 4.0 if horns.size() > 1 else 0.0))
+		var horn_col := Color(0.92, 0.88, 0.75)
+		if horns[i]["broken"]:
+			draw_colored_polygon(PackedVector2Array([root + Vector2(-3, 0), root + Vector2(3, 0), root + Vector2(0, -5)]), horn_col.darkened(0.3))
+			continue
+		var tip := root + Vector2(4, -22 + side * 2.0)
+		if look.get("antlers", false):
+			draw_line(root, tip, horn_col, 3.0)
+			draw_line(root.lerp(tip, 0.5), root.lerp(tip, 0.5) + Vector2(8 * side, -6), horn_col, 2.0)
+		else:
+			draw_colored_polygon(PackedVector2Array([root + Vector2(-4, 0), root + Vector2(4, 0), tip]), horn_col)
+	# Mane and whiskers.
+	for p in parts:
+		if p["kind"] == "mane" and not p["broken"]:
+			for i in 6:
+				var ang := -PI * 0.9 + i * 0.3
+				draw_line(h + Vector2(cos(ang), sin(ang)) * hr, h + Vector2(cos(ang), sin(ang)) * (hr + 9), dark, 3.0)
+		if p["kind"] == "whiskers" and not p["broken"]:
+			draw_line(h + Vector2(hr, 2), h + Vector2(hr + 22, -6), Color(0.9, 0.85, 0.6), 1.5)
+			draw_line(h + Vector2(hr, 4), h + Vector2(hr + 22, 12), Color(0.9, 0.85, 0.6), 1.5)
+	# Eyes (organics layer: stay alive-looking whatever the palette, talk 6:52).
+	var eyes: Array = parts.filter(func(p): return p["kind"] == "eye")
+	for i in eyes.size():
+		var ep: Vector2
+		if look.get("spine_eyes", false) and i >= 1:
+			ep = Vector2(-30 + i * 10, -14)
+		elif eyes.size() == 1:
+			ep = h + Vector2(4, -2)
+		else:
+			ep = h + Vector2(4 - (i / 2) * 5, (-5 if i % 2 == 0 else 5) - (i / 2) * 3)
+		var er := 3.5 if eyes.size() > 1 else 6.0
+		if eyes[i]["broken"]:
+			draw_line(ep + Vector2(-er, -er), ep + Vector2(er, er), Color(0.5, 0.05, 0.05), 2.0)
+			draw_line(ep + Vector2(-er, er), ep + Vector2(er, -er), Color(0.5, 0.05, 0.05), 2.0)
+		else:
+			draw_circle(ep, er, eye_col)
+			if organics and not dead:
+				draw_circle(ep + Vector2(1, 0), er * 0.4, Color(0.05, 0.02, 0.02))
+	# Mouth parts.
+	if look.get("fangs", false) and organics:
+		draw_line(h + Vector2(hr - 2, -3), h + Vector2(hr + 1, 5), Color.WHITE, 2.0)
+		draw_line(h + Vector2(hr - 2, 3), h + Vector2(hr + 1, 11), Color.WHITE, 2.0)
+	for p in parts:
+		if p["kind"] == "tusk":
+			var tp := h + Vector2(hr - 4, 6)
+			if p["broken"]:
+				draw_line(tp, tp + Vector2(3, 2), Color(0.9, 0.85, 0.6), 3.0)
+			else:
+				draw_line(tp, tp + Vector2(12, 10), Color(0.95, 0.9, 0.7), 3.0)
+	if look.get("tears", false) and not dead:
+		draw_line(h + Vector2(4, 4), h + Vector2(4, 14 + sin(_t * 3.0) * 3.0), Color(0.6, 0.8, 1.0, 0.8), 2.0)

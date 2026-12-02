@@ -114,7 +114,7 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 				d.fighting = clampf(rng.randf_range(0.05, 0.4) + d.traits["courage"] * 0.15, 0.0, 1.0)
 			_:
 				d.fighting = rng.randf_range(0.25, 0.55)
-		d.style = Combat.make_style(rng)
+		d.style = Combat.make_style(rng, d.traits)
 		d.signature = Combat.make_signature(rng, d.style)
 		cast.append(d)
 	MindGenerator.shape_cast(rng, cast)   # npc-minds.md §9: spiky, distinct people
