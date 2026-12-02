@@ -20,6 +20,7 @@ extends Node2D
 ## storeroom_temperature(), dark_at() and start_poison_scheme().
 
 const TempleMap = preload("res://scripts/temple_map.gd")
+const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 
 # ---------------------------------------------------------------- places (refectory row 27, woodshed)
 
@@ -1403,4 +1404,5 @@ func _draw() -> void:
 		var c: Vector2 = Vector2(l["tile"] * T) + Vector2(16, 16)
 		if lamp_lit(l):
 			draw_circle(c, 40, Color(1.0, 0.75, 0.3, 0.12))
-		draw_rect(Rect2(c + Vector2(-4, -12), Vector2(8, 10)), Color(0.85, 0.25, 0.15) if lamp_lit(l) else Color(0.35, 0.2, 0.15))
+		if not VectoraithTiles.draw(self, "lantern", Vector2(l["tile"] * T), Color.WHITE if lamp_lit(l) else Color(0.45, 0.4, 0.4)):
+			draw_rect(Rect2(c + Vector2(-4, -12), Vector2(8, 10)), Color(0.85, 0.25, 0.15) if lamp_lit(l) else Color(0.35, 0.2, 0.15))

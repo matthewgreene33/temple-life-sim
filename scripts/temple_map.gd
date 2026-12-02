@@ -561,6 +561,9 @@ func _draw_focus(t: Vector2i, p: Vector2) -> void:
 			draw_circle(p + Vector2(32, 12), 10, Color(0.80, 0.85, 0.82))
 
 
+const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
+
+
 func _draw_object(t: Vector2i, what: String) -> void:
 	var p := Vector2(t.x * TILE, t.y * TILE)
 	var c := tile_center(t)
@@ -598,11 +601,16 @@ func _draw_object(t: Vector2i, what: String) -> void:
 			draw_circle(c, 12, Color(0.55, 0.42, 0.22))
 			draw_circle(c, 6, Color(0.25, 0.2, 0.15))
 		"well":
-			draw_circle(c, 14, Color(0.50, 0.50, 0.52))
-			draw_circle(c, 8, Color(0.18, 0.32, 0.45))
+			if not VectoraithTiles.draw(self, "well", p):
+				draw_circle(c, 14, Color(0.50, 0.50, 0.52))
+				draw_circle(c, 8, Color(0.18, 0.32, 0.45))
 		"tree":
-			draw_circle(c, 15, Color(0.24, 0.42, 0.22))
-			draw_circle(c + Vector2(-4, -4), 8, Color(0.32, 0.52, 0.28))
+			if not VectoraithTiles.draw(self, "tree", p):
+				draw_circle(c, 15, Color(0.24, 0.42, 0.22))
+				draw_circle(c + Vector2(-4, -4), 8, Color(0.32, 0.52, 0.28))
+		"lantern":
+			if not VectoraithTiles.draw(self, "lantern", p):
+				draw_rect(Rect2(p + Vector2(2, 2), Vector2(28, 28)), _prop_colour(what))
 		"spirit_wall":
 			draw_rect(Rect2(p, Vector2(TILE, TILE)), ACCENT_COLOR)
 			draw_rect(Rect2(p + Vector2(0, 2), Vector2(TILE, 4)), Color(0.20, 0.30, 0.25))
