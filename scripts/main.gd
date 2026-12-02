@@ -216,7 +216,7 @@ func _ready() -> void:
 	y_sort_enabled = true   # people sort against tall props (trees) by their feet
 	for t in map.objects.keys():
 		var what: String = map.objects[t]
-		if (what == "tree" or what == "lantern") and TallProp.new() != null and VectoraithTiles.has(what):
+		if (what == "tree" or what == "lantern") and VectoraithTiles.has(what):
 			var tp = TallProp.new()
 			add_child(tp)
 			tp.setup(map, t, what, what)
