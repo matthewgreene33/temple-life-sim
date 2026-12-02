@@ -133,6 +133,7 @@ func test_season_climbs_the_ladder() -> void:
 				return
 	)
 	assert_gte(sim.progression.lectures_given, 1, "lectures were given")
-	# Fires, raids and beasts now disturb the climb, so promotion itself is covered by test_promotion_gives_hall_and_sash.	var feed := "\n".join(H.plain_feed(sim))
+	# Fires, raids and beasts now disturb the climb, so promotion itself is covered by test_promotion_gives_hall_and_sash.
+	var feed := "\n".join(H.plain_feed(sim))
 	assert_true(feed.length() > 0, "the season produced a feed")
 	H.stop(sim)
