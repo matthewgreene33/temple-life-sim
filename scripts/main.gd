@@ -21,6 +21,7 @@ const Kitchen = preload("res://scripts/kitchen.gd")
 const Elders = preload("res://scripts/elders.gd")
 const EnvSim = preload("res://scripts/env/environment_sim.gd")
 const Outdoors = preload("res://scripts/outdoors/outdoors.gd")
+const Rituals = preload("res://scripts/rituals.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -78,6 +79,7 @@ var kitchen
 var elders                     # scripts/elders.gd: how many Elders, their strictness, inspection rounds and discipline
 var outdoors            # weather, garden, Medicine Hall, sickness (scripts/outdoors/)
 var weather             # the same weather object as outdoors.weather, for other systems
+var rituals
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -135,6 +137,8 @@ func _ready() -> void:
 		focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
 	add_child(map)
 	map.seed_dust(rng)
+	rituals = Rituals.new()   # drawn just above the map, below people
+	add_child(rituals)
 	map.focus_id = focus["id"]
 	map.rooms["buddha_hall"]["name"] = focus["hall"]
 	env = EnvSim.new()
@@ -191,6 +195,7 @@ func _ready() -> void:
 	season.rng = rng
 	add_child(season)
 	season.setup()
+	rituals.setup(self)
 
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
 	log_event("This temple's cultivation centres on [b]%s[/b]. Praying before it at dawn brings %s." % [focus["name"], focus["blessing_text"]], true)
@@ -305,6 +310,7 @@ func _sim_step(m: float) -> void:
 	kitchen.step(m)
 	elders.step(m)
 	env.step(m, cast)
+	rituals.step(m)
 
 
 func _once(key: String) -> bool:
@@ -320,7 +326,7 @@ func _fire_hooks(m: float) -> void:
 		if m >= float(ev["start"]) and _once("start:" + ev["id"]):
 			match ev["kind"]:
 				"bell":
-					log_event("The morning bell rings from the drum tower.", true)
+					pass   # rituals.gd reports how the morning drum and bell went (§30b)
 				"prayer":
 					log_event("Incense smoke and chanting: [b]morning prayer[/b] begins in the %s." % map.room_name("buddha_hall"), true)
 				"meal":
@@ -353,6 +359,7 @@ func _new_day() -> void:
 		outdoors.new_day()
 	combat.add_todays_duels()
 	progression.new_day()
+	rituals.new_day()
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
 	if day() == 2 and beasts_seen == 0:
 		beast_at = (day() - 1) * 1440.0 + 900.0
@@ -532,6 +539,7 @@ func grant_fortune(d, minutes_prayed: float) -> void:
 		return
 	var altar_clean: float = 1.0 - map.room_avg_dust("buddha_hall")
 	var f: float = 0.03 + 0.08 * altar_clean + 0.05 * d.tv("piety") + (0.04 if incense_lit else 0.0)
+	f = rituals.adjust_fortune(d, f)
 	d.fortune = f
 	match focus["blessing"]:
 		"fortune":
@@ -545,6 +553,8 @@ func grant_fortune(d, minutes_prayed: float) -> void:
 	log_event("%s leaves prayer with hidden Fortune +%d%% (altar %d%% clean%s)." % [link(d), int(f * 100.0), int(altar_clean * 100.0), ", incense lit" if incense_lit else ""], false)
 	if f > 0.13:
 		d.bark("fortune")
+	if mode != null and mode.is_player(d):
+		ui.toast("Your prayer brings Fortune +%d%%. %s%s" % [int(f * 100.0), "The altar is clean. " if altar_clean > 0.8 else "A dusty altar dims it. ", "Draw a fortune stick by the altar for today's omen." if rituals != null else ""], 7.0)
 
 
 ## A roll that Fortune quietly tilts in the disciple's favour (systems-map.md §8).
@@ -1146,6 +1156,7 @@ func describe(d) -> String:
 	if shown == 0:
 		s += "  (nobody in particular yet)\n"
 	s += season.describe_extra(d)
+	s += rituals.describe_person(d)
 	s += "\n[b]Belongings[/b]\n"
 	for it in d.items:
 		if all_seeing:

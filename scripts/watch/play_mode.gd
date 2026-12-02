@@ -453,6 +453,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				items.append(["Steal from %s's chest" % owner.short_name(), func(): _order({"kind": "call", "tile": t, "fn": func(): _do_steal(owner)})])
 				if player.carrying != null and player.carrying["owner"] == owner.id:
 					items.append(["Slip the %s back into the chest" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)})])
+		if sim.rituals != null and t.distance_to(sim.rituals.STICKS_SPOT) <= 1.5:
+			items.append(["Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "fn": func(): _do_stick()})])
 		if obj == "woodpile" or obj == "log":
 			if player.has_tool("broom"):
 				items.append(["Put the broom back in the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(false)})])
@@ -617,6 +619,18 @@ func _arrive(o: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------- context actions
+
+func _do_stick() -> void:
+	var r = sim.rituals
+	if r.sticks.has(player.id):
+		var old: Dictionary = r.sticks[player.id]
+		_toast("You already drew stick %d today: \"%s\"" % [old["num"], old["poem"]])
+		return
+	r._draw_stick(player)
+	var res: Dictionary = r.sticks.get(player.id, {})
+	if not res.is_empty():
+		_toast("Stick %d, %s: \"%s\"" % [res["num"], r.RATINGS[res["rating"]]["name"], res["poem"]], 10.0)
+
 
 func _do_broom(take: bool) -> void:
 	if take and not player.has_tool("broom"):
@@ -990,9 +1004,9 @@ func _finish_tea(ev: Dictionary) -> void:
 
 # ---------------------------------------------------------------- small helpers
 
-func _toast(text: String) -> void:
+func _toast(text: String, secs := 5.0) -> void:
 	if sim.ui != null:
-		sim.ui.toast(text)
+		sim.ui.toast(text, secs)
 
 
 ## A small two-note temple chime for reminders, built in code (no audio files yet).
