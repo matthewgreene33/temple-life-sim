@@ -29,6 +29,7 @@ const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
+const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
 const TallProp = preload("res://scripts/render/tall_prop.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
@@ -107,6 +108,7 @@ var camera: Camera2D
 var cast: Array = []
 var by_id := {}
 var items: Array = []
+var lighting                   # day/night tint and lamp glows (scripts/render/lighting_layer.gd)
 var roofs                      # tile roofs that fade on hover or when someone is inside
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 
@@ -218,6 +220,9 @@ func _ready() -> void:
 			var tp = TallProp.new()
 			add_child(tp)
 			tp.setup(map, t, what, what)
+	lighting = LightingLayer.new()
+	lighting.sim = self
+	add_child(lighting)
 	roofs = RoofLayer.new()
 	roofs.sim = self
 	add_child(roofs)
