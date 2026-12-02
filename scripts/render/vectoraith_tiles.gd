@@ -18,6 +18,9 @@ const TERRAIN_FILL := {
 	"sand": [Rect2(320, 64, 32, 32), Rect2(192, 32, 32, 32), Rect2(320, 64, 32, 32), Rect2(224, 64, 32, 32)],
 	"water": [Rect2(320, 576, 32, 32), Rect2(320, 576, 32, 32), Rect2(320, 832, 32, 32), Rect2(320, 576, 32, 32)],
 }
+const DOORS := "res://assets/third_party/vectoraith_medieval_chinese/doors_32x32.png"
+const DOOR_CROP := Rect2(0, 15, 32, 37)        # left leaf of the closed red double door
+const WINDOW_CROP := Rect2(290, 15, 32, 37)    # white lattice window
 const SHEET2 := "res://assets/third_party/vectoraith_medieval_chinese/buildings_2_32x32.png"
 
 ## name -> [source Rect2i in the sheet, draw offset from the tile's top-left]
@@ -35,6 +38,7 @@ const CROPS := {
 static var _tex: Texture2D
 static var _tex2: Texture2D
 static var _walls: Texture2D
+static var _doors: Texture2D
 static var _terrain_tex: Texture2D
 static var _floor_tex: Texture2D
 static var _tried := false
@@ -61,6 +65,12 @@ static func texture() -> Texture2D:
 			var imgt := Image.load_from_file(TERRAINS)
 			if imgt:
 				_terrain_tex = ImageTexture.create_from_image(imgt)
+		if ResourceLoader.exists(DOORS):
+			_doors = load(DOORS)
+		elif FileAccess.file_exists(DOORS):
+			var imgd := Image.load_from_file(DOORS)
+			if imgd:
+				_doors = ImageTexture.create_from_image(imgd)
 		if ResourceLoader.exists(WALLS):
 			_walls = load(WALLS)
 		elif FileAccess.file_exists(WALLS):
@@ -74,6 +84,25 @@ static func texture() -> Texture2D:
 			if img2:
 				_tex2 = ImageTexture.create_from_image(img2)
 	return _tex
+
+
+## One facade piece of a building front: "wall" (red panel), "window" or "door".
+static func draw_facade_piece(ci: CanvasItem, piece: String, rect: Rect2, tint := Color.WHITE) -> bool:
+	texture()
+	match piece:
+		"wall":
+			if _floor_tex == null:
+				return false
+			ci.draw_texture_rect_region(_floor_tex, rect, RED_WALL, tint)
+		"window":
+			if _doors == null:
+				return false
+			ci.draw_texture_rect_region(_doors, rect, WINDOW_CROP, tint)
+		"door":
+			if _doors == null:
+				return false
+			ci.draw_texture_rect_region(_doors, rect, DOOR_CROP, tint)
+	return true
 
 
 ## A plain ground tile of the given type ("grass", "dirt", "sand", "water").

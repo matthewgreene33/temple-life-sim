@@ -7,6 +7,7 @@ const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const ROOF_REGION := Rect2(32, 56, 32, 32)
 const COVER_ALPHA := 0.96
 const FADE_SPEED := 4.0
+const FACADE_H := 36.0   # height of the front wall; the roof sits on top of it, raised by this much
 
 var sim
 var alpha := {}          # room id -> current opacity
@@ -19,11 +20,29 @@ func _ready() -> void:
 	z_index = 30   # above people and objects
 
 
+func _rooms_south_first() -> Array:
+	var ids: Array = sim.map.rooms.keys()
+	ids.sort_custom(func(a, b): return sim.map.rooms[a]["rect"].end.y > sim.map.rooms[b]["rect"].end.y)
+	return ids
+
+
 func _process(delta: float) -> void:
 	if sim == null or sim.map == null:
 		return
-	var mouse_tile: Vector2i = sim.map.world_to_tile(get_global_mouse_position())
-	hovered_room = sim.map.room_at(mouse_tile) if sim.map.in_bounds(mouse_tile) else ""
+	var mouse: Vector2 = get_global_mouse_position()
+	var mouse_tile: Vector2i = sim.map.world_to_tile(mouse)
+	hovered_room = ""
+	# The raised roof and the front facade are what you see, so hover tests that silhouette first.
+	for id in _rooms_south_first():
+		var rr: Rect2i = sim.map.rooms[id]["rect"]
+		var T: int = sim.map.TILE
+		var foot := Rect2(Vector2(rr.position) * T, Vector2(rr.size) * T)
+		var silhouette := Rect2(foot.position - Vector2(0, FACADE_H), foot.size + Vector2(0, FACADE_H))
+		if id != "courtyard" and float(alpha.get(id, COVER_ALPHA)) > 0.3 and silhouette.has_point(mouse):
+			hovered_room = id
+			break
+	if hovered_room == "" and sim.map.in_bounds(mouse_tile):
+		hovered_room = sim.map.room_at(mouse_tile)
 	var occupied := {}
 	for d in sim.cast:
 		if d.get("gone"):
@@ -96,28 +115,48 @@ func _draw() -> void:
 			_gold.atlas = t2
 			_gold.region = Rect2(64, 30, 32, 32)
 	var T: int = sim.map.TILE
-	for id in sim.map.rooms.keys():
+	var order: Array = _rooms_south_first()
+	order.reverse()   # north buildings first, so the ones in front are painted over them
+	for id in order:
 		if id == "courtyard":
 			continue
 		var a: float = float(alpha.get(id, COVER_ALPHA))
 		if a <= 0.01:
 			continue
 		var r: Rect2i = sim.map.rooms[id]["rect"]
-		var rect := Rect2(Vector2(r.position) * T, Vector2(r.size) * T)
+		var foot := Rect2(Vector2(r.position) * T, Vector2(r.size) * T)
+		var roof := Rect2(foot.position - Vector2(0, FACADE_H), foot.size)
+		var facade := Rect2(Vector2(foot.position.x, foot.end.y - FACADE_H), Vector2(foot.size.x, FACADE_H))
 		var atlas: AtlasTexture = _atlas
 		if id == "buddha_hall" and _gold != null:
 			atlas = _gold   # the Hall gets the golden palace roof
-		# A soft drop shadow so the building stands off the ground.
-		draw_rect(Rect2(rect.position + Vector2(8, rect.size.y), Vector2(rect.size.x, 10)), Color(0, 0, 0, 0.30 * a))
-		draw_rect(Rect2(rect.position + Vector2(rect.size.x, 10), Vector2(8, rect.size.y)), Color(0, 0, 0, 0.22 * a))
-		draw_texture_rect(atlas, rect, true, Color(1, 1, 1, a))
-		# Two roof slopes meeting at a ridge: one lit, one in shade.
-		var mid: float = rect.size.x * 0.5
-		draw_rect(Rect2(rect.position, Vector2(mid, rect.size.y)), Color(1, 1, 1, 0.10 * a))
-		draw_rect(Rect2(rect.position + Vector2(mid, 0), Vector2(mid, rect.size.y)), Color(0, 0, 0, 0.18 * a))
-		draw_line(rect.position + Vector2(mid, 0), rect.position + Vector2(mid, rect.size.y), Color(0.85, 0.82, 0.74, a), 3.0)
-		# Ridge along the top and an eave line along the bottom.
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 5)), Color(0.71, 0.67, 0.61, a))
-		draw_rect(Rect2(rect.position + Vector2(0, 5), Vector2(rect.size.x, 2)), Color(0.24, 0.26, 0.29, a))
-		draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - 4), Vector2(rect.size.x, 4)), Color(0.24, 0.26, 0.29, a))
-		draw_rect(rect, Color(0.18, 0.2, 0.23, a), false, 2.0)
+		# A soft drop shadow on the ground in front of the building.
+		draw_rect(Rect2(foot.position + Vector2(6, foot.size.y), Vector2(foot.size.x, 12)), Color(0, 0, 0, 0.30 * a))
+		draw_rect(Rect2(foot.position + Vector2(foot.size.x, FACADE_H), Vector2(8, foot.size.y - FACADE_H + 12)), Color(0, 0, 0, 0.20 * a))
+		# Front facade: red panels, lattice windows, and doors where the room opens to the south.
+		var door_xs := {}
+		for d in sim.map.rooms[id]["doors"]:
+			if d.y >= r.end.y - 1:
+				door_xs[d.x] = true
+		for tx in range(r.position.x, r.end.x):
+			var cell := Rect2(Vector2(tx * T, facade.position.y), Vector2(T, FACADE_H))
+			var piece := "wall"
+			if door_xs.has(tx):
+				piece = "door"
+			elif (tx - r.position.x) % 3 == 1:
+				piece = "window"
+			if piece != "wall":
+				VectoraithTiles.draw_facade_piece(self, "wall", cell, Color(1, 1, 1, a))
+			VectoraithTiles.draw_facade_piece(self, piece, cell, Color(1, 1, 1, a))
+		draw_rect(Rect2(facade.position + Vector2(0, FACADE_H - 3), Vector2(facade.size.x, 3)), Color(0.55, 0.52, 0.46, a))   # plinth lip
+		# The roof, raised onto the walls, with overhanging eaves.
+		draw_texture_rect(atlas, roof, true, Color(1, 1, 1, a))
+		var mid: float = roof.size.x * 0.5
+		draw_rect(Rect2(roof.position, Vector2(mid, roof.size.y)), Color(1, 1, 1, 0.10 * a))
+		draw_rect(Rect2(roof.position + Vector2(mid, 0), Vector2(mid, roof.size.y)), Color(0, 0, 0, 0.18 * a))
+		draw_line(roof.position + Vector2(mid, 0), roof.position + Vector2(mid, roof.size.y), Color(0.85, 0.82, 0.74, a), 3.0)
+		draw_rect(Rect2(roof.position + Vector2(-4, roof.size.y - 6), Vector2(roof.size.x + 8, 8)), Color(0.20, 0.22, 0.26, a))   # eave
+		draw_rect(Rect2(roof.position + Vector2(-4, roof.size.y + 2), Vector2(roof.size.x + 8, 5)), Color(0, 0, 0, 0.35 * a))      # its shadow on the wall
+		draw_rect(Rect2(roof.position, Vector2(roof.size.x, 5)), Color(0.71, 0.67, 0.61, a))
+		draw_rect(Rect2(roof.position + Vector2(0, 5), Vector2(roof.size.x, 2)), Color(0.24, 0.26, 0.29, a))
+		draw_rect(roof, Color(0.18, 0.2, 0.23, a), false, 2.0)
