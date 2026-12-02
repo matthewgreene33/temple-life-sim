@@ -330,6 +330,9 @@ func new_day() -> void:
 
 # ---------------------------------------------------------------- simulation tick
 
+var hold_until := 0.0   # busy with a joint action until this sim time
+
+
 func tick(m: float) -> void:
 	if activity == "eat":
 		hunger = maxf(0.0, hunger - 0.045 * m)   # a bowl actually fills you, minute by minute
@@ -514,6 +517,8 @@ func candidates() -> Array:
 func reconsider() -> void:
 	if down or fight != null:
 		return
+	if hold_until > sim.total_minutes and activity != "":
+		return   # someone asked for this person's time and they are giving it
 	var cands := candidates()
 	var best = null
 	var best_score := -1.0
@@ -800,6 +805,15 @@ func _slacked() -> void:
 
 
 func _trained() -> void:
+	if mind != null and mind.pending.has("sabotaged"):
+		var by_id_: int = int(mind.pending["sabotaged"])
+		mind.pending.erase("sabotaged")
+		take_hit("bruise", 0.12)
+		sim.log_event("The head of %s's staff flies off mid-swing and hits them in the face." % sim.link(self), true)
+		mind.feel("shame", 0.3)
+		mind.feel("suspicion", 0.4)
+		if sim.by_id.has(by_id_):
+			mind.remember("My staff was loosened. I think %s did it." % sim.by_id[by_id_].short_name(), 0.6, [], [], [], -0.3)
 	energy = maxf(0.0, energy - 0.05)
 	mood = minf(1.0, mood + 0.05)
 

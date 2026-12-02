@@ -263,10 +263,13 @@ func finish_action(d, a: Dictionary, partner) -> void:
 	var m = d.mind
 	if a.is_empty():
 		return
-	if partner != null and a["where"] in ["partner", "near_partner"] and _dist(d, partner) > 4:
-		d.say(m.voiced("Eh? Where did %s go?" % partner.given_name))
-		m.today[a["id"]] = int(m.today.get(a["id"], 0)) + 1
-		return
+	if partner != null:
+		var why := presence_problem(d, a, partner)
+		if why != "":
+			# The action never happened: no effects, no feed line, no memory of it (and nobody else is told).
+			d.say(m.voiced("Eh? Where did %s go?" % partner.given_name if why == "gone" else "Hm. Not now."))
+			m.today[a["id"]] = int(m.today.get(a["id"], 0)) + 1
+			return
 	for n in a["needs"].keys():
 		m.needs[n] = clampf(float(m.needs.get(n, 0.0)) - float(a["needs"][n]), 0.0, 1.0)
 	for e in a["emo"].keys():
@@ -278,9 +281,10 @@ func finish_action(d, a: Dictionary, partner) -> void:
 		_partner_effects(d, a, partner)
 	var mem: Dictionary = a["memory"]
 	if mem.has("text"):
-		m.remember(m.fill(mem["text"], partner), float(mem.get("salience", 0.5)), mem.get("tags", []), a["topics"], [partner.id] if partner != null else [], 0.4)
+		m.remember(m.fill(str(mem["text"]).replace("{place}", place_text(d)), partner), float(mem.get("salience", 0.5)), mem.get("tags", []), a["topics"], [partner.id] if partner != null else [], 0.4)
 	if a["log"] != "":
-		sim.log_event(m.fill(a["log"], partner, true), bool(a["public"]))
+		sim.log_event(m.fill(str(a["log"]).replace("{place}", place_text(d)), partner, true), bool(a["public"]))
+		audit_event(d, a, partner)
 	var hidden := false
 	if a["outcome"] != "":
 		hidden = _outcome(a["outcome"], d, a, partner)
@@ -293,6 +297,56 @@ func finish_action(d, a: Dictionary, partner) -> void:
 	if partner != null and a.get("once_per_partner", false):
 		m.done_with.get_or_add(a["id"], {})[partner.id] = true
 	m.on_action_done(a["id"], caught)
+
+
+## Where the two people actually are, for feed lines ("kneeling together in the main courtyard").
+func place_text(d) -> String:
+	var id: String = sim.map.room_at(d.tile)
+	if id == "":
+		return "in the courtyard"
+	return "in the " + sim.map.room_name(id).to_lower()
+
+
+## How close the partner must be for this action to truthfully happen. Actions that only touch
+## the partner's belongings or are done from afar (notes, gifts, letters) are not listed.
+## Returns -1 when no co-location is required.
+func presence_range(a: Dictionary) -> int:
+	match a["where"]:
+		"partner", "near_partner":
+			return 3
+		"partner_bed", "crush_bed":
+			return 5      # standing at their bed; (for "sleeper" partners they must also be asleep)
+		"near_crush":
+			return 9      # watching from a distance
+	return -1
+
+
+## "" if the action can honestly claim its partner was there, else why not ("gone", "busy").
+func presence_problem(d, a: Dictionary, partner) -> String:
+	var need := presence_range(a)
+	if need < 0:
+		return ""
+	if partner == null or partner.is_down() or partner.fight != null:
+		return "gone"
+	if _dist(d, partner) > need:
+		return "gone"
+	if a["partner"] == "sleeper" and not partner.asleep:
+		return "busy"
+	if need == 3 and (partner.asleep or partner.activity in ["pray", "lead_prayer", "cook", "steal", "hide", "fight", "await_duel"]):
+		return "busy"
+	return ""
+
+
+## Test hook: every partner action that put a line in the feed, with the real distance at that moment.
+var audit: Array = []
+
+func audit_event(d, a: Dictionary, partner) -> void:
+	if partner == null:
+		return
+	audit.append({"action": a["id"], "actor": d.id, "partner": partner.id, "dist": _dist(d, partner),
+		"range": presence_range(a), "day": sim.day()})
+	if audit.size() > 400:
+		audit.pop_front()
 
 
 func _partner_effects(d, a: Dictionary, partner) -> void:
@@ -318,7 +372,7 @@ func _partner_effects(d, a: Dictionary, partner) -> void:
 	var mem: Dictionary = a["memory"]
 	if mem.has("partner_text"):
 		var who: Array = [] if a["secret"] else [d.id]
-		pm.remember(m.fill(mem["partner_text"], partner), float(mem.get("salience", 0.5)), mem.get("partner_tags", []), a["topics"], who, -0.4)
+		pm.remember(m.fill(str(mem["partner_text"]).replace("{place}", place_text(d)), partner), float(mem.get("salience", 0.5)), mem.get("partner_tags", []), a["topics"], who, -0.4)
 		if "humiliated" in mem.get("partner_tags", []) and not a["secret"] and partner.tv("pride") > 0.5:
 			pm.rival_id = d.id
 			if pm.ambition.is_empty() or pm.ambition["id"] != "revenge":
@@ -675,9 +729,11 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			partner.mind.sworn[d.id] = true
 		"lose_letter":
 			if rng.randf() < 0.3:
-				var finder = sim.cast[rng.randi_range(0, sim.cast.size() - 1)]
+				# Only someone actually nearby can find it.
+				var near_finders: Array = sim.cast.filter(func(o): return o != d and not o.asleep and not o.is_down() and _dist(o, d) <= SIGHT)
+				var finder = near_finders[rng.randi_range(0, near_finders.size() - 1)] if not near_finders.is_empty() else null
 				var c2 = m.crush()
-				if finder != d and c2 != null:
+				if finder != null and c2 != null:
 					var k2 := "letter:%d" % d.id
 					finder.mind.beliefs[k2] = {"key": k2, "kind": "rumour", "about": d.id, "partner": c2.id, "action": "", "level": 0,
 						"truth": true, "secret": true, "juicy": 1.0, "valence": -0.1, "source": "found the letter", "day": sim.day(),
@@ -700,6 +756,8 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			return true
 		"wake_everyone":
 			for o in sim.cast:
+				if _dist(o, d) > 12:
+					continue   # only the people within earshot are woken
 				if o.asleep:
 					o.energy = maxf(0.0, o.energy - 0.1)
 					o.mood = maxf(-1.0, o.mood - 0.1)
@@ -824,11 +882,8 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				gossip(d, partner)
 		"sabotage":
 			if partner != null:
-				partner.mind.pending["sabotaged"] = true
-				partner.take_hit("bruise", 0.12)
-				sim.log_event("The head of %s's staff flies off mid-swing and hits them in the face." % sim.link(partner), true)
-				partner.mind.feel("shame", 0.3)
-				partner.mind.feel("suspicion", 0.4)
+				# The staff is only loosened now; it fails the next time its owner really trains (Disciple._trained).
+				partner.mind.pending["sabotaged"] = d.id
 		"blackmail":
 			partner.mind.feel("fear", 0.5)
 			partner.mind.feel("anger", 0.4)
@@ -839,7 +894,8 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			return true
 		"frame":
 			var prior = choose_partner(d, "elder")
-			if prior != null:
+			# The Prior only finds the jar if they are actually in the dormitory with it.
+			if prior != null and _dist(prior, partner) <= 6:
 				var k5 := "framed:%d:%d" % [partner.id, sim.day()]
 				prior.mind.beliefs[k5] = {"key": k5, "kind": "rumour", "about": partner.id, "partner": -1, "action": "smuggle_wine", "level": 0,
 					"truth": false, "secret": true, "juicy": 0.8, "valence": -0.6, "source": "found the jar", "day": sim.day()}
@@ -851,7 +907,8 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				partner.say(partner.mind.voiced("That is NOT my jar!"))
 		"forge":
 			var prior2 = choose_partner(d, "elder")
-			if prior2 != null and partner != null:
+			# The letter only reaches the Prior if the forger is close enough to slip it to them.
+			if prior2 != null and partner != null and _dist(prior2, d) <= 4:
 				var rr2: Dictionary = prior2.rel_to(partner.id)
 				rr2["respect"] = float(rr2["respect"]) - 0.2
 				rr2["affection"] = float(rr2["affection"]) - 0.15
@@ -878,7 +935,7 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 		"defend":
 			var bully = null
 			for o in sim.cast:
-				if o != d and o != partner and float(partner.rel_to(o.id)["grudge"]) > 0.2:
+				if o != d and o != partner and float(partner.rel_to(o.id)["grudge"]) > 0.2 and _dist(o, d) <= SIGHT:
 					bully = o
 			if bully != null:
 				if bully.tv("courage") < d.tv("courage"):
