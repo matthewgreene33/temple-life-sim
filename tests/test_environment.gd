@@ -191,7 +191,7 @@ func test_season_with_fire_runs_clean() -> void:
 	H.advance(sim, 600, check)
 	assert_gte(fighters.size(), 1, "someone answers the fire, smoke or chimney jobs")
 	assert_true(sim.start_fire(sim.map.rooms["woodshed"]["rect"].get_center(), "lightning"), "start_fire with a cause")
-	assert_true(sim.start_fire(Vector2i(3, 24), sim.cast[1], "a torch"), "start_fire with a culprit")
+	assert_true(sim.start_fire(sim.map.seats[0], sim.cast[1], "a torch"), "start_fire with a culprit")
 	H.advance(sim, 120)
 	var temps_ok := true
 	for r in sim.env.regions:

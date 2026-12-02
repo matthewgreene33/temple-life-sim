@@ -92,3 +92,30 @@ func test_minds_live_three_days() -> void:
 	for d in sim.cast:
 		assert_true("Mind" in sim.describe(d), "describe shows the mind for %s" % d.short_name())
 	H.stop(sim)
+
+
+## "X and Y swear brotherhood" must only be logged if X and Y are actually standing together.
+func test_joint_events_need_both_people_present() -> void:
+	var sim := H.start(tree, 9)
+	var a = sim.cast[3]
+	var b = sim.cast[4]
+	var act: Dictionary = MindData.action("swear_brotherhood")
+	assert_true(sim.minds.is_joint(act), "swearing is a joint action")
+	a.mind.sworn.clear()
+	b.mind.sworn.clear()
+	a.tile = Vector2i(5, 5)
+	b.tile = Vector2i(30, 20)
+	var logs_before: int = sim.event_log.size() if "event_log" in sim else 0
+	sim.minds.finish_action(a, act, b)
+	assert_false(a.mind.sworn.has(b.id), "far apart: no oath")
+	assert_eq(sim.minds.meetings_missed, 1, "the missed meeting is counted")
+	if "event_log" in sim:
+		assert_eq(sim.event_log.size(), logs_before, "far apart: nothing is logged")
+	b.tile = a.tile + Vector2i(1, 0)
+	b.asleep = false
+	sim.minds.finish_action(a, act, b)
+	assert_true(a.mind.sworn.has(b.id), "standing together: the oath is sworn")
+	# Walking to the meeting: the actor heads for the partner, not a random corner.
+	var dest: Vector2i = sim.minds.resolve_where(a, act, b)
+	assert_true(absi(dest.x - b.tile.x) + absi(dest.y - b.tile.y) <= 2, "walks to the partner")
+	H.stop(sim)

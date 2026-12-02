@@ -22,6 +22,9 @@ func _init(simulation) -> void:
 
 # ================================================================ people and places
 
+var meetings_missed := 0
+
+
 func _dist(a, b) -> int:
 	return absi(a.tile.x - b.tile.x) + absi(a.tile.y - b.tile.y)
 
@@ -118,6 +121,16 @@ func _room_tile(room_id: String) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## Actions where the partner must really be there: the log says things happen between two people,
+## so the two had better be standing together. (Letters, poems and sabotage are one-sided.)
+const JOINT_WHERE := ["partner", "near_partner", "courtyard", "board", "kitchen"]
+const MEET_DIST := 5
+
+
+func is_joint(a: Dictionary) -> bool:
+	return a["partner"] != "" and a["where"] in JOINT_WHERE
+
+
 func _near(t: Vector2i) -> Vector2i:
 	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1)]:
 		if sim.map.walkable(t + off):
@@ -127,6 +140,13 @@ func _near(t: Vector2i) -> Vector2i:
 
 func resolve_where(d, a: Dictionary, partner) -> Vector2i:
 	var where: String = a["where"]
+	if partner != null and is_joint(a):
+		# Walk to where the partner is. The kitchen is the exception: only if they are already by it.
+		if where == "kitchen":
+			if absi(partner.tile.x - sim.map.COOK_SPOT.x) + absi(partner.tile.y - sim.map.COOK_SPOT.y) > 10:
+				return Vector2i(-1, -1)
+			return _near(sim.map.COOK_SPOT)
+		return _near(partner.tile)
 	if where == "obsession":
 		where = MindData.personality()["obsession_places"].get(d.mind.obsession, "courtyard")
 	match where:
@@ -263,8 +283,10 @@ func finish_action(d, a: Dictionary, partner) -> void:
 	var m = d.mind
 	if a.is_empty():
 		return
-	if partner != null and a["where"] in ["partner", "near_partner"] and _dist(d, partner) > 4:
+	if partner != null and is_joint(a) and (_dist(d, partner) > MEET_DIST or partner.asleep or partner.is_down()):
+		# No scene, no event: the log and the memories only happen if the two really met.
 		d.say(m.voiced("Eh? Where did %s go?" % partner.given_name))
+		meetings_missed += 1
 		m.today[a["id"]] = int(m.today.get(a["id"], 0)) + 1
 		return
 	for n in a["needs"].keys():

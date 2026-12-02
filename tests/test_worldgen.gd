@@ -81,8 +81,11 @@ func test_layouts_are_valid_for_many_gods() -> void:
 		if L.is_empty():
 			continue
 		assert_eq(TempleLayout.validate(L), [], "layout %d reachable" % i)
-		for id in ["buddha_hall", "west_dorm", "east_dorm", "refectory", "woodshed"]:
+		for id in ["buddha_hall", "west_dorm", "east_dorm", "refectory", "woodshed", "prior_quarters", "elders_court"]:
 			assert_has(L["rooms"], id, "layout %d has %s" % [i, id])
+		assert_eq(L["elder_beds"].size(), 4, "four elder cells")
+		assert_false(L["prior_bed"].is_empty(), "the Prior has a bed")
+		assert_eq(L["rooms"]["prior_quarters"]["rect"].intersects(L["rooms"]["elders_court"]["rect"]), false, "separate buildings")
 		assert_eq(L["beds"].size(), 16, "16 beds")
 		assert_eq(L["beds"][0]["dorm"], "west_dorm", "west beds first")
 		assert_eq(L["beds"][8]["dorm"], "east_dorm", "east beds next")
@@ -92,7 +95,8 @@ func test_layouts_are_valid_for_many_gods() -> void:
 		var hall_risk: float = L["feng_shui"]["rooms"]["buddha_hall"]
 		if L["spirit_wall"].is_empty() and L["bridge_kind"] != "zigzag":
 			without_wall += 1
-			assert_true(hall_risk > 0.0, "layout %d: open axis exposes the main hall" % i)
+			# Terrace walls with off-axis stairs also block the straight spirit line.
+			assert_true(hall_risk > 0.0 or not L["terraces"].is_empty(), "layout %d: open axis exposes the main hall" % i)
 		elif not L["spirit_wall"].is_empty():
 			with_wall += 1
 			assert_eq(hall_risk, 0.0, "layout %d: spirit wall protects the main hall" % i)
@@ -131,3 +135,51 @@ func test_seasons_run_on_generated_temples() -> void:
 		var joined := "\n".join(H.plain_feed(sim))
 		assert_true("This temple belongs to" in joined, "seed %d: the god is announced" % s)
 		H.stop(sim)
+
+
+func test_elders_and_prior_have_their_own_quarters() -> void:
+	for s in [11, 222, 3333, 44444]:
+		var sim := H.start(tree, s)
+		var map = sim.map
+		var prior_home: String = ""
+		for d in sim.cast:
+			if d.role == "prior":
+				prior_home = d.dorm
+				assert_eq(d.dorm, "prior_quarters", "seed %d: the Prior sleeps in their own building" % s)
+				assert_eq(map.room_at(d.bed_tile), "prior_quarters", "seed %d: the Prior's bed is inside it" % s)
+			elif d.role == "elder":
+				assert_eq(d.dorm, "elders_court", "seed %d: %s sleeps in the Elders' Court" % [s, d.short_name()])
+				assert_eq(map.room_at(d.bed_tile), "elders_court", "seed %d: elder bed inside the court" % s)
+			else:
+				assert_true(d.dorm == "west_dorm" or d.dorm == "east_dorm", "seed %d: disciples sleep in the dormitories" % s)
+		H.stop(sim)
+
+
+func test_structures_vary_between_temples() -> void:
+	var rng := RandomNumberGenerator.new()
+	var outlines := {}
+	var terraced := 0
+	var notched := 0
+	var pathed := 0
+	for i in 30:
+		rng.seed = 500 + i
+		var L: Dictionary = TempleLayout.generate(rng, {"wealth": float(i % 10) / 10.0})
+		assert_false(L.is_empty(), "layout %d generated" % i)
+		if L.is_empty():
+			continue
+		var rocks := 0
+		for y in int(L["h"]):
+			for x in int(L["w"]):
+				if L["kind"][y * TempleLayout.GRID_W + x] == TempleLayout.ROCK:
+					rocks += 1
+		if rocks > 0:
+			notched += 1
+		if not L["terraces"].is_empty():
+			terraced += 1
+		if L["paths"].size() > 20:
+			pathed += 1
+		outlines["%dx%d/%d" % [L["w"], L["h"], rocks]] = true
+	assert_gte(notched, 5, "some temples have cut corners (%d)" % notched)
+	assert_gte(terraced, 5, "some temples are terraced (%d)" % terraced)
+	assert_gte(pathed, 25, "most temples have worn paths (%d)" % pathed)
+	assert_gte(outlines.size(), 12, "outlines differ a lot (%d distinct)" % outlines.size())
