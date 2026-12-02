@@ -63,6 +63,10 @@ func _process(delta: float) -> void:
 ## Each building gets its own look: plaster, wood, red lacquer or grey stone walls under a
 ## slate, golden or tinted roof, chosen by what the building is and, failing that, by its name.
 func _style_for(id: String) -> Dictionary:
+	if sim != null and not sim.map.building_styles.has(id) and sim.map.rooms.has(id) and id != "courtyard":
+		sim._make_building_styles()   # a building added after the temple was made (the Medicine Hall...)
+	if sim != null and sim.map.building_styles.has(id):
+		return sim.map.building_styles[id]
 	match id:
 		"buddha_hall":
 			return {"wall": "wall_red", "tint": Color.WHITE, "roof_tint": Color.WHITE, "gold": true}

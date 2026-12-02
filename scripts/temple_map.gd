@@ -82,6 +82,7 @@ var terraces: Array = []
 var training_spots: Array = []
 var courtyard_tiles: Array = []
 var theme := "stone"          # courtyard ground: stone, grass, dirt or sand (set by the god's character)
+var building_styles := {}   # room id -> {wall, tint, roof_tint, gold}: generated per building by main.gd
 var ponds: Array = []         # Rect2i of ponds made by apply_theme
 var astar := AStarGrid2D.new()
 var focus_id := "buddha"   # what sits on the altar: set by the simulation

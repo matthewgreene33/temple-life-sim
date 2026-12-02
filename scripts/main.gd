@@ -160,6 +160,7 @@ func _ready() -> void:
 	add_child(map)
 	map.seed_dust(rng)
 	_apply_courtyard_theme()
+	_make_building_styles()
 	rituals = Rituals.new()   # drawn just above the map, below people
 	add_child(rituals)
 	structures = Structures.new()
@@ -457,6 +458,56 @@ func _apply_courtyard_theme() -> void:
 	var trng := RandomNumberGenerator.new()
 	trng.seed = season_seed * 977 + int(god["id"])
 	map.apply_theme(name_, trng, ponds, trees)
+
+
+## Every building gets its own procedurally chosen look when the temple is made: wall material
+## and roof, shaped by what the building is, how rich the temple is and a little random jitter
+## so no two buildings match exactly.
+func _make_building_styles() -> void:
+	var wealth: float = float(temple.get("wealth", 0.5)) if not temple.is_empty() else 0.5
+	var walls := [
+		{"wall": "wall_white", "tint": Color(1.0, 0.97, 0.9), "name": "whitewash"},
+		{"wall": "wall_white", "tint": Color(0.66, 0.50, 0.34), "name": "timber"},
+		{"wall": "wall_white", "tint": Color(0.80, 0.84, 0.88), "name": "grey stone"},
+		{"wall": "wall_white", "tint": Color(0.95, 0.82, 0.55), "name": "ochre plaster"},
+		{"wall": "wall_white", "tint": Color(0.45, 0.34, 0.25), "name": "dark planks"},
+		{"wall": "wall_red", "tint": Color(1, 0.94, 0.9), "name": "red lacquer"},
+	]
+	var roofs := [
+		{"gold": false, "roof_tint": Color(1, 1, 1), "name": "slate"},
+		{"gold": false, "roof_tint": Color(0.84, 0.76, 0.66), "name": "weathered slate"},
+		{"gold": true, "roof_tint": Color(1.0, 0.62, 0.46), "name": "terracotta"},
+		{"gold": true, "roof_tint": Color(0.62, 0.9, 0.7), "name": "jade green"},
+		{"gold": true, "roof_tint": Color(0.72, 0.82, 1.0), "name": "blue-grey"},
+		{"gold": true, "roof_tint": Color(1, 1, 1), "name": "golden"},
+	]
+	for id in map.rooms.keys():
+		if id == "courtyard":
+			continue
+		var r := RandomNumberGenerator.new()
+		r.seed = season_seed * 7919 + absi(hash(id))
+		var w: Dictionary
+		var rf: Dictionary
+		match id:
+			"buddha_hall":   # the sacred hall: lacquer red, and golden if the temple can afford it
+				w = walls[5]
+				rf = roofs[5] if wealth > 0.45 else roofs[r.randi_range(0, 2)]
+			"west_dorm", "east_dorm":
+				w = walls[[0, 1, 3][r.randi_range(0, 2)]]
+				rf = roofs[[0, 1, 2][r.randi_range(0, 2)]]
+			"refectory":
+				w = walls[[0, 3, 1][r.randi_range(0, 2)]]
+				rf = roofs[[2, 0, 3][r.randi_range(0, 2)]]
+			"woodshed":
+				w = walls[4]
+				rf = roofs[1]
+			_:
+				w = walls[r.randi_range(0, walls.size() - 1)]
+				var gold_ok: bool = wealth > 0.3
+				rf = roofs[r.randi_range(0, roofs.size() - 1 if gold_ok else 1)]   # poor temples only afford slate
+		var jit := func(c: Color) -> Color:
+			return Color(clampf(c.r * r.randf_range(0.92, 1.06), 0.0, 1.0), clampf(c.g * r.randf_range(0.92, 1.06), 0.0, 1.0), clampf(c.b * r.randf_range(0.92, 1.06), 0.0, 1.0))
+		map.building_styles[id] = {"wall": w["wall"], "tint": jit.call(w["tint"]), "roof_tint": jit.call(rf["roof_tint"]), "gold": rf["gold"], "wall_name": w["name"], "roof_name": rf["name"]}
 
 
 func _new_day() -> void:
