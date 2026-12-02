@@ -18,6 +18,7 @@ const Progression = preload("res://scripts/progression.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
 const Season = preload("res://scripts/season.gd")
 const Kitchen = preload("res://scripts/kitchen.gd")
+const Elders = preload("res://scripts/elders.gd")
 const EnvSim = preload("res://scripts/env/environment_sim.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
@@ -73,6 +74,7 @@ var progression
 var cultivation
 var season               # the Season clock, endings and hidden hearts (season.gd)
 var kitchen
+var elders                     # scripts/elders.gd: how many Elders, their strictness, inspection rounds and discipline
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -157,6 +159,9 @@ func _ready() -> void:
 	cultivation = Cultivation.new()
 	cultivation.setup(self)
 	kitchen.setup()
+	elders = Elders.new()
+	elders.sim = self
+	elders.setup()
 
 	camera = Camera2D.new()
 	camera.position = map.temple_center() + Vector2(120, 0)
@@ -183,6 +188,7 @@ func _ready() -> void:
 	if not temple.is_empty():
 		for line in WorldGen.intro_lines(temple):
 			log_event(line, true)
+	elders.announce()
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -287,6 +293,7 @@ func _sim_step(m: float) -> void:
 	progression.step(m)
 	season.step(m)
 	kitchen.step(m)
+	elders.step(m)
 	env.step(m, cast)
 
 
@@ -329,6 +336,7 @@ func _new_day() -> void:
 	dust_credit.clear()
 	events_today = SCHEDULE.duplicate(true)
 	progression.assign_duties()
+	elders.new_day()
 	for d in cast:
 		d.new_day()
 	combat.add_todays_duels()
@@ -1029,6 +1037,7 @@ func show_focus_info() -> void:
 func show_temple_info() -> void:
 	select(null)
 	info = TempleLore.temple_page(temple, focus)
+	info["body"] = str(info["body"]) + elders.roster_text()
 	ui.refresh()
 
 
@@ -1084,6 +1093,7 @@ func describe(d) -> String:
 		s += "[b]Wounds:[/b] %s (health %d%%)\n" % [", ".join(PackedStringArray(hurt)), int(d.health() * 100.0)]
 	if d.fame > 0.0:
 		s += "[b]Fame:[/b] %.1f\n" % d.fame
+	s += elders.describe_line(d)
 	s += progression.describe(d, all_seeing)
 	if all_seeing:
 		s += "\n[b]Traits[/b]\n"

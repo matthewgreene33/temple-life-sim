@@ -1,0 +1,496 @@
+extends RefCounted
+## The Elders: how many a temple has, who they are, and how they police the chores.
+##
+## Every temple has a different number of Elders (1 to 4, the Prior included). Each extra Elder is a
+## cast member (role "elder") who holds a hall and has a STRICTNESS, worked out from their own
+## traits: a kind, forgetful Elder lets things slide; a proud, diligent, unforgiving one does not.
+##
+## Each afternoon, once chores are over, every inspecting Elder walks an inspection round: a few
+## stops chosen from today's chore rota (dusted rooms, swept courtyard, water, firewood, the
+## refectory supplies, hall jobs). At each stop they look at what was actually done and note who
+## owned the job. Then they summon whoever skipped their duty to the board in the courtyard, and
+## once there the Elder sentences them. How hard depends on the Elder's strictness, how many times
+## the culprit has been caught before, and whether they ignored the summons.
+##
+## The player is in the cast like anyone else: skip your chore and you can be summoned and punished.
+
+const TITLES := ["Discipline", "Works", "Scripture", "Healing"]
+const HALL_FOR := {
+	"Discipline": "Hall of Discipline",
+	"Works": "Hall of Works",
+	"Scripture": "Scripture Pavilion",
+	"Healing": "Hall of Healing",
+}
+const ROUND_START := 760.0       # after the midday meal
+const ROUND_END := 1000.0        # before supper
+const SUMMONS_WAIT := 90.0       # minutes a summoned person has before it counts as defiance
+const COURT_RANGE := 4           # tiles from the board that count as "standing before the Elder"
+
+var sim
+var rng: RandomNumberGenerator
+
+var elders: Array = []           # every Elder, the Prior first
+var info := {}                   # elder id -> {title, strictness, inspects}
+var records := {}                # any person id -> {offences, last_day}
+var summons := {}                # culprit id -> case Dictionary (see _issue_summons)
+var round_state := {}            # elder id -> {start, done, started}
+var checked_today := {}          # group key -> true
+var inspected_today := 0
+var caught_today := 0
+
+
+# ---------------------------------------------------------------- generation
+
+## How many extra Elders (beyond the Prior) a temple has: 0 to 3. A separate RNG keeps the main
+## sequence the same for a given seed.
+static func extra_count(rng_in: RandomNumberGenerator) -> int:
+	var g := RandomNumberGenerator.new()
+	g.seed = int(rng_in.seed) ^ 0x0E1DE5
+	var r := g.randf()
+	if r < 0.25:
+		return 0
+	if r < 0.6:
+		return 1
+	if r < 0.88:
+		return 2
+	return 3
+
+
+func setup() -> void:
+	rng = RandomNumberGenerator.new()
+	rng.seed = int(sim.season_seed) ^ 0x57A1C7
+	elders.clear()
+	info.clear()
+	for d in sim.cast:
+		if d.role == "prior":
+			elders.append(d)
+	for d in sim.cast:
+		if d.role == "elder":
+			elders.append(d)
+	var n_extra := elders.size() - 1
+	var extra_i := 0
+	for d in elders:
+		var title := "Prior"
+		if d.role == "elder":
+			title = TITLES[extra_i % TITLES.size()]
+			extra_i += 1
+			d.hall = "%s (Elder of %s)" % [HALL_FOR[title], title]
+		d.rank = "Elder"
+		d.honorific = "Elder" if d.role == "elder" else d.honorific
+		info[d.id] = {"title": title, "strictness": 0.0, "inspects": d.role == "elder" or n_extra == 0}
+	_shape_strictness()
+	for d in elders:
+		info[d.id]["strictness"] = _strictness_of(d)
+
+
+## Make sure a temple with several Elders has a spread: not all strict, not all soft.
+func _shape_strictness() -> void:
+	var order: Array = elders.duplicate()
+	order.shuffle()
+	var kinds := ["strict", "gentle", "fair", "harsh"]
+	for i in order.size():
+		var d = order[i]
+		if d.role == "prior":
+			continue   # the Prior is whoever they were generated as
+		match kinds[i % kinds.size()]:
+			"strict":
+				d.traits["diligence"] = maxf(d.traits["diligence"], 0.65)
+				d.traits["kindness"] = minf(d.traits["kindness"], 0.4)
+			"gentle":
+				d.traits["kindness"] = maxf(d.traits["kindness"], 0.7)
+				d.traits["temper"] = minf(d.traits["temper"], 0.4)
+			"harsh":
+				d.traits["kindness"] = minf(d.traits["kindness"], 0.2)
+				d.traits["temper"] = maxf(d.traits["temper"], 0.65)
+				d.traits["pride"] = maxf(d.traits["pride"], 0.6)
+			_:
+				pass
+
+
+## 0 (lets everything slide) to 1 (cannot bear a dirty shelf).
+func _strictness_of(d) -> float:
+	var s: float = 0.30 * (1.0 - d.tv("kindness")) + 0.22 * d.tv("diligence") + 0.18 * d.tv("honesty") \
+		+ 0.15 * d.tv("temper") + 0.15 * d.tv("pride")
+	return clampf((s - 0.15) / 0.65, 0.0, 1.0)
+
+
+func strictness(d) -> float:
+	return float(info[d.id]["strictness"]) if info.has(d.id) else 0.0
+
+
+func strictness_word(d) -> String:
+	var s: float = strictness(d)
+	if s < 0.3:
+		return "lenient"
+	if s < 0.55:
+		return "even-handed"
+	if s < 0.78:
+		return "strict"
+	return "harsh"
+
+
+func is_elder(d) -> bool:
+	return info.has(d.id)
+
+
+func title_of(d) -> String:
+	if not info.has(d.id):
+		return ""
+	var t: String = info[d.id]["title"]
+	return "Prior" if t == "Prior" else "Elder of %s" % t
+
+
+## The line that goes in a person's inspect panel.
+func describe_line(d) -> String:
+	if is_elder(d):
+		return "[b]Office:[/b] %s, %s%s\n" % [title_of(d), strictness_word(d), "; walks inspection rounds" if bool(info[d.id]["inspects"]) else ""]
+	var r: Dictionary = records.get(d.id, {})
+	var n: int = int(r.get("offences", 0))
+	if n > 0:
+		return "[b]Caught skipping duty:[/b] %d time%s\n" % [n, "" if n == 1 else "s"]
+	return ""
+
+
+## For the temple overview page.
+func roster_text() -> String:
+	var s := "\n[b]The Elders (%d)[/b]\n" % elders.size()
+	for d in elders:
+		s += "  %s, %s: %s%s\n" % [d.full_title(), title_of(d), strictness_word(d), "" if bool(info[d.id]["inspects"]) else " (leads the temple, does not walk rounds)"]
+	s += "Elders inspect the chores each afternoon. Whoever skipped their duty is summoned and disciplined; stricter Elders punish harder.\n"
+	return s
+
+
+func announce() -> void:
+	var names: Array = []
+	for d in elders:
+		names.append("%s (%s, %s)" % [sim.link(d), title_of(d), strictness_word(d)])
+	var word := "One Elder governs" if elders.size() == 1 else "%d Elders govern" % elders.size()
+	sim.log_event("%s this temple: %s. They inspect the chores each afternoon." % [word, ", ".join(PackedStringArray(names))], true)
+
+
+# ---------------------------------------------------------------- daily rhythm
+
+func new_day() -> void:
+	checked_today.clear()
+	round_state.clear()
+	inspected_today = 0
+	caught_today = 0
+	var slot := 0
+	for d in elders:
+		if not bool(info[d.id]["inspects"]):
+			continue
+		round_state[d.id] = {"start": ROUND_START + 18.0 * slot + rng.randf_range(0.0, 10.0), "done": false}
+		slot += 1
+	# Anyone still unjudged from yesterday is dropped; the record of the offence stays.
+	summons.clear()
+
+
+func step(_m: float) -> void:
+	# Defiance: a summons nobody answered by the deadline is judged in absentia.
+	var late: Array = []
+	for cid in summons.keys():
+		var c: Dictionary = summons[cid]
+		if sim.total_minutes >= float(c["deadline"]) and not bool(c["judged"]):
+			late.append(c)
+	for c in late:
+		var culprit = sim.by_id[c["culprit"]]
+		var elder = sim.by_id[c["elder"]]
+		_sentence(elder, culprit, c, true)
+
+
+# ---------------------------------------------------------------- the AI hooks (disciple.gd)
+
+func candidates_for(d, m: float, night: bool) -> Array:
+	var c: Array = []
+	if night or d.asleep or d.is_down():
+		return c
+	if round_state.has(d.id):
+		var st: Dictionary = round_state[d.id]
+		if not bool(st["done"]) and m >= float(st["start"]) and m < ROUND_END:
+			c.append({"key": "elders:round", "score": 1.0})
+	if is_elder(d) and not _open_cases_of(d).is_empty():
+		c.append({"key": "elders:court", "score": 1.06})
+	if summons.has(d.id) and not bool(summons[d.id]["judged"]):
+		c.append({"key": "elders:summoned", "score": 1.12})
+	return c
+
+
+func make_plan(d, key: String) -> Array:
+	match key:
+		"elders:round":
+			return _plan_round(d)
+		"elders:court":
+			return [{"walk": _court_tile(0), "text": "Taking a seat at the board to hear cases"},
+				{"act": "court", "mins": 12.0, "text": "Sitting in judgement", "done": _hold_court.bind(d)}]
+		"elders:summoned":
+			var idx: int = int(summons[d.id]["slot"])
+			return [{"walk": _court_tile(idx + 1), "text": "Summoned by %s" % sim.by_id[summons[d.id]["elder"]].full_title()},
+				{"call": _await_judgement.bind(d)}]
+	return []
+
+
+func _court_tile(slot: int) -> Vector2i:
+	var base: Vector2i = sim.map.BOARD_FRONT
+	var t: Vector2i = base + Vector2i((slot % 3) - 1, 1 + slot / 3)
+	return t if sim.map.walkable(t) else base
+
+
+func _await_judgement(d) -> Array:
+	if not summons.has(d.id):
+		return []
+	var c: Dictionary = summons[d.id]
+	if bool(c["judged"]):
+		return []
+	return [{"act": "wait", "mins": 5.0, "text": "Standing before the Elder, eyes down"}, {"call": _await_judgement.bind(d)}]
+
+
+func _open_cases_of(elder) -> Array:
+	var out: Array = []
+	for cid in summons.keys():
+		var c: Dictionary = summons[cid]
+		if c["elder"] == elder.id and not bool(c["judged"]):
+			out.append(c)
+	return out
+
+
+# ---------------------------------------------------------------- inspection round
+
+## Every chore group that exists today: who owns it, where it is, how to tell it was done.
+func _groups() -> Array:
+	var gs: Array = []
+	var dust_rooms := {}
+	var jobs := {}
+	for d in sim.cast:
+		if is_elder(d) or d.job == "":
+			continue
+		if d.job == "dust":
+			if d.duty_room != "":
+				if not dust_rooms.has(d.duty_room):
+					dust_rooms[d.duty_room] = []
+				dust_rooms[d.duty_room].append(d)
+		else:
+			if not jobs.has(d.job):
+				jobs[d.job] = []
+			jobs[d.job].append(d)
+	for room in dust_rooms.keys():
+		gs.append({"key": "dust:" + room, "kind": "dust", "room": room, "members": dust_rooms[room],
+			"tile": _room_spot(room), "label": sim.map.room_name(room)})
+	for job in jobs.keys():
+		gs.append({"key": "job:" + job, "kind": "job", "job": job, "members": jobs[job],
+			"tile": _job_spot(job), "label": sim.progression.JOBS[job]["name"].to_lower()})
+	# The refectory's water and firewood rota (kitchen.gd).
+	var rota: Dictionary = sim.kitchen.rota
+	var holders: Array = []
+	for chore in ["water", "wood"]:
+		if rota.has(chore) and sim.by_id.has(rota[chore]):
+			holders.append({"chore": chore, "who": sim.by_id[rota[chore]]})
+	if not holders.is_empty():
+		gs.append({"key": "supply", "kind": "supply", "holders": holders, "members": [],
+			"tile": _room_spot("refectory"), "label": "the refectory stores"})
+	return gs
+
+
+func _room_spot(room: String) -> Vector2i:
+	if not sim.map.rooms.has(room):
+		return sim.map.BOARD_FRONT
+	var r: Rect2i = sim.map.rooms[room]["rect"]
+	var c: Vector2i = r.get_center()
+	if sim.map.walkable(c):
+		return c
+	for _i in 30:
+		var t := Vector2i(rng.randi_range(r.position.x + 1, r.end.x - 2), rng.randi_range(r.position.y + 1, r.end.y - 2))
+		if sim.map.walkable(t):
+			return t
+	return sim.map.BOARD_FRONT
+
+
+func _job_spot(job: String) -> Vector2i:
+	match job:
+		"sweep":
+			return sim.map.BOARD_FRONT
+		"water":
+			return sim.map.WELL_SIDE
+		"wood":
+			return _room_spot("woodshed")
+		"kitchen":
+			return _room_spot("refectory")
+	return sim.map.BOARD_FRONT
+
+
+func _plan_round(elder) -> Array:
+	var st: Dictionary = round_state.get(elder.id, {})
+	if st.is_empty() or bool(st["done"]):
+		return []
+	st["done"] = true
+	var groups: Array = _groups()
+	groups = groups.filter(func(g): return not checked_today.has(g["key"]))
+	groups.shuffle()
+	var n_stops: int = clampi(2 + int(round(strictness(elder) * 3.0)), 2, 5)
+	var plan: Array = [{"call": _begin_round.bind(elder)}]
+	var findings: Array = []
+	for i in mini(n_stops, groups.size()):
+		var g: Dictionary = groups[i]
+		checked_today[g["key"]] = true
+		plan.append({"walk": g["tile"], "text": "Inspecting %s" % g["label"]})
+		plan.append({"act": "inspect", "mins": 4.0, "text": "Inspecting %s, running a finger along the shelf" % g["label"],
+			"done": _inspect_stop.bind(elder, g, findings)})
+	plan.append({"call": _finish_round.bind(elder, findings)})
+	return plan
+
+
+func _begin_round(elder) -> Array:
+	sim.log_event("%s sets out on an inspection round of the chores." % sim.link(elder), true)
+	elder.say("Chores are not finished because the broom is tired. We will see.")
+	return []
+
+
+func _inspect_stop(elder, g: Dictionary, findings: Array) -> void:
+	inspected_today += 1
+	var guilty: Array = []   # {who, why}
+	match g["kind"]:
+		"dust":
+			for d in g["members"]:
+				if not d.chores_done:
+					guilty.append({"who": d, "why": "did not dust the %s" % g["label"]})
+		"job":
+			for d in g["members"]:
+				if not d.chores_done:
+					guilty.append({"who": d, "why": "left %s unfinished" % g["label"]})
+		"supply":
+			for h in g["holders"]:
+				if not sim.kitchen.supply_done.get(h["chore"], false):
+					var what: String = "the firewood was not chopped" if h["chore"] == "wood" else "the water vat was not filled"
+					guilty.append({"who": h["who"], "why": what})
+	if guilty.is_empty():
+		sim.log_event("%s inspects %s and finds it in good order." % [sim.link(elder), g["label"]], true)
+		return
+	var first = guilty[0]
+	sim.log_event("%s inspects %s: [b]%s[/b]. That was %s's duty." % [sim.link(elder), g["label"], _complaint(g, first["why"]), sim.link(first["who"])], true)
+	for gu in guilty:
+		findings.append({"who": gu["who"], "why": gu["why"]})
+
+
+func _complaint(g: Dictionary, why: String) -> String:
+	match g["kind"]:
+		"dust":
+			return "dust lies thick, the room was not dusted"
+		"supply":
+			return why
+	return "the work is plainly unfinished"
+
+
+func _finish_round(elder, findings: Array) -> Array:
+	var seen := {}
+	var cases: Array = []
+	for f in findings:
+		var who = f["who"]
+		if seen.has(who.id) or summons.has(who.id):
+			continue
+		seen[who.id] = true
+		cases.append(f)
+	if cases.is_empty():
+		sim.log_event("%s finishes the round with nothing to punish." % sim.link(elder), true)
+		return []
+	var slot := 0
+	for f in cases:
+		_issue_summons(elder, f["who"], f["why"], slot)
+		slot += 1
+	caught_today += cases.size()
+	var names: Array = []
+	for f in cases:
+		names.append(sim.link(f["who"]))
+	sim.log_event("%s summons %s to the courtyard board." % [sim.link(elder), ", ".join(PackedStringArray(names))], true)
+	elder.say("Whoever did not do their duty: to the board. Now.")
+	return []
+
+
+func _issue_summons(elder, culprit, why: String, slot: int) -> void:
+	summons[culprit.id] = {"culprit": culprit.id, "elder": elder.id, "why": why, "slot": slot,
+		"issued": sim.total_minutes, "deadline": sim.total_minutes + SUMMONS_WAIT, "judged": false}
+	culprit.add_memory("%s summoned me because I %s." % [elder.short_name(), why], 0.7)
+	if culprit.mind != null:
+		culprit.say("Aiya. The Elder is looking for me.")
+	if _is_controlled_player(culprit):
+		sim.log_event("[b]%s summons you[/b] for failing your duty (you %s). Stand before the board in the courtyard within %d minutes, or it will be worse." % [sim.link(elder), why, int(SUMMONS_WAIT)], true)
+
+
+func _is_controlled_player(d) -> bool:
+	return d.get("controlled") == true
+
+
+# ---------------------------------------------------------------- judgement
+
+func _hold_court(elder) -> void:
+	for c in _open_cases_of(elder):
+		var culprit = sim.by_id[c["culprit"]]
+		var d: int = absi(culprit.tile.x - sim.map.BOARD_FRONT.x) + absi(culprit.tile.y - sim.map.BOARD_FRONT.y)
+		if d <= COURT_RANGE and not culprit.is_down():
+			_sentence(elder, culprit, c, false)
+
+
+## Pick and apply the punishment. Severity runs from a warning to a caning.
+func _sentence(elder, culprit, c: Dictionary, defied: bool) -> void:
+	if bool(c["judged"]):
+		return
+	c["judged"] = true
+	var rec: Dictionary = records.get(culprit.id, {"offences": 0, "last_day": 0})
+	var prior_offences: int = int(rec["offences"])
+	var s: float = strictness(elder)
+	var sev: float = 0.7 * s + 0.12 * float(prior_offences) + (0.2 if defied else 0.0) + rng.randf_range(-0.08, 0.08)
+	rec["offences"] = prior_offences + 1
+	rec["last_day"] = sim.day()
+	records[culprit.id] = rec
+
+	var verdict := ""
+	var is_player: bool = _is_controlled_player(culprit)
+	var steps: Array = []
+	if sev < 0.3:
+		verdict = "a stern warning"
+		culprit.merit = maxf(0.0, culprit.merit - 0.5)
+	elif sev < 0.5:
+		verdict = "kneeling in the courtyard for half an hour"
+		culprit.merit = maxf(0.0, culprit.merit - 1.0)
+		steps.append({"act": "kneel", "mins": 30.0, "text": "Kneeling in penance before the board"})
+	elif sev < 0.7:
+		verdict = "an hour of scrubbing the courtyard flagstones"
+		culprit.merit = maxf(0.0, culprit.merit - 2.0)
+		steps.append({"act": "job", "mins": 60.0, "text": "Scrubbing the flagstones as penance"})
+	elif sev < 0.9:
+		verdict = "no supper, and kneeling until the lamps are lit"
+		culprit.merit = maxf(0.0, culprit.merit - 3.0)
+		culprit.attending["supper"] = false
+		steps.append({"act": "kneel", "mins": 45.0, "text": "Kneeling in penance, stomach complaining"})
+	else:
+		verdict = "the bamboo rod, then no supper"
+		culprit.merit = maxf(0.0, culprit.merit - 4.0)
+		culprit.attending["supper"] = false
+		culprit.take_hit("bruise", rng.randf_range(0.10, 0.22))
+		steps.append({"act": "sit", "mins": 30.0, "text": "Sitting very carefully after the rod"})
+
+	var tail := " (ignored the summons)" if defied else (" (not the first time)" if prior_offences > 0 else "")
+	sim.log_event("%s sentences %s for failing duty: [b]%s[/b]%s." % [sim.link(elder), sim.link(culprit), verdict, tail], true)
+	elder.say(_elder_line(s))
+	culprit.mood = clampf(culprit.mood - 0.15 - 0.3 * minf(sev, 1.0), -1.0, 1.0)
+	culprit.face = culprit.face - 0.1 - 0.2 * minf(sev, 1.0)
+	culprit.add_memory("%s punished me: %s." % [elder.short_name(), verdict], 0.6 + 0.3 * minf(sev, 1.0))
+	if sev >= 0.5:
+		culprit.add_grudge(elder, 0.1 + 0.2 * minf(sev, 1.0), "punished me harshly")
+	if culprit.tv("diligence") > 0.6 and sev < 0.5:
+		culprit.say("Fair. Is my fault.")
+	if is_player:
+		# The player keeps control of their feet; the punishment is a timed action if they are free.
+		if not steps.is_empty() and not culprit.is_busy():
+			var st: Dictionary = steps[0]
+			culprit._start(st["act"], float(st["mins"]), st["text"], Callable())
+	elif not steps.is_empty():
+		culprit.plan = steps + culprit.plan
+
+
+func _elder_line(s: float) -> String:
+	if s < 0.3:
+		return "Next time, please. I am too old for this."
+	if s < 0.55:
+		return "Duty is duty. Remember it."
+	if s < 0.78:
+		return "A clean temple is a clean mind. Yours is not."
+	return "Idle hands break first. Mine will not."
