@@ -93,6 +93,38 @@ func test_context_orders_walk_and_pray() -> void:
 	H.stop(sim)
 
 
+func test_talk_follows_a_moving_target() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 400.0)
+	sim.set_speed(1)
+	var m = sim.mode
+	var p = m.player
+	var who = null
+	for c in sim.cast:
+		if c != p and not c.asleep and not c.is_down():
+			who = c
+			break
+	if who == null:
+		fail("no one to talk to")
+		return
+	var start: Vector2i = sim.map.BOARD_FRONT + Vector2i(0, 1)
+	_place(sim, start)
+	who.tile = start + Vector2i(4, 0)
+	m._order({"kind": "talk", "who": who})
+	var moved := false
+	var guard := 0
+	while not m._pending.is_empty() and guard < 200:
+		p.drive(m._auto_direction(), 1.0, 4.0)
+		if not moved and p.tile != start:
+			moved = true
+			who.tile = start + Vector2i(4, 3)   # they wander off mid-walk
+		guard += 1
+	assert_eq(p.activity, "chat", "the player catches up and talks")
+	H.stop(sim)
+
+
 func test_context_theft_actions() -> void:
 	var sim = _start()
 	if sim == null:

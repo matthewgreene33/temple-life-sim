@@ -535,10 +535,19 @@ func _auto_direction() -> Vector2i:
 		var o = _pending["who"]
 		if absi(o.tile.x - player.tile.x) + absi(o.tile.y - player.tile.y) <= 1:
 			_walk_path.clear()
-		elif _walk_path.is_empty():
+		elif _walk_path.is_empty() or _pending.get("seen", o.tile) != o.tile:
+			_pending["seen"] = o.tile   # they moved: chase their current tile
 			_plan_path()
 	while not _walk_path.is_empty() and _walk_path[0] == player.tile:
 		_walk_path.pop_front()
+	if _pending.has("who") and _walk_path.is_empty():
+		var w = _pending["who"]
+		if absi(w.tile.x - player.tile.x) + absi(w.tile.y - player.tile.y) > 1:
+			_plan_path()   # stale path ran out but they have moved on
+			if not _walk_path.is_empty():
+				return Vector2i.ZERO
+			if _pending.is_empty():
+				return Vector2i.ZERO
 	if not _walk_path.is_empty():
 		var d: Vector2i = _walk_path[0] - player.tile
 		if absi(d.x) + absi(d.y) == 1:
