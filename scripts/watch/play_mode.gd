@@ -633,6 +633,8 @@ func _auto_direction() -> Vector2i:
 	if player.is_stepping():
 		# Mid-step: hand drive() the direction of the step AFTER this one, so it chains straight on
 		# instead of idling for a frame at every tile.
+		while not _walk_path.is_empty() and _walk_path[0] == player.tile:
+			_walk_path.pop_front()
 		if _walk_path.size() >= 2 and _walk_path[0] == player.step_target:
 			var nd: Vector2i = _walk_path[1] - _walk_path[0]
 			if absi(nd.x) + absi(nd.y) == 1:
