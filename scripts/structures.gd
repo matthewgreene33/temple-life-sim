@@ -109,10 +109,11 @@ func _ready() -> void:
 	_status_label.add_theme_color_override("font_color", Color(1, 0.95, 0.8, 0.9))
 	_status_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_status_label.add_theme_constant_override("outline_size", 4)
-	_status_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_status_label.offset_left = -260
-	_status_label.offset_right = 260
-	_status_label.offset_top = 12
+	_status_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)   # clear of the clock and the Season panel
+	_status_label.offset_left = -380
+	_status_label.offset_right = 380
+	_status_label.offset_top = -62
+	_status_label.offset_bottom = -42
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_overlay.add_child(_status_label)
 

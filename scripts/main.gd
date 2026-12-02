@@ -28,6 +28,7 @@ const Kin = preload("res://scripts/kin/kin.gd")
 const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
+const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
 
@@ -104,6 +105,7 @@ var camera: Camera2D
 var cast: Array = []
 var by_id := {}
 var items: Array = []
+var roofs                      # tile roofs that fade on hover or when someone is inside
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 
 var total_minutes := START_MINUTE
@@ -206,6 +208,10 @@ func _ready() -> void:
 	chronicle = Chronicle.new()
 	add_child(chronicle)
 	chronicle.begin(self)
+
+	roofs = RoofLayer.new()
+	roofs.sim = self
+	add_child(roofs)
 
 	camera = Camera2D.new()
 	camera.position = map.temple_center() + Vector2(120, 0)
