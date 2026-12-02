@@ -59,7 +59,7 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-10, 18), c + Vector2(10, 18), c + Vector2(0, 32)]), robe.darkened(0.3))
 	# Head.
 	draw_circle(c + Vector2(0, -4), size.x * 0.22, skin)
-	if subject.role == "prior":
+	if subject.role == "prior" or subject.role == "elder":
 		draw_circle(c + Vector2(0, -28), 6, Color(0.35, 0.2, 0.1))
 	else:
 		draw_arc(c + Vector2(0, -4), size.x * 0.22, PI * 1.05, PI * 1.95, 12, Color(0.12, 0.09, 0.07), 6.0)

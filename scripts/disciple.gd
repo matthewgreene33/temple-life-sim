@@ -29,7 +29,7 @@ var id := 0
 var surname := ""
 var given_name := ""
 var honorific := "Brother"
-var role := "outer"            # outer, prior, cook, incense
+var role := "outer"            # outer, prior, elder, cook, incense
 var rank := "Outer disciple"
 var hall := "No hall"
 var age := 16
@@ -500,6 +500,8 @@ func candidates() -> Array:
 	c.append_array(sim.season.extra_candidates(self))
 
 	c.append_array(sim.kitchen.candidates_for(self, night, in_chores))
+	if sim.elders != null:
+		c.append_array(sim.elders.candidates_for(self, m, night))
 	var now: float = sim.total_minutes
 	return c.filter(func(x): return float(blocked.get(x["key"], -1.0)) < now)
 
@@ -580,6 +582,8 @@ func make_plan(key: String) -> Array:
 		return _plan_event(sim.event_by_id(key.substr(7)))
 	if key.begins_with("mind:"):
 		return mind.make_plan(key.substr(5)) if mind != null else []
+	if key.begins_with("elders:"):
+		return sim.elders.make_plan(self, key)
 	if key.begins_with("kitchen:"):
 		return sim.kitchen.make_plan(self, key)
 	if key.begins_with("cook:"):
