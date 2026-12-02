@@ -125,7 +125,8 @@ func test_season_climbs_the_ladder() -> void:
 	var sim = H.start(tree, 33)
 	sim.season.length_days = 14   # the Season must not end the climb early
 	sim.season.hearts.raid = {}   # nor a raid on day 4
-	H.advance(sim, 10 * 1440, func(s):
+	# 13 days: the Elders (#22) replace some outer-disciple slots, so fewer candidates reach an exam by day 10.
+	H.advance(sim, 13 * 1440, func(s):
 		for d in s.cast:
 			if not (d.qi >= 0.0 and d.qi <= 1.0001 and d.meridians >= 0.0 and d.meridians <= 1.0):
 				fail("%s qi/meridians out of range" % d.short_name())
