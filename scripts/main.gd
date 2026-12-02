@@ -24,6 +24,8 @@ const Outdoors = preload("res://scripts/outdoors/outdoors.gd")
 const Rituals = preload("res://scripts/rituals.gd")
 const Crime = preload("res://scripts/crime.gd")
 const Discipline = preload("res://scripts/discipline.gd")
+const Kin = preload("res://scripts/kin/kin.gd")
+const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -84,6 +86,8 @@ var weather             # the same weather object as outdoors.weather, for other
 var rituals
 var crime        # theft, clues and the grudge ladder (crime.gd)
 var law          # the Hall of Discipline (discipline.gd)
+var clans                      # the world's real clans, seen through the adapter the kin systems read
+var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -181,6 +185,11 @@ func _ready() -> void:
 	weather = outdoors.weather
 	crime = Crime.new()
 	crime.setup(self)
+
+	clans = ClanAdapter.new(self)
+	kin = Kin.new()
+	add_child(kin)
+	kin.setup(self)
 
 	camera = Camera2D.new()
 	camera.position = map.temple_center() + Vector2(120, 0)
@@ -321,6 +330,8 @@ func _sim_step(m: float) -> void:
 	rituals.step(m)
 	crime.step(m)
 	law.step(m)
+	if kin != null:
+		kin.step(m)
 
 
 func _once(key: String) -> bool:
@@ -381,6 +392,8 @@ func _new_day() -> void:
 	env.new_day()
 	if day() > 1:
 		log_event("[b]Day %d of the Season.[/b]" % day(), true)
+	if kin != null:
+		kin.new_day()
 
 
 # ---------------------------------------------------------------- fire, smoke and temperature
@@ -1042,6 +1055,8 @@ func describe(d) -> String:
 		s += "  (nobody in particular yet)\n"
 	s += season.describe_extra(d)
 	s += rituals.describe_person(d)
+	if kin != null:
+		s += kin.describe(d)
 	s += "\n[b]Belongings[/b]\n"
 	for it in d.items:
 		if all_seeing:

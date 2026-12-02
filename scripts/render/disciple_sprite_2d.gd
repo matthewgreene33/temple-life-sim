@@ -190,14 +190,18 @@ func _process(delta: float) -> void:
 	var move: Vector2 = disciple.position - _last_pos
 	_last_pos = disciple.position
 	var moving := move.length() > 0.05
+	var player_facing := false
 	var own = disciple.get("facing")   # the player character always knows which way they face
 	if own is Vector2i and own != Vector2i.ZERO and disciple.get("controlled") == true:
 		facing = "right" if own.x > 0 else ("left" if own.x < 0 else ("down" if own.y > 0 else "up"))
 		moving = moving or disciple.is_stepping()
 		move = Vector2.ZERO
+		player_facing = true
 	if moving:
 		_moving_for = 0.25
-		if absf(move.x) > absf(move.y):
+		if player_facing:
+			pass
+		elif absf(move.x) > absf(move.y):
 			facing = "right" if move.x > 0.0 else "left"
 		else:
 			facing = "down" if move.y > 0.0 else "up"
