@@ -60,6 +60,29 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Each building gets its own look: plaster, wood, red lacquer or grey stone walls under a
+## slate, golden or tinted roof, chosen by what the building is and, failing that, by its name.
+func _style_for(id: String) -> Dictionary:
+	match id:
+		"buddha_hall":
+			return {"wall": "wall_red", "tint": Color.WHITE, "roof_tint": Color.WHITE, "gold": true}
+		"west_dorm", "east_dorm":
+			return {"wall": "wall_white", "tint": Color(0.66, 0.50, 0.34), "roof_tint": Color(0.82, 0.78, 0.72), "gold": false}   # timber
+		"refectory":
+			return {"wall": "wall_white", "tint": Color(1.0, 0.97, 0.9), "roof_tint": Color(1.0, 0.62, 0.46), "gold": true}   # whitewashed, terracotta roof
+		"woodshed":
+			return {"wall": "wall_white", "tint": Color(0.42, 0.32, 0.24), "roof_tint": Color(0.7, 0.66, 0.6), "gold": false}   # dark planks
+	var h: int = absi(hash(id)) % 4
+	match h:
+		0:
+			return {"wall": "wall_red", "tint": Color(1, 0.92, 0.88), "roof_tint": Color(0.62, 0.9, 0.7), "gold": true}   # red walls, jade-green roof
+		1:
+			return {"wall": "wall_white", "tint": Color(0.80, 0.84, 0.88), "roof_tint": Color(0.72, 0.82, 1.0), "gold": true}   # grey stone, blue-grey roof
+		2:
+			return {"wall": "wall_white", "tint": Color(0.62, 0.52, 0.40), "roof_tint": Color(0.8, 0.78, 0.74), "gold": false}
+	return {"wall": "wall_white", "tint": Color.WHITE, "roof_tint": Color(1.0, 0.92, 0.85), "gold": false}
+
+
 var _caps: Array = []
 var _caps_built := false
 
@@ -127,9 +150,12 @@ func _draw() -> void:
 		var foot := Rect2(Vector2(r.position) * T, Vector2(r.size) * T)
 		var roof := Rect2(foot.position - Vector2(0, FACADE_H), foot.size)
 		var facade := Rect2(Vector2(foot.position.x, foot.end.y - FACADE_H), Vector2(foot.size.x, FACADE_H))
+		var style: Dictionary = _style_for(id)
 		var atlas: AtlasTexture = _atlas
-		if id == "buddha_hall" and _gold != null:
+		if style["gold"] and _gold != null:
 			atlas = _gold   # the Hall gets the golden palace roof
+		var roof_col: Color = style["roof_tint"]
+		var wall_col: Color = style["tint"]
 		# A soft drop shadow on the ground in front of the building.
 		draw_rect(Rect2(foot.position + Vector2(6, foot.size.y), Vector2(foot.size.x, 12)), Color(0, 0, 0, 0.30 * a))
 		draw_rect(Rect2(foot.position + Vector2(foot.size.x, FACADE_H), Vector2(8, foot.size.y - FACADE_H + 12)), Color(0, 0, 0, 0.20 * a))
@@ -145,12 +171,15 @@ func _draw() -> void:
 				piece = "door"
 			elif (tx - r.position.x) % 3 == 1:
 				piece = "window"
+			var base := Color(wall_col.r, wall_col.g, wall_col.b, a)
 			if piece != "wall":
-				VectoraithTiles.draw_facade_piece(self, "wall", cell, Color(1, 1, 1, a))
-			VectoraithTiles.draw_facade_piece(self, piece, cell, Color(1, 1, 1, a))
+				VectoraithTiles.draw_facade_piece(self, style["wall"], cell, base)
+				VectoraithTiles.draw_facade_piece(self, piece, cell, Color(1, 1, 1, a))
+			else:
+				VectoraithTiles.draw_facade_piece(self, style["wall"], cell, base)
 		draw_rect(Rect2(facade.position + Vector2(0, FACADE_H - 3), Vector2(facade.size.x, 3)), Color(0.55, 0.52, 0.46, a))   # plinth lip
 		# The roof, raised onto the walls, with overhanging eaves.
-		draw_texture_rect(atlas, roof, true, Color(1, 1, 1, a))
+		draw_texture_rect(atlas, roof, true, Color(roof_col.r, roof_col.g, roof_col.b, a))
 		var mid: float = roof.size.x * 0.5
 		draw_rect(Rect2(roof.position, Vector2(mid, roof.size.y)), Color(1, 1, 1, 0.10 * a))
 		draw_rect(Rect2(roof.position + Vector2(mid, 0), Vector2(mid, roof.size.y)), Color(0, 0, 0, 0.18 * a))
