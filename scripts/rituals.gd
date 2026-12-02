@@ -916,7 +916,7 @@ func _finish(ev: Dictionary) -> void:
 				sim.log_event("%s gives %s %s." % [sim.link(a), sim.link(host), gift], true)
 		if personal:
 			if not friends_came.is_empty():
-				host.say(Lines_pick("came", {"what": what}))
+				host.say(Lines_pick("came", {"what": what}, rng))
 				host.add_memory("You came to my %s! I will not forget: %s." % [what, ", ".join(PackedStringArray(friends_came))], 0.7)
 			elif came.is_empty():
 				host.mood = maxf(-1.0, host.mood - 0.3)
@@ -940,9 +940,9 @@ func _finish(ev: Dictionary) -> void:
 	sim.log_event("%s is over. %d came." % [ev["name"], came.size() + (1 if host != null and ev["attendees"].has(host.id) else 0)], true)
 
 
-static func Lines_pick(kind: String, subs: Dictionary) -> String:
+static func Lines_pick(kind: String, subs: Dictionary, r: RandomNumberGenerator) -> String:
 	var opts: Array = LINES.get(kind, ["..."])
-	var line: String = opts[randi() % opts.size()]
+	var line: String = opts[r.randi_range(0, opts.size() - 1)]
 	for k in subs.keys():
 		line = line.replace("{" + str(k) + "}", str(subs[k]))
 	return line

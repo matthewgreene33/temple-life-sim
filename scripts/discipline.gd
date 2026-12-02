@@ -166,7 +166,12 @@ func _generate_law() -> void:
 			if tier == "minor" and strict > 0.85 and p["id"] == "slack":
 				tier = "serious"
 			precepts.append({"id": p["id"], "tier": tier, "text": texts[rng.randi_range(0, texts.size() - 1)]})
-	precepts.shuffle()
+	# Seeded shuffle: Array.shuffle() uses the global RNG, which breaks same-seed replays.
+	for i in range(precepts.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var t = precepts[i]
+		precepts[i] = precepts[j]
+		precepts[j] = t
 	var focus_id: String = sim.focus.get("id", "buddha")
 	precepts.append({"id": "focus", "tier": "grave", "text": FOCUS_PRECEPTS.get(focus_id, FOCUS_PRECEPTS["buddha"])})
 	for i in precepts.size():
