@@ -32,6 +32,7 @@ const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
 const PropPlacer = preload("res://scripts/worldgen/prop_placer.gd")
+const SceneryLayer = preload("res://scripts/render/scenery_layer.gd")
 const TallProp = preload("res://scripts/render/tall_prop.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
@@ -110,6 +111,7 @@ var camera: Camera2D
 var cast: Array = []
 var by_id := {}
 var items: Array = []
+var scenery                    # the valley outside the walls (scripts/render/scenery_layer.gd)
 var lighting                   # day/night tint and lamp glows (scripts/render/lighting_layer.gd)
 var roofs                      # tile roofs that fade on hover or when someone is inside
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
@@ -228,6 +230,10 @@ func _ready() -> void:
 			var tp = TallProp.new()
 			add_child(tp)
 			tp.setup(map, t, what, what)
+	scenery = SceneryLayer.new()
+	add_child(scenery)
+	move_child(scenery, 0)
+	scenery.setup(self)
 	lighting = LightingLayer.new()
 	lighting.sim = self
 	add_child(lighting)

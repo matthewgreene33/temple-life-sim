@@ -175,6 +175,28 @@ static func draw_bridge(ci: CanvasItem, rect: Rect2) -> bool:
 	return true
 
 
+## Any building sheet 0-7 by number (cached).
+static var _sheet_cache := {}
+
+
+static func sheet_texture(n: int) -> Texture2D:
+	texture()
+	match n:
+		0:
+			return _floor_tex
+		1:
+			return _tex
+		2:
+			return _tex2
+		4:
+			return _tex4
+		5:
+			return _tex5
+	if not _sheet_cache.has(n):
+		_sheet_cache[n] = _load_sheet("res://assets/third_party/vectoraith_medieval_chinese/buildings_%d_32x32.png" % n)
+	return _sheet_cache[n]
+
+
 static func _load_sheet(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
 		return load(path)

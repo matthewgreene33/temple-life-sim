@@ -630,7 +630,8 @@ func _draw() -> void:
 				col = COURTYARD_A if (x + y) % 2 == 0 else COURTYARD_B
 			else:
 				col = rooms[rid]["floor"]
-			draw_rect(r, col)
+			if k != ROCK:   # the mountain outside the walls is drawn by the scenery layer
+				draw_rect(r, col)
 			if bridge_tiles.has(t):
 				VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4)
 			elif k == WATER and VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4):
