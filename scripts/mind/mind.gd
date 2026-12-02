@@ -506,6 +506,13 @@ func _begin(id: String, pid: int) -> Array:
 	var a: Dictionary = MindData.action(id)
 	var partner = sim.by_id.get(pid, null) if pid >= 0 else null
 	say_line(a["lines"], partner)
+	# Joint actions take the partner's time too: they stay put with us until it is over (or the sim
+	# finds they were not really there, see MindSystem.presence_problem).
+	if partner != null and sim.minds.presence_range(a) == 3 and sim.minds.presence_problem(d, a, partner) == "":
+		partner._abort()
+		partner.goal_key = "mind:hold"
+		partner.hold_until = sim.total_minutes + float(a["mins"])
+		partner.plan = [{"act": "chat", "mins": float(a["mins"]), "text": "Spending time with %s" % d.given_name}]
 	if not a["gathering"].is_empty():
 		sim.minds.open_gathering(d, a)
 	return []

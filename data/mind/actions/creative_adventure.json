@@ -145,7 +145,7 @@
    "comfort",
    "generous"
   ],
-  "where": "kitchen",
+  "where": "partner",
   "partner": "friend",
   "when": "free",
   "mins": 20,
@@ -159,7 +159,7 @@
   "rel": {
    "affection": 0.05
   },
-  "text": "Brewing a pot of special tea for {partner}",
+  "text": "Brewing a pot of special tea over a little brazier for {partner}",
   "lines": [
    "Three leaves, one flower, and a secret.",
    "Tea first. Thinking later."
