@@ -99,9 +99,17 @@ func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
 		goal_text = "Walking"
 
 
+var _act_total := 0.0   # for the progress ring
+
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	you_pulse = fmod(you_pulse + delta, 1.2)
+	if activity == "" or activity == "sleep":
+		_act_total = 0.0
+	else:
+		_act_total = maxf(_act_total, activity_left)   # longest remaining time seen = the action's full length
+	queue_redraw()
 	if controlled and is_stepping():
 		position = map.tile_center(tile).lerp(map.tile_center(step_target), clampf(step_progress, 0.0, 1.0))
 
@@ -112,6 +120,13 @@ func _draw() -> void:
 	var bob := sin(you_pulse / 1.2 * TAU) * 2.0
 	var top := Vector2(0, -30 + bob)
 	draw_colored_polygon(PackedVector2Array([top + Vector2(-5, -6), top + Vector2(5, -6), top]), Color(1, 0.82, 0.3))
+	if _act_total > 0.0 and not down:
+		# Progress ring above-left: faint full circle, gold arc filling as the action completes.
+		var c := Vector2(-16, -34)
+		var frac := clampf(1.0 - activity_left / _act_total, 0.0, 1.0)
+		draw_arc(c, 7.0, 0.0, TAU, 24, Color(0, 0, 0, 0.45), 4.0)
+		if frac > 0.0:
+			draw_arc(c, 7.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 24, Color(1, 0.82, 0.3), 3.0)
 	if controlled and not down:
 		var f := Vector2(facing) * 13.0
 		draw_line(f * 0.6, f, Color(1, 0.82, 0.3, 0.8), 2.0)
