@@ -7,6 +7,7 @@ import generator as G
 import palettes as P
 import disciple as D
 import portrait as PR
+import disciple_extras as X
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'previews')
 GEN = Cm.GEN
@@ -125,6 +126,90 @@ def sprite_and_portrait_pairs(seeds=(7, 19, 64, 88, 123, 150)):
         big = np.kron(sp, np.ones((2, 2, 1), np.uint8))
         paste(sheet, big[:, :], 2 + k * 134 + 96, 2)
     return save(sheet, 'sprite_portrait_pairs.png', 2)
+
+
+def _base(seed, **kw):
+    c = G.random_disciple(seed, kw.pop('rank', 'inner'))
+    c.update(blade=None, hilt=None, tassel=None, headwear=None, ornament=None, earring=None, neck=None, gear=None,
+             trim_robe=None, mark=None)
+    c.update(kw)
+    return c
+
+
+def _grid(cells, cols, cw, ch, scale, name, bg=(46, 50, 58)):
+    rows = (len(cells) + cols - 1) // cols
+    sheet = bgfill(rows * ch + 4, cols * cw + 4, bg)
+    for i, im in enumerate(cells):
+        paste(sheet, im, 2 + (i % cols) * cw, 2 + (i // cols) * ch)
+    return save(sheet, name, scale)
+
+
+def weapons_sheet():
+    """Held blades: every blade x hilt x tassel look, different steels, wraps and silks,
+    seen front, back and walking."""
+    combos = [('jian', 'wing', 'long', 'steel', 'brass', 'red_cord', 'red'), ('jian', 'cloud', 'bead', 'bright_steel', 'silver', 'blue_cord', 'blue'),
+              ('dao', 'disc', 'short', 'steel', 'iron', 'black_cord', 'gold'), ('dao', 'ring', 'long', 'dark_iron', 'bronze', 'leather', 'black'),
+              ('liuye', 'cloud', 'short', 'bronze', 'brass', 'red_cord', 'red'), ('liuye', 'wing', 'bead', 'jade_blade', 'jade', 'white_cord', 'jade'),
+              ('dadao', 'ring', 'long', 'dark_iron', 'iron', 'red_cord', 'purple'), ('dadao', 'disc', 'short', 'black_iron', 'bronze', 'leather', 'red'),
+              ('dagger', 'disc', None, 'bright_steel', 'silver', 'black_cord', 'white'), ('dagger', 'wing', 'short', 'bronze', 'brass', 'white_cord', 'gold')]
+    cells = []
+    for k, (bl, hl, ts, mat, metal, wrap, silk) in enumerate(combos):
+        c = _base(40 + k * 3, blade=bl, hilt=hl, tassel=ts, blade_mat=mat, metal=metal, wrap=wrap, silk=silk, gem=['ruby', 'jade', 'sapphire', 'amber', 'pearl'][k % 5])
+        c['body'] = ['average_m', 'broad_m', 'slim_f', 'average_f', 'heavy_m'][k % 5]
+        c['shape'], c['build'] = c['body'].rsplit('_', 1)
+        row = []
+        for ri, col in ((0, 0), (3, 0), (4, 1), (4, 4)):
+            im, _ = G.sprite(c, ri, col)
+            row.append(im)
+        cells += row
+    return _grid(cells, 8, 34, 50, 4, 'weapons.png')
+
+
+def extras_sheet():
+    """Every cheap variety layer worn on the same two people."""
+    cells = []
+    for body in ('average_m', 'slim_f'):
+        for L, vs in (('headwear', X.HEADWEAR), ('ornament', X.ORNAMENTS), ('earring', X.EARRINGS), ('neck', X.NECKWEAR),
+                      ('gear', X.GEAR), ('mark', X.MARKS), ('trim_robe', list(D.ROBES))):
+            for v in vs:
+                kw = {L: v}
+                if L == 'trim_robe':
+                    if v != 'standard':
+                        continue
+                    kw = dict(trim_robe='standard', robe_trim_col='abbot_gold')
+                c = _base(11 if body == 'average_m' else 12, body=body, shape=body.split('_')[0], build=body[-1],
+                          hair='topknot' if body == 'average_m' else 'twin_buns', beard=None, robe='standard', face='bright', **kw)
+                if L == 'neck':
+                    c['bead_col'] = ['black_wood', 'jade_beads', 'rosewood'][X.NECKWEAR.index(v)]
+                im, _ = G.sprite(c, 0, 0)
+                cells.append(im)
+    return _grid(cells, 12, 34, 50, 4, 'extras_sheet.png')
+
+
+def hair_colours_sheet():
+    """Hair colour is its own palette row: same cut, every colour."""
+    cells = []
+    for i, hc in enumerate(P.HAIR):
+        c = _base(21, body='average_f', shape='average', build='f', hair='long' if i % 2 else 'braid', beard=None, hair_col=hc)
+        im, _ = G.sprite(c, 0, 0)
+        cells.append(im)
+    for i, hc in enumerate(P.HAIR):
+        c = _base(21, body='average_m', shape='average', build='m', hair='topknot' if i % 2 else 'cropped', beard='goatee' if i % 3 == 0 else None, hair_col=hc, beard_col=hc)
+        im, _ = G.sprite(c, 0, 0)
+        cells.append(im)
+    return _grid(cells, 21, 34, 50, 3, 'hair_colours.png')
+
+
+def portrait_extras_sheet():
+    """Portraits wearing each head/neck layer and mark (same parts as the sprite)."""
+    cells = []
+    for L, vs in (('headwear', X.HEADWEAR), ('ornament', X.ORNAMENTS), ('earring', X.EARRINGS), ('neck', X.NECKWEAR), ('mark', X.MARKS)):
+        for v in vs:
+            c = _base(7, body='average_f', shape='average', build='f', head='oval', hair='twin_buns', beard=None, robe='standard',
+                      extra=None, **{L: v})
+            im, _ = G.portrait(c)
+            cells.append(im)
+    return _grid(cells, 6, 98, 98, 2, 'portrait_extras.png', (40, 42, 54))
 
 
 def tiles_sheet():
@@ -280,8 +365,8 @@ def diorama(path='hd2d_courtyard_night.png', day=False):
 
 if __name__ == '__main__':
     import sys
-    which = sys.argv[1:] or ['parts', 'crowd', 'walk', 'portraits', 'pairs', 'tiles', 'serpent', 'diorama']
+    which = sys.argv[1:] or ['parts', 'crowd', 'walk', 'portraits', 'pairs', 'tiles', 'serpent', 'diorama', 'weapons', 'extras', 'haircolours', 'portrait_extras']
     for w in which:
         f = {'parts': parts_sheet, 'crowd': crowd, 'walk': walk_gif, 'portraits': portraits, 'pairs': sprite_and_portrait_pairs,
-             'tiles': tiles_sheet, 'serpent': serpent_sheet, 'diorama': lambda: (diorama(), diorama('hd2d_courtyard_day.png', True))}[w]
+             'tiles': tiles_sheet, 'weapons': weapons_sheet, 'extras': extras_sheet, 'haircolours': hair_colours_sheet, 'portrait_extras': portrait_extras_sheet, 'serpent': serpent_sheet, 'diorama': lambda: (diorama(), diorama('hd2d_courtyard_day.png', True))}[w]
         print(w, f())

@@ -24,445 +24,521 @@
    384,
    0
   ],
-  "robe_standard": [
+  "neck_mala": [
    480,
+   0
+  ],
+  "headwear_headband": [
+   576,
+   0
+  ],
+  "ornament_hairpin": [
+   672,
+   0
+  ],
+  "earring_stud": [
+   768,
+   0
+  ],
+  "robe_standard": [
+   864,
    0
   ],
   "beard_goatee": [
-   576,
+   960,
    0
   ],
   "hair_ponytail": [
-   672,
+   1056,
    0
+  ],
+  "neck_mala_long": [
+   0,
+   96
+  ],
+  "headwear_scholar_cap": [
+   96,
+   96
+  ],
+  "ornament_flower": [
+   192,
+   96
+  ],
+  "earring_drop": [
+   288,
+   96
   ],
   "robe_formal": [
-   768,
-   0
+   384,
+   96
   ],
   "beard_full": [
-   864,
-   0
+   480,
+   96
   ],
   "hair_long": [
+   576,
+   96
+  ],
+  "neck_scarf": [
+   672,
+   96
+  ],
+  "headwear_guan": [
+   768,
+   96
+  ],
+  "ornament_dangle": [
+   864,
+   96
+  ],
+  "earring_long": [
    960,
-   0
+   96
   ],
   "beard_long": [
    1056,
-   0
+   96
   ],
   "hair_twin_buns": [
    0,
-   96
+   192
+  ],
+  "headwear_douli": [
+   96,
+   192
+  ],
+  "ornament_bow": [
+   192,
+   192
   ],
   "hair_braid": [
-   96,
-   96
+   288,
+   192
   ],
   "hair_cropped": [
-   192,
-   96
+   384,
+   192
   ],
   "hair_shaved": [
-   288,
-   96
+   480,
+   192
   ],
   "eyes_almond_neutral": [
-   384,
-   96
+   576,
+   192
   ],
   "eyes_almond_happy": [
-   480,
-   96
+   672,
+   192
   ],
   "eyes_almond_sad": [
-   576,
-   96
+   768,
+   192
   ],
   "eyes_almond_angry": [
-   672,
-   96
+   864,
+   192
   ],
   "eyes_almond_scared": [
-   768,
-   96
+   960,
+   192
   ],
   "eyes_almond_smug": [
-   864,
-   96
+   1056,
+   192
   ],
   "eyes_almond_shocked": [
-   960,
-   96
+   0,
+   288
   ],
   "eyes_almond_sleepy": [
-   1056,
-   96
+   96,
+   288
   ],
   "eyes_almond_sick": [
-   0,
-   192
+   192,
+   288
   ],
   "eyes_round_neutral": [
-   96,
-   192
+   288,
+   288
   ],
   "eyes_round_happy": [
-   192,
-   192
+   384,
+   288
   ],
   "eyes_round_sad": [
-   288,
-   192
+   480,
+   288
   ],
   "eyes_round_angry": [
-   384,
-   192
+   576,
+   288
   ],
   "eyes_round_scared": [
-   480,
-   192
+   672,
+   288
   ],
   "eyes_round_smug": [
-   576,
-   192
+   768,
+   288
   ],
   "eyes_round_shocked": [
-   672,
-   192
+   864,
+   288
   ],
   "eyes_round_sleepy": [
-   768,
-   192
+   960,
+   288
   ],
   "eyes_round_sick": [
-   864,
-   192
+   1056,
+   288
   ],
   "eyes_narrow_neutral": [
-   960,
-   192
+   0,
+   384
   ],
   "eyes_narrow_happy": [
-   1056,
-   192
+   96,
+   384
   ],
   "eyes_narrow_sad": [
-   0,
-   288
+   192,
+   384
   ],
   "eyes_narrow_angry": [
-   96,
-   288
+   288,
+   384
   ],
   "eyes_narrow_scared": [
-   192,
-   288
+   384,
+   384
   ],
   "eyes_narrow_smug": [
-   288,
-   288
+   480,
+   384
   ],
   "eyes_narrow_shocked": [
-   384,
-   288
+   576,
+   384
   ],
   "eyes_narrow_sleepy": [
-   480,
-   288
+   672,
+   384
   ],
   "eyes_narrow_sick": [
-   576,
-   288
+   768,
+   384
   ],
   "eyes_droopy_neutral": [
-   672,
-   288
+   864,
+   384
   ],
   "eyes_droopy_happy": [
-   768,
-   288
+   960,
+   384
   ],
   "eyes_droopy_sad": [
-   864,
-   288
+   1056,
+   384
   ],
   "eyes_droopy_angry": [
-   960,
-   288
+   0,
+   480
   ],
   "eyes_droopy_scared": [
-   1056,
-   288
+   96,
+   480
   ],
   "eyes_droopy_smug": [
-   0,
-   384
+   192,
+   480
   ],
   "eyes_droopy_shocked": [
-   96,
-   384
+   288,
+   480
   ],
   "eyes_droopy_sleepy": [
-   192,
-   384
+   384,
+   480
   ],
   "eyes_droopy_sick": [
-   288,
-   384
+   480,
+   480
   ],
   "eyes_sharp_neutral": [
-   384,
-   384
+   576,
+   480
   ],
   "eyes_sharp_happy": [
-   480,
-   384
+   672,
+   480
   ],
   "eyes_sharp_sad": [
-   576,
-   384
+   768,
+   480
   ],
   "eyes_sharp_angry": [
-   672,
-   384
+   864,
+   480
   ],
   "eyes_sharp_scared": [
-   768,
-   384
+   960,
+   480
   ],
   "eyes_sharp_smug": [
-   864,
-   384
+   1056,
+   480
   ],
   "eyes_sharp_shocked": [
-   960,
-   384
+   0,
+   576
   ],
   "eyes_sharp_sleepy": [
-   1056,
-   384
+   96,
+   576
   ],
   "eyes_sharp_sick": [
-   0,
-   480
+   192,
+   576
   ],
   "brows_thin_neutral": [
-   96,
-   480
+   288,
+   576
   ],
   "brows_thin_happy": [
-   192,
-   480
+   384,
+   576
   ],
   "brows_thin_sad": [
-   288,
-   480
+   480,
+   576
   ],
   "brows_thin_angry": [
-   384,
-   480
+   576,
+   576
   ],
   "brows_thin_scared": [
-   480,
-   480
+   672,
+   576
   ],
   "brows_thin_smug": [
-   576,
-   480
+   768,
+   576
   ],
   "brows_thin_shocked": [
-   672,
-   480
+   864,
+   576
   ],
   "brows_thin_sleepy": [
-   768,
-   480
+   960,
+   576
   ],
   "brows_thin_sick": [
-   864,
-   480
+   1056,
+   576
   ],
   "brows_thick_neutral": [
-   960,
-   480
+   0,
+   672
   ],
   "brows_thick_happy": [
-   1056,
-   480
+   96,
+   672
   ],
   "brows_thick_sad": [
-   0,
-   576
+   192,
+   672
   ],
   "brows_thick_angry": [
-   96,
-   576
+   288,
+   672
   ],
   "brows_thick_scared": [
-   192,
-   576
+   384,
+   672
   ],
   "brows_thick_smug": [
-   288,
-   576
+   480,
+   672
   ],
   "brows_thick_shocked": [
-   384,
-   576
+   576,
+   672
   ],
   "brows_thick_sleepy": [
-   480,
-   576
+   672,
+   672
   ],
   "brows_thick_sick": [
-   576,
-   576
+   768,
+   672
   ],
   "brows_straight_neutral": [
-   672,
-   576
+   864,
+   672
   ],
   "brows_straight_happy": [
-   768,
-   576
+   960,
+   672
   ],
   "brows_straight_sad": [
-   864,
-   576
+   1056,
+   672
   ],
   "brows_straight_angry": [
-   960,
-   576
+   0,
+   768
   ],
   "brows_straight_scared": [
-   1056,
-   576
+   96,
+   768
   ],
   "brows_straight_smug": [
-   0,
-   672
+   192,
+   768
   ],
   "brows_straight_shocked": [
-   96,
-   672
+   288,
+   768
   ],
   "brows_straight_sleepy": [
-   192,
-   672
+   384,
+   768
   ],
   "brows_straight_sick": [
-   288,
-   672
+   480,
+   768
   ],
   "brows_arched_neutral": [
-   384,
-   672
+   576,
+   768
   ],
   "brows_arched_happy": [
-   480,
-   672
+   672,
+   768
   ],
   "brows_arched_sad": [
-   576,
-   672
+   768,
+   768
   ],
   "brows_arched_angry": [
-   672,
-   672
+   864,
+   768
   ],
   "brows_arched_scared": [
-   768,
-   672
+   960,
+   768
   ],
   "brows_arched_smug": [
-   864,
-   672
+   1056,
+   768
   ],
   "brows_arched_shocked": [
-   960,
-   672
+   0,
+   864
   ],
   "brows_arched_sleepy": [
-   1056,
-   672
+   96,
+   864
   ],
   "brows_arched_sick": [
-   0,
-   768
+   192,
+   864
   ],
   "mouth_neutral": [
-   96,
-   768
+   288,
+   864
   ],
   "mouth_happy": [
-   192,
-   768
+   384,
+   864
   ],
   "mouth_sad": [
-   288,
-   768
+   480,
+   864
   ],
   "mouth_angry": [
-   384,
-   768
+   576,
+   864
   ],
   "mouth_scared": [
-   480,
-   768
+   672,
+   864
   ],
   "mouth_smug": [
-   576,
-   768
+   768,
+   864
   ],
   "mouth_shocked": [
-   672,
-   768
+   864,
+   864
   ],
   "mouth_sleepy": [
-   768,
-   768
+   960,
+   864
   ],
   "mouth_sick": [
-   864,
-   768
+   1056,
+   864
   ],
   "nose_button": [
-   960,
-   768
+   0,
+   960
   ],
   "nose_straight": [
-   1056,
-   768
+   96,
+   960
   ],
   "nose_broad": [
-   0,
-   864
+   192,
+   960
   ],
   "nose_hooked": [
-   96,
-   864
+   288,
+   960
   ],
   "extra_blush": [
-   192,
-   864
+   384,
+   960
   ],
   "extra_freckles": [
-   288,
-   864
+   480,
+   960
   ],
   "extra_wrinkles": [
-   384,
-   864
+   576,
+   960
   ],
   "extra_mole": [
-   480,
-   864
+   672,
+   960
   ],
   "extra_scar": [
-   576,
-   864
+   768,
+   960
+  ],
+  "mark_scar": [
+   864,
+   960
+  ],
+  "mark_eyepatch": [
+   960,
+   960
+  ],
+  "mark_plaster": [
+   1056,
+   960
+  ],
+  "mark_dot": [
+   0,
+   1056
+  ],
+  "mark_stripes": [
+   96,
+   1056
   ]
  },
  "emotions": [
@@ -501,5 +577,12 @@
   "wrinkles",
   "mole",
   "scar"
+ ],
+ "marks": [
+  "scar",
+  "eyepatch",
+  "plaster",
+  "dot",
+  "stripes"
  ]
 }

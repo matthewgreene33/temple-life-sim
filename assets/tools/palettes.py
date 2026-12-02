@@ -59,7 +59,17 @@ SKIN = {          # 8 ramps, pale to deep
 HAIR = {
     'black': '#2b2730', 'blue_black': '#232838', 'dark_brown': '#3d2a22', 'brown': '#5a3b29',
     'salt_pepper': '#6d6870', 'grey': '#9a979c', 'white': '#d9d6d2',
+    # natural variety: warm browns, reds, rare blondes
+    'chestnut': '#6e4429', 'auburn': '#7a3a24', 'ginger': '#a8522a', 'copper': '#b8683a',
+    'dirty_blond': '#a08452', 'golden': '#c9a45a', 'ash_blond': '#b7ad92', 'silver': '#c4c7cf',
+    # dyes and spirit-touched hair, for the odd and the gifted
+    'indigo_dye': '#2c3f86', 'crimson_dye': '#9c2b36', 'jade_dye': '#2f8a6a', 'plum_dye': '#6a3a7a',
+    'sky_dye': '#5a8fc4', 'rose_dye': '#c0647c',
 }
+HAIR_COMMON = ['black'] * 5 + ['blue_black'] * 2 + ['dark_brown'] * 2 + ['brown', 'chestnut']
+HAIR_RARE = ['auburn', 'ginger', 'copper', 'dirty_blond', 'golden', 'ash_blond']
+HAIR_DYED = ['indigo_dye', 'crimson_dye', 'jade_dye', 'plum_dye', 'sky_dye', 'rose_dye']
+HAIR_OLD = ['grey', 'white', 'salt_pepper', 'silver']
 CLOTH = {         # rank colours (Systems Map: final colours TBD) + hall sashes + lay dyes
     'outer_grey': '#8e8f8a', 'inner_ochre': '#b98a45', 'core_saffron': '#d98a2b',
     'elder_red': '#8e2f2a', 'abbot_gold': '#d4ad4a', 'novice_brown': '#7b5d45',
@@ -75,6 +85,75 @@ EYES = {'dark': '#231a1c', 'brown': '#4a2c20', 'amber': '#8a5a1e', 'grey': '#4a4
 
 MATERIALS = {'wood': '#8a5a34', 'bamboo': '#b9a35a', 'iron': '#6c7078', 'bronze': '#a8763a',
              'jade': '#69b08a', 'gold': '#e0b84a', 'paper': '#e8dfc8', 'stone': '#8d8a82'}
+
+
+# -------------------------------------------------- weapons & accessories
+BLADE_MATS = {'steel': '#aeb6c2', 'bright_steel': '#d4dae4', 'dark_iron': '#5d636e', 'bronze': '#b0803f',
+              'jade_blade': '#7fc4a0', 'black_iron': '#34363e'}
+HILT_METALS = {'brass': '#c49a3e', 'iron': '#6c7078', 'bronze': '#a8763a', 'silver': '#c9ccd4', 'jade': '#69b08a'}
+WRAPS = {'red_cord': '#a8302c', 'black_cord': '#2f2d33', 'white_cord': '#d8d2c2', 'blue_cord': '#3f5f9a', 'leather': '#6b4a33'}
+GEMS = {'ruby': '#c0283a', 'jade': '#4fbf8a', 'sapphire': '#3a62c4', 'amber': '#e0a030', 'pearl': '#f0ece0'}
+SILKS = {'red': '#b53a33', 'white': '#e6e1d6', 'black': '#2a2a2e', 'blue': '#3f5f9a', 'jade': '#4f9a78',
+         'gold': '#d4ad4a', 'purple': '#6e3f78'}
+BEADS = {'sandalwood': '#8a5a34', 'rosewood': '#5a2a22', 'jade_beads': '#69b08a', 'bone': '#e0d8c0',
+         'amber_beads': '#c8883a', 'black_wood': '#2a2226'}
+CAPS = {'black_cap': '#2c2a30', 'indigo_cap': '#2c3f6a', 'straw_hat': '#cdb36a', 'white_cap': '#d8d4c8', 'brown_cap': '#6a4a33'}
+LEATHERS = {'brown': '#7a5236', 'tan': '#b08a58', 'black': '#2f2d33', 'green_cloth': '#56703f', 'blue_cloth': '#4a6aa0'}
+MARK_COLS = {'scar_pink': '#c98678', 'war_red': '#b5372f', 'ink_blue': '#3a4f8a', 'soot': '#3a3236', 'white_paint': '#e6e1d6'}
+
+
+def _hexs(c):
+    return '#%02x%02x%02x' % tuple(c[:3])
+
+
+def blade_row(mat='steel'):
+    """Blade steel. Slot 7 (sheen) is the bright edge line."""
+    return row(ramp(BLADE_MATS[mat], spread=0.75, outline_dark=0.5, hue_shift=0.02))
+
+
+def hilt_row(metal='brass', wrap='red_cord', gem='jade'):
+    """main ramp = guard/pommel metal; 8,9,10 = grip wrap dark/mid/light; 11,12 = gem."""
+    w = ramp(WRAPS[wrap], spread=0.6)
+    g = ramp(GEMS[gem], spread=0.5)
+    return row(ramp(HILT_METALS[metal], spread=0.7),
+               {8: _hexs(w[2]), 9: _hexs(w[3]), 10: _hexs(w[5]), 11: _hexs(g[3]), 12: _hexs(g[5])})
+
+
+def tassel_row(silk='red', bead='jade', knot='gold'):
+    """main = silk; 8 = bead; 9 = knot / cord."""
+    return row(ramp(SILKS[silk], spread=0.6, outline_dark=0.5),
+               {8: _hexs(ramp(GEMS[bead])[3]), 9: SILKS[knot]})
+
+
+def jewel_row(metal='brass', gem='jade'):
+    """Hairpins, earrings, guan crown: main = metal, 8 = gem, 9 = pin metal."""
+    return row(ramp(HILT_METALS[metal], spread=0.7), {8: _hexs(ramp(GEMS[gem])[3]), 9: _hexs(ramp(HILT_METALS[metal])[4])})
+
+
+def bead_row(material='sandalwood', accent='ruby'):
+    """Prayer beads: main = beads, 8 = guru bead, 9 = cord / gold."""
+    return row(ramp(BEADS[material], spread=0.7, outline_dark=0.5), {8: _hexs(ramp(GEMS[accent])[3]), 9: '#c49a3e'})
+
+
+def cap_row(cap='black_cap', trim='brass'):
+    """Caps and hats: main = cloth/straw, 8 = trim band / rim, 9 = pin metal."""
+    return row(ramp(CAPS[cap], spread=0.6), {8: _hexs(ramp(HILT_METALS[trim])[3]), 9: _hexs(ramp(HILT_METALS[trim])[4])})
+
+
+def flower_row(petal='rose_dye', centre='golden'):
+    """Flowers, bows, scarves: main = petal/cloth, 8 = flower centre / knot."""
+    base = HAIR[petal] if petal in HAIR else SILKS[petal]
+    return row(ramp(base, spread=0.6), {8: HAIR.get(centre, '#d4ad4a')})
+
+
+def gear_row(base='brown', strap='black', brass='brass'):
+    """Gourd / satchel / scroll case: main = body, 8 = cork / strap / end caps, 9 = cord / buckle."""
+    return row(ramp(LEATHERS[base], spread=0.6), {8: _hexs(ramp(LEATHERS[strap])[3]), 9: _hexs(ramp(HILT_METALS[brass])[4])})
+
+
+def mark_row(paint='war_red', cloth='soot', bandage='white_paint'):
+    """Face marks: 8 = paint / scar, 9 = eyepatch cloth, 10 = bandage."""
+    return row(ramp(MARK_COLS[paint]), {8: MARK_COLS[paint], 9: MARK_COLS[cloth], 10: MARK_COLS[bandage]})
 
 
 def skin_row(skin, eye='dark', hair='black'):
@@ -168,6 +247,25 @@ def all_palettes():
         P[f'cloth/{k}/trim_dark'] = (cloth_row(k, 'dark_cloth'), [0] * 16)
     for k in SHOES:
         P[f'shoes/{k}'] = (shoe_row(k), [0] * 16)
+    for k in BLADE_MATS:
+        P[f'blade/{k}'] = (blade_row(k), [0] * 16)
+    for m in HILT_METALS:
+        for w in WRAPS:
+            P[f'hilt/{m}/{w}'] = (hilt_row(m, w), [0] * 16)
+    for k in SILKS:
+        P[f'tassel/{k}'] = (tassel_row(k), [0] * 16)
+    for m in HILT_METALS:
+        P[f'jewel/{m}'] = (jewel_row(m), [0] * 16)
+    for k in BEADS:
+        P[f'beads/{k}'] = (bead_row(k), [0] * 16)
+    for k in CAPS:
+        P[f'cap/{k}'] = (cap_row(k), [0] * 16)
+    for k in list(SILKS) + list(HAIR_DYED):
+        P[f'flower/{k}'] = (flower_row(k), [0] * 16)
+    for k in LEATHERS:
+        P[f'gear/{k}'] = (gear_row(k), [0] * 16)
+    for k in MARK_COLS:
+        P[f'mark/{k}'] = (mark_row(k), [0] * 16)
     for k in MATERIALS:
         P[f'material/{k}'] = (row(ramp(MATERIALS[k], spread=0.6)), [0] * 16)
     for a in BEAST_ASPECTS:

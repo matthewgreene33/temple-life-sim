@@ -51,6 +51,9 @@ def frame_prims(b, J, layer, variant):
         return D.part_beard(b, J, variant)
     if layer == 'hair':
         return D.part_hair(b, J, variant)
+    import disciple_extras as X
+    if layer in X.PARTS:
+        return X.part(layer, b, J, variant)
     raise ValueError(layer)
 
 

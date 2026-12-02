@@ -27,7 +27,8 @@ EMOTIONS = ['neutral', 'happy', 'sad', 'angry', 'scared', 'smug', 'shocked', 'sl
 # s skin shadow (ramp 3)  S deep shadow (ramp 2)  l skin light (ramp 6)
 # m lips (10)  d mouth inside (8)  b blush (11)  r brow (12)  R brow dark (13)
 SLOT = {'o': 8, 'w': 9, 'i': 14, 'h': 15, 'p': 8, 's': 3, 'S': 2, 'l': 6,
-        'm': 10, 'd': 8, 'b': 11, 'r': 12, 'R': 13, 'x': 1}
+        'm': 10, 'd': 8, 'b': 11, 'r': 12, 'R': 13, 'x': 1,
+        'a': 8, 'c': 9, 'e': 10}   # a/c/e: face-mark palette slots (paint, cloth, bandage)
 
 EYES = {
     'almond': ["..oooooo..",
@@ -158,6 +159,17 @@ EXTRAS = {
 }
 
 
+# face marks in the mark palette (a = paint/scar, c = eyepatch cloth, e = bandage)
+MARKS = {
+    'scar':     [('eye_r', ["....aa", "...aa.", "..aa..", ".aa...", "aa...."])],
+    'eyepatch': [('eye_r', [".cccccc.", "cccccccc", "cccccccc", "cccccccc", ".cccccc."]),
+                 ('eye_r', ["........cc", ".......cc.", "......cc..", ".....cc...", "....cc...."])],
+    'plaster':  [('cheek_l', ["eeeeeee", "eeecece", "eeeeeee", ".eeeee."][:3])],
+    'dot':      [('between_brows', ["aa", "aa", "a."])],
+    'stripes':  [('cheek', ["aaaa", "....", "aaaa", "....", "aaaa"])],
+}
+
+
 def make_body(shape, build, head):
     b = D.body_shape(shape, build)
     b['head'] = head
@@ -230,14 +242,21 @@ def build(shape, build_, head, verbose=True):
         if k == 0: ch['sash'] = 'knot'
         passes.append(ch)
     from build_disciples import frame_prims
-    order = ['body', 'legwear', 'robe', 'sash', 'beard', 'hair']
+    import disciple_extras as X
+    # extra head/neck parts: one variant each per pass, like robes/hair
+    for k in range(len(passes)):
+        for L in ('headwear', 'ornament', 'earring', 'neck'):
+            if k < len(X.VARIANTS[L]):
+                passes[k][L] = X.VARIANTS[L][k]
+    order = ['body', 'legwear', 'robe', 'sash', 'beard', 'hair', 'neck', 'headwear', 'ornament', 'earring']
     body_idx = body_n = None
     for k, ch in enumerate(passes):
         prims = []
         for L in order:
             if L in ch:
                 prims += frame_prims(b, J, L, ch[L])
-        res = render_layers(prims, cam, order, thresh={'hair': 2, 'beard': 2})
+        res = render_layers(prims, cam, order, thresh={'hair': 2, 'beard': 2, 'ornament': 2, 'earring': 2},
+                            decals={'ornament': 1, 'earring': 1})
         for L, (idx, n, dpt) in res.items():
             if L == 'body':
                 if k == 0:
@@ -287,6 +306,19 @@ def build(shape, build_, head, verbose=True):
                     stamp(idx, t, a[0] + (2 if where == 'cheek_r' else 3), a[1] + (2 if where == 'cheek_r' else 0))
         cells.append((f'extra_{xk}',) + decal_layer(body_idx, body_n, f))
 
+    for mk, parts in MARKS.items():
+        def f(idx, parts=parts):
+            for where, t in parts:
+                if where == 'between_brows':
+                    x = (A['eye_l'][0] + A['eye_r'][0]) / 2
+                    stamp(idx, t, x, A['eye_l'][1] - 9)
+                elif where in ('cheek', 'eye'):
+                    stamp(idx, t, *A[where + '_l'])
+                    stamp(idx, t, *A[where + '_r'], mirror=True)
+                else:
+                    stamp(idx, t, A[where][0], A[where][1] - 1)
+        cells.append((f'mark_{mk}',) + decal_layer(body_idx, body_n, f))
+
     # pack into an atlas, 12 cells per row
     per = 12
     rows = (len(cells) + per - 1) // per
@@ -304,7 +336,7 @@ def build(shape, build_, head, verbose=True):
     Image.fromarray(normal_to_rgb(an, ai > 0)).save(os.path.join(d, f'{head}_n.png'))
     with open(os.path.join(d, f'{head}.json'), 'w') as fh:
         json.dump(dict(cell=[PW, PH], layers=names, emotions=EMOTIONS,
-                       eyes=list(EYES), brows=list(BROWS), noses=list(NOSES), extras=list(EXTRAS)), fh, indent=1)
+                       eyes=list(EYES), brows=list(BROWS), noses=list(NOSES), extras=list(EXTRAS), marks=list(MARKS)), fh, indent=1)
     if verbose:
         print('portrait', b['name'], head, len(cells), 'cells', flush=True)
     return d
