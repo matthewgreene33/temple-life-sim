@@ -26,6 +26,7 @@ const Crime = preload("res://scripts/crime.gd")
 const Discipline = preload("res://scripts/discipline.gd")
 const Kin = preload("res://scripts/kin/kin.gd")
 const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
+const Structures = preload("res://scripts/structures.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -88,6 +89,7 @@ var crime        # theft, clues and the grudge ladder (crime.gd)
 var law          # the Hall of Discipline (discipline.gd)
 var clans                      # the world's real clans, seen through the adapter the kin systems read
 var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
+var structures   # breakable temple, Hall of Works and the Guardian Array (structures.gd)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -147,6 +149,9 @@ func _ready() -> void:
 	map.seed_dust(rng)
 	rituals = Rituals.new()   # drawn just above the map, below people
 	add_child(rituals)
+	structures = Structures.new()
+	structures.setup(self, map, rng)
+	add_child(structures)
 	map.focus_id = focus["id"]
 	map.rooms["buddha_hall"]["name"] = focus["hall"]
 	env = EnvSim.new()
@@ -332,6 +337,7 @@ func _sim_step(m: float) -> void:
 	law.step(m)
 	if kin != null:
 		kin.step(m)
+	structures.step(m)
 
 
 func _once(key: String) -> bool:
@@ -810,12 +816,16 @@ func note_prints_while_dusting(duster, t: Vector2i) -> void:
 	if dorm_id != "west_dorm" and dorm_id != "east_dorm":
 		return
 	var resident := _resident_feet(dorm_id)
+	var seen := {}   # one memory and feed line per kind of print, not one per footprint
 	for p in map.prints_near(t):
 		var k: String = p["sandal"] + "|" + p["size"]
 		if resident.has(k):
 			continue
 		print_clues.append({"dorm": dorm_id, "sandal": p["sandal"], "size": p["size"], "who": p["who"],
 			"by": duster.id, "t": total_minutes})
+		if seen.has(k):
+			continue
+		seen[k] = true
 		duster.add_memory("Swept away %s %s prints near a bed in the %s." % [p["size"], p["sandal"], map.room_name(dorm_id)], 0.3)
 		log_event("%s sweeps away %s %s prints near a bed in the %s." % [link(duster), p["size"], p["sandal"], map.room_name(dorm_id)], false)
 
@@ -1082,6 +1092,8 @@ func describe_tile(t: Vector2i) -> String:
 		s += "Room average dust: %d%%\n" % int(map.room_avg_dust(map.room_at(t)) * 100.0)
 	if all_seeing:
 		s += crime.describe_tile(t)
+	if structures != null:
+		s += structures.describe_tile(t)
 	var arr: Array = map.prints.get(t, [])
 	if arr.is_empty():
 		s += "No footprints here."

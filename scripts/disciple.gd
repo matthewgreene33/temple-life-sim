@@ -501,6 +501,10 @@ func candidates() -> Array:
 		c.append_array(sim.outdoors.candidates(self, night, in_chores))
 
 	c.append_array(sim.rituals.candidates_for(self, m, night))   # rites, drum, sticks, Ghost Month (rituals.gd)
+	# Breakage, rubble and the Guardian Array (structures.gd).
+	if sim.structures != null:
+		c.append_array(sim.structures.candidates_for(self))
+
 	var now: float = sim.total_minutes
 	return c.filter(func(x): return float(blocked.get(x["key"], -1.0)) < now)
 
@@ -591,6 +595,8 @@ func make_plan(key: String) -> Array:
 		return sim.outdoors.make_plan(self, key)
 	if key.begins_with("rite:"):
 		return sim.rituals.make_plan(self, key.substr(5))
+	if key.begins_with("works:"):
+		return sim.structures.make_plan(self, key)
 	if key.begins_with("cook:"):
 		var ev: Dictionary = sim.event_by_id(key.substr(5))
 		return [{"walk": map.COOK_SPOT, "text": "Hurrying to the stove"},

@@ -56,8 +56,14 @@ func test_ruin_when_seal_breaks() -> void:
 	var sim := H.start(tree, 6)
 	for n in sim.season.nodes:
 		n["charge"] = 0.0
+	if sim.structures != null:   # the real Guardian Array (structures.gd) replaces the stand-in stones
+		for n in sim.structures.array.nodes:
+			n["charge"] = 0.0
 	H.advance(sim, 2)
-	assert_eq(sim.season.ending.get("cause", ""), "seal", "the seal broke")
+	if sim.structures != null:
+		assert_eq(sim.season.ending.get("kind", ""), "ruin", "the seal broke (structures.gd ends the Season)")
+	else:
+		assert_eq(sim.season.ending.get("cause", ""), "seal", "the seal broke")
 	H.stop(sim)
 
 
