@@ -1,0 +1,713 @@
+extends Node2D
+## The world outside and the Hall of Healing: owns the weather, the garden and medicine,
+## adds the Medicine Hall and the garden beds to the map, gives disciples their outdoor and
+## healing goals, and draws the garden, the hall's furniture and lying snow and puddles.
+##
+## main.gd creates one of these as `outdoors` (and exposes `weather`). disciple.gd asks it
+## for extra goal candidates (keys starting "w:") and their plans.
+
+const Weather = preload("res://scripts/outdoors/weather.gd")
+const Garden = preload("res://scripts/outdoors/garden.gd")
+const Medicine = preload("res://scripts/outdoors/medicine.gd")
+const WeatherFx = preload("res://scripts/outdoors/weather_fx.gd")
+const TempleMap = preload("res://scripts/temple_map.gd")
+
+const HALL_SIZE := Vector2i(9, 7)
+const HALL_FLOOR := Color(0.44, 0.38, 0.30)
+const SOIL := Color(0.36, 0.26, 0.17)
+const SOIL_DRY := Color(0.50, 0.40, 0.28)
+
+var sim
+var map
+var weather
+var garden
+var medicine
+var fx
+var rng := RandomNumberGenerator.new()
+
+var hall_rect := Rect2i()
+var hall_door := Vector2i(-1, -1)
+var cots: Array = []
+var cot_occ := {}                 # Vector2i -> disciple id
+var cabinet := Vector2i(-1, -1)
+var furnace := Vector2i(-1, -1)
+var brew_spot := Vector2i(-1, -1)
+var furnace_spot := Vector2i(-1, -1)
+var doc_spot := Vector2i(-1, -1)
+var garden_rect := Rect2i()
+var plot_tiles: Array = []
+var physician_id := -1
+var gardener_id := -1
+var refined_day := -1
+var _redraw := 0.0
+
+
+func setup(s) -> void:
+	sim = s
+	map = s.map
+	rng.seed = int(s.season_seed) * 7919 + 17
+	weather = Weather.new()
+	weather.setup(s, rng.randi())
+	_carve_hall()
+	_lay_garden()
+	garden = Garden.new()
+	garden.setup(s, rng, plot_tiles, garden_rect)
+	medicine = Medicine.new()
+	medicine.setup(s, rng)
+	_pick_staff()
+	var env = s.get("env")
+	if env != null and env.has_method("rebuild_rooms"):
+		env.rebuild_rooms()
+	fx = WeatherFx.new()
+	fx.outdoors = self
+	s.add_child(fx)
+	weather.new_day()
+
+
+func has_hall() -> bool:
+	return hall_rect.size.x > 0
+
+
+# ---------------------------------------------------------------- building the hall and the garden
+
+func _fixed_spots() -> Array:
+	return [map.BOARD_FRONT, map.WELL_SIDE, map.COOK_SPOT, map.REFECTORY_ENTRY,
+		map.HIDE_SPOT, map.NAP_SPOT, map.PRIOR_SPOT, map.INCENSE_SPOT]
+
+
+func _free_tile(t: Vector2i, allow_trees: bool) -> bool:
+	if not map.in_bounds(t):
+		return false
+	if map.room_at(t) != "courtyard":
+		return false
+	var obj: String = map.objects.get(t, "")
+	if obj != "" and not (allow_trees and obj == "tree"):
+		return false
+	if map.kind[map.idx(t)] != TempleMap.GROUND and obj != "tree":
+		return false
+	if t in map.training_spots or t in _fixed_spots():
+		return false
+	return true
+
+
+func _is_border(t: Vector2i) -> bool:
+	return t.x == 0 or t.y == 0 or t.x == TempleMap.W - 1 or t.y == TempleMap.H - 1
+
+
+## A rectangle of free courtyard with a walkable ring around it (the map border also counts).
+func _rect_fits(r: Rect2i, allow_trees: bool) -> bool:
+	var g := r.grow(1)
+	for y in range(g.position.y, g.end.y):
+		for x in range(g.position.x, g.end.x):
+			var t := Vector2i(x, y)
+			var inside := r.has_point(t)
+			if inside:
+				if _is_border(t) or not _free_tile(t, allow_trees):
+					return false
+			elif not _is_border(t) and not _free_tile(t, allow_trees):
+				return false
+	# Keep clear of the mountain gate.
+	return r.end.y < TempleMap.H - 2
+
+
+func _carve_hall() -> void:
+	var cands: Array = []
+	for allow_trees in [false, true]:
+		for y in range(1, TempleMap.H - HALL_SIZE.y):
+			for x in range(1, TempleMap.W - HALL_SIZE.x):
+				var r := Rect2i(Vector2i(x, y), HALL_SIZE)
+				if _rect_fits(r, allow_trees):
+					# Prefer the edges of the grounds, out of the way of the courtyard.
+					var edge := mini(x, TempleMap.W - 1 - r.end.x)
+					cands.append([edge * 2 + absi(r.get_center().y - TempleMap.H / 2), r])
+		if not cands.is_empty():
+			break
+	cands.sort_custom(func(a, b): return a[0] < b[0])
+	for c in cands.slice(0, 12):
+		var r: Rect2i = c[1]
+		var saved := _snapshot(r)
+		_build_hall(r)
+		if _connected():
+			hall_rect = r
+			return
+		_restore(saved)
+	push_warning("No room for the Medicine Hall on this map; patients will rest in their beds.")
+
+
+func _snapshot(r: Rect2i) -> Array:
+	var out: Array = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var t := Vector2i(x, y)
+			out.append([t, map.kind[map.idx(t)], map.room_ids[map.idx(t)], map.objects.get(t, "")])
+	return out
+
+
+func _restore(saved: Array) -> void:
+	for e in saved:
+		var t: Vector2i = e[0]
+		map.kind[map.idx(t)] = e[1]
+		map.room_ids[map.idx(t)] = e[2]
+		if e[3] != "":
+			map.objects[t] = e[3]
+		else:
+			map.objects.erase(t)
+		map.astar.set_point_solid(t, not map.walkable(t))
+	map.rooms.erase("medicine_hall")
+	cots.clear()
+
+
+func _build_hall(r: Rect2i) -> void:
+	var center := Vector2i(TempleMap.W / 2, TempleMap.H / 2)
+	var mid := r.get_center()
+	var door: Vector2i
+	var dx := center.x - mid.x
+	var dy := center.y - mid.y
+	if absi(dx) >= absi(dy):
+		door = Vector2i(r.position.x if dx < 0 else r.end.x - 1, r.position.y + r.size.y / 2)
+	else:
+		door = Vector2i(r.position.x + r.size.x / 2, r.position.y if dy < 0 else r.end.y - 1)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var t := Vector2i(x, y)
+			var edge := x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1
+			map.kind[map.idx(t)] = TempleMap.WALL if edge and t != door else TempleMap.FLOOR
+			map.room_ids[map.idx(t)] = "medicine_hall"
+			map.objects.erase(t)
+	hall_door = door
+	map.rooms["medicine_hall"] = {"id": "medicine_hall", "name": "Medicine Hall", "rect": r, "doors": [door], "floor": HALL_FLOOR}
+	var inner := r.grow(-1)
+	var inside_door := door + Vector2i(signi(mid.x - door.x) if door.x != mid.x and (door.x == r.position.x or door.x == r.end.x - 1) else 0,
+		signi(mid.y - door.y) if door.y == r.position.y or door.y == r.end.y - 1 else 0)
+	# Cots along the row farthest from the door (or the top row), herb cabinet and furnace on the other.
+	var cot_row := inner.position.y if door.y != r.position.y else inner.end.y - 1
+	var work_row := inner.end.y - 1 if cot_row == inner.position.y else inner.position.y
+	for x in range(inner.position.x, inner.end.x):
+		var t := Vector2i(x, cot_row)
+		if t != inside_door and cots.size() < 6:
+			cots.append(t)
+			map.objects[t] = "cot"
+	var far_x := inner.end.x - 1 if door.x <= mid.x else inner.position.x
+	var step := -1 if far_x == inner.end.x - 1 else 1
+	cabinet = Vector2i(far_x, work_row)
+	furnace = Vector2i(far_x + step * 2, work_row)
+	for t in [cabinet, furnace]:
+		if t == inside_door:
+			continue
+		map.kind[map.idx(t)] = TempleMap.SOLID
+		map.objects[t] = "herb_cabinet" if t == cabinet else "pill_furnace"
+	var toward := 1 if work_row == inner.position.y else -1
+	brew_spot = cabinet + Vector2i(0, toward)
+	furnace_spot = furnace + Vector2i(0, toward)
+	doc_spot = Vector2i(far_x + step, work_row)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var t := Vector2i(x, y)
+			map.astar.set_point_solid(t, not map.walkable(t))
+
+
+## Everyone must still be able to reach every door, bed, seat, cushion and fixed spot.
+func _connected() -> bool:
+	var start: Vector2i = map.BOARD_FRONT
+	var seen := {start: true}
+	var queue: Array = [start]
+	while not queue.is_empty():
+		var t: Vector2i = queue.pop_back()
+		for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = t + off
+			if not seen.has(n) and map.walkable(n):
+				seen[n] = true
+				queue.append(n)
+	var need: Array = _fixed_spots() + map.seats + map.cushions + map.training_spots
+	for b in map.beds:
+		need.append(b["tile"])
+	for id in map.rooms.keys():
+		need.append_array(map.rooms[id]["doors"])
+	need.append_array(cots)
+	for t in [brew_spot, furnace_spot, doc_spot]:
+		if t.x >= 0:
+			need.append(t)
+	for t in need:
+		if map.walkable(t) and not seen.has(t):
+			return false
+	return true
+
+
+func _lay_garden() -> void:
+	var best = null
+	var best_score := INF
+	for size in [Vector2i(8, 3), Vector2i(6, 3), Vector2i(4, 3), Vector2i(4, 2)]:
+		for y in range(1, TempleMap.H - size.y):
+			for x in range(1, TempleMap.W - size.x):
+				var r := Rect2i(Vector2i(x, y), size)
+				if not _garden_fits(r):
+					continue
+				var score := Vector2(r.get_center()).distance_to(Vector2(map.WELL)) - float(size.x * size.y) * 0.3
+				if score < best_score:
+					best_score = score
+					best = r
+		if best != null:
+			break
+	if best == null:
+		return
+	garden_rect = best
+	for y in range(garden_rect.position.y, garden_rect.end.y):
+		for x in range(garden_rect.position.x, garden_rect.end.x):
+			plot_tiles.append(Vector2i(x, y))
+			map.objects[Vector2i(x, y)] = "plot"
+
+
+func _garden_fits(r: Rect2i) -> bool:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var t := Vector2i(x, y)
+			if _is_border(t) or not _free_tile(t, false):
+				return false
+	# Don't plant right outside a door or the gate.
+	for id in map.rooms.keys():
+		for dr in map.rooms[id]["doors"]:
+			if r.grow(1).has_point(dr):
+				return false
+	return r.end.y < TempleMap.H - 3 and not r.grow(1).has_point(map.BOARD)
+
+
+func _pick_staff() -> void:
+	var outers: Array = sim.cast.filter(func(d): return d.role == "outer")
+	if outers.size() < 4:
+		return
+	outers.sort_custom(func(a, b): return a.tv("curiosity") + a.tv("diligence") > b.tv("curiosity") + b.tv("diligence"))
+	var doc = outers[0]
+	physician_id = doc.id
+	doc.hall = "Hall of Healing"
+	medicine.skill[doc.id] = 0.35
+	var rest: Array = outers.slice(1)
+	rest.sort_custom(func(a, b): return a.tv("diligence") - 0.4 * a.tv("sociability") > b.tv("diligence") - 0.4 * b.tv("sociability"))
+	if not plot_tiles.is_empty():
+		gardener_id = rest[0].id
+		rest[0].hall = "Refectory and Gardens"
+
+
+func staff_title(d) -> String:
+	if d.id == physician_id:
+		return "Physician of the Medicine Hall"
+	if d.id == gardener_id:
+		return "Keeper of the Garden"
+	return ""
+
+
+# ---------------------------------------------------------------- daily and per-minute
+
+func new_day() -> void:
+	weather.new_day()
+	medicine.daily_check(sim.day())
+	for d in sim.cast:
+		if d.id == physician_id or d.id == gardener_id:
+			d.duty_room = ""
+	_post_almanac()
+
+
+func _post_almanac() -> void:
+	sim.notices = sim.notices.filter(func(n): return n["kind"] != "almanac")
+	var text := "ALMANAC. %s, day %d of %d.\n" % [weather.season_name(), weather.day_of_season(), Weather.DAYS_PER_SEASON]
+	text += "Now: %s, %d°C.\n" % [weather.kind_name(), int(round(weather.outdoor_temp_c()))]
+	text += weather.forecast() + "\n"
+	if not plot_tiles.is_empty():
+		text += "Garden store: %s.\n" % garden.store_text()
+	text += "Medicine Hall shelves: %s." % medicine.stock_text()
+	sim.notices.append({"kind": "almanac", "title": "Almanac", "by": "the Garden and the Hall of Healing", "text": text})
+	sim.notices_version += 1
+
+
+func step(m: float) -> void:
+	weather.step(m)
+	if not plot_tiles.is_empty():
+		garden.step(m)
+	medicine.step(m)
+	for t in cot_occ.keys():
+		var d = sim.by_id.get(cot_occ[t])
+		if d == null or (d.tile != t and d.path.is_empty() and d.goal_key != "w:care"):
+			cot_occ.erase(t)
+
+
+func _process(delta: float) -> void:
+	_redraw -= delta
+	if _redraw <= 0.0:
+		_redraw = 0.25
+		queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.keycode:
+		KEY_F7:
+			var kinds: Array = Weather.KINDS.keys()
+			weather.force(kinds[(kinds.find(weather.kind) + 1) % kinds.size()])
+		KEY_F8:
+			medicine.start_outbreak()
+		KEY_F9:
+			weather.start_season = (weather.start_season + 1) % Weather.SEASONS.size()
+			weather.new_day()
+			_post_almanac()
+
+
+# ---------------------------------------------------------------- goals for disciples
+
+func _outside(d) -> bool:
+	return map.room_at(d.tile) == "courtyard"
+
+
+func free_cot(d) -> Vector2i:
+	for t in cot_occ.keys():
+		if cot_occ[t] == d.id:
+			return t
+	for t in cots:
+		if not cot_occ.has(t):
+			return t
+	return Vector2i(-1, -1)
+
+
+func wants_care(d) -> float:
+	if d.down or d.fight != null:
+		return 0.0
+	var i: Dictionary = medicine.ill(d)
+	if not i.is_empty() and i["kind"] == "plague" and i["known"] and medicine.quarantine:
+		return 1.15
+	var need := 0.0
+	if d.health() < 0.6:
+		need = 0.9 + (0.6 - d.health()) * 0.5
+	if not i.is_empty() and i["known"] and float(i["sev"]) > 0.25:
+		need = maxf(need, 0.88 + float(i["sev"]) * 0.2)
+	return need
+
+
+## Extra goals from the weather, the garden and the Medicine Hall (all keys start with "w:").
+func candidates(d, night: bool, in_chores: bool) -> Array:
+	var c: Array = []
+	var free_mult := 0.6 if in_chores else 1.0
+	var m: float = sim.minute_of_day()
+	# Rain and snow send people under the eaves (the diligent grumble and keep training).
+	if not night and weather.precip() >= 0.3 and d.id != gardener_id:
+		c.append({"key": "w:shelter", "score": (0.55 + 0.4 * weather.precip() - 0.25 * d.tv("diligence")) * free_mult})
+	var care := wants_care(d)
+	if care > 0.0 and has_hall() and free_cot(d).x >= 0:
+		c.append({"key": "w:care", "score": care})
+	if d.id == physician_id:
+		_doctor_candidates(d, c, night, in_chores)
+	if d.id == gardener_id and not night and not plot_tiles.is_empty():
+		var job: Dictionary = garden.next_job()
+		if not job.is_empty():
+			var bad_weather: bool = weather.is_storm() or (weather.precip() > 0.5 and job["job"] != "harvest")
+			if not bad_weather:
+				if in_chores:
+					c.append({"key": "w:garden", "score": 0.5 + 0.45 * d.tv("diligence")})
+				elif m >= 780.0 and m < 1020.0:
+					c.append({"key": "w:garden", "score": 0.35 + 0.3 * d.tv("diligence")})
+	return c
+
+
+func _doctor_candidates(d, c: Array, night: bool, in_chores: bool) -> void:
+	var patient = _next_patient(d, night)
+	if patient != null:
+		var urgent: bool = patient.down
+		c.append({"key": "w:treat:%d" % patient.id, "score": 1.05 if urgent else (0.9 if night else 1.0)})
+	if night:
+		return
+	var work_mult := 1.0 if in_chores else 0.7
+	if has_hall():
+		var rid: String = medicine.brew_choice(false)
+		if rid != "":
+			c.append({"key": "w:brew", "score": 0.6 * work_mult})
+		if refined_day != sim.day() and medicine.brew_choice(true) != "":
+			c.append({"key": "w:refine", "score": 0.55 * work_mult})
+		if in_chores:
+			c.append({"key": "w:tend", "score": 0.4})
+	if medicine.plague_count(true) > 0 and garden.has("mugwort"):
+		for id in medicine.illness.keys():
+			var i: Dictionary = medicine.illness[id]
+			if i["kind"] != "plague" or not i["known"]:
+				continue
+			var room: String = sim.by_id[id].dorm
+			if float(medicine.ward_until.get(room, 0.0)) < sim.total_minutes:
+				c.append({"key": "w:ward:" + room, "score": 0.75})
+				break
+
+
+func _next_patient(doc, night: bool):
+	var best = null
+	var best_score := -1.0
+	for d in sim.cast:
+		if d == doc or not medicine.needs_care(d):
+			continue
+		if night and not d.down:
+			continue
+		var score: float = (2.0 if d.down else 0.0) + (1.0 - d.health())
+		if has_hall() and map.room_at(d.tile) == "medicine_hall":
+			score += 0.5
+		elif not d.down and d.health() > 0.4 and medicine.ill(d).is_empty():
+			continue   # walking wounded come to the hall themselves
+		if score > best_score:
+			best_score = score
+			best = d
+	return best
+
+
+func make_plan(d, key: String) -> Array:
+	if key.begins_with("w:treat:"):
+		var p = sim.by_id.get(int(key.substr(8)))
+		if p == null:
+			return []
+		var spot: Vector2i = _beside(p.tile)
+		return [{"walk": spot, "text": "Hurrying to %s with the medicine box" % p.short_name()},
+			{"act": "treat", "mins": 12.0, "text": "Treating %s" % p.short_name(), "done": _treated.bind(d, p)}]
+	if key.begins_with("w:ward:"):
+		var room: String = key.substr(7)
+		var spot2: Vector2i = map.rooms[room]["rect"].get_center() if map.rooms.has(room) else d.tile
+		if not map.walkable(spot2):
+			spot2 = _beside(spot2)
+		return [{"walk": spot2, "text": "Carrying smoking mugwort to the %s" % map.room_name(room)},
+			{"act": "ward", "mins": 10.0, "text": "Wafting mugwort smoke into every corner", "done": _warded.bind(d, room)}]
+	match key:
+		"w:shelter":
+			if not _outside(d):
+				return [{"act": "rest", "mins": 30.0, "text": "Watching the %s from under the eaves" % ("snow" if weather.is_snowing() else "rain")}]
+			var t := _nearest_indoor(d.tile)
+			if t.x < 0:
+				return []
+			return [{"walk": t, "text": "Running in out of the %s" % ("snow" if weather.is_snowing() else "rain")},
+				{"act": "rest", "mins": 20.0, "text": "Wringing out a wet sleeve"}]
+		"w:care":
+			var cot := free_cot(d)
+			if cot.x < 0:
+				return []
+			cot_occ[cot] = d.id
+			return [{"walk": cot, "text": "Going to the Medicine Hall to lie down"},
+				{"act": "nap", "mins": 90.0, "text": "Lying on a cot in the Medicine Hall", "done": _rested.bind(d)}]
+		"w:brew":
+			var rid: String = medicine.brew_choice(false)
+			if rid == "":
+				return []
+			return [{"walk": brew_spot, "text": "Fetching herbs from the cabinet"},
+				{"act": "brew", "mins": 30.0, "text": "Brewing %s" % medicine.remedy_name(rid), "done": _brewed.bind(d, rid)}]
+		"w:refine":
+			var pid: String = medicine.brew_choice(true)
+			if pid == "":
+				return []
+			refined_day = sim.day()
+			return [{"walk": furnace_spot, "text": "Stoking the pill furnace"},
+				{"act": "refine", "mins": 45.0, "text": "Refining %s, watching the fire" % medicine.remedy_name(pid), "done": _refined.bind(d, pid)}]
+		"w:tend":
+			return [{"walk": doc_spot, "text": "Going to the Medicine Hall"},
+				{"act": "tend", "mins": 30.0, "text": "Sorting dried herbs and sharpening needles"}]
+		"w:garden":
+			return _garden_plan(d)
+	return []
+
+
+func _garden_plan(d) -> Array:
+	var job: Dictionary = garden.next_job()
+	if job.is_empty():
+		return []
+	var plan: Array = []
+	var verbs := {"harvest": "Harvesting", "plant": "Planting", "water": "Watering", "weed": "Weeding", "pests": "Picking caterpillars off"}
+	var mins := {"harvest": 5.0, "plant": 6.0, "water": 2.5, "weed": 6.0, "pests": 4.0}
+	if job["job"] == "water":
+		plan.append({"walk": map.WELL_SIDE, "text": "Fetching water for the garden"})
+		plan.append({"act": "draw_water", "mins": 4.0, "text": "Hauling up a bucket at the well"})
+	for p in job["plots"]:
+		var what: String = garden.crop_name(p["crop"]) if p["crop"] != "" else "a bare bed"
+		plan.append({"walk": p["tile"], "text": "Walking out to the garden"})
+		plan.append({"act": "garden", "mins": mins[job["job"]], "text": "%s the %s" % [verbs[job["job"]], what],
+			"done": _gardened.bind(d, job["job"], [p])})
+	return plan
+
+
+func _beside(t: Vector2i) -> Vector2i:
+	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if map.walkable(t + off):
+			return t + off
+	return t
+
+
+func _nearest_indoor(from: Vector2i) -> Vector2i:
+	var seen := {from: true}
+	var queue: Array = [from]
+	var i := 0
+	while i < queue.size() and i < 600:
+		var t: Vector2i = queue[i]
+		i += 1
+		if map.is_indoor_floor(t) and not (t in cots):
+			# Step a little way in from the door.
+			return t
+		for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = t + off
+			if not seen.has(n) and map.walkable(n):
+				seen[n] = true
+				queue.append(n)
+	return Vector2i(-1, -1)
+
+
+# ---------------------------------------------------------------- step callbacks
+
+func _treated(doc, p) -> void:
+	if absi(doc.tile.x - p.tile.x) + absi(doc.tile.y - p.tile.y) > 2:
+		return
+	sim.log_event(medicine.treat(doc, p), true)
+
+
+func _rested(d) -> void:
+	for t in cot_occ.keys():
+		if cot_occ[t] == d.id:
+			cot_occ.erase(t)
+
+
+func _brewed(doc, rid: String) -> void:
+	var line: String = medicine.brew(doc, rid)
+	if line != "":
+		sim.log_event(line, true)
+
+
+func _refined(doc, rid: String) -> void:
+	var line: String = medicine.refine(doc, rid)
+	if line != "":
+		sim.log_event(line, true)
+
+
+func _warded(doc, room: String) -> void:
+	var line: String = medicine.ward_room(doc, room)
+	if line != "":
+		sim.log_event(line, true)
+
+
+func _gardened(d, job: String, ps: Array) -> void:
+	var line: String = garden.do_job(d, job, ps)
+	d.energy = maxf(0.0, d.energy - 0.01)
+	if line != "":
+		sim.log_event(line, true)
+
+
+# ---------------------------------------------------------------- inspect text
+
+func describe_extra(d) -> String:
+	var s := ""
+	var title := staff_title(d)
+	if title != "":
+		s += "[b]Duty:[/b] %s" % title
+		if d.id == physician_id:
+			s += " (healing skill %d%%)" % int(float(medicine.skill.get(d.id, 0.0)) * 100.0)
+		s += "\n"
+	var i: Dictionary = medicine.ill(d)
+	if not i.is_empty() and (i["known"] or sim.all_seeing):
+		var word := "mild"
+		if float(i["sev"]) > 0.6:
+			word = "grave"
+		elif float(i["sev"]) > 0.3:
+			word = "bad"
+		var name: String = Medicine.ILLNESS[i["kind"]]["name"]
+		if i["kind"] == "plague" and float(i["age"]) < Medicine.PLAGUE_INCUBATE:
+			s += "[color=#ff9080][b]Sick:[/b] %s, not showing yet (caught %s)[/color]\n" % [name, i["source"]]
+		else:
+			s += "[color=#ff9080][b]Sick:[/b] %s, %s%s[/color]\n" % [name, word, ", treated" if float(i["treated_until"]) > sim.total_minutes else ""]
+	if medicine.immune.has(d.id):
+		s += "[b]Survived:[/b] the Weeping Cough\n"
+	var w: float = medicine.wet.get(d.id, 0.0)
+	if w > 0.3:
+		s += "[b]Soaked:[/b] %s\n" % ("dripping wet" if w > 0.7 else "damp")
+	return s
+
+
+func describe_tile(t: Vector2i) -> String:
+	var s := "\n[b]Outdoors:[/b] %s\n" % weather.summary()
+	if weather.snow_depth > 0.05:
+		s += "Snow lying %d%% deep. " % int(weather.snow_depth * 100.0)
+	if weather.wetness > 0.2:
+		s += "The ground is %s." % ("soaked" if weather.wetness > 0.6 else "wet")
+	var p: Dictionary = garden.plot_at(t) if garden != null else {}
+	if not p.is_empty():
+		s += "\n[b]Garden bed[/b]: " + garden.describe_plot(p) + "\n[b]Garden store:[/b] " + garden.store_text()
+	if has_hall() and map.room_at(t) == "medicine_hall":
+		s += "\n[b]Medicine shelves:[/b] %s\n[b]Dried herbs:[/b] %s" % [medicine.stock_text(), garden.store_text()]
+		if cot_occ.has(t):
+			s += "\nOn this cot: %s" % sim.by_id[cot_occ[t]].short_name()
+		if medicine.quarantine:
+			s += "\n[color=#ff9080]Under quarantine.[/color]"
+	return s
+
+
+# ---------------------------------------------------------------- drawing (placeholder art)
+
+func _draw() -> void:
+	var T := TempleMap.TILE
+	# Puddles and lying snow on the open courtyard.
+	var wet: float = weather.wetness
+	var snow: float = weather.snow_depth
+	if wet > 0.15 or snow > 0.03:
+		for y in TempleMap.H:
+			for x in TempleMap.W:
+				var t := Vector2i(x, y)
+				if map.room_at(t) != "courtyard" or map.kind[map.idx(t)] != TempleMap.GROUND:
+					continue
+				var r := Rect2(Vector2(x * T, y * T), Vector2(T, T))
+				if snow > 0.03:
+					draw_rect(r, Color(0.95, 0.96, 1.0, minf(0.85, snow * 0.9)))
+				elif (x * 7 + y * 13) % 5 == 0:
+					draw_circle(r.get_center(), 6.0 + wet * 6.0, Color(0.35, 0.45, 0.55, wet * 0.35))
+	# Trees by season.
+	var season: String = weather.season_id()
+	for t in map.objects.keys():
+		if map.objects[t] != "tree":
+			continue
+		var c: Vector2 = map.tile_center(t)
+		match season:
+			"spring":
+				for k in 5:
+					draw_circle(c + Vector2(cos(k * 1.3) * 9, sin(k * 1.7) * 9), 3, Color(1.0, 0.75, 0.85))
+			"autumn":
+				draw_circle(c, 15, Color(0.80, 0.42, 0.15, 0.75))
+				for k in 3:
+					draw_circle(c + Vector2(14 + k * 5, 10 - k * 4), 2.5, Color(0.85, 0.45, 0.12))
+			"winter":
+				draw_circle(c + Vector2(-3, -5), 9, Color(0.97, 0.97, 1.0, 0.85))
+	# Garden beds.
+	for p in (garden.plots if garden != null else []):
+		var t: Vector2i = p["tile"]
+		var r := Rect2(Vector2(t.x * T + 1, t.y * T + 1), Vector2(T - 2, T - 2))
+		draw_rect(r, SOIL.lerp(SOIL_DRY, 1.0 - float(p["water"])))
+		if float(p["weeds"]) > 0.25:
+			for k in int(float(p["weeds"]) * 5.0):
+				draw_circle(r.position + Vector2(4 + (k * 11) % 24, 5 + (k * 7) % 22), 2, Color(0.45, 0.55, 0.25))
+		if p["crop"] != "":
+			var col: Color = Garden.CROPS[p["crop"]]["color"]
+			if float(p["health"]) < 0.5:
+				col = col.lerp(Color(0.55, 0.45, 0.30), 0.6)
+			var g: float = p["growth"]
+			var rad: float = 3.0 + 8.0 * g
+			draw_circle(r.get_center(), rad, Color(0.25, 0.50, 0.22))
+			if g >= 1.0:
+				draw_circle(r.get_center(), rad * 0.55, col)
+				draw_arc(r.get_center(), rad + 2, 0, TAU, 16, Color(1, 1, 0.6, 0.6), 1.5)
+			elif g > 0.5:
+				draw_circle(r.get_center(), rad * 0.35, col)
+			if p["pests"]:
+				draw_circle(r.get_center() + Vector2(6, -5), 2.5, Color(1.0, 0.6, 0.2))
+	if not plot_tiles.is_empty():
+		draw_string(ThemeDB.fallback_font, Vector2(garden_rect.position.x * T + 2, garden_rect.position.y * T - 3), "Herb and Vegetable Garden",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 1.0, 0.85))
+	# Medicine Hall furniture.
+	for t in cots:
+		var p2 := Vector2(t.x * T, t.y * T)
+		draw_rect(Rect2(p2 + Vector2(4, 3), Vector2(24, 26)), Color(0.70, 0.62, 0.48))
+		draw_rect(Rect2(p2 + Vector2(6, 4), Vector2(20, 6)), Color(0.92, 0.95, 0.90))
+	if cabinet.x >= 0 and has_hall():
+		var pc := Vector2(cabinet.x * T, cabinet.y * T)
+		draw_rect(Rect2(pc + Vector2(1, 1), Vector2(30, 30)), Color(0.45, 0.25, 0.12))
+		for k in 9:
+			draw_rect(Rect2(pc + Vector2(3 + (k % 3) * 9, 3 + int(k / 3) * 9), Vector2(8, 8)), Color(0.60, 0.38, 0.20))
+	if furnace.x >= 0 and has_hall():
+		var cf: Vector2 = map.tile_center(furnace)
+		draw_circle(cf, 13, Color(0.35, 0.33, 0.30))
+		draw_circle(cf, 7, Color(0.95, 0.5, 0.15).lerp(Color(0.2, 0.18, 0.16), 1.0 - medicine.furnace_heat))
+	if has_hall() and medicine.quarantine:
+		var pd := Vector2(hall_door.x * T, hall_door.y * T)
+		draw_rect(Rect2(pd + Vector2(4, 4), Vector2(24, 24)), Color(0.9, 0.85, 0.3, 0.85))
+		draw_string(ThemeDB.fallback_font, pd + Vector2(9, 22), "疫", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.6, 0.1, 0.1))

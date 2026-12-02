@@ -20,6 +20,7 @@ const Season = preload("res://scripts/season.gd")
 const Kitchen = preload("res://scripts/kitchen.gd")
 const Elders = preload("res://scripts/elders.gd")
 const EnvSim = preload("res://scripts/env/environment_sim.gd")
+const Outdoors = preload("res://scripts/outdoors/outdoors.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -75,6 +76,8 @@ var cultivation
 var season               # the Season clock, endings and hidden hearts (season.gd)
 var kitchen
 var elders                     # scripts/elders.gd: how many Elders, their strictness, inspection rounds and discipline
+var outdoors            # weather, garden, Medicine Hall, sickness (scripts/outdoors/)
+var weather             # the same weather object as outdoors.weather, for other systems
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -162,6 +165,12 @@ func _ready() -> void:
 	elders = Elders.new()
 	elders.sim = self
 	elders.setup()
+
+	outdoors = Outdoors.new()
+	add_child(outdoors)
+	move_child(outdoors, map.get_index() + 1)   # draw the garden under people
+	outdoors.setup(self)
+	weather = outdoors.weather
 
 	camera = Camera2D.new()
 	camera.position = map.temple_center() + Vector2(120, 0)
@@ -286,6 +295,7 @@ func _sim_step(m: float) -> void:
 		_new_day()
 	_fire_hooks(mod)
 	map.add_dust(m)
+	outdoors.step(m)
 	for d in cast:
 		d.tick(m)
 	combat.step(m)
@@ -339,6 +349,8 @@ func _new_day() -> void:
 	elders.new_day()
 	for d in cast:
 		d.new_day()
+	if outdoors != null:
+		outdoors.new_day()
 	combat.add_todays_duels()
 	progression.new_day()
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
@@ -1094,6 +1106,7 @@ func describe(d) -> String:
 		s += "[color=#ff8080][b]DOWN[/b][/color] "
 	if not hurt.is_empty():
 		s += "[b]Wounds:[/b] %s (health %d%%)\n" % [", ".join(PackedStringArray(hurt)), int(d.health() * 100.0)]
+	s += outdoors.describe_extra(d)
 	if d.fame > 0.0:
 		s += "[b]Fame:[/b] %.1f\n" % d.fame
 	s += elders.describe_line(d)
@@ -1169,6 +1182,7 @@ func describe_tile(t: Vector2i) -> String:
 	s += kitchen.describe_tile(t)
 	if env != null:
 		s += "\n" + env.describe_tile(t)
+	s += outdoors.describe_tile(t)
 	return s
 
 
