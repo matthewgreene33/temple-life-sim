@@ -29,6 +29,6 @@ func _draw() -> void:
 	if prop == "none":
 		return
 	if VectoraithTiles.PROPS.has(prop):
-		VectoraithTiles.draw_prop(self, prop, Vector2(0, -map.TILE), float(map.TILE))
+		VectoraithTiles.draw_prop(self, prop, Vector2(0, -map.TILE), Color.WHITE, float(map.TILE))
 	else:
 		VectoraithTiles.draw(self, prop, Vector2(0, -map.TILE))

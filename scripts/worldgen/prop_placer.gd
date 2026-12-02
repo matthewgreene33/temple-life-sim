@@ -87,7 +87,7 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 		var clear := true
 		for dx in range(0, 5):
 			var q := Vector2i(t.x + dx, t.y)
-			if map.paths.has(q) or map.objects.has(q) or not map.walkable(q) or map.room_ids[map.idx(q)] != "courtyard":
+			if map.paths.has(q) or map.objects.has(q) or map.bridge_tiles.has(q) or not map.walkable(q) or map.room_ids[map.idx(q)] != "courtyard":
 				clear = false
 		if clear and try.call(t, "lantern_string") and try.call(far, "none"):
 			strings += 1

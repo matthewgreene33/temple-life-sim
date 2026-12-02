@@ -46,6 +46,9 @@ const PROPS := {
 	"hay": [2, Rect2i(190, 478, 62, 34)],
 	# sheet 0: low stone fence, and a lantern string between two red posts (anchored at its left post)
 	"fence": [0, Rect2i(432, 320, 32, 20)],
+	"chest": [1, Rect2i(134, 42, 52, 50)],
+	"logs": [1, Rect2i(480, 66, 32, 30)], "branches": [1, Rect2i(480, 100, 32, 26)],
+	"urn": [4, Rect2i(416, 240, 34, 46)], "bench_half": [1, Rect2i(66, 4, 32, 26)],
 	# sheets 4 and 5: a gold-roofed shrine, stone urns, and the five-storey pagoda (drawn at half size)
 	"shrine": [4, Rect2i(416, 0, 66, 150), "", 0.6],
 	"urns": [4, Rect2i(416, 240, 66, 46)],
@@ -207,13 +210,42 @@ static func _load_sheet(path: String) -> Texture2D:
 	return null
 
 
+static var _ponds := {}
+
+
+## The pack's animated pond sprites (stone rim, lily pads): 3x3, 5x4 and 5x5 tiles. 3 frames across,
+## 4 rows of water variants. `rect` is where it goes in world pixels; it must match one of those sizes.
+static func draw_pond(ci: CanvasItem, rect: Rect2, frame: int, variant: int) -> bool:
+	# Nearest of the pack's three pond shapes; other sizes are stretched a little to fit.
+	var w: float = rect.size.x / 32.0
+	var h: float = rect.size.y / 32.0
+	var best := "pond_5x5"
+	var best_d := 1e9
+	for opt in [["pond_3x3", 3.0, 3.0], ["pond_5x4", 5.0, 4.0], ["pond_5x5", 5.0, 5.0]]:
+		var dd: float = absf(w - float(opt[1])) + absf(h - float(opt[2]))
+		if dd < best_d:
+			best_d = dd
+			best = opt[0]
+	var file: String = best
+	if not _ponds.has(file):
+		_ponds[file] = _load_sheet("res://assets/third_party/vectoraith_medieval_chinese/%s.png" % file)
+	var tx: Texture2D = _ponds[file]
+	if tx == null:
+		return false
+	var cw: float = tx.get_width() / 3.0
+	var ch: float = tx.get_height() / 4.0
+	var src := Rect2(Vector2(posmod(frame, 3) * cw, posmod(variant, 4) * ch), Vector2(cw, ch))
+	ci.draw_texture_rect_region(tx, rect, src)
+	return true
+
+
 static func has_prop(name: String) -> bool:
 	texture()
 	return PROPS.has(name) and _tex != null
 
 
 ## Draws a prop standing on the tile whose top-left is `tile_pos`: centred, resting on the tile's bottom edge.
-static func draw_prop(ci: CanvasItem, name: String, tile_pos: Vector2, tile := 32.0) -> bool:
+static func draw_prop(ci: CanvasItem, name: String, tile_pos: Vector2, tint := Color.WHITE, tile := 32.0) -> bool:
 	if not has_prop(name):
 		return false
 	var p: Array = PROPS[name]
@@ -235,7 +267,7 @@ static func draw_prop(ci: CanvasItem, name: String, tile_pos: Vector2, tile := 3
 	var pos := tile_pos + Vector2((tile - size.x) * 0.5, tile - size.y)
 	if p.size() > 2 and p[2] == "left":
 		pos = tile_pos + Vector2(tile * 0.5 - 6.0, tile - size.y)
-	ci.draw_texture_rect_region(tx, Rect2(pos, size), Rect2(src))
+	ci.draw_texture_rect_region(tx, Rect2(pos, size), Rect2(src), tint)
 	return true
 
 
