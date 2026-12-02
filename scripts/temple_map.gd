@@ -605,11 +605,15 @@ func _draw_object(t: Vector2i, what: String) -> void:
 				draw_circle(c, 14, Color(0.50, 0.50, 0.52))
 				draw_circle(c, 8, Color(0.18, 0.32, 0.45))
 		"tree":
-			if not VectoraithTiles.draw(self, "tree", p):
+			if VectoraithTiles.has("tree"):
+				pass   # drawn by a y-sorted TallProp so people walk behind the crown
+			else:
 				draw_circle(c, 15, Color(0.24, 0.42, 0.22))
 				draw_circle(c + Vector2(-4, -4), 8, Color(0.32, 0.52, 0.28))
 		"lantern":
-			if not VectoraithTiles.draw(self, "lantern", p):
+			if VectoraithTiles.has("lantern"):
+				pass
+			else:
 				draw_rect(Rect2(p + Vector2(2, 2), Vector2(28, 28)), _prop_colour(what))
 		"spirit_wall":
 			draw_rect(Rect2(p, Vector2(TILE, TILE)), ACCENT_COLOR)

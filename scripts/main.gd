@@ -29,6 +29,8 @@ const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
+const TallProp = preload("res://scripts/render/tall_prop.gd")
+const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
 
@@ -209,6 +211,13 @@ func _ready() -> void:
 	add_child(chronicle)
 	chronicle.begin(self)
 
+	y_sort_enabled = true   # people sort against tall props (trees) by their feet
+	for t in map.objects.keys():
+		var what: String = map.objects[t]
+		if (what == "tree" or what == "lantern") and TallProp.new() != null and VectoraithTiles.has(what):
+			var tp = TallProp.new()
+			add_child(tp)
+			tp.setup(map, t, what, what)
 	roofs = RoofLayer.new()
 	roofs.sim = self
 	add_child(roofs)
