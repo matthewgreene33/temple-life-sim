@@ -1,0 +1,40 @@
+# HD-2D rendering pipeline
+
+Runtime side of [disciple-sprites.md](disciple-sprites.md) §2 and §11. The art itself comes from
+`assets/generated/` (see `assets/README.md`); this code draws it in a lit 3D world.
+
+**Try it:** open `scenes/hd2d_demo.tscn` and press **F6**. Without `assets/generated/` it uses
+code-drawn placeholder parts, so it always runs.
+
+| Piece | File |
+|---|---|
+| Palette-swap sprite shader (grey index → palette row, normal-mapped light, glow, Y-billboard, wrap lighting, rim light) | `shaders/hd2d/palette_sprite.gdshaderinc`, `palette_sprite.gdshader`, `palette_sprite_translucent.gdshader` (ghosts) |
+| Palette bank: default skin/hair/rank/hall/material palettes, the rule-breaking fx palettes (fire, ghost, jade statue, restless dead, qi deviation, ink wash), loader for `palettes.png` + `palettes.json` | `scripts/render/palette_bank.gd` |
+| Sheet layouts and part loading (`sheet.json`, `_n.png` normals, `_e.png` emission; normals generated when missing) | `scripts/render/sprite_sheet.gd`, `normal_map_gen.gd` |
+| Layered sprite node: stacks parts, animates, faces 4 ways (mirrors when a facing is missing), per-layer palettes, whole-body fx palette override, CPU **bake** to one atlas with live overlays kept separate, contact shadow | `scripts/render/layered_sprite_3d.gd` |
+| Disciple looks from a seed or rank, same rules as `assets/tools/generator.py` | `scripts/render/disciple_look.gd` |
+| Lanterns, braziers, hearths, candles, ghost fire: flickering light, pixel flame, glow halo, embers; light themselves at dusk | `scripts/render/flame_light.gd`, `shaders/hd2d/flame.gdshader`, `glow_halo.gdshader` |
+| Day/night cycle: sun and moon, sky, ambient, fog, exposure; follows the sim clock if given one | `scripts/render/day_night_cycle.gd` |
+| World look: ACES tonemap, HDR bloom, SSAO, fog, volumetric haze, colour grade, tilt-shift depth of field | `scripts/render/hd2d_environment.gd`, `shaders/hd2d/vignette.gdshader` |
+| Camera rig: tilted narrow-FOV perspective, pan/zoom/turn, DOF kept on the target | `scripts/render/hd2d_camera.gd` |
+| The temple map as a 3D diorama with cutaway south walls, props and lights | `scripts/render/temple_diorama.gd` |
+
+## Data format (agreed with the art generator)
+
+- Cells 32×48, pivot (16, 46) at the feet. 1 world unit = 1 map tile = 32 px.
+- Grey index: slot `k` stored as `k*16+8`; decode `value >> 4`. Alpha 0 = empty.
+  Slots: 1 outline, 2–6 shade ramp, 7 sheen, 8–15 family colours (eyes, lips, trim, ties...).
+- Palettes: 16 opaque colours per row. Glow = `(255 - alpha) / 255`, or the row's `glow` list in
+  `palettes.json`. Glowing pixels go into HDR emission, so bloom picks them up and they show in
+  darkness ("fire palette" trick).
+- Normal maps: OpenGL (+Y up). Mirrored frames flip the normal's X in the shader.
+
+## Notes
+
+- Depth of field, SSAO and volumetric fog need Forward+ (the project's renderer). On the
+  Compatibility renderer you still get tonemapping, bloom and fog.
+- Bake a disciple once it's generated (`sprite.bake()`), and again when their look changes. Layers
+  added with `{"live": true}` (dirt, emotes, glowing eyes) stay as separate overlays.
+- Hook the sim's clock in with `cycle.clock_node = main` (reads `total_minutes`).
+- Headless tests (`tests/test_hd2d.gd`) cover the data side only: Godot 4.3's headless renderer
+  logs an error for every mesh in the tree, so the demo scene is checked by eye.
