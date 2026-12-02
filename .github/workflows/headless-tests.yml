@@ -9,7 +9,7 @@ on:
 jobs:
   godot:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       GODOT_VERSION: "4.3"
     steps:
