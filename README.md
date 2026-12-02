@@ -31,7 +31,8 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | Dust that builds up indoors, a dusting rota, and footprints left in dust | `temple_map.gd`, `disciple.gd` | §9, §14 |
 | Morning prayer that grants hidden **Fortune** for the day (cleaner altar and fresh incense help), which quietly tilts every roll | `main.gd` → `grant_fortune`, `roll` | §8 |
 | Breakfast seating: people pick seats by who they like, proud people have "their" seat, eating together builds affection, spills near the Elder, mocking and helping | `main.gd` → `choose_seat`, `meal_finished` | §8, §13 |
-| One old grudge that grows (rumination, jealousy at the Prior's praise, mockery) until a petty disciple steals from their rival during an event, hides it in the woodshed, and the victim discovers it at bedtime, reads the footprints, asks the dusters and pins a LOST notice | `main.gd` → theft section | §13, §14 |
+| **Crime loop**: a grudge ladder chosen by personality (cold shoulder, malicious rumours, kicking dust over a rival's chores, theft, framing, false accusations). Thieves **case the victim's routine** before striking (empty dorm, at night while they sleep, or pickpocketing a worn pendant at a meal), then stash the loot in one of this temple's generated hiding places. Clues: footprints, a **scent** left on the chest, a torn robe thread whose colour gives the rank, lock scratches, witnesses, gossip, people seen lurking, flour traps. Victims confront, report, search, steal it back, set a trap or let it go. Stashes get stumbled on (and returned, or kept) | `scripts/crime.gd` | §13, §14 |
+| **Hall of Discipline**: each temple generates its own Precepts (strictness, proof needed, search seals, whether duels are forbidden, whether a false accuser wears the punishment), punishments per tier, an Investigator (not always honest) and a Ledger of Faults on the board. Wardens mark minor faults (napping, dusty duty rooms, missed prayer); marks add up. Complaints go to an evening **hearing** with evidence, testimony (friends lie), confessions and a judge biased by who they like. Sentences are acted out: kneeling (onlookers mock or bring water), copying precepts, sweeping, the Reflection Cave, expulsion down the mountain | `scripts/discipline.gd` | §12 |
 | Gossip: witnesses pass on what they saw at meals and chats | `main.gd` → `share_gossip` | npc-minds §6 |
 | **Temple focus**: each Season the temple centres its cultivation on something holy (the Great Buddha, a sword sealed in the mountain, an ever-burning lamp, a dragon pearl, a thunder bell), each with its own prayer blessing | `main.gd` → `FOCI` | design thread |
 | **Combat** (rudimentary, auto-resolved): one exchange of blows per game minute, damage types (bruise, cut, internal injury, frostbite, burn), the Down state, fighting styles and generated signature moves. Nobody dies yet | `scripts/combat.gd` | §6 |
@@ -135,7 +136,6 @@ docs/                  Design documents
 
 ## Next steps (from systems-map.md §21)
 
-- Ring 2: the Discipline Hall and Precepts, reporting and confronting a thief, finding the hidden item.
 - Room temperature (§4b), now in the design.
 - Swap the circles for the layered disciple sprites in the HD-2D lit scene: the pipeline is in
   `scripts/render/` with a demo at `scenes/hd2d_demo.tscn` (see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)).

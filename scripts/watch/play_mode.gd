@@ -136,6 +136,10 @@ func _spawn_player() -> void:
 	sim.items.append_array(p.items)
 	sim.add_child(p)
 	player = p
+	if sim.get("crime") != null:
+		sim.crime.register(p)
+	if sim.get("law") != null:
+		sim.law.register(p)
 
 
 func _free_bed(id: int) -> Dictionary:

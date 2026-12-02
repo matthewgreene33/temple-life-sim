@@ -106,7 +106,8 @@ var chores_done := false
 var wake_minute := 300.0
 var lead_minutes := 10.0
 var duty_room := ""
-var scheme := {}               # {type: "steal", target, stage}
+var scheme := {}               # crime.gd: {type, target, owner, stage, method, ...}
+var gone := false              # away from the temple (Reflection Cave, or expelled)
 var carrying = null
 var coins := 3
 var pending_notice = null
@@ -271,25 +272,10 @@ func add_grudge(other, amount: float, reason: String) -> void:
 	_consider_scheme(other)
 
 
-## Grudges climb a ladder (systems-map.md §13). In this slice the top rung is theft.
+## Grudges climb a ladder (systems-map.md §13): crime.gd picks the rung.
 func _consider_scheme(other) -> void:
-	var g: float = rel_to(other.id)["grudge"]
-	var hot_headed := tv("pride") > 0.55 and (tv("temper") > 0.6 or tv("courage") > 0.7)
-	if hot_headed and g >= 0.4 and not challenged.has(other.id) and other.role != "prior" and not down:
-		sim.combat.issue_challenge(self, other)
-		return
-	if not scheme.is_empty():
-		return
-	if g < THEFT_GRUDGE:
-		return
-	var pettiness := tv("pride") * 0.4 + tv("greed") * 0.3 + (1.0 - tv("honesty")) * 0.3
-	if pettiness < 0.55:
-		sim.log_event("%s is giving %s the cold shoulder." % [sim.link(self), sim.link(other)], true)
-		return
-	scheme = {"type": "steal", "target": other.id, "stage": "waiting"}
-	add_memory("Decided %s must lose something precious." % other.short_name(), 0.9)
-	sim.log_event("%s decides %s must lose something precious. (Waiting for an empty dormitory.)" % [sim.link(self), sim.link(other)], false)
-	say("(thinking dark thoughts about %s)" % other.given_name)
+	if sim.crime != null:
+		sim.crime.consider_grudge(self, other)
 
 
 func say(text: String) -> void:
@@ -336,6 +322,8 @@ var hold_until := 0.0   # busy with a joint action until this sim time
 
 
 func tick(m: float) -> void:
+	if gone:
+		return
 	if activity == "eat":
 		hunger = maxf(0.0, hunger - 0.045 * m)   # a bowl actually fills you, minute by minute
 	else:
@@ -442,12 +430,9 @@ func candidates() -> Array:
 	elif energy < 0.1:
 		c.append({"key": "sleep", "score": 0.9})
 
-	# The plot. A waiting thief watches for an empty dormitory; a carrying thief hides the loot.
-	if not scheme.is_empty() and not night:
-		if scheme["stage"] == "waiting" and sim.theft_window(self, sim.by_id[scheme["target"]]):
-			c.append({"key": "steal", "score": 1.2})
-		elif scheme["stage"] == "carrying":
-			c.append({"key": "hide_loot", "score": 1.2})
+	# Schemes, thefts and answering them (crime.gd); investigations, hearings, punishments (discipline.gd).
+	c.append_array(sim.crime.candidates(self, night))
+	c.append_array(sim.law.candidates(self, night))
 
 	# A beast in the temple: the brave fight it, everyone else hides (npc-minds.md §4).
 	if sim.combat.beast_active():
@@ -521,7 +506,7 @@ func candidates() -> Array:
 
 
 func reconsider() -> void:
-	if down or fight != null:
+	if down or fight != null or gone:
 		return
 	if hold_until > sim.total_minutes and activity != "":
 		return   # someone asked for this person's time and they are giving it
@@ -547,7 +532,7 @@ func switch_goal(key: String) -> void:
 	var was_attending := goal_key.begins_with("attend:") and activity != ""
 	_abort()
 	goal_key = key
-	if key == "steal" and was_attending:
+	if key == "crime_steal" and was_attending:
 		bark("excuse")
 	plan = make_plan(key)
 	if plan.is_empty():
@@ -635,15 +620,6 @@ func make_plan(key: String) -> Array:
 			return [{"walk": map.BOARD_FRONT, "text": "Taking a notice to the board"},
 				{"act": "post", "mins": 4.0, "text": "Pinning up a LOST notice",
 					"done": Callable(sim, "post_lost_notice").bind(self)}]
-		"steal":
-			var victim = sim.by_id[scheme["target"]]
-			return [{"walk": victim.bed_tile, "text": "Sneaking to %s's chest" % victim.short_name()},
-				{"act": "steal", "mins": 3.0, "text": "Opening %s's chest" % victim.short_name(), "cover": "Rummaging near a bed",
-					"done": Callable(sim, "do_theft").bind(self, victim)}]
-		"hide_loot":
-			return [{"walk": map.HIDE_SPOT, "text": "Carrying something hidden in a sleeve"},
-				{"act": "hide", "mins": 2.0, "text": "Hiding the loot in a hollow log", "cover": "Poking around the woodshed",
-					"done": Callable(sim, "hide_loot").bind(self)}]
 		"fight_beast":
 			return [{"call": _approach_beast}]
 		"hide":
@@ -689,6 +665,10 @@ func make_plan(key: String) -> Array:
 		"wander":
 			return [{"walk": map.random_courtyard_tile(rng), "text": "Strolling the courtyard"},
 				{"act": "look", "mins": 5.0, "text": "Looking at the clouds"}]
+	if key.begins_with("crime_"):
+		return sim.crime.make_plan(self, key)
+	if key.begins_with("law_"):
+		return sim.law.make_plan(self, key)
 	return sim.cultivation.make_plan(self, key)
 
 
@@ -870,6 +850,10 @@ func _draw() -> void:
 		var glow: Color = blade["glow"]
 		draw_line(Vector2(8, 8), Vector2(18, -14), Color(glow, 0.35), 5.0)
 		draw_line(Vector2(8, 8), Vector2(18, -14), glow.lightened(0.3), 2.0)
+	if _art != null and _art.has_sword and fight != null:
+		var sd := Vector2(1, 0) if _art.facing == "right" else (Vector2(-1, 0) if _art.facing == "left" else Vector2(0, 1 if _art.facing == "down" else -1))
+		draw_line(sd * 6.0 + Vector2(0, -6), sd * 24.0 + Vector2(0, -14), Color(0.9, 0.93, 1.0), 3.0)   # the drawn blade
+		draw_line(sd * 6.0 + Vector2(0, -6), sd * 24.0 + Vector2(0, -14), Color(1, 1, 1, 0.5), 1.0)
 	if _art == null:
 		draw_circle(Vector2(0, 4), 10, robe)
 		draw_circle(Vector2(0, -8), 6.5, skin)
