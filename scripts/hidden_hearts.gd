@@ -933,7 +933,12 @@ func _approach_kicker(d) -> Array:
 			var u = kh["data"]["unit"]
 			if u == null or not u.active():
 				return []
-			return [{"walk": u.tile + Vector2i(0, -1), "text": "Walking out to face %s" % u.short_name()},
+			var spot: Vector2i = u.tile
+			for off in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+				if sim.map.walkable(u.tile + off):
+					spot = u.tile + off
+					break
+			return [{"walk": spot, "text": "Walking out to face %s" % u.short_name()},
 				{"call": _start_bout.bind(kh, d)}]
 	return []
 
@@ -941,6 +946,10 @@ func _approach_kicker(d) -> Array:
 func _start_bout(h: Dictionary, d) -> Array:
 	var data: Dictionary = h["data"]
 	var u = data["unit"]
+	if u != null and u.active() and _dist(d.tile, u.tile) > 2 and int(data.get("chase", 0)) < 6:
+		data["chase"] = int(data.get("chase", 0)) + 1   # the Kicker paces about: follow them
+		return _approach_kicker(d)
+	data["chase"] = 0
 	if u == null or _dist(d.tile, u.tile) > 2:
 		data["champion"] = -1
 		return []

@@ -32,7 +32,7 @@ func test_week_of_letters_runs_clean() -> void:
 	assert_gte(delivered.size(), 3, "letters were delivered by the porter")
 	var joined := "\n".join(H.plain_feed(sim))
 	assert_true("porter" in joined or "letter" in joined, "the feed mentions letters")
-	assert_eq(sim.cast.size() + sim.kin.away.size() + sim.kin.gone.size(), 13, "everyone is here, away or gone")
+	assert_eq(sim.cast.size() + sim.kin.away.size() + sim.kin.gone.size() + sim.kin.dead.size(), 13, "everyone is here, away, gone or dead")
 	H.stop(sim)
 
 
