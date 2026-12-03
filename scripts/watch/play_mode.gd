@@ -416,6 +416,12 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		var title: String = "You (%s)" % who.short_name() if who == player else who.short_name()
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
+			if not watch and sim.lineage != null:
+				add.call(title, "Meditate here", func(): _toast(sim.lineage.player_meditate(player, false)))
+				add.call(title, "Force your qi (fast, risky)", func(): _toast(sim.lineage.player_meditate(player, true)))
+				var held: Dictionary = sim.lineage.manual_held_by(player)
+				if not held.is_empty() and not player.techniques.has(held["tech"]):
+					add.call(title, "Study the %s in secret" % held["name"], func(): _do_study_manual(held))
 			continue
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
@@ -423,6 +429,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "fn": func(): _do_pickpocket(who)}))
 			if who.activity == "train":
 				add.call(title, "Spar", func(): _order({"kind": "call", "who": who, "fn": func(): _do_spar(who)}))
+			if sim.lineage != null and sim.lineage._masters().has(who) and not sim.lineage.master_of.has(player.id):
+				add.call(title, "Ask to become their personal disciple", func(): _order({"kind": "call", "who": who, "fn": func(): _toast(sim.lineage.player_ask(who, player), 8.0)}))
 			if sim.cultivation.is_teacher(who) and not _lessons_from(who).is_empty():
 				add.call(title, "Ask for a lesson", func(): _order({"kind": "call", "who": who, "fn": func(): _do_lesson(who)}))
 			for it in player.items:
@@ -457,6 +465,12 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(ttl, "Sit and eat%s" % ((": " + dish) if dish != "" else ""), func(): _order({"kind": "eat", "tile": seat_t}))
 				elif obj == "seat":
 					add.call(ttl, "Sit here", func(): _order({"kind": "sit", "tile": seat_t}))
+		if sim.lineage != null:
+			var mn: Dictionary = sim.lineage.manual_at(t)
+			if not mn.is_empty() and mn["holder"] < 0:
+				add.call("Shelf of scrolls", "Browse the shelves", func(): _order({"kind": "call", "tile": mn["stand"], "fn": func(): _do_browse(mn)}))
+				add.call("Shelf of scrolls", "Steal the hidden scroll", func(): _order({"kind": "call", "tile": mn["stand"], "fn": func(): _do_take_manual(mn, false)}))
+				add.call("Shelf of scrolls", "Copy it in secret (an hour)", func(): _order({"kind": "call", "tile": mn["stand"], "fn": func(): _do_take_manual(mn, true)}))
 		if t == map.BOARD or t == map.BOARD_FRONT:
 			add.call("Notice board", "Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT}))
 		if t == player.bed_tile:
@@ -703,6 +717,24 @@ func _arrive(o: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------- context actions
+
+## Secret manuals (lineage.gd).
+func _do_browse(mn: Dictionary) -> void:
+	sim.lineage.known_by[player.id] = true
+	_toast("Behind the sutras, wrapped in oilcloth: the %s. %s." % [mn["name"], sim.cultivation.by_id[mn["tech"]]["desc"].capitalize()], 8.0)
+
+
+func _do_take_manual(mn: Dictionary, copy: bool) -> void:
+	if copy:
+		player._start("copy_manual", 60.0, "Copying a scroll very fast", func(): _toast(sim.lineage.copy_manual(player, mn), 8.0))
+		_toast("You unroll the scroll on the desk and start copying. If anyone asks, you are reading.")
+	else:
+		player._start("steal_manual", 4.0, "Feeling along the shelves", func(): _toast(sim.lineage.take_manual(player, mn), 8.0))
+
+
+func _do_study_manual(mn: Dictionary) -> void:
+	player._start("study_manual", 45.0, "Reading %s in secret" % mn["name"], func(): _toast(sim.lineage.study_manual(player, mn), 9.0))
+
 
 func _do_stick() -> void:
 	var r = sim.rituals

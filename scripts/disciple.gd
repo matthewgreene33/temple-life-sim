@@ -489,6 +489,8 @@ func candidates() -> Array:
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
 	c.append_array(sim.progression.candidates(self, m))
 	c.append_array(sim.cultivation.candidates(self, m, night, in_chores))
+	if sim.get("lineage") != null:
+		c.append_array(sim.lineage.candidates(self, m, night))   # masters, manuals, forced qi (lineage.gd)
 
 	if mind != null:
 		c.append_array(mind.candidates(night, in_chores))
@@ -587,6 +589,8 @@ func make_plan(key: String) -> Array:
 		return EnvReactions.plan_for(self, key)
 	if key.begins_with("attend:"):
 		return _plan_event(sim.event_by_id(key.substr(7)))
+	if key.begins_with("lineage:"):
+		return sim.lineage.make_plan(self, key)
 	if key.begins_with("mind:"):
 		return mind.make_plan(key.substr(5)) if mind != null else []
 	if key.begins_with("elders:"):

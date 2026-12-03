@@ -399,7 +399,9 @@ func breakthrough(d) -> void:
 		risk += 0.1
 	if not d.deviation.is_empty():
 		risk += 0.2
-	risk = clampf(risk, 0.02, 0.85)
+	if sim.get("lineage") != null:
+		risk += sim.lineage.extra_risk(d)   # forced qi and forbidden methods (lineage.gd)
+	risk = clampf(risk, 0.02, 0.9)
 	if sim.roll(d, 1.0 - risk):
 		d.qi = 0.0
 		if major:
@@ -423,6 +425,8 @@ func breakthrough(d) -> void:
 
 ## Qi deviation (systems-map.md §10): internal injury, wild behaviour, or a rampage.
 func deviate(d, major: bool) -> void:
+	if sim.get("lineage") != null and sim.lineage.maybe_madness(d, major):
+		return
 	var r := rng.randf()
 	var rampage_p: float = (0.15 + 0.15 * d.tv("temper")) if major else 0.02
 	if r < rampage_p and d.realm >= 1:
@@ -468,7 +472,11 @@ func step(m: float) -> void:
 				d.deviation["acc"] = 0.0
 				_wild_flare(d)
 		if float(d.deviation["left"]) <= 0.0:
-			_end_deviation(d, "calms down; the red fades from their veins")
+			if d.deviation["kind"] == "madness":
+				d.add_memory("Woke from a long fever of the mind. I said terrible things, I think.", 0.8)
+				_end_deviation(d, "blinks, looks around, and comes back to their senses. Their madness has passed")
+			else:
+				_end_deviation(d, "calms down; the red fades from their veins")
 
 
 func _end_deviation(d, how: String) -> void:
@@ -546,7 +554,7 @@ func _teach_tick(t, m: float) -> void:
 	t.say(line)
 	sim.log_event("%s corrects %s's %s: \"%s\"" % [sim.link(t), sim.link(s), skill, line], true)
 	# Now and then a private lesson in one of the teacher's techniques.
-	var teachable: Array = t.techniques.filter(func(id): return not s.techniques.has(id) and meets(s, by_id[id], 0.0))
+	var teachable: Array = t.techniques.filter(func(id): return not s.techniques.has(id) and not by_id[id].get("secret", false) and meets(s, by_id[id], 0.0))
 	if not teachable.is_empty() and rng.randf() < 0.15 + 0.2 * t.tv("kindness"):
 		var id: String = teachable[rng.randi_range(0, teachable.size() - 1)]
 		study(s, id, 0.5, t)
@@ -626,7 +634,7 @@ func candidates(d, m: float, night: bool, in_chores: bool) -> Array:
 	var afternoon := m >= 780.0 and m < 1020.0
 	var evening := m >= 1095.0 and m < 1250.0
 	var free_mult := 0.6 if in_chores else 1.0
-	if (afternoon or evening) and d.health() > 0.5 and d.energy > 0.2 and d.deviation.get("kind", "") != "wild":
+	if (afternoon or evening) and d.health() > 0.5 and d.energy > 0.2 and not d.deviation.get("kind", "") in ["wild", "madness"]:
 		if d.rank_level >= 1 or d.role == "prior":
 			var s: float = 0.25 + 0.3 * d.tv("piety") + 0.2 * d.tv("diligence") + d._jitter("meditate")
 			if evening:
@@ -655,7 +663,7 @@ func _patient(healer):
 			continue
 		if o.deviation.get("kind", "") == "rampage":
 			continue
-		if o.meridians < 0.6 or o.deviation.get("kind", "") == "wild":
+		if o.meridians < 0.6 or o.deviation.get("kind", "") in ["wild", "madness"]:
 			if o.treated_day != sim.day():
 				return o
 	return null
@@ -707,6 +715,9 @@ func _finish_treat(healer, p) -> void:
 	p.treated_day = sim.day()
 	if p.deviation.get("kind", "") == "wild":
 		p.deviation = {}
+	elif p.deviation.get("kind", "") == "madness":
+		p.deviation["left"] = float(p.deviation["left"]) - 900.0   # needles and herbs shorten it
+		sim.log_event("%s sets needles in %s's scalp. The madness loosens its grip a little." % [sim.link(healer), sim.link(p)], true)
 	p.add_affection(healer, 0.15)
 	p.add_memory("%s pushed qi into me and untied my meridians." % healer.short_name(), 0.6)
 	healer.say(_pick("treat"))
@@ -784,3 +795,8 @@ static func draw_overlays(d) -> void:
 		d.draw_circle(Vector2(2.5, -9), 1.4, Color(1.0, 0.55, 0.1))
 		if d.deviation.get("kind", "") == "rampage":
 			d.draw_arc(Vector2.ZERO, 18, 0, TAU, 20, Color(1.0, 0.2, 0.1, 0.7), 3.0)
+		elif d.deviation.get("kind", "") == "madness":
+			d.draw_arc(Vector2(0, -16), 5, 0, TAU * 0.8, 12, Color(0.8, 0.5, 1.0, 0.9), 1.5)
+			d.draw_arc(Vector2(0, -16), 2.5, 0, TAU * 0.8, 8, Color(0.8, 0.5, 1.0, 0.9), 1.2)
+	if d.activity == "push_qi":
+		d.draw_arc(Vector2(0, 2), 15, 0, TAU, 24, Color(1.0, 0.35, 0.2, 0.5), 2.5)

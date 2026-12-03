@@ -16,6 +16,7 @@ const Clans = preload("res://scripts/worldgen/clans.gd")
 const MindSystem = preload("res://scripts/mind/mind_system.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
+const Lineage = preload("res://scripts/lineage.gd")
 const Season = preload("res://scripts/season.gd")
 const Kitchen = preload("res://scripts/kitchen.gd")
 const Elders = preload("res://scripts/elders.gd")
@@ -97,6 +98,7 @@ var weather             # the same weather object as outdoors.weather, for other
 var rituals
 var crime        # theft, clues and the grudge ladder (crime.gd)
 var law          # the Hall of Discipline (discipline.gd)
+var lineage      # masters and personal disciples, secret manuals, forced qi (lineage.gd)
 var clans                      # the world's real clans, seen through the adapter the kin systems read
 var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
 var structures   # breakable temple, Hall of Works and the Guardian Array (structures.gd)
@@ -270,6 +272,8 @@ func _ready() -> void:
 	elders.announce()
 	law = Discipline.new()
 	law.setup(self)
+	lineage = Lineage.new()
+	lineage.setup(self)
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -387,6 +391,8 @@ func _sim_step(m: float) -> void:
 		d.tick(m)
 	combat.step(m)
 	cultivation.step(m)
+	if lineage != null:
+		lineage.step(m)
 	progression.step(m)
 	season.step(m)
 	kitchen.step(m)
@@ -1199,6 +1205,8 @@ func describe(d) -> String:
 	s += elders.describe_line(d)
 	s += progression.describe(d, all_seeing)
 	s += law.describe(d)
+	if lineage != null:
+		s += lineage.describe(d, all_seeing)
 	if all_seeing:
 		s += "\n[b]Traits[/b]\n"
 		for t in CastGenerator.TRAITS:
