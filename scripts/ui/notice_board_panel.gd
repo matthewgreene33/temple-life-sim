@@ -249,7 +249,7 @@ func open(which: String) -> void:
 	tab = which
 	visible = true
 	if which == "board" and not sim.mode.watch:
-		sim.read_board(sim.mode.player)
+		sim.mode.act("read_board")
 	if which == "post":
 		_update_form()
 	_seen_version = -1

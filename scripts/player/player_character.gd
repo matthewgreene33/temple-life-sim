@@ -103,6 +103,22 @@ func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
 		_carry = 0.0
 
 
+## Replays one recorded drive() result (Season loading): the same changes, in the same order.
+func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool) -> void:
+	if t != tile:
+		tile = t
+		step_target = NO_STEP
+		step_progress = 0.0
+		sim.on_step(self, tile)
+	if aborted and activity != "":
+		_abort()
+		goal_text = "Walking"
+	facing = f
+	step_target = target
+	if target != NO_STEP:
+		goal_text = "Walking"
+
+
 var _act_total := 0.0   # for the progress ring
 
 

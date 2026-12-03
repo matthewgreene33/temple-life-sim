@@ -23,6 +23,7 @@ var build_on_ruins := false           # the optional setting; off by default
 var relics = RelicPool.new()
 var ruins = Ruins.new()
 var extra := {}
+var recovered_from := ""   # set when the file on disk was unreadable and was kept as .bad
 
 
 ## Starts a Season. Returns {season, relics: [{item, mode, text}], ruins: {...}}.
@@ -95,7 +96,7 @@ static func from_dict(d: Dictionary):
 
 
 func save_to(path: String = SAVE_PATH) -> Error:
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -117,10 +118,12 @@ static func load_from(path: String = SAVE_PATH):
 	if not FileAccess.file_exists(path):
 		return Self.new()
 	var text := FileAccess.get_file_as_string(path)
-	var data = JSON.parse_string(text)
+	var data = load("res://scripts/save/season_save.gd").parse(text)
 	if typeof(data) != TYPE_DICTIONARY:
-		push_warning("World memory at %s is unreadable; starting a fresh world." % path)
-		return Self.new()
+		# Never overwrite history we can't read: keep the file as .bad, then start fresh.
+		var m = Self.new()
+		m.recovered_from = load("res://scripts/save/season_save.gd").quarantine(path)
+		return m
 	return Self.from_dict(data)
 
 

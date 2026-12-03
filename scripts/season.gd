@@ -475,6 +475,8 @@ func end_season(kind: String, cause: String, blame: String) -> void:
 	hearts.finalize(kind)
 	var blame_txt := "" if blame == "" else " The Chronicle blames %s." % blame
 	sim.log_event("[color=#ffd070][b]THE SEASON ENDS: %s.[/b][/color] %s%s" % [title, line, blame_txt], true)
+	if sim.has_method("on_season_ended"):
+		sim.on_season_ended(kind, cause_key)
 	add_moment("%s. %s" % [title, line], 1.0, "ruin" if kind == "ruin" else "descent", [])
 	var chron = sim.get("chronicle")
 	if chron != null and chron.has_method("show"):

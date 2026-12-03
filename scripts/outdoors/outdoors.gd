@@ -345,11 +345,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_F7:
+			sim.mode.act("nudge", ["outdoors:weather"])
+		KEY_F8:
+			sim.mode.act("nudge", ["outdoors:outbreak"])
+		KEY_F9:
+			sim.mode.act("nudge", ["outdoors:almanac"])
+
+
+## Debug nudges (F7-F9), through sim.nudge() so saved Seasons replay them.
+func nudge(what: String, _a: Array) -> void:
+	match what:
+		"weather":
 			var kinds: Array = Weather.KINDS.keys()
 			weather.force(kinds[(kinds.find(weather.kind) + 1) % kinds.size()])
-		KEY_F8:
+		"outbreak":
 			medicine.start_outbreak()
-		KEY_F9:
+		"almanac":
 			weather.start_season = (weather.start_season + 1) % Weather.SEASONS.size()
 			weather.new_day()
 			_post_almanac()

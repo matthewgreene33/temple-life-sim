@@ -310,14 +310,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_G:
-			ghosts.nudge()
+			sim.mode.act("nudge", ["kin:ghost"])
 			get_viewport().set_input_as_handled()
 		KEY_L:
-			letters.nudge()
+			sim.mode.act("nudge", ["kin:letter"])
 			get_viewport().set_input_as_handled()
 		KEY_K:
-			feuds.nudge()
+			sim.mode.act("nudge", ["kin:feud"])
 			get_viewport().set_input_as_handled()
+
+
+## Watch-mode nudges, through sim.nudge() so saved Seasons replay them.
+func nudge(what: String, _a: Array) -> void:
+	match what:
+		"ghost":
+			ghosts.nudge()
+		"letter":
+			letters.nudge()
+		"feud":
+			feuds.nudge()
 
 
 # ---------------------------------------------------------------- inspect panel

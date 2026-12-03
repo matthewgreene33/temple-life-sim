@@ -875,20 +875,30 @@ func _unhandled_input(event: InputEvent) -> void:
 	var t: Vector2i = sim.selected_tile
 	match event.keycode:
 		KEY_X:
-			# Watch-mode nudge (like B for a beast): give the selected tile a hard knock.
 			if t.x >= 0:
-				if parts.has(t):
-					damage_tile(t, float(parts[t]["max"]) * 0.45, "blow")
-				else:
-					var rid: String = map.room_at(t)
-					if roofs.has(rid):
-						damage_roof(rid, float(roofs[rid]["max"]) * 0.3, "blow")
+				sim.mode.act("nudge", ["structures:knock", t.x, t.y])
 				get_viewport().set_input_as_handled()
 		KEY_Q:
-			tremor(0.6)
-			sim.log_event("[b]The ground shudders.[/b] (watch-mode nudge)", true)
+			sim.mode.act("nudge", ["structures:tremor"])
 			get_viewport().set_input_as_handled()
 	sim.ui.refresh()
+
+
+## Watch-mode nudges, through sim.nudge() so saved Seasons replay them.
+func nudge(what: String, a: Array) -> void:
+	match what:
+		"knock":
+			# Like B for a beast: give the selected tile a hard knock.
+			var t := Vector2i(int(a[0]), int(a[1]))
+			if parts.has(t):
+				damage_tile(t, float(parts[t]["max"]) * 0.45, "blow")
+			else:
+				var rid: String = map.room_at(t)
+				if roofs.has(rid):
+					damage_roof(rid, float(roofs[rid]["max"]) * 0.3, "blow")
+		"tremor":
+			tremor(0.6)
+			sim.log_event("[b]The ground shudders.[/b] (watch-mode nudge)", true)
 
 
 ## The player lends a hand: repairs the selected tile, tends a node, or clears its rubble.
