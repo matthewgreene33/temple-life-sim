@@ -328,6 +328,8 @@ var hold_until := 0.0   # busy with a joint action until this sim time
 func tick(m: float) -> void:
 	if gone:
 		return
+	# Where this minute's walk starts, for drawing it smoothly (see _process).
+	_trail = PackedVector2Array([_sim_pos()])
 	if activity == "eat":
 		hunger = maxf(0.0, hunger - 0.045 * m)   # a bowl actually fills you, minute by minute
 	else:
@@ -363,6 +365,7 @@ func _walk(m: float) -> void:
 	while move_progress >= 1.0 and not path.is_empty():
 		move_progress -= 1.0
 		tile = path.pop_front()
+		_trail.append(map.tile_center(tile))
 		sim.on_step(self, tile)
 	if path.is_empty():
 		move_progress = 0.0
@@ -825,6 +828,31 @@ func _rested() -> void:
 # ---------------------------------------------------------------- drawing (placeholder art)
 
 var _art = null   # the layered HD-2D sprite, when the generated art is present
+var _trail := PackedVector2Array()   # where this minute's walk started, then each tile reached
+
+
+## Where the sim has this person right now (tile, plus part of the way to the next one).
+func _sim_pos() -> Vector2:
+	var p: Vector2 = map.tile_center(tile)
+	if not path.is_empty():
+		p = p.lerp(map.tile_center(path[0]), clampf(move_progress, 0.0, 1.0))
+	return p
+
+
+## The point a fraction t of the way along a polyline (by length).
+static func _along(pts: PackedVector2Array, t: float) -> Vector2:
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i - 1].distance_to(pts[i])
+	if total <= 0.001 or total > 32.0 * 12.0:   # standing still, or moved by something other than walking
+		return pts[pts.size() - 1]
+	var want := total * t
+	for i in range(1, pts.size()):
+		var seg := pts[i - 1].distance_to(pts[i])
+		if want <= seg:
+			return pts[i - 1].lerp(pts[i], want / maxf(seg, 0.001))
+		want -= seg
+	return pts[pts.size() - 1]
 
 
 func _process(delta: float) -> void:
@@ -834,9 +862,16 @@ func _process(delta: float) -> void:
 		add_child(_art)
 		_art.setup(self)
 		queue_redraw()
-	var p: Vector2 = map.tile_center(tile)
-	if not path.is_empty():
-		p = p.lerp(map.tile_center(path[0]), clampf(move_progress, 0.0, 1.0))
+	# The sim moves in whole game minutes (so saved Seasons replay exactly), and someone can walk
+	# several tiles in one minute. Drawing them where the sim left them would make them hop a few
+	# tiles at a time, so they are drawn along the tiles they walked this minute, as far through
+	# it as the clock is through the next one.
+	var p: Vector2 = _sim_pos()
+	var carry = sim.get("_min_carry") if sim != null else null
+	if carry != null and _trail.size() > 0:
+		var pts := _trail.duplicate()
+		pts.append(p)
+		p = _along(pts, clampf(float(carry), 0.0, 1.0))
 	# Spread people on the same tile a little so they don't stack perfectly.
 	position = p + Vector2((id % 3) - 1, (id % 2)) * 3.0
 	if bark_left > 0.0:
