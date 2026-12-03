@@ -516,7 +516,7 @@ func accident(a, b, why: String, intensity: float) -> void:
 
 
 func on_death(d, cause: String, killer) -> void:
-	if killer == null or killer.surname == d.surname:
+	if killer == null or not ("surname" in killer) or killer.surname == d.surname:
 		return
 	var f = feud_between(d, killer)
 	if f != null:

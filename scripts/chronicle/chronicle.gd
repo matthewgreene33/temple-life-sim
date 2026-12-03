@@ -271,6 +271,8 @@ func _lives(trng: RandomNumberGenerator, extra: Dictionary, ending: String) -> A
 		var d = sim.by_id.get(id) if sim != null and sim.get("by_id") != null else null
 		if not fates.has(id) and d != null and is_instance_valid(d) and d.has_method("is_down") and d.is_down() and ending != "unfinished":
 			fate = "down"
+		if not fates.has(id) and d != null and is_instance_valid(d) and d.get("dead"):
+			fate = "dead"
 		var fate_line := Voice.say(trng, "chronicle.fate." + fate, {}) if Voice.has("chronicle.fate." + fate) else fate
 		var vkey := _verdict_key(id, d)
 		var t: Dictionary = tags.get(id, {})
