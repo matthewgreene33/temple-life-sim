@@ -156,17 +156,23 @@ func _free_bed(id: int) -> Dictionary:
 
 
 ## Anyone can cook. At the stove from up to an hour before a meal until it is served.
-func _do_cook() -> void:
+## The meal the stove can be cooked for now: one starting within the hour.
+func _next_meal() -> Dictionary:
 	var m: float = sim.minute_of_day()
-	var next: Dictionary = {}
 	for ev in sim.events_today:
 		if ev.get("kind", "") == "meal" and float(ev["start"]) > m - 5.0 and float(ev["start"]) - m <= 60.0:
-			next = ev
-			break
+			return ev
+	return {}
+
+
+func _do_cook(choice: Dictionary = {}) -> void:
+	var next: Dictionary = _next_meal()
 	if next.is_empty():
 		_toast("Nothing to cook for yet: come back within the hour before a meal.")
 		return
 	player.face_tile = sim.map.COOK_SPOT + Vector2i(1, 1)
+	if not choice.is_empty():
+		sim.kitchen.choose_dish(player, next, choice)
 	player._start_until("cook", float(next["start"]) + 5.0, "Cooking %s" % next["name"].to_lower(), Callable())
 	if sim.kitchen.cook() != null and sim.kitchen.cook() != player:
 		sim.log_event("%s takes over the stove to cook %s." % [sim.link(player), next["name"].to_lower()], true)
@@ -519,7 +525,15 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				elif obj == "seat":
 					add.call(ttl, "Sit here", func(): _order({"kind": "sit", "tile": seat_t}))
 		if obj == "stove":
-			add.call("Stove", "Cook the next meal", func(): _order({"kind": "call", "tile": map.COOK_SPOT, "fn": func(): _do_cook()}))
+			var next_meal: Dictionary = _next_meal()
+			if next_meal.is_empty():
+				add.call("Stove", "Cook the next meal (come back within the hour before a meal)", Callable(), true)
+			else:
+				var mname: String = next_meal["name"].to_lower()
+				add.call("Stove", "Cook %s: whatever you usually make" % mname, func(): _order({"kind": "call", "tile": map.COOK_SPOT, "fn": func(): _do_cook()}))
+				for opt in sim.kitchen.menu_options(next_meal):
+					var o: Dictionary = opt
+					add.call("Stove", "Cook %s: %s" % [mname, o["label"]], func(): _order({"kind": "call", "tile": map.COOK_SPOT, "fn": func(): _do_cook(o)}))
 		if t == map.BOARD or t == map.BOARD_FRONT:
 			add.call("Notice board", "Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT}))
 		if t == player.bed_tile:
