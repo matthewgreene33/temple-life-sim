@@ -284,14 +284,15 @@ func say(text: String) -> void:
 
 
 func bark(kind: String, subs: Dictionary = {}) -> void:
-	if sim.progression != null and sim.progression.lecture_hush(self):
-		return   # quiet during a lecture
-	if rng.randf() < 0.15:
-		say(catchphrase)
-	else:
+	# Pick the line first even when hushed, so a lecture does not shift everyone's random rolls.
+	var line: String = catchphrase
+	if rng.randf() >= 0.15:
 		var all_subs := subs.duplicate()
 		all_subs["focus"] = sim.focus["short"]
-		say(Lines.pick(rng, kind, all_subs))
+		line = Lines.pick(rng, kind, all_subs)
+	if sim.progression != null and sim.progression.lecture_hush(self):
+		return   # quiet during a lecture
+	say(line)
 
 
 func new_day() -> void:
