@@ -300,7 +300,7 @@ func new_day() -> void:
 	done_events.clear()
 	chores_done = false
 	blocked.clear()
-	var pious := role == "prior" or role == "incense" or rng.randf() < 0.25 + 0.75 * tv("piety")
+	var pious := role == "prior" or role == "incense" or ordained or rng.randf() < 0.25 + 0.75 * tv("piety")
 	attending = {"prayer": pious, "breakfast": role != "cook", "lunch": role != "cook", "supper": role != "cook"}
 	if pious or role == "cook":
 		wake_minute = 285.0

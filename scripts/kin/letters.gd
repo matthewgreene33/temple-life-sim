@@ -125,6 +125,39 @@ func new_day() -> void:
 			compose(d)
 	_debts_daily()
 	_forgers_daily()
+	_pill_goals_daily()
+
+
+## "Find a healing pill to send home": ask the Medicine Hall. A pill on the shelf goes home in the
+## next letter; none in time, and the worry sits heavy.
+func _pill_goals_daily() -> void:
+	var od = sim.get("outdoors")
+	var med = od.get("medicine") if od != null else null
+	for d in kin.everyone():
+		var ks: Dictionary = kin.st(d)
+		if String(ks.get("goal", "")) != "find a healing pill to send home" or not kin.able(d):
+			continue
+		var got := ""
+		if med != null:
+			for rid in ["orchid_pill", "mending_pill", "qi_pill"]:
+				if int(med.stock.get(rid, 0)) > 0:
+					got = rid
+					break
+		if got != "":
+			med._use(got)
+			ks["goal"] = ""
+			var doc = sim.by_id.get(od.physician_id) if od.physician_id >= 0 else null
+			if doc != null and doc != d:
+				d.add_affection(doc, 0.25)
+				d.add_memory("%s gave me a %s for my sick family." % [doc.short_name(), med.remedy_name(got)], 0.8)
+			kin.mood(d, 0.3)
+			_write(d, "I send a %s from the temple. Take it with warm water. Get well." % med.remedy_name(got), "pill_sent")
+			kin.feed("%s wraps a %s from the Medicine Hall in a letter home." % [kin.link(d), med.remedy_name(got)], true)
+		elif sim.day() >= int(ks.get("goal_until", 0)):
+			ks["goal"] = ""
+			kin.mood(d, -0.25)
+			d.add_memory("There was no pill to send home. I could do nothing.", 0.7)
+			kin.feed("%s could not find a pill to send home and stops talking at meals." % kin.link(d), false)
 
 
 func step(_m: float) -> void:
@@ -269,8 +302,8 @@ func _effects(l: Dictionary, d) -> void:
 		"marriage":
 			_marriage(l, d)
 		"money":
-			if int(ks["silver"]) >= int(l["amount"]) and kin.tv(d, "kindness") + rng.randf() * 0.5 > 0.5:
-				ks["silver"] = int(ks["silver"]) - int(l["amount"])
+			if int(d.coins) >= int(l["amount"]) and kin.tv(d, "kindness") + rng.randf() * 0.5 > 0.5:
+				d.coins = int(d.coins) - int(l["amount"])
 				_write(d, "Here is %d silver for the roof. Do not tell uncle." % l["amount"], "money_sent")
 				kin.feed("%s wraps %d silver in a reply for the roof at home." % [who, l["amount"]], true)
 			else:
@@ -443,8 +476,8 @@ func _debts_daily() -> void:
 		var ks: Dictionary = kin.st(d)
 		if int(ks["debt"]) <= 0 or not kin.able(d):
 			continue
-		if int(ks["silver"]) >= int(ks["debt"]):
-			ks["silver"] = int(ks["silver"]) - int(ks["debt"])
+		if int(d.coins) >= int(ks["debt"]):
+			d.coins = int(d.coins) - int(ks["debt"])
 			_write(d, "Here is the silver for Huang. All of it.", "debt_payment")
 			kin.feed("%s has scraped together the family debt and wraps it in a letter home." % kin.link(d), true)
 			ks["debt"] = 0
@@ -471,7 +504,7 @@ func _debts_daily() -> void:
 			_gamble(d)
 		else:
 			if rng.randf() < 0.5:
-				ks["silver"] = int(ks["silver"]) + 1
+				d.coins = int(d.coins) + 1
 				kin.feed("%s carries firewood for the village below on their free afternoon. One silver." % kin.link(d), false)
 
 
@@ -483,15 +516,17 @@ func _gamble(d) -> void:
 	var ks: Dictionary = kin.st(d)
 	var stake := 1
 	if sim.roll(d, 0.45):
-		ks["silver"] = int(ks["silver"]) + stake
-		kin.st(o)["silver"] = maxi(0, int(kin.st(o)["silver"]) - stake)
+		d.coins = int(d.coins) + stake
+		o.coins = maxi(0, int(o.coins) - stake)
 		kin.feed("Dice behind the Woodshed: %s wins a silver from %s. Gambling breaks the precepts." % [kin.link(d), kin.link(o)], false)
 	else:
-		ks["silver"] = maxi(0, int(ks["silver"]) - stake)
-		kin.st(o)["silver"] = int(kin.st(o)["silver"]) + stake
+		d.coins = maxi(0, int(d.coins) - stake)
+		o.coins = int(o.coins) + stake
 		kin.feed("Dice behind the Woodshed: %s loses a silver to %s and the debt grows heavier." % [kin.link(d), kin.link(o)], false)
 		if kin.tv(d, "pride") > 0.6:
 			d.add_grudge(o, 0.1, "won my silver at dice")
+	if sim.get("standing") != null:
+		sim.standing.caught_gambling([d, o])
 
 
 ## A debt thief sells the loot to the porter instead of keeping it in a log.
@@ -501,7 +536,7 @@ func tick_sell() -> void:
 			for it in sim.items:
 				if String(it["location"]).begins_with("hidden") and int(it.get("owner", -1)) == int(d.scheme["target"]):
 					it["location"] = "sold to the porter, somewhere down the mountain"
-					kin.st(d)["silver"] = int(kin.st(d)["silver"]) + int(it["value"])
+					d.coins = int(d.coins) + int(it["value"])
 					kin.feed("%s quietly sells the %s to the porter. %d silver toward the debt." % [kin.link(d), it["name"], int(it["value"])], false)
 			d.scheme.clear()
 

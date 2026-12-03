@@ -100,7 +100,23 @@ var rng: RandomNumberGenerator
 
 var calendar: Array = []        # every scheduled rite this Season; today's are also in sim.events_today
 var next_event_id := 0
-var favour := 10.0              # Divine Favour, -100..100 (pantheon.md §5)
+var _favour_local := 10.0
+## Divine Favour, -100..100 (pantheon.md §5). There is one meter for the whole temple: it lives on
+## the Season (0..1, where 0 is "the god turns away" and ends the Season). This is the same meter on a
+## -100..100 scale, so rites, festivals and offerings all move the number that can end the Season.
+var favour: float:
+	get:
+		var se = sim.get("season") if sim != null else null
+		if se != null:
+			return float(se.favour) * 200.0 - 100.0
+		return _favour_local
+	set(v):
+		v = clampf(v, -100.0, 100.0)
+		var se = sim.get("season") if sim != null else null
+		if se != null:
+			se.favour = (v + 100.0) / 200.0
+		else:
+			_favour_local = v
 var ledger: Array = []          # the Hearth Spirit's notes: {day, text, w}
 var chronicle: Array = []       # attendance at big events (for the Chronicle, systems-map.md §1)
 var faults := {}                # disciple id -> fault marks
@@ -1268,7 +1284,7 @@ func _favour_daily(mod: float) -> void:
 		var n := 0
 		for d in sim.cast:
 			if d.prayed_minutes >= 20.0:
-				n += 1
+				n += 2 if bool(d.get("ordained")) else 1   # an ordained monk's prayer weighs double
 		var amt: float = 0.15 * float(n) - 0.6
 		change_favour(amt, "")
 		hearth_note("%d people pray at dawn" % n, amt)

@@ -204,6 +204,9 @@ func step(_m: float) -> void:
 	for c in late:
 		var culprit = sim.by_id[c["culprit"]]
 		var elder = sim.by_id[c["elder"]]
+		if excused(culprit):
+			c["judged"] = true   # could not come: Down, sick or away. Let it go.
+			continue
 		_sentence(elder, culprit, c, true)
 
 
@@ -359,15 +362,15 @@ func _inspect_stop(elder, g: Dictionary, findings: Array) -> void:
 	match g["kind"]:
 		"dust":
 			for d in g["members"]:
-				if not d.chores_done:
+				if not d.chores_done and not excused(d):
 					guilty.append({"who": d, "why": "did not dust the %s" % g["label"]})
 		"job":
 			for d in g["members"]:
-				if not d.chores_done:
+				if not d.chores_done and not excused(d):
 					guilty.append({"who": d, "why": "left %s unfinished" % g["label"]})
 		"supply":
 			for h in g["holders"]:
-				if not sim.kitchen.supply_done.get(h["chore"], false):
+				if not sim.kitchen.supply_done.get(h["chore"], false) and not excused(h["who"]):
 					var what: String = "the firewood was not chopped" if h["chore"] == "wood" else "the water vat was not filled"
 					guilty.append({"who": h["who"], "why": what})
 	if guilty.is_empty():
@@ -377,6 +380,19 @@ func _inspect_stop(elder, g: Dictionary, findings: Array) -> void:
 	sim.log_event("%s inspects %s: [b]%s[/b]. That was %s's duty." % [sim.link(elder), g["label"], _complaint(g, first["why"]), sim.link(first["who"])], true)
 	for gu in guilty:
 		findings.append({"who": gu["who"], "why": gu["why"]})
+
+
+## Nobody is punished for a chore they could not do: away in the Reflection Cave, Down, sick, or
+## out of the temple. The Elder notes it and moves on.
+func excused(d) -> bool:
+	if d == null:
+		return true
+	if bool(d.get("gone")) or d.is_down() or not sim.cast.has(d):
+		return true
+	var od = sim.get("outdoors")
+	if od != null and od.get("medicine") != null and od.medicine.is_sick(d):
+		return true
+	return false
 
 
 func _complaint(g: Dictionary, why: String) -> String:

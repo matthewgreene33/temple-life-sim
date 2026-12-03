@@ -97,6 +97,21 @@ func veg_total() -> int:
 	return n
 
 
+## Vegetables (and ginger) go straight to the kitchen stores, so a good garden means fuller bowls
+## and a failed one means the porters' sacks are all there is.
+const TO_KITCHEN := {"cabbage": "greens", "greens": "greens", "radish": "pickles", "soybean": "tofu", "ginger": "ginger"}
+
+func _to_kitchen(crop: String, n: int) -> void:
+	if not TO_KITCHEN.has(crop):
+		return
+	var k = sim.get("kitchen") if sim != null else null
+	if k == null or not k.has_method("receive"):
+		return
+	k.receive(TO_KITCHEN[crop], float(n) * 0.5, 1.0)
+	if CROPS[crop]["type"] == "veg":
+		store[crop] = maxi(0, int(store.get(crop, 0)) - n)   # it left the garden for the kitchen
+
+
 func plot_at(t: Vector2i) -> Dictionary:
 	for p in plots:
 		if p["tile"] == t:
@@ -241,6 +256,7 @@ func do_job(d, job: String, ps: Array) -> String:
 				n = maxi(1, int(round(float(n) * (0.5 + 0.5 * float(p["health"])))))
 				store[p["crop"]] = int(store.get(p["crop"], 0)) + n
 				harvested_total += n
+				_to_kitchen(p["crop"], n)
 				got.append("%d %s" % [n, c["name"]])
 				if c.get("spirit", false):
 					_try_cross(d, p)

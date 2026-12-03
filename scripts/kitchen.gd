@@ -419,8 +419,14 @@ func _stores_summary() -> String:
 
 
 func _porters_arrive() -> void:
+	# With a garden, the porters bring only the staples: greens and tofu must come from the beds.
+	var od = sim.get("outdoors")
+	var has_garden: bool = od != null and od.get("garden") != null
 	for k in DELIVERY.keys():
-		receive(k, DELIVERY[k], rng.randf_range(0.8, 1.0))
+		var q: float = DELIVERY[k]
+		if has_garden and k in ["greens", "tofu", "ginger"]:
+			q *= 0.34
+		receive(k, q, rng.randf_range(0.8, 1.0))
 	lamp_oil += 3.0
 	sim.log_event("Porters puff up the mountain road with sacks of rice, flour, greens, tofu and a jar of lamp oil.", true)
 

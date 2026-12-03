@@ -708,9 +708,17 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			if rng.randf() < 0.45 + d.fortune:
 				m.feel("joy", 0.4)
 				m.remember("Won big at dice behind the woodshed.", 0.5, [], ["gambling"], [], 0.6)
+				if partner != null and partner.coins > 0:
+					partner.coins -= 1
+					d.coins += 1
 			else:
 				m.feel("anger", 0.3)
 				m.remember("Lost my rice money at dice.", 0.5, [], ["gambling"], [], -0.5)
+				if partner != null and d.coins > 0:
+					d.coins -= 1
+					partner.coins += 1
+			if sim.get("standing") != null:
+				sim.standing.caught_gambling([d, partner])
 		"confide":
 			for b in m.beliefs.values():
 				if int(b["about"]) == d.id and b.get("secret", false):
@@ -830,9 +838,15 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			sim.log_event("%s comes back from the mountain talking about %s." % [sim.link(d), f], true)
 		"treasure":
 			if rng.randf() < 0.15:
-				sim.log_event("[b]%s digs up a string of old coins![/b]" % sim.link(d), true)
+				var found: int = rng.randi_range(3, 8)
+				d.coins += found
+				sim.log_event("[b]%s digs up a string of old coins![/b] (%d coins, and everyone saw)" % [sim.link(d), found], true)
 				m.feel("joy", 0.8)
 				m.remember("Found real treasure under the old pine.", 1.0, [], ["treasure", "gold"], [], 1.0)
+				# Everyone knows they are rich now: the greedy start to wonder.
+				for o in sim.cast:
+					if o != d and o.tv("greed") > 0.7 and o.scheme.is_empty() and rng.randf() < 0.3:
+						o.add_grudge(d, 0.15, "found treasure and did not share")
 		"find_pet":
 			if rng.randf() < 0.6:
 				m.pet = m._wanted_pet()
@@ -843,12 +857,21 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			if rng.randf() < 0.3:
 				m.remember("Found an old scroll that mentions %s." % m.topic_name(m.obsession), 0.6, [], [m.obsession], [], 0.6)
 				m.feel("awe", 0.3)
+				# Reading old scrolls is study: it counts toward the scripture exam.
+				if d.skills.has("scripture"):
+					d.skills["scripture"] = minf(0.95, float(d.skills["scripture"]) + 0.04)
+				d.merit += 0.2
 		"petition":
 			var pr: Dictionary = partner.rel_to(d.id)
 			var merit: float = d.fighting + d.face * 0.5 + float(pr["respect"]) + float(pr["affection"]) * 0.5 + d.fame
-			if merit > 0.7 and d.rank == "Outer disciple":
-				d.rank = "Inner disciple"
-				sim.log_event("[b]%s grants %s the rank of inner disciple![/b]" % [sim.link(partner), sim.link(d)], true)
+			if merit > 0.7 and d.rank == "Outer disciple" and d.rank_level == 0:
+				# A real promotion, the same one an exam gives (rank, hall, sash, no more outer chores).
+				sim.log_event("[b]%s grants %s's petition for the rank of inner disciple![/b]" % [sim.link(partner), sim.link(d)], true)
+				if sim.get("progression") != null:
+					sim.progression.promote(d, partner)
+				else:
+					d.rank_level = 1
+					d.rank = "Inner disciple"
 				m.feel("joy", 0.8)
 				m.feel("pride", 0.6)
 			else:

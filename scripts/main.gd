@@ -37,12 +37,13 @@ const TallProp = preload("res://scripts/render/tall_prop.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
+const Standing = preload("res://scripts/standing.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
-## The world (pantheon and clans) stays the same across Seasons; the Season seed picks this
-## Season's god and temple from it. (Saving a per-player world is a later step.)
-@export var world_seed := 1
+## Every Season is its own world: by default (0) the pantheon and clans are drawn fresh from the
+## Season seed, so nothing carries over. Set a number to pin one world for testing.
+@export var world_seed := 0
 ## Off = the hand-made map from the first slice, with a random focus.
 @export var generate_temple := true
 
@@ -115,6 +116,7 @@ var scenery                    # the valley outside the walls (scripts/render/sc
 var lighting                   # day/night tint and lamp glows (scripts/render/lighting_layer.gd)
 var roofs                      # tile roofs that fade on hover or when someone is inside
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
+var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 
 var total_minutes := START_MINUTE
 var speed_index := 1
@@ -151,7 +153,7 @@ func _ready() -> void:
 	season_seed = s
 	rng.seed = s
 
-	world = WorldGen.get_world(world_seed)
+	world = WorldGen.get_world(world_seed if world_seed != 0 else s)
 	if generate_temple:
 		temple = WorldGen.generate_temple(world, rng)
 	if not temple.is_empty() and not temple["layout"].is_empty():
@@ -270,6 +272,8 @@ func _ready() -> void:
 	elders.announce()
 	law = Discipline.new()
 	law.setup(self)
+	standing = Standing.new()
+	standing.setup(self, season_seed * 31 + 5)
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -523,6 +527,8 @@ func _make_building_styles() -> void:
 
 
 func _new_day() -> void:
+	if combat.encounter != null:
+		combat.encounter.check_pacts()   # before incense_lit resets: yesterday's incense counts
 	season.new_day()
 	day_started = day()
 	daily_posted = false
@@ -553,6 +559,8 @@ func _new_day() -> void:
 		log_event("[b]Day %d of the Season.[/b]" % day(), true)
 	if kin != null:
 		kin.new_day()
+	if standing != null:
+		standing.new_day()
 
 
 # ---------------------------------------------------------------- fire, smoke and temperature

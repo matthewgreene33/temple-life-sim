@@ -138,13 +138,18 @@ func new_day() -> void:
 		return
 	if sim.day() > 1:
 		# Divine Favour: the god notices who came to dawn prayer, and whether incense was lit.
+		# With the rites system present, it counts dawn prayer itself (on the same meter), so skip it here.
 		var prayed := 0
+		var rites_count_prayer: bool = sim.get("rituals") != null
 		for d in sim.cast:
 			if d.prayed_minutes >= 10.0:
 				prayed += 1
 		var frac := float(prayed) / maxf(1.0, float(sim.cast.size()))
 		var change := (frac - 0.4) * 0.12 + (0.02 if sim.incense_lit else -0.06)
-		add_favour(change, "")
+		if not rites_count_prayer:
+			add_favour(change, "")
+		elif not sim.incense_lit:
+			add_favour(-0.03, "no incense on the altar")
 		if favour < 0.3:
 			var omens := ["The incense smoke falls downward instead of up.", "A crow sits on the altar and will not leave.",
 				"The divination sticks all come out blank.", "The bronze bell rings once by itself at midnight."]
@@ -430,7 +435,8 @@ func _finish_descent() -> void:
 # ---------------------------------------------------------------- ruin
 
 func _check_ruin() -> void:
-	if favour <= 0.0:
+	var rites = sim.get("rituals")
+	if favour <= 0.0 or (rites != null and bool(rites.get("god_turned_away"))):
 		end_season("ruin", "forsaken", hearts.blame_for("forsaken"))
 		return
 	if _external_array() == null and not nodes.is_empty():
