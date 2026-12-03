@@ -283,6 +283,8 @@ func on_meta_clicked(meta) -> void:
 # ---------------------------------------------------------------- toasts and the director
 
 func toast(text: String, secs := 5.0) -> void:
+	if sim.replaying:
+		return   # a loading Season replays quietly
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
 	r.fit_content = true
@@ -338,6 +340,81 @@ func toggle_journal() -> void:
 
 func close_board() -> void:
 	board.visible = false
+
+
+# ---------------------------------------------------------------- saving and loading (scripts/save/)
+
+var _loading: PanelContainer
+var _loading_label: Label
+var _loading_bar: ProgressBar
+var _continue: PanelContainer
+
+
+## The "Returning to the Season..." card while a save replays.
+func show_loading(text: String, frac: float) -> void:
+	if _loading == null:
+		_loading = Style.panel(Color(0.08, 0.05, 0.04, 0.95))
+		_loading.set_anchors_preset(Control.PRESET_CENTER)
+		_loading.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_loading.grow_vertical = Control.GROW_DIRECTION_BOTH
+		_loading.custom_minimum_size = Vector2(460, 0)
+		var v := VBoxContainer.new()
+		_loading.add_child(v)
+		_loading_label = Style.label("", 17, Style.GOLD)
+		_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_loading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(_loading_label)
+		_loading_bar = ProgressBar.new()
+		_loading_bar.max_value = 1.0
+		_loading_bar.show_percentage = false
+		_loading_bar.custom_minimum_size = Vector2(0, 14)
+		v.add_child(_loading_bar)
+		var sub := Style.label("The temple lives its days again, exactly as you left them.", 12, Color(1, 1, 1, 0.6))
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(sub)
+		add_child(_loading)
+	_loading.visible = true
+	_loading_label.text = text
+	_loading_bar.value = frac
+
+
+func hide_loading() -> void:
+	if _loading != null:
+		_loading.visible = false
+
+
+## On launch, if a Season was saved: offer to carry on with it. The temple waits, paused.
+func offer_continue(label: String) -> void:
+	sim.set_speed(0)
+	_continue = Style.panel(Color(0.08, 0.05, 0.04, 0.95))
+	_continue.set_anchors_preset(Control.PRESET_CENTER)
+	_continue.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_continue.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var v := VBoxContainer.new()
+	_continue.add_child(v)
+	var t := Style.label("A Season is waiting for you", 18, Style.GOLD)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var l := Style.label(label, 14)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(h)
+	var go := Style.button("Continue that Season", false)
+	go.pressed.connect(func():
+		_continue.queue_free()
+		sim.load_season())
+	h.add_child(go)
+	var fresh := Style.button("Start this new one", false)
+	fresh.pressed.connect(func():
+		_continue.queue_free()
+		sim.set_speed(1))
+	h.add_child(fresh)
+	var hint := Style.label("(The save stays until a new dawn autosaves over it. Right-click > Season to load it later.)", 11, Color(1, 1, 1, 0.55))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+	add_child(_continue)
 
 
 ## Escape closes the topmost popup. Returns true if something was closed.

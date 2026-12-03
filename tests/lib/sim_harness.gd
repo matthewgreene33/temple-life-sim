@@ -14,6 +14,7 @@ static func start(tree: SceneTree, seed: int) -> Node:
 	if sim == null or sim.get_script() == null:
 		return null
 	sim.season_seed = seed
+	sim.persist = false        # never read or write the player's saves and world memory
 	sim.set("_next_seed", 0)
 	# Watch mode is remembered across Seasons in a static; a test that switched to it must not
 	# change how the next test's Season plays out (the player idles instead of running on autopilot).

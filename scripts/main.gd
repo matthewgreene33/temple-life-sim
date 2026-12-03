@@ -38,6 +38,8 @@ const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
 const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
+const SeasonSave = preload("res://scripts/save/season_save.gd")
+const WorldMemory = preload("res://scripts/items/world_memory.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -48,6 +50,8 @@ const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
 @export var generate_temple := true
 
 static var _next_seed := 0
+static var _pending_load := {}   # a saved Season to rebuild after the scene reloads (load_season)
+static var _booted := false       # the "continue your Season?" offer shows once per launch
 
 # Game minutes per real second; 1x is set by Tuning.DAY_REAL_MINUTES (the old build was 1.0, i.e. 24 real minutes a day).
 const SPEEDS := [0.0, Tuning.GAME_MIN_PER_SEC, Tuning.GAME_MIN_PER_SEC * 2, Tuning.GAME_MIN_PER_SEC * 4, Tuning.GAME_MIN_PER_SEC * 8, Tuning.GAME_MIN_PER_SEC * 16, Tuning.GAME_MIN_PER_SEC * 32]
@@ -142,11 +146,30 @@ var follow := false
 var _map_redraw := 0.0
 var _ui_refresh := 0.0
 
+## Saving (scripts/save/season_save.gd). Off in tests, so they never touch the player's files.
+var persist := true
+var steps := 0                 # whole game minutes simulated since the Season began
+var began_watch := false       # the mode the Season started in (a save replays from it)
+var world_memory               # what the world remembers between Seasons (scripts/items/world_memory.gd)
+var world_memory_start := {}   # ... as it stood when this Season began (saved with the Season)
+var replay := {}               # the save being restored, while replaying
+var replaying := false
+var _min_carry := 0.0          # part of a game minute owed to the clock
+var _loading_t0 := 0
+
 
 func _ready() -> void:
 	var s := season_seed
 	if _next_seed != 0:
 		s = _next_seed
+	if not _pending_load.is_empty():
+		# Loading a saved Season: build exactly the same temple, then replay the journal.
+		replay = _pending_load
+		_pending_load = {}
+		s = int(replay["season_seed"])
+		world_seed = int(replay.get("world_seed", world_seed))
+		generate_temple = bool(replay.get("generate_temple", generate_temple))
+		PlayMode.start_watch = bool(replay.get("start_watch", false))
 	if s == 0:
 		s = randi() % 1000000 + 1
 	season_seed = s
@@ -219,6 +242,7 @@ func _ready() -> void:
 	chronicle = Chronicle.new()
 	add_child(chronicle)
 	chronicle.begin(self)
+	_begin_world_memory()
 
 	y_sort_enabled = true   # people sort against tall props (trees) by their feet
 	for t in map.objects.keys():
@@ -251,6 +275,7 @@ func _ready() -> void:
 	mode = PlayMode.new()
 	mode.sim = self
 	add_child(mode)
+	began_watch = mode.watch
 
 	ui = TempleUI.new()
 	ui.sim = self
@@ -278,6 +303,11 @@ func _ready() -> void:
 		d.activity_left = 600.0
 		d.goal_key = "sleep"
 	ui.refresh()
+	if not replay.is_empty():
+		_start_replay()
+	elif persist and not _booted and SeasonSave.exists():
+		ui.offer_continue(SeasonSave.peek_label())
+	_booted = true
 
 
 # ---------------------------------------------------------------- clock
@@ -361,11 +391,19 @@ func _stand_upright() -> void:
 func _process(delta: float) -> void:
 	_stand_upright()
 	_move_camera(delta)
-	var mins := delta * speed()
-	while mins > 0.0 and not season.ended:
-		var step := minf(mins, 1.0)
-		_sim_step(step)
-		mins -= step
+	if replaying:
+		_replay_chunk()
+	else:
+		# Whole minutes only, with the remainder carried: the sim then runs the same at any frame
+		# rate, which is what lets a saved Season replay exactly.
+		_min_carry += delta * speed()
+		var n := 0
+		while _min_carry >= 1.0 and not season.ended and n < 64:
+			_sim_step(1.0)
+			_min_carry -= 1.0
+			n += 1
+		if n >= 64:
+			_min_carry = 0.0
 	_map_redraw -= delta
 	if _map_redraw <= 0.0:
 		_map_redraw = 0.25
@@ -377,6 +415,9 @@ func _process(delta: float) -> void:
 
 
 func _sim_step(m: float) -> void:
+	if mode != null:
+		mode.before_step(steps)   # the player's journaled choices for this minute, tea parties
+	steps += 1
 	total_minutes += m
 	var mod := minute_of_day()
 	if day() != day_started and mod >= DAY_ROLLOVER:
@@ -554,6 +595,8 @@ func _new_day() -> void:
 		log_event("[b]Day %d of the Season.[/b]" % day(), true)
 	if kin != null:
 		kin.new_day()
+	if day() > 1 and persist and not replaying:
+		call_deferred("save_season", true)   # autosave at dawn
 
 
 # ---------------------------------------------------------------- fire, smoke and temperature
@@ -568,6 +611,29 @@ func start_fire(tile: Vector2i, culprit_or_cause = "", reason: String = "") -> b
 	else:
 		culprit = culprit_or_cause
 	return env.ignite(tile, cause, false, culprit)
+
+
+## Watch-mode nudges (keys B, G, H, K, L here; others in structures, kin and outdoors).
+## They go through mode.act() so a saved Season replays them: what = "system:name".
+func nudge(what: String, a: Array = []) -> void:
+	var sys := what.get_slice(":", 0)
+	var name_ := what.get_slice(":", 1)
+	if sys != "main":
+		var target = get(sys)
+		if target != null and target.has_method("nudge"):
+			target.nudge(name_, a)
+		return
+	match name_:
+		"beast":
+			combat.summon_beast()
+		"bell":
+			season.ring_bell("a nudge from Heaven", "the watcher's wish")
+		"raid":
+			season.hearts.start_raid_now()
+		"poison":
+			kitchen.nudge_poison()
+		"lamp":
+			knock_over_lamp()
 
 
 ## Watch-mode nudge (L): a lamp is knocked over in a room where someone is.
@@ -638,7 +704,7 @@ func log_event(text: String, public: bool) -> void:
 	if mode != null:
 		mode.on_event(entry)   # who/where it happened, what the player knows, director interest
 	var shown: bool = mode.entry_visible(entry) if mode != null else (public or all_seeing)
-	if ui != null and shown:
+	if ui != null and shown and not replaying:   # a replay rebuilds the feed once at the end
 		ui.append_feed(entry)
 
 
@@ -1070,15 +1136,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R:
 				new_season()
 			KEY_B:
-				combat.summon_beast()
+				mode.act("nudge", ["main:beast"])
 			KEY_G:
-				season.ring_bell("a nudge from Heaven", "the watcher's wish")
+				mode.act("nudge", ["main:bell"])
 			KEY_H:
-				season.hearts.start_raid_now()
+				mode.act("nudge", ["main:raid"])
 			KEY_K:
-				kitchen.nudge_poison()
+				mode.act("nudge", ["main:poison"])
 			KEY_L:
-				knock_over_lamp()
+				mode.act("nudge", ["main:lamp"])
 			KEY_Y:
 				env.show_temps = not env.show_temps
 			KEY_V:
@@ -1162,6 +1228,125 @@ func set_all_seeing(on: bool) -> void:
 func open_chronicle() -> void:
 	set_speed(0)
 	chronicle.show({"ending": "unfinished", "day": day()})
+
+
+# ---------------------------------------------------------------- saving and loading a Season
+
+## Saves the Season in progress (one slot). quiet = an autosave: no toast unless it fails.
+func save_season(quiet := false) -> bool:
+	if not persist or replaying or season == null or season.ended:
+		return false
+	var err := SeasonSave.write(self)
+	if err != OK:
+		ui.toast("[color=#ff8080]Could not save the Season (error %d).[/color]" % err, 8.0)
+		return false
+	if not quiet:
+		ui.toast("Season saved: %s." % SeasonSave.label_for(self))
+	return true
+
+
+## Rebuilds the saved Season: reloads the scene, then replays it (see _start_replay).
+func load_season() -> void:
+	var data := SeasonSave.read()
+	if data.is_empty():
+		ui.toast("There is no saved Season yet.")
+		return
+	if data.has("error"):
+		ui.toast("[color=#ff8080]%s[/color]" % data["error"], 10.0)
+		return
+	_pending_load = data
+	get_tree().reload_current_scene()
+
+
+func _start_replay() -> void:
+	replaying = true
+	mode.begin_replay(Array(replay.get("inputs", [])))
+	speed_index = 0
+	_loading_t0 = Time.get_ticks_msec()
+	ui.show_loading("Returning to %s..." % str(replay.get("label", "the Season")), 0.0)
+
+
+## Runs the saved Season forward for about a quarter second of real time per frame.
+func _replay_chunk() -> void:
+	var target := int(replay.get("steps", 0))
+	var t0 := Time.get_ticks_msec()
+	while steps < target and not season.ended and Time.get_ticks_msec() - t0 < 250:
+		_sim_step(1.0)
+	ui.show_loading("Returning to %s...  Day %d" % [str(replay.get("label", "the Season")), day()],
+		float(steps) / maxf(1.0, float(target)))
+	if steps >= target or season.ended:
+		_finish_replay()
+
+
+func _finish_replay() -> void:
+	mode.end_replay()
+	replaying = false
+	var k = mode.knowledge
+	var kd: Dictionary = replay.get("knowledge", {})
+	if kd.has("people"):
+		k.people.clear()
+		for id in kd["people"].keys():
+			k.people[int(id)] = Dictionary(kd["people"][id])
+		k.visited = Dictionary(kd.get("visited", k.visited))
+		k.hearsay.clear()
+	var cam: Array = replay.get("camera", [])
+	if cam.size() == 3:
+		camera.position = Vector2(float(cam[0]), float(cam[1]))
+		camera.zoom = Vector2(float(cam[2]), float(cam[2]) * TempleMap.OBLIQUE_Y)
+	ui.hide_loading()
+	ui.rebuild_feed()
+	set_speed(0)
+	var same: bool = SeasonSave.fingerprint(self) == str(replay.get("check", ""))
+	print("Season restored in %.1f s (%d minutes replayed, %s)" % [(Time.get_ticks_msec() - _loading_t0) / 1000.0, steps, "exact" if same else "DRIFTED"])
+	if same:
+		ui.toast("[b]Season restored:[/b] %s. Paused: pick a speed to carry on." % str(replay.get("label", "")), 8.0)
+	else:
+		push_warning("Season replay drifted from the save: %s vs %s" % [SeasonSave.fingerprint(self), replay.get("check", "")])
+		ui.toast("[color=#ffb060]Season restored, but it came back a little different from how you left it.[/color]", 10.0)
+	replay = {}
+
+
+## The world remembers across Seasons (systems-map.md §18): load it, and let it shape this one.
+func _begin_world_memory() -> void:
+	if not replay.is_empty():
+		world_memory = WorldMemory.from_dict(Dictionary(replay.get("world_memory", {})))
+	elif persist:
+		world_memory = WorldMemory.load_from()
+	else:
+		world_memory = WorldMemory.new()
+	world_memory_start = world_memory.to_dict()
+	var mrng := RandomNumberGenerator.new()   # its own stream: the Season's rng is left untouched
+	mrng.seed = season_seed * 131 + 17
+	var start: Dictionary = world_memory.begin_season(mrng, chronicle.season_name)
+	item_world.season = int(start["season"])
+	item_world.season_name = chronicle.season_name
+	for r in start["relics"]:
+		item_world.spawn(r["item"], "")
+		log_event("[color=#d8c080]%s[/color]" % r["text"], true)
+	if world_memory.seasons_played > 0:
+		var names: Array = world_memory.season_names.slice(maxi(0, world_memory.season_names.size() - 3))
+		log_event("This is Season %d on the mountain. Before it: %s." % [int(start["season"]), ", ".join(PackedStringArray(names))], true)
+	if world_memory.recovered_from != "":
+		log_event("[color=#ffb060]The world's memory could not be read, so it starts afresh. The old file is kept as %s.[/color]" % world_memory.recovered_from.get_file(), true)
+
+
+## Called by season.gd when the Season closes: the world remembers it, and the save is spent.
+func on_season_ended(kind: String, cause: String) -> void:
+	if not persist or replaying:
+		return
+	# Read the world as it is on disk now (another Season may have ended since this one began).
+	var mem = WorldMemory.load_from()
+	var temple_name: String = str(temple.get("name", "the mountain temple")) if not temple.is_empty() else "the mountain temple"
+	mem.end_season(item_world, temple_name, kind == "ruin" and cause == "fire")
+	var err: Error = mem.save_to()
+	if err != OK:
+		push_warning("Could not save world memory (error %d)" % err)
+	SeasonSave.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_season(true)   # closing the window keeps your place
 
 
 func new_season() -> void:

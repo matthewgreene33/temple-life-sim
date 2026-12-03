@@ -13,6 +13,7 @@ extends Node
 ##   log_event() (on_event + entry_visible), set_all_seeing() (allows_all_seeing).
 
 const TempleMap = preload("res://scripts/temple_map.gd")
+const SeasonSave = preload("res://scripts/save/season_save.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Lines = preload("res://scripts/lines.gd")
@@ -162,6 +163,10 @@ func is_player(d) -> bool:
 # ---------------------------------------------------------------- modes and speed
 
 func set_watch(on: bool) -> void:
+	act("watch", [on])
+
+
+func _set_watch(on: bool) -> void:
 	watch = on
 	start_watch = on
 	player.set_controlled(not on)
@@ -225,6 +230,8 @@ func skip_to_next_event() -> void:
 # ---------------------------------------------------------------- per frame
 
 func _process(delta: float) -> void:
+	if replaying:
+		return
 	var paused: bool = sim.speed_index == 0 and not skipping
 	if skipping and sim.total_minutes >= skip_until:
 		skipping = false
@@ -238,18 +245,22 @@ func _process(delta: float) -> void:
 		else:
 			dir = _auto_direction()
 		var rate := 3.5 * sqrt(maxf(1.0, float(sim.speed())))
+		var b_tile: Vector2i = player.tile
+		var b_face: Vector2i = player.facing
+		var b_tgt: Vector2i = player.step_target
+		var b_act: String = player.activity
 		player.drive(dir, delta, rate)
+		if player.tile != b_tile or player.facing != b_face or player.step_target != b_tgt or player.activity != b_act:
+			# Walking happens in real time; the journal keeps where it left the sim (for loading).
+			_record("mv", [player.tile.x, player.tile.y, player.facing.x, player.facing.y,
+				player.step_target.x, player.step_target.y, b_act != "" and player.activity == ""])
 		if dir != Vector2i.ZERO:
 			detached = false
 			sim.follow = false
 	if not watch and not paused:
 		knowledge.update(delta * float(sim.speed()))
 	director.update(delta)
-	if _last_day != sim.day():
-		_last_day = sim.day()
-		gatherings = gatherings.filter(func(g): return int(g["day"]) == sim.day())
 	_check_reminders()
-	_run_gatherings()
 
 
 func _held_direction() -> Vector2i:
@@ -313,6 +324,8 @@ func recentre() -> void:
 
 ## Returns true when the event was handled here and main should ignore it.
 func handle_input(event: InputEvent) -> bool:
+	if replaying:
+		return true   # the Season is being restored: hands off until it is done
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed:
 			_rc_pos = event.position
@@ -376,7 +389,7 @@ func _interact() -> void:
 	if sim.speed_index == 0:
 		_toast("Paused: you can look around, but not act.")
 		return
-	var kind: String = player.interact()
+	var kind: String = act("interact", [player.facing.x, player.facing.y])
 	if kind == "board":
 		sim.ui.open_board()
 
@@ -420,16 +433,16 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
 			add.call(title, "Challenge to a duel", func(): _order({"kind": "challenge", "who": who}))
-			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "fn": func(): _do_pickpocket(who)}))
+			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "cmd": ["pickpocket", who.id]}))
 			if who.activity == "train":
-				add.call(title, "Spar", func(): _order({"kind": "call", "who": who, "fn": func(): _do_spar(who)}))
+				add.call(title, "Spar", func(): _order({"kind": "call", "who": who, "cmd": ["spar", who.id]}))
 			if sim.cultivation.is_teacher(who) and not _lessons_from(who).is_empty():
-				add.call(title, "Ask for a lesson", func(): _order({"kind": "call", "who": who, "fn": func(): _do_lesson(who)}))
+				add.call(title, "Ask for a lesson", func(): _order({"kind": "call", "who": who, "cmd": ["lesson", who.id]}))
 			for it in player.items:
 				if it["missed"] and it["location"] != "chest":
-					add.call(title, "Confront about your %s" % it["name"], func(): _order({"kind": "call", "who": who, "fn": func(): _do_confront(who, it)}))
+					add.call(title, "Confront about your %s" % it["name"], func(): _order({"kind": "call", "who": who, "cmd": ["confront", who.id, player.items.find(it)]}))
 			if who.carrying != null and who.carrying["owner"] == player.id:
-				add.call(title, "Snatch back your %s" % who.carrying["name"], func(): _order({"kind": "call", "who": who, "fn": func(): _do_snatch(who)}))
+				add.call(title, "Snatch back your %s" % who.carrying["name"], func(): _order({"kind": "call", "who": who, "cmd": ["snatch", who.id]}))
 		add.call(title, "Inspect", func(): sim.select(who))
 	# --- what stands on the tile
 	var obj: String = map.objects.get(t, "")
@@ -465,27 +478,27 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if owner.bed_tile != t:
 				continue
 			if owner == player:
-				add.call("Your chest", "Check your chest", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_own_chest()}))
+				add.call("Your chest", "Check your chest", func(): _order({"kind": "call", "tile": t, "cmd": ["own_chest"]}))
 			else:
 				var ct: String = "%s's chest" % owner.short_name()
-				add.call(ct, "Search it", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_search_chest(owner)}))
-				add.call(ct, "Steal from it", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_steal(owner)}))
+				add.call(ct, "Search it", func(): _order({"kind": "call", "tile": t, "cmd": ["search_chest", owner.id]}))
+				add.call(ct, "Steal from it", func(): _order({"kind": "call", "tile": t, "cmd": ["steal", owner.id]}))
 				if player.carrying != null and player.carrying["owner"] == owner.id:
-					add.call(ct, "Slip the %s back" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)}))
+					add.call(ct, "Slip the %s back" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "cmd": ["return", owner.id]}))
 		if sim.rituals != null and t.distance_to(sim.rituals.STICKS_SPOT) <= 1.5:
-			add.call("Cup of fortune sticks", "Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "fn": func(): _do_stick()}))
+			add.call("Cup of fortune sticks", "Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "cmd": ["stick"]}))
 		if sim.rituals != null and t.distance_to(sim.rituals.DRUM_SPOT) <= 1.5:
-			add.call("Drum and bell", "Strike the drum and ring the bell", func(): _order({"kind": "call", "tile": sim.rituals.DRUM_SPOT, "fn": func(): _do_drum()}))
+			add.call("Drum and bell", "Strike the drum and ring the bell", func(): _order({"kind": "call", "tile": sim.rituals.DRUM_SPOT, "cmd": ["drum"]}))
 		if obj == "woodpile" or obj == "log":
 			var wt: String = "Woodpile" if obj == "woodpile" else "Hollow log"
 			if player.has_tool("broom"):
-				add.call(wt, "Put the broom back in the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(false)}))
+				add.call(wt, "Put the broom back in the shed", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["broom", false]}))
 			else:
-				add.call(wt, "Take a broom from the shed", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_broom(true)}))
+				add.call(wt, "Take a broom from the shed", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["broom", true]}))
 		if obj == "log":
 			if player.carrying != null:
-				add.call("Hollow log", "Hide the %s inside" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_hide()}))
-			add.call("Hollow log", "Search it", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_search_log()}))
+				add.call("Hollow log", "Hide the %s inside" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["hide"]}))
+			add.call("Hollow log", "Search it", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["search_log"]}))
 		if obj == "well" or t == map.WELL_SIDE:
 			add.call("Well", "Sit by the well", func(): _order({"kind": "act", "tile": map.WELL_SIDE, "want": ["well"]}))
 		if t == map.INCENSE_SPOT or obj == "burner":
@@ -500,9 +513,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			var ni: int = st.array.node_index_at(t)
 			if broken or roof_bad or rub or ni >= 0:
 				var ft2: String = st.parts[t]["name"].capitalize() if st.parts.has(t) else ("Guardian Array stone" if ni >= 0 else ("Rubble" if rub else "Roof of the %s" % map.room_name(rid)))
-				add.call(ft2, "Lend a hand (repair or tend)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "fn": func(): st.player_repair(t)}))
+				add.call(ft2, "Lend a hand (repair or tend)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "cmd": ["repair", t.x, t.y]}))
 				if broken or roof_bad:
-					add.call(ft2, "Post a work order", func(): st.post_work_order(t))
+					add.call(ft2, "Post a work order", func(): act("work_order", [t.x, t.y]))
 			if watch == false and (st.parts.has(t) or roof_bad):
 				pass
 		# --- the ground itself
@@ -515,6 +528,16 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call("Floor", "Dust here (you need a broom from the shed)", func(): _toast("Fetch a broom from the woodshed first."), true)
 		if map.walkable(t):
 			add.call("Ground", "Walk here", func(): _order({"kind": "walk", "tile": t}))
+	# --- the Season itself: save, load, start over (always there, in both modes)
+	add.call("Season", "Save the Season now", func(): sim.save_season())
+	var saved: String = SeasonSave.peek_label() if sim.persist else ""
+	if saved != "":
+		add.call("Season", "Load the saved Season (%s)" % saved, func(): sim.load_season())
+	else:
+		add.call("Season", "Load the saved Season (none yet)", func(): pass, true)
+	if sim.ui.alerts != null and not sim.ui.alerts.alerts.is_empty():
+		add.call("Season", "Clear the alerts", func(): sim.ui.alerts.clear_all())
+	add.call("Season", "Start a new Season", func(): sim.new_season())
 	if groups.is_empty():
 		return
 	if _menu == null:
@@ -682,11 +705,11 @@ func _arrive(o: Dictionary) -> void:
 			if o["kind"] == "challenge":
 				post_challenge(who)
 			else:
-				player.interact()
+				act("interact", [player.facing.x, player.facing.y])
 		"call":
 			if o.has("who") and absi(o["who"].tile.x - player.tile.x) + absi(o["who"].tile.y - player.tile.y) > 1:
 				return
-			o["fn"].call()
+			act(o["cmd"][0], o["cmd"].slice(1))
 		"act":
 			var a2: Dictionary = player.available_action()
 			if not a2.is_empty() and a2["kind"] in o["want"]:
@@ -914,7 +937,8 @@ func on_event(entry: Dictionary) -> void:
 	if entry_visible(entry):
 		if sim.ui != null and sim.ui.alerts != null:
 			sim.ui.alerts.on_entry(entry)
-		director.on_entry(entry)
+		if not replaying:
+			director.on_entry(entry)
 		if skipping and float(entry.get("interest", 0.0)) >= 0.8:
 			skipping = false
 			_toast("Stopped skipping: something is happening.")
@@ -994,11 +1018,19 @@ func _pin(title: String, text: String, kind: String) -> void:
 
 
 func post_free(title: String, text: String) -> void:
+	act("post_free", [title, text])
+
+
+func _post_free(title: String, text: String) -> void:
 	_pin(title.to_upper() if title != "" else "NOTICE", text, "player")
 	sim.log_event("%s pins a notice on the board: \"%s\"" % [sim.link(player), title if title != "" else text.left(40)], true)
 
 
 func post_lost(item: Dictionary, reward: int) -> void:
+	act("post_lost", [player.items.find(item), reward])
+
+
+func _post_lost(item: Dictionary, reward: int) -> void:
 	var text := "LOST: %s, marked with %s. Is very precious to %s. If you find, please return. Reward: %d coin and big thank." % [item["name"], item["mark"], player.full_title(), reward]
 	_pin("LOST", text, "lost")
 	sim.log_event("%s pins a LOST notice for their %s on the board." % [sim.link(player), item["name"]], true)
@@ -1007,12 +1039,22 @@ func post_lost(item: Dictionary, reward: int) -> void:
 func post_challenge(target) -> void:
 	if target == null or target == player:
 		return
+	act("challenge", [target.id])
+
+
+func _post_challenge(target) -> void:
 	sim.combat.issue_challenge(player, target)
 
 
 ## Tea at a time today. NPCs who read the board (or hear about it) decide whether to come,
 ## using the same signals as any gathering (§25d): liking for the host, sociability, grudges.
 func post_tea(start_minute: float, place_index: int) -> bool:
+	if start_minute <= sim.minute_of_day() + 20.0:
+		return false
+	return act("post_tea", [start_minute, place_index])
+
+
+func _post_tea(start_minute: float, place_index: int) -> bool:
 	if start_minute <= sim.minute_of_day() + 20.0:
 		return false
 	var place: Dictionary = TEA_PLACES[clampi(place_index, 0, TEA_PLACES.size() - 1)]
@@ -1091,7 +1133,7 @@ func _finish_tea(ev: Dictionary) -> void:
 # ---------------------------------------------------------------- small helpers
 
 func _toast(text: String, secs := 5.0) -> void:
-	if sim.ui != null:
+	if sim.ui != null and not replaying:
 		sim.ui.toast(text, secs)
 
 
@@ -1116,3 +1158,123 @@ func _make_chime() -> AudioStreamWAV:
 	w.stereo = false
 	w.data = data
 	return w
+
+
+# ---------------------------------------------------------------- the input journal (Season saves)
+#
+# A saved Season is its seed plus every choice the player made (scripts/save/season_save.gd).
+# Everything the player does that touches the simulation goes through act(), which writes it
+# down with the minute it happened in, then does it. Loading rebuilds the temple from the seed
+# and replays the journal minute by minute, so the Season comes back exactly as it was.
+
+var inputs: Array = []        # {s: sim step, c: command, a: args}
+var replaying := false
+var _replay_i := 0
+
+
+## Do something the player chose, and write it in the journal.
+func act(c: String, a: Array = []):
+	_record(c, a)
+	return _exec(c, a)
+
+
+func _record(c: String, a: Array) -> void:
+	if not replaying:
+		inputs.append({"s": sim.steps, "c": c, "a": a})
+
+
+## Called by main._sim_step at the start of every game minute.
+func before_step(step: int) -> void:
+	if replaying:
+		apply_inputs_through(step)
+	if _last_day != sim.day():
+		_last_day = sim.day()
+		gatherings = gatherings.filter(func(g): return int(g["day"]) == sim.day())
+	_run_gatherings()
+
+
+## Replays the journal's entries up to (and including) the given step.
+func apply_inputs_through(step: int) -> void:
+	while _replay_i < inputs.size() and int(inputs[_replay_i]["s"]) <= step:
+		var e: Dictionary = inputs[_replay_i]
+		_replay_i += 1
+		_exec(str(e["c"]), Array(e["a"]))
+
+
+func begin_replay(journal: Array) -> void:
+	inputs = journal.duplicate(true)
+	_replay_i = 0
+	replaying = true
+
+
+func end_replay() -> void:
+	apply_inputs_through(sim.steps)
+	replaying = false
+	_walk_path.clear()
+	_pending = {}
+
+
+func _who(id) :
+	return sim.by_id.get(int(id), null)
+
+
+func _exec(c: String, a: Array):
+	match c:
+		"mv":
+			player.apply_move(Vector2i(int(a[0]), int(a[1])), Vector2i(int(a[2]), int(a[3])), Vector2i(int(a[4]), int(a[5])), bool(a[6]))
+		"interact":
+			player.facing = Vector2i(int(a[0]), int(a[1]))
+			return player.interact()
+		"watch":
+			_set_watch(bool(a[0]))
+		"pickpocket":
+			_do_pickpocket(_who(a[0]))
+		"spar":
+			_do_spar(_who(a[0]))
+		"lesson":
+			_do_lesson(_who(a[0]))
+		"confront":
+			var i := int(a[1])
+			if i >= 0 and i < player.items.size():
+				_do_confront(_who(a[0]), player.items[i])
+		"snatch":
+			_do_snatch(_who(a[0]))
+		"own_chest":
+			_do_own_chest()
+		"search_chest":
+			_do_search_chest(_who(a[0]))
+		"steal":
+			_do_steal(_who(a[0]))
+		"return":
+			_do_return(_who(a[0]))
+		"stick":
+			_do_stick()
+		"drum":
+			_do_drum()
+		"broom":
+			_do_broom(bool(a[0]))
+		"hide":
+			_do_hide()
+		"search_log":
+			_do_search_log()
+		"repair":
+			sim.structures.player_repair(Vector2i(int(a[0]), int(a[1])))
+		"work_order":
+			sim.structures.post_work_order(Vector2i(int(a[0]), int(a[1])))
+		"read_board":
+			sim.read_board(player)
+		"challenge":
+			_post_challenge(_who(a[0]))
+		"post_free":
+			_post_free(str(a[0]), str(a[1]))
+		"post_lost":
+			var j := int(a[0])
+			if j >= 0 and j < player.items.size():
+				_post_lost(player.items[j], int(a[1]))
+		"post_tea":
+			return _post_tea(float(a[0]), int(a[1]))
+		"nudge":
+			sim.nudge(str(a[0]), a.slice(1))
+		_:
+			push_warning("Unknown journal command: %s" % c)
+	return null
