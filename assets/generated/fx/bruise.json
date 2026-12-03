@@ -1,0 +1,14 @@
+{
+ "effect": "impacts/blunt-hit",
+ "fps": 20,
+ "frames": 19,
+ "size": [
+  128,
+  88
+ ],
+ "pivot": [
+  64,
+  72
+ ],
+ "columns": 4
+}

@@ -31,6 +31,18 @@ var _moving_for := 0.0
 var has_sword := false
 var sword_layers: Array = []    # sprites shown only while the sword is sheathed on the back
 var extras: Dictionary = {}     # what the look picked beyond the base parts (for inspection and tests)
+## Shared attack animations (assets/generated/disciples/<body>/attacks/, built by
+## assets/tools/build_attacks.py): 5 unarmed and 3 sword strikes on the same skeleton as every
+## part, so whatever someone wears or carries follows the blow. Drawn facing right, mirrored left.
+const UNARMED := ["punch", "palm", "kick", "sweep", "rising"]
+const SWORD := ["slash", "thrust", "rising_cut"]
+const ATTACK_FPS := 12.0
+const ATTACK_PIVOT := Vector2(22, 60)
+var attack := ""                # the attack playing now, or ""
+var attack_t := 0.0
+var attack_facing := "right"
+var _attack_parts := {}         # part name -> attack sheet part ({} if missing)
+var _dir := ""
 
 const EPIC := ["famous", "alone, in winter", "dragon", "ghost", "flooded", "swordswoman", "hero", "general", "champion", "bandit", "army", "war", "magistrate", "capital"]
 const HAIR_NATURAL := ["black", "black", "black", "blue_black", "dark_brown", "brown"]
@@ -56,6 +68,7 @@ func setup(d) -> void:
 		_shader.code = SHADER_CODE
 	var bank: RefCounted = DiscipleLook.palettes()
 	var dir := "%s/%s" % [DiscipleLook.ART_DIR, look["body"]]
+	_dir = dir
 	var skin := _first(bank, ["skin/%s/%s" % [look["skin"], look["eye"]], "skin/%s/dark" % look["skin"], "skin/warm/dark"])
 	var hair := _first(bank, ["stubble/%s/%s" % [look["skin"], look["hair_col"]], skin]) if look["hair"] == "shaved" else _first(bank, ["hair/" + look["hair_col"], "hair/black"])
 	var robe := _first(bank, ["cloth/" + look["cloth"], "cloth/outer_grey"])
@@ -215,6 +228,14 @@ func _process(delta: float) -> void:
 		_moving_for = maxf(0.0, _moving_for - delta)
 	var anim := "walk" if _moving_for > 0.0 else "idle"
 	visible = not disciple.down
+	if attack != "" and _draw_attack(delta):
+		return
+	for l in layers:
+		var sp0: Sprite2D = l["sprite"]
+		if sp0.texture != l["part"]["index"]:
+			sp0.texture = l["part"]["index"]
+		if not (sp0 in sword_layers):
+			sp0.visible = true
 	for sp in sword_layers:
 		sp.visible = disciple.fight == null   # drawn swords are shown by the fight, sheathed ones ride the back
 	var fade: float = 0.55 if disciple.asleep else 1.0
@@ -229,6 +250,74 @@ func _process(delta: float) -> void:
 		s.region_rect = Rect2(r.position.x * sz.x, r.position.y * sz.y, r.size.x * sz.x, r.size.y * sz.y)
 		s.flip_h = c["flip"]
 		s.position = Vector2(-16, -34)
+
+
+static func has_attacks(body_dir: String) -> bool:
+	return FileAccess.file_exists(body_dir.path_join("attacks/sheet.json"))
+
+
+## Which attack animation fits a move: sword moves (or a drawn sword) use the sword strikes,
+## kicks and sweeps their own, palms the palm strike, anything else a random unarmed one.
+func attack_for(move: Dictionary, r: RandomNumberGenerator) -> String:
+	var blade_move: bool = move.get("blade", false) or (has_sword and disciple != null and str(disciple.style.get("family", "")) == "sword")
+	if blade_move and has_sword:
+		return SWORD[r.randi() % SWORD.size()]
+	var words := (str(move.get("name", "")) + " " + str(move.get("verb", ""))).to_lower()
+	if move.get("effect", "") == "sweep" or "sweep" in words:
+		return "sweep"
+	if "kick" in words or "leg" in words or "heel" in words:
+		return "kick"
+	if "palm" in words or "push" in words:
+		return "palm"
+	if "rising" in words or "upper" in words or "elbow" in words:
+		return "rising"
+	return UNARMED[r.randi() % UNARMED.size()]
+
+
+## Play one strike toward a target. Returns the animation chosen ("" when there is no attack art).
+func play_attack(target, move: Dictionary, r: RandomNumberGenerator) -> String:
+	if _dir == "" or not has_attacks(_dir):
+		return ""
+	attack = attack_for(move, r)
+	attack_t = 0.0
+	var tx: float = target.position.x if target != null and is_instance_valid(target) else disciple.position.x + 1.0
+	attack_facing = "right" if tx >= disciple.position.x else "left"
+	facing = attack_facing
+	return attack
+
+
+func _attack_part(part_name: String) -> Dictionary:
+	if not _attack_parts.has(part_name):
+		_attack_parts[part_name] = SpriteSheet.load_part(_dir.path_join("attacks"), part_name) if FileAccess.file_exists(_dir.path_join("attacks/%s.png" % part_name)) else {}
+	return _attack_parts[part_name]
+
+
+func _draw_attack(delta: float) -> bool:
+	attack_t += delta
+	var frame := int(attack_t * ATTACK_FPS)
+	if frame >= 5:
+		attack = ""
+		return false
+	var sword_anim: bool = attack in SWORD
+	for l in layers:
+		var s: Sprite2D = l["sprite"]
+		var part: Dictionary = _attack_part(l["part"]["name"])
+		if part.is_empty():
+			s.visible = false
+			continue
+		var c: Dictionary = SpriteSheet.cell_for(part, attack, attack_facing, frame)
+		if c.is_empty():
+			s.visible = false
+			continue
+		s.visible = sword_anim if s in sword_layers else true
+		s.texture = part["index"]
+		var sz: Vector2i = part["size"]
+		var r: Rect2 = c["rect"]
+		s.region_rect = Rect2(r.position.x * sz.x, r.position.y * sz.y, r.size.x * sz.x, r.size.y * sz.y)
+		s.flip_h = c["flip"]
+		var px: float = (64.0 - ATTACK_PIVOT.x) if c["flip"] else ATTACK_PIVOT.x
+		s.position = Vector2(-px, 12.0 - ATTACK_PIVOT.y)
+	return true
 
 
 static func _first(bank: RefCounted, names: Array) -> String:

@@ -44,6 +44,7 @@ const Settings = preload("res://scripts/ui/title/settings.gd")
 const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
 const SeasonSave = preload("res://scripts/save/season_save.gd")
 const WorldMemory = preload("res://scripts/items/world_memory.gd")
+const CombatView = preload("res://scripts/combat_view/combat_view.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -115,6 +116,7 @@ var beast_at := -1.0
 var map
 var env                        # fire, smoke and temperature (scripts/env/environment_sim.gd)
 var ui
+var combat_view     # the cinematic fight view (scripts/combat_view/combat_view.gd)
 var mode            # play/watch mode, the player character, camera and director (watch/play_mode.gd)
 var camera: Camera2D
 var cast: Array = []
@@ -300,6 +302,10 @@ func _ready() -> void:
 	ui = TempleUI.new()
 	ui.sim = self
 	add_child(ui)
+	combat_view = CombatView.new()
+	combat_view.sim = self
+	add_child(combat_view)
+	combat.blow.connect(combat_view.on_blow)
 
 	season = Season.new()
 	season.sim = self
@@ -388,6 +394,8 @@ func event_by_id(id: String) -> Dictionary:
 func speed() -> float:
 	if mode != null and mode.skipping:
 		return mode.speed_override()
+	if combat_view != null and combat_view.active:
+		return combat_view.speed_override(SPEEDS[speed_index])
 	return SPEEDS[speed_index]
 
 

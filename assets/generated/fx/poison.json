@@ -1,0 +1,14 @@
+{
+ "effect": "nature/acid-splash",
+ "fps": 20,
+ "frames": 57,
+ "size": [
+  184,
+  116
+ ],
+ "pivot": [
+  92,
+  100
+ ],
+ "columns": 6
+}
