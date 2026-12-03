@@ -505,3 +505,106 @@ func test_live_frames_in_both_modes() -> void:
 	sim.mode.set_watch(false)
 	sim.speed_index = 0
 	H.stop(sim)
+
+
+func _walk_out(m, p) -> void:
+	var guard := 0
+	while not m._pending.is_empty() and guard < 400:
+		p.drive(m._auto_direction(), 1.0, 4.0)
+		guard += 1
+
+
+func test_player_meditates_and_breathes_from_the_menu() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 800.0)
+	sim.set_speed(1)
+	var m = sim.mode
+	var p = m.player
+	_place(sim, sim.map.BOARD_FRONT + Vector2i(0, 1))
+	var c: Vector2i = Vector2i(-1, -1)
+	for cu in sim.map.cushions:
+		if not sim.cushion_occ.has(cu) and not sim.map.find_path(p.tile, cu).is_empty():
+			c = cu
+			break
+	assert_ne(c, Vector2i(-1, -1), "a free cushion to sit on")
+	m._order({"kind": "call", "tile": c, "fn": func(): m._do_meditate(c)})
+	_walk_out(m, p)
+	assert_eq(p.tile, c, "walked to the cushion")
+	assert_eq(p.activity, "meditate", "and meditates")
+	assert_eq(sim.cushion_occ.get(c, -1), p.id, "holding the cushion")
+	# An outer disciple whose breath is steady enough feels qi from meditation alone.
+	p.realm = 0
+	p.skills["breathing"] = 0.9
+	var b0: float = p.skills["breathing"]
+	var guard := 0
+	while p.realm == 0 and guard < 30:
+		if p.activity != "meditate":
+			p._abort()
+			m._do_meditate(c)
+		H.advance(sim, 20)
+		guard += 1
+	assert_gte(p.realm, 1, "meditation lets the player feel qi")
+	assert_gte(float(p.skills["breathing"]), b0, "breathing does not fall")
+	# Breathing exercises at the well.
+	m._order({"kind": "call", "tile": sim.map.WELL_SIDE, "fn": func(): m._do_breathe()})
+	_walk_out(m, p)
+	assert_eq(p.activity, "breathe", "breathing exercises at the well")
+	assert_false(sim.cushion_occ.get(c, -1) == p.id, "left the cushion behind")
+	var b1: float = p.skills["breathing"]
+	H.advance(sim, 10)
+	assert_true(float(p.skills["breathing"]) > b1 or b1 >= 1.0, "breathing exercises train Breathing")
+	H.stop(sim)
+
+
+func test_player_attends_a_lecture_from_the_self_menu() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var prog = sim.progression
+	var teacher = null
+	for d in sim.cast:
+		if d != sim.mode.player and (d.rank_level >= 2 or d.role == "prior") and not d.is_down():
+			teacher = d
+			break
+	assert_not_null(teacher, "someone can lecture")
+	_to_minute(sim, 760.0)
+	sim.set_speed(1)
+	var ev := {"id": "lecture_test", "kind": "lecture", "name": "Lecture: test", "start": prog.LECTURE["start"],
+		"end": prog.LECTURE["end"], "room": "buddha_hall", "teacher": teacher.id, "topic": {"skill": "breathing", "title": "Test"}}
+	sim.events_today.append(ev)
+	for d in sim.cast:
+		d.attending[ev["id"]] = d == teacher
+	var m = sim.mode
+	var p = m.player
+	_place(sim, sim.map.BOARD_FRONT + Vector2i(0, 1))
+	var found := false
+	for e in m._my_events():
+		if e[1] == ev:
+			found = true
+	assert_true(found, "the lecture is offered in the self menu")
+	m._go_to_event(ev)
+	_walk_out(m, p)
+	assert_eq(p.goal_key, "attend:lecture_test", "the player counts as attending")
+	assert_eq(p.activity, "listen", "and listens")
+	p.energy = 1.0
+	H.advance(sim, int(float(ev["end"]) - 5.0 - sim.minute_of_day()))
+	assert_true(prog._present(p, ev), "the lecture counts the player as present when it resolves")
+	H.advance(sim, 10)
+	assert_true(p.done_events.has(ev["id"]), "the lecture is done for the player")
+	H.stop(sim)
+
+
+func test_duel_offered_in_the_self_menu() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 600.0)
+	var p = sim.mode.player
+	var foe = sim.cast[0] if sim.cast[0] != p else sim.cast[1]
+	var ev := {"id": "duel_test", "kind": "duel", "name": "Duel", "start": 960.0, "end": 1020.0, "room": "courtyard", "a": p.id, "b": foe.id, "day": sim.day()}
+	sim.events_today.append(ev)
+	var labels: Array = sim.mode._my_events().map(func(e): return e[0])
+	assert_true(labels.any(func(l): return "Go to your duel with" in l), "your duel is offered")
+	H.stop(sim)

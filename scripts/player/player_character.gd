@@ -303,4 +303,12 @@ func _activity_word() -> String:
 			return "training"
 		"incense":
 			return "lighting incense"
+		"meditate":
+			return "meditating"
+		"breathe":
+			return "doing breathing exercises"
+		"listen":
+			return "listening to the lecture"
+		"exam":
+			return "being examined"
 	return "sitting"
