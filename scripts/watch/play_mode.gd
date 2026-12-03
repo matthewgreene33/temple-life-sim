@@ -1021,6 +1021,7 @@ func _do_hide() -> void:
 		return
 	if not player.scheme.has("target"):
 		player.scheme = {"type": "steal", "target": player.carrying["owner"], "stage": "carrying"}
+	player.scheme["stash"] = {"id": "log", "name": "a hollow log in the Woodshed", "tile": player.tile, "far": 0.9}   # where you are standing
 	sim.hide_loot(player)
 	_toast("The loot is in the hollow log.")
 
