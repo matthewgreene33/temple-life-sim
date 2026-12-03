@@ -39,6 +39,7 @@ const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
 const Standing = preload("res://scripts/standing.gd")
 const Animals = preload("res://scripts/animals.gd")
+const Authority = preload("res://scripts/authority.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -119,6 +120,7 @@ var roofs                      # tile roofs that fade on hover or when someone i
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
+var authority                  # who can scold or punish whom (scripts/authority.gd)
 var _to_bury: Array = []       # the newly dead, taken out of the cast at the start of the next step
 
 var total_minutes := START_MINUTE
@@ -277,6 +279,8 @@ func _ready() -> void:
 	law.setup(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
+	authority = Authority.new()
+	authority.setup(self, season_seed * 41 + 3)
 	animals = Animals.new()
 	add_child(animals)
 	animals.setup(self, season_seed * 37 + 11)
@@ -421,6 +425,8 @@ func _sim_step(m: float) -> void:
 	structures.step(m)
 	if animals != null:
 		animals.step(m)
+	if authority != null:
+		authority.npc_step(m)
 
 
 func _once(key: String) -> bool:
@@ -585,6 +591,8 @@ func _new_day() -> void:
 		kin.new_day()
 	if standing != null:
 		standing.new_day()
+	if authority != null:
+		authority.new_day()
 
 
 # ---------------------------------------------------------------- fire, smoke and temperature

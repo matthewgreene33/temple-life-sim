@@ -136,3 +136,27 @@ func test_smashing_takes_time_and_you_must_be_next_to_it() -> void:
 	H.advance(sim, 10)
 	assert_true(st.hp_frac(t) < hp0, "the blow lands when the action finishes")
 	H.stop(sim)
+
+
+func test_take_over_anyone_and_authority_decides() -> void:
+	var sim = H.start(tree, 77)
+	sim.mode.set_watch(false)
+	var cook = sim.cast.filter(func(x): return x.role == "cook")[0]
+	var cook_id: int = cook.id
+	var mem: int = cook.memories.size()
+	sim.mode.take_over(cook)
+	assert_eq(sim.mode.player, cook, "you are now the cook")
+	assert_true(cook.get("controlled") == true, "under your control")
+	assert_eq(cook.id, cook_id, "same person, same id")
+	assert_eq(cook.memories.size(), mem, "their memories came with them")
+	assert_eq(sim.kitchen.cook(), cook, "and still the temple's cook")
+	var au = sim.authority
+	var outer = sim.cast.filter(func(x): return x.role == "outer" and x != cook)[0]
+	var prior = sim.cast.filter(func(x): return x.role == "prior")[0]
+	assert_eq(au.punish(outer, prior, "kneel"), "refused", "an outer disciple cannot punish the Prior")
+	outer.face = 0.0
+	var res: String = au.scold(prior, outer, "slacking")
+	assert_eq(res, "accepted", "the Prior's scolding lands")
+	var r2: String = au.scold(outer, prior, "")
+	assert_true(r2 in ["ignored", "scolded_back"], "a junior scolding the Prior is ignored or scolded back")
+	H.stop(sim)

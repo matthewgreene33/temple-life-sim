@@ -446,9 +446,35 @@ func cook_skill(d) -> float:
 	return float(skill.get(d.id, 0.4))
 
 
-func _serve(ev: Dictionary, key: String) -> void:
+## Whoever is actually cooking: the cook if they're at the stove, otherwise anyone else who is.
+func _at_the_stove(ev: Dictionary):
 	var c = cook()
-	var at_stove: bool = c != null and not c.down and (c.activity == "cook" or c.goal_key == "cook:" + ev["id"])
+	if c != null and not c.down and (c.activity == "cook" or c.goal_key == "cook:" + ev["id"]):
+		return c
+	for d in sim.cast:
+		if d.activity == "cook" and not d.down and d != c:
+			return d
+	return null
+
+
+func _serve(ev: Dictionary, key: String) -> void:
+	var official = cook()
+	var c = _at_the_stove(ev)
+	var at_stove: bool = c != null
+	if c == null:
+		c = official
+	elif c != official:
+		# Someone else cooked. People notice; the cook takes it as help or as an insult.
+		sim.log_event("[b]%s cooked %s[/b] instead of the cook." % [sim.link(c), ev["name"].to_lower()], true)
+		c.add_memory("I cooked %s for the whole temple." % ev["name"].to_lower(), 0.6)
+		if official != null:
+			if official.goal_key.begins_with("cook:") or official.activity == "cook" or official.tv("pride") > 0.6:
+				official.add_grudge(c, 0.1, "took over my kitchen")
+				official.say("Who said you could touch my stove?")
+			else:
+				official.add_affection(c, 0.1)
+		if not skill.has(c.id):
+			skill[c.id] = clampf(0.15 + 0.3 * c.tv("diligence"), 0.0, 1.0)
 	var cold: bool = outdoor_temperature() < 8.0
 	var dumplings: bool = ev["id"] == "supper" and amount("flour") >= 1.0 and (amount("greens") >= 1.0 or amount("tofu") >= 1.0)
 	var parts: Array = []

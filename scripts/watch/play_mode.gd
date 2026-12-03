@@ -155,6 +155,58 @@ func _free_bed(id: int) -> Dictionary:
 	return sim.map.beds[0]
 
 
+## Anyone can cook. At the stove from up to an hour before a meal until it is served.
+func _do_cook() -> void:
+	var m: float = sim.minute_of_day()
+	var next: Dictionary = {}
+	for ev in sim.events_today:
+		if ev.get("kind", "") == "meal" and float(ev["start"]) > m - 5.0 and float(ev["start"]) - m <= 60.0:
+			next = ev
+			break
+	if next.is_empty():
+		_toast("Nothing to cook for yet: come back within the hour before a meal.")
+		return
+	player.face_tile = sim.map.COOK_SPOT + Vector2i(1, 1)
+	player._start_until("cook", float(next["start"]) + 5.0, "Cooking %s" % next["name"].to_lower(), Callable())
+	if sim.kitchen.cook() != null and sim.kitchen.cook() != player:
+		sim.log_event("%s takes over the stove to cook %s." % [sim.link(player), next["name"].to_lower()], true)
+
+
+## Take control of anyone: their body, history, role and duties become yours. The person you
+## were carries on under their own mind. Works by turning the person into a PlayerCharacter in
+## place (set_script keeps every reference other systems hold to them).
+func take_over(d) -> void:
+	if d == null or d == player or d.get("dead") or d.get("gone"):
+		return
+	var keep := {}
+	for prop in d.get_property_list():
+		if prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			keep[prop["name"]] = d.get(prop["name"])
+	var pos: Vector2 = d.position
+	var vis: bool = d.visible
+	var old = player
+	d.set_script(PlayerCharacter)
+	for k in keep.keys():
+		d.set(k, keep[k])
+	d.position = pos
+	d.visible = vis
+	d.controlled = false
+	if old != null:
+		old.set_controlled(false)
+		old.selected = false
+	player = d
+	if sim.get("crime") != null:
+		sim.crime.register(d)
+	if sim.get("law") != null:
+		sim.law.register(d)
+	d.set_controlled(not watch)
+	sim.log_event("[b]You are now %s[/b] (%s, %s)." % [sim.link(d), d.rank, d.role], true)
+	sim.select(d)
+	if sim.ui != null:
+		sim.ui.rebuild_feed()
+		sim.ui.refresh()
+
+
 func is_player(d) -> bool:
 	return d != null and d == player
 
@@ -417,8 +469,17 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
 			continue
+		if not who.get("dead"):
+			add.call(title, "Take control of %s" % who.short_name(), func(): take_over(who))
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
+			var au = sim.get("authority")
+			if au != null:
+				var why: String = "slacking" if who.activity in ["nap", "slack"] else ""
+				add.call(title, "Scold %s" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): au.scold(player, who, why)}))
+				add.call(title, "Order them to kneel", func(): _order({"kind": "call", "who": who, "fn": func(): au.punish(player, who, "kneel", why)}))
+				add.call(title, "Order them to scrub the flagstones", func(): _order({"kind": "call", "who": who, "fn": func(): au.punish(player, who, "scrub", why)}))
+				add.call(title, "Send them to bed without supper", func(): _order({"kind": "call", "who": who, "fn": func(): au.punish(player, who, "no_supper", why)}))
 			add.call(title, "Challenge to a duel", func(): _order({"kind": "challenge", "who": who}))
 			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "fn": func(): _do_pickpocket(who)}))
 			if who.activity == "train":
@@ -457,6 +518,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(ttl, "Sit and eat%s" % ((": " + dish) if dish != "" else ""), func(): _order({"kind": "eat", "tile": seat_t}))
 				elif obj == "seat":
 					add.call(ttl, "Sit here", func(): _order({"kind": "sit", "tile": seat_t}))
+		if obj == "stove":
+			add.call("Stove", "Cook the next meal", func(): _order({"kind": "call", "tile": map.COOK_SPOT, "fn": func(): _do_cook()}))
 		if t == map.BOARD or t == map.BOARD_FRONT:
 			add.call("Notice board", "Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT}))
 		if t == player.bed_tile:
@@ -503,8 +566,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call(ft2, "Lend a hand (repair or tend)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "fn": func(): st.player_repair(t)}))
 				if broken or roof_bad:
 					add.call(ft2, "Post a work order", func(): st.post_work_order(t))
-			if watch == false and (st.parts.has(t) or roof_bad):
-				pass
+			if st.parts.has(t) and not bool(st.parts[t]["broken"]):
+				var pn: String = st.parts[t]["name"].capitalize()
+				add.call(pn, "Smash it", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): st.player_smash(player, t)}))
 		# --- the ground itself
 		if t in map.training_spots:
 			add.call("Training ground", "Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]}))
