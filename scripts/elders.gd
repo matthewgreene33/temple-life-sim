@@ -387,7 +387,7 @@ func _inspect_stop(elder, g: Dictionary, findings: Array) -> void:
 func excused(d) -> bool:
 	if d == null:
 		return true
-	if bool(d.get("gone")) or d.is_down() or not sim.cast.has(d):
+	if bool(d.get("gone")) or bool(d.get("dead")) or d.is_down() or not sim.cast.has(d):
 		return true
 	var od = sim.get("outdoors")
 	if od != null and od.get("medicine") != null and od.medicine.is_sick(d):
@@ -453,7 +453,7 @@ func on_death(d) -> void:
 func summon(culprit, why: String, extra := 0.0) -> bool:
 	if culprit == null or summons.has(culprit.id) or excused(culprit) or culprit.role in ["elder", "prior"]:
 		return false
-	var pool: Array = elders.filter(func(e): return not e.gone and not e.is_down() and e != culprit)
+	var pool: Array = elders.filter(func(e): return not e.gone and not e.dead and not e.is_down() and e != culprit)
 	if pool.is_empty():
 		return false
 	var elder = pool[0]

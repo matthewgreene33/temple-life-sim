@@ -60,6 +60,7 @@ var parts := {}        # Vector2i -> {mat, hp, max, kind, name, orig_kind, broke
 var roofs := {}        # room id -> {hp, max, broken}
 var debris := {}       # Vector2i -> {amount, mat}
 var stock := {}
+var vandal_marks := {}    # person id -> times seen damaging the temple
 var builders := {}     # disciple id -> {skill, master, repairs}
 var reserved := {}     # job key -> {who, until}
 var work_orders := {}  # job key -> true (the player asked for it)
@@ -341,7 +342,7 @@ func _vandal_seen(t: Vector2i, p: Dictionary, by, broke: bool) -> void:
 		return   # in the middle of a fight, nobody stops to keep score
 	var witnesses: Array = []
 	for d in sim.cast:
-		if d != by and not d.asleep and not d.is_down() and not d.gone and absi(d.tile.x - t.x) + absi(d.tile.y - t.y) <= 7:
+		if d != by and not d.asleep and not d.is_down() and not d.gone and not d.dead and absi(d.tile.x - t.x) + absi(d.tile.y - t.y) <= 7:
 			witnesses.append(d)
 	if witnesses.is_empty():
 		return
@@ -359,9 +360,17 @@ func _vandal_seen(t: Vector2i, p: Dictionary, by, broke: bool) -> void:
 			reporter = d
 	reporter.say("Hey! Stop that! That is the temple!" if broke else "Careful! You are cracking the %s!" % p["name"].trim_prefix("the "))
 	by.face -= 0.05
-	if broke and best > 0.35 and sim.get("elders") != null:
-		sim.log_event("%s saw %s smash the %s and goes straight to the Elders." % [sim.link(reporter), sim.link(by), p["name"]], true)
-		sim.elders.summon(by, "smashed the %s" % p["name"], 0.25)
+	for d in witnesses:
+		if d != reporter and d.tv("courage") > 0.5 and rng.randf() < 0.5:
+			d.say(["Are you mad?!", "Stop! Somebody get the Elders!", "That was the temple!"][rng.randi_range(0, 2)])
+	# Breaking the temple, seen: expulsion. Cracking it: a summons, and they will remember.
+	vandal_marks[by.id] = int(vandal_marks.get(by.id, 0)) + 1
+	if broke and sim.get("law") != null and sim.law.has_method("expel_for"):
+		sim.log_event("%s saw %s smash the %s and runs for the Elders." % [sim.link(reporter), sim.link(by), p["name"]], true)
+		var judge = sim.law.get("judge")
+		sim.law.expel_for(by, "smashed the %s" % p["name"], judge if judge != null and judge != by else null)
+	elif best > 0.35 and sim.get("elders") != null and (vandal_marks[by.id] >= 2 or reporter.role in ["elder", "prior"]):
+		sim.elders.summon(by, "kept damaging the %s" % p["name"], 0.3)
 
 
 func _cause_text(cause: String, by) -> String:

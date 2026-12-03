@@ -234,8 +234,7 @@ func die(cause: String, by = null) -> void:
 	killer = by
 	died_day = sim.day()
 	_abort()
-	down = true
-	gone = true
+	down = true   # (not "gone": the body stays on the map until dawn; sim.bury takes them out of the cast)
 	asleep = false
 	path.clear()
 	plan.clear()
@@ -429,7 +428,7 @@ var hold_until := 0.0   # busy with a joint action until this sim time
 
 
 func tick(m: float) -> void:
-	if gone:
+	if gone or dead:
 		return
 	if activity == "eat":
 		hunger = maxf(0.0, hunger - 0.045 * m)   # a bowl actually fills you, minute by minute
