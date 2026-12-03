@@ -542,16 +542,6 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call("Floor", "Dust here (you need a broom from the shed)", func(): _toast("Fetch a broom from the woodshed first."), true)
 		if map.walkable(t):
 			add.call("Ground", "Walk here", func(): _order({"kind": "walk", "tile": t}))
-	# --- the Season itself: save, load, start over (always there, in both modes)
-	add.call("Season", "Save the Season now", func(): sim.save_season())
-	var saved: String = SeasonSave.peek_label() if sim.persist else ""
-	if saved != "":
-		add.call("Season", "Load the saved Season (%s)" % saved, func(): sim.load_season())
-	else:
-		add.call("Season", "Load the saved Season (none yet)", func(): pass, true)
-	if sim.ui.alerts != null and not sim.ui.alerts.alerts.is_empty():
-		add.call("Season", "Clear the alerts", func(): sim.ui.alerts.clear_all())
-	add.call("Season", "Start a new Season", func(): sim.new_season())
 	if groups.is_empty():
 		return
 	if _menu == null:
