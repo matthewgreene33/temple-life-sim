@@ -416,24 +416,24 @@ func player_report(player, a) -> void:
 const PLAYER_MEMORY := 2880.0     # "recently": the last two days
 ## Feed lines the player saw with their own eyes, read for what they show. First match wins.
 const CLASSIFY := [
-	["murder", ["kills ", "murder", "struck down in the dark"]],
-	["poisoning", ["rat bane", "poison"]],
-	["arson", ["lighting rags", "sets a fire", "set a fire", "torch"]],
-	["array_sabotage", ["inscription", "guardian array stone"]],
-	["armed_assault", ["cuts down", "with a knife", "blade flashes"]],
-	["assault", ["knocks ", "beats ", "beat ", "hits ", "strikes "]],
-	["theft", ["takes ", "lifts the", "steal", "pocket", "sleeve"]],
-	["property_damage", ["smash", "kicking dust", "cracks the", "breaks the"]],
-	["brawl", ["come to blows", "brawl", "scuffle"]],
-	["desecration", ["defil", "smears ash", "deface"]],
-	["slack", ["napping", "asleep on the job", "sleeping through chores", "instead of dusting"]],
-	["wasting_stores", ["raid the kitchen", "raids the kitchen", "stuffs", "gorges"]],
-	["mischief", ["wine", "sneaks", "prank", "dice", "moustache", "village", "forbidden"]],
+	["murder", ["kills ", "killing "]],
+	["poisoning", ["rubs rat bane", "rubbing something into", "pockets a twist of rat bane", "slipping something into"]],
+	["arson", ["lighting rags", "sets a fire", "setting a fire"]],
+	["array_sabotage", ["chips the inscription", "chipping the inscription"]],
+	["armed_assault", ["cuts down", "draws a blade", "with a knife"]],
+	["assault", ["knocks ", "beats ", "beating ", "hits ", "strikes ", "attacking "]],
+	["theft", ["from the chest", "lifts the", "from their chest", "'s sleeve", "pockets ", "stealing ", "taking "]],
+	["property_damage", ["smashes", "smashing", "kicks dust", "kicking dust", "damaging the"]],
+	["brawl", ["come to blows", "brawling"]],
+	["desecration", ["defiles", "defiling", "smears ash", "defacing"]],
+	["slack", ["napping", "naps ", "instead of dusting", "sleeping through chores"]],
+	["wasting_stores", ["raids the kitchen", "raid the kitchen"]],
+	["mischief", ["drinks wine", "smuggle", "sneaks ", "nails ", "draws a moustache", "rings the bell at", "plays dice"]],
 ]
 
 
 static func classify(text: String) -> String:
-	var t := text.to_lower()
+	var t := " " + text.to_lower()
 	for row in CLASSIFY:
 		for k in row[1]:
 			if t.contains(k):

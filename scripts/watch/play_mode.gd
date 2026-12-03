@@ -1253,13 +1253,24 @@ func _note_seen(entry: Dictionary, ids: Array) -> void:
 	if sim.get("word") == null or player == null or ids.is_empty() or ids[0] == player.id or not sim.by_id.has(ids[0]):
 		return
 	var who = sim.by_id[ids[0]]
+	if who.get("fight") != null:
+		return   # blow-by-blow of a duel or a spar is not a misdeed
 	if not knowledge.can_see_person(who) or absi(who.tile.x - player.tile.x) + absi(who.tile.y - player.tile.y) > 10 or player.asleep:
 		return
-	if not entry["public"]:
-		entry["known"] = true
 	var re := RegEx.new()
 	re.compile("\\[[^\\]]*\\]")
 	var line: String = re.sub(entry["text"], "", true).strip_edges()
+	var stamp := RegEx.new()
+	stamp.compile("^(\\([a-z]+\\)\\s*)?Day \\d+ [\\d:]+ [ap]\\.m\\.\\s*")
+	line = stamp.sub(line, "").strip_edges()
+	# Thoughts, plans and feelings are not something anyone can see.
+	for w in [" plans ", " decides ", " thinking ", "grudge", "ambition", " feels ", " wonders ", " hopes ", " wants "]:
+		if line.contains(w):
+			return
+	if not entry["public"]:
+		if sim.word.classify(line.trim_prefix(who.short_name())) == "":
+			return   # a quiet moment, not worth remembering
+		entry["known"] = true   # a misdeed done in front of you is no secret to you
 	if line.length() > 140:
 		line = line.substr(0, 137) + "..."
 	var rest: String = line.trim_prefix(who.short_name()).strip_edges()

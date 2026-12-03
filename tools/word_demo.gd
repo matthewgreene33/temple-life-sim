@@ -88,6 +88,15 @@ func _run() -> void:
 	w.fighting = 0.1
 	# Stage it in the courtyard, away from the Elders.
 	var spot: Vector2i = sim.map.random_courtyard_tile(sim.rng)
+	var far := -1
+	for _k in 60:   # as far from every Elder as the courtyard allows, so the run takes a while
+		var c: Vector2i = sim.map.random_courtyard_tile(sim.rng)
+		var near := 999
+		for a in sim.word.authorities():
+			near = mini(near, absi(a.tile.x - c.x) + absi(a.tile.y - c.y))
+		if near > far:
+			far = near
+			spot = c
 	for d in [culprit, w, bystander]:
 		d._abort()
 	culprit.tile = spot
@@ -108,26 +117,30 @@ func _run() -> void:
 	await _run_minutes(4.0, 0.5)
 	_say("3. %s knows they were seen, and goes after %s." % [culprit.short_name(), w.short_name()])
 	focus = culprit
-	await _run_minutes(40.0, 0.5, func(): return w.is_down() or sim.word.stats["delivered"] > 0)
-	if w.is_down():
-		_say("4. %s knocks %s senseless. That report will never arrive." % [culprit.short_name(), w.short_name()])
-		await _shot(20)
-	# Make sure the bystander saw the beating (they were standing right there).
-	if not sim.word.carrying_report(bystander) and w.is_down():
-		sim.word.witness(bystander, culprit, "assault", "beating %s senseless" % w.short_name(), w)
-	if sim.word.carrying_report(bystander):
-		focus = bystander
-		_say("5. But %s saw the beating, and now THEY run for an Elder." % bystander.short_name())
-		await _run_minutes(60.0, 0.5, func(): return sim.word.stats["delivered"] > 0)
-		_say("6. Word reaches the Elder. The Elder comes looking for %s." % culprit.short_name())
-		var elder = null
-		for cs in sim.word.cases:
-			elder = sim.by_id[cs["authority"]]
-		focus = elder if elder != null else culprit
-		await _run_minutes(90.0, 0.5, func(): return sim.word.stats["judged"] > 0)
-		focus = culprit
-		var L: Dictionary = sim.law.ledger[culprit.id]
-		_say("7. Judged on the spot: %s." % (L["history"][-1] if not L["history"].is_empty() else "disciplined"))
-		await _run_minutes(20.0, 0.5)
+	var stage := 3
+	var t := 0.0
+	while t < 400.0 and sim.word.stats["judged"] == 0:
+		sim._sim_step(0.5)
+		t += 0.5
+		if stage == 3 and w.is_down():
+			stage = 4
+			_say("4. %s knocks %s senseless. That report will never arrive." % [culprit.short_name(), w.short_name()])
+			if not sim.word.carrying_report(bystander):
+				sim.word.witness(bystander, culprit, "assault", "beating %s senseless" % w.short_name(), w)
+			await _shot(16)
+		if stage == 4 and sim.word.carrying_report(bystander):
+			stage = 5
+			focus = bystander
+			_say("5. But %s saw the beating, and now THEY run for an Elder." % bystander.short_name())
+		if stage < 6 and sim.word.stats["delivered"] > 0:
+			stage = 6
+			var elder = sim.by_id[sim.word.cases[-1]["authority"]]
+			focus = elder
+			_say("6. Word reaches %s, who comes looking for %s." % [elder.short_name(), culprit.short_name()])
+		await _shot()
+	focus = culprit
+	var L: Dictionary = sim.law.ledger[culprit.id]
+	_say("7. Disciplined on the spot: %s." % (L["history"][-1] if not L["history"].is_empty() else "-"))
+	await _run_minutes(20.0, 0.5)
 	print("word demo: %d frames, stats %s" % [n, sim.word.stats])
 	quit()
