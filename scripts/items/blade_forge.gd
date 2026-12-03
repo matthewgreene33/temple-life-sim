@@ -197,11 +197,7 @@ static func _give_will(rng: RandomNumberGenerator, b) -> void:
 static func _make_lineage(rng: RandomNumberGenerator, b, n: int) -> Array:
 	var out: Array = []
 	var eras: Array = ERAS.duplicate()
-	for i in range(eras.size() - 1, 0, -1):   # seeded: Array.shuffle() uses the global RNG
-		var j := rng.randi_range(0, i)
-		var tmp = eras[i]
-		eras[i] = eras[j]
-		eras[j] = tmp
+	Seeded.shuffle(eras, rng)
 	var smith := _person(rng)
 	var mat: String = Blade.MATERIALS[b.material]["name"]
 	var src := "" if b.source_beast == "" else " of the %s" % b.source_beast

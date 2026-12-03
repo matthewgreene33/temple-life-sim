@@ -90,6 +90,63 @@ func test_raid_resolves() -> void:
 	H.stop(sim)
 
 
+## One raider left at an Array stone, with the cast stood well away from it.
+func _lone_raider_at_stone(sim):
+	var hh = sim.season.hearts
+	hh._plan_raid("banner")
+	hh.raid["target_kind"] = "node"
+	hh.start_raid_now()
+	var u = hh.units[0]
+	for o in hh.units.duplicate():
+		if o != u:
+			hh.units.erase(o)
+			o.queue_free()
+	var i: int = int(hh.raid["node"])
+	u.tile = sim.season.node_tile(i)
+	u.target = u.tile
+	u.state = "holding"
+	var far: Vector2i = sim.map.GATE_INSIDE
+	if absi(far.x - u.tile.x) + absi(far.y - u.tile.y) < 6:
+		far = sim.map.PRIOR_SPOT
+	for d in sim.cast:
+		d.tile = far
+	return u
+
+
+func test_raiders_chip_only_when_left_alone() -> void:
+	var sim := H.start(tree, 8)
+	H.advance(sim, 600)
+	var hh = sim.season.hearts
+	var u = _lone_raider_at_stone(sim)
+	var i: int = int(hh.raid["node"])
+	var before: float = sim.season.node_charge(i)
+	hh._raid_minute(sim.minute_of_day())
+	assert_true(sim.season.node_charge(i) < before, "an undisturbed raider chips at the stone")
+	# A defender steps up: while they fight, the stone is left alone.
+	var hero = sim.cast[1]
+	hero.tile = u.tile + Vector2i(1, 0) if sim.map.walkable(u.tile + Vector2i(1, 0)) else u.tile + Vector2i(-1, 0)
+	hero.goal_key = "season:defend"
+	before = sim.season.node_charge(i)
+	hh._raid_minute(sim.minute_of_day())
+	if not u.is_down():
+		assert_eq(sim.season.node_charge(i), before, "a raider being fought does not chip")
+	H.stop(sim)
+
+
+func test_beaten_raider_breaks_off_from_the_stone() -> void:
+	var sim := H.start(tree, 8)
+	H.advance(sim, 600)
+	var hh = sim.season.hearts
+	var u = _lone_raider_at_stone(sim)
+	var i: int = int(hh.raid["node"])
+	u.wounds["cut"] = 0.8   # beaten: under a quarter of their strength
+	var before: float = sim.season.node_charge(i)
+	hh._raid_minute(sim.minute_of_day())
+	assert_eq(u.state, "fleeing", "a beaten raider runs")
+	assert_eq(sim.season.node_charge(i), before, "and chips no more")
+	H.stop(sim)
+
+
 func test_every_heart_type_exposes() -> void:
 	var sim := H.start(tree, 9)
 	var hh = sim.season.hearts

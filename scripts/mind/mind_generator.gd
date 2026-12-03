@@ -14,7 +14,7 @@ const MIN_DISTANCE := 0.16
 static func shape_cast(rng: RandomNumberGenerator, cast: Array) -> void:
 	var p: Dictionary = MindData.personality()
 	var targets: Array = p["archetypes"].duplicate()
-	_shuffle(rng, targets)
+	Seeded.shuffle(targets, rng)
 	var outers: Array = cast.filter(func(x): return x.role == "outer")
 	var assigned := {}
 	for i in mini(targets.size(), outers.size()):
@@ -78,7 +78,7 @@ static func _roll(rng: RandomNumberGenerator, d, arche: Dictionary) -> void:
 	# Spikes, not averages: two or three extremes.
 	m.spikes.clear()
 	var pool: Array = traits.duplicate()
-	_shuffle(rng, pool)
+	Seeded.shuffle(pool, rng)
 	var n_spikes := rng.randi_range(2, 3)
 	var arche_set: Dictionary = arche.get("set", {})
 	for t in arche_set.keys():
@@ -184,7 +184,7 @@ static func _quirks_coping_voice(rng: RandomNumberGenerator, d) -> void:
 	var p: Dictionary = MindData.personality()
 	var m = d.mind
 	var qs: Array = MindData.quirks().map(func(q): return q["text"])
-	_shuffle(rng, qs)
+	Seeded.shuffle(qs, rng)
 	d.quirks = qs.slice(0, rng.randi_range(2, 3))
 	var best := ""
 	var best_s := -INF
@@ -211,7 +211,7 @@ static func _quirks_coping_voice(rng: RandomNumberGenerator, d) -> void:
 		tics.append_array(v["terse_tics"])
 	if tics.is_empty():
 		tics.append_array(v["casual_tics"])
-	_shuffle(rng, tics)
+	Seeded.shuffle(tics, rng)
 	m.voice = {"tics": tics.slice(0, 2), "terse": d.tv("sociability") < 0.15}
 
 
@@ -318,11 +318,3 @@ static func _restore(d, s: Dictionary) -> void:
 	m.voice = s["voice"]
 	m.hook = s["hook"]
 	m.archetype = s["archetype"]
-
-
-static func _shuffle(rng: RandomNumberGenerator, arr: Array) -> void:
-	for i in range(arr.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = arr[i]
-		arr[i] = arr[j]
-		arr[j] = tmp

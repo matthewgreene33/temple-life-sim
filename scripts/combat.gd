@@ -40,7 +40,6 @@ var pending_duels: Array = []   # duel events for future days
 var duel_count := 0
 var encounter = null            # beast_encounter.gd: omens, sealing, taming, bargaining, trophies
 var _guard := {}                # fighters with a raised guard this round (the "guard" effect)
-var _acc := 0.0
 
 
 func _get_encounter():
@@ -76,11 +75,8 @@ static func make_blade(r: RandomNumberGenerator) -> Dictionary:
 
 # ---------------------------------------------------------------- main loop
 
-func step(m: float) -> void:
-	_acc += m
-	while _acc >= 1.0:
-		_acc -= 1.0
-		_round()
+func step(_m: float) -> void:
+	_round()   # main.gd steps the sim in whole game minutes
 
 
 func _round() -> void:

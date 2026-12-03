@@ -123,11 +123,11 @@ func _active(d) -> bool:
 	return _alive(d) and not d.is_down()
 
 
-## Can o see d? Same room, both out in the open, or face to face. Prefers a shared line-of-sight
-## helper on the sim if one exists, so every system agrees on what "seeing through walls" means.
+## Can o see d? Uses the map's shared line-of-sight rule (same room, or one step across a doorway),
+## so every system agrees on what "seeing through walls" means.
 func can_see(o, d) -> bool:
-	if sim.has_method("can_see"):
-		return sim.can_see(o, d)
+	if sim.map.has_method("in_view"):
+		return sim.map.in_view(o.tile, d.tile)
 	if _dist(o.tile, d.tile) <= 1:
 		return true
 	var m = sim.map

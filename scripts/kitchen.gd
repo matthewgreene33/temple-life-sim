@@ -1103,7 +1103,7 @@ func _witness_check(d, plot: int, radius: int, base: float, what: String, offenc
 			plots[plot]["witnesses"][o.id] = strength
 			o.add_memory("Saw %s %s." % [d.short_name(), what], 0.6 + 0.2 * strength)
 			sim.log_event("%s sees %s %s." % [sim.link(o), sim.link(d), what], false)
-			if offence != "" and sim.get("word") != null:
+			if offence != "" and sim.get("word") != null and sim.word.can_see(o, d):
 				sim.word.witness(o, d, offence, what, sim.by_id.get(plots[plot]["target"]))
 
 

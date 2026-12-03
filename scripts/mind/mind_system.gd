@@ -421,7 +421,7 @@ func _witnesses(d, a: Dictionary, partner) -> bool:
 		if o == d or o.asleep or o.is_down():
 			continue
 		var dist := _dist(d, o)
-		if dist > sight:
+		if dist > sight or not sim.map.in_view(o.tile, d.tile):
 			continue
 		if secretive:
 			var chance: float = 0.55 * (1.0 - float(dist) / float(sight + 1)) + 0.25 * o.tv("curiosity") - 0.2 * (1.0 - d.tv("courage")) * 0.5
@@ -732,7 +732,7 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 		"lose_letter":
 			if rng.randf() < 0.3:
 				# Only someone actually nearby can find it.
-				var near_finders: Array = sim.cast.filter(func(o): return o != d and not o.asleep and not o.is_down() and _dist(o, d) <= SIGHT)
+				var near_finders: Array = sim.cast.filter(func(o): return o != d and not o.asleep and not o.is_down() and _dist(o, d) <= SIGHT and sim.map.in_view(o.tile, d.tile))
 				var finder = near_finders[rng.randi_range(0, near_finders.size() - 1)] if not near_finders.is_empty() else null
 				var c2 = m.crush()
 				if finder != null and c2 != null:
@@ -937,7 +937,7 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 		"defend":
 			var bully = null
 			for o in sim.cast:
-				if o != d and o != partner and float(partner.rel_to(o.id)["grudge"]) > 0.2 and _dist(o, d) <= SIGHT:
+				if o != d and o != partner and float(partner.rel_to(o.id)["grudge"]) > 0.2 and _dist(o, d) <= SIGHT and sim.map.in_view(o.tile, d.tile):
 					bully = o
 			if bully != null:
 				if bully.tv("courage") < d.tv("courage"):
@@ -986,7 +986,7 @@ func _confess(d, partner) -> void:
 		m.crush_id = -1
 		m.abandon_ambition("rejected")
 		for o in sim.cast:
-			if o != d and o != partner and _dist(o, d) <= SIGHT:
+			if o != d and o != partner and _dist(o, d) <= SIGHT and sim.map.in_view(o.tile, d.tile):
 				var k := "rejected:%d" % d.id
 				o.mind.beliefs[k] = {"key": k, "kind": "rumour", "about": d.id, "partner": partner.id, "action": "", "level": 0,
 					"truth": true, "secret": false, "juicy": 0.9, "valence": -0.3, "source": "saw it", "day": sim.day(),

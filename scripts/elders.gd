@@ -83,19 +83,10 @@ func setup() -> void:
 		info[d.id]["strictness"] = _strictness_of(d)
 
 
-## Seeded shuffle (Array.shuffle() uses the global RNG, which breaks same-seed replays).
-func _shuffle(a: Array) -> void:
-	for i in range(a.size() - 1, 0, -1):
-		var j: int = sim.rng.randi_range(0, i)
-		var t = a[i]
-		a[i] = a[j]
-		a[j] = t
-
-
 ## Make sure a temple with several Elders has a spread: not all strict, not all soft.
 func _shape_strictness() -> void:
 	var order: Array = elders.duplicate()
-	_shuffle(order)
+	Seeded.shuffle(order, sim.rng)
 	var kinds := ["strict", "gentle", "fair", "harsh"]
 	for i in order.size():
 		var d = order[i]
@@ -333,7 +324,7 @@ func _plan_round(elder) -> Array:
 	st["done"] = true
 	var groups: Array = _groups()
 	groups = groups.filter(func(g): return not checked_today.has(g["key"]))
-	_shuffle(groups)
+	Seeded.shuffle(groups, sim.rng)
 	var n_stops: int = clampi(2 + int(round(strictness(elder) * 3.0)), 2, 5)
 	var plan: Array = [{"call": _begin_round.bind(elder)}]
 	var findings: Array = []
