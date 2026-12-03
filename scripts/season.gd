@@ -449,6 +449,8 @@ func end_season(kind: String, cause: String, blame: String) -> void:
 		return
 	ended = true
 	state = "ended"
+	if sim.get("director") != null:
+		sim.director.season_over()
 	var title := "Descent"
 	var line := "Everybody is walk down mountain. Knees is complain. Season is finish."
 	var cause_key := cause
@@ -496,7 +498,8 @@ func chronicle_data() -> Dictionary:
 	return {"ending": ending.get("kind", ""), "cause": ending.get("cause", ""), "title": ending.get("title", ""),
 		"line": ending.get("line", ""), "blame": ending.get("blame", ""), "day": ending.get("day", sim.day()),
 		"length_days": length_days, "favour": favour, "seal": seal_strength(),
-		"lives": lives, "hearts": hearts.chronicle_rows(), "moments": top.slice(0, 12)}
+		"lives": lives, "hearts": hearts.chronicle_rows(), "moments": top.slice(0, 12),
+		"storylines": sim.director.summary() if sim.get("director") != null else ""}
 
 
 # ---------------------------------------------------------------- disciples' extra goals
@@ -506,6 +509,8 @@ func extra_candidates(d) -> Array:
 	if ended:
 		return c
 	c.append_array(hearts.candidates(d))
+	if sim.get("visitors") != null:
+		c.append_array(sim.visitors.candidates(d))
 	if state == "bell" and not fates.has(d.id) and not hearts.held(d):
 		c.append({"key": "season:descend", "score": 1.3})
 	var room := burning_room_found()
@@ -524,6 +529,8 @@ func extra_candidates(d) -> Array:
 
 
 func plan_for(d, key: String) -> Array:
+	if key.begins_with("season:v:") and sim.get("visitors") != null:
+		return sim.visitors.plan_for(d, key)
 	if key.begins_with("season:h:") or key == "season:defend" or key == "season:hide" or key == "season:confined" or key == "season:banished":
 		return hearts.plan_for(d, key)
 	if key == "season:descend":
