@@ -80,6 +80,11 @@ var bark_text := ""
 var bark_left := 0.0
 var _repath := 0.0
 var _t := 0.0
+## Attack animation (combat view): one strike per base body, played by the anchors, so every
+## part (horns, wings, extra heads, tails) follows the body's attack. See _attack_pose().
+const ATTACK_TIME := 0.6
+var attack_left := 0.0
+var face := 1.0               # 1 = head to the right, -1 = mirrored toward a target on the left
 
 
 # ================================================================ generation
@@ -628,9 +633,85 @@ func _process(delta: float) -> void:
 	position = position.lerp(map.tile_center(tile), minf(1.0, delta * 4.0))
 	if hit_flash > 0.0:
 		hit_flash -= delta
+	if attack_left > 0.0:
+		attack_left = maxf(0.0, attack_left - delta)
 	if bark_left > 0.0:
 		bark_left -= delta
 	queue_redraw()
+
+
+## Start the body type's attack toward a target (anything with a position).
+func play_attack(target = null, _move: Dictionary = {}) -> void:
+	attack_left = ATTACK_TIME
+	if target != null and is_instance_valid(target) and absf(target.position.x - position.x) > 4.0:
+		face = 1.0 if target.position.x > position.x else -1.0
+
+
+## How far into the strike: below 0 is the wind-up, 1 is full reach, then back to rest.
+func attack_amount() -> float:
+	if attack_left <= 0.0:
+		return 0.0
+	var k := 1.0 - attack_left / ATTACK_TIME
+	if k < 0.35:
+		return -0.4 * sin(k / 0.35 * PI * 0.5)
+	if k < 0.5:
+		return lerpf(-0.4, 1.0, (k - 0.35) / 0.15)
+	return 1.0 - smoothstep(0.6, 1.0, k)
+
+
+## Whole-body lunge (offset) for the current strike, by base body.
+func _attack_offset(s: float) -> Vector2:
+	var up := sin(clampf(s, 0.0, 1.0) * PI)
+	match base_id:
+		"cat":
+			return Vector2(22.0 * s, -12.0 * up)
+		"ox":
+			return Vector2(16.0 * s, 0.0)
+		"serpent", "dragon":
+			return Vector2(6.0 * s, 0.0)
+		"centipede", "carp":
+			return Vector2(10.0 * s, -4.0 * up)
+		"toad":
+			return Vector2(0.0, 4.0 * up)
+	return Vector2(5.0 * s, 0.0)
+
+
+## The strike itself: moves the attachment points, so parts on them follow.
+func _attack_pose(a: Dictionary, s: float) -> void:
+	if s == 0.0:
+		return
+	var mv := func(key: String, d: Vector2) -> void:
+		a[key] = a[key] + d
+	var mv_all := func(key: String, d: Vector2) -> void:
+		var arr: Array = []
+		for p in a[key]:
+			arr.append(p + d)
+		a[key] = arr
+	match base_id:
+		"serpent", "dragon":
+			mv.call("head", Vector2(34.0 * s, -6.0 * s))
+		"centipede":
+			mv.call("head", Vector2(20.0 * s, 4.0 * s))
+			mv_all.call("legs", Vector2(4.0 * s, 0.0))
+		"cat":
+			mv.call("head", Vector2(6.0 * s, 4.0 * s))
+			mv_all.call("arms", Vector2(16.0 * s, -10.0 * s))
+		"ox":
+			mv.call("head", Vector2(12.0 * s, 12.0 * s))
+		"bird":
+			mv.call("head", Vector2(18.0 * s, 20.0 * s))
+		"ape":
+			mv_all.call("arms", Vector2(10.0 * maxf(s, 0.0), 26.0 * s))
+			mv.call("head", Vector2(4.0 * s, 4.0 * s))
+		"toad":
+			mv.call("head", Vector2(6.0 * s, -3.0 * s))
+		"carp":
+			mv.call("tail", Vector2(-8.0 * s, -18.0 * s))
+		"mantis":
+			mv_all.call("arms", Vector2(18.0 * s, 14.0 * s))
+			mv.call("head", Vector2(4.0 * s, 2.0 * s))
+		_:
+			mv.call("head", Vector2(12.0 * s, 0.0))
 
 
 func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
@@ -658,8 +739,10 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 58 * scale_f + sin(_t * 3.0) * 4.0, aura)
 	if alive and glow.a > 0.0:
 		draw_circle(Vector2.ZERO, 48 * scale_f, glow)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(scale_f, scale_f))
+	var strike := attack_amount() if alive else 0.0
+	draw_set_transform(_attack_offset(strike) * Vector2(face, 1.0) * scale_f, 0.0, Vector2(scale_f * face, scale_f))
 	var a := _body_anchors(tt)
+	_attack_pose(a, strike)
 	# 1. Back parts: wings, shell, spines.
 	var wings: Array = parts.filter(func(p): return p["kind"] == "wing")
 	for i in wings.size():
@@ -722,6 +805,10 @@ func _draw() -> void:
 			main_head = hp
 	var hr: float = a["head_r"]
 	_draw_head_parts(main_head, hr, body, dark, dead)
+	if base_id == "toad" and strike > 0.3:   # the toad's attack is its tongue
+		var tip := main_head + Vector2(70.0 * strike, 6.0)
+		draw_line(main_head + Vector2(hr * 0.6, 4), tip, Color(0.85, 0.35, 0.4), 4.0)
+		draw_circle(tip, 4.0, Color(0.9, 0.4, 0.45))
 	# 6. Front decorations.
 	if look.get("ribs", false) or look.get("cover_bones", false):
 		for i in 4:

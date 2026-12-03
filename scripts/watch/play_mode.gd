@@ -268,6 +268,8 @@ func _held_direction() -> Vector2i:
 ## Called by main._move_camera every frame, paused or not (§24a: the camera never freezes).
 func update_camera(delta: float) -> void:
 	var cam: Camera2D = sim.camera
+	if sim.combat_view != null and sim.combat_view.drive_camera(delta):
+		return
 	var keys_pan: bool = watch or sim.speed_index == 0
 	if keys_pan:
 		var dir := Vector2.ZERO
@@ -414,6 +416,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 	for pr in near_people:
 		var who = pr[1]
 		var title: String = "You (%s)" % who.short_name() if who == player else who.short_name()
+		if sim.combat_view != null and sim.combat_view.can_watch(who):
+			add.call(title, "Watch the fight", func(): sim.combat_view.watch(who))
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
 			continue

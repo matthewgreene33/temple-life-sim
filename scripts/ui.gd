@@ -261,6 +261,9 @@ func rebuild_feed() -> void:
 
 func on_meta_clicked(meta) -> void:
 	var s := str(meta)
+	if s.begins_with("watchfight:"):
+		sim.combat_view.watch_offered()
+		return
 	if s.begins_with("at:"):
 		var n := int(s.substr(3))
 		for e in sim.feed:

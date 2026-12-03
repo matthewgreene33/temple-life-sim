@@ -1,0 +1,14 @@
+{
+ "effect": "shadow/life-steal",
+ "fps": 20,
+ "frames": 45,
+ "size": [
+  184,
+  100
+ ],
+ "pivot": [
+  36,
+  92
+ ],
+ "columns": 5
+}

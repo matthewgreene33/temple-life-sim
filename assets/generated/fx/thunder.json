@@ -1,0 +1,14 @@
+{
+ "effect": "lightning/zap-hit",
+ "fps": 20,
+ "frames": 19,
+ "size": [
+  144,
+  112
+ ],
+ "pivot": [
+  76,
+  56
+ ],
+ "columns": 4
+}

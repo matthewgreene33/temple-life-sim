@@ -858,7 +858,7 @@ func _draw() -> void:
 		var glow: Color = blade["glow"]
 		draw_line(Vector2(8, 8), Vector2(18, -14), Color(glow, 0.35), 5.0)
 		draw_line(Vector2(8, 8), Vector2(18, -14), glow.lightened(0.3), 2.0)
-	if _art != null and _art.has_sword and fight != null:
+	if _art != null and _art.has_sword and fight != null and _art.attack == "":
 		var sd := Vector2(1, 0) if _art.facing == "right" else (Vector2(-1, 0) if _art.facing == "left" else Vector2(0, 1 if _art.facing == "down" else -1))
 		draw_line(sd * 6.0 + Vector2(0, -6), sd * 24.0 + Vector2(0, -14), Color(0.9, 0.93, 1.0), 3.0)   # the drawn blade
 		draw_line(sd * 6.0 + Vector2(0, -6), sd * 24.0 + Vector2(0, -14), Color(1, 1, 1, 0.5), 1.0)

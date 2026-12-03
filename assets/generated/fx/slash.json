@@ -1,0 +1,14 @@
+{
+ "effect": "melee/sword-slash",
+ "fps": 20,
+ "frames": 16,
+ "size": [
+  136,
+  104
+ ],
+ "pivot": [
+  44,
+  92
+ ],
+ "columns": 4
+}
