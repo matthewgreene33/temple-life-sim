@@ -12,6 +12,18 @@ The design lives in [`docs/`](docs/): start with [`systems-map.md`](docs/systems
 2. Open Godot, click **Import**, and pick the `project.godot` file in this folder.
 3. Press **F5** (or the ▶ Play button at the top right) to run it.
 
+The game opens on the **title screen**: **Load** (your saved Season, or the backup of the save
+before it), **New**, **Options** (fullscreen, VSync, scale, volume, starting speed) and **Exit**.
+
+**New** sets up the Season: temple **size** (small, medium, large), a **seed** with a picture of the
+temple it grows, how many **disciples** (4 to 14) and **Elders** (0 to 4, plus the Prior), how many
+**years of history** to live through first (0 to 100: friendships, grudges, duels, disasters and
+promotions that the cast remembers, written in the temple's annals, **T**), and play or watch.
+The **character maker** hand-makes people (name, Sister or Brother, place in the temple, age, home,
+quirks, story, fighting, a legendary blade, any of the 16 traits, and their look on the real
+layered sprite). Tick who joins the Season, and pick one to **play as**. Characters are kept in
+`user://characters.json`; a save remembers the whole setup.
+
 The first import takes a few seconds while Godot builds its `.godot/` cache. Nothing else needs
 setting up: there are no plugins, and all art is drawn in code.
 
@@ -95,7 +107,8 @@ CHALLENGE to a duel, or free text.
 | **Tab** | All-seeing view (watch mode's "god view") |
 | **F** | Follow the selected person |
 | WASD / arrows / right-drag, mouse wheel | Pan and zoom |
-| **R** | Start a new Season (new temple seed) |
+| **R** | Start a new Season (new temple seed, same New Game setup) |
+| **Esc** (nothing selected) | Menu: resume, save, options, back to the title screen, quit |
 | **B** | Summon a beast now (a watch-mode "nudge", §24b) |
 | **G** | Ring the Great Bell now (start the Descent) |
 | **H** | Start the Season's raid now |

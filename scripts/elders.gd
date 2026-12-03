@@ -101,6 +101,8 @@ func _shape_strictness() -> void:
 		var d = order[i]
 		if d.role == "prior":
 			continue   # the Prior is whoever they were generated as
+		if not d.custom.is_empty():
+			continue   # a hand-made Elder is exactly as made (game_setup.gd)
 		match kinds[i % kinds.size()]:
 			"strict":
 				d.traits["diligence"] = maxf(d.traits["diligence"], 0.65)

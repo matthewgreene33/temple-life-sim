@@ -1,0 +1,401 @@
+extends Control
+## The New Game screen: temple size, how many disciples and Elders, years of history before the
+## Season starts, play or watch, the Season seed (with a picture of the temple that seed grows),
+## and hand-made characters from the character maker.
+## "Begin" copies everything into GameSetup and the title screen starts the Season.
+
+signal back
+signal begin
+
+const Style = preload("res://scripts/ui/ui_style.gd")
+const GameSetup = preload("res://scripts/game_setup.gd")
+const TempleMinimap = preload("res://scripts/ui/title/temple_minimap.gd")
+const CharacterMaker = preload("res://scripts/ui/title/character_maker.gd")
+
+var library: Array = []         # every hand-made character (user://characters.json)
+var included := {}              # library index -> true: in this game
+var play_as := -1               # library index of the one the player plays, or -1
+var seed_value := 0
+var size_id := "medium"
+
+var _seed_edit: LineEdit
+var _size_opt: OptionButton
+var _size_desc: Label
+var _dis_fate: CheckBox
+var _dis_slider: HSlider
+var _dis_label: Label
+var _eld_fate: CheckBox
+var _eld_slider: HSlider
+var _eld_label: Label
+var _years: HSlider
+var _years_label: Label
+var _mode_opt: OptionButton
+var _minimap
+var _temple_text: RichTextLabel
+var _chars_box: VBoxContainer
+var _maker
+var _maker_index := -1
+var _main: Control
+var _preview_queued := false
+
+
+func _ready() -> void:
+	library = GameSetup.load_library()
+	seed_value = GameSetup.season_seed if GameSetup.season_seed != 0 else randi() % 1000000 + 1
+	size_id = GameSetup.temple_size
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.45)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 40)
+	add_child(margin)
+	_main = Style.panel(Color(0.08, 0.05, 0.04, 0.95))
+	margin.add_child(_main)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 12)
+	_main.add_child(outer)
+	outer.add_child(Style.label("A New Season", 28, Style.GOLD))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 24)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(cols)
+
+	# ---- the temple and its people
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(430, 0)
+	left.add_theme_constant_override("separation", 10)
+	cols.add_child(left)
+	left.add_child(Style.label("The temple", 18, Style.GOLD))
+	_size_opt = OptionButton.new()
+	for k in ["small", "medium", "large"]:
+		_size_opt.add_item(GameSetup.SIZES[k]["name"])
+		_size_opt.set_item_metadata(_size_opt.item_count - 1, k)
+	_size_opt.select(["small", "medium", "large"].find(size_id))
+	_size_opt.item_selected.connect(_size_picked)
+	left.add_child(_row("Size", _size_opt))
+	_size_desc = Style.label("", 13, Color(1, 1, 1, 0.65))
+	left.add_child(_size_desc)
+	var seed_row := HBoxContainer.new()
+	_seed_edit = LineEdit.new()
+	_seed_edit.text = str(seed_value)
+	_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_seed_edit.text_submitted.connect(func(_t): _seed_typed())
+	_seed_edit.focus_exited.connect(_seed_typed)
+	seed_row.add_child(_seed_edit)
+	var reroll := Button.new()
+	reroll.text = "Another temple"
+	reroll.pressed.connect(_reroll)
+	seed_row.add_child(reroll)
+	left.add_child(_row("Seed", seed_row))
+
+	left.add_child(Style.label("The people", 18, Style.GOLD))
+	var dis := _count_row("Disciples", GameSetup.MIN_DISCIPLES, GameSetup.MAX_DISCIPLES, GameSetup.disciples, 9)
+	_dis_fate = dis[0]
+	_dis_slider = dis[1]
+	_dis_label = dis[2]
+	left.add_child(dis[3])
+	left.add_child(Style.label("Everyone below the Elders: the cook, the incense keeper and the disciples.", 12, Color(1, 1, 1, 0.55)))
+	var eld := _count_row("Elders", 0, GameSetup.MAX_ELDERS, GameSetup.elders, 1)
+	_eld_fate = eld[0]
+	_eld_slider = eld[1]
+	_eld_label = eld[2]
+	left.add_child(eld[3])
+	left.add_child(Style.label("Elders besides the Prior, who is always there.", 12, Color(1, 1, 1, 0.55)))
+
+	left.add_child(Style.label("History", 18, Style.GOLD))
+	var yrow := HBoxContainer.new()
+	_years = HSlider.new()
+	_years.min_value = 0
+	_years.max_value = GameSetup.MAX_HISTORY_YEARS
+	_years.value = GameSetup.history_years
+	_years.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_years.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_years_label = Style.label("", 14)
+	_years_label.custom_minimum_size = Vector2(90, 0)
+	_years.value_changed.connect(func(_v): _update_labels())
+	yrow.add_child(_years)
+	yrow.add_child(_years_label)
+	left.add_child(_row("Years", yrow))
+	left.add_child(Style.label("Years lived before the Season starts: friendships, grudges, duels,\ndisasters and promotions, written in the temple's annals (T).", 12, Color(1, 1, 1, 0.55)))
+	_mode_opt = OptionButton.new()
+	_mode_opt.add_item("Play: you are the newcomer at the gate")
+	_mode_opt.add_item("Watch: see the whole temple from above")
+	_mode_opt.select(1 if GameSetup.start_watch else 0)
+	left.add_child(_row("Start", _mode_opt))
+
+	# ---- the temple this seed grows
+	var mid := VBoxContainer.new()
+	mid.custom_minimum_size = Vector2(360, 0)
+	cols.add_child(mid)
+	mid.add_child(Style.label("This seed's temple", 18, Style.GOLD))
+	_minimap = TempleMinimap.new()
+	_minimap.custom_minimum_size = Vector2(360, 300)
+	mid.add_child(_minimap)
+	_temple_text = Style.rich()
+	_temple_text.custom_minimum_size = Vector2(360, 120)
+	mid.add_child(_temple_text)
+
+	# ---- hand-made characters
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right)
+	right.add_child(Style.label("Hand-made characters", 18, Style.GOLD))
+	right.add_child(Style.label("Tick who joins this Season. They take places in the cast;\nthe one you play arrives as the newcomer.", 12, Color(1, 1, 1, 0.6)))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(scroll)
+	_chars_box = VBoxContainer.new()
+	_chars_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_chars_box)
+	var make := Button.new()
+	make.text = "Make a character..."
+	make.custom_minimum_size = Vector2(0, 36)
+	make.pressed.connect(open_maker.bind(-1))
+	right.add_child(make)
+
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_END
+	bottom.add_theme_constant_override("separation", 12)
+	var b_back := Button.new()
+	b_back.text = "Back"
+	b_back.custom_minimum_size = Vector2(120, 42)
+	b_back.pressed.connect(func(): back.emit())
+	bottom.add_child(b_back)
+	var b_go := Button.new()
+	b_go.text = "Begin the Season"
+	b_go.custom_minimum_size = Vector2(220, 42)
+	b_go.pressed.connect(_begin)
+	bottom.add_child(b_go)
+	outer.add_child(bottom)
+
+	_maker = CharacterMaker.new()
+	_maker.visible = false
+	_maker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_maker.offset_left = 60
+	_maker.offset_top = 40
+	_maker.offset_right = -60
+	_maker.offset_bottom = -40
+	_maker.saved.connect(_maker_saved)
+	_maker.cancelled.connect(_close_maker)
+	add_child(_maker)
+
+	# Characters picked last time stay picked.
+	for ch in GameSetup.characters:
+		for i in library.size():
+			if library[i]["surname"] == ch["surname"] and library[i]["given_name"] == ch["given_name"]:
+				included[i] = true
+				if GameSetup.player_character() == ch:
+					play_as = i
+	_update_labels()
+	_rebuild_chars()
+	_queue_preview()
+
+
+func _row(title: String, ctl: Control) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	var l := Style.label(title, 15)
+	l.custom_minimum_size = Vector2(80, 0)
+	r.add_child(l)
+	ctl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(ctl)
+	return r
+
+
+## [fate CheckBox, HSlider, value Label, row]
+func _count_row(title: String, lo: int, hi: int, current: int, default_value: int) -> Array:
+	var fate := CheckBox.new()
+	fate.text = "Fate decides"
+	fate.button_pressed = current < 0
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.value = current if current >= 0 else default_value
+	s.editable = current >= 0
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var v := Style.label("", 15)
+	v.custom_minimum_size = Vector2(30, 0)
+	fate.toggled.connect(func(on): s.editable = not on; _update_labels())
+	s.value_changed.connect(func(_x): _update_labels())
+	var box := HBoxContainer.new()
+	box.add_child(s)
+	box.add_child(v)
+	box.add_child(fate)
+	return [fate, s, v, _row(title, box)]
+
+
+func _update_labels() -> void:
+	_size_desc.text = GameSetup.SIZES[size_id]["desc"]
+	_dis_label.text = "?" if _dis_fate.button_pressed else str(int(_dis_slider.value))
+	_eld_label.text = "?" if _eld_fate.button_pressed else str(int(_eld_slider.value))
+	var y := int(_years.value)
+	_years_label.text = "none" if y == 0 else ("1 year" if y == 1 else "%d years" % y)
+
+
+func _size_picked(i: int) -> void:
+	size_id = str(_size_opt.get_item_metadata(i))
+	_update_labels()
+	_queue_preview()
+
+
+func _seed_typed() -> void:
+	var t := _seed_edit.text.strip_edges()
+	var v := int(t) if t.is_valid_int() else (absi(hash(t)) % 1000000 + 1 if t != "" else 0)
+	if v <= 0:
+		v = randi() % 1000000 + 1
+	_seed_edit.text = str(v)
+	if v != seed_value:
+		seed_value = v
+		_queue_preview()
+
+
+func _reroll() -> void:
+	seed_value = randi() % 1000000 + 1
+	_seed_edit.text = str(seed_value)
+	_queue_preview()
+
+
+## Generating a temple takes about half a second, so show "drawing" first and do it next frame.
+func _queue_preview() -> void:
+	_temple_text.text = "[i]Drawing the temple...[/i]"
+	if _preview_queued:
+		return
+	_preview_queued = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_preview_queued = false
+	var t: Dictionary = _minimap.show_temple(seed_value, float(GameSetup.SIZES[size_id]["scale"]))
+	if t.is_empty() or t["layout"].is_empty():
+		_temple_text.text = "This seed grows the old hand-made temple."
+		return
+	var L: Dictionary = t["layout"]
+	_temple_text.text = "[b]%s, %s[/b]\nThe temple of %s, on %s; %s.\nIts holy focus: %s.\n%d halls and buildings, %s plan." % [
+		t["god"]["name"], t["god"]["title"], t["god"]["name"], L["site_name"], t["condition"], t["focus"]["name"],
+		L["rooms"].size(), str(L["plan"])]
+
+
+# ---------------------------------------------------------------- characters
+
+func _rebuild_chars() -> void:
+	for ch in _chars_box.get_children():
+		ch.queue_free()
+	if library.is_empty():
+		_chars_box.add_child(Style.label("No characters yet.", 14, Color(1, 1, 1, 0.6)))
+	for i in library.size():
+		var ch: Dictionary = library[i]
+		var row := HBoxContainer.new()
+		var inc := CheckBox.new()
+		inc.button_pressed = included.has(i)
+		inc.tooltip_text = "Joins this Season"
+		inc.toggled.connect(_include.bind(i))
+		row.add_child(inc)
+		var name := "%s %s" % [ch["surname"], ch["given_name"]]
+		if name.strip_edges() == "":
+			name = "(nameless)"
+		var l := Style.label("%s\n%s, %d" % [name, GameSetup.ROLES[ch["role"]]["name"], int(ch["age"])], 14)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var me := CheckBox.new()
+		me.text = "Play as"
+		me.button_pressed = play_as == i
+		me.toggled.connect(_play_as.bind(i))
+		row.add_child(me)
+		var ed := Button.new()
+		ed.text = "Edit"
+		ed.pressed.connect(open_maker.bind(i))
+		row.add_child(ed)
+		var del := Button.new()
+		del.text = "Delete"
+		del.pressed.connect(_delete.bind(i))
+		row.add_child(del)
+		_chars_box.add_child(row)
+
+
+func _include(on: bool, i: int) -> void:
+	if on:
+		included[i] = true
+	else:
+		included.erase(i)
+		if play_as == i:
+			play_as = -1
+	_rebuild_chars()
+
+
+func _play_as(on: bool, i: int) -> void:
+	play_as = i if on else (-1 if play_as == i else play_as)
+	if on:
+		included[i] = true
+	_rebuild_chars()
+
+
+func _delete(i: int) -> void:
+	library.remove_at(i)
+	var inc2 := {}
+	for k in included.keys():
+		if k != i:
+			inc2[k if k < i else k - 1] = true
+	included = inc2
+	play_as = -1 if play_as == i else (play_as if play_as < i else play_as - 1)
+	GameSetup.save_library(library)
+	_rebuild_chars()
+
+
+func open_maker(i: int) -> void:
+	_maker_index = i
+	_maker.edit(library[i] if i >= 0 else GameSetup.blank_character())
+	_main.visible = false
+	_maker.visible = true
+
+
+func _maker_saved(ch: Dictionary) -> void:
+	if _maker_index >= 0:
+		library[_maker_index] = ch
+	else:
+		library.append(ch)
+		included[library.size() - 1] = true
+	GameSetup.save_library(library)
+	_rebuild_chars()
+	_close_maker()
+
+
+func _close_maker() -> void:
+	_maker.visible = false
+	_main.visible = true
+
+
+## Esc closes the character maker first. Returns true if it did.
+func handle_escape() -> bool:
+	if _maker.visible:
+		_close_maker()
+		return true
+	return false
+
+
+# ---------------------------------------------------------------- begin
+
+## Copies the choices into GameSetup (the title screen then starts the Season).
+func apply_to_setup() -> void:
+	_seed_typed()
+	GameSetup.reset()
+	GameSetup.active = true
+	GameSetup.season_seed = seed_value
+	GameSetup.temple_size = size_id
+	GameSetup.disciples = -1 if _dis_fate.button_pressed else int(_dis_slider.value)
+	GameSetup.elders = -1 if _eld_fate.button_pressed else int(_eld_slider.value)
+	GameSetup.history_years = int(_years.value)
+	GameSetup.start_watch = _mode_opt.selected == 1
+	var keys: Array = included.keys()
+	keys.sort()
+	for i in keys:
+		if i < library.size():
+			if i == play_as:
+				GameSetup.play_as = GameSetup.characters.size()
+			GameSetup.characters.append(library[i].duplicate(true))
+
+
+func _begin() -> void:
+	apply_to_setup()
+	begin.emit()

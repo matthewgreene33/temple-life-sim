@@ -241,6 +241,9 @@ static func look_override(c: Dictionary) -> Dictionary:
 ## A hand-made character's traits, fighting and blade, applied after the minds are rolled
 ## (MindGenerator re-rolls every trait, so anything set earlier would be lost).
 static func apply_nature(rng: RandomNumberGenerator, d, c: Dictionary) -> void:
+	var story := str(c["backstory"]).strip_edges()
+	if story != "" and not d.backstory.has(story):
+		d.backstory.push_front(story)   # the minds' own backstory pass replaces the list
 	for t in c["traits"].keys():
 		d.traits[t] = clampf(float(c["traits"][t]), 0.0, 1.0)
 	d.fighting = clampf(float(c["fighting"]), 0.0, 1.0)

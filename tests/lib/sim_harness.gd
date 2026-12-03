@@ -4,6 +4,7 @@ extends RefCounted
 const MainScene := preload("res://scenes/main.tscn")
 const TempleMap := preload("res://scripts/temple_map.gd")
 const PlayMode := preload("res://scripts/watch/play_mode.gd")
+const GameSetup := preload("res://scripts/game_setup.gd")
 
 
 ## Adds a fresh temple to the tree with a fixed seed, paused so only advance() moves time.
@@ -34,6 +35,7 @@ static func advance(sim: Node, minutes: int, on_minute := Callable()) -> void:
 
 
 static func stop(sim: Node) -> void:
+	GameSetup.reset()   # a test that set up a New Game must not change the next test's Season
 	if is_instance_valid(sim):
 		sim.get_parent().remove_child(sim)
 		sim.free()
