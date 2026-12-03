@@ -160,3 +160,41 @@ func test_take_over_anyone_and_authority_decides() -> void:
 	var r2: String = au.scold(outer, prior, "")
 	assert_true(r2 in ["ignored", "scolded_back"], "a junior scolding the Prior is ignored or scolded back")
 	H.stop(sim)
+
+
+func test_training_burns_hunger_and_a_full_stomach_helps() -> void:
+	var sim = H.start(tree, 515)
+	var cu = sim.cultivation
+	var d = sim.cast.filter(func(x): return x.role == "outer")[0]
+	# Training uses up food faster than standing around.
+	d.hunger = 0.1
+	cu.on_activity(d, "train", 30.0)
+	assert_gte(d.hunger, 0.17, "half an hour of training makes you hungrier")
+	# Same practice, full vs empty stomach.
+	var gain := func(h: float) -> float:
+		d.skills["stance"] = 0.2
+		d.hunger = h
+		cu.on_activity(d, "train", 1.0)
+		return float(d.skills["stance"]) - 0.2
+	var full: float = gain.call(0.05)
+	var normal: float = gain.call(0.5)
+	var empty: float = gain.call(0.9)
+	assert_true(full > normal and normal > empty, "full %.6f > normal %.6f > empty %.6f" % [full, normal, empty])
+	H.stop(sim)
+
+
+func test_finishing_training_tells_you_what_you_gained() -> void:
+	var sim = H.start(tree, 777)
+	if sim.mode.watch:
+		sim.mode.set_watch(false)
+	H.advance(sim, int(14 * 60 - sim.minute_of_day()))   # afternoon, nothing scheduled to interrupt much
+	var p = sim.mode.player
+	p.hunger = 0.0
+	p.skills["stance"] = 0.2
+	p._start("train", 30.0, "Practising horse stance", Callable())
+	H.advance(sim, 35)
+	var joined := "\n".join(H.plain_feed(sim))
+	assert_true("You finish training" in joined, "the feed reports the training")
+	assert_true("Stance 20." in joined, "it names the skill and where it started")
+	assert_true("full-stomach bonus" in joined, "and the full-stomach bonus")
+	H.stop(sim)
