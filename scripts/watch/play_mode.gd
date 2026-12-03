@@ -912,6 +912,8 @@ func on_event(entry: Dictionary) -> void:
 	else:
 		knowledge.judge(entry)
 	if entry_visible(entry):
+		if sim.ui != null and sim.ui.alerts != null:
+			sim.ui.alerts.on_entry(entry)
 		director.on_entry(entry)
 		if skipping and float(entry.get("interest", 0.0)) >= 0.8:
 			skipping = false

@@ -37,6 +37,7 @@ const TallProp = preload("res://scripts/render/tall_prop.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
+const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -1171,88 +1172,10 @@ func new_season() -> void:
 
 # ---------------------------------------------------------------- inspect text (systems-map.md §24c)
 
+## The whole inspect sheet as one string (the panel shows it as tabs: scripts/ui/unit_sheet.gd).
 func describe(d) -> String:
-	var s := "[b]%s[/b]  (%s, %d)\n%s · %s · from %s\n" % [d.full_title(), d.rank, d.age, d.hall, "dorm: " + map.room_name(d.dorm), d.home]
-	var doing: String = d.goal_text
-	if not all_seeing and d.cover_text != "":
-		doing = d.cover_text
-	s += "\n[b]Right now:[/b] %s\n" % doing
-	s += "[b]Mood:[/b] %s   [b]Hunger:[/b] %d%%   [b]Energy:[/b] %d%%\n" % [_mood_word(d.mood), int(d.hunger * 100), int(d.energy * 100)]
-	if d.mind != null:
-		s += d.mind.describe(all_seeing)
-	s += "[b]Habits you've seen:[/b] %s\n" % ", ".join(PackedStringArray(d.quirks))
-	s += "[b]Feet:[/b] %s, %s\n" % [d.foot_size, d.sandal]
-	s += "[b]Fights with:[/b] %s, %s (%s)\n" % [d.style["name"], _skill_word(d.fighting), d.style.get("stance", "")]
-	if d.blade != null:
-		s += "[b]Carries:[/b] [color=#%s]%s[/color], a legendary blade %s\n" % [d.blade["glow"].to_html(false), d.blade["name"], d.blade["desc"]]
-	var hurt: Array = []
-	for k in d.wounds.keys():
-		if float(d.wounds[k]) > 0.03:
-			hurt.append(k if k != "internal" else "internal injury")
-	if d.down:
-		s += "[color=#ff8080][b]DOWN[/b][/color] "
-	if not hurt.is_empty():
-		s += "[b]Wounds:[/b] %s (health %d%%)\n" % [", ".join(PackedStringArray(hurt)), int(d.health() * 100.0)]
-	s += outdoors.describe_extra(d)
-	if d.fame > 0.0:
-		s += "[b]Fame:[/b] %.1f\n" % d.fame
-	s += elders.describe_line(d)
-	s += progression.describe(d, all_seeing)
-	s += law.describe(d)
-	if all_seeing:
-		s += "\n[b]Traits[/b]\n"
-		for t in CastGenerator.TRAITS:
-			s += "  %-12s %s %.2f\n" % [t, _bar(d.tv(t)), d.tv(t)]
-		s += "[b]Signature move:[/b] %s   [b]Fighting skill:[/b] %.2f\n" % [d.signature["name"], d.fighting]
-		s += "[b]Coping:[/b] %s   [b]Says:[/b] \"%s\"\n" % [d.coping, d.catchphrase]
-		s += "[b]Fortune today:[/b] +%d%%%s\n" % [int(d.fortune * 100.0), "" if d.fortune > 0.0 else " (did not pray)"]
-		s += "[b]Backstory:[/b] %s\n" % " ".join(PackedStringArray(d.backstory))
-		if not d.scheme.is_empty():
-			s += "[color=#ff8080][b]Scheme:[/b] steal from %s (%s)[/color]\n" % [by_id[d.scheme["target"]].short_name(), d.scheme["stage"]]
-	else:
-		s += "\n[b]Traits:[/b] ???  (Tab: all-seeing view)\n"
-	s += "\n[b]Between them and others[/b]\n"
-	var rows: Array = []
-	for oid in d.rel.keys():
-		var r: Dictionary = d.rel[oid]
-		rows.append([absf(r["affection"]) + float(r["grudge"]), oid, r])
-	rows.sort_custom(func(a, b): return a[0] > b[0])
-	var shown := 0
-	for row in rows:
-		if shown >= 5:
-			break
-		var r: Dictionary = row[2]
-		var o = by_id[row[1]]
-		var word := "friendly" if r["affection"] >= 0.3 else ("warm" if r["affection"] > 0.08 else "neutral")
-		if all_seeing:
-			s += "  %s: affection %.2f, grudge %.2f\n" % [o.short_name(), r["affection"], r["grudge"]]
-		elif word != "neutral":
-			s += "  %s: %s\n" % [o.short_name(), word]
-		else:
-			continue
-		shown += 1
-	if shown == 0:
-		s += "  (nobody in particular yet)\n"
-	s += season.describe_extra(d)
-	s += rituals.describe_person(d)
-	if kin != null:
-		s += kin.describe(d)
-	s += "\n[b]Belongings[/b]\n"
-	for it in d.items:
-		if all_seeing:
-			s += "  %s, marked with %s: %s\n" % [it["name"], it["mark"], it["location"]]
-		else:
-			s += "  %s, marked with %s%s\n" % [it["name"], it["mark"], "  (missing!)" if it["missed"] else ""]
-	if all_seeing:
-		s += "\n[b]Memories[/b]\n"
-		var mems: Array = d.memories.slice(maxi(0, d.memories.size() - 6))
-		for mm in mems:
-			s += "  Day %d %s: %s\n" % [mm["day"], fmt_time(mm["time"]), mm["text"]]
-	s += kitchen.describe_person(d)
-	var env_line: String = env.status_text(d) if env != null else ""
-	if env_line != "":
-		s += "\n[b]Air[/b]: %s\n" % env_line
-	return s
+	var s := "[b]%s[/b]  (%s, %d)\n" % [d.full_title(), d.rank, d.age]
+	return s + UnitSheet.joined(UnitSheet.tabs(self, d, all_seeing))
 
 
 func describe_tile(t: Vector2i) -> String:
@@ -1281,30 +1204,3 @@ func describe_tile(t: Vector2i) -> String:
 	return s
 
 
-static func _skill_word(v: float) -> String:
-	if v > 0.75:
-		return "a master"
-	if v > 0.5:
-		return "skilled"
-	if v > 0.3:
-		return "competent"
-	if v > 0.15:
-		return "a beginner"
-	return "hopeless"
-
-
-static func _mood_word(m: float) -> String:
-	if m > 0.4:
-		return "happy"
-	if m > 0.1:
-		return "content"
-	if m > -0.1:
-		return "calm"
-	if m > -0.4:
-		return "low"
-	return "miserable"
-
-
-static func _bar(v: float) -> String:
-	var n := int(round(v * 10.0))
-	return "#".repeat(n) + ".".repeat(10 - n)

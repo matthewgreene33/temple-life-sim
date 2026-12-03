@@ -10,6 +10,7 @@ const NoticeBoardPanel = preload("res://scripts/ui/notice_board_panel.gd")
 const HeldBreath = preload("res://scripts/ui/held_breath.gd")
 const InventoryPanel = preload("res://scripts/ui/inventory_panel.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
+const AlertStack = preload("res://scripts/ui/alert_stack.gd")
 
 const SPEED_LABELS := ["Pause", "1x", "2x", "4x", "8x", "16x", "32x"]
 
@@ -26,6 +27,7 @@ var feed_text: RichTextLabel
 var inspect
 var board
 var inventory
+var alerts                 # scripts/ui/alert_stack.gd: fires, raids, someone Down... click to look
 var held_breath
 var hint_label: Label
 var toast_box: VBoxContainer
@@ -51,6 +53,9 @@ func _ready() -> void:
 	inventory.sim = sim
 	inventory.ui = self
 	add_child(inventory)
+	alerts = AlertStack.new()
+	alerts.sim = sim
+	add_child(alerts)
 	_build_hint_and_toasts()
 	_build_help()
 

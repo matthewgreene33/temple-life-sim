@@ -462,7 +462,11 @@ func test_ui_panels_render() -> void:
 	sim.set_all_seeing(true)
 	sim.select(sim.cast[1])
 	ui.refresh()
-	assert_true(ui.inspect.body.text.contains("Traits"), "all-seeing inspect shows traits")
+	ui.inspect.open_tab("Nature")
+	assert_true(ui.inspect.body.text.contains("Traits"), "all-seeing inspect shows traits on the Nature tab")
+	ui.inspect.open_tab("People")
+	assert_true(ui.inspect.body.text.contains("Between them"), "People tab lists relationships")
+	ui.inspect.open_tab("Overview")
 	sim.mode.set_watch(false)
 	sim.select(null)
 	for tab in ["board", "post", "journal"]:
