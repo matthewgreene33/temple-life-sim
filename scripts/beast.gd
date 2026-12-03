@@ -84,10 +84,6 @@ var _t := 0.0
 
 # ================================================================ generation
 
-func generate(first: bool) -> void:
-	generate_from(randi(), first)
-
-
 func generate_from(seed_in: int, first: bool) -> void:
 	seed_value = seed_in
 	var g := RandomNumberGenerator.new()

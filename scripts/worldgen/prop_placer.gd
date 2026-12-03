@@ -35,7 +35,7 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 	# Lantern posts along the worn paths.
 	var path_tiles: Array = map.paths.keys()
 	path_tiles.sort()
-	_shuffle(path_tiles, rng)   # seeded: Array.shuffle() uses the global RNG, which breaks same-seed replays
+	Seeded.shuffle(path_tiles, rng)
 	var posts := 0
 	for pt in path_tiles:
 		if posts >= 6:
@@ -47,7 +47,7 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 	placed += posts
 	# Benches, hedges and big trees: more of them in a natural temple.
 	var courtyard: Array = map.courtyard_tiles.duplicate()
-	_shuffle(courtyard, rng)
+	Seeded.shuffle(courtyard, rng)
 	var want := {"bench": 4 if natural else 2, "hedge": 6 if natural else 1, "big_tree": 3 if natural else 0, "bush": 5 if natural else 2, "stele": 1}
 	for prop in want.keys():
 		var n := 0
@@ -122,10 +122,3 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 			break
 	return placed
 
-
-static func _shuffle(a: Array, rng: RandomNumberGenerator) -> void:
-	for i in range(a.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = a[i]
-		a[i] = a[j]
-		a[j] = tmp

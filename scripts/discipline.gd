@@ -87,7 +87,6 @@ var judge = null
 var investigator = null
 var stats := {"faults": 0, "cases": 0, "guilty": 0, "acquitted": 0, "wrongful": 0, "expelled": 0, "false_accusations": 0, "confined": 0}
 var _case_id := 0
-var _acc := 0.0
 var _duels_seen := {}
 
 
@@ -166,12 +165,7 @@ func _generate_law() -> void:
 			if tier == "minor" and strict > 0.85 and p["id"] == "slack":
 				tier = "serious"
 			precepts.append({"id": p["id"], "tier": tier, "text": texts[rng.randi_range(0, texts.size() - 1)]})
-	# Seeded shuffle: Array.shuffle() uses the global RNG, which breaks same-seed replays.
-	for i in range(precepts.size() - 1, 0, -1):
-		var j: int = rng.randi_range(0, i)
-		var t = precepts[i]
-		precepts[i] = precepts[j]
-		precepts[j] = t
+	Seeded.shuffle(precepts, rng)
 	var focus_id: String = sim.focus.get("id", "buddha")
 	precepts.append({"id": "focus", "tier": "grave", "text": FOCUS_PRECEPTS.get(focus_id, FOCUS_PRECEPTS["buddha"])})
 	for i in precepts.size():
@@ -255,11 +249,8 @@ func pick(kind: String) -> String:
 
 # ---------------------------------------------------------------- per-minute upkeep
 
-func step(m: float) -> void:
-	_acc += m
-	while _acc >= 1.0:
-		_acc -= 1.0
-		_minute()
+func step(_m: float) -> void:
+	_minute()   # main.gd steps the sim in whole game minutes
 
 
 func _minute() -> void:

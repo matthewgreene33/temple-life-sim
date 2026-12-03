@@ -66,7 +66,6 @@ var work_orders := {}  # job key -> true (the player asked for it)
 var storm := {}        # fallback weather: {strength, until}
 var ruined := false
 
-var _acc := 0.0
 var _day := -1
 var _redraw := 0.0
 var _storm_room_warned := {}
@@ -432,13 +431,10 @@ func _process(delta: float) -> void:
 
 
 ## Called by main._sim_step after combat. Runs whole minutes.
-func step(m: float) -> void:
+func step(_m: float) -> void:
 	if ruined:
 		return
-	_acc += m
-	while _acc >= 1.0 and not ruined:
-		_acc -= 1.0
-		_minute()
+	_minute()   # main.gd steps the sim in whole game minutes
 
 
 func _minute() -> void:

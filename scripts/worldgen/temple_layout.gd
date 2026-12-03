@@ -333,7 +333,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		return [Vector2i(r.position.x + hw / 2 - 1, r.end.y - 1), Vector2i(r.position.x + hw / 2, r.end.y - 1)]
 	var hall_pick := _best_rect(L, sat, Vector2i(hw, hb), ["S"], hall_score, rng, hall_doors)
 	if hall_pick.is_empty():
-		last_fail = "if hall_pick.is_empty():"
+		last_fail = "no room for the Hall of the Great Buddha"
 		return {}
 	var hall: Rect2i = hall_pick["rect"]
 	_build_hall(L, rng, hall, weights)
@@ -344,7 +344,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		return -float((top - hall_front).length()) / 8.0 - absf(_d(L, r.get_center()) - 0.45) + rng.randf() * 0.2
 	var yard_pick := _best_rect(L, sat, Vector2i(yw, yh), [""], yard_score, rng, Callable(), false)
 	if yard_pick.is_empty():
-		last_fail = "if yard_pick.is_empty():"
+		last_fail = "no room for the Hall's yard"
 		return {}
 	_build_yard(L, rng, yard_pick["rect"], big_yard)
 
@@ -357,7 +357,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		return [Vector2i(x, r.position.y + 4), Vector2i(x, r.position.y + 5)]
 	var ref_pick := _best_rect(L, sat, Vector2i(13, 12), ["E", "W"], ref_score, rng, ref_doors)
 	if ref_pick.is_empty():
-		last_fail = "if ref_pick.is_empty():"
+		last_fail = "no room for the refectory"
 		return {}
 	var ref_mirror: bool = ref_pick["side"] == "W"
 	_refectory(L, ref_pick["rect"], ref_mirror)
@@ -370,7 +370,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		return [Vector2i(r.end.x - 1 if side == "E" else r.position.x, r.position.y + 3)]
 	var shed_pick := _best_rect(L, sat, Vector2i(8, 8), ["E" if ref_mirror else "W"], shed_score, rng, shed_doors)
 	if shed_pick.is_empty():
-		last_fail = "if shed_pick.is_empty():"
+		last_fail = "no room for the woodshed"
 		return {}
 	_woodshed(L, shed_pick["rect"], ref_mirror)
 	_mark_room(L, shed_pick["rect"], shed_pick["doors"])
@@ -391,7 +391,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 			return s
 		var pk := _best_rect(L, sat, dorm_size, ["S", "E", "W", "N"], dorm_score, rng, dorm_door)
 		if pk.is_empty():
-			last_fail = "if pk.is_empty():"
+			last_fail = "no room for the dormitories"
 			return {}
 		picks.append(pk)
 		_mark_room(L, pk["rect"], pk["doors"])   # held while the other is found; built below
@@ -405,11 +405,11 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		return 2.0 * _d(L, r.get_center()) - float((r.get_center() - hc).length()) / 18.0 + _side_pref(side) + rng.randf() * 0.4
 	var prior_size := Vector2i(rng.randi_range(9, 11), rng.randi_range(6, 7))
 	if not _place(L, rng, "prior_quarters", prior_size, ["S", "E", "W"], near_hall, false):
-		last_fail = "if not _place(L, rng, 'prior_quarters', prior_size"
+		last_fail = "no room for the Prior's quarters"
 		return {}
 	var elder_size := Vector2i(rng.randi_range(10, 12), rng.randi_range(7, 8))
 	if not _place(L, rng, "elders_court", elder_size, ["S", "E", "W"], near_hall, false):
-		last_fail = "if not _place(L, rng, 'elders_court', elder_size, "
+		last_fail = "no room for the Elders' Court"
 		return {}
 
 	# ---- an empty plot kept for a building the temple adds later (the Medicine Hall, 9 x 7,

@@ -139,6 +139,9 @@ var selected_tile := Vector2i(-1, -1)
 var info: Dictionary = {}   # lore page shown in the inspect panel: {title, sub, body}
 var follow := false
 var _map_redraw := 0.0
+var _carry := 0.0   # game minutes owed to the sim, below one whole step
+## At most this many sim steps (game minutes) per frame; skip mode asks for about 4 at 60 fps.
+const MAX_STEPS_PER_FRAME := 16
 var _ui_refresh := 0.0
 
 
@@ -360,11 +363,16 @@ func _stand_upright() -> void:
 func _process(delta: float) -> void:
 	_stand_upright()
 	_move_camera(delta)
-	var mins := delta * speed()
-	while mins > 0.0 and not season.ended:
-		var step := minf(mins, 1.0)
-		_sim_step(step)
-		mins -= step
+	# Always whole game minutes, so a seed plays out the same at any frame rate (systems roll
+	# their dice once per step). A slow frame drops time rather than asking for even more steps.
+	_carry += delta * speed()
+	var steps := 0
+	while _carry >= 1.0 and not season.ended and steps < MAX_STEPS_PER_FRAME:
+		_sim_step(1.0)
+		_carry -= 1.0
+		steps += 1
+	if steps == MAX_STEPS_PER_FRAME:
+		_carry = minf(_carry, 1.0)
 	_map_redraw -= delta
 	if _map_redraw <= 0.0:
 		_map_redraw = 0.25

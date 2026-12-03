@@ -55,9 +55,10 @@ const LECTURE := {"start": 795, "end": 845}
 const EXAM := {"start": 870, "end": 915}
 const ORDINATION := {"start": 925, "end": 955}
 const MY_KINDS := ["lecture", "exam", "ordination"]
-const EXAM_SPOT := Vector2i(21, 19)
-const CANDIDATE_ROW := Vector2i(20, 21)
-const KNEEL_SPOT := Vector2i(21, 6)
+# Set in setup() from the temple's own spots (on the hand-made map: (21, 19), (20, 21), (21, 6)).
+var EXAM_SPOT := Vector2i(21, 19)
+var CANDIDATE_ROW := Vector2i(20, 21)
+var KNEEL_SPOT := Vector2i(21, 6)
 
 const LECTURE_TITLES := {
 	"breathing": ["On the Breathing of the Turtle", "Where Qi Goes When You Sneeze", "The Dantian Is Not a Soup Pot"],
@@ -104,6 +105,9 @@ func setup(s) -> void:
 	sim = s
 	rng = s.rng
 	map = s.map
+	EXAM_SPOT = map.walkable_near(map.DUEL_SPOT_A + Vector2i(0, -2))
+	CANDIDATE_ROW = map.walkable_near(map.DUEL_SPOT_A + Vector2i(-1, 0))
+	KNEEL_SPOT = map.walkable_near(map.PRIOR_SPOT + Vector2i(0, 2))
 	var god = sim.get("god")
 	if god is Dictionary:
 		for t in god.get("taboos", []):
@@ -391,16 +395,16 @@ func plan_job(d) -> Array:
 				{"walk": map.REFECTORY_ENTRY, "text": "Carrying two buckets to the kitchen"},
 				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
 		"wood":
-			return [{"walk": Vector2i(39, 22) + Vector2i(0, d.job_count % 3), "text": "Going to the woodpile"},
+			return [{"walk": map.spot_in(["woodshed"], Vector2i(39, 22) + Vector2i(0, d.job_count % 3), d.job_count % 3), "text": "Going to the woodpile"},
 				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
 		"kitchen":
-			return [{"walk": Vector2i(9, 26), "text": "Reporting to the kitchen"},
+			return [{"walk": map.spot_in(["refectory"], Vector2i(9, 26)), "text": "Reporting to the kitchen"},
 				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
 		"herbs":
-			return [{"walk": Vector2i(4, 27), "text": "Going to grind herbs"},
+			return [{"walk": map.spot_in(["healing_hall", "medicine_hall", "refectory"], Vector2i(4, 27)), "text": "Going to grind herbs"},
 				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
 		"copy":
-			return [{"walk": Vector2i(16, 8) + Vector2i(d.job_count % 2, 0), "text": "Fetching brush and paper"},
+			return [{"walk": map.spot_in(["scripture_pavilion", "buddha_hall"], Vector2i(16, 8) + Vector2i(d.job_count % 2, 0), d.job_count % 2), "text": "Fetching brush and paper"},
 				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
 	# sweep, patrol, repair: somewhere in the courtyard
 	return [{"walk": map.random_courtyard_tile(rng), "text": j["name"]},
@@ -633,7 +637,7 @@ func plan_event(d, ev: Dictionary) -> Array:
 					{"act": "examine", "until": ev["end"], "text": "Examining the candidates", "done": done}]
 			var i: int = ev["candidates"].find(d.id)
 			if i >= 0:
-				return [{"walk": CANDIDATE_ROW + Vector2i(i, 0), "text": "Walking to the examination, legs shaking"},
+				return [{"walk": map.walkable_near(CANDIDATE_ROW + Vector2i(i, 0)), "text": "Walking to the examination, legs shaking"},
 					{"act": "exam", "until": ev["end"], "text": "Being examined: forms, stance, a broken brick", "done": done}]
 			return [{"walk": sim.duel_watch_spot(d), "text": "Going to watch the examination"},
 				{"act": "watch", "until": ev["end"], "text": "Watching the examination", "done": done}]

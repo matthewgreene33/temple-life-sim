@@ -76,7 +76,10 @@ func test_physician_treats_the_wounded() -> void:
 		if d.id != o.physician_id and d.role == "outer":
 			patient = d
 			break
-	patient.take_hit("cut", 0.6)
+	# Knocked Down, so the physician always comes running (a walking-wounded patient is left to
+	# find the hall alone, and whether one does in four hours is luck).
+	patient.take_hit("cut", 1.2)
+	assert_true(patient.is_down(), "the patient is Down")
 	var hp: float = patient.health()
 	H.advance(sim, 240)
 	assert_true(o.medicine.last_care.has(patient.id), "the physician saw the patient")
@@ -90,6 +93,7 @@ func test_plague_spreads_and_quarantine_follows() -> void:
 	H.advance(sim, 200)
 	med.start_outbreak()
 	assert_eq(med.plague_count(), 1, "patient zero")
+	var zero: int = med.illness.keys()[0]
 	var seen := {"max": 1}   # a dictionary, because lambdas capture plain locals by value
 	H.advance(sim, 4 * 1440, func(s):
 		seen["max"] = maxi(seen["max"], s.outdoors.medicine.plague_count())
@@ -100,5 +104,8 @@ func test_plague_spreads_and_quarantine_follows() -> void:
 	assert_gte(max_cases, 2, "the cough spread to someone else")
 	assert_true(med.quarantine or med.plague_count() == 0 or med.plague_count(true) < 2, "quarantine declared once two cases were known")
 	H.advance(sim, 6 * 1440)
-	assert_true(med.plague_count() < max_cases, "the outbreak is fading after ten days")
+	# Not "fewer cases than the peak": a second outbreak may start by chance once this one ends.
+	# The body always fights the cough off after about three days, so patient zero has beaten it.
+	assert_false(med.illness.has(zero) and med.illness[zero]["kind"] == "plague", "patient zero is over the cough")
+	assert_true(med.immune.has(zero), "and is immune now")
 	H.stop(sim)
