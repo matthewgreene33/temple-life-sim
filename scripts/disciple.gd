@@ -113,6 +113,8 @@ var coins := 3
 var pending_notice = null
 var notices_read := -1
 var mind = null                # scripts/mind/mind.gd: personality, emotions, beliefs, ambitions
+var face_tile := Vector2i(-1, -1)   # what they look at while doing the current activity
+var face_who = null                  # or whom (a duel opponent, a chat partner)
 var dead := false              # see die(): anyone can die
 var death_cause := ""
 var killer = null
@@ -280,6 +282,54 @@ func die(cause: String, by = null) -> void:
 	queue_redraw()
 
 
+## Where to look while doing an activity: the holy focus for prayer, the table for a meal, the
+## thing being worked on for chores. Returns (-1, -1) when it doesn't matter.
+const FACE_FOCUS := ["pray", "incense", "meditate", "kneel", "listen", "lecture", "breathe", "ordain"]
+const FACE_WORK := ["dust", "sweep", "repair", "cook", "job", "inspect", "douse", "vent", "sweep_chimney", "fetch_water",
+	"copy", "smash", "chop", "garden", "brew", "tend", "study", "read"]
+
+func _auto_face(act: String) -> Vector2i:
+	if act in FACE_FOCUS:
+		var best := Vector2i(-1, -1)
+		var bd := 14
+		for t in map.objects.keys():
+			if map.objects[t] in ["statue", "altar"]:
+				var dd: int = absi(t.x - tile.x) + absi(t.y - tile.y)
+				if dd < bd:
+					bd = dd
+					best = t
+		return best
+	if act == "eat":
+		return _adjacent_object(["table"], 2)
+	if act in FACE_WORK:
+		return _adjacent_object([], 1)
+	return Vector2i(-1, -1)
+
+
+func _adjacent_object(kinds: Array, r: int) -> Vector2i:
+	for rr in range(1, r + 1):
+		for dv in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+			var t: Vector2i = tile + dv * rr
+			if not map.objects.has(t):
+				continue
+			if kinds.is_empty() or map.objects[t] in kinds:
+				return t
+	if kinds.is_empty():
+		for dv in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
+			if not map.walkable(tile + dv):
+				return tile + dv   # a wall will do
+	return Vector2i(-1, -1)
+
+
+## The point they should be facing, or null.
+func face_point():
+	if face_who != null and is_instance_valid(face_who) and face_who != self:
+		return face_who.position
+	if face_tile.x >= 0:
+		return map.tile_center(face_tile)
+	return null
+
+
 func health() -> float:
 	var w: float = wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9 + wounds["poison"] * 1.0 + float(wounds.get("sick", 0.0))
 	return clampf(1.0 - w, 0.0, 1.0)
@@ -303,6 +353,7 @@ func on_downed(by) -> void:
 
 func enter_fight(f: Dictionary, opponent) -> void:
 	_abort()
+	face_who = opponent
 	fight = f
 	activity = "fight"
 	activity_left = 9999.0
@@ -311,6 +362,7 @@ func enter_fight(f: Dictionary, opponent) -> void:
 
 func leave_fight() -> void:
 	fight = null
+	face_who = null
 	if activity == "fight":
 		activity_left = 0.0
 
@@ -495,6 +547,8 @@ func _do_activity(m: float) -> void:
 func _next_step() -> void:
 	var step: Dictionary = plan.pop_front()
 	if step.has("walk"):
+		face_tile = Vector2i(-1, -1)
+		face_who = null
 		path = map.find_path(tile, step["walk"])
 		if step.has("text"):
 			goal_text = step["text"]
@@ -509,6 +563,8 @@ func _next_step() -> void:
 		cover_text = step.get("cover", "")
 		activity_done = step.get("done", Callable())
 		asleep = activity == "sleep" or activity == "nap"
+		face_who = step.get("face_who", null)
+		face_tile = step.get("face", _auto_face(activity))
 		if step.has("bark"):
 			if rng.randf() < 0.5:
 				bark(step["bark"])
@@ -762,7 +818,7 @@ func make_plan(key: String) -> Array:
 			if not map.walkable(near):
 				near = friend.tile
 			return [{"walk": near, "text": "Looking for %s to chat" % friend.short_name()},
-				{"act": "chat", "mins": 10.0, "text": "Chatting with %s" % friend.short_name(),
+				{"act": "chat", "mins": 10.0, "text": "Chatting with %s" % friend.short_name(), "face_who": friend,
 					"done": Callable(sim, "chat_finished").bind(self, friend)}]
 		"board":
 			var spot: Vector2i = map.BOARD_FRONT + Vector2i(rng.randi_range(-2, 2), rng.randi_range(0, 1))

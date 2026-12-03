@@ -922,15 +922,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	var t: Vector2i = sim.selected_tile
 	match event.keycode:
 		KEY_X:
-			# Watch-mode nudge (like B for a beast): give the selected tile a hard knock.
-			if t.x >= 0:
-				# In play mode, a knock right next to your character is your character's doing.
-				var who = null
-				var pl = sim.mode.get("player") if sim.get("mode") != null else null
-				if pl != null and absi(pl.tile.x - t.x) + absi(pl.tile.y - t.y) <= 3:
-					who = pl
+			if t.x < 0:
+				return
+			var pl = sim.mode.get("player") if sim.get("mode") != null else null
+			var playing: bool = pl != null and not bool(sim.mode.get("watch")) and pl.get("controlled") == true
+			if playing:
+				# In play mode, smashing is something your character does: stand next to it, and it takes time.
+				get_viewport().set_input_as_handled()
+				if not parts.has(t) or bool(parts[t]["broken"]):
+					sim.log_event("There is nothing there you can smash.", false)
+				elif maxi(absi(pl.tile.x - t.x), absi(pl.tile.y - t.y)) > 1:
+					sim.log_event("You are too far away. Stand right next to the %s to smash it." % parts[t]["name"], true)
+				elif pl.is_busy():
+					pass
+				else:
+					player_smash(pl, t)
+			else:
+				# Watch-mode nudge (like B for a beast): give the selected tile a hard knock from nowhere.
 				if parts.has(t):
-					damage_tile(t, float(parts[t]["max"]) * 0.45, "blow", who)
+					damage_tile(t, float(parts[t]["max"]) * 0.45, "blow")
 				else:
 					var rid: String = map.room_at(t)
 					if roofs.has(rid):
@@ -940,6 +950,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			tremor(0.6)
 			sim.log_event("[b]The ground shudders.[/b] (watch-mode nudge)", true)
 			get_viewport().set_input_as_handled()
+	sim.ui.refresh()
+
+
+## The player smashes the part at t: a few minutes of kicking and hammering, facing it, then the blow.
+## Anyone nearby sees it happen (see _vandal_seen).
+func player_smash(pl, t: Vector2i) -> void:
+	var p: Dictionary = parts[t]
+	var mins: float = clampf(float(MATERIALS[p["mat"]].get("mins", 20.0)) * 0.15, 2.0, 8.0)
+	pl.face_tile = t
+	pl.facing = Vector2i(signi(t.x - pl.tile.x), signi(t.y - pl.tile.y)) if t != pl.tile else pl.facing
+	if pl.facing.x != 0 and pl.facing.y != 0:
+		pl.facing.y = 0   # four-way facing: prefer the sideways look
+	pl._start("smash", mins, "Smashing the %s" % p["name"], _smash_done.bind(pl, t))
+	pl.face_tile = t
+
+
+func _smash_done(pl, t: Vector2i) -> void:
+	if not parts.has(t):
+		return
+	damage_tile(t, float(parts[t]["max"]) * 0.55, "blow", pl)
 	sim.ui.refresh()
 
 

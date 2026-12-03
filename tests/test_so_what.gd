@@ -116,3 +116,23 @@ func test_smashing_the_temple_gets_you_summoned_and_repairs_finish() -> void:
 	st.repair_tile(t, 0.6)
 	assert_true(st._jobs().any(func(j): return j.get("tile", Vector2i(-9, -9)) == t), "a part repaired to 60% stays on the job list until whole")
 	H.stop(sim)
+
+
+func test_smashing_takes_time_and_you_must_be_next_to_it() -> void:
+	var sim = H.start(tree, 77)
+	sim.mode.set_watch(false)
+	var p = sim.mode.player
+	var st = sim.structures
+	var t := Vector2i(-1, -1)
+	for k in st.parts.keys():
+		if st.parts[k]["kind"] == "screen":
+			t = k
+			break
+	var hp0: float = st.hp_frac(t)
+	st.player_smash(p, t)
+	assert_eq(p.activity, "smash", "smashing is a timed action")
+	assert_eq(st.hp_frac(t), hp0, "nothing breaks until the action is done")
+	assert_eq(p.face_tile, t, "you face what you are smashing")
+	H.advance(sim, 10)
+	assert_true(st.hp_frac(t) < hp0, "the blow lands when the action finishes")
+	H.stop(sim)

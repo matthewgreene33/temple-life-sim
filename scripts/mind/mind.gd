@@ -499,7 +499,7 @@ func make_plan(key: String) -> Array:
 	return [{"walk": tile, "text": "Off to: " + fill(a["name"], partner).to_lower()},
 		{"call": _begin.bind(key, pid)},
 		{"act": act, "mins": float(a["mins"]), "text": text + adverb, "cover": fill(a["cover"], partner),
-			"done": _finish.bind(key, pid)}]
+			"face_who": partner, "done": _finish.bind(key, pid)}]
 
 
 func _begin(id: String, pid: int) -> Array:
@@ -522,7 +522,7 @@ func _begin(id: String, pid: int) -> Array:
 		partner._abort()
 		partner.goal_key = "mind:hold"
 		partner.hold_until = sim.total_minutes + float(a["mins"])
-		partner.plan = [{"act": "chat", "mins": float(a["mins"]), "text": "Spending time with %s" % d.given_name}]
+		partner.plan = [{"act": "chat", "mins": float(a["mins"]), "text": "Spending time with %s" % d.given_name, "face_who": d}]
 	if not a["gathering"].is_empty():
 		sim.minds.open_gathering(d, a)
 	return []
