@@ -156,6 +156,41 @@ func _free_bed(id: int) -> Dictionary:
 
 
 ## Anyone can cook. At the stove from up to an hour before a meal until it is served.
+## Go at the great beast: walk up to it, then fight (or tame, seal, bargain) in two-minute
+## bouts through the same combat rounds the NPCs use, chasing it if it moves, until it is
+## gone, you go down, or you do something else.
+func engage_beast(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active():
+		return
+	var enc = c._get_encounter()
+	enc.approach[player.id] = how
+	_order({"kind": "call", "who": c.beast, "fn": func(): _beast_bout(how)})
+
+
+func _beast_bout(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active() or player.is_down():
+		return
+	var b = c.beast
+	if b.tile != player.tile:
+		player.facing = (b.tile - player.tile).sign()
+	var words := {"fight": "Fighting", "tame": "Calming", "seal": "Sealing", "bargain": "Bargaining with"}
+	player._start("fight_beast", 2.0, "%s the %s" % [words.get(how, "Fighting"), b.beast_name],
+		func(): _beast_again(how))
+
+
+func _beast_again(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active() or player.is_down() or not _pending.is_empty():
+		return
+	var b = c.beast
+	if absi(b.tile.x - player.tile.x) + absi(b.tile.y - player.tile.y) <= 2:
+		_beast_bout(how)
+	else:
+		engage_beast(how)
+
+
 ## The meal the stove can be cooked for now: one starting within the hour.
 func _next_meal() -> Dictionary:
 	var m: float = sim.minute_of_day()
@@ -498,6 +533,16 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if who.carrying != null and who.carrying["owner"] == player.id:
 				add.call(title, "Snatch back your %s" % who.carrying["name"], func(): _order({"kind": "call", "who": who, "fn": func(): _do_snatch(who)}))
 		add.call(title, "Inspect", func(): sim.select(who))
+	# --- a great beast under the cursor
+	var bst = sim.combat.beast if sim.combat != null else null
+	if bst != null and is_instance_valid(bst) and not watch and sim.combat.beast_active() \
+			and (bst.position.distance_to(world) < 40.0 or map.world_to_tile(bst.position) == t or bst.tile == t):
+		var bt: String = "The %s" % bst.beast_name
+		add.call(bt, "Attack it", func(): engage_beast("fight"))
+		add.call(bt, "Try to tame it", func(): engage_beast("tame"))
+		add.call(bt, "Try to seal it with a talisman", func(): engage_beast("seal"))
+		if bst.intelligence == "speaking":
+			add.call(bt, "Speak with it", func(): engage_beast("bargain"))
 	# --- what stands on the tile
 	var obj: String = map.objects.get(t, "")
 	if not watch:

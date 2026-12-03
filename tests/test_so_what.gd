@@ -198,3 +198,31 @@ func test_finishing_training_tells_you_what_you_gained() -> void:
 	assert_true("Stance 20." in joined, "it names the skill and where it started")
 	assert_true("full-stomach bonus" in joined, "and the full-stomach bonus")
 	H.stop(sim)
+
+
+func test_the_player_can_attack_a_great_beast() -> void:
+	var sim = H.start(tree, 777)
+	if sim.mode.watch:
+		sim.mode.set_watch(false)
+	H.advance(sim, int(15 * 60 - sim.minute_of_day()))
+	sim.combat.summon_beast()
+	var b = sim.combat.beast
+	assert_not_null(b, "a beast arrived")
+	var p = sim.mode.player
+	p.skills["striking"] = 0.8
+	p.fighting = 0.8
+	var hp0: float = b.health()
+	sim.set_speed(1)
+	var m = sim.mode
+	m.engage_beast("fight")
+	var fought := [false]
+	for i in 90:
+		for k in 4:
+			p.drive(m._auto_direction(), 1.0, 4.0)
+		H.advance(sim, 1)
+		if sim.combat.beast != null and sim.combat.beast.attackers.has(p.id):
+			fought[0] = true
+	assert_true(fought[0], "the player joined the fight against the beast")
+	var after: float = b.health() if is_instance_valid(b) else 0.0
+	assert_true(after < hp0 or sim.combat.beast == null, "the beast got hurt (%.2f -> %.2f)" % [hp0, after])
+	H.stop(sim)
