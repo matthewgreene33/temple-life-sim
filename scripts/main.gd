@@ -34,6 +34,7 @@ const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
 const PropPlacer = preload("res://scripts/worldgen/prop_placer.gd")
 const SceneryLayer = preload("res://scripts/render/scenery_layer.gd")
 const TallProp = preload("res://scripts/render/tall_prop.gd")
+const ObjectLabels = preload("res://scripts/object_labels.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
@@ -1141,18 +1142,22 @@ func _mouse_over_panel() -> bool:
 
 
 func _click(world: Vector2) -> void:
-	var best = null
-	var best_d := 22.0
-	for d in cast:
-		var dist: float = d.position.distance_to(world)
-		if dist < best_d:
-			best_d = dist
-			best = d
+	var best = person_at(world)
 	if best != null:
 		select(best)
 		return
-	var t: Vector2i = map.world_to_tile(world)
-	if t == map.BOARD or t == map.BOARD_FRONT:
+	var critter = creature_at(world)
+	if critter != null:
+		select(null)
+		info = creature_info(critter)
+		ui.refresh()
+		return
+	var raw: Vector2i = map.world_to_tile(world)
+	if raw == map.BOARD or raw == map.BOARD_FRONT:
+		ui.toggle_board()
+		return
+	var t: Vector2i = tile_at(world)
+	if t == map.BOARD:
 		ui.toggle_board()
 		return
 	if map.objects.get(t, "") == "statue":
@@ -1161,6 +1166,117 @@ func _click(world: Vector2) -> void:
 	select(null)
 	selected_tile = t
 	ui.refresh()
+
+
+## The person whose figure is under the cursor. People stand upright, so the whole body counts,
+## not just a circle round their feet; when two overlap, the one in front wins.
+func person_at(world: Vector2):
+	var best = null
+	var best_y := -INF
+	for d in cast:
+		if not is_instance_valid(d) or not d.is_visible_in_tree():
+			continue
+		var l: Vector2 = d.to_local(world)
+		var on_body: bool = absf(l.x) <= 16.0 and l.y >= -50.0 and l.y <= 14.0
+		if (on_body or d.position.distance_to(world) < 22.0) and d.position.y > best_y:
+			best_y = d.position.y
+			best = d
+	return best
+
+
+## An animal, beast or outsider under the cursor (the frontmost), or null.
+func creature_at(world: Vector2):
+	var found: Array = []
+	if animals != null:
+		for a in animals.all:
+			found.append([a, Rect2(-14, -22, 28, 30)])
+	if combat != null and combat.beast != null:
+		found.append([combat.beast, Rect2(-40, -70, 80, 84)])
+	if season != null and season.hearts != null:
+		for u in season.hearts.units:
+			found.append([u, Rect2(-16, -50, 32, 64)])
+	var best = null
+	var best_y := -INF
+	for f in found:
+		var n = f[0]
+		if not is_instance_valid(n) or not n.is_visible_in_tree():
+			continue
+		if f[1].has_point(n.to_local(world)) and n.position.y > best_y:
+			best_y = n.position.y
+			best = n
+	return best
+
+
+func creature_info(n) -> Dictionary:
+	if n.has_method("combat_skill") and n.get("beast_name") != null:   # a Great Beast
+		var b = n
+		var body: String = str(b.legend) if str(b.legend) != "" else "Nobody knows where it came from."
+		return {"title": b.title if str(b.title) != "" else "The " + b.beast_name, "sub": "Great Beast: " + b.beast_name, "body": body}
+	if n.get("display_name") != null:   # someone from outside the walls
+		var state: String = {"down": "Down and not getting up.", "fleeing": "Running for the gate.", "gone": "Gone."}.get(n.state, "Here to fight.")
+		return {"title": n.display_name, "sub": "Outsider: " + str(n.kind), "body": state}
+	var kind: String = str(n.kind)
+	var title: String = n.pet_name if n.pet_name != "" else kind.capitalize()
+	var sub := "A visiting %s" % kind
+	if n.temple:
+		sub = "Temple %s" % kind
+	elif n.owner_id >= 0:
+		var owner = by_id.get(n.owner_id)
+		sub = "%s's %s" % [owner.short_name() if owner != null else "Someone", kind]
+	return {"title": title, "sub": sub, "body": "A %s. It does what it likes." % kind}
+
+
+## The tile you meant when you clicked at `world`: tall props (lantern posts, trees, the pagoda,
+## hanging lanterns) are hit by their picture, not just their base tile; a click just above
+## something that pokes up out of its tile (the Great Bell, an altar) finds it; and the filler
+## tiles of a wide prop (the far post of a lantern string) report the prop they belong to.
+func tile_at(world: Vector2) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_y := -INF
+	for tp in get_tree().get_nodes_in_group("tall_props"):   # drawn over the map, so they come first
+		if tp.get_parent() == self and tp.hit(world) and tp.position.y > best_y:
+			best_y = tp.position.y
+			best = tp.tile
+	if best.x >= 0:
+		return best
+	var t: Vector2i = map.world_to_tile(world)
+	if map.objects.has(t):
+		return owner_of_filler(t)
+	for dy in range(1, 4):   # furniture drawn taller than its tile (shelves, the Great Bell, steles)
+		var o := t + Vector2i(0, dy)
+		var w: String = map.objects.get(o, "")
+		if TempleMap.PROP_ART.has(w):
+			var r: Array = VectoraithTiles.prop_rect(TempleMap.PROP_ART[w], Vector2(o * map.TILE), float(map.TILE))
+			if VectoraithTiles.hits(r, world):
+				return o
+	return t
+
+
+## A "prop:none" tile is filler for the wide prop beside it (the far post of a lantern string,
+## the sides of a pagoda): it reports that prop. Anything else is its own owner.
+func owner_of_filler(t: Vector2i) -> Vector2i:
+	if map.objects.get(t, "") != "prop:none":
+		return t
+	for dx in [1, -1, 2, 3, 4]:   # left post up to 4 tiles left; a pagoda either side
+		var o := t - Vector2i(dx, 0)
+		if map.objects.get(o, "") in ["prop:pagoda", "prop:lantern_string"]:
+			return o
+	return t
+
+
+## What the inspect panel calls a clicked tile: whatever stands on it, else the ground itself.
+func tile_title(t: Vector2i) -> String:
+	var what: String = map.objects.get(owner_of_filler(t), "")
+	if what == "secret_door" and all_seeing:
+		return "Secret door"
+	if what != "" and what != "prop:none":
+		return ObjectLabels.title(what)
+	return ObjectLabels.ground_title(map, t)
+
+
+func tile_subtitle(t: Vector2i) -> String:
+	var room: String = map.room_name(map.room_at(t))
+	return room if room != "" else "Outside the walls"
 
 
 func show_focus_info() -> void:
@@ -1296,7 +1412,14 @@ func describe(d) -> String:
 
 
 func describe_tile(t: Vector2i) -> String:
-	var s := "[b]%s[/b]  tile %d,%d\n" % [map.room_name(map.room_at(t)), t.x, t.y]
+	var s := ""
+	var what: String = map.objects.get(owner_of_filler(t), "")
+	var blurb := ObjectLabels.blurb(what)
+	if what == "secret_door" and all_seeing:
+		blurb = "A loose panel behind the statue that opens onto the grounds behind the Hall. Almost nobody knows."
+	if blurb != "":
+		s += "[i]%s[/i]\n" % blurb
+	s += "[b]%s[/b]  tile %d,%d\n" % [map.room_name(map.room_at(t)), t.x, t.y]
 	if map.is_indoor_floor(t):
 		s += "Dust: %d%%\n" % int(map.dust[map.idx(t)] * 100.0)
 		s += "Room average dust: %d%%\n" % int(map.room_avg_dust(map.room_at(t)) * 100.0)
