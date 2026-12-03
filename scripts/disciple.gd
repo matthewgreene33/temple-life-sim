@@ -112,6 +112,8 @@ var carrying = null
 var coins := 3
 var pending_notice = null
 var notices_read := -1
+var custom := {}               # the hand-made character this person was built from (game_setup.gd), if any
+var look_override := {}        # sprite parts chosen in the character maker (disciple_sprite_2d.gd)
 var mind = null                # scripts/mind/mind.gd: personality, emotions, beliefs, ambitions
 
 # ---- what they're doing

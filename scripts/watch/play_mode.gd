@@ -13,6 +13,7 @@ extends Node
 ##   log_event() (on_event + entry_visible), set_all_seeing() (allows_all_seeing).
 
 const TempleMap = preload("res://scripts/temple_map.gd")
+const GameSetup = preload("res://scripts/game_setup.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Lines = preload("res://scripts/lines.gd")
@@ -126,6 +127,15 @@ func _spawn_player() -> void:
 	p.fighting = g.randf_range(0.12, 0.32)
 	p.style = Combat.make_style(g)
 	p.signature = Combat.make_signature(g, p.style)
+	var mine: Dictionary = GameSetup.player_character() if GameSetup.active else {}
+	if not mine.is_empty():
+		# Made in the character maker (New Game): still the newcomer at the gate, but as designed.
+		CastGenerator.apply_identity(p, mine)
+		CastGenerator.apply_nature(g, p, mine)
+		if not (str(mine["role"]) in ["outer", "inner", "core"]):
+			p.rank = "Outer disciple"
+		if str(mine["backstory"]).strip_edges() == "":
+			p.backstory = ["Arrived at the Mountain Gate three days ago with one bundle and a lot of hope."]
 	sim.cast.append(p)
 	sim.by_id[p.id] = p
 	MindGenerator.add_one(sim.rng, p)

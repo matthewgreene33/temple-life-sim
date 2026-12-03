@@ -37,6 +37,10 @@ const TallProp = preload("res://scripts/render/tall_prop.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
+const GameSetup = preload("res://scripts/game_setup.gd")
+const HistorySim = preload("res://scripts/history_sim.gd")
+const GameMenu = preload("res://scripts/ui/game_menu.gd")
+const Settings = preload("res://scripts/ui/title/settings.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -115,6 +119,8 @@ var scenery                    # the valley outside the walls (scripts/render/sc
 var lighting                   # day/night tint and lamp glows (scripts/render/lighting_layer.gd)
 var roofs                      # tile roofs that fade on hover or when someone is inside
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
+var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
+var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
 
 var total_minutes := START_MINUTE
 var speed_index := 1
@@ -144,6 +150,8 @@ var _ui_refresh := 0.0
 
 func _ready() -> void:
 	var s := season_seed
+	if GameSetup.active and GameSetup.season_seed != 0 and _next_seed == 0:
+		s = GameSetup.season_seed
 	if _next_seed != 0:
 		s = _next_seed
 	if s == 0:
@@ -153,7 +161,7 @@ func _ready() -> void:
 
 	world = WorldGen.get_world(world_seed)
 	if generate_temple:
-		temple = WorldGen.generate_temple(world, rng)
+		temple = WorldGen.generate_temple(world, rng, -1, GameSetup.size_scale() if GameSetup.active else 1.0)
 	if not temple.is_empty() and not temple["layout"].is_empty():
 		map = TempleMap.new(temple["layout"])
 		focus = temple["focus"]
@@ -191,8 +199,15 @@ func _ready() -> void:
 		add_child(d)
 	if not world.is_empty():
 		Clans.apply_to_cast(cast, world["clans"], rng)
+	if GameSetup.active and GameSetup.history_years > 0:
+		annals = HistorySim.run(self, GameSetup.history_years)
+		if not temple.is_empty():
+			temple["annals"] = annals
 	progression = Progression.new()
 	progression.setup(self)
+	for d in cast:
+		if not d.custom.is_empty():
+			d.sister = bool(d.custom["sister"])   # progression reads it from the honorific; Elders are all "Elder"
 	cultivation = Cultivation.new()
 	cultivation.setup(self)
 	kitchen.setup()
@@ -268,6 +283,11 @@ func _ready() -> void:
 		for line in WorldGen.intro_lines(temple):
 			log_event(line, true)
 	elders.announce()
+	if not annals.is_empty():
+		var notable: Array = annals.filter(func(e): return e["notable"])
+		log_event("[b]%d years of history[/b] lie behind this Season (%d entries in the annals; press [b]T[/b] to read them)." % [GameSetup.history_years, annals.size()], true)
+		for e in notable.slice(maxi(0, notable.size() - 3)):
+			log_event("%s: %s" % ["Last year" if int(e["ago"]) == 1 else "%d years ago" % int(e["ago"]), e["text"]], true)
 	law = Discipline.new()
 	law.setup(self)
 	_new_day()
@@ -276,6 +296,11 @@ func _ready() -> void:
 		d.activity = "sleep"
 		d.activity_left = 600.0
 		d.goal_key = "sleep"
+	game_menu = GameMenu.new()
+	game_menu.sim = self
+	add_child(game_menu)
+	if GameSetup.active or Settings.loaded:
+		set_speed(Settings.start_speed)
 	ui.refresh()
 
 
@@ -1085,6 +1110,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_Z:
 				chronicle.open_archive()
 			KEY_ESCAPE:
+				if selected == null and info.is_empty() and not ui.board.visible:
+					game_menu.open()
+					return
 				select(null)
 				ui.close_board()
 
@@ -1132,7 +1160,7 @@ func show_focus_info() -> void:
 func show_temple_info() -> void:
 	select(null)
 	info = TempleLore.temple_page(temple, focus)
-	info["body"] = str(info["body"]) + elders.roster_text()
+	info["body"] = str(info["body"]) + elders.roster_text() + HistorySim.annals_text(annals)
 	ui.refresh()
 
 

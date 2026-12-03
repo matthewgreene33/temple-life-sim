@@ -227,7 +227,11 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		plan["max_w"] = NC
 		plan["side"] = float(plan["side"]) + 0.6
 	var target := int(54 + wealth * 26.0 + rng.randi_range(-3, 3))
-	target = mini(target, int(float(plan["max_w"] * plan["max_h"]) * 0.8))
+	# Temple size from the New Game screen (game_setup.gd): 1.0 is the ordinary temple.
+	var size_scale: float = float(opts.get("size_scale", 1.0))
+	if size_scale != 1.0:
+		target = int(float(target) * size_scale)
+	target = mini(target, int(float(plan["max_w"] * plan["max_h"]) * (0.8 if size_scale <= 1.0 else 0.95)))
 	var sym := rng.randf() < float(plan["sym"])
 
 	# ---- 1. the footprint

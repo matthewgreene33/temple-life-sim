@@ -37,6 +37,7 @@ const BACKSTORIES := [
 
 const CAST_SIZE := 12
 const Elders = preload("res://scripts/elders.gd")
+const GameSetup = preload("res://scripts/game_setup.gd")
 
 
 static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
@@ -45,8 +46,23 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 	var item_id := 0
 	# The temple's extra Elders replace the last outer-disciple slots (the Prior is always an Elder).
 	var elder_slots: int = Elders.extra_count(rng)
+	var cast_size := CAST_SIZE
+	# The New Game screen can choose the numbers (game_setup.gd); with no plan this is the old fixed cast.
+	var plan := GameSetup.cast_plan()
+	var custom_at := {}   # cast index -> hand-made character
+	if not plan.is_empty():
+		var n_dis: int = int(plan["disciples"]) if int(plan["disciples"]) >= 0 else CAST_SIZE - 1 - elder_slots
+		if int(plan["elders"]) >= 0:
+			elder_slots = int(plan["elders"])
+		elder_slots = clampi(maxi(elder_slots, int(plan["need_elders"])), 0, GameSetup.MAX_ELDERS)
+		n_dis = clampi(maxi(n_dis, int(plan["need_outers"]) + 2), GameSetup.MIN_DISCIPLES, GameSetup.MAX_DISCIPLES)
+		cast_size = 1 + n_dis + elder_slots
+		custom_at = _place_custom(GameSetup.cast_characters(), cast_size, elder_slots)
+		for c in custom_at.values():
+			if str(c["surname"]) != "":
+				used_names[str(c["surname"])] = true
 	var elders_seated := 0
-	for i in CAST_SIZE:
+	for i in cast_size:
 		var d = Disciple.new()
 		d.sim = sim
 		d.map = map
@@ -84,7 +100,7 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 				d.traits["piety"] = maxf(d.traits["piety"], 0.75)
 				d.robe = Color(0.36, 0.46, 0.58)
 			_:
-				if i >= CAST_SIZE - elder_slots:
+				if i >= cast_size - elder_slots:
 					d.role = "elder"
 					d.rank = "Elder"
 					d.hall = "Elders' Court"
@@ -109,7 +125,9 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 		d.sandal = SANDALS[rng.randi_range(0, SANDALS.size() - 1)]
 		d.foot_size = SIZES[rng.randi_range(0, SIZES.size() - 1)]
 		# The Prior and the Elders sleep in their own quarters; everyone else in the dormitories.
-		var bed: Dictionary = map.beds[(i % 2) * 8 + i / 2]
+		if custom_at.has(i):
+			apply_identity(d, custom_at[i])
+		var bed: Dictionary = map.beds[((i % 2) * 8 + i / 2) % map.beds.size()]
 		if d.role == "prior" and not map.prior_bed.is_empty():
 			bed = map.prior_bed
 		elif d.role == "elder" and not map.elder_beds.is_empty():
@@ -140,7 +158,100 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 	_give_blades(rng, cast)
 	_seed_rivalry(rng, cast)
 	MindGenerator.finish_cast(rng, cast)
+	for i in custom_at.keys():
+		apply_nature(rng, cast[i], custom_at[i])
 	return cast
+
+
+## Which cast slot each hand-made character fills: the Prior is slot 0, the cook 1, the incense
+## keeper 2, outer disciples next, the Elders last. A second Prior or cook takes the next free slot
+## of the nearest kind.
+static func _place_custom(custom: Array, cast_size: int, elder_slots: int) -> Dictionary:
+	var at := {}
+	var outer_slots: Array = range(3, cast_size - elder_slots)
+	var elder_list: Array = range(cast_size - elder_slots, cast_size)
+	for c in custom:
+		var role := str(c.get("role", "outer"))
+		var slot := -1
+		match role:
+			"prior":
+				slot = 0
+			"cook":
+				slot = 1
+			"incense":
+				slot = 2
+		if slot >= 0 and at.has(slot):
+			slot = -1
+			role = "elder" if role == "prior" else "inner"
+		if slot < 0:
+			var pool: Array = elder_list if role == "elder" else outer_slots
+			if pool.is_empty():
+				pool = outer_slots if role == "elder" else elder_list
+			if pool.is_empty():
+				continue
+			slot = pool.pop_front()
+		var cc: Dictionary = c.duplicate(true)
+		if slot >= 3 and slot < cast_size - elder_slots and not (cc["role"] in ["outer", "inner", "core"]):
+			cc["role"] = "inner"
+		elif slot >= cast_size - elder_slots:
+			cc["role"] = "elder"
+		at[slot] = cc
+	return at
+
+
+## A hand-made character's name, age, rank, origin, story and looks (before beds and belongings).
+static func apply_identity(d, c: Dictionary) -> void:
+	d.custom = c
+	if str(c["surname"]) != "":
+		d.surname = str(c["surname"])
+	if str(c["given_name"]) != "":
+		d.given_name = str(c["given_name"])
+	d.age = int(c["age"])
+	var r: Dictionary = GameSetup.ROLES.get(str(c["role"]), GameSetup.ROLES["outer"])
+	if d.role == "outer":
+		d.rank = r["rank"]
+		if d.rank == "Core disciple":
+			d.honorific = "Senior Sister" if bool(c["sister"]) else "Senior Brother"
+	if d.role in ["outer", "cook", "incense"] and not d.honorific.begins_with("Senior"):
+		d.honorific = "Sister" if bool(c["sister"]) else "Brother"
+	if str(c["home"]) != "":
+		d.home = str(c["home"])
+	if not c["quirks"].is_empty():
+		d.quirks = c["quirks"].duplicate()
+	if str(c["coping"]) != "":
+		d.coping = str(c["coping"])
+	if str(c["backstory"]).strip_edges() != "":
+		d.backstory = [str(c["backstory"]).strip_edges()]
+	d.look_override = look_override(c)
+
+
+## The parts of a hand-made character the sprite should use instead of rolling them.
+static func look_override(c: Dictionary) -> Dictionary:
+	var l: Dictionary = c.get("look", {})
+	var o := {}
+	for k in ["skin", "eye", "face", "hair", "hair_col", "beard", "sash"]:
+		if l.has(k):
+			o[k] = l[k]
+	o["body"] = "%s_%s" % [l.get("shape", "average"), "f" if bool(c.get("sister", false)) else "m"]
+	if bool(c.get("sister", false)):
+		o["beard"] = ""
+	return o
+
+
+## A hand-made character's traits, fighting and blade, applied after the minds are rolled
+## (MindGenerator re-rolls every trait, so anything set earlier would be lost).
+static func apply_nature(rng: RandomNumberGenerator, d, c: Dictionary) -> void:
+	for t in c["traits"].keys():
+		d.traits[t] = clampf(float(c["traits"][t]), 0.0, 1.0)
+	d.fighting = clampf(float(c["fighting"]), 0.0, 1.0)
+	d.style = Combat.make_style(rng, d.traits)
+	d.signature = Combat.make_signature(rng, d.style)
+	if bool(c["blade"]) and d.blade == null:
+		d.blade = Combat.make_blade(rng)
+		d.backstory.append("Carries %s, a legendary blade %s." % [d.blade["name"], d.blade["desc"]])
+	elif not bool(c["blade"]) and d.blade != null:
+		d.blade = null
+		d.backstory = d.backstory.filter(func(b): return not str(b).begins_with("Carries "))
 
 
 ## One generated piece of history: an outer disciple who still resents another.

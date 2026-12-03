@@ -170,6 +170,12 @@ func _look_for(d) -> Dictionary:
 	if rank != "elder" and rank != "abbot":
 		# Mostly natural colours, now and then something striking or dyed.
 		l["hair_col"] = HAIR_UNUSUAL[hrng.randi() % HAIR_UNUSUAL.size()] if hrng.randf() < 0.28 else HAIR_NATURAL[hrng.randi() % HAIR_NATURAL.size()]
+	var o = d.get("look_override")
+	if o is Dictionary and not o.is_empty():
+		# Hand-made in the character maker (game_setup.gd): use exactly what was picked.
+		for k in o.keys():
+			l[k] = o[k]
+		return l
 	var want := "f" if d.sister else "m"
 	var body: String = l["body"]
 	if not body.ends_with("_" + want):
