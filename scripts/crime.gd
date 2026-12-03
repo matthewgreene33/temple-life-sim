@@ -243,6 +243,10 @@ func consider_grudge(d, other) -> void:
 		return
 	var petty: float = d.tv("pride") * 0.4 + d.tv("greed") * 0.3 + (1.0 - d.tv("honesty")) * 0.3
 	var ruthless: float = (1.0 - d.tv("kindness")) * 0.5 + (1.0 - d.tv("honesty")) * 0.5
+	if bool(d.get("ordained")):
+		# Vows hold most monks back from revenge. Not all.
+		petty *= 0.6
+		ruthless *= 0.6
 	var cowardly: float = 1.0 - d.tv("courage")
 	if g >= 0.7 and ruthless > 0.6:
 		if cowardly > 0.5 or rng.randf() < 0.5:

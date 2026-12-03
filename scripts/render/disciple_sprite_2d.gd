@@ -31,6 +31,15 @@ var _moving_for := 0.0
 var has_sword := false
 var sword_layers: Array = []    # sprites shown only while the sword is sheathed on the back
 var extras: Dictionary = {}     # what the look picked beyond the base parts (for inspection and tests)
+var _props: Node2D              # tools in hand for the current activity (bowl, duster, broom...), drawn over the body
+var pose := ""                  # the activity animation playing now (see ACT_POSE)
+
+## Activity -> pose. Poses are code-driven motion of the whole layered sprite plus a prop in hand
+## (no extra sprite-sheet frames needed).
+const ACT_POSE := {"eat": "eat", "dust": "dust", "sweep": "sweep", "job": "sweep", "smash": "smash", "repair": "hammer",
+	"pray": "pray", "incense": "pray", "kneel": "kneel", "meditate": "sit", "breathe": "sit", "listen": "sit", "lecture": "sit",
+	"cook": "stir", "fetch_water": "bucket", "douse": "bucket", "copy": "write", "paint_talisman": "write", "study": "read", "read": "read",
+	"chat": "talk", "chop": "chop", "garden": "hoe", "inspect": "look", "sweep_chimney": "sweep"}
 
 const EPIC := ["famous", "alone, in winter", "dragon", "ghost", "flooded", "swordswoman", "hero", "general", "champion", "bandit", "army", "war", "magistrate", "capital"]
 const HAIR_NATURAL := ["black", "black", "black", "blue_black", "dark_brown", "brown"]
@@ -115,6 +124,9 @@ func setup(d) -> void:
 			sword_layers.append(layers[i]["sprite"])
 	_last_pos = d.position
 	z_index = 0
+	_props = Node2D.new()
+	add_child(_props)
+	_props.draw.connect(_draw_props)
 
 
 func _add(bank: RefCounted, dir: String, part_name: String, palette: String) -> void:
@@ -207,6 +219,20 @@ func _process(delta: float) -> void:
 			facing = "down" if move.y > 0.0 else "up"
 	else:
 		_moving_for = maxf(0.0, _moving_for - delta)
+	# Standing still doing something: turn to face it (the focus, the table, the wall, the opponent).
+	if _moving_for <= 0.0 and disciple.has_method("face_point") and (disciple.activity != "" or disciple.fight != null):
+		var fp = disciple.face_point()
+		if fp != null:
+			var v: Vector2 = fp - disciple.position
+			if v.length() > 2.0:
+				if absf(v.x) > absf(v.y):
+					facing = "right" if v.x > 0.0 else "left"
+				else:
+					facing = "down" if v.y > 0.0 else "up"
+	pose = "" if _moving_for > 0.0 or disciple.asleep else String(ACT_POSE.get(disciple.activity, ""))
+	if disciple.fight != null and _moving_for <= 0.0:
+		pose = "fight"
+	_apply_pose()
 	var anim := "walk" if _moving_for > 0.0 else "idle"
 	visible = not disciple.down
 	for sp in sword_layers:
@@ -230,3 +256,142 @@ static func _first(bank: RefCounted, names: Array) -> String:
 		if bank.has(n):
 			return n
 	return names[names.size() - 1]
+
+
+# ---------------------------------------------------------------- activity poses
+
+func _dir() -> Vector2:
+	match facing:
+		"left":
+			return Vector2(-1, 0)
+		"right":
+			return Vector2(1, 0)
+		"up":
+			return Vector2(0, -1)
+	return Vector2(0, 1)
+
+
+## Moves, squashes and tilts the whole sprite for the current pose.
+func _apply_pose() -> void:
+	var dv := _dir()
+	var off := Vector2.ZERO
+	var sc := Vector2.ONE
+	var rot := 0.0
+	var ph: float = _t + float(disciple.id) * 0.37
+	match pose:
+		"eat":
+			off.y = absf(sin(ph * 3.0)) * 1.5                  # dipping to the bowl
+		"dust":
+			off.x = sin(ph * 6.0) * 2.0
+		"sweep", "hoe":
+			rot = sin(ph * 4.0) * 0.05
+			off.x = sin(ph * 4.0) * 1.5
+		"smash":
+			var c := fposmod(ph * 1.6, 1.0)                   # wind up, then lunge into it
+			var lunge := (-0.4 * sin(c / 0.6 * PI)) if c < 0.6 else sin((c - 0.6) / 0.4 * PI) * 1.0
+			off = dv * lunge * 6.0
+			rot = dv.x * lunge * 0.12
+		"hammer", "chop":
+			off.y = maxf(0.0, sin(ph * 7.0)) * 1.5
+		"pray":
+			var bow := (sin(ph * 0.9) * 0.5 + 0.5)
+			sc.y = 1.0 - 0.07 * bow
+			off.y = 2.0 * bow
+		"kneel":
+			sc.y = 0.82
+			off.y = 4.0
+		"sit":
+			sc.y = 0.8 + 0.015 * sin(ph * 1.2)              # seated, breathing
+			off.y = 5.0
+		"stir":
+			off.x = sin(ph * 3.0) * 1.0
+		"write", "read":
+			off.y = 1.0 + sin(ph * 0.7) * 0.5
+		"talk":
+			off.y = -absf(sin(ph * 5.0)) * 1.0 if fposmod(ph, 3.0) < 1.2 else 0.0
+		"look":
+			rot = sin(ph * 0.8) * 0.04
+		"fight":
+			off = dv * maxf(0.0, sin(ph * 5.0)) * 3.0
+	position = off
+	scale = sc
+	rotation = rot
+	if _props != null:
+		_props.z_index = -1 if facing == "up" else 1
+		_props.queue_redraw()
+
+
+## The hand position for the facing direction, relative to the feet.
+func _hand() -> Vector2:
+	match facing:
+		"left":
+			return Vector2(-9, -15)
+		"right":
+			return Vector2(9, -15)
+		"up":
+			return Vector2(7, -17)
+	return Vector2(-7, -14)
+
+
+func _draw_props() -> void:
+	if pose == "":
+		return
+	var p := _props
+	var h := _hand()
+	var dv := _dir()
+	var ph: float = _t + float(disciple.id) * 0.37
+	match pose:
+		"eat":
+			p.draw_rect(Rect2(h + Vector2(-4, 2), Vector2(8, 4)), Color(0.85, 0.82, 0.75))     # bowl
+			p.draw_rect(Rect2(h + Vector2(-3, 1), Vector2(6, 1)), Color(0.95, 0.95, 0.9))      # rice
+			var up := absf(sin(ph * 3.0))
+			p.draw_line(h + Vector2(1, 2), h + Vector2(3, -6 - 4 * up), Color(0.5, 0.32, 0.15), 1.0)   # chopsticks to the mouth
+			p.draw_line(h + Vector2(2, 2), h + Vector2(4, -6 - 4 * up), Color(0.5, 0.32, 0.15), 1.0)
+		"dust":
+			var a := sin(ph * 6.0) * 0.8
+			var tip := h + Vector2(cos(a - 1.2), sin(a - 1.2)) * 10.0 + dv * 4.0
+			p.draw_line(h, tip, Color(0.45, 0.3, 0.15), 1.5)
+			p.draw_circle(tip, 3.0, Color(0.95, 0.85, 0.6))                                    # feather duster
+			if fposmod(ph * 2.0, 1.0) < 0.3:
+				p.draw_circle(tip + Vector2(3, -2), 1.0, Color(0.8, 0.78, 0.7, 0.6))             # dust motes
+		"sweep", "hoe":
+			var sw := sin(ph * 4.0) * 5.0
+			var base := Vector2(h.x + sw + dv.x * 6.0, 0)
+			p.draw_line(h, base + Vector2(0, -2), Color(0.5, 0.35, 0.18), 1.5)
+			if pose == "sweep":
+				p.draw_rect(Rect2(base + Vector2(-4, -3), Vector2(8, 3)), Color(0.8, 0.7, 0.35))   # broom head
+			else:
+				p.draw_rect(Rect2(base + Vector2(-3, -2), Vector2(6, 2)), Color(0.5, 0.5, 0.5))
+		"smash":
+			var c := fposmod(ph * 1.6, 1.0)
+			if c > 0.6 and c < 0.8:
+				var hit := dv * 14.0 + Vector2(0, -12)
+				for k in 5:
+					var a2 := float(k) * 1.3 + ph
+					p.draw_rect(Rect2(hit + Vector2(cos(a2), sin(a2)) * (3.0 + 6.0 * (c - 0.6) * 5.0), Vector2(2, 2)), Color(0.6, 0.5, 0.4))
+				p.draw_arc(hit, 4.0 + (c - 0.6) * 20.0, 0, TAU, 12, Color(1, 0.95, 0.8, 0.7), 1.5)
+		"hammer", "chop":
+			var sw2 := maxf(0.0, sin(ph * 7.0))
+			var head := h + Vector2(dv.x * 6.0, -6.0 * sw2 + 2.0)
+			p.draw_line(h, head, Color(0.45, 0.3, 0.15), 1.5)
+			p.draw_rect(Rect2(head + Vector2(-2, -2), Vector2(5, 3)), Color(0.4, 0.4, 0.45) if pose == "hammer" else Color(0.6, 0.62, 0.66))
+		"pray":
+			p.draw_rect(Rect2(Vector2(-2, -19), Vector2(4, 5)), Color(0.9, 0.75, 0.55))          # palms together
+			if disciple.activity == "incense":
+				p.draw_line(h, h + Vector2(0, -10), Color(0.75, 0.55, 0.3), 1.0)
+				p.draw_circle(h + Vector2(0, -10), 1.2, Color(1.0, 0.45, 0.2))
+		"stir":
+			var a3 := ph * 3.0
+			p.draw_line(h, h + Vector2(cos(a3) * 4.0, 6 + sin(a3) * 2.0), Color(0.55, 0.38, 0.2), 1.5)
+		"bucket":
+			p.draw_rect(Rect2(h + Vector2(-3, 2), Vector2(6, 6)), Color(0.5, 0.36, 0.2))
+			p.draw_rect(Rect2(h + Vector2(-3, 2), Vector2(6, 1)), Color(0.4, 0.6, 0.85))
+		"write":
+			p.draw_rect(Rect2(h + Vector2(-6, 2), Vector2(12, 4)), Color(0.95, 0.92, 0.82))      # paper
+			p.draw_line(h + Vector2(sin(ph * 4.0) * 3.0, 3), h + Vector2(sin(ph * 4.0) * 3.0 + 2, -4), Color(0.15, 0.1, 0.08), 1.0)
+		"read":
+			p.draw_rect(Rect2(h + Vector2(-5, -1), Vector2(10, 6)), Color(0.9, 0.85, 0.7))
+			p.draw_line(h + Vector2(0, -1), h + Vector2(0, 5), Color(0.55, 0.4, 0.25), 1.0)
+		"look":
+			if fposmod(ph, 2.5) < 0.8:
+				p.draw_line(h, h + dv * 8.0 + Vector2(0, -3), Color(0.9, 0.8, 0.65), 1.5)            # a finger along the shelf

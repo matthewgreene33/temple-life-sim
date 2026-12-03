@@ -155,6 +155,99 @@ func _free_bed(id: int) -> Dictionary:
 	return sim.map.beds[0]
 
 
+## Anyone can cook. At the stove from up to an hour before a meal until it is served.
+## Go at the great beast: walk up to it, then fight (or tame, seal, bargain) in two-minute
+## bouts through the same combat rounds the NPCs use, chasing it if it moves, until it is
+## gone, you go down, or you do something else.
+func engage_beast(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active():
+		return
+	var enc = c._get_encounter()
+	enc.approach[player.id] = how
+	_order({"kind": "call", "who": c.beast, "fn": func(): _beast_bout(how)})
+
+
+func _beast_bout(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active() or player.is_down():
+		return
+	var b = c.beast
+	if b.tile != player.tile:
+		player.facing = (b.tile - player.tile).sign()
+	var words := {"fight": "Fighting", "tame": "Calming", "seal": "Sealing", "bargain": "Bargaining with"}
+	player._start("fight_beast", 2.0, "%s the %s" % [words.get(how, "Fighting"), b.beast_name],
+		func(): _beast_again(how))
+
+
+func _beast_again(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active() or player.is_down() or not _pending.is_empty():
+		return
+	var b = c.beast
+	if absi(b.tile.x - player.tile.x) + absi(b.tile.y - player.tile.y) <= 2:
+		_beast_bout(how)
+	else:
+		engage_beast(how)
+
+
+## The meal the stove can be cooked for now: one starting within the hour.
+func _next_meal() -> Dictionary:
+	var m: float = sim.minute_of_day()
+	for ev in sim.events_today:
+		if ev.get("kind", "") == "meal" and float(ev["start"]) > m - 5.0 and float(ev["start"]) - m <= 60.0:
+			return ev
+	return {}
+
+
+func _do_cook(choice: Dictionary = {}) -> void:
+	var next: Dictionary = _next_meal()
+	if next.is_empty():
+		_toast("Nothing to cook for yet: come back within the hour before a meal.")
+		return
+	player.face_tile = sim.map.COOK_SPOT + Vector2i(1, 1)
+	if not choice.is_empty():
+		sim.kitchen.choose_dish(player, next, choice)
+	player._start_until("cook", float(next["start"]) + 5.0, "Cooking %s" % next["name"].to_lower(), Callable())
+	if sim.kitchen.cook() != null and sim.kitchen.cook() != player:
+		sim.log_event("%s takes over the stove to cook %s." % [sim.link(player), next["name"].to_lower()], true)
+
+
+## Take control of anyone: their body, history, role and duties become yours. The person you
+## were carries on under their own mind. Works by turning the person into a PlayerCharacter in
+## place (set_script keeps every reference other systems hold to them).
+func take_over(d) -> void:
+	if d == null or d == player or d.get("dead") or d.get("gone"):
+		return
+	var keep := {}
+	for prop in d.get_property_list():
+		if prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			keep[prop["name"]] = d.get(prop["name"])
+	var pos: Vector2 = d.position
+	var vis: bool = d.visible
+	var old = player
+	d.set_script(PlayerCharacter)
+	for k in keep.keys():
+		d.set(k, keep[k])
+	d.position = pos
+	d.visible = vis
+	d.controlled = false
+	if old != null:
+		old.set_controlled(false)
+		old.selected = false
+	player = d
+	if sim.get("crime") != null:
+		sim.crime.register(d)
+	if sim.get("law") != null:
+		sim.law.register(d)
+	d.set_controlled(not watch)
+	sim.log_event("[b]You are now %s[/b] (%s, %s)." % [sim.link(d), d.rank, d.role], true)
+	sim.select(d)
+	if sim.ui != null:
+		sim.ui.rebuild_feed()
+		sim.ui.refresh()
+
+
 func is_player(d) -> bool:
 	return d != null and d == player
 
@@ -417,8 +510,17 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
 			continue
+		if not who.get("dead"):
+			add.call(title, "Take control of %s" % who.short_name(), func(): take_over(who))
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
+			var au = sim.get("authority")
+			if au != null:
+				var why: String = "slacking" if who.activity in ["nap", "slack"] else ""
+				add.call(title, "Scold %s" % who.short_name(), func(): _order({"kind": "call", "who": who, "fn": func(): au.scold(player, who, why)}))
+				add.call(title, "Order them to kneel", func(): _order({"kind": "call", "who": who, "fn": func(): au.punish(player, who, "kneel", why)}))
+				add.call(title, "Order them to scrub the flagstones", func(): _order({"kind": "call", "who": who, "fn": func(): au.punish(player, who, "scrub", why)}))
+				add.call(title, "Send them to bed without supper", func(): _order({"kind": "call", "who": who, "fn": func(): au.punish(player, who, "no_supper", why)}))
 			add.call(title, "Challenge to a duel", func(): _order({"kind": "challenge", "who": who}))
 			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "fn": func(): _do_pickpocket(who)}))
 			_add_misdeeds(add, title, who)
@@ -432,6 +534,20 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if who.carrying != null and who.carrying["owner"] == player.id:
 				add.call(title, "Snatch back your %s" % who.carrying["name"], func(): _order({"kind": "call", "who": who, "fn": func(): _do_snatch(who)}))
 		add.call(title, "Inspect", func(): sim.select(who))
+	# --- a great beast under the cursor
+	var bst = sim.combat.beast if sim.combat != null else null
+	if bst != null and is_instance_valid(bst) and not watch and sim.combat.beast_active() \
+			and (bst.position.distance_to(world) < 40.0 or map.world_to_tile(bst.position) == t or bst.tile == t):
+		var bt: String = "The %s" % bst.beast_name
+		add.call(bt, "Attack it", func(): engage_beast("fight"))
+		add.call(bt, "Try to tame it", func(): engage_beast("tame"))
+		var held: int = sim.rituals.talismans_of(player) if sim.rituals != null else 0
+		if held > 0:
+			add.call(bt, "Seal it with a talisman (%d carried)" % held, func(): engage_beast("seal"))
+		else:
+			add.call(bt, "Seal it (you need a talisman from the box by the altar)", Callable(), true)
+		if bst.intelligence == "speaking":
+			add.call(bt, "Speak with it", func(): engage_beast("bargain"))
 	# --- what stands on the tile
 	var obj: String = map.objects.get(t, "")
 	if not watch:
@@ -459,6 +575,16 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(ttl, "Sit and eat%s" % ((": " + dish) if dish != "" else ""), func(): _order({"kind": "eat", "tile": seat_t}))
 				elif obj == "seat":
 					add.call(ttl, "Sit here", func(): _order({"kind": "sit", "tile": seat_t}))
+		if obj == "stove":
+			var next_meal: Dictionary = _next_meal()
+			if next_meal.is_empty():
+				add.call("Stove", "Cook the next meal (come back within the hour before a meal)", Callable(), true)
+			else:
+				var mname: String = next_meal["name"].to_lower()
+				add.call("Stove", "Cook %s: whatever you usually make" % mname, func(): _order({"kind": "call", "tile": map.COOK_SPOT, "fn": func(): _do_cook()}))
+				for opt in sim.kitchen.menu_options(next_meal):
+					var o: Dictionary = opt
+					add.call("Stove", "Cook %s: %s" % [mname, o["label"]], func(): _order({"kind": "call", "tile": map.COOK_SPOT, "fn": func(): _do_cook(o)}))
 		if t == map.BOARD or t == map.BOARD_FRONT:
 			add.call("Notice board", "Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT}))
 		if t == player.bed_tile:
@@ -476,6 +602,14 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(ct, "Slip the %s back" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)}))
 		if sim.rituals != null and t.distance_to(sim.rituals.STICKS_SPOT) <= 1.5:
 			add.call("Cup of fortune sticks", "Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "fn": func(): _do_stick()}))
+		if sim.rituals != null and t.distance_to(sim.rituals.TALISMAN_SPOT) <= 1.5:
+			var rr = sim.rituals
+			var tb: String = "Talisman box (%d inside)" % rr.talisman_box
+			if rr.talisman_box > 0:
+				add.call(tb, "Take a talisman", func(): _order({"kind": "call", "tile": rr.TALISMAN_SPOT, "fn": func(): _do_take_talisman()}))
+			else:
+				add.call(tb, "Take a talisman (the box is empty)", Callable(), true)
+			add.call(tb, "Paint a new talisman (half an hour)", func(): _order({"kind": "call", "tile": rr.TALISMAN_SPOT, "fn": func(): _do_paint_talisman()}))
 		if sim.rituals != null and t.distance_to(sim.rituals.DRUM_SPOT) <= 1.5:
 			add.call("Drum and bell", "Strike the drum and ring the bell", func(): _order({"kind": "call", "tile": sim.rituals.DRUM_SPOT, "fn": func(): _do_drum()}))
 		if obj == "woodpile" or obj == "log":
@@ -505,12 +639,12 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call(ft2, "Lend a hand (repair or tend)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "fn": func(): st.player_repair(t)}))
 				if broken or roof_bad:
 					add.call(ft2, "Post a work order", func(): st.post_work_order(t))
-			if st.parts.has(t) and not st.parts[t]["broken"]:
+			if st.parts.has(t) and not bool(st.parts[t]["broken"]):
 				var pn: String = st.parts[t]["name"].capitalize()
-				if ni >= 0:
-					add.call(pn, "Chip its inscription (sabotage)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "fn": func(): _do_sabotage_node(ni)}))
-				else:
-					add.call(pn, "Smash it (property damage)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "fn": func(): _do_smash(t)}))
+				add.call(pn, "Smash it", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): st.player_smash(player, t)}))
+				var ni2: int = st.array.node_index_at(t)
+				if ni2 >= 0:
+					add.call(pn, "Chip its inscription (sabotage)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "fn": func(): _do_sabotage_node(ni2)}))
 		# --- the ground itself
 		if map.is_indoor_floor(t) and sim.env != null and sim.env.fuel[map.idx(t)] > 0.0:
 			add.call("Floor", "Set a fire here (arson)", func(): _order({"kind": "call", "tile": t, "fn": func(): _do_arson(t)}))
@@ -565,6 +699,18 @@ func _fill_menu(m: PopupMenu, items: Array) -> void:
 		if it.size() > 2 and it[2]:
 			m.set_item_disabled(m.item_count - 1, true)
 		_menu_actions.append(it[1])
+
+
+func _do_take_talisman() -> void:
+	if sim.rituals.take_talisman(player):
+		_toast("You take a yellow talisman and tuck it in your sleeve. (%d carried, %d left in the box)" % [sim.rituals.talismans_of(player), sim.rituals.talisman_box])
+	else:
+		_toast("The talisman box is empty. Someone will have to paint more.")
+
+
+func _do_paint_talisman() -> void:
+	player.face_tile = sim.rituals.TALISMAN_SPOT + Vector2i(-1, 0)
+	player._start("paint_talisman", 30.0, "Painting a talisman in cinnabar", func(): sim.rituals.painted_talisman(player))
 
 
 func _do_drum() -> void:
@@ -904,8 +1050,8 @@ func _add_misdeeds(add: Callable, title: String, who) -> void:
 	if word == null:
 		return
 	var o := func(fn: Callable) -> Dictionary: return {"kind": "call", "who": who, "fn": fn}
-	if word.is_authority(who) and word.carrying_report(player):
-		add.call(title, "Report what you saw", func(): _order(o.call(func(): word.player_report(player, who))))
+	if word.is_authority(who):
+		add.call(title, "Report someone...", func(): _order(o.call(func(): open_report_menu(who))))
 	if who.is_down():
 		if who.get("dead") != true:
 			add.call(title, "Finish them (murder)", func(): _order(o.call(func(): _do_kill(who))))
@@ -919,6 +1065,86 @@ func _add_misdeeds(add: Callable, title: String, who) -> void:
 		add.call(title, "Hold them back", func(): _order(o.call(func(): _do_silence(who, "hold"))))
 	if sim.kitchen != null and sim.kitchen.rat_bane > 0:
 		add.call(title, "Poison their bowl (rat bane)", func(): _order({"kind": "call", "tile": sim.map.COOK_SPOT, "fn": func(): _do_poison(who)}))
+
+
+## Tattling (word.gd player_tattle): the game pauses, you pick a person, then one thing you saw them do.
+var _report_menu: PopupMenu
+var _report_speed := -1
+var _report_rows: Array = []
+
+
+func open_report_menu(elder) -> void:
+	if _report_speed < 0:
+		_report_speed = sim.speed_index
+	sim.set_speed(0)
+	var people: Array = sim.cast.filter(func(d): return d != player and d != elder and not d.get("gone") and d.get("dead") != true)
+	people.sort_custom(func(a, b): return sim.word.player_seen_of(a).size() > sim.word.player_seen_of(b).size())
+	_report_rows = []
+	var m := _fresh_report_menu()
+	m.add_item("Report whom to %s?" % elder.short_name())
+	m.set_item_disabled(0, true)
+	m.add_separator()
+	for d in people:
+		var n: int = sim.word.player_seen_of(d).size()
+		m.add_item("%s%s" % [d.short_name(), "   (%d seen)" % n if n > 0 else ""], _report_rows.size())
+		_report_rows.append(func(): _open_seen_menu(elder, d))
+	_popup_report(m)
+
+
+func _open_seen_menu(elder, who) -> void:
+	var seen: Array = sim.word.player_seen_of(who)
+	_report_rows = []
+	var m := _fresh_report_menu()
+	m.add_item("What did you see %s do?" % who.short_name())
+	m.set_item_disabled(0, true)
+	m.add_separator()
+	if seen.is_empty():
+		m.add_item("(You haven't seen them do anything lately.)")
+		m.set_item_disabled(m.item_count - 1, true)
+	for r in seen:
+		var ago: int = int((sim.total_minutes - float(r["t"])) / 60.0)
+		m.add_item("%s  (%s)" % [r["line"], "just now" if ago < 1 else "%dh ago" % ago], _report_rows.size())
+		_report_rows.append(func(): _tattle(elder, who, r))
+	m.add_item("Back", _report_rows.size())
+	_report_rows.append(func(): open_report_menu(elder))
+	_popup_report(m)
+
+
+func _tattle(elder, who, r: Dictionary) -> void:
+	_end_report()
+	var res: String = sim.word.player_tattle(player, elder, who, r)
+	_toast({"taken": "%s nods. They will see to %s when they can." % [elder.short_name(), who.short_name()],
+		"not_an_offence": "%s doesn't think that is worth punishing." % elder.short_name(),
+		"already": "That has already been dealt with.", "refused": "That went nowhere."}.get(res, ""), 5.0)
+
+
+func _fresh_report_menu() -> PopupMenu:
+	if _report_menu != null and is_instance_valid(_report_menu):
+		_report_menu.queue_free()
+	_report_menu = PopupMenu.new()
+	_report_menu.max_size = Vector2i(900, 600)
+	_report_menu.id_pressed.connect(func(i: int): _report_rows[i].call_deferred())
+	_report_menu.popup_hide.connect(func(): _check_report_closed.call_deferred())
+	sim.ui.add_child(_report_menu)
+	return _report_menu
+
+
+func _popup_report(m: PopupMenu) -> void:
+	var vp: Vector2 = sim.get_viewport().get_visible_rect().size
+	m.popup(Rect2i(Vector2i(int(vp.x * 0.3), int(vp.y * 0.2)), Vector2i.ZERO))
+
+
+func _check_report_closed() -> void:
+	await sim.get_tree().process_frame
+	if _report_menu == null or not is_instance_valid(_report_menu) or not _report_menu.visible:
+		if _report_menu == null or not is_instance_valid(_report_menu) or not _report_menu.visible:
+			_end_report()
+
+
+func _end_report() -> void:
+	if _report_speed >= 0 and (_report_menu == null or not is_instance_valid(_report_menu) or not _report_menu.visible):
+		sim.set_speed(maxi(1, _report_speed))
+		_report_speed = -1
 
 
 func _do_strike(who, blade: bool) -> void:
@@ -974,14 +1200,6 @@ func _do_poison(who) -> void:
 	_toast("Rat bane in %s's bowl. Their next meal will be their last good one." % who.short_name())
 
 
-func _do_smash(t: Vector2i) -> void:
-	var st = sim.structures
-	var nm: String = st.parts[t]["name"] if st.parts.has(t) else "it"
-	player.say("(kicks the %s hard)" % nm)
-	var broke: bool = st.damage_tile(t, 25.0 + 30.0 * player.combat_skill(), "smash", player)
-	_toast("You %s the %s." % ["break" if broke else "damage", nm])
-
-
 func _do_sabotage_node(i: int) -> void:
 	sim.season.sabotage_node(i, 0.45, player)
 	sim.word.saw_deed(player, "array_sabotage", "chipping the inscription off a Guardian Array stone")
@@ -1021,11 +1239,31 @@ func on_event(entry: Dictionary) -> void:
 		entry["known"] = entry["public"]
 	else:
 		knowledge.judge(entry)
+		_note_seen(entry, ids)
 	if entry_visible(entry):
 		director.on_entry(entry)
 		if skipping and float(entry.get("interest", 0.0)) >= 0.8:
 			skipping = false
 			_toast("Stopped skipping: something is happening.")
+
+
+## What the player's own eyes caught goes in the tattle list (word.gd): the first person named in
+## the line is who did it. A secret the player watched happen is no secret to them.
+func _note_seen(entry: Dictionary, ids: Array) -> void:
+	if sim.get("word") == null or player == null or ids.is_empty() or ids[0] == player.id or not sim.by_id.has(ids[0]):
+		return
+	var who = sim.by_id[ids[0]]
+	if not knowledge.can_see_person(who) or absi(who.tile.x - player.tile.x) + absi(who.tile.y - player.tile.y) > 10 or player.asleep:
+		return
+	if not entry["public"]:
+		entry["known"] = true
+	var re := RegEx.new()
+	re.compile("\\[[^\\]]*\\]")
+	var line: String = re.sub(entry["text"], "", true).strip_edges()
+	if line.length() > 140:
+		line = line.substr(0, 137) + "..."
+	var rest: String = line.trim_prefix(who.short_name()).strip_edges()
+	sim.word.note_player_saw(who, rest, "", -1, line)
 
 
 func entry_visible(entry: Dictionary) -> bool:

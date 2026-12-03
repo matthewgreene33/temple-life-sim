@@ -5,8 +5,8 @@ extends RefCounted
 ##   var temple := WorldGen.generate_temple(world, rng) # this Season's god, site, layout, focus...
 ##   map = TempleMap.new(temple["layout"])             # an empty layout means the hand-made map
 ##
-## The world is cached for the session, so pressing R for a new Season keeps the same gods and
-## families (saving it to disk between sessions is a later step).
+## Worlds are cached by seed. main.gd seeds the world from the Season seed, so every Season is
+## its own world with its own gods and families; nothing carries over between Seasons.
 
 const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
 const Clans = preload("res://scripts/worldgen/clans.gd")

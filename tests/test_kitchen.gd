@@ -66,3 +66,106 @@ func test_poison_plot_points_at_the_cook() -> void:
 	assert_true(victim.memories.any(func(m): return "Poison" in m["text"]) or "collapses" in joined or "doubles over" in joined, "the target was poisoned")
 	assert_true("questions" in joined or "Nobody is named" in joined or "names" in joined, "someone investigated")
 	H.stop(sim)
+
+
+## How "real" cooking is: every meal spends what it is made of, empty stores make gruel,
+## and a skilled cook turns the same ingredients into better food than a novice.
+func _meal_ev(sim, id: String) -> Dictionary:
+	for ev in sim.events_today:
+		if ev.get("kind", "") == "meal" and ev["id"] == id:
+			return ev
+	return {}
+
+
+func _restock(k) -> void:
+	k.stores.clear()
+	for key in ["rice", "millet", "flour", "greens", "tofu", "pickles", "ginger"]:
+		k.receive(key, 5.0, 0.9)
+	k.water = k.VAT_MAX
+	k.firewood = k.BIN_MAX
+
+
+func test_cooking_is_real_ingredients_and_skill() -> void:
+	var sim = H.start(tree, 4242)
+	var k = sim.kitchen
+	var c = k.cook()
+	assert_not_null(c, "temple has a cook")
+	var ev := _meal_ev(sim, "breakfast")
+	assert_false(ev.is_empty(), "breakfast is on the schedule")
+	c.activity = "cook"
+
+	# 1. A meal spends a staple, a side, water and firewood.
+	_restock(k)
+	var before := {}
+	for key in ["rice", "millet", "flour", "greens", "tofu", "pickles"]:
+		before[key] = k.amount(key)
+	var w0: float = k.water
+	var f0: float = k.firewood
+	k._serve(ev, "t:1")
+	var spent := 0.0
+	for key in before.keys():
+		spent += before[key] - k.amount(key)
+	assert_between(spent, 1.9, 2.1, "one meal used one staple and one side")
+	assert_eq(k.water, w0 - k.WATER_PER_MEAL, "water used")
+	assert_eq(k.firewood, f0 - k.WOOD_PER_MEAL, "firewood used")
+
+	# 2. The cook's choice is what gets cooked and spent.
+	_restock(k)
+	var opts: Array = k.menu_options(ev)
+	var pick: Dictionary = {}
+	for o in opts:
+		if o["staple"] == "millet" and o["side"] == "pickles" and not o["ginger"]:
+			pick = o
+	assert_false(pick.is_empty(), "millet with pickles is on offer")
+	k.choose_dish(c, ev, pick)
+	k._serve(ev, "t:2")
+	assert_eq(k.amount("millet"), 4.0, "chosen staple spent")
+	assert_eq(k.amount("pickles"), 4.0, "chosen side spent")
+	assert_eq(k.amount("rice"), 5.0, "rice untouched")
+	assert_true(pick["label"] in k.meal["dish"], "the chosen dish was served: %s" % k.meal["dish"])
+
+	# 3. With nothing in the stores, all that comes out is thin gruel.
+	k.stores.clear()
+	k._serve(ev, "t:3")
+	assert_true(k.meal["thin"], "empty stores make thin gruel")
+	assert_between(float(k.meal["quality"]), 0.0, 0.15, "gruel is poor")
+
+	# 4. Same ingredients, novice vs master: skill decides most of the difference.
+	var avg := func(sk: float) -> float:
+		var tot := 0.0
+		for i in 40:
+			_restock(k)
+			k.skill[c.id] = sk
+			k._serve(ev, "s:%d" % i)
+			tot += float(k.meal["quality"])
+		return tot / 40.0
+	var novice: float = avg.call(0.1)
+	var master: float = avg.call(0.9)
+	print("  cooking: novice avg %.2f (%s), master avg %.2f (%s)" % [novice, k.grade_word(novice), master, k.grade_word(master)])
+	assert_gte(master - novice, 0.3, "a master cooks clearly better food than a novice")
+
+	# 5. Practice makes a better cook.
+	k.skill[c.id] = 0.3
+	for i in 30:
+		_restock(k)
+		k._serve(ev, "p:%d" % i)
+	assert_gte(float(k.skill[c.id]), 0.31, "cooking raises skill")
+
+	# 6. Stale ingredients make worse food than fresh ones at the same skill.
+	var fresh_q := 0.0
+	var stale_q := 0.0
+	for i in 30:
+		k.skill[c.id] = 0.5
+		_restock(k)
+		k._serve(ev, "f:%d" % i)
+		fresh_q += float(k.meal["quality"])
+		k.skill[c.id] = 0.5
+		k.stores.clear()
+		for key in ["rice", "tofu"]:
+			k.receive(key, 5.0, 0.3)
+		k.water = k.VAT_MAX
+		k.firewood = k.BIN_MAX
+		k._serve(ev, "g:%d" % i)
+		stale_q += float(k.meal["quality"])
+	assert_true(fresh_q > stale_q, "fresh ingredients cook better than stale ones")
+	H.stop(sim)

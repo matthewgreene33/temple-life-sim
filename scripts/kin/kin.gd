@@ -50,7 +50,8 @@ func setup(s) -> void:
 	families.seed_links(people)
 	for d in people:
 		var f: Dictionary = families.family_of(d)
-		st(d)["silver"] = int(round(float(f.get("wealth", 0.5)) * 6.0))
+		# One purse: family silver and the coins in a disciple's sleeve are the same money.
+		d.coins = int(round(float(f.get("wealth", 0.5)) * 6.0)) + 1
 	feuds.setup()
 	letters.setup()
 	ghosts.setup()
@@ -334,7 +335,7 @@ func describe(d) -> String:
 			s += "  Relatives: %s\n" % ", ".join(PackedStringArray(rels))
 		s += "  They expect: %s\n" % f.get("expectation", "")
 		var ks := st(d)
-		s += "  Silver: %d%s\n" % [int(ks["silver"]), ("   [color=#ff8080]family debt: %d[/color]" % int(ks["debt"])) if int(ks["debt"]) > 0 else ""]
+		s += "  Silver: %d%s\n" % [int(d.coins), ("   [color=#ff8080]family debt: %d[/color]" % int(ks["debt"])) if int(ks["debt"]) > 0 else ""]
 		if String(ks["goal"]) != "":
 			s += "  Goal from home: %s\n" % ks["goal"]
 	s += feuds.describe_links(d)

@@ -134,9 +134,30 @@ func test_player_can_be_reported_and_can_report() -> void:
 	var elder = sim.word.nearest_authority(p, [o[1].id])
 	assert_not_null(elder, "there is an Elder to tell")
 	p.tile = elder.tile
-	sim.word.player_report(p, elder)
+	var seen: Array = sim.word.player_seen_of(o[1])
+	assert_eq(seen.size(), 1, "the player remembers what they saw")
+	assert_eq(sim.word.player_tattle(p, elder, o[1], seen[0]), "taken", "the Elder takes it on")
 	assert_false(sim.word.carrying_report(p), "the report is handed over")
 	assert_gte(sim.word.stats["delivered"], 1, "delivered")
+	H.stop(sim)
+
+
+func test_tattling_on_something_harmless_goes_nowhere() -> void:
+	var sim = H.start(tree, 222)
+	_to_morning(sim)
+	var p = sim.mode.player
+	var o: Array = _outers(sim)
+	sim.word.note_player_saw(o[0], "looks at the clouds.")
+	sim.word.note_player_saw(o[1], "naps in the Hall instead of dusting.")
+	assert_eq(sim.word.player_seen_of(o[1])[0]["offence"], "slack", "napping on duty is recognised")
+	var elder = sim.word.nearest_authority(p, [])
+	assert_eq(sim.word.player_tattle(p, elder, o[0], sim.word.player_seen_of(o[0])[0]), "not_an_offence", "clouds are no crime")
+	assert_eq(sim.word.player_tattle(p, elder, o[1], sim.word.player_seen_of(o[1])[0]), "taken", "slacking is")
+	assert_eq(sim.word.player_seen_of(o[1]).size(), 0, "a told thing leaves the list")
+	var before: int = sim.law.ledger[o[1].id]["history"].size()
+	sim.mode.set_watch(true)
+	H.advance(sim, 300)
+	assert_true(sim.law.ledger[o[1].id]["history"].size() > before, "the Elder came round to it")
 	H.stop(sim)
 
 

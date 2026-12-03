@@ -893,6 +893,27 @@ func _release(d) -> void:
 			r["grudge"] = minf(1.0, float(r["grudge"]) + 0.1)
 
 
+## Public: expel someone at once for a grave act seen by witnesses (e.g. smashing the temple).
+## An NPC walks down to the gate; the player is expelled on the spot and the game goes on in watch mode.
+func expel_for(d, why: String, by = null) -> void:
+	if d == null or d.get("gone") or d.role in ["prior", "elder"]:
+		return
+	if not ledger.has(d.id):
+		ledger[d.id] = {"marks": 0, "serious": 0, "merit": 0, "status": "clean", "history": []}
+	ledger[d.id]["history"].append({"day": sim.day(), "why": why, "tier": "grave"})
+	d.face -= 0.4
+	var judge_name: String = sim.link(by) if by != null else "The Hall of Discipline"
+	sim.log_event("[color=#ff8080][b]%s expels %s[/b][/color] for what everyone saw: they %s. \"The temple is not yours to break.\"" % [judge_name, sim.link(d), why], true)
+	if d.get("controlled") == true:
+		_expel(d)
+		if sim.get("mode") != null and sim.mode.has_method("set_watch"):
+			sim.mode.set_watch(true)
+		sim.log_event("[b]You have been expelled.[/b] The gate closes behind you; the temple goes on without you (watch mode).", true)
+		return
+	sentences[d.id] = [{"kind": "expel", "mins": 0.0, "text": "expulsion down the mountain"}]
+	ledger[d.id]["status"] = "serving: expel"
+
+
 func _expel(d) -> Array:
 	sentences.erase(d.id)
 	ledger[d.id]["status"] = "expelled"

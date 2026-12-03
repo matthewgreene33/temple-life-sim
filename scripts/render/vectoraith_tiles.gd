@@ -271,6 +271,53 @@ static func draw_prop(ci: CanvasItem, name: String, tile_pos: Vector2, tint := C
 	return true
 
 
+## Where draw_prop puts a prop, as [sheet texture, screen rect, source rect], or [] if it can't draw.
+static func prop_rect(name: String, tile_pos: Vector2, tile := 32.0) -> Array:
+	if not has_prop(name):
+		return []
+	var p: Array = PROPS[name]
+	var src: Rect2i = p[1]
+	var tx: Texture2D = {0: _floor_tex, 2: _tex2, 4: _tex4, 5: _tex5}.get(int(p[0]), _tex)
+	var sc: float = float(p[3]) if p.size() > 3 else 1.0
+	var size := Vector2(src.size) * sc
+	var pos := tile_pos + Vector2((tile - size.x) * 0.5, tile - size.y)
+	if p.size() > 2 and p[2] == "left":
+		pos = tile_pos + Vector2(tile * 0.5 - 6.0, tile - size.y)
+	return [tx, Rect2(pos, size), src]
+
+
+## Where draw() puts a crop, in the same shape as prop_rect().
+static func crop_rect(name: String, tile_pos: Vector2) -> Array:
+	if not has(name):
+		return []
+	var c: Array = CROPS[name]
+	var src: Rect2i = c[0]
+	var tx: Texture2D = _tex2 if c.size() > 2 and int(c[2]) == 2 else _tex
+	return [tx, Rect2(tile_pos + Vector2(c[1]), Vector2(src.size)), src]
+
+
+static var _hit_images := {}   # Texture2D -> Image, for click tests
+
+## True if `point` (in the same space as the rect) lands on a drawn, non-transparent pixel.
+static func hits(r: Array, point: Vector2) -> bool:
+	if r.is_empty() or not r[1].has_point(point):
+		return false
+	var tx: Texture2D = r[0]
+	if tx == null:
+		return true
+	if not _hit_images.has(tx):
+		_hit_images[tx] = tx.get_image()
+	var img: Image = _hit_images[tx]
+	if img == null:
+		return true
+	var rect: Rect2 = r[1]
+	var src: Rect2i = r[2]
+	var u := (point - rect.position) / rect.size
+	var px := Vector2i(src.position.x + int(u.x * src.size.x), src.position.y + int(u.y * src.size.y))
+	px = px.clamp(Vector2i.ZERO, Vector2i(img.get_width() - 1, img.get_height() - 1))
+	return img.get_pixelv(px).a > 0.2
+
+
 static func has(name: String) -> bool:
 	return CROPS.has(name) and texture() != null
 

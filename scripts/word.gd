@@ -75,6 +75,7 @@ var incidents: Array = []         # {id, culprit, offence, detail, victim, t, ti
 var reports := {}                 # witness id -> Array of incident ids they are carrying
 var exposed := {}                 # culprit id -> {witness id: incident id} the culprit knows about
 var tried := {}                   # "culprit:witness" -> methods already tried
+var player_saw: Array = []        # what the player's own eyes saw: {who, what, offence, t, inc}
 var cases: Array = []             # {inc, reporter, authority, t, tries, status}
 var stats := {"seen": 0, "set_off": 0, "kept_quiet": 0, "delivered": 0, "judged": 0, "expelled": 0,
 	"bribed": 0, "threatened": 0, "held": 0, "knocked_out": 0, "killed": 0, "refused": 0, "buried": 0, "fled": 0}
@@ -237,7 +238,8 @@ func witness(o, culprit, offence: String, detail: String, victim = null, extra: 
 		return
 	if _is_player(o):
 		reports.get_or_add(o.id, []).append(inc["id"])
-		sim.log_event("You saw %s %s. Find an Elder and tell them (right-click the Elder: Report what you saw)." % [sim.link(culprit), detail], true)
+		note_player_saw(culprit, detail, offence, inc["id"])
+		sim.log_event("You saw %s %s. Find an Elder and tell them (right-click the Elder: Report someone)." % [sim.link(culprit), detail], true)
 		if sim.ui != null:
 			sim.ui.toast("You saw %s %s. Tell an Elder before anyone stops you." % [culprit.short_name(), detail], 6.0)
 		return
@@ -307,7 +309,7 @@ func candidates(d, night: bool) -> Array:
 		c.append({"key": "word_report", "score": 1.25})
 	# An Elder who has been told comes for the culprit.
 	if not _cases_for(d).is_empty():
-		c.append({"key": "word_discipline", "score": 1.22 if not night else 1.1})
+		c.append({"key": "word_discipline", "score": 0.99 if not night else 0.9})   # when not busy
 	# A culprit who knows they were seen may try to stop the witness.
 	var w = _silence_target(d)
 	if w != null:
@@ -407,6 +409,91 @@ func player_report(player, a) -> void:
 			sim.ui.toast("You can't report %s to themselves. Find another Elder." % a.short_name(), 4.0)
 		return
 	_deliver(player, a)
+
+
+# ---------------------------------------------------------------- tattling: the player reports someone
+
+const PLAYER_MEMORY := 2880.0     # "recently": the last two days
+## Feed lines the player saw with their own eyes, read for what they show. First match wins.
+const CLASSIFY := [
+	["murder", ["kills ", "murder", "struck down in the dark"]],
+	["poisoning", ["rat bane", "poison"]],
+	["arson", ["lighting rags", "sets a fire", "set a fire", "torch"]],
+	["array_sabotage", ["inscription", "guardian array stone"]],
+	["armed_assault", ["cuts down", "with a knife", "blade flashes"]],
+	["assault", ["knocks ", "beats ", "beat ", "hits ", "strikes "]],
+	["theft", ["takes ", "lifts the", "steal", "pocket", "sleeve"]],
+	["property_damage", ["smash", "kicking dust", "cracks the", "breaks the"]],
+	["brawl", ["come to blows", "brawl", "scuffle"]],
+	["desecration", ["defil", "smears ash", "deface"]],
+	["slack", ["napping", "asleep on the job", "sleeping through chores", "instead of dusting"]],
+	["wasting_stores", ["raid the kitchen", "raids the kitchen", "stuffs", "gorges"]],
+	["mischief", ["wine", "sneaks", "prank", "dice", "moustache", "village", "forbidden"]],
+]
+
+
+static func classify(text: String) -> String:
+	var t := text.to_lower()
+	for row in CLASSIFY:
+		for k in row[1]:
+			if t.contains(k):
+				return row[0]
+	return ""
+
+
+## The player saw `who` do something (an incident, or a feed line their own eyes caught).
+func note_player_saw(who, what: String, offence: String = "", inc_id: int = -1, line: String = "") -> void:
+	if who == null or _is_player(who):
+		return
+	var now: float = sim.total_minutes
+	for r in player_saw:
+		if r["who"] == who.id and r["what"] == what and now - float(r["t"]) < 30.0:
+			return
+	var label: String = line if line != "" else "%s %s" % [who.short_name(), what]
+	player_saw.append({"who": who.id, "what": what, "line": label, "offence": offence if offence != "" else classify(what), "t": now, "inc": inc_id})
+	while player_saw.size() > 80:
+		player_saw.remove_at(0)
+
+
+## What the player has seen this person do recently, newest first.
+func player_seen_of(who) -> Array:
+	var now: float = sim.total_minutes
+	var out: Array = []
+	for i in range(player_saw.size() - 1, -1, -1):
+		var r: Dictionary = player_saw[i]
+		if r["who"] == who.id and now - float(r["t"]) <= PLAYER_MEMORY and not r.get("told", false):
+			out.append(r)
+	return out
+
+
+## The player tells an Elder: "I saw so-and-so do this." The Elder decides if it is worth acting on.
+## Returns "taken", "not_an_offence", "already", or "refused".
+func player_tattle(player, a, who, rec: Dictionary) -> String:
+	if who == a:
+		a.say("You report me, to me? Bold.")
+		return "refused"
+	rec["told"] = true
+	var off: String = rec.get("offence", "")
+	var when: String = "today" if sim.day() == int(float(rec["t"]) / 1440.0) + 1 else "the other day"
+	player.say("Elder, %s I saw this: %s" % [when, rec["line"]])
+	if off == "" or not OFFENCES.has(off):
+		a.say(["That is not against the Precepts. Go and sweep something.", "And? Is that a crime now?", "Tattling is not a virtue, disciple."][rng.randi_range(0, 2)])
+		player.face -= 0.03
+		a.add_memory("%s came to me tattling about %s over nothing." % [player.short_name(), who.short_name()], 0.3)
+		sim.log_event("%s tells %s about %s. The Elder does not think it worth a punishment." % [sim.link(player), sim.link(a), sim.link(who)], true)
+		return "not_an_offence"
+	var inc: Dictionary = incident_by_id(int(rec.get("inc", -1)))
+	if inc.is_empty():
+		inc = _incident(who, off, "%s (%s)" % [name_of(off), rec["line"].trim_suffix(".")], null, {})
+	if inc["judged"]:
+		a.say("Already dealt with. The Ledger remembers.")
+		return "already"
+	if reports.has(player.id):
+		reports[player.id].erase(inc["id"])
+	stats["delivered"] += 1
+	sim.log_event("[b]Word reaches %s:[/b] %s reports %s for %s." % [sim.link(a), sim.link(player), sim.link(who), name_of(off)], true)
+	_open_case(inc, player, a)
+	return "taken"
 
 
 # ---------------------------------------------------------------- the authority comes
@@ -663,17 +750,19 @@ func silence(d, w, method: String = "") -> String:
 func kill(d, w, cause: String = "murder") -> void:
 	if not _alive(w):
 		return
+	_drop_all_reports(w)
+	reports.erase(w.id)
+	stats["killed"] += 1
+	if w.has_method("die"):
+		w.die(cause, d)   # disciple.gd: grief, funeral, kin; and it asks us to look for witnesses
+		return
 	if not w.is_down():
 		w.take_hit("cut", 2.0)
 	w.set("dead", true)
 	w.set("death_cause", cause)
 	w.set("killer", d)
-	w.goal_text = "Dead"
-	_drop_all_reports(w)
-	reports.erase(w.id)
-	stats["killed"] += 1
 	sim.log_event("[color=#ff9090][b]%s kills %s.[/b][/color]" % [sim.link(d), sim.link(w)], true)
-	var seen: Array = saw_deed(d, "murder", "kill %s" % w.short_name(), w, {}, -1, [w])
+	var seen: Array = saw_deed(d, "murder", "killing %s" % w.short_name(), w, {}, -1, [w])
 	if sim.kin != null:
 		sim.kin.report_death(w, cause, d, seen)
 

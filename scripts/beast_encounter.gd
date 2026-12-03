@@ -196,6 +196,8 @@ func arrival_text(b) -> String:
 
 ## Called once per combat round while the beast is in the temple, before the blows.
 func round_start(b, near: Array) -> void:
+	if _guardian_beast_meets(b):
+		return
 	_pick_approaches(b, near)
 	_abilities(b)
 	_speak(b)
@@ -214,7 +216,7 @@ func _pick_approaches(b, near: Array) -> void:
 			a = "bargain"
 		elif D.TEMPERAMENTS[b.temperament]["tame"] > 0.2 and d.tv("curiosity") + d.tv("kindness") > 1.3 - float(L["tame"]) * 0.3:
 			a = "tame"
-		elif d.tv("piety") > 0.7 and b.health() < 0.6:
+		elif d.tv("piety") > 0.7 and b.health() < 0.6 and _arm_with_talisman(d):
 			a = "seal"
 		approach[d.id] = a
 		match a:
@@ -227,7 +229,7 @@ func _pick_approaches(b, near: Array) -> void:
 	# A weakened beast tips the pious toward sealing even mid-fight.
 	if b.health() < 0.5:
 		for d in near:
-			if approach.get(d.id, "") == "fight" and d.tv("piety") > 0.7 and rng.randf() < 0.2:
+			if approach.get(d.id, "") == "fight" and d.tv("piety") > 0.7 and rng.randf() < 0.2 and _arm_with_talisman(d):
 				approach[d.id] = "seal"
 				sim.log_event("%s stops fighting: \"Don't kill it. Seal it!\" Out comes a talisman." % sim.link(d), true)
 
@@ -309,7 +311,35 @@ func _watch_for_weakness(b) -> void:
 
 # ---------------------------------------------------------------- sealing (§4: seal it with talismans)
 
+## An NPC who wants to seal needs a talisman: one in their sleeve, or one fetched from the box.
+func _arm_with_talisman(d) -> bool:
+	var r = sim.get("rituals")
+	if r == null:
+		return true
+	if r.talismans_of(d) > 0:
+		return true
+	if r.take_talisman(d):
+		sim.log_event("%s runs to the talisman box by the altar and comes back with a yellow strip." % sim.link(d), true)
+		return true
+	return false
+
+
+var _seal_rounds := {}   # sealer id -> rounds chanted on the current talisman
+
+
 func _seal_step(d, b) -> void:
+	var r = sim.get("rituals")
+	if r != null:
+		if r.talismans_of(d) <= 0:
+			approach[d.id] = "fight"
+			d.say("No more talismans!")
+			sim.log_event("%s has no talisman left and picks up a staff instead." % sim.link(d), true)
+			return
+		_seal_rounds[d.id] = int(_seal_rounds.get(d.id, 0)) + 1
+		if int(_seal_rounds[d.id]) >= r.SEAL_ROUNDS_PER_TALISMAN:
+			_seal_rounds[d.id] = 0
+			r.burn_talisman(d)
+			sim.log_event("A talisman in %s's hand flares and burns to ash. (%d left)" % [sim.link(d), r.talismans_of(d)], true)
 	var weak_bonus: float = (1.0 - b.health()) * 0.08
 	var gain: float = 0.015 + 0.04 * d.tv("piety") + weak_bonus
 	if sim.focus.get("blessing", "") == "combat":
@@ -332,6 +362,10 @@ func _sealed(b, by) -> void:
 			s.fame += 0.25
 			s.add_memory("Sealed the %s under the temple." % b.beast_name, 1.0)
 	sealed.append(b.title)
+	# The Guardian Array now holds down this beast: if the seal breaks, this is what comes out.
+	var st = sim.get("structures")
+	if st != null and st.get("array") != null:
+		st.array.sealed_thing = "the %s" % b.beast_name
 	sim.log_event("[b]The %s is sealed![/b] Yellow talismans flare; it sinks into the stones of the courtyard. Sealers: %s." % [b.beast_name, ", ".join(PackedStringArray(sealers))], true)
 	sim.log_event("Something now sleeps under the temple. It may not sleep forever.", true)
 	sim.notices.append({"kind": "heroes", "title": "SEALED", "by": by.full_title(),
@@ -421,6 +455,9 @@ func _bargain(d, b) -> void:
 		var L: Dictionary = lore[b.seed_value]
 		L["fate"] = "bargained"
 		L["pact"] = w["pay"]
+		L["want"] = b.want
+		L["pact_day"] = sim.day() + 1
+		L["pact_paid"] = false
 		sim.log_event("[b]A bargain is struck.[/b] %s agrees: %s. The %s turns and goes, almost politely." % [sim.link(d), w["pay"], b.beast_name], true)
 		sim.notices.append({"kind": "warning", "title": "PACT", "by": d.full_title(),
 			"text": "PACT. The temple promise the %s: %s. Do not break promise. It is the kind that checks." % [b.beast_name, w["pay"]]})
@@ -585,3 +622,68 @@ func on_slain(b, heroes: Array) -> void:
 func chronicle_add(text: String) -> void:
 	chronicle.append({"day": sim.day(), "text": text})
 	sim.log_event("[i]Entered in the Chronicle: %s[/i]" % text, true)
+
+
+# ---------------------------------------------------------------- after the encounter
+
+## A tamed beast guards the mountain paths: when a new beast comes, it may meet it first.
+func _guardian_beast_meets(b) -> bool:
+	if b.state != "hunting" or _noted.has("guardian_met"):
+		return false
+	_noted["guardian_met"] = true
+	for s in lore.keys():
+		var L: Dictionary = lore[s]
+		if L["fate"] == "tamed" and int(s) != int(b.seed_value) and rng.randf() < 0.6:
+			sim.log_event("[b]The tamed %s comes roaring down the mountain path[/b] and throws itself at the %s!" % [L["name"], b.beast_name], true)
+			drive_off(b, "the temple's own %s" % L["name"])
+			return true
+	return false
+
+
+## Called each morning: pacts made with beasts come due. Pay, or it comes back to collect.
+func check_pacts() -> void:
+	for s in lore.keys():
+		var L: Dictionary = lore[s]
+		if L["fate"] != "bargained" or not L.has("pact_day") or sim.day() < int(L["pact_day"]):
+			continue
+		var broken := ""
+		var k = sim.get("kitchen")
+		match String(L.get("want", "")):
+			"food":
+				if not bool(L["pact_paid"]):
+					var total := 0.0
+					if k != null:
+						for bag in k.stores:
+							bag["qty"] = float(bag["qty"]) * 0.5
+							total += float(bag["qty"])
+					L["pact_paid"] = true
+					sim.log_event("The %s's price is paid: half the Refectory's stores are carried out to the forest edge. Bowls will be thinner." % L["name"], true)
+					if total < 3.0:
+						broken = "there was not enough food left to pay"
+			"gold":
+				if not bool(L["pact_paid"]):
+					L["pact_paid"] = true
+					for d in sim.cast:
+						d.coins = maxi(0, int(d.coins) - 1)
+					sim.log_event("The donation box goes to the %s, and everyone chips in a coin to refill it." % L["name"], true)
+			"qi":
+				if not bool(L["pact_paid"]):
+					L["pact_paid"] = true
+					for d in sim.cast:
+						if int(d.rank_level) >= 1:
+							d.qi = maxf(0.0, float(d.qi) - 0.3)
+							d.energy = maxf(0.0, d.energy - 0.3)
+					sim.log_event("In the night the %s drinks from the meditators. The inner disciples wake grey and empty." % L["name"], true)
+			"incense":
+				if not sim.incense_lit:
+					broken = "nobody burned its incense yesterday"
+			_:
+				L["pact_paid"] = true
+		if broken != "":
+			L["fate"] = "escaped"
+			L["pact"] = ""
+			sim.log_event("[color=#ff9080][b]The pact with the %s is broken[/b][/color]: %s. Something on the mountain is coming back." % [L["name"], broken], true)
+			if pending == null and sim.combat.beast == null:
+				pending = {"seed": int(s), "first": false}
+				sim.beast_at = (sim.day() - 1) * 1440.0 + rng.randf_range(600.0, 1000.0)
+			return

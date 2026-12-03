@@ -86,8 +86,8 @@ func refresh() -> void:
 	if d == null:
 		portrait.visible = false
 		follow_button.visible = false
-		name_label.text = "Looking at the ground"
-		sub_label.text = ""
+		name_label.text = sim.tile_title(sim.selected_tile)
+		sub_label.text = sim.tile_subtitle(sim.selected_tile)
 		body.text = sim.describe_tile(sim.selected_tile)
 		return
 	portrait.visible = true
