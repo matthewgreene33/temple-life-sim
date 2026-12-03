@@ -635,7 +635,17 @@ func _plan_path() -> void:
 
 ## Direction for this frame while following a clicked destination.
 func _auto_direction() -> Vector2i:
-	if _pending.is_empty() or player.is_stepping():
+	if _pending.is_empty():
+		return Vector2i.ZERO
+	if player.is_stepping():
+		# Mid-step: hand drive() the direction of the step AFTER this one, so it chains straight on
+		# instead of idling for a frame at every tile.
+		while not _walk_path.is_empty() and _walk_path[0] == player.tile:
+			_walk_path.pop_front()
+		if _walk_path.size() >= 2 and _walk_path[0] == player.step_target:
+			var nd: Vector2i = _walk_path[1] - _walk_path[0]
+			if absi(nd.x) + absi(nd.y) == 1:
+				return nd
 		return Vector2i.ZERO
 	if _pending.has("who"):
 		var o = _pending["who"]

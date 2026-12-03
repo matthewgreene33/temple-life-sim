@@ -17,6 +17,7 @@ var facing := Vector2i(0, 1)
 var step_target := NO_STEP
 var step_progress := 0.0
 var you_pulse := 0.0
+var _carry := 0.0   # step progress carried over from the step that just ended
 var tools: Array = []     # carried tools: "broom" gates dusting, taken from the woodshed
 
 
@@ -79,6 +80,7 @@ func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
 		if step_progress >= 1.0:
 			tile = step_target
 			step_target = NO_STEP
+			_carry = fmod(step_progress, 1.0)   # keep the overshoot so speed stays even
 			step_progress = 0.0
 			sim.on_step(self, tile)
 		else:
@@ -94,8 +96,11 @@ func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
 	var next: Vector2i = tile + dir
 	if map.walkable(next):
 		step_target = next
-		step_progress = 0.0
+		step_progress = _carry
+		_carry = 0.0
 		goal_text = "Walking"
+	else:
+		_carry = 0.0
 
 
 var _act_total := 0.0   # for the progress ring
@@ -109,8 +114,12 @@ func _process(delta: float) -> void:
 	else:
 		_act_total = maxf(_act_total, activity_left)   # longest remaining time seen = the action's full length
 	queue_redraw()
-	if controlled and is_stepping():
-		position = map.tile_center(tile).lerp(map.tile_center(step_target), clampf(step_progress, 0.0, 1.0))
+	if controlled:
+		# No per-person spread for the player: the spread NPCs get while idle made the player
+		# jump a few pixels at the start and end of every step.
+		position = map.tile_center(tile)
+		if is_stepping():
+			position = position.lerp(map.tile_center(step_target), clampf(step_progress, 0.0, 1.0))
 
 
 func _draw() -> void:

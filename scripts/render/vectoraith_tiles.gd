@@ -5,10 +5,19 @@ extends RefCounted
 const SHEET := "res://assets/third_party/vectoraith_medieval_chinese/buildings_1_32x32.png"
 const WALLS := "res://assets/third_party/vectoraith_medieval_chinese/walls_32x32.png"
 const WALL_FACE := Rect2(16, 108, 32, 32)   # plaster wall face from the autotile sheet
+const RED_COLUMN := Rect2(261, 176, 22, 32)   # the narrow red wall panel for walls running north-south
 const RED_WALL := Rect2(310, 129, 32, 29)   # red wall band with stone plinth, sheet 0
 const SHEET0 := "res://assets/third_party/vectoraith_medieval_chinese/buildings_0_32x32.png"
 ## Flagstone floor tiles in sheet 0 (the "infrastructure" set).
 const FLOORS := [Rect2(0, 128, 32, 32), Rect2(32, 128, 32, 32), Rect2(64, 128, 32, 32), Rect2(0, 224, 32, 32)]
+const TERRAINS := "res://assets/third_party/vectoraith_medieval_chinese/terrains_3x3_32x32.png"
+## Plain fill tiles (centres of the 3x3 autotile blocks) for each ground type.
+const TERRAIN_FILL := {
+	"grass": [Rect2(192, 288, 32, 32), Rect2(224, 288, 32, 32), Rect2(192, 320, 32, 32), Rect2(224, 320, 32, 32)],
+	"dirt": [Rect2(192, 160, 32, 32), Rect2(224, 160, 32, 32), Rect2(192, 192, 32, 32), Rect2(224, 192, 32, 32)],
+	"sand": [Rect2(320, 64, 32, 32), Rect2(192, 32, 32, 32), Rect2(320, 64, 32, 32), Rect2(224, 64, 32, 32)],
+	"water": [Rect2(320, 576, 32, 32), Rect2(320, 576, 32, 32), Rect2(320, 832, 32, 32), Rect2(320, 576, 32, 32)],
+}
 const SHEET2 := "res://assets/third_party/vectoraith_medieval_chinese/buildings_2_32x32.png"
 
 ## name -> [source Rect2i in the sheet, draw offset from the tile's top-left]
@@ -26,6 +35,7 @@ const CROPS := {
 static var _tex: Texture2D
 static var _tex2: Texture2D
 static var _walls: Texture2D
+static var _terrain_tex: Texture2D
 static var _floor_tex: Texture2D
 static var _tried := false
 
@@ -45,6 +55,12 @@ static func texture() -> Texture2D:
 			var img0 := Image.load_from_file(SHEET0)
 			if img0:
 				_floor_tex = ImageTexture.create_from_image(img0)
+		if ResourceLoader.exists(TERRAINS):
+			_terrain_tex = load(TERRAINS)
+		elif FileAccess.file_exists(TERRAINS):
+			var imgt := Image.load_from_file(TERRAINS)
+			if imgt:
+				_terrain_tex = ImageTexture.create_from_image(imgt)
 		if ResourceLoader.exists(WALLS):
 			_walls = load(WALLS)
 		elif FileAccess.file_exists(WALLS):
@@ -60,6 +76,16 @@ static func texture() -> Texture2D:
 	return _tex
 
 
+## A plain ground tile of the given type ("grass", "dirt", "sand", "water").
+static func draw_terrain(ci: CanvasItem, rect: Rect2, kind: String, variant: int, tint := Color.WHITE) -> bool:
+	texture()
+	if _terrain_tex == null or not TERRAIN_FILL.has(kind):
+		return false
+	var opts: Array = TERRAIN_FILL[kind]
+	ci.draw_texture_rect_region(_terrain_tex, rect, opts[posmod(variant, opts.size())], tint)
+	return true
+
+
 ## A flagstone floor tile; `variant` picks one of a few stones, `tint` colours it for the room.
 static func draw_floor(ci: CanvasItem, rect: Rect2, variant: int, tint := Color.WHITE) -> bool:
 	texture()
@@ -70,12 +96,12 @@ static func draw_floor(ci: CanvasItem, rect: Rect2, variant: int, tint := Color.
 
 
 ## A wall tile drawn from the autotile sheet (plaster face with a dark tiled cap).
-static func draw_wall(ci: CanvasItem, rect: Rect2, tint := Color.WHITE) -> bool:
+static func draw_wall(ci: CanvasItem, rect: Rect2, tint := Color.WHITE, vertical := false) -> bool:
 	texture()
 	if _floor_tex == null:
 		return false
 	# The red temple wall with its stone plinth (building kit in sheet 0), one tile high.
-	ci.draw_texture_rect_region(_floor_tex, rect, RED_WALL, tint)
+	ci.draw_texture_rect_region(_floor_tex, rect, RED_COLUMN if vertical else RED_WALL, tint)
 	return true
 
 

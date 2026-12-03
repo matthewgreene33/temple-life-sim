@@ -78,6 +78,8 @@ var steps: Array = []        # stairs through terrace retaining walls
 var terraces: Array = []
 var training_spots: Array = []
 var courtyard_tiles: Array = []
+var theme := "stone"          # courtyard ground: stone, grass, dirt or sand (set by the god's character)
+var ponds: Array = []         # Rect2i of ponds made by apply_theme
 var astar := AStarGrid2D.new()
 var focus_id := "buddha"   # what sits on the altar: set by the simulation
 
@@ -200,6 +202,132 @@ func _build_from(L: Dictionary) -> void:
 	ROCK_COLOR = pal["rock"]
 	COURTYARD_A = pal["ground"]
 	COURTYARD_B = pal["ground"].darkened(0.05)
+
+
+func _draw_pond_rim(t: Vector2i, r: Rect2) -> void:
+	var rim := Color(0.80, 0.78, 0.70)
+	for dv in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+		var n: Vector2i = t + dv
+		if in_bounds(n) and kind[idx(n)] != WATER:
+			if dv.y != 0:
+				draw_rect(Rect2(r.position + Vector2(0, 0 if dv.y < 0 else TILE - 4), Vector2(TILE, 4)), rim)
+			else:
+				draw_rect(Rect2(r.position + Vector2(0 if dv.x < 0 else TILE - 4, 0), Vector2(4, TILE)), rim)
+
+
+## Reshapes the courtyard to suit the god: grass, ponds and trees for a natural deity, raked sand
+## for a contemplative one, bare earth for a craft one, flagstones for a martial or lawful one.
+## Ponds and trees never cut a key spot off from the rest of the temple.
+func apply_theme(theme_name: String, rng: RandomNumberGenerator, pond_count: int, tree_count: int) -> void:
+	theme = theme_name
+	var key: Array = _key_tiles()
+	var base: Dictionary = _reach(BOARD_FRONT)
+	var need: Array = key.filter(func(t): return base.has(t))
+	var blocked := {}
+	for t in key:
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				blocked[t + Vector2i(dx, dy)] = true
+	var tries := 0
+	while ponds.size() < pond_count and tries < 60:
+		tries += 1
+		if courtyard_tiles.is_empty():
+			break
+		var o: Vector2i = courtyard_tiles[rng.randi_range(0, courtyard_tiles.size() - 1)]
+		var sz := Vector2i(rng.randi_range(3, 5), rng.randi_range(2, 4))
+		var rect := Rect2i(o, sz)
+		if _pond_fits(rect, blocked):
+			var saved: Array = []
+			for y in range(rect.position.y, rect.end.y):
+				for x in range(rect.position.x, rect.end.x):
+					var t := Vector2i(x, y)
+					saved.append([t, kind[idx(t)]])
+					kind[idx(t)] = WATER
+					astar.set_point_solid(t, true)
+			if _all_reachable(need):
+				ponds.append(rect)
+			else:
+				for sv in saved:
+					kind[idx(sv[0])] = sv[1]
+					astar.set_point_solid(sv[0], false)
+	tries = 0
+	var planted := 0
+	while planted < tree_count and tries < 200:
+		tries += 1
+		if courtyard_tiles.is_empty():
+			break
+		var t: Vector2i = courtyard_tiles[rng.randi_range(0, courtyard_tiles.size() - 1)]
+		if blocked.has(t) or paths.has(t) or objects.has(t) or not walkable(t) or room_ids[idx(t)] != "courtyard":
+			continue
+		var ok := true
+		for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if objects.get(t + dv, "") == "tree":
+				ok = false
+		if not ok:
+			continue
+		objects[t] = "tree"
+		kind[idx(t)] = SOLID
+		astar.set_point_solid(t, true)
+		if _all_reachable(need):
+			planted += 1
+		else:
+			objects.erase(t)
+			kind[idx(t)] = GROUND
+			astar.set_point_solid(t, false)
+	_rebuild_courtyard_list()
+
+
+func _rebuild_courtyard_list() -> void:
+	courtyard_tiles.clear()
+	for y in temple_h:
+		for x in temple_w:
+			var t := Vector2i(x, y)
+			if walkable(t) and room_ids[idx(t)] == "courtyard":
+				courtyard_tiles.append(t)
+
+
+func _pond_fits(rect: Rect2i, blocked: Dictionary) -> bool:
+	for y in range(rect.position.y - 1, rect.end.y + 1):
+		for x in range(rect.position.x - 1, rect.end.x + 1):
+			var t := Vector2i(x, y)
+			if not in_bounds(t) or room_ids[idx(t)] != "courtyard" or paths.has(t) or objects.has(t) or kind[idx(t)] == WATER:
+				return false
+			if rect.has_point(t) and (blocked.has(t) or not walkable(t)):
+				return false
+	return true
+
+
+func _key_tiles() -> Array:
+	var out: Array = [BOARD_FRONT, WELL_SIDE, COOK_SPOT, REFECTORY_ENTRY, HIDE_SPOT, NAP_SPOT, PRIOR_SPOT, INCENSE_SPOT, GATE_INSIDE, DUEL_SPOT_A, DUEL_SPOT_B]
+	out.append_array(seats)
+	out.append_array(cushions)
+	out.append_array(training_spots)
+	for b in beds:
+		out.append(b["tile"])
+	for id in rooms.keys():
+		out.append_array(rooms[id]["doors"])
+	return out
+
+
+func _reach(start: Vector2i) -> Dictionary:
+	var seen := {start: true}
+	var queue: Array = [start]
+	while not queue.is_empty():
+		var t: Vector2i = queue.pop_back()
+		for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = t + dv
+			if not seen.has(n) and walkable(n):
+				seen[n] = true
+				queue.append(n)
+	return seen
+
+
+func _all_reachable(need: Array) -> bool:
+	var seen: Dictionary = _reach(BOARD_FRONT)
+	for t in need:
+		if walkable(t) and not seen.has(t):
+			return false
+	return true
 
 
 func _finish() -> void:
@@ -465,11 +593,27 @@ func _draw() -> void:
 			else:
 				col = rooms[rid]["floor"]
 			draw_rect(r, col)
-			if k != WALL and k != ROCK and k != WATER and not (rid == "" and k == GROUND):
+			if k == WATER and VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4):
+				_draw_pond_rim(t, r)
+			elif rid == "courtyard" and theme != "stone" and (k == GROUND or k == FLOOR) and not paths.has(t) \
+					and VectoraithTiles.draw_terrain(self, r, theme, (x * 7 + y * 11 + x / 2) % 4):
+				pass
+			elif k != WALL and k != ROCK and k != WATER and not (rid == "" and k == GROUND):
 				var stone_tint := Color.WHITE if rid == "courtyard" else Color(1, 1, 1).lerp(col.lightened(0.35), 0.75)
 				VectoraithTiles.draw_floor(self, r, (x * 3 + y * 5 + (x / 3) * 7) % 4, stone_tint)
 			if k == WALL:
-				VectoraithTiles.draw_wall(self, r)
+				var wn: bool = in_bounds(t + Vector2i(0, -1)) and kind[idx(t + Vector2i(0, -1))] == WALL
+				var ws: bool = in_bounds(t + Vector2i(0, 1)) and kind[idx(t + Vector2i(0, 1))] == WALL
+				var we: bool = in_bounds(t + Vector2i(1, 0)) and kind[idx(t + Vector2i(1, 0))] == WALL
+				var ww: bool = in_bounds(t + Vector2i(-1, 0)) and kind[idx(t + Vector2i(-1, 0))] == WALL
+				var vert: bool = (wn or ws) and not (we or ww)
+				VectoraithTiles.draw_wall(self, r, Color.WHITE, vert)
+				# Depth: the wall casts a soft shadow onto the floor to its south and east.
+				if not ws and in_bounds(t + Vector2i(0, 1)) and kind[idx(t + Vector2i(0, 1))] != WALL:
+					draw_rect(Rect2(r.position + Vector2(0, TILE), Vector2(TILE, 7)), Color(0, 0, 0, 0.26))
+					draw_rect(Rect2(r.position + Vector2(0, TILE + 7), Vector2(TILE, 4)), Color(0, 0, 0, 0.12))
+				if vert and not we and in_bounds(t + Vector2i(1, 0)) and kind[idx(t + Vector2i(1, 0))] != WALL:
+					draw_rect(Rect2(r.position + Vector2(TILE, 0), Vector2(6, TILE)), Color(0, 0, 0, 0.2))
 			if k == GROUND and paths.has(t):
 				draw_rect(r.grow(-1.0), col.darkened(0.14))
 			if k == FLOOR and rid != "courtyard" and dust[i] > 0.02:
