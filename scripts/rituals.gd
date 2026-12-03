@@ -23,6 +23,14 @@ const PERIODS := ["Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "G
 var DRUM_SPOT := Vector2i(17, 11)    # the ringer stands here; drum drawn beside, bell across the steps
 var BELL_SPOT := Vector2i(27, 11)
 var STICKS_SPOT := Vector2i(24, 3)   # the bamboo cup of fortune sticks, by the altar
+var TALISMAN_SPOT := Vector2i(18, 3) # red lacquer box of yellow fu talismans, the other side of the altar
+
+# ---------------------------------------------------------------- talismans (fu 符)
+## Yellow paper strips painted in cinnabar. Sealing a beast burns them up; the box by the altar
+## holds the temple's stock, Elders carry one in their sleeve, and anyone can try to paint more.
+var talisman_box := 5
+var talismans_held := {}             # person id -> talismans carried
+const SEAL_ROUNDS_PER_TALISMAN := 6
 var GATE_ALTAR := Vector2i(20, 27)   # Ghost Month offerings for the hungry ones, inside the gate
 var OPERA_CENTER := Vector2i(21, 21)
 var GHOST_SEAT_ROW := 23             # front row of the ghost opera, left empty for the dead
@@ -157,6 +165,7 @@ func _relocate() -> void:
 	LANTERN_FROM = _walkable_near(map.WELL_SIDE)
 	LANTERN_TO = _walkable_near(map.GATE_INSIDE)
 	STICKS_SPOT = _walkable_near(map.PRIOR_SPOT + Vector2i(3, 0))
+	TALISMAN_SPOT = _walkable_near(map.PRIOR_SPOT + Vector2i(-3, 0))
 	DRUM_SPOT = _walkable_near(anchor + Vector2i(-4, -3))
 	BELL_SPOT = _walkable_near(anchor + Vector2i(6, -3))
 
@@ -170,6 +179,9 @@ func setup(s) -> void:
 	ghost_end = ghost_start + 4
 	SEASON_DAYS = sim.season.length_days
 	_relocate()
+	for d in sim.cast:
+		if d.role in ["elder", "prior"]:
+			talismans_held[d.id] = 1
 	var hall: String = "buddha_hall"
 	var prior = _prior()
 	var pid: int = prior.id if prior != null else -1
@@ -1625,6 +1637,41 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+func talismans_of(d) -> int:
+	return int(talismans_held.get(d.id, 0)) if d != null else 0
+
+
+## Take a talisman from the box. False if the box is empty.
+func take_talisman(d) -> bool:
+	if talisman_box <= 0:
+		return false
+	talisman_box -= 1
+	talismans_held[d.id] = talismans_of(d) + 1
+	return true
+
+
+## Burn one carried talisman (sealing). False if they had none.
+func burn_talisman(d) -> bool:
+	if talismans_of(d) <= 0:
+		return false
+	talismans_held[d.id] = talismans_of(d) - 1
+	return true
+
+
+## Half an hour with brush and cinnabar. Scripture and piety decide whether the strokes take.
+## Returns true if a working talisman went into the box.
+func painted_talisman(d) -> bool:
+	var chance: float = 0.25 + 0.5 * float(d.skills.get("scripture", 0.0)) + 0.25 * d.tv("piety")
+	if sim.roll(d, clampf(chance, 0.1, 0.95)):
+		talisman_box += 1
+		sim.log_event("%s paints a talisman in cinnabar and lays it in the box by the altar." % sim.link(d), true)
+		if sim.get("cultivation") != null:
+			sim.cultivation.practise(d, "scripture", 0.01)
+		return true
+	sim.log_event("%s paints a talisman, but the strokes are wrong. It is only paper now." % sim.link(d), true)
+	return false
+
+
 func _draw() -> void:
 	if sim == null or map == null:
 		return
@@ -1642,6 +1689,13 @@ func _draw() -> void:
 	draw_rect(Rect2(cup + Vector2(-5, -4), Vector2(10, 12)), Color(0.55, 0.66, 0.32))
 	for i in 4:
 		draw_line(cup + Vector2(-3 + i * 2, -4), cup + Vector2(-4 + i * 3, -12), Color(0.85, 0.75, 0.45), 1.5)
+	# The red lacquer talisman box, yellow strips sticking out of it.
+	var box: Vector2 = map.tile_center(TALISMAN_SPOT + Vector2i(-1, 0))
+	draw_rect(Rect2(box + Vector2(-8, -4), Vector2(16, 10)), Color(0.62, 0.10, 0.08))
+	draw_rect(Rect2(box + Vector2(-8, -4), Vector2(16, 2)), Color(0.85, 0.65, 0.2))
+	for i in mini(talisman_box, 5):
+		draw_rect(Rect2(box + Vector2(-6 + i * 3, -12), Vector2(2, 8)), Color(0.95, 0.85, 0.3))
+	draw_string(font, box + Vector2(-22, 18), "Talismans", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 0.92, 0.75, 0.8))
 	var mod: float = sim.minute_of_day()
 	# Ghost Month: the offering table inside the gate, glowing when fed.
 	if is_ghost_month():

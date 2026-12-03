@@ -540,7 +540,11 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		var bt: String = "The %s" % bst.beast_name
 		add.call(bt, "Attack it", func(): engage_beast("fight"))
 		add.call(bt, "Try to tame it", func(): engage_beast("tame"))
-		add.call(bt, "Try to seal it with a talisman", func(): engage_beast("seal"))
+		var held: int = sim.rituals.talismans_of(player) if sim.rituals != null else 0
+		if held > 0:
+			add.call(bt, "Seal it with a talisman (%d carried)" % held, func(): engage_beast("seal"))
+		else:
+			add.call(bt, "Seal it (you need a talisman from the box by the altar)", Callable(), true)
 		if bst.intelligence == "speaking":
 			add.call(bt, "Speak with it", func(): engage_beast("bargain"))
 	# --- what stands on the tile
@@ -596,6 +600,14 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(ct, "Slip the %s back" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)}))
 		if sim.rituals != null and t.distance_to(sim.rituals.STICKS_SPOT) <= 1.5:
 			add.call("Cup of fortune sticks", "Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "fn": func(): _do_stick()}))
+		if sim.rituals != null and t.distance_to(sim.rituals.TALISMAN_SPOT) <= 1.5:
+			var rr = sim.rituals
+			var tb: String = "Talisman box (%d inside)" % rr.talisman_box
+			if rr.talisman_box > 0:
+				add.call(tb, "Take a talisman", func(): _order({"kind": "call", "tile": rr.TALISMAN_SPOT, "fn": func(): _do_take_talisman()}))
+			else:
+				add.call(tb, "Take a talisman (the box is empty)", Callable(), true)
+			add.call(tb, "Paint a new talisman (half an hour)", func(): _order({"kind": "call", "tile": rr.TALISMAN_SPOT, "fn": func(): _do_paint_talisman()}))
 		if sim.rituals != null and t.distance_to(sim.rituals.DRUM_SPOT) <= 1.5:
 			add.call("Drum and bell", "Strike the drum and ring the bell", func(): _order({"kind": "call", "tile": sim.rituals.DRUM_SPOT, "fn": func(): _do_drum()}))
 		if obj == "woodpile" or obj == "log":
@@ -680,6 +692,18 @@ func _fill_menu(m: PopupMenu, items: Array) -> void:
 		if it.size() > 2 and it[2]:
 			m.set_item_disabled(m.item_count - 1, true)
 		_menu_actions.append(it[1])
+
+
+func _do_take_talisman() -> void:
+	if sim.rituals.take_talisman(player):
+		_toast("You take a yellow talisman and tuck it in your sleeve. (%d carried, %d left in the box)" % [sim.rituals.talismans_of(player), sim.rituals.talisman_box])
+	else:
+		_toast("The talisman box is empty. Someone will have to paint more.")
+
+
+func _do_paint_talisman() -> void:
+	player.face_tile = sim.rituals.TALISMAN_SPOT + Vector2i(-1, 0)
+	player._start("paint_talisman", 30.0, "Painting a talisman in cinnabar", func(): sim.rituals.painted_talisman(player))
 
 
 func _do_drum() -> void:

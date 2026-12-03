@@ -216,7 +216,7 @@ func _pick_approaches(b, near: Array) -> void:
 			a = "bargain"
 		elif D.TEMPERAMENTS[b.temperament]["tame"] > 0.2 and d.tv("curiosity") + d.tv("kindness") > 1.3 - float(L["tame"]) * 0.3:
 			a = "tame"
-		elif d.tv("piety") > 0.7 and b.health() < 0.6:
+		elif d.tv("piety") > 0.7 and b.health() < 0.6 and _arm_with_talisman(d):
 			a = "seal"
 		approach[d.id] = a
 		match a:
@@ -229,7 +229,7 @@ func _pick_approaches(b, near: Array) -> void:
 	# A weakened beast tips the pious toward sealing even mid-fight.
 	if b.health() < 0.5:
 		for d in near:
-			if approach.get(d.id, "") == "fight" and d.tv("piety") > 0.7 and rng.randf() < 0.2:
+			if approach.get(d.id, "") == "fight" and d.tv("piety") > 0.7 and rng.randf() < 0.2 and _arm_with_talisman(d):
 				approach[d.id] = "seal"
 				sim.log_event("%s stops fighting: \"Don't kill it. Seal it!\" Out comes a talisman." % sim.link(d), true)
 
@@ -311,7 +311,35 @@ func _watch_for_weakness(b) -> void:
 
 # ---------------------------------------------------------------- sealing (§4: seal it with talismans)
 
+## An NPC who wants to seal needs a talisman: one in their sleeve, or one fetched from the box.
+func _arm_with_talisman(d) -> bool:
+	var r = sim.get("rituals")
+	if r == null:
+		return true
+	if r.talismans_of(d) > 0:
+		return true
+	if r.take_talisman(d):
+		sim.log_event("%s runs to the talisman box by the altar and comes back with a yellow strip." % sim.link(d), true)
+		return true
+	return false
+
+
+var _seal_rounds := {}   # sealer id -> rounds chanted on the current talisman
+
+
 func _seal_step(d, b) -> void:
+	var r = sim.get("rituals")
+	if r != null:
+		if r.talismans_of(d) <= 0:
+			approach[d.id] = "fight"
+			d.say("No more talismans!")
+			sim.log_event("%s has no talisman left and picks up a staff instead." % sim.link(d), true)
+			return
+		_seal_rounds[d.id] = int(_seal_rounds.get(d.id, 0)) + 1
+		if int(_seal_rounds[d.id]) >= r.SEAL_ROUNDS_PER_TALISMAN:
+			_seal_rounds[d.id] = 0
+			r.burn_talisman(d)
+			sim.log_event("A talisman in %s's hand flares and burns to ash. (%d left)" % [sim.link(d), r.talismans_of(d)], true)
 	var weak_bonus: float = (1.0 - b.health()) * 0.08
 	var gain: float = 0.015 + 0.04 * d.tv("piety") + weak_bonus
 	if sim.focus.get("blessing", "") == "combat":

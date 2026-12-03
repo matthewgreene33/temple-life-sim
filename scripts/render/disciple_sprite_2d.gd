@@ -38,7 +38,7 @@ var pose := ""                  # the activity animation playing now (see ACT_PO
 ## (no extra sprite-sheet frames needed).
 const ACT_POSE := {"eat": "eat", "dust": "dust", "sweep": "sweep", "job": "sweep", "smash": "smash", "repair": "hammer",
 	"pray": "pray", "incense": "pray", "kneel": "kneel", "meditate": "sit", "breathe": "sit", "listen": "sit", "lecture": "sit",
-	"cook": "stir", "fetch_water": "bucket", "douse": "bucket", "copy": "write", "study": "read", "read": "read",
+	"cook": "stir", "fetch_water": "bucket", "douse": "bucket", "copy": "write", "paint_talisman": "write", "study": "read", "read": "read",
 	"chat": "talk", "chop": "chop", "garden": "hoe", "inspect": "look", "sweep_chimney": "sweep"}
 
 const EPIC := ["famous", "alone, in winter", "dragon", "ghost", "flooded", "swordswoman", "hero", "general", "champion", "bandit", "army", "war", "magistrate", "capital"]

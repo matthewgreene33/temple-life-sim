@@ -226,3 +226,36 @@ func test_the_player_can_attack_a_great_beast() -> void:
 	var after: float = b.health() if is_instance_valid(b) else 0.0
 	assert_true(after < hp0 or sim.combat.beast == null, "the beast got hurt (%.2f -> %.2f)" % [hp0, after])
 	H.stop(sim)
+
+
+func test_sealing_needs_real_talismans() -> void:
+	var sim = H.start(tree, 777)
+	if sim.mode.watch:
+		sim.mode.set_watch(false)
+	var r = sim.rituals
+	var p = sim.mode.player
+	var box0: int = r.talisman_box
+	assert_gte(box0, 1, "the box by the altar starts with talismans")
+	assert_eq(r.talismans_of(p), 0, "a disciple starts with none")
+	assert_true(r.take_talisman(p), "taking one works")
+	assert_eq(r.talisman_box, box0 - 1, "the box has one fewer")
+	assert_eq(r.talismans_of(p), 1, "you carry it")
+	# Sealing burns them, and with none left the sealer has to fight instead.
+	H.advance(sim, int(15 * 60 - sim.minute_of_day()))
+	sim.combat.summon_beast()
+	var b = sim.combat.beast
+	var enc = sim.combat._get_encounter()
+	enc.approach[p.id] = "seal"
+	for i in r.SEAL_ROUNDS_PER_TALISMAN:
+		enc.act(p, b)
+	assert_eq(r.talismans_of(p), 0, "a talisman burns up after a few rounds of chanting")
+	enc.act(p, b)
+	assert_eq(enc.approach[p.id], "fight", "out of talismans, no more sealing")
+	# Painting makes more (eventually).
+	p.skills["scripture"] = 1.0
+	var made := false
+	for i in 10:
+		if r.painted_talisman(p):
+			made = true
+	assert_true(made, "a learned painter adds talismans to the box")
+	H.stop(sim)
