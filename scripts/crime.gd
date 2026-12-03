@@ -575,6 +575,8 @@ func _add_witness(d, thief, victim, it: Dictionary) -> void:
 	d.bark("witness", {"thief": thief.given_name, "victim": victim.given_name})
 	d.add_memory("Saw %s at %s's things." % [thief.short_name(), victim.short_name()], 0.8)
 	sim.log_event("%s sees %s at %s's things!" % [sim.link(d), sim.link(thief), sim.link(victim)], false)
+	if sim.get("word") != null:
+		sim.word.witness(d, thief, "theft", "taking %s's %s" % [victim.short_name(), it["name"]], victim, {"item_id": it["id"]})
 
 
 func _pickpocket(thief, victim) -> void:
@@ -619,7 +621,10 @@ func _caught_in_act(thief, catcher, victim, it: Dictionary, rec: Dictionary) -> 
 	catcher.add_memory("Caught %s red-handed with %s's %s." % [thief.short_name(), victim.short_name(), it["name"]], 1.0)
 	victim.add_grudge(thief, 0.4, "caught with their hand in my things")
 	sim.log_event("[b]Thief![/b] %s catches %s red-handed with %s's %s!" % [sim.link(catcher), sim.link(thief), sim.link(victim), it["name"]], true)
-	sim.law.caught_red_handed(thief, catcher, victim, it)
+	if sim.get("word") != null:   # the catcher still has to reach an Elder (word.gd)
+		sim.word.witness(catcher, thief, "theft", "stealing %s's %s" % [victim.short_name(), it["name"]], victim, {"item_id": it["id"]})
+	else:
+		sim.law.caught_red_handed(thief, catcher, victim, it)
 
 
 func _choose_stash(d) -> Dictionary:

@@ -1,0 +1,684 @@
+extends RefCounted
+## Word of wrongdoing: news of a misdeed has to travel on foot.
+##
+## Somebody who SEES a misdeed (theft, wilful damage, poison, arson, a spy's sabotage, a beating...)
+## does not tell the temple by magic. If they decide to speak up they must walk to an Elder, the
+## Prior or the Hall's Investigator and tell them. Only then does that authority come looking for
+## the culprit and discipline them, from a mark in the Ledger up to expulsion.
+##
+## Until the report lands, the culprit can try to stop it: bribe the witness, threaten them, hold
+## them back, knock them out, or (the coldest hearts) kill them. Every one of those is a misdeed
+## too, so anyone who sees the silencing becomes a new witness with their own run to make.
+## The player is in this like anyone else: they can be seen, chased, judged and expelled, and they
+## can be a witness who has to reach an Elder (right-click an Elder, "Report what you saw").
+##
+## OFFENCES is the one table to edit. Tiers follow the draft agreed in the project chat:
+##   minor    a Ledger mark (marks add up to a serious fault)
+##   serious  the temple's serious punishment, and serious faults add up to grave
+##   grave    the temple's grave punishment; "expel": true always means expulsion
+## Callers:
+##   witness(o, culprit, offence, detail, victim, extra)  someone already decided o saw it
+##   saw_deed(culprit, offence, detail, victim, extra, radius)  look around for anyone who saw it
+
+const OFFENCES := {
+	# minor
+	"slack": {"tier": "minor", "name": "sleeping through chores"},
+	"mischief": {"tier": "minor", "name": "forbidden mischief"},
+	"brawl": {"tier": "minor", "name": "brawling"},
+	"trespass": {"tier": "minor", "name": "creeping where they should not be"},
+	# serious
+	"theft": {"tier": "serious", "name": "theft"},
+	"property_damage": {"tier": "serious", "name": "wilful damage to temple property"},
+	"wasting_stores": {"tier": "serious", "name": "raiding the temple stores"},
+	"bribery": {"tier": "serious", "name": "bribing a witness"},
+	"intimidation": {"tier": "serious", "name": "threatening a witness"},
+	"obstruction": {"tier": "serious", "name": "holding a witness back by force"},
+	"assault": {"tier": "serious", "name": "beating a fellow disciple"},
+	"drawn_blade": {"tier": "serious", "name": "drawing a blade outside a sanctioned duel"},
+	"desecration": {"tier": "serious", "name": "desecrating the altar"},
+	# grave
+	"armed_assault": {"tier": "grave", "name": "cutting down a fellow disciple"},
+	"arson": {"tier": "grave", "name": "setting fire to the temple", "expel": true},
+	"poisoning": {"tier": "grave", "name": "poisoning food", "expel": true},
+	"array_sabotage": {"tier": "grave", "name": "sabotaging the Guardian Array"},
+	"aiding_raiders": {"tier": "grave", "name": "helping raiders", "expel": true},
+	"murder": {"tier": "grave", "name": "murder", "expel": true},
+}
+const TIER_WEIGHT := {"minor": 0.0, "serious": 0.2, "grave": 0.45}
+
+const SIGHT := 7
+const NIGHT_SIGHT := 3
+const SEEK_TRIES := 14            # re-aims while chasing a moving Elder or culprit
+const REPEAT_WINDOW := 45.0       # the same deed by the same hands within this is one incident
+
+const LINES := {
+	"set_off": ["I must tell the Elder. Now.", "Elder! ELDER! I saw something!", "This is not right. The Hall must know."],
+	"keep_quiet": ["(pretends not to have seen)", "(looks away very hard)"],
+	"tell": ["Elder, I saw it with my own eyes.", "Elder, please listen. I saw %s."],
+	"elder_go": ["Show me. I will see to this myself.", "Enough. I will find them."],
+	"elder_arrive": ["%s. A word.", "%s! Stand where you are."],
+	"bribe": ["Here. Your eyes were tired today, yes?", "A little silver for a short memory."],
+	"bribe_yes": ["...I saw nothing.", "(coins vanish into a sleeve)"],
+	"bribe_no": ["Keep your dirty coins!", "You think I am for sale?!"],
+	"threat": ["Say one word, and you will not say another.", "Elder is far. I am near. Think."],
+	"threat_blade": ["(the blade whispers out of its sheath)", "You see this edge? Keep your mouth shut."],
+	"threat_yes": ["(goes pale) I... I saw nothing.", "Y-yes. Nothing. Nothing happened."],
+	"threat_no": ["Threaten me? Now I run faster!", "Do your worst. The Elder will hear."],
+	"hold": ["Wait, wait! Let us talk first!", "(grabs a sleeve and will not let go)"],
+	"hit": ["You should have stayed quiet.", "Sleep a while, little bird."],
+	"kill": ["(no words at all)", "Nobody will hear you now."],
+}
+
+var sim
+var rng: RandomNumberGenerator
+var incidents: Array = []         # {id, culprit, offence, detail, victim, t, tile, extra, judged, reported}
+var reports := {}                 # witness id -> Array of incident ids they are carrying
+var exposed := {}                 # culprit id -> {witness id: incident id} the culprit knows about
+var tried := {}                   # "culprit:witness" -> methods already tried
+var cases: Array = []             # {inc, reporter, authority, t, tries, status}
+var stats := {"seen": 0, "set_off": 0, "kept_quiet": 0, "delivered": 0, "judged": 0, "expelled": 0,
+	"bribed": 0, "threatened": 0, "held": 0, "knocked_out": 0, "killed": 0, "refused": 0, "buried": 0, "fled": 0}
+var _inc_id := 0
+var _case_id := 0
+
+
+func setup(s) -> void:
+	sim = s
+	rng = RandomNumberGenerator.new()
+	rng.seed = int(s.season_seed) ^ 0x3E9047
+
+
+static func tier_of(offence: String) -> String:
+	return OFFENCES.get(offence, {"tier": "minor"})["tier"]
+
+
+## Which offence a forbidden mind action (data/mind/actions) counts as.
+static func offence_for_action(action_id: String) -> String:
+	return {"sabotage_rival": "property_damage", "raid_kitchen": "wasting_stores", "steal_manual": "theft",
+		"frame_rival": "theft", "smuggle_wine": "mischief"}.get(action_id, "mischief")
+
+
+static func name_of(offence: String) -> String:
+	return OFFENCES.get(offence, {"name": offence})["name"]
+
+
+func _pick(kind: String) -> String:
+	var a: Array = LINES[kind]
+	return a[rng.randi_range(0, a.size() - 1)]
+
+
+static func _dist(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+
+func _is_player(d) -> bool:
+	return d != null and d.get("controlled") == true
+
+
+func _alive(d) -> bool:
+	return d != null and not d.get("gone") and d.get("dead") != true
+
+
+func _active(d) -> bool:
+	return _alive(d) and not d.is_down()
+
+
+## Can o see d? Same room, both out in the open, or face to face. Prefers a shared line-of-sight
+## helper on the sim if one exists, so every system agrees on what "seeing through walls" means.
+func can_see(o, d) -> bool:
+	if sim.has_method("can_see"):
+		return sim.can_see(o, d)
+	if _dist(o.tile, d.tile) <= 1:
+		return true
+	var m = sim.map
+	var ra: String = m.room_at(o.tile)
+	var rb: String = m.room_at(d.tile)
+	if ra != "" and ra == rb:
+		return true
+	return not m.is_indoor_floor(o.tile) and not m.is_indoor_floor(d.tile)
+
+
+# ---------------------------------------------------------------- authorities
+
+func authorities() -> Array:
+	var out: Array = []
+	if sim.elders != null:
+		for e in sim.elders.elders:
+			if not out.has(e):
+				out.append(e)
+	if sim.law != null:
+		for w in [sim.law.judge, sim.law.investigator]:
+			if w != null and not out.has(w):
+				out.append(w)
+	return out
+
+
+func is_authority(d) -> bool:
+	return authorities().has(d)
+
+
+## Nearest authority this witness can tell, who is not the culprit themselves.
+func nearest_authority(from, culprit_ids: Array):
+	var best = null
+	var best_d := 1 << 30
+	for a in authorities():
+		if a == from or not _active(a) or culprit_ids.has(a.id):
+			continue
+		var dd := _dist(from.tile, a.tile)
+		if dd < best_d:
+			best_d = dd
+			best = a
+	return best
+
+
+# ---------------------------------------------------------------- seeing it happen
+
+func _incident(culprit, offence: String, detail: String, victim, extra: Dictionary) -> Dictionary:
+	var now: float = sim.total_minutes
+	var vid: int = victim.id if victim != null else -1
+	for inc in incidents:
+		if inc["culprit"] == culprit.id and inc["offence"] == offence and inc["victim"] == vid and not inc["judged"] \
+				and now - float(inc["t"]) <= REPEAT_WINDOW:
+			return inc
+	_inc_id += 1
+	var inc := {"id": _inc_id, "culprit": culprit.id, "offence": offence, "detail": detail, "victim": vid,
+		"t": now, "tile": culprit.tile, "extra": extra, "judged": false, "reported": false, "witnesses": []}
+	incidents.append(inc)
+	return inc
+
+
+func incident_by_id(id: int) -> Dictionary:
+	for inc in incidents:
+		if inc["id"] == id:
+			return inc
+	return {}
+
+
+## Look around: everyone awake, close and with a line of sight may see it. Returns who saw.
+func saw_deed(culprit, offence: String, detail: String, victim = null, extra: Dictionary = {}, radius: int = -1, skip: Array = []) -> Array:
+	if culprit == null or not _alive(culprit):
+		return []
+	var night: bool = sim.is_night_for(culprit)
+	var r: int = radius if radius > 0 else (NIGHT_SIGHT if night else SIGHT)
+	var seen: Array = []
+	for o in sim.cast:
+		if o == culprit or skip.has(o) or not _active(o) or o.asleep:
+			continue
+		var dd := _dist(o.tile, culprit.tile)
+		if dd > r or not can_see(o, culprit):
+			continue
+		var chance: float = 0.9 - 0.08 * float(dd) + 0.2 * o.tv("curiosity")
+		if o == victim:
+			chance += 0.3
+		if not sim.roll(culprit, 1.0 - clampf(chance, 0.05, 0.98)):
+			witness(o, culprit, offence, detail, victim, extra)
+			seen.append(o)
+	return seen
+
+
+## o saw culprit do it. Decide whether to speak up, and if so start the run to an Elder.
+func witness(o, culprit, offence: String, detail: String, victim = null, extra: Dictionary = {}) -> void:
+	if o == null or culprit == null or o == culprit or not _alive(o) or o.get("gone"):
+		return
+	var inc := _incident(culprit, offence, detail, victim, extra)
+	if inc["witnesses"].has(o.id):
+		return
+	inc["witnesses"].append(o.id)
+	stats["seen"] += 1
+	o.add_memory("Saw %s %s." % [culprit.short_name(), detail], 0.85)
+	# The culprit may notice they were seen (the player always does).
+	if _is_player(culprit) or rng.randf() < 0.45 + 0.3 * culprit.tv("curiosity"):
+		exposed.get_or_add(culprit.id, {})[o.id] = inc["id"]
+		if _is_player(culprit) and sim.ui != null:
+			sim.ui.toast("%s saw you %s!" % [o.short_name(), detail], 5.0)
+	# An authority who sees it needs no messenger.
+	if is_authority(o) and o.id != culprit.id:
+		_open_case(inc, o, o)
+		return
+	if _is_player(o):
+		reports.get_or_add(o.id, []).append(inc["id"])
+		sim.log_event("You saw %s %s. Find an Elder and tell them (right-click the Elder: Report what you saw)." % [sim.link(culprit), detail], true)
+		if sim.ui != null:
+			sim.ui.toast("You saw %s %s. Tell an Elder before anyone stops you." % [culprit.short_name(), detail], 6.0)
+		return
+	if _will_report(o, culprit, offence, victim):
+		reports.get_or_add(o.id, []).append(inc["id"])
+		stats["set_off"] += 1
+		o.say(_pick("set_off"))
+		o.think_timer = 0.0
+		sim.log_event("%s saw %s %s, and sets off to tell an Elder." % [sim.link(o), sim.link(culprit), detail], true)
+	else:
+		stats["kept_quiet"] += 1
+		if rng.randf() < 0.4:
+			o.say(_pick("keep_quiet"))
+		sim.log_event("%s saw %s %s, and keeps quiet about it." % [sim.link(o), sim.link(culprit), detail], false)
+
+
+func _will_report(o, culprit, offence: String, victim) -> bool:
+	var r: Dictionary = o.rel_to(culprit.id)
+	var s: float = 0.2 + 0.35 * o.tv("honesty") + 0.2 * o.tv("piety") + float(TIER_WEIGHT[tier_of(offence)])
+	s -= 0.6 * maxf(0.0, float(r["affection"]))
+	s += 0.3 * maxf(0.0, float(r["grudge"]))
+	if o == victim:
+		s += 0.5
+	s -= 0.35 * clampf(culprit.fighting - o.tv("courage"), 0.0, 1.0)
+	if culprit.role in ["prior", "elder"]:
+		s -= 0.2
+	return s + rng.randf_range(-0.15, 0.15) >= 0.5
+
+
+func carrying_report(o) -> bool:
+	return not reports.get(o.id, []).is_empty()
+
+
+func reports_about(o, culprit) -> Array:
+	var out: Array = []
+	for iid in reports.get(o.id, []):
+		var inc := incident_by_id(iid)
+		if not inc.is_empty() and inc["culprit"] == culprit.id:
+			out.append(iid)
+	return out
+
+
+func _drop_reports_about(o, culprit) -> void:
+	if not reports.has(o.id):
+		return
+	reports[o.id] = reports[o.id].filter(func(iid): return incident_by_id(iid).get("culprit", -1) != culprit.id)
+	if exposed.has(culprit.id):
+		exposed[culprit.id].erase(o.id)
+
+
+func _drop_all_reports(o) -> void:
+	for iid in reports.get(o.id, []):
+		var inc := incident_by_id(iid)
+		if not inc.is_empty() and exposed.has(inc["culprit"]):
+			exposed[inc["culprit"]].erase(o.id)
+	reports.erase(o.id)
+
+
+# ---------------------------------------------------------------- goals for the utility mind
+
+func candidates(d, night: bool) -> Array:
+	var c: Array = []
+	if not _active(d) or _is_player(d):
+		return c
+	# A witness with something to tell runs for an Elder, day or night.
+	if carrying_report(d):
+		c.append({"key": "word_report", "score": 1.25})
+	# An Elder who has been told comes for the culprit.
+	if not _cases_for(d).is_empty():
+		c.append({"key": "word_discipline", "score": 1.22 if not night else 1.1})
+	# A culprit who knows they were seen may try to stop the witness.
+	var w = _silence_target(d)
+	if w != null:
+		c.append({"key": "word_silence", "score": 1.3})
+	return c
+
+
+func make_plan(d, key: String) -> Array:
+	match key:
+		"word_report":
+			return [{"call": _seek_authority.bind(d, 0)}]
+		"word_discipline":
+			var cs: Array = _cases_for(d)
+			if cs.is_empty():
+				return []
+			return [{"call": _seek_culprit.bind(d, cs[0]["id"], 0)}]
+		"word_silence":
+			var w = _silence_target(d)
+			if w == null:
+				return []
+			return [{"call": _chase_witness.bind(d, w.id, 0)}]
+	return []
+
+
+func _near_tile(t: Vector2i) -> Vector2i:
+	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if sim.map.walkable(t + off):
+			return t + off
+	return t
+
+
+# ---------------------------------------------------------------- the witness's run
+
+func _culprits_of(d) -> Array:
+	var ids: Array = []
+	for iid in reports.get(d.id, []):
+		var inc := incident_by_id(iid)
+		if not inc.is_empty():
+			ids.append(inc["culprit"])
+	return ids
+
+
+func _seek_authority(d, tries: int) -> Array:
+	if not carrying_report(d) or not _active(d):
+		return []
+	var a = nearest_authority(d, _culprits_of(d))
+	if a == null:
+		if tries == 0:
+			sim.log_event("%s has nobody above the culprit to tell." % sim.link(d), false)
+		_drop_all_reports(d)
+		return []
+	if _dist(d.tile, a.tile) <= 2:
+		return [{"act": "report", "mins": 3.0, "text": "Telling %s what they saw" % a.short_name(), "done": _deliver.bind(d, a)}]
+	if tries >= SEEK_TRIES:
+		return []
+	return [{"walk": _near_tile(a.tile), "text": "Hurrying to tell %s something" % a.short_name(), "cover": "Hurrying somewhere"},
+		{"call": _seek_authority.bind(d, tries + 1)}]
+
+
+## The report lands. The authority takes it on.
+func _deliver(d, a) -> void:
+	if not _active(d) or not _alive(a) or _dist(d.tile, a.tile) > 3:
+		return
+	var told: Array = []
+	for iid in reports.get(d.id, []):
+		var inc := incident_by_id(iid)
+		if inc.is_empty() or inc["judged"]:
+			continue
+		told.append(inc)
+	_drop_all_reports(d)
+	if told.is_empty():
+		return
+	if a.asleep:
+		a.asleep = false
+		a.activity_left = 0.0
+		sim.log_event("%s shakes %s awake." % [sim.link(d), sim.link(a)], false)
+	var line: String = _pick("tell")
+	d.say(line % sim.by_id[told[0]["culprit"]].given_name if line.contains("%s") else line)
+	for inc in told:
+		stats["delivered"] += 1
+		var c = sim.by_id[inc["culprit"]]
+		sim.log_event("[b]Word reaches %s:[/b] %s tells them they saw %s %s." % [sim.link(a), sim.link(d), c.short_name(), inc["detail"]], true)
+		_open_case(inc, d, a)
+	a.add_memory("%s reported a misdeed to me." % d.short_name(), 0.6)
+	if _is_player(d) and sim.ui != null:
+		sim.ui.toast("%s has heard you. They will see to it." % a.short_name(), 4.0)
+
+
+## The player tells an Elder in person (right-click menu).
+func player_report(player, a) -> void:
+	if not carrying_report(player):
+		if sim.ui != null:
+			sim.ui.toast("You have nothing to report.", 3.0)
+		return
+	if _culprits_of(player).has(a.id):
+		if sim.ui != null:
+			sim.ui.toast("You can't report %s to themselves. Find another Elder." % a.short_name(), 4.0)
+		return
+	_deliver(player, a)
+
+
+# ---------------------------------------------------------------- the authority comes
+
+func _open_case(inc: Dictionary, reporter, authority) -> void:
+	inc["reported"] = true
+	for cs in cases:
+		if cs["inc"] == inc["id"] and cs["status"] == "open":
+			return
+	var culprit = sim.by_id[inc["culprit"]]
+	# A crooked authority may bury a report about a friend.
+	var r: Dictionary = authority.rel_to(culprit.id)
+	if authority.tv("honesty") < 0.35 and float(r["affection"]) > 0.4 and reporter != authority:
+		stats["buried"] += 1
+		authority.say("I will look into it. (They will not.)")
+		sim.log_event("%s hears the report about %s, and quietly buries it." % [sim.link(authority), sim.link(culprit)], false)
+		inc["judged"] = true
+		return
+	_case_id += 1
+	cases.append({"id": _case_id, "inc": inc["id"], "reporter": reporter.id, "authority": authority.id, "t": sim.total_minutes, "status": "open"})
+	if reporter == authority:
+		sim.log_event("%s saw %s %s with their own eyes." % [sim.link(authority), sim.link(culprit), inc["detail"]], true)
+	authority.say(_pick("elder_go"))
+	authority.think_timer = 0.0
+	if _is_player(culprit) and sim.ui != null:
+		sim.ui.toast("%s knows what you did, and is coming for you." % authority.short_name(), 6.0)
+
+
+func _cases_for(a) -> Array:
+	return cases.filter(func(cs): return cs["status"] == "open" and cs["authority"] == a.id)
+
+
+func _case(id: int) -> Dictionary:
+	for cs in cases:
+		if cs["id"] == id:
+			return cs
+	return {}
+
+
+func _seek_culprit(a, case_id: int, tries: int) -> Array:
+	var cs := _case(case_id)
+	if cs.is_empty() or cs["status"] != "open":
+		return []
+	var inc := incident_by_id(cs["inc"])
+	var c = sim.by_id[inc["culprit"]]
+	if not _alive(c) or inc["judged"]:
+		cs["status"] = "closed"
+		return []
+	if _dist(a.tile, c.tile) <= 2:
+		return [{"act": "court", "mins": 4.0, "text": "Confronting %s" % c.short_name(), "done": _judge.bind(a, case_id, false)}]
+	if tries >= SEEK_TRIES:
+		# They kept slipping away: judged without them, and harder for it.
+		stats["fled"] += 1
+		_judge(a, case_id, true)
+		return []
+	return [{"walk": _near_tile(c.tile), "text": "Looking for %s" % c.short_name()},
+		{"call": _seek_culprit.bind(a, case_id, tries + 1)}]
+
+
+func _judge(a, case_id: int, absent: bool) -> void:
+	var cs := _case(case_id)
+	if cs.is_empty() or cs["status"] != "open":
+		return
+	cs["status"] = "closed"
+	var inc := incident_by_id(cs["inc"])
+	if inc.is_empty() or inc["judged"]:
+		return
+	var c = sim.by_id[inc["culprit"]]
+	if not _alive(c):
+		return
+	inc["judged"] = true
+	stats["judged"] += 1
+	# Every other open report against them for the same deed is settled with this one.
+	for other in incidents:
+		if other["culprit"] == c.id and other["offence"] == inc["offence"] and not other["judged"]:
+			other["judged"] = true
+	var off: String = inc["offence"]
+	var o: Dictionary = OFFENCES.get(off, {"tier": "minor", "name": off})
+	var tier: String = o["tier"]
+	if absent and tier == "minor":
+		tier = "serious"
+	if not absent:
+		var line: String = _pick("elder_arrive")
+		a.say(line % c.given_name if line.contains("%s") else line)
+	sim.log_event("[b]%s disciplines %s[/b] for %s%s." % [sim.link(a), sim.link(c), o["name"], " (they kept out of the Elder's way)" if absent else ""], true)
+	# Stolen things go home.
+	if off == "theft" and inc["extra"].has("item_id"):
+		var it = sim.crime._item_by_id(int(inc["extra"]["item_id"]))
+		if it != null and it["location"] != "chest" and it["location"] != "worn":
+			var owner = sim.by_id[it["owner"]]
+			sim.crime._return_item(it, owner, "%s makes %s hand back %s's %s." % [sim.link(a), sim.link(c), sim.link(owner), it["name"]])
+		if it != null:
+			var rec: Dictionary = sim.crime.record_for(it)
+			if not rec.is_empty():
+				rec["resolved"] = true
+		c.scheme = {}
+	var expel: bool = bool(o.get("expel", false))
+	if sim.law.punish_offence(c, tier, o["name"], expel):
+		stats["expelled"] += 1
+	c.add_grudge(sim.by_id[cs["reporter"]], 0.3, "ran to the Elder about me")
+	if exposed.has(c.id):
+		exposed.erase(c.id)
+
+
+# ---------------------------------------------------------------- silencing a witness
+
+func _silence_target(d):
+	if not exposed.has(d.id) or is_authority(d):
+		return null
+	var ruth: float = sim.kitchen.ruthlessness(d) if sim.kitchen != null else 0.5
+	for wid in exposed[d.id].keys():
+		var w = sim.by_id.get(wid)
+		if w == null or not _active(w) or reports_about(w, d).is_empty():
+			continue
+		var inc := incident_by_id(exposed[d.id][wid])
+		var tw: float = float(TIER_WEIGHT[tier_of(inc.get("offence", "mischief"))])
+		if ruth * 0.6 + tw * 0.6 + (1.0 - d.tv("honesty")) * 0.2 < 0.55:
+			continue
+		if tried.get("%d:%d" % [d.id, wid], []).size() >= 2:
+			continue
+		return w
+	return null
+
+
+func _chase_witness(d, wid: int, tries: int) -> Array:
+	var w = sim.by_id.get(wid)
+	if w == null or not _active(w) or reports_about(w, d).is_empty() or not _active(d):
+		return []
+	if _dist(d.tile, w.tile) <= 1:
+		return [{"act": "chat", "mins": 1.0, "text": "Catching up with %s" % w.short_name(), "cover": "Chatting with %s" % w.short_name(),
+			"done": silence.bind(d, w, "")}]
+	if tries >= SEEK_TRIES:
+		return []
+	return [{"walk": _near_tile(w.tile), "text": "Going after %s" % w.short_name(), "cover": "Walking briskly"},
+		{"call": _chase_witness.bind(d, wid, tries + 1)}]
+
+
+func _choose_method(d, w) -> String:
+	var used: Array = tried.get("%d:%d" % [d.id, w.id], [])
+	var ruth: float = sim.kitchen.ruthlessness(d) if sim.kitchen != null else 0.5
+	var inc_grave := false
+	for iid in reports_about(w, d):
+		if tier_of(incident_by_id(iid)["offence"]) == "grave":
+			inc_grave = true
+	var opts: Array = []
+	if ruth > 0.72 and inc_grave and d.fighting >= w.fighting - 0.1:
+		opts.append("kill")
+	if d.fighting > w.fighting + 0.05 and d.tv("temper") > 0.45:
+		opts.append("knock_out")
+	if d.coins >= 2:
+		opts.append("bribe")
+	if d.fighting + (0.3 if d.blade != null else 0.0) > w.tv("courage") * 0.8:
+		opts.append("threaten")
+	opts.append("hold")
+	for m in opts:
+		if not used.has(m):
+			return m
+	return ""
+
+
+## Try to stop w from reaching an Elder. method "" lets the culprit's character choose.
+## Returns what happened: "bribed", "refused", "scared", "stood_firm", "held", "knocked_out", "killed", "".
+func silence(d, w, method: String = "") -> String:
+	if not _active(d) or not _alive(w) or _dist(d.tile, w.tile) > 2:
+		return ""
+	if method == "":
+		method = _choose_method(d, w)
+	if method == "":
+		return ""
+	tried.get_or_add("%d:%d" % [d.id, w.id], []).append(method)
+	var res := ""
+	match method:
+		"bribe":
+			var pay: int = mini(maxi(2, d.coins / 2 + 1), d.coins)
+			d.say(_pick("bribe"))
+			var take: float = 0.35 + 0.5 * w.tv("greed") - 0.55 * w.tv("honesty") + 0.08 * float(pay)
+			if _is_player(w):
+				take = 0.0   # the player is never forced: the coins go into your sleeve, the choice stays yours
+			if pay > 0 and rng.randf() < take:
+				d.coins -= pay
+				w.coins += pay
+				w.say(_pick("bribe_yes"))
+				_drop_reports_about(w, d)
+				stats["bribed"] += 1
+				res = "bribed"
+				sim.log_event("%s slips %d coins to %s. %s's memory gets suddenly short." % [sim.link(d), pay, sim.link(w), w.short_name()], false)
+			else:
+				w.say(_pick("bribe_no"))
+				stats["refused"] += 1
+				res = "refused"
+				sim.log_event("%s tries to buy %s's silence. %s refuses." % [sim.link(d), sim.link(w), w.short_name()], true)
+				witness(w, d, "bribery", "offer a bribe to keep quiet", w)
+			saw_deed(d, "bribery", "slip coins to %s to keep quiet" % w.short_name(), w, {}, 4, [w])
+		"threaten":
+			var armed: bool = d.blade != null
+			d.say(_pick("threat_blade" if armed else "threat"))
+			var off: String = "drawn_blade" if armed else "intimidation"
+			var fear: float = 0.3 + (d.fighting - w.tv("courage")) * 0.8 + (0.25 if armed else 0.0)
+			if not _is_player(w) and rng.randf() < fear:
+				w.say(_pick("threat_yes"))
+				w.add_grudge(d, 0.4, "threatened me")
+				w.add_memory("%s threatened me into silence." % d.short_name(), 0.9)
+				_drop_reports_about(w, d)
+				stats["threatened"] += 1
+				res = "scared"
+				sim.log_event("%s threatens %s into silence." % [sim.link(d), sim.link(w)], false)
+			else:
+				if not _is_player(w):
+					w.say(_pick("threat_no"))
+				res = "stood_firm"
+				sim.log_event("%s threatens %s, who will not be scared off." % [sim.link(d), sim.link(w)], true)
+				witness(w, d, off, "draw a blade on them" if armed else "threaten them", w)
+			saw_deed(d, off, ("draw a blade on %s" if armed else "threaten %s") % w.short_name(), w, {}, 5, [w])
+		"hold":
+			d.say(_pick("hold"))
+			var mins: float = 25.0 + 30.0 * clampf(d.fighting - w.fighting + 0.5, 0.0, 1.0)
+			for p in [d, w]:
+				if _is_player(p):
+					continue
+				p._abort()
+				p.goal_key = "word_held"
+				p.hold_until = sim.total_minutes + mins
+				p.activity = "held"
+				p.activity_left = mins
+				p.goal_text = "Holding %s back" % w.short_name() if p == d else "Held back by %s" % d.short_name()
+			stats["held"] += 1
+			res = "held"
+			sim.log_event("%s grabs %s and will not let them go." % [sim.link(d), sim.link(w)], true)
+			saw_deed(d, "obstruction", "hold %s back by force" % w.short_name(), w, {}, -1, [w])
+		"knock_out":
+			d.say(_pick("hit"))
+			w.take_hit("bruise", w.health() / 0.6 + 0.05)
+			if w.is_down():
+				w.on_downed(d)
+				w.add_grudge(d, 0.6, "beat me senseless to keep me quiet")
+				_drop_all_reports(w)
+				stats["knocked_out"] += 1
+				res = "knocked_out"
+				sim.log_event("[b]%s knocks %s senseless.[/b] Whatever %s was going to say, it will not be said today." % [sim.link(d), sim.link(w), w.given_name], true)
+			var armed2: bool = d.blade != null and rng.randf() < 0.5
+			saw_deed(d, "armed_assault" if armed2 else "assault", "beat %s senseless" % w.short_name(), w, {}, -1, [w])
+		"kill":
+			d.say(_pick("kill"))
+			kill(d, w, "murder")
+			res = "killed"
+	if res != "":
+		d.add_memory({"bribed": "Bought %s's silence.", "refused": "%s would not take my coins.", "scared": "Frightened %s into silence.",
+			"stood_firm": "%s would not be frightened.", "held": "Held %s back.", "knocked_out": "Knocked %s senseless to keep them quiet.",
+			"killed": "Killed %s. Nobody must know."}[res] % w.short_name(), 0.95)
+	return res
+
+
+## A death by someone's hand. Bystanders who see it become witnesses to murder.
+func kill(d, w, cause: String = "murder") -> void:
+	if not _alive(w):
+		return
+	if not w.is_down():
+		w.take_hit("cut", 2.0)
+	w.set("dead", true)
+	w.set("death_cause", cause)
+	w.set("killer", d)
+	w.goal_text = "Dead"
+	_drop_all_reports(w)
+	reports.erase(w.id)
+	stats["killed"] += 1
+	sim.log_event("[color=#ff9090][b]%s kills %s.[/b][/color]" % [sim.link(d), sim.link(w)], true)
+	var seen: Array = saw_deed(d, "murder", "kill %s" % w.short_name(), w, {}, -1, [w])
+	if sim.kin != null:
+		sim.kin.report_death(w, cause, d, seen)
+
+
+## A witness who has been held, beaten or killed no longer carries anything: the culprit's
+## exposure to them is gone too. Called by kin/death hooks and by tests.
+func forget_witness(w) -> void:
+	_drop_all_reports(w)

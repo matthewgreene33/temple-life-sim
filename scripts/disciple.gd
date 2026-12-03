@@ -108,6 +108,9 @@ var lead_minutes := 10.0
 var duty_room := ""
 var scheme := {}               # crime.gd: {type, target, owner, stage, method, ...}
 var gone := false              # away from the temple (Reflection Cave, or expelled)
+var dead := false              # killed (word.gd kill()); stays Down for good
+var death_cause := ""
+var killer = null
 var carrying = null
 var coins := 3
 var pending_notice = null
@@ -225,6 +228,8 @@ func leave_fight() -> void:
 
 
 func _heal(m: float) -> void:
+	if dead:
+		return
 	var mult := 3.0 if (asleep or down) else 1.0
 	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004, "poison": 0.0004}
 	for k in rates.keys():
@@ -435,6 +440,8 @@ func candidates() -> Array:
 	# Schemes, thefts and answering them (crime.gd); investigations, hearings, punishments (discipline.gd).
 	c.append_array(sim.crime.candidates(self, night))
 	c.append_array(sim.law.candidates(self, night))
+	if sim.get("word") != null:
+		c.append_array(sim.word.candidates(self, night))   # witnesses run to Elders, Elders come for culprits (word.gd)
 
 	# A beast in the temple: the brave fight it, everyone else hides (npc-minds.md §4).
 	if sim.combat.beast_active():
@@ -673,6 +680,8 @@ func make_plan(key: String) -> Array:
 		"wander":
 			return [{"walk": map.random_courtyard_tile(rng), "text": "Strolling the courtyard"},
 				{"act": "look", "mins": 5.0, "text": "Looking at the clouds"}]
+	if key.begins_with("word_"):
+		return sim.word.make_plan(self, key)
 	if key.begins_with("crime_"):
 		return sim.crime.make_plan(self, key)
 	if key.begins_with("law_"):

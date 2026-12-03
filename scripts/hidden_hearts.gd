@@ -320,7 +320,8 @@ func _free_time() -> bool:
 
 ## Who notices the actor doing something they shouldn't. Awake people nearby may see it;
 ## sleepers in the same room may wake to an empty bed or a shadow. Good Fortune helps the actor.
-func _witness(h: Dictionary, actor, radius: int, what: String) -> void:
+## offence: a word.gd offence id; anyone who sees it may run to an Elder. "" = only suspicion.
+func _witness(h: Dictionary, actor, radius: int, what: String, offence: String = "") -> void:
 	for d in sim.cast:
 		if d == actor or d.is_down():
 			continue
@@ -335,6 +336,8 @@ func _witness(h: Dictionary, actor, radius: int, what: String) -> void:
 			add = 0.45
 			d.add_memory("Saw %s %s." % [actor.short_name(), what], 0.8)
 			d.bark("witness", {"thief": actor.given_name, "victim": "someone"})
+		if add > 0.0 and offence != "" and sim.get("word") != null:
+			sim.word.witness(d, actor, offence, what)
 		if add > 0.0:
 			h["suspicion"] = float(h["suspicion"]) + add * (0.6 + 0.6 * d.tv("honesty"))
 			sim.log_event("%s notices %s %s. (Suspicion of the %s: %.2f)" % [d.label(), actor.label(), what, h["title"], h["suspicion"]], false)
@@ -667,7 +670,10 @@ func _spy_deed(h: Dictionary, d, goal: String) -> void:
 			_set_done(h, "defile")
 		"poison":
 			data["poisoned"] = true
-	_witness(h, d, 5, "creeping about at night")
+	var deed: Dictionary = {"chip": ["array_sabotage", "chipping the inscription off a Guardian Array stone"],
+		"sutra": ["theft", "stealing a sutra from the Pavilion"], "defile": ["desecration", "defiling the altar"],
+		"poison": ["poisoning", "slipping something into the Prior's tea"]}.get(goal, ["trespass", "creeping about at night"])
+	_witness(h, d, 5, deed[1], deed[0])
 
 
 func _poison_takes(h: Dictionary) -> void:
@@ -692,7 +698,7 @@ func _signal_done(h: Dictionary, d) -> void:
 	raid["from"] = season.BACK_CLIFF
 	raid["size"] = int(raid["size"]) + 1
 	sim.log_event("%s flashes a shuttered lantern three times from the back cliff. Below, black banners answer." % d.label(), false)
-	_witness(h, d, 6, "signalling with a lantern from the back cliff")
+	_witness(h, d, 6, "signalling with a lantern from the back cliff", "aiding_raiders")
 
 
 func _loot_done(h: Dictionary, d) -> void:
@@ -1113,7 +1119,7 @@ func _revolt(h: Dictionary) -> void:
 
 func _breathe(h: Dictionary, d, victim) -> void:
 	_infect(victim, 0.25, h)
-	_witness(h, d, 4, "bending over a sleeper's face")
+	_witness(h, d, 4, "bending over a sleeper's face", "trespass")
 
 
 func _infect(v, amount: float, h: Dictionary) -> void:
@@ -1222,7 +1228,7 @@ func is_sick(d) -> bool:
 func _smoke(h: Dictionary, d) -> void:
 	h["data"]["smoke"] = true
 	season.start_fire(Vector2i(38, 24), d, "a smoky fire of oily rags")
-	_witness(h, d, 3, "lighting rags in the Woodshed")
+	_witness(h, d, 3, "lighting rags in the Woodshed", "arson")
 
 
 func _stalk(h: Dictionary, d) -> Array:
@@ -1248,7 +1254,7 @@ func _strike(h: Dictionary, d) -> void:
 		_set_done(h, "strike")
 		sim.log_event("[color=#ff6060][b]%s is found in a pool of blood, struck down in the dark.[/b][/color] A thin black knife lies by the bed." % target.label(), true)
 		season.add_moment("%s was struck down by a Night Blade." % target.short_name(), 0.95, "death", [target.id])
-		_witness(h, d, 4, "standing over a bed with a knife")
+		_witness(h, d, 4, "standing over a bed with a knife", "armed_assault")
 	else:
 		target.take_hit("cut", 0.2)
 		target.say("ASSASSIN!")

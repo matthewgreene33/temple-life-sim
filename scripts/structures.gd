@@ -238,6 +238,9 @@ func damage_tile(t: Vector2i, amount: float, cause: String = "blow", by = null) 
 	var p: Dictionary = parts[t]
 	if p["broken"]:
 		return false
+	if by != null and cause in ["smash", "sabotage"] and sim.get("word") != null and sim.by_id.get(by.get("id")) == by:
+		sim.word.saw_deed(by, "array_sabotage" if p["kind"] == "node" else "property_damage",
+			("damaging the %s" if p["kind"] == "node" else "smashing the %s") % p["name"])
 	var mult: float = MATERIALS[p["mat"]].get(cause, 1.0)
 	var dealt: float = amount * mult
 	if dealt <= 0.0:

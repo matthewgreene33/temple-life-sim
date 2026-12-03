@@ -24,6 +24,7 @@ const Outdoors = preload("res://scripts/outdoors/outdoors.gd")
 const Rituals = preload("res://scripts/rituals.gd")
 const Crime = preload("res://scripts/crime.gd")
 const Discipline = preload("res://scripts/discipline.gd")
+const Word = preload("res://scripts/word.gd")
 const Kin = preload("res://scripts/kin/kin.gd")
 const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
@@ -97,6 +98,7 @@ var weather             # the same weather object as outdoors.weather, for other
 var rituals
 var crime        # theft, clues and the grudge ladder (crime.gd)
 var law          # the Hall of Discipline (discipline.gd)
+var word         # witnesses walking to an Elder with news of a misdeed (word.gd)
 var clans                      # the world's real clans, seen through the adapter the kin systems read
 var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
 var structures   # breakable temple, Hall of Works and the Guardian Array (structures.gd)
@@ -270,6 +272,8 @@ func _ready() -> void:
 	elders.announce()
 	law = Discipline.new()
 	law.setup(self)
+	word = Word.new()
+	word.setup(self)
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -566,7 +570,10 @@ func start_fire(tile: Vector2i, culprit_or_cause = "", reason: String = "") -> b
 		cause = culprit_or_cause if reason == "" else reason
 	else:
 		culprit = culprit_or_cause
-	return env.ignite(tile, cause, false, culprit)
+	var lit: bool = env.ignite(tile, cause, false, culprit)
+	if lit and culprit != null and word != null and by_id.get(culprit.get("id")) == culprit:
+		word.saw_deed(culprit, "arson", "setting a fire in the %s" % map.room_name(map.room_at(tile)))
+	return lit
 
 
 ## Watch-mode nudge (L): a lamp is knocked over in a room where someone is.

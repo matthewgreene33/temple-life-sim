@@ -455,9 +455,11 @@ func _scold(by, d, a: Dictionary) -> void:
 		sim.log_event("[b]%s catches %s[/b] (%s) and scolds them in front of everyone." % [sim.link(by), sim.link(d), a["name"].to_lower()], true)
 		by.say(by.mind.voiced("%s! Kneel. Now." % d.given_name))
 	else:
-		sim.log_event("%s catches %s (%s) and reports it to the Prior." % [sim.link(by), sim.link(d), a["name"].to_lower()], true)
+		sim.log_event("%s catches %s (%s)." % [sim.link(by), sim.link(d), a["name"].to_lower()], true)
 		by.say(by.mind.voiced("This must be reported."))
-		d.add_grudge(by, 0.15, "reported me to the Prior")
+		d.add_grudge(by, 0.15, "caught me and ran to tell")
+	if sim.get("word") != null:   # the news still has to walk to an Elder (word.gd)
+		sim.word.witness(by, d, sim.word.offence_for_action(str(a["id"])), a["name"].to_lower())
 	d.face -= 0.15
 	m.feel("shame", 0.5)
 	m.feel("fear", 0.2)
