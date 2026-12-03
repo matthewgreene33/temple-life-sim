@@ -509,6 +509,11 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		var title: String = "You (%s)" % who.short_name() if who == player else who.short_name()
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
+			var enc_y = sim.combat._get_encounter() if sim.combat != null else null
+			if enc_y != null:
+				for v in enc_y.vessels_for(player):
+					var vv: Dictionary = v
+					add.call(title, "Try to unseal the %s from %s" % [vv["beast"], vv["name"]], func(): _do_unseal(vv))
 			continue
 		if not who.get("dead"):
 			add.call(title, "Take control of %s" % who.short_name(), func(): take_over(who))
@@ -600,6 +605,11 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(ct, "Slip the %s back" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "fn": func(): _do_return(owner)}))
 		if sim.rituals != null and t.distance_to(sim.rituals.STICKS_SPOT) <= 1.5:
 			add.call("Cup of fortune sticks", "Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "fn": func(): _do_stick()}))
+		var enc_t = sim.combat._get_encounter() if sim.combat != null else null
+		if enc_t != null:
+			for v in enc_t.vessels_for(player, t):
+				var vt: Dictionary = v
+				add.call(vt["name"].capitalize(), "Try to unseal the %s" % vt["beast"], func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): _do_unseal(vt)}))
 		if sim.rituals != null and t.distance_to(sim.rituals.TALISMAN_SPOT) <= 1.5:
 			var rr = sim.rituals
 			var tb: String = "Talisman box (%d inside)" % rr.talisman_box
@@ -692,6 +702,17 @@ func _fill_menu(m: PopupMenu, items: Array) -> void:
 		if it.size() > 2 and it[2]:
 			m.set_item_disabled(m.item_count - 1, true)
 		_menu_actions.append(it[1])
+
+
+func _do_unseal(v: Dictionary) -> void:
+	var res: String = sim.combat._get_encounter().try_unseal(player, v)
+	match res:
+		"no_talisman":
+			_toast("Breaking a seal takes a talisman. There is a box of them by the altar.")
+		"busy":
+			_toast("Not while another beast is loose in the temple.")
+		"failed":
+			_toast("The seal holds. Your talisman burns to ash and something inside laughs at you.")
 
 
 func _do_take_talisman() -> void:

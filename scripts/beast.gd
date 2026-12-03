@@ -50,6 +50,12 @@ var armor := 0.0
 var evasion := 0.0
 var toughness := 3.0
 var scale_f := 1.0
+var seal_frac := 0.0      # how far a sealing has got (0..1): talismans stuck to its hide weaken it
+
+
+## Each quarter of a seal is one more set of talismans clinging to its hide.
+func seal_quarters() -> int:
+	return clampi(int(seal_frac * 4.0), 0, 3)
 var speed := 2
 var flies := false
 var phase := ""
@@ -353,6 +359,7 @@ func combat_skill() -> float:
 		s -= 0.15
 	if slowed > 0:
 		s -= 0.1
+	s -= 0.06 * seal_quarters()
 	return s
 
 
@@ -574,6 +581,8 @@ func tick_minute() -> void:
 				if not path.is_empty():
 					path.pop_back()   # stop next to them, not on top
 	var steps := speed if slowed == 0 else maxi(1, speed - 1)
+	if seal_quarters() >= 2:
+		steps = maxi(1, steps - 1)
 	for _i in steps:
 		if path.is_empty():
 			break
@@ -756,6 +765,17 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 44 * scale_f, 0, TAU, 24, Color(1, 0.2, 0.2, 0.8), 3.0)
 	if state == "sealed":
 		draw_arc(Vector2.ZERO, 50 * scale_f, 0, TAU, 32, Color(1.0, 0.85, 0.3, 0.8), 3.0)
+	# Yellow talismans stuck to its hide, two more for every quarter of a seal.
+	if alive and seal_frac > 0.01:
+		var strips: int = 1 + seal_quarters() * 2
+		for i in strips:
+			var ang: float = -2.4 + float(i) * 0.75
+			var at := Vector2(cos(ang), sin(ang)) * 30.0 * scale_f
+			var flap: float = sin(_t * 4.0 + i) * 0.15
+			draw_set_transform(at, ang + PI / 2.0 + flap, Vector2.ONE)
+			draw_rect(Rect2(Vector2(-3, -7), Vector2(6, 14)), Color(0.96, 0.86, 0.32))
+			draw_line(Vector2(0, -5), Vector2(0, 5), Color(0.75, 0.1, 0.08), 1.2)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Health bar, name and speech.
 	var font := ThemeDB.fallback_font
 	var top := -58.0 * scale_f

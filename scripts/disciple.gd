@@ -175,7 +175,7 @@ func pick_move(r: RandomNumberGenerator) -> Dictionary:
 				sig["effect"] = blade["effect"]
 		return sig
 	if blade != null and r.randf() < 0.6:
-		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.5, "effect": blade["effect"], "blade": true,
+		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.9 if blade.has("sealed_beast") else 1.5, "effect": blade["effect"], "blade": true,
 			"aim": "any", "element": style.get("element", "")}
 	return MartialArts.pick_style_move(r, style)
 

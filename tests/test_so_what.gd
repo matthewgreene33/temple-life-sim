@@ -259,3 +259,108 @@ func test_sealing_needs_real_talismans() -> void:
 			made = true
 	assert_true(made, "a learned painter adds talismans to the box")
 	H.stop(sim)
+
+
+func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
+	var sim = H.start(tree, 777)
+	if sim.mode.watch:
+		sim.mode.set_watch(false)
+	H.advance(sim, int(15 * 60 - sim.minute_of_day()))
+	sim.combat.summon_beast()
+	var b = sim.combat.beast
+	var enc = sim.combat._get_encounter()
+	var p = sim.mode.player
+	# Partial seal: talismans on its hide make it weaker.
+	var sk0: float = b.combat_skill()
+	enc.seal_progress = 0.55
+	b.seal_frac = 0.55
+	assert_eq(b.seal_quarters(), 2, "two quarters sealed")
+	assert_true(b.combat_skill() < sk0, "a half-sealed beast fights worse")
+	# Escaping half-sealed is remembered and it comes back still marked.
+	enc.on_escaped(b)
+	assert_true(float(enc.lore[b.seed_value].get("half_sealed", 0.0)) >= 0.5, "the half seal is remembered")
+	var seed_v: int = b.seed_value
+	sim.combat._remove_beast()
+	enc.pending = {"seed": seed_v, "first": false}
+	sim.combat.summon_beast()
+	b = sim.combat.beast
+	assert_true(b.seal_frac > 0.2, "it returns with the old talismans on")
+	assert_true("almost sealed" in b.title, "and a new name: %s" % b.title)
+	# Sealing it puts it into something at hand. Give the player a broom and nothing else nearby.
+	p.tools = ["broom"]
+	p.blade = null
+	p.carrying = null
+	var kinds := {}
+	for i in 30:
+		var v: Dictionary = enc.seal_into_vessel(b, p)
+		kinds[v["kind"]] = true
+		enc.vessels.erase(v)
+		if v["kind"] == "tool":
+			p.items.erase(v["item"])
+		p.tools = ["broom"]
+	assert_has(kinds, "tool", "sometimes it goes into the broom")
+	assert_false(kinds.has("blade"), "no blade, so never into a blade")
+	# The broom vessel is contraband; Elders take it away.
+	var v2: Dictionary = enc.seal_into_vessel(b, p)
+	while v2["kind"] != "tool":
+		enc.vessels.erase(v2)
+		p.tools = ["broom"]
+		v2 = enc.seal_into_vessel(b, p)
+	assert_true(p.items.has(v2["item"]), "you now own a broom with a beast in it")
+	assert_eq(enc.vessels_for(p).size(), 1, "and could try to unseal it")
+	# Unsealing: needs a talisman, works with learning, and lets the beast out.
+	sim.combat._remove_beast()
+	assert_eq(enc.try_unseal(p, v2), "no_talisman", "no talisman, no unsealing")
+	p.skills["scripture"] = 1.0
+	p.skills["breathing"] = 1.0
+	var res := ""
+	for i in 8:
+		sim.rituals.talismans_held[p.id] = 1
+		res = enc.try_unseal(p, v2)
+		if res == "freed":
+			break
+	assert_eq(res, "freed", "a learned unsealer frees it")
+	assert_not_null(sim.combat.beast, "the beast is loose again")
+	sim.combat._remove_beast()
+	H.stop(sim)
+
+
+func test_elders_confiscate_sealed_contraband() -> void:
+	var sim = H.start(tree, 777)
+	var enc = sim.combat._get_encounter()
+	var d = sim.cast.filter(func(x): return x.role == "outer")[0]
+	var it: Dictionary = enc._vessel_item(d, "Broom (the Ash Toad sealed inside)", "Ash Toad", true)
+	for i in 30:
+		enc.check_contraband()
+	assert_false(d.items.has(it), "the Elders took the rattling broom")
+	assert_eq(it["location"], "Elders' strongroom", "into the strongroom")
+	H.stop(sim)
+
+
+func test_sealed_things_whisper_and_tempt_people_at_night() -> void:
+	var sim = H.start(tree, 777)
+	if sim.mode.watch:
+		sim.mode.set_watch(false)
+	var enc = sim.combat._get_encounter()
+	var p = sim.mode.player
+	var d = sim.cast.filter(func(x): return x.role == "outer" and x != p)[0]
+	d.traits["curiosity"] = 1.0
+	d.traits["greed"] = 1.0
+	d.traits["piety"] = 0.0
+	var it: Dictionary = enc._vessel_item(d, "Broom (the Ash Toad sealed inside)", "Ash Toad", true)
+	var v := {"beast": "Ash Toad", "seed": 12345, "kind": "tool", "name": "%s's broom" % d.short_name(), "holder": d.id, "item": it}
+	enc.vessels.append(v)
+	# The player hears it, and the line shows in their feed.
+	enc._whisper(p, v, "Ash Toad", "the broom")
+	var last: Dictionary = sim.feed[sim.feed.size() - 1]
+	assert_true("whispers" in last["text"], "a whisper was logged")
+	assert_true(bool(last.get("known", last["public"])), "the player can read what was whispered to them")
+	# An NPC who keeps listening gets tempted and goes at night.
+	for i in 6:
+		enc._whisper(d, v, "Ash Toad", "the broom")
+	assert_gte(float(enc.tempted[d.id]["amt"]), 1.0, "they are tempted")
+	sim.rituals.talismans_held[d.id] = 1
+	enc._tempted_act()
+	var acts: Array = d.plan.map(func(st): return st.get("act", ""))
+	assert_true(d.activity == "unseal" or acts.has("unseal"), "they set off to unseal it (%s, %s)" % [d.activity, str(acts)])
+	H.stop(sim)
