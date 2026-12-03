@@ -79,6 +79,12 @@ def wield(b, J, side='R'):
     ang = math.atan2(f[2], -f[1])
     tilt = math.radians(34) - ang
     out = -1.0 if side == 'R' else 1.0
+    if 'blade_ang' in J:
+        # Attack poses aim the blade directly and turn its flat to the side,
+        # so a side-on swing shows the whole blade instead of its edge.
+        tilt = math.radians(J['blade_ang'])
+        u = V(0, math.cos(tilt), math.sin(tilt))
+        return Frame(J['hand' + side] + u * 1.2, u, V(0, math.sin(tilt), -math.cos(tilt)))
     u = V(out * 0.2, math.cos(tilt), math.sin(tilt))
     return Frame(J['hand' + side] + V(out * 1.1, 1.0, 1.7), u)
 

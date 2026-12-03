@@ -38,6 +38,57 @@ def body_shape(shape, build):
     return b
 
 
+
+# ------------------------------------------------------------ attack poses
+# Shared combat animations (combat view): every part layer follows the same
+# skeleton, so any robe, hair, sword or hat fits every attack. Each frame is a
+# keyframe: legs (thigh angle forward, knee bend), arms (shoulder angle
+# forward: 0 hangs, 90 straight ahead, 180 overhead; elbow bend), torso lean
+# (deg forward), and for sword attacks the blade angle (0 up, 90 ahead).
+# Rendered facing right only; the game mirrors them for left.
+_G = (35, 85)          # guard arm
+_GC = (20, 110)        # chambered fist at the hip
+_ST = dict(L=(28, 28), R=(-22, 4))           # front stance, left foot forward
+_DEEP = dict(L=(48, 50), R=(-34, 0))         # deep lunge
+_K = lambda **kw: {**_ST, "aL": _G, "aR": _GC, **kw}
+ATTACKS = {
+    # unarmed
+    'punch': [_K(), _K(aR=(55, 45), lean=4), _K(aL=_GC, aR=(88, 0), lean=10),
+              _K(aL=_GC, aR=(86, 4), lean=8), _K(aR=(40, 80))],
+    'palm': [_K(aL=(22, 105), aR=(22, 105), lean=-4), _K(aL=(50, 50), aR=(50, 50)),
+             dict(_DEEP, aL=(84, 6), aR=(84, 6), lean=14), dict(_DEEP, aL=(82, 10), aR=(82, 10), lean=12),
+             _K(aL=(40, 70), aR=(40, 70))],
+    'kick': [_K(), dict(L=(4, 8), R=(62, 95), aL=_G, aR=_G, lean=-4),
+             dict(L=(2, 6), R=(88, 4), aL=(60, 60), aR=(10, 30), lean=-12),
+             dict(L=(2, 6), R=(80, 18), aL=(55, 65), aR=(15, 40), lean=-10),
+             dict(L=(4, 8), R=(40, 70), aL=_G, aR=_G, lean=-2)],
+    'sweep': [_K(), dict(L=(40, 70), R=(10, 40), aL=(50, 40), aR=_G, lean=10),
+              dict(L=(62, 120), R=(78, 0), aL=(70, 10), aR=(30, 60), lean=22),
+              dict(L=(62, 120), R=(70, 4), aL=(65, 15), aR=(30, 60), lean=20),
+              dict(L=(30, 45), R=(-5, 15), aL=_G, aR=_G, lean=6)],
+    'rising': [dict(L=(36, 52), R=(-18, 20), aL=_G, aR=(10, 40), lean=10),
+               dict(L=(30, 38), R=(-18, 10), aL=_G, aR=(70, 60), lean=4),
+               dict(L=(20, 20), R=(-20, 0), aL=_GC, aR=(150, 20), lean=-6),
+               dict(L=(20, 20), R=(-20, 0), aL=_GC, aR=(160, 10), lean=-8),
+               _K(aR=(50, 70))],
+    # sword
+    'slash': [_K(aR=(150, 30), blade=-40, lean=-6), _K(aR=(135, 0), blade=20, lean=-2),
+              dict(_DEEP, aL=_GC, aR=(80, 0), blade=105, lean=12),
+              dict(_DEEP, aL=_GC, aR=(50, 0), blade=140, lean=14),
+              _K(aR=(40, 60), blade=40)],
+    'thrust': [_K(aR=(25, 75), blade=90), _K(aR=(45, 40), blade=90, lean=4),
+               dict(_DEEP, aL=(-20, 30), aR=(90, 0), blade=90, lean=16),
+               dict(_DEEP, aL=(-20, 30), aR=(88, 2), blade=92, lean=15),
+               _K(aR=(40, 55), blade=60)],
+    'rising_cut': [dict(_DEEP, aL=_G, aR=(15, 10), blade=150, lean=12),
+                   _K(aR=(60, 0), blade=95, lean=6),
+                   _K(aL=_GC, aR=(125, 0), blade=25, lean=-4),
+                   _K(aL=_GC, aR=(150, 10), blade=-10, lean=-8),
+                   _K(aR=(45, 60), blade=40)],
+}
+UNARMED_ATTACKS = ['punch', 'palm', 'kick', 'sweep', 'rising']
+SWORD_ATTACKS = ['slash', 'thrust', 'rising_cut']
+
 # ------------------------------------------------------------------- skeleton
 
 def pose(body, anim, frame, nframes):
@@ -60,10 +111,21 @@ def pose(body, anim, frame, nframes):
         breathe = 0.5 - 0.5 * math.cos(p)            # 0..1
         arms = {'L': (3 - 2 * breathe, 14), 'R': (3 - 2 * breathe, 14)}
         sway = 0.0
+    elif anim in ATTACKS:
+        k = ATTACKS[anim][frame % len(ATTACKS[anim])]
+        legs = {'L': k['L'], 'R': k['R']}
+        arms = {'L': k['aL'], 'R': k['aR']}
+        sway = 0.0
     else:
         raise ValueError(anim)
 
     J = {'anim': anim, 'phase': p, 'sway': sway, 'breathe': breathe}
+    lean = 0.0
+    if anim in ATTACKS:
+        k = ATTACKS[anim][frame % len(ATTACKS[anim])]
+        lean = k.get('lean', 0.0)
+        if 'blade' in k:
+            J['blade_ang'] = k['blade']
     ankle_h = 1.9
     hipY = ankle_h + thigh + shin
     # legs (hip -> knee -> ankle), angle +forward (toward +z)
@@ -83,7 +145,7 @@ def pose(body, anim, frame, nframes):
             J[k] = J[k] + V(0, bob, 0)
     hipY += bob
     pelvis = V(0, hipY + 1.0, 0)
-    stoop = math.radians(body['stoop'])
+    stoop = math.radians(body['stoop'] + lean)
     up = V(0, math.cos(stoop), math.sin(stoop))
     chest = pelvis + up * torso + V(0, breathe * 0.45, 0)
     J['pelvis'], J['chest'], J['up'] = pelvis, chest, up

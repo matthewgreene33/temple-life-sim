@@ -32,6 +32,11 @@ const BLADE_POWERS := {
 }
 const BLADE_SUFFIX := ["Whisper", "Fang", "Sorrow", "River", "Song", "Edge", "Oath"]
 
+## Every blow, hit or miss, for the combat view (scripts/combat_view/): {att, def, kind, move,
+## hit, near, dealt, dmg, part, note, effect, stunned, downed}. Purely a report: listeners must
+## not touch the sim's rng, so a Season plays out the same whether anyone watches or not.
+signal blow(info: Dictionary)
+
 var sim
 var rng: RandomNumberGenerator
 var fights: Array = []          # {kind, a, b, yield_at, rounds, event}
@@ -140,9 +145,11 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 	var effect: String = move.get("effect", "")
 	if effect == "guard":
 		_guard[att.get_instance_id()] = true
-	if rng.randf() >= chance:
+	var roll := rng.randf()
+	if roll >= chance:
 		if kind == "duel" or sig:
 			sim.log_event("%s's %s misses %s." % [att.label(), move["name"], def.label()], true)
+		blow.emit({"att": att, "def": def, "kind": kind, "move": move, "hit": false, "near": roll - chance < 0.08})
 		return
 	var amount: float = 0.07 * float(move["power"]) * (0.6 + att.combat_skill()) * rng.randf_range(0.7, 1.3)
 	if kind == "spar":
@@ -193,6 +200,9 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 			"resisted":
 				extra += ". It shrugs much of it off"
 		sim.log_event("%s %s %s%s: %s%s." % [att.label(), move["verb"], def.label(), part_txt, wound_word(dealt, move["dmg"]), extra], true)
+	blow.emit({"att": att, "def": def, "kind": kind, "move": move, "hit": true, "near": false, "dealt": dealt,
+		"dmg": move.get("dmg", ""), "part": part_txt.trim_prefix(" on the "), "note": note, "effect": effect,
+		"stunned": def.stunned > 0, "downed": def.is_down()})
 	if effect == "combo" and not def.is_down() and rng.randf() < 0.6:
 		var again := move.duplicate()
 		again["effect"] = ""

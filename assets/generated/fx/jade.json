@@ -1,0 +1,14 @@
+{
+ "effect": "impacts/hit-spark",
+ "fps": 20,
+ "frames": 11,
+ "size": [
+  136,
+  80
+ ],
+ "pivot": [
+  44,
+  64
+ ],
+ "columns": 3
+}
