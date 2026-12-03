@@ -164,6 +164,10 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		dealt = def.take_hit(move["dmg"], amount * p)
 		if move.get("poison", false):
 			dealt += def.take_hit("internal", amount * 0.3)
+		# A beast does not stop at Down. The worse the wounds, the likelier it finishes them.
+		if def.is_down() and not def.get("dead") and def.has_method("die"):
+			if rng.randf() < 0.15 + 0.6 * maxf(0.0, def.raw_wounds() - 1.0):
+				def.die("beast", att)
 		if encounter != null:
 			encounter.on_beast_hit(att, def)
 	else:

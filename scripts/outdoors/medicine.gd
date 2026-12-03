@@ -188,6 +188,11 @@ func _progress(d, m: float) -> void:
 				i["kind"] = "fever"
 				sim.log_event("%s's chill turns into a %s." % [sim.link(d), ILLNESS["fever"]["name"]], true)
 	i["sev"] = sev
+	# The Weeping Cough at its worst, untreated, can kill.
+	if i["kind"] == "plague" and sev >= 0.95 and not treated and rng.randf() < 0.002 * m:
+		illness.erase(d.id)
+		d.die("illness")
+		return
 	d.wounds["sick"] = sev * float(ILLNESS[i["kind"]]["hurt"])
 	if sev > 0.2:
 		d.energy = maxf(0.0, d.energy - m * 0.0004)

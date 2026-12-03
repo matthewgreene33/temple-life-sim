@@ -65,3 +65,54 @@ func test_each_season_is_its_own_world() -> void:
 	var gods_b: Array = b.world["pantheon"].map(func(g): return g["name"])
 	H.stop(b)
 	assert_true(gods_a != gods_b, "a new Season brings a new pantheon")
+
+
+func test_anyone_can_die_and_the_temple_mourns() -> void:
+	var sim = H.start(tree, 321)
+	var d = sim.cast.filter(func(x): return x.role == "outer")[0]
+	var n: int = sim.cast.size()
+	d.take_hit("cut", 2.0)
+	assert_true(d.dead, "a terrible wound kills")
+	H.advance(sim, 2)
+	assert_eq(sim.cast.size(), n - 1, "the dead leave the cast")
+	assert_true(sim.rituals.calendar.any(func(ev): return ev["type"] == "funeral"), "a funeral is posted")
+	assert_true(sim.kin.dead.has(d.id), "the family and ghosts hear of it")
+	var prior = sim.cast.filter(func(x): return x.role == "prior")[0]
+	prior.die("old age")
+	H.advance(sim, 2)
+	var priors: Array = sim.cast.filter(func(x): return x.role == "prior" and not x.dead)
+	assert_eq(priors.size(), 1 if sim.elders.elders.size() > 0 else 0, "the senior Elder becomes Prior")
+	H.stop(sim)
+
+
+func test_pets_are_on_the_map_and_can_die() -> void:
+	var sim = H.start(tree, 55)
+	var d = sim.cast.filter(func(x): return x.role == "outer")[0]
+	var before: int = sim.animals.all.size()
+	assert_gte(before, 2, "temple cats live in the courtyard")
+	var pet = sim.animals.adopt(d, "stray dog", "Thunder")
+	assert_eq(pet.kind, "dog", "a stray dog is a dog")
+	assert_eq(sim.animals.all.size(), before + 1, "the pet is on the map")
+	sim.animals._killed(pet, "the beast")
+	assert_eq(sim.animals.all.size(), before, "a pet can die")
+	H.stop(sim)
+
+
+func test_smashing_the_temple_gets_you_summoned_and_repairs_finish() -> void:
+	var sim = H.start(tree, 77)
+	var st = sim.structures
+	var vandal = sim.cast.filter(func(x): return x.role == "outer")[0]
+	var t := Vector2i(-1, -1)
+	for k in st.parts.keys():
+		if st.parts[k]["kind"] == "screen":
+			t = k
+			break
+	var witness = sim.cast.filter(func(x): return x.role == "elder" or x.role == "prior")[0]
+	vandal.tile = t + Vector2i(0, 1)
+	witness.tile = t + Vector2i(1, 1)
+	witness.asleep = false
+	st.damage_tile(t, 9999.0, "blow", vandal)
+	assert_true(sim.elders.summons.has(vandal.id), "someone saw it and the vandal is summoned")
+	st.repair_tile(t, 0.6)
+	assert_true(st._jobs().any(func(j): return j.get("tile", Vector2i(-9, -9)) == t), "a part repaired to 60% stays on the job list until whole")
+	H.stop(sim)

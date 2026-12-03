@@ -429,6 +429,40 @@ func _finish_round(elder, findings: Array) -> Array:
 	return []
 
 
+## Someone died. An Elder leaves the roster; if it was the Prior, the senior Elder takes the seat.
+func on_death(d) -> void:
+	summons.erase(d.id)
+	if not elders.has(d):
+		return
+	elders.erase(d)
+	if d.role == "prior":
+		var next = null
+		for e in elders:
+			if not e.dead and (next == null or e.age > next.age):
+				next = e
+		if next != null:
+			next.role = "prior"
+			next.hall = "Abbot's Pavilion (the Prior)"
+			elders.erase(next)
+			elders.insert(0, next)
+			sim.log_event("[b]%s is now Prior of the temple.[/b] The bell is rung nine times." % sim.link(next), true)
+
+
+## Public: summon someone for an offence seen outside the chore round (e.g. smashing the temple).
+## extra raises the severity of the sentence. Returns false if nobody can judge or they're excused.
+func summon(culprit, why: String, extra := 0.0) -> bool:
+	if culprit == null or summons.has(culprit.id) or excused(culprit) or culprit.role in ["elder", "prior"]:
+		return false
+	var pool: Array = elders.filter(func(e): return not e.gone and not e.is_down() and e != culprit)
+	if pool.is_empty():
+		return false
+	var elder = pool[0]
+	_issue_summons(elder, culprit, why, summons.size())
+	summons[culprit.id]["extra"] = extra
+	sim.log_event("%s summons %s to the courtyard board: they %s." % [sim.link(elder), sim.link(culprit), why], true)
+	return true
+
+
 func _issue_summons(elder, culprit, why: String, slot: int) -> void:
 	summons[culprit.id] = {"culprit": culprit.id, "elder": elder.id, "why": why, "slot": slot,
 		"issued": sim.total_minutes, "deadline": sim.total_minutes + SUMMONS_WAIT, "judged": false}
@@ -461,7 +495,7 @@ func _sentence(elder, culprit, c: Dictionary, defied: bool) -> void:
 	var rec: Dictionary = records.get(culprit.id, {"offences": 0, "last_day": 0})
 	var prior_offences: int = int(rec["offences"])
 	var s: float = strictness(elder)
-	var sev: float = 0.7 * s + 0.12 * float(prior_offences) + (0.2 if defied else 0.0) + rng.randf_range(-0.08, 0.08)
+	var sev: float = 0.7 * s + 0.12 * float(prior_offences) + (0.2 if defied else 0.0) + float(c.get("extra", 0.0)) + rng.randf_range(-0.08, 0.08)
 	rec["offences"] = prior_offences + 1
 	rec["last_day"] = sim.day()
 	records[culprit.id] = rec
@@ -493,7 +527,8 @@ func _sentence(elder, culprit, c: Dictionary, defied: bool) -> void:
 		steps.append({"act": "sit", "mins": 30.0, "text": "Sitting very carefully after the rod"})
 
 	var tail := " (ignored the summons)" if defied else (" (not the first time)" if prior_offences > 0 else "")
-	sim.log_event("%s sentences %s for failing duty: [b]%s[/b]%s." % [sim.link(elder), sim.link(culprit), verdict, tail], true)
+	var offence: String = "because they %s" % c["why"] if c.has("extra") else "for failing duty"
+	sim.log_event("%s sentences %s %s: [b]%s[/b]%s." % [sim.link(elder), sim.link(culprit), offence, verdict, tail], true)
 	elder.say(_elder_line(s))
 	culprit.mood = clampf(culprit.mood - 0.15 - 0.3 * minf(sev, 1.0), -1.0, 1.0)
 	culprit.face = culprit.face - 0.1 - 0.2 * minf(sev, 1.0)

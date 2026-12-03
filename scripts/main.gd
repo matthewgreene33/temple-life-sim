@@ -38,6 +38,7 @@ const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const Chronicle = preload("res://scripts/chronicle/chronicle.gd")
 const Divination = preload("res://scripts/voice/divination.gd")
 const Standing = preload("res://scripts/standing.gd")
+const Animals = preload("res://scripts/animals.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -117,6 +118,8 @@ var lighting                   # day/night tint and lamp glows (scripts/render/l
 var roofs                      # tile roofs that fade on hover or when someone is inside
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
+var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
+var _to_bury: Array = []       # the newly dead, taken out of the cast at the start of the next step
 
 var total_minutes := START_MINUTE
 var speed_index := 1
@@ -274,6 +277,9 @@ func _ready() -> void:
 	law.setup(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
+	animals = Animals.new()
+	add_child(animals)
+	animals.setup(self, season_seed * 37 + 11)
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -379,7 +385,18 @@ func _process(delta: float) -> void:
 		ui.refresh()
 
 
+## Called by disciple.die(): leaves the cast (safely, between steps) but the body stays on the map.
+func bury(d) -> void:
+	if not _to_bury.has(d):
+		_to_bury.append(d)
+
+
 func _sim_step(m: float) -> void:
+	for d in _to_bury:
+		cast.erase(d)
+		if selected == d:
+			pass   # the player can still look at the body
+	_to_bury.clear()
 	total_minutes += m
 	var mod := minute_of_day()
 	if day() != day_started and mod >= DAY_ROLLOVER:
@@ -402,6 +419,8 @@ func _sim_step(m: float) -> void:
 	if kin != null:
 		kin.step(m)
 	structures.step(m)
+	if animals != null:
+		animals.step(m)
 
 
 func _once(key: String) -> bool:
@@ -537,8 +556,13 @@ func _new_day() -> void:
 	events_today = SCHEDULE.duplicate(true)
 	progression.assign_duties()
 	elders.new_day()
-	for d in cast:
+	for d in cast.duplicate():
 		d.new_day()
+	# Bodies are carried to the Buddha Hall for the wake overnight.
+	for d in by_id.values():
+		if d.get("dead") == true and d.visible and day() > int(d.died_day):
+			d.visible = false
+			d.set_process(false)
 	if outdoors != null:
 		outdoors.new_day()
 	combat.add_todays_duels()

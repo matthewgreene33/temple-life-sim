@@ -254,6 +254,7 @@ func damage_tile(t: Vector2i, amount: float, cause: String = "blow", by = null) 
 		var how := _cause_text(cause, by)
 		var verb := "tears" if p["mat"] == "paper" else "cracks"
 		sim.log_event("The %s %s%s." % [p["name"], verb, how], true)
+		_vandal_seen(t, p, by, false)
 	if rng.randf() < 0.25:
 		add_debris(_debris_spot(t), dealt / float(p["max"]) * 0.6, p["mat"])
 	return false
@@ -319,11 +320,48 @@ func _break(t: Vector2i, cause: String, by) -> void:
 	for n in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		if rng.randf() < 0.5:
 			add_debris(t + n, 0.4, p["mat"])
-	if by != null and by.get("rel") != null:
-		for d in sim.cast:
-			if d != by and not d.asleep and absi(d.tile.x - t.x) + absi(d.tile.y - t.y) <= 6:
-				d.add_memory("Saw %s break the %s." % [by.short_name(), p["name"]], 0.4)
+	if cause == "blow":
+		_vandal_seen(t, p, by, true)
 	structure_changed.emit(t, true, cause)
+
+
+## Somebody smashing the temple is not ignored. Witnesses are upset and the one who cares most
+## goes to an Elder, who summons the culprit. Damage nobody saw leaves the Master of Works asking.
+func _vandal_seen(t: Vector2i, p: Dictionary, by, broke: bool) -> void:
+	if by != null and by.get("rel") == null:
+		return   # a beast or the weather: nobody to blame
+	if by == null:
+		if broke and p["kind"] != "node":
+			var mw = master_of_works()
+			if mw != null:
+				mw.say("Who did this? This was a good %s." % p["name"].trim_prefix("the "))
+				_mood_hit_room(map.room_at(t), 0.05, "Someone smashed the %s and nobody owns up." % p["name"])
+		return
+	if sim.combat.beast_active() or by.get("fight") != null:
+		return   # in the middle of a fight, nobody stops to keep score
+	var witnesses: Array = []
+	for d in sim.cast:
+		if d != by and not d.asleep and not d.is_down() and not d.gone and absi(d.tile.x - t.x) + absi(d.tile.y - t.y) <= 7:
+			witnesses.append(d)
+	if witnesses.is_empty():
+		return
+	var reporter = null
+	var best := -1.0
+	for d in witnesses:
+		d.add_memory("Saw %s %s the %s." % [by.short_name(), "smash" if broke else "damage", p["name"]], 0.5 if broke else 0.3)
+		d.mood = maxf(-1.0, d.mood - 0.05)
+		d.add_grudge(by, 0.08 if broke else 0.04, "damaged the temple")
+		var care: float = d.tv("piety") * 0.4 + d.tv("diligence") * 0.3 + d.tv("honesty") * 0.3 - float(d.rel_to(by.id)["affection"]) * 0.5
+		if d.role in ["elder", "prior"] or is_builder(d):
+			care += 0.3
+		if care > best:
+			best = care
+			reporter = d
+	reporter.say("Hey! Stop that! That is the temple!" if broke else "Careful! You are cracking the %s!" % p["name"].trim_prefix("the "))
+	by.face -= 0.05
+	if broke and best > 0.35 and sim.get("elders") != null:
+		sim.log_event("%s saw %s smash the %s and goes straight to the Elders." % [sim.link(reporter), sim.link(by), p["name"]], true)
+		sim.elders.summon(by, "smashed the %s" % p["name"], 0.25)
 
 
 func _cause_text(cause: String, by) -> String:
@@ -595,8 +633,8 @@ func _jobs() -> Array:
 	for t in parts.keys():
 		var p: Dictionary = parts[t]
 		var frac: float = float(p["hp"]) / float(p["max"])
-		if frac >= 0.8:
-			continue
+		if frac >= 0.999:
+			continue   # anything less than whole still shows cracks, so it stays on the list
 		var base := 0.4
 		match p["kind"]:
 			"gate", "outer":
@@ -616,7 +654,7 @@ func _jobs() -> Array:
 		out.append({"key": key, "kind": "repair", "tile": t, "urgency": u, "mat": p["mat"], "name": p["name"]})
 	for id in roofs.keys():
 		var f := roof_frac(id)
-		if f < 0.75:
+		if f < 0.98:
 			var key: String = "roof:" + id
 			var u2: float = 0.8 * (1.0 - f) + (0.5 if work_orders.has(key) else 0.0)
 			out.append({"key": key, "kind": "roof", "room": id, "urgency": u2, "mat": "tile", "name": "roof of the " + map.room_name(id)})
@@ -877,8 +915,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_X:
 			# Watch-mode nudge (like B for a beast): give the selected tile a hard knock.
 			if t.x >= 0:
+				# In play mode, a knock right next to your character is your character's doing.
+				var who = null
+				var pl = sim.mode.get("player") if sim.get("mode") != null else null
+				if pl != null and absi(pl.tile.x - t.x) + absi(pl.tile.y - t.y) <= 3:
+					who = pl
 				if parts.has(t):
-					damage_tile(t, float(parts[t]["max"]) * 0.45, "blow")
+					damage_tile(t, float(parts[t]["max"]) * 0.45, "blow", who)
 				else:
 					var rid: String = map.room_at(t)
 					if roofs.has(rid):

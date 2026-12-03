@@ -850,7 +850,10 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 		"find_pet":
 			if rng.randf() < 0.6:
 				m.pet = m._wanted_pet()
-				sim.log_event("%s comes back with a %s, and names it %s." % [sim.link(d), m.pet, ["General", "Little Abbot", "Dumpling", "Thunder", "Old Lung"][rng.randi_range(0, 4)]], true)
+				var pet_name: String = ["General", "Little Abbot", "Dumpling", "Thunder", "Old Lung"][rng.randi_range(0, 4)]
+				sim.log_event("%s comes back with a %s, and names it %s." % [sim.link(d), m.pet, pet_name], true)
+				if sim.get("animals") != null:
+					sim.animals.adopt(d, m.pet, pet_name)
 				m.feel("love", 0.3)
 				m.remember("Found a %s. It is mine now." % m.pet, 0.8, [], ["animals"], [], 0.8)
 		"research":

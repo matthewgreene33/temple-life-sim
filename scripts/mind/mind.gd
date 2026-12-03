@@ -506,6 +506,16 @@ func _begin(id: String, pid: int) -> Array:
 	var a: Dictionary = MindData.action(id)
 	var partner = sim.by_id.get(pid, null) if pid >= 0 else null
 	say_line(a["lines"], partner)
+	# Animals in the action are on the map while it happens.
+	var zoo = sim.get("animals")
+	if zoo != null:
+		match id:
+			"play_with_cats":
+				zoo.visit("cat", d.tile, float(a["mins"]), 2)
+			"catch_insects":
+				zoo.visit("cricket", d.tile, float(a["mins"]), 1)
+			"search_for_animal":
+				zoo.visit(["crane", "fox", "frog"][zoo.rng.randi_range(0, 2)], d.tile, float(a["mins"]) * 0.5, 1)
 	# Joint actions take the partner's time too: they stay put with us until it is over (or the sim
 	# finds they were not really there, see MindSystem.presence_problem).
 	if partner != null and sim.minds.presence_range(a) == 3 and sim.minds.presence_problem(d, a, partner) == "":

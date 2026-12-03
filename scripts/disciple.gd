@@ -113,6 +113,10 @@ var coins := 3
 var pending_notice = null
 var notices_read := -1
 var mind = null                # scripts/mind/mind.gd: personality, emotions, beliefs, ambitions
+var dead := false              # see die(): anyone can die
+var death_cause := ""
+var killer = null
+var died_day := 0
 
 # ---- what they're doing
 var tile := Vector2i.ZERO
@@ -186,7 +190,95 @@ func take_hit(dmg: String, amount: float) -> float:
 		activity_done = Callable()
 		_release_spots()
 		goal_text = "Down, groaning on the ground"
+	if raw_wounds() >= DEATH_AT:
+		die(_cause_for(dmg))
 	return amount
+
+
+## Wounds past this (health hits 0 at 1.0) kill outright. Between 1.0 and this, a Down person
+## bleeds: their worst wounds stop healing and they may die before anyone treats them.
+const DEATH_AT := 1.5
+
+func raw_wounds() -> float:
+	return wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9 + wounds["poison"] * 1.0 + float(wounds.get("sick", 0.0))
+
+
+func _cause_for(dmg: String) -> String:
+	match dmg:
+		"burn":
+			return "fire"
+		"poison":
+			return "poison"
+		"sick":
+			return "illness"
+		"chill":
+			return "cold"
+	return "wounds"
+
+
+func _worst_wound() -> String:
+	var best := "cut"
+	for k in wounds.keys():
+		if float(wounds[k]) > float(wounds[best]):
+			best = k
+	return best
+
+
+## Death (anyone: disciples, Elders, the Prior). The body lies where it fell until the next dawn,
+## the temple grieves, a funeral is posted, families and ghosts hear of it (kin.report_death).
+func die(cause: String, by = null) -> void:
+	if dead:
+		return
+	dead = true
+	death_cause = cause
+	killer = by
+	died_day = sim.day()
+	_abort()
+	down = true
+	gone = true
+	asleep = false
+	path.clear()
+	plan.clear()
+	carrying = null
+	goal_text = "Dead"
+	bark_left = 0.0
+	if _art != null:
+		_art.visible = false
+	var how := {"wounds": "of their wounds", "beast": "in the jaws of the beast", "fire": "in the fire", "poison": "of poison",
+		"illness": "of the sickness", "cold": "of the cold", "old age": "peacefully, of old age", "murder": "murdered",
+		"qi": "when their qi turned on them"}
+	var by_txt := ""
+	if by != null and by.has_method("short_name"):
+		by_txt = " at the hands of %s" % by.short_name()
+	sim.log_event("[color=#ff8080][b]%s has died[/b][/color] %s%s." % [sim.link(self), how.get(cause, "(" + cause + ")"), by_txt], true)
+	var witnesses: Array = []
+	for o in sim.cast:
+		if o == self or o.dead:
+			continue
+		var aff: float = float(o.rel_to(id)["affection"])
+		var near: bool = not o.asleep and absi(o.tile.x - tile.x) + absi(o.tile.y - tile.y) <= 8
+		if near:
+			witnesses.append(o)
+		var hit: float = 0.1 + maxf(0.0, aff) * 0.6 + (0.1 if near else 0.0)
+		o.mood = maxf(-1.0, o.mood - hit)
+		if aff > 0.2 or near:
+			o.add_memory("%s died%s." % [short_name(), " in front of me" if near else ""], 0.7 + 0.3 * maxf(0.0, aff))
+		if by != null and o != by and by.get("rel") != null and near:
+			o.add_grudge(by, 0.4 + maxf(0.0, aff), "killed %s" % short_name())
+	if sim.get("season") != null:
+		sim.season.add_moment("%s died %s." % [short_name(), how.get(cause, "")], 0.95, "death", [id])
+	if sim.get("rituals") != null:
+		sim.rituals.on_death(self)
+	if sim.get("kin") != null:
+		sim.kin.report_death(self, cause, by, witnesses)
+	if sim.get("animals") != null:
+		sim.animals.on_owner_died(self)
+	if sim.get("elders") != null:
+		sim.elders.on_death(self)
+		if by != null and by.get("rel") != null and not by.dead and not witnesses.is_empty():
+			sim.elders.summon(by, "killed %s" % short_name(), 0.8)
+	sim.bury(self)
+	queue_redraw()
 
 
 func health() -> float:
@@ -225,9 +317,19 @@ func leave_fight() -> void:
 
 
 func _heal(m: float) -> void:
+	var raw := raw_wounds()
+	if raw >= DEATH_AT:
+		die(_cause_for(_worst_wound()))
+		return
+	var bleeding: bool = down and raw > 1.0
+	if bleeding and rng.randf() < 0.0012 * m:
+		die(_cause_for(_worst_wound()))
+		return
 	var mult := 3.0 if (asleep or down) else 1.0
 	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004, "poison": 0.0004}
 	for k in rates.keys():
+		if bleeding and k in ["cut", "internal", "burn", "poison"]:
+			continue   # bleeding out: only a healer can turn this around
 		wounds[k] = maxf(0.0, float(wounds[k]) - float(rates[k]) * m * mult)
 	if down and health() > 0.35:
 		down = false
@@ -295,6 +397,9 @@ func bark(kind: String, subs: Dictionary = {}) -> void:
 
 
 func new_day() -> void:
+	if age >= 68 and rng.randf() < float(age - 64) * 0.0015:
+		die("old age")
+		return
 	fortune = 0.0
 	prayed_minutes = 0.0
 	done_events.clear()
@@ -848,6 +953,13 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	if selected:
 		draw_arc(Vector2.ZERO, 16, 0, TAU, 24, Color(1, 0.9, 0.2), 2.5)
+	if dead:
+		draw_rect(Rect2(Vector2(-18, -3), Vector2(34, 12)), Color(0.92, 0.90, 0.84))   # a white cloth over the body
+		draw_rect(Rect2(Vector2(-18, -3), Vector2(34, 12)), Color(0.5, 0.48, 0.44), false, 1.0)
+		draw_rect(Rect2(Vector2(-3, -8), Vector2(2, 9)), Color(0.85, 0.75, 0.4))      # an incense stick by the head
+		draw_circle(Vector2(-2, -9), 1.5, Color(1.0, 0.5, 0.2))
+		draw_string(font, Vector2(-30, 26), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(0.8, 0.8, 0.8, 0.9))
+		return
 	if down:
 		draw_rect(Rect2(Vector2(-14, -2), Vector2(26, 10)), robe)
 		draw_circle(Vector2(-16, 3), 6, skin)
