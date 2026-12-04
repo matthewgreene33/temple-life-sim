@@ -355,7 +355,7 @@ static func _first(bank: RefCounted, names: Array) -> String:
 
 # ---------------------------------------------------------------- activity poses
 
-func _dir() -> Vector2:
+func _face_dir() -> Vector2:
 	match facing:
 		"left":
 			return Vector2(-1, 0)
@@ -368,7 +368,7 @@ func _dir() -> Vector2:
 
 ## Moves, squashes and tilts the whole sprite for the current pose.
 func _apply_pose() -> void:
-	var dv := _dir()
+	var dv := _face_dir()
 	var off := Vector2.ZERO
 	var sc := Vector2.ONE
 	var rot := 0.0
@@ -433,7 +433,7 @@ func _draw_props() -> void:
 		return
 	var p := _props
 	var h := _hand()
-	var dv := _dir()
+	var dv := _face_dir()
 	var ph: float = _t + float(disciple.id) * 0.37
 	match pose:
 		"eat":
