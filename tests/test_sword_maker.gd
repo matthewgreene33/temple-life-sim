@@ -27,12 +27,12 @@ func test_maker_edits_and_saves_a_sword() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	m.edit(SwordSmith.forge(rng, {"grade": "fine"}))
-	m._fields["form"].select(m._fields["form"].get_item_count() - 1)
-	m._picked(m._fields["form"].get_item_count() - 1, "form")
+	m._fields["style"].select(m._fields["style"].get_item_count() - 1)
+	m._picked(m._fields["style"].get_item_count() - 1, "style")
 	m._name_edit.text = ""
 	m.s["name"] = ""
 	var out: Dictionary = m.finished()
-	assert_eq(out["form"], m._fields["form"].get_item_metadata(m._fields["form"].get_item_count() - 1), "the picked blade shape is kept")
+	assert_eq(out["style"], m._fields["style"].get_item_metadata(m._fields["style"].get_item_count() - 1), "the picked blade shape is kept")
 	assert_ne(str(out["name"]), "", "a blank name gets a smith's name")
 	m.queue_free()
 
@@ -99,3 +99,21 @@ func test_violent_spirit_makes_its_wielder_quicker_to_anger() -> void:
 	if SwordSpirit.knows(b, stranger.id) == 0:
 		assert_true(SwordSpirit.sheet_text(d, stranger.id, false).contains("don't know"), "a stranger only sees the sword")
 	H.stop(sim)
+
+
+func test_shapes_are_mostly_pointed_and_vary() -> void:
+	var SwordArt = load("res://scripts/items/sword_art.gd")
+	assert_gte(SwordSmith.STYLES.size(), 7, "at least seven blade shapes")
+	assert_gte(SwordSmith.GUARDS.size(), 7, "at least seven guards")
+	assert_gte(SwordSmith.GRIPS.size(), 7, "at least seven grips")
+	for st in SwordSmith.STYLES.keys():
+		var poly: PackedVector2Array = SwordArt.blade_poly({"style": st, "length": 1.0, "width": 1.0})
+		assert_gte(poly.size(), 4, "%s has a shape" % st)
+		var long: PackedVector2Array = SwordArt.blade_poly({"style": st, "length": 1.2, "width": 1.0})
+		var xmax := 0.0
+		var xmax2 := 0.0
+		for p in poly:
+			xmax = maxf(xmax, p.x)
+		for p in long:
+			xmax2 = maxf(xmax2, p.x)
+		assert_gte(xmax2, xmax * 1.15, "%s gets longer with length" % st)

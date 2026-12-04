@@ -533,7 +533,7 @@ func _draw_back() -> void:
 			b = Vector2(-8, -4)
 	var sw = sc["sword"]
 	if sw != null and not sw.get("spec", {}).is_empty():   # a sword with its own scabbard colours and hilt
-		SwordSmith.draw_sheathed(_back, sw["spec"], a, b, _t)
+		SwordSmith.draw_sheathed(_back, sw["spec"], a, b, _t, true, 1.3)
 		return
 	_back.draw_line(a, b, Color(0.30, 0.16, 0.10), 2.5)                       # the scabbard on its strap
 	if sw != null:

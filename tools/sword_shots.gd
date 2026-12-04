@@ -5,6 +5,7 @@ extends SceneTree
 
 const BladeForge := preload("res://scripts/items/blade_forge.gd")
 const SwordSmith := preload("res://scripts/items/sword_smith.gd")
+const SwordArt := preload("res://scripts/items/sword_art.gd")
 const SwordSpirit := preload("res://scripts/items/sword_spirit.gd")
 const PreviewPerson := preload("res://scripts/ui/title/preview_person.gd")
 
@@ -27,10 +28,10 @@ class Portrait extends Control:
 	var t := 0.0
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.93, 0.89, 0.8))
-		draw_set_transform(Vector2(size.x * 0.5, size.y * 0.3), 0.0, Vector2(11, 11))
-		SwordSmith.draw_bare(self, spec, Vector2(-9, 0), 0.0, t)
-		draw_set_transform(Vector2(size.x * 0.5, size.y * 0.75), 0.0, Vector2(11, 11))
-		SwordSmith.draw_sheathed(self, spec, Vector2(-11, 0), Vector2(14, 0), t)
+		var px: float = minf(17.0, (size.x - 120.0) / (SwordArt.blade_len(spec) + 1.0))
+		SwordArt.draw_sword(self, spec, Vector2(105, size.y * 0.3), 0.0, px, t)
+		var L: float = (SwordArt.blade_len(spec) + 0.8) * px
+		SwordArt.draw_sheathed(self, spec, Vector2(105, size.y * 0.75), Vector2(105 + L, size.y * 0.75), t)
 
 
 func _initialize() -> void:
@@ -65,9 +66,39 @@ func _run() -> void:
 		var info := _card(d, b)
 		text += "## %s\n%s\n\n" % [b.blade_name, info]
 		await _shot(d, b, info, "%s/%s.png" % [out, name])
+	await _gallery(rng, "%s/gallery.png" % out)
 	var f := FileAccess.open("%s/swords.md" % out, FileAccess.WRITE)
 	f.store_string(text)
 	quit()
+
+
+class Gallery extends Control:
+	var specs: Array = []
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.93, 0.89, 0.8))
+		var font := ThemeDB.fallback_font
+		for i in specs.size():
+			var c := i % 3
+			var r := i / 3
+			var o := Vector2(110 + c * 460, 42 + r * 98)
+			var sp: Dictionary = specs[i]
+			var px: float = minf(16.0, 300.0 / (SwordArt.blade_len(sp) + 1.0))
+			SwordArt.draw_sword(self, sp, o + Vector2(0, 18), 0.0, px, 0.0)
+			draw_string(font, o + Vector2(-50, -14), str(sp["name"]), HORIZONTAL_ALIGNMENT_LEFT, 440, 14, Color(0.25, 0.15, 0.08))
+
+
+func _gallery(rng: RandomNumberGenerator, path: String) -> void:
+	var g := Gallery.new()
+	g.size = Vector2(1400, 620)
+	for i in 18:
+		g.specs.append(SwordSmith.forge(rng, {"grade": ["fine", "masterwork", "plain"][i % 3]}))
+	root.add_child(g)
+	for _i in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(path)
+	g.queue_free()
+	await process_frame
 
 
 func _card(d: Dictionary, b) -> String:
@@ -99,6 +130,7 @@ func _shot(d: Dictionary, b, info: String, path: String) -> void:
 	p.spec = d["look"]
 	p.position = Vector2(420, 20)
 	p.size = Vector2(440, 300)
+	p.clip_contents = true
 	ui.add_child(p)
 	var title := Label.new()
 	title.text = b.blade_name

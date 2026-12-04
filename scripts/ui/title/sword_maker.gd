@@ -10,13 +10,16 @@ signal cancelled
 
 const Style = preload("res://scripts/ui/ui_style.gd")
 const SwordSmith = preload("res://scripts/items/sword_smith.gd")
+const SwordArt = preload("res://scripts/items/sword_art.gd")
 
 const PARTS := [
-	["form", "Blade", "FORMS"],
+	["style", "Blade shape", "STYLES"],
 	["metal", "Metal", "METALS"],
 	["guard", "Guard", "GUARDS"],
 	["guard_metal", "Guard metal", "GUARD_METALS"],
-	["wrap", "Grip", "WRAPS"],
+	["grip", "Grip", "GRIPS"],
+	["wrap", "Grip colour", "WRAPS"],
+	["jewel", "Jewel", "JEWELS"],
 	["tassel", "Tassel", "TASSELS"],
 	["silk", "Tassel colour", "SILKS"],
 	["lacquer", "Scabbard", "LACQUERS"],
@@ -72,7 +75,7 @@ func _ready() -> void:
 		var o := OptionButton.new()
 		var table = _table(p[2])
 		var keys: Array = table if table is Array else table.keys()
-		if p[0] == "tassel":
+		if p[0] == "tassel" or p[0] == "jewel":
 			keys = [""] + keys
 		if p[0] == "grade":
 			keys = keys.filter(func(k): return k != "legendary")   # legendary blades come from the forge of history
@@ -82,6 +85,16 @@ func _ready() -> void:
 		o.item_selected.connect(_picked.bind(p[0]))
 		_fields[p[0]] = o
 		form.add_child(_row(p[1], o))
+		if p[0] == "style":
+			for sl in [["length", "Length"], ["width", "Thickness"]]:
+				var h := HSlider.new()
+				h.min_value = 0.7
+				h.max_value = 1.4
+				h.step = 0.01
+				h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				h.value_changed.connect(_slid.bind(sl[0]))
+				_fields[sl[0]] = h
+				form.add_child(_row(sl[1], h))
 
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -128,6 +141,8 @@ func edit(sword: Dictionary) -> void:
 			if str(o.get_item_metadata(i)) == str(s.get(p[0], "")):
 				o.select(i)
 	_name_edit.text = str(s.get("name", ""))
+	_fields["length"].value = float(s.get("length", 1.0))
+	_fields["width"].value = float(s.get("width", 1.0))
 	_building = false
 	_changed()
 
@@ -144,7 +159,9 @@ func finished() -> Dictionary:
 
 func _table(n: String):
 	match n:
-		"FORMS": return SwordSmith.FORMS
+		"STYLES": return SwordSmith.STYLES
+		"GRIPS": return SwordSmith.GRIPS
+		"JEWELS": return SwordSmith.JEWELS
 		"METALS": return SwordSmith.METALS
 		"GUARDS": return SwordSmith.GUARDS
 		"GUARD_METALS": return SwordSmith.GUARD_METALS
@@ -165,8 +182,17 @@ func _row(title: String, ctl: Control) -> HBoxContainer:
 	return r
 
 
+func _slid(v: float, key: String) -> void:
+	if _building:
+		return
+	s[key] = v
+	_changed()
+
+
 func _picked(i: int, key: String) -> void:
 	s[key] = _fields[key].get_item_metadata(i)
+	if key == "style":
+		s["form"] = SwordSmith.STYLES[s["style"]]["form"]   # the sprite-sheet shape closest to it
 	_changed()
 
 
@@ -189,11 +215,10 @@ func _process(delta: float) -> void:
 func _draw_preview() -> void:
 	var sz := _preview.size
 	_preview.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.93, 0.89, 0.8))
-	_preview.draw_set_transform(Vector2(sz.x * 0.5, sz.y * 0.3), 0.0, Vector2(9, 9))
-	SwordSmith.draw_bare(_preview, s, Vector2(-8, 0), 0.0, _t)
-	_preview.draw_set_transform(Vector2(sz.x * 0.5, sz.y * 0.72), 0.0, Vector2(9, 9))
-	SwordSmith.draw_sheathed(_preview, s, Vector2(-10, 0), Vector2(14, 0), _t)
-	_preview.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var px: float = minf(sz.x / 30.0, 15.0)
+	SwordArt.draw_sword(_preview, s, Vector2(sz.x * 0.3, sz.y * 0.3), 0.0, px, _t)
+	var L: float = (SwordArt.blade_len(s) + 0.8) * px
+	SwordArt.draw_sheathed(_preview, s, Vector2(sz.x * 0.3, sz.y * 0.72), Vector2(sz.x * 0.3 + L, sz.y * 0.72), _t)
 	var font := ThemeDB.fallback_font
 	_preview.draw_string(font, Vector2(10, 20), "Drawn", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.3, 0.2, 0.1))
 	_preview.draw_string(font, Vector2(10, sz.y * 0.55), "In its scabbard (鞘)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.3, 0.2, 0.1))

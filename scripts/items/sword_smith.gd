@@ -15,6 +15,8 @@ extends RefCounted
 ##   SwordSmith.carries_sword(d, rng)   does this person start the Season with a sword on their back
 ##   SwordSmith.draw_sheathed(...)      the sword in its scabbard, drawn in code over/under the sprite
 
+const SwordArt = preload("res://scripts/items/sword_art.gd")
+
 const FORMS := {
 	"jian": {"name": "jian", "long": "straight double-edged jian", "power": 1.0, "speed": 1.0, "length": 16.0},
 	"dao": {"name": "saber", "long": "single-edged dao saber", "power": 1.1, "speed": 0.95, "length": 15.0},
@@ -38,8 +40,30 @@ const METALS := {
 	"beast_bone": {"name": "beast bone", "palette": "steel", "tint": Color(0.93, 0.88, 0.76), "blade": "beast_bone", "everyday": false},
 	"beast_horn": {"name": "beast horn", "palette": "dark_iron", "tint": Color(0.50, 0.40, 0.30), "blade": "beast_horn", "everyday": false},
 }
-const GUARDS := {"disc": "disc guard", "wing": "winged guard", "cloud": "cloud-shaped guard", "ring": "ring pommel"}
-const GUARD_METALS := {"brass": Color(0.82, 0.66, 0.28), "iron": Color(0.45, 0.46, 0.5), "bronze": Color(0.70, 0.48, 0.24)}
+## Seven blade styles. len/w: base length and width in drawing units (scaled by the sword's own
+## length and width); form: the sprite-sheet blade shape it is closest to.
+const STYLES := {
+	"jian": {"name": "jian", "long": "straight double-edged jian", "len": 15.0, "w": 1.3, "form": "jian"},
+	"dao": {"name": "saber", "long": "single-edged dao saber, broadening to the tip", "len": 14.0, "w": 1.6, "form": "dao"},
+	"liuye": {"name": "willow-leaf saber", "long": "curved willow-leaf saber", "len": 14.5, "w": 1.3, "form": "liuye"},
+	"dadao": {"name": "great saber", "long": "heavy great saber with a square-cut tip", "len": 16.5, "w": 2.3, "form": "dadao"},
+	"needle": {"name": "needle sword", "long": "needle-thin piercing sword", "len": 15.5, "w": 0.75, "form": "jian"},
+	"flame": {"name": "flame sword", "long": "wavy flame-edged sword", "len": 14.5, "w": 1.5, "form": "liuye"},
+	"hook": {"name": "hook sword", "long": "sword with a hooked tip", "len": 14.0, "w": 1.2, "form": "jian"},
+	"oxtail": {"name": "oxtail saber", "long": "oxtail saber, its belly swelling wide near the tip", "len": 14.0, "w": 1.5, "form": "dao"},
+	"zhanmadao": {"name": "horse-cutter", "long": "long straight horse-cutting zhanmadao with an angled tip", "len": 18.0, "w": 1.35, "form": "dadao"},
+	"butterfly": {"name": "butterfly sword", "long": "short broad butterfly sword", "len": 9.0, "w": 1.9, "form": "dao"},
+}
+const FORM_STYLE := {"jian": "jian", "dao": "dao", "liuye": "liuye", "dadao": "dadao", "dagger": "jian"}
+## Seven guards (where blade meets grip) and seven grips (with their pommels).
+const GUARDS := {"bar": "straight crossbar guard", "disc": "disc guard", "wing": "upswept winged guard", "crescent": "crescent guard",
+	"cloud": "cloud-shaped guard", "beast": "beast-mouth guard", "lotus": "lotus-petal guard"}
+const GRIPS := {"cord": "cord-wrapped grip", "rayskin": "ray-skin grip", "wood": "banded wooden grip", "silk": "silk-wound grip",
+	"bone": "ridged bone grip", "ring": "grip ending in a ring pommel", "dragon": "dragon-scaled grip"}
+const JEWELS := {"jade": Color(0.30, 0.80, 0.55), "ruby": Color(0.85, 0.12, 0.20), "sapphire": Color(0.20, 0.35, 0.90),
+	"pearl": Color(0.95, 0.93, 0.88), "amber": Color(0.95, 0.62, 0.15), "onyx": Color(0.10, 0.08, 0.12), "amethyst": Color(0.60, 0.30, 0.80)}
+const GUARD_METALS := {"brass": Color(0.82, 0.66, 0.28), "iron": Color(0.45, 0.46, 0.5), "bronze": Color(0.70, 0.48, 0.24),
+	"silver": Color(0.85, 0.86, 0.90), "gold": Color(0.95, 0.78, 0.25), "black_iron": Color(0.20, 0.20, 0.24)}
 const WRAPS := {"red_cord": Color(0.70, 0.16, 0.12), "black_cord": Color(0.12, 0.10, 0.10), "white_cord": Color(0.88, 0.86, 0.80),
 	"blue_cord": Color(0.20, 0.30, 0.62), "leather": Color(0.42, 0.26, 0.14)}
 const TASSELS := ["short", "long", "bead"]
@@ -90,16 +114,27 @@ static func forge(rng: RandomNumberGenerator, opts: Dictionary = {}) -> Dictiona
 		grade = "practice" if r < 0.35 else ("plain" if r < 0.75 else ("fine" if r < 0.94 else "masterwork"))
 	var metals: Array = everyday_metals()
 	var metal_w: String = "iron" if grade == "practice" else _pick(rng, metals)
+	var style: String = str(opts.get("style", ""))
+	if not STYLES.has(style):
+		style = FORM_STYLE.get(str(opts.get("form", "")), "")
+	if style == "":
+		style = str(_pick(rng, ["jian", "jian", "jian", "dao", "dao", "liuye", "liuye", "dadao", "needle", "flame", "hook", "oxtail", "zhanmadao", "butterfly"]))
+	var jewel_p: float = {"practice": 0.0, "plain": 0.05, "fine": 0.25, "masterwork": 0.6, "legendary": 0.8}.get(grade, 0.1)
 	var s := {
-		"form": str(_pick(rng, ["jian", "jian", "dao", "liuye", "dadao", "dagger"])),
+		"style": style,
+		"form": STYLES[style]["form"],
+		"length": snappedf(rng.randf_range(0.85, 1.2), 0.01),
+		"width": snappedf(rng.randf_range(0.8, 1.3), 0.01),
+		"grip": "wood" if grade == "practice" else str(_pick(rng, GRIPS)),
+		"jewel": str(_pick(rng, JEWELS)) if rng.randf() < jewel_p else "",
 		"metal": metal_w,
 		"guard": str(_pick(rng, GUARDS)),
-		"guard_metal": "iron" if grade == "practice" else str(_pick(rng, GUARD_METALS)),
+		"guard_metal": "iron" if grade == "practice" else str(_pick(rng, ["brass", "brass", "iron", "bronze", "bronze", "silver", "black_iron"] + (["gold"] if grade in ["masterwork", "legendary"] else []))),
 		"wrap": "leather" if grade == "practice" else str(_pick(rng, WRAPS)),
 		"tassel": str(_pick(rng, TASSELS)),
 		"silk": str(_pick(rng, SILKS)),
 		"lacquer": "brown" if grade == "practice" else str(_pick(rng, ["black", "black", "cinnabar", "brown", "green", "white", "leather"] + (["gold"] if grade == "masterwork" else []))),
-		"fittings": str(_pick(rng, GUARD_METALS)),
+		"fittings": str(_pick(rng, ["brass", "iron", "bronze", "silver"])),
 		"grade": grade,
 		"glow": "",
 		"smith": "",
@@ -118,10 +153,10 @@ static func forge(rng: RandomNumberGenerator, opts: Dictionary = {}) -> Dictiona
 
 
 static func _name_for(rng: RandomNumberGenerator, s: Dictionary) -> String:
-	var form: String = FORMS[s["form"]]["name"]
+	var form: String = STYLES.get(str(s.get("style", "")), FORMS.get(str(s.get("form", "jian")), FORMS["jian"]))["name"]
 	match str(s["grade"]):
 		"practice":
-			return "iron practice " + ("sword" if s["form"] == "jian" else form)
+			return "iron practice " + ("sword" if form == "jian" else form)
 		"plain":
 			return "plain %s %s" % [METALS[s["metal"]]["name"], form]
 		"fine":
@@ -133,8 +168,22 @@ static func _name_for(rng: RandomNumberGenerator, s: Dictionary) -> String:
 ##  in a cinnabar-red lacquered scabbard"
 static func describe(s: Dictionary) -> String:
 	var gmet := str(s.get("guard_metal", "iron"))
-	var t := "%s %s with %s %s %s, %s grip" % [METALS.get(s["metal"], METALS["steel"])["name"], FORMS.get(s["form"], FORMS["jian"])["long"],
-		"an" if gmet.substr(0, 1) in ["a", "e", "i", "o", "u"] else "a", gmet, GUARDS.get(s["guard"], "guard"), str(s.get("wrap", "leather")).replace("_", " ")]
+	var st: Dictionary = STYLES.get(str(s.get("style", "")), FORMS.get(str(s.get("form", "jian")), FORMS["jian"]))
+	var size := ""
+	if float(s.get("length", 1.0)) > 1.12:
+		size = "long "
+	elif float(s.get("length", 1.0)) < 0.9:
+		size = "short "
+	if float(s.get("width", 1.0)) > 1.2:
+		size += "broad "
+	elif float(s.get("width", 1.0)) < 0.88:
+		size += "slender "
+	var grip: String = GRIPS.get(str(s.get("grip", "")), "grip")
+	var t := "%s%s %s with %s %s %s and a %s %s" % [size, METALS.get(s["metal"], METALS["steel"])["name"], st["long"],
+		"an" if gmet.substr(0, 1) in ["a", "e", "i", "o", "u"] else "a", gmet.replace("_", " "), GUARDS.get(s["guard"], "guard"),
+		str(s.get("wrap", "leather")).replace("_cord", "").replace("_", " "), grip]
+	if str(s.get("jewel", "")) != "":
+		t += ", set with %s" % s["jewel"]
 	if str(s.get("tassel", "")) != "":
 		t += " and a %s %s tassel" % [str(s["tassel"]) if s["tassel"] != "bead" else "beaded", str(s.get("silk", "red"))]
 	t = ("an " if t.substr(0, 1) in ["a", "e", "i", "o", "u"] else "a ") + t
@@ -159,14 +208,65 @@ const BLADE_MATERIAL_METAL := {"star_iron": "star_iron", "black_iron": "black_ir
 	"crystal": "crystal", "beast_bone": "beast_bone", "beast_horn": "beast_horn", "meteoric_silver": "meteoric_silver"}
 
 
+## A legendary blade's look follows its story: its form and material decide the shape and colour,
+## its powers the jewel and glow, a sealed beast or a slain one the guard, an old master the grip.
+const BLADE_FORM_STYLE := {"jian": "jian", "dao": "oxtail", "twin": "butterfly", "great": "zhanmadao", "needle": "needle",
+	"fan": "hook", "cane": "jian", "whip": "flame"}
+const ASPECT_JEWEL := {"frost": "sapphire", "thunder": "amber", "burning": "ruby", "thirsting": "ruby", "singing": "jade",
+	"weeping": "pearl", "shadow": "onyx", "mirror": "pearl", "gentle": "jade"}
+const ASPECT_LOOK := {"frost": {"silk": "white", "lacquer": "white"}, "burning": {"style": "flame", "silk": "red", "lacquer": "cinnabar"},
+	"thirsting": {"silk": "red", "lacquer": "black", "wrap": "red_cord"}, "thunder": {"silk": "gold", "guard": "wing"},
+	"shadow": {"silk": "black", "lacquer": "black", "guard_metal": "black_iron"}, "weeping": {"silk": "blue", "guard": "lotus"},
+	"singing": {"silk": "jade", "guard": "cloud"}, "mirror": {"guard_metal": "silver", "guard": "disc"}, "gentle": {"silk": "white", "guard": "lotus"}}
+
+
 static func for_blade(b, rng: RandomNumberGenerator) -> Dictionary:
-	var s := forge(rng, {"grade": "legendary"})
-	s["form"] = BLADE_FORM_SPRITE.get(b.form, "jian")
+	var s := forge(rng, {"grade": "legendary", "style": BLADE_FORM_STYLE.get(b.form, "jian")})
 	s["metal"] = BLADE_MATERIAL_METAL.get(b.material, "steel")
+	# Its powers: the strongest first, so it wins.
+	var asp: Array = b.aspects.duplicate()
+	asp.reverse()
+	for a in asp:
+		for k in ASPECT_LOOK.get(a, {}).keys():
+			if k == "style" and b.form in ["great", "needle"]:
+				continue
+			s[k] = ASPECT_LOOK[a][k]
+		s["jewel"] = ASPECT_JEWEL.get(a, s["jewel"])
+	if b.form == "great":
+		s["width"] = maxf(float(s["width"]), 1.1)
+		s["length"] = maxf(float(s["length"]), 1.1)
+	# Its history.
+	var slew := false
+	var stolen := false
+	var duels := 0
+	for e in b.lineage:
+		match str(e.get("kind", "")):
+			"slew":
+				slew = true
+			"stolen":
+				stolen = true
+			"duel":
+				duels += 1
+	var sp: Dictionary = b.get("spirit") if b.get("spirit") is Dictionary else {}
+	if b.source_beast != "" or slew or str(sp.get("kind", "")) == "beast":
+		s["guard"] = "beast"                       # a beast's mouth swallows the blade
+	if b.material in ["beast_bone", "beast_horn"]:
+		s["grip"] = "bone"
+	elif str(sp.get("kind", "")) == "master" or b.lineage.size() >= 5:
+		s["grip"] = "silk" if duels == 0 else "cord"   # worn smooth by old hands
+	if stolen:
+		s["fittings"] = "gold"                     # temple-made, and it shows
+	if duels >= 2:
+		s["dragon_count"] = duels
+		s["grip"] = "dragon"
+	if b.curse != "":
+		s["jewel"] = "onyx"
+		s["silk"] = "black"
 	s["glow"] = b.glow.to_html(false) if b.primary_aspect() != "" else ""
 	s["name"] = b.blade_name
-	s["lacquer"] = str(_pick(rng, ["black", "cinnabar", "green", "white", "gold"]))
-	s["silk"] = str(_pick(rng, ["gold", "red", "white", "black", "jade"]))
+	if not s.has("silk") or rng.randf() < 0.2:
+		s["silk"] = str(_pick(rng, ["gold", "red", "white", "black", "jade"]))
+	s["form"] = STYLES[s["style"]]["form"]
 	s["desc"] = describe(s)
 	return s
 
@@ -250,69 +350,11 @@ static func glow_of(s: Dictionary) -> Color:
 
 
 ## The sword in its scabbard, slung from `mouth` (where the hilt comes out, over a shoulder) to `tip`.
-## part: "all", "hilt" (only what shows above the shoulder) or "scabbard" (only the sheath).
-## t is time in seconds, for the tassel's sway and a legendary blade's pulse.
-static func draw_sheathed(ci: CanvasItem, s: Dictionary, mouth: Vector2, tip: Vector2, t: float, part := "all", with_sword := true) -> void:
-	var dir := (tip - mouth).normalized()
-	var side := Vector2(-dir.y, dir.x)
-	var lac: Color = LACQUERS.get(str(s.get("lacquer", "brown")), LACQUERS["brown"])["col"]
-	var fit: Color = GUARD_METALS.get(str(s.get("fittings", "brass")), GUARD_METALS["brass"])
-	if part != "hilt":
-		ci.draw_line(mouth, tip, lac.darkened(0.45), 3.6)
-		ci.draw_line(mouth, tip, lac, 2.6)
-		ci.draw_line(mouth + side * 0.7, tip + side * 0.7, lac.lightened(0.25), 0.8)        # a lacquer shine
-		ci.draw_line(mouth - side * 1.7, mouth + side * 1.7, fit, 1.6)                       # the throat band
-		var mid := mouth.lerp(tip, 0.45)
-		ci.draw_line(mid - side * 1.6, mid + side * 1.6, fit, 1.2)                           # the strap ring
-		ci.draw_line(tip - dir * 2.0, tip, fit, 3.0)                                         # the chape
-	if not with_sword or part == "scabbard":
-		return
-	var hilt_end := mouth - dir * 5.5
-	var wrap: Color = WRAPS.get(str(s.get("wrap", "leather")), WRAPS["leather"])
-	var gm: Color = GUARD_METALS.get(str(s.get("guard_metal", "brass")), GUARD_METALS["brass"])
-	var gl := glow_of(s)
-	if gl.a > 0.0:
-		var pulse := 0.25 + 0.15 * sin(t * 2.2)
-		ci.draw_circle(mouth - dir * 2.5, 4.5, Color(gl.r, gl.g, gl.b, pulse * 0.6))
-	ci.draw_line(mouth - dir * 0.8, hilt_end, wrap.darkened(0.35), 2.4)
-	ci.draw_line(mouth - dir * 0.8, hilt_end, wrap, 1.6)
-	match str(s.get("guard", "disc")):
-		"disc":
-			ci.draw_circle(mouth - dir * 0.6, 1.8, gm)
-		"wing":
-			ci.draw_line(mouth - dir * 0.6 - side * 3.2, mouth - dir * 0.6 + side * 3.2, gm, 1.6)
-		"cloud":
-			ci.draw_circle(mouth - dir * 0.6 - side * 1.6, 1.3, gm)
-			ci.draw_circle(mouth - dir * 0.6 + side * 1.6, 1.3, gm)
-		"ring":
-			ci.draw_line(mouth - dir * 0.6 - side * 2.0, mouth - dir * 0.6 + side * 2.0, gm, 1.4)
-			ci.draw_arc(hilt_end - dir * 1.2, 1.5, 0.0, TAU, 10, gm, 1.0)
-	if str(s.get("guard", "")) != "ring":
-		ci.draw_circle(hilt_end, 1.1, gm)                                                    # the pommel
-	if str(s.get("tassel", "")) != "":
-		var silk: Color = SILKS.get(str(s.get("silk", "red")), SILKS["red"])
-		var sway := sin(t * 1.7) * 1.2
-		var n := 7.0 if s["tassel"] == "long" else 4.0
-		var end := hilt_end + Vector2(sway, n)
-		ci.draw_line(hilt_end, end, silk, 1.2)
-		ci.draw_line(hilt_end, end + Vector2(1.0, 0.0), silk.darkened(0.2), 1.0)
-		if s["tassel"] == "bead":
-			ci.draw_circle(hilt_end + Vector2(sway * 0.4, 1.8), 1.0, Color(0.35, 0.75, 0.55))
+## Drawn by sword_art.gd: the shaped scabbard, then the hilt (guard, grip, pommel, jewel, tassel).
+static func draw_sheathed(ci: CanvasItem, s: Dictionary, mouth: Vector2, tip: Vector2, t: float, with_sword := true, fixed_px := 0.0) -> void:
+	SwordArt.draw_sheathed(ci, s, mouth, tip, t, with_sword, fixed_px)
 
 
-## A drawn sword held at `at`, pointing along angle (gear.draw_item for swords with a spec).
-static func draw_bare(ci: CanvasItem, s: Dictionary, at: Vector2, angle: float, t := 0.0) -> void:
-	var dir := Vector2(cos(angle), sin(angle))
-	var side := Vector2(-dir.y, dir.x)
-	var ln: float = float(FORMS.get(str(s.get("form", "jian")), FORMS["jian"])["length"]) * 1.1
-	var steel := blade_tint(s)
-	var gl := glow_of(s)
-	if gl.a > 0.0:
-		ci.draw_line(at, at + dir * ln, Color(gl.r, gl.g, gl.b, 0.3 + 0.12 * sin(t * 2.2)), 4.0)
-	var w := 2.4 if s.get("form", "") in ["dao", "dadao"] else 1.8
-	ci.draw_line(at, at + dir * ln, steel, w)
-	if s.get("form", "") in ["dao", "liuye", "dadao"]:
-		ci.draw_line(at + dir * ln * 0.6, at + dir * ln + side * 1.0, steel, w * 0.8)   # the curve near the tip
-	var gm: Color = GUARD_METALS.get(str(s.get("guard_metal", "brass")), GUARD_METALS["brass"])
-	ci.draw_line(at - side * 2.5, at + side * 2.5, gm, 1.8)
-	ci.draw_line(at, at - dir * 4.0, WRAPS.get(str(s.get("wrap", "leather")), WRAPS["leather"]), 2.0)
+## A drawn sword held at `at` (the guard), pointing along angle. size: pixels per drawing unit.
+static func draw_bare(ci: CanvasItem, s: Dictionary, at: Vector2, angle: float, t := 0.0, size := 0.75) -> void:
+	SwordArt.draw_sword(ci, s, at, angle, size, t)

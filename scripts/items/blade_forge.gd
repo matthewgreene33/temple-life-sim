@@ -279,7 +279,7 @@ static func _write_legends(rng: RandomNumberGenerator, b) -> void:
 	var told: String = best["text"]
 	var r := rng.randf()
 	if r < 0.25 and best.has("beast"):
-		told = told.replace(str(best["beast"]), "a %s as big as a temple" % str(best["beast"]))
+		told = told.replace("the " + str(best["beast"]), "a %s as big as a temple" % str(best["beast"]))
 	elif r < 0.45 and best.has("wielder"):
 		told = told.replace(str(best["wielder"]), "the %s" % _pick(rng, TITLES))
 	elif r < 0.6:
