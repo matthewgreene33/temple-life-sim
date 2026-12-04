@@ -128,7 +128,7 @@ static func _ellipse(c: Vector2, rx: float, ry: float, n := 16) -> PackedVector2
 static func draw_sword(ci: CanvasItem, s: Dictionary, origin: Vector2, angle: float, px: float, t := 0.0, hilt_only := false) -> void:
 	var S = _S()
 	var xf := Transform2D(angle, origin) * Transform2D(0.0, Vector2(px, px), 0.0, Vector2.ZERO)
-	var ow := clampf(px * 0.18, 0.6, 2.2)
+	var ow := clampf(px * 0.18, 0.25, 2.2)
 	var L := blade_len(s)
 	var w := blade_w(s) * 0.5
 	var steel: Color = S.METALS.get(str(s.get("metal", "steel")), S.METALS["steel"])["tint"]
@@ -293,7 +293,7 @@ static func draw_sheathed(ci: CanvasItem, s: Dictionary, mouth: Vector2, tip: Ve
 	var L := blade_len(s) + 0.8
 	var px: float = fixed_px if fixed_px > 0.0 else mouth.distance_to(tip) / L
 	var xf := Transform2D(angle, mouth) * Transform2D(0.0, Vector2(px, px), 0.0, Vector2.ZERO)
-	var ow := clampf(px * 0.18, 0.6, 2.2)
+	var ow := clampf(px * 0.18, 0.25, 2.2)
 	var lac: Color = S.LACQUERS.get(str(s.get("lacquer", "brown")), S.LACQUERS["brown"])["col"]
 	var fit: Color = S.GUARD_METALS.get(str(s.get("fittings", "brass")), S.GUARD_METALS["brass"])
 	var w := blade_w(s) * 0.5 + 0.35

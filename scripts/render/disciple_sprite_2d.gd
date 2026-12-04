@@ -543,6 +543,15 @@ func _draw_back() -> void:
 
 func _draw_hand(g) -> void:
 	var h = g.hand_of(disciple)
+	if h != null and pose == "fight" and not h.get("spec", {}).is_empty():
+		# A drawn sword in a fight: held out toward the opponent, the point weaving.
+		var ph: float = _t + float(disciple.id) * 0.37
+		var weave := sin(ph * 5.0) * 0.35
+		var base_ang: float = {"right": -0.45, "left": PI + 0.45, "up": -1.75, "down": 2.3}.get(facing, 2.3)
+		if facing == "left":
+			weave = -weave
+		SwordSmith.draw_bare(_props, h["spec"], _hand() + Vector2(0, 1), base_ang + weave, _t, 1.15)
+		return
 	if h != null and pose == "":   # an activity pose draws its own tool
 		var ang := -1.2 if facing != "left" else -1.94
 		g.draw_item(_props, h["kind"], _hand() + Vector2(0, 2), ang, h.get("spec", {}))

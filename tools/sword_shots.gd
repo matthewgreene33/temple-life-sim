@@ -12,10 +12,13 @@ const PreviewPerson := preload("res://scripts/ui/title/preview_person.gd")
 
 class FakeGear extends RefCounted:
 	var sc = null
+	var hand = null
 	func scabbard_of(_d):
 		return sc
 	func hand_of(_d):
-		return null
+		return hand
+	static func draw_item(ci, kind, at, angle, spec := {}):
+		load("res://scripts/items/gear.gd").draw_item(ci, kind, at, angle, spec)
 
 
 class FakeSim extends Node:
@@ -179,5 +182,44 @@ func _shot(d: Dictionary, b, info: String, path: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(path)
 	print("saved ", path)
+	# The same blade drawn in a fight: the wielder squares up to an opponent.
+	for c in ui.get_children():
+		if c is PreviewPerson:
+			c.queue_free()
+	side.text = "Blade drawn, in a fight"
+	var sim2 := FakeSim.new()
+	sim2.season_seed = 3
+	var g2 := FakeGear.new()
+	g2.sc = {"item": {"kind": "scabbard"}, "sword": null}
+	g2.hand = {"kind": "sword", "spec": d["look"]}
+	sim2.gear = g2
+	ui.add_child(sim2)
+	var sim3 := FakeSim.new()
+	sim3.season_seed = 9
+	sim3.gear = FakeGear.new()
+	ui.add_child(sim3)
+	var me := PreviewPerson.new()
+	me.sim = sim2
+	me.id = 5
+	me.rank_level = 2
+	me.fight = {}
+	me.scale = Vector2(5, 5)
+	me.position = Vector2(120, 270)
+	ui.add_child(me)
+	me.build()
+	me.face("right")
+	var foe := PreviewPerson.new()
+	foe.sim = sim3
+	foe.id = 31
+	foe.fight = {}
+	foe.scale = Vector2(5, 5)
+	foe.position = Vector2(300, 270)
+	ui.add_child(foe)
+	foe.build()
+	foe.face("left")
+	for _i in 10:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(path.replace(".png", "_fight.png"))
 	ui.queue_free()
 	await process_frame
