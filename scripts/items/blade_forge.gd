@@ -9,6 +9,8 @@ extends RefCounted
 
 const Item = preload("res://scripts/items/item.gd")
 const Blade = preload("res://scripts/items/blade.gd")
+const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
+const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 
 ## Beast traits (beast.gd TRAITS) -> the blade aspect a weapon forged from it inherits.
 const BEAST_TRAIT_ASPECT := {
@@ -93,6 +95,9 @@ static func generate(rng: RandomNumberGenerator, season: int, opts: Dictionary =
 	if rng.randf() < curse_p:
 		b.curse = str(_pick(rng, Blade.CURSES.keys()))
 		b.curse_strength = rng.randf_range(0.0, 0.3)
+	# Last, so every blade rolled before spirits existed keeps its name, history and curse.
+	SwordSpirit.awaken(rng, b, {"kind": str(opts.get("spirit_kind", "")), "nature": str(opts.get("spirit_nature", "")),
+		"chance": 0.8 if tier == "great" else 0.4})
 	return _wrap(rng, b, season, "lost to memory", tier)
 
 
@@ -123,6 +128,7 @@ static func forge_from_beast(rng: RandomNumberGenerator, beast_name: String, bea
 	var curse_p: float = float(Blade.MATERIALS[b.material]["curse"]) * (1.2 - furnace_quality)
 	if rng.randf() < curse_p and not b.has_aspect("gentle"):
 		b.curse = str(_pick(rng, Blade.CURSES.keys()))
+	SwordSpirit.awaken(rng, b, {"kind": "beast"})   # a beast's bone remembers the beast
 	var it = _wrap(rng, b, season, smith, "great")
 	it.maker = "%s, from the %s" % [smith, beast_name]
 	return it
@@ -133,6 +139,7 @@ static func combat_dict(rng: RandomNumberGenerator, season: int = 0) -> Dictiona
 	var it = generate(rng, season)
 	var d: Dictionary = it.blade.to_combat_dict()
 	d["item"] = it
+	d["look"] = SwordSmith.for_blade(it.blade, rng)
 	return d
 
 

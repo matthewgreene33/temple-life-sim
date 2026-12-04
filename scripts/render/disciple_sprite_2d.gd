@@ -264,7 +264,7 @@ func _process(delta: float) -> void:
 		if not (sp0 in sword_layers):
 			sp0.visible = true
 	for sp in sword_layers:
-		sp.visible = disciple.fight == null   # drawn swords are shown by the fight, sheathed ones ride the back
+		sp.visible = disciple.fight == null and not _scabbard_drawn()   # drawn swords are shown by the fight, sheathed ones ride the back
 	var fade: float = 0.55 if disciple.asleep else 1.0
 	modulate = Color(fade, fade, fade * 1.05, 1.0)
 	for l in layers:
@@ -521,3 +521,12 @@ func _draw_hand(g) -> void:
 	if h != null and pose == "":   # an activity pose draws its own tool
 		var ang := -1.2 if facing != "left" else -1.94
 		g.draw_item(_props, h["kind"], _hand() + Vector2(0, 2), ang, h.get("spec", {}))
+
+
+## True when the gear draws this person's sword in its scabbard (so the old side-hung blade hides).
+func _scabbard_drawn() -> bool:
+	var sim = disciple.get("sim")
+	if sim == null or sim.get("gear") == null:
+		return false
+	var sc = sim.gear.scabbard_of(disciple)
+	return sc != null and sc["sword"] != null and not sc["sword"].get("spec", {}).is_empty()

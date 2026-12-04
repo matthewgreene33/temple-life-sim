@@ -70,6 +70,14 @@ func setup(s) -> void:
 				c["items"].append(make(k))
 	for d in sim.cast:
 		robe_on(d)
+		if d.blade != null and d.blade.get("look", null) is Dictionary:
+			# A legendary blade rides on its owner's back in its own scabbard.
+			var sc := make("scabbard")
+			var sw := make("sword")
+			sw["spec"] = d.blade["look"]
+			sw["name"] = str(d.blade.get("name", sw["name"]))
+			sw["legendary"] = true
+			scabbards[d.id] = {"item": sc, "sword": sw}
 	_rack_made_swords()
 
 

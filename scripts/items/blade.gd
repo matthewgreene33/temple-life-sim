@@ -92,6 +92,10 @@ var sulking := false
 var curse := ""                  # "" or a CURSES key
 var curse_strength := 0.0        # 0..1, grows with use
 
+# ---- spirit (sword_spirit.gd): {kind: "beast"|"master", who, nature, strength, story}, or {}
+var spirit := {}
+var known := {}                  # person id (String) -> 0..3: how much they know about this blade
+
 
 func has_will() -> bool:
 	return temperament != ""
@@ -371,7 +375,7 @@ func to_dict() -> Dictionary:
 		"source_beast": source_beast, "home_sect": home_sect, "glow": glow.to_html(false),
 		"temperament": temperament, "wants": wants.duplicate(true), "bonds": bonds.duplicate(),
 		"wielder_id": wielder_id, "days_unused": days_unused, "sulking": sulking,
-		"curse": curse, "curse_strength": curse_strength}
+		"curse": curse, "curse_strength": curse_strength, "spirit": spirit.duplicate(true), "known": known.duplicate()}
 
 
 static func from_dict(d: Dictionary):
@@ -394,4 +398,6 @@ static func from_dict(d: Dictionary):
 	b.sulking = bool(d.get("sulking", false))
 	b.curse = str(d.get("curse", ""))
 	b.curse_strength = float(d.get("curse_strength", 0.0))
+	b.spirit = Dictionary(d.get("spirit", {})).duplicate(true)
+	b.known = Dictionary(d.get("known", {})).duplicate()
 	return b

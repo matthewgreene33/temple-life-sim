@@ -57,3 +57,45 @@ func test_made_swords_wait_on_the_weapon_rack() -> void:
 				found = true
 	assert_true(found, "the made sword is in a container")
 	H.stop(sim)
+
+
+const BladeForge := preload("res://scripts/items/blade_forge.gd")
+const SwordSpirit := preload("res://scripts/items/sword_spirit.gd")
+
+
+func test_blades_get_sealed_creatures_or_old_masters() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var kinds := {}
+	for i in 60:
+		var it = BladeForge.generate(rng, 1)
+		if not it.blade.spirit.is_empty():
+			kinds[it.blade.spirit["kind"]] = true
+			assert_true(SwordSpirit.NATURES.has(it.blade.spirit["nature"]), "a known nature")
+			assert_true(it.blade.has_will(), "a blade with a spirit has a will")
+	assert_true(kinds.has("beast") and kinds.has("master"), "both sealed creatures and old masters turn up")
+	var forced = BladeForge.generate(rng, 1, {"spirit_kind": "master", "spirit_nature": "violent"})
+	assert_eq(forced.blade.spirit["nature"], "violent", "a forced nature sticks")
+
+
+func test_violent_spirit_makes_its_wielder_quicker_to_anger() -> void:
+	var sim = H.start(tree, 4242)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	var d = sim.cast[1]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	d.blade = BladeForge.combat_dict(rng)
+	var b = d.blade["data"]
+	SwordSpirit.awaken(rng, b, {"kind": "beast", "nature": "violent"})
+	b.spirit["strength"] = 0.9
+	d.traits["temper"] = 0.4
+	for i in 10:
+		SwordSpirit.new_day(sim)
+	assert_gte(float(d.traits["temper"]), 0.45, "ten days with a violent spirit")
+	assert_gte(SwordSpirit.knows(b, d.id), 2, "the wielder knows their own blade")
+	var stranger = sim.cast[2]
+	if SwordSpirit.knows(b, stranger.id) == 0:
+		assert_true(SwordSpirit.sheet_text(d, stranger.id, false).contains("don't know"), "a stranger only sees the sword")
+	H.stop(sim)

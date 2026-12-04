@@ -30,6 +30,7 @@ const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
 const Gear = preload("res://scripts/items/gear.gd")
+const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
 const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
@@ -690,6 +691,7 @@ func _new_day() -> void:
 		standing.new_day()
 	if authority != null:
 		authority.new_day()
+	SwordSpirit.new_day(self)   # sword spirits lean on their wielders; word of blades spreads
 
 
 # ---------------------------------------------------------------- fire, smoke and temperature
