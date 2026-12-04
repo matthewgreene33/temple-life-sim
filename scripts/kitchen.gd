@@ -1178,13 +1178,13 @@ func _tainted(d) -> void:
 	s["stage"] = "waiting"
 	d.add_memory("Rubbed rat bane into %s's bowl." % target.short_name(), 0.95)
 	sim.log_event("%s rubs rat bane into %s's bowl on the kitchen shelf." % [sim.link(d), sim.link(target)], false)
-	_witness_check(d, s["plot"], 7, 0.45, "fiddling with %s's bowl" % target.given_name)
+	_witness_check(d, s["plot"], 7, 0.45, "rubbing something into %s's bowl" % target.given_name, "poisoning")
 	# A cunning poisoner gets ahead of the story and points at the kitchen.
 	if d.role != "cook" and d.tv("honesty") < 0.3 and cook() != null:
 		_add_rumour(d, "poison:%d" % s["plot"], {"type": "poison", "suspect": cook().id, "victim": target.id, "plot": s["plot"]})
 
 
-func _witness_check(d, plot: int, radius: int, base: float, what: String) -> void:
+func _witness_check(d, plot: int, radius: int, base: float, what: String, offence: String = "") -> void:
 	for o in sim.cast:
 		if o == d or o.asleep or o.down:
 			continue
@@ -1197,6 +1197,8 @@ func _witness_check(d, plot: int, radius: int, base: float, what: String) -> voi
 			plots[plot]["witnesses"][o.id] = strength
 			o.add_memory("Saw %s %s." % [d.short_name(), what], 0.6 + 0.2 * strength)
 			sim.log_event("%s sees %s %s." % [sim.link(o), sim.link(d), what], false)
+			if offence != "" and sim.get("word") != null and sim.word.can_see(o, d):
+				sim.word.witness(o, d, offence, what, sim.by_id.get(plots[plot]["target"]))
 
 
 func _poisoned(d, t: Dictionary) -> void:

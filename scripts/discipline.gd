@@ -87,7 +87,6 @@ var judge = null
 var investigator = null
 var stats := {"faults": 0, "cases": 0, "guilty": 0, "acquitted": 0, "wrongful": 0, "expelled": 0, "false_accusations": 0, "confined": 0}
 var _case_id := 0
-var _acc := 0.0
 var _duels_seen := {}
 
 
@@ -166,12 +165,7 @@ func _generate_law() -> void:
 			if tier == "minor" and strict > 0.85 and p["id"] == "slack":
 				tier = "serious"
 			precepts.append({"id": p["id"], "tier": tier, "text": texts[rng.randi_range(0, texts.size() - 1)]})
-	# Seeded shuffle: Array.shuffle() uses the global RNG, which breaks same-seed replays.
-	for i in range(precepts.size() - 1, 0, -1):
-		var j: int = rng.randi_range(0, i)
-		var t = precepts[i]
-		precepts[i] = precepts[j]
-		precepts[j] = t
+	Seeded.shuffle(precepts, rng)
 	var focus_id: String = sim.focus.get("id", "buddha")
 	precepts.append({"id": "focus", "tier": "grave", "text": FOCUS_PRECEPTS.get(focus_id, FOCUS_PRECEPTS["buddha"])})
 	for i in precepts.size():
@@ -255,11 +249,8 @@ func pick(kind: String) -> String:
 
 # ---------------------------------------------------------------- per-minute upkeep
 
-func step(m: float) -> void:
-	_acc += m
-	while _acc >= 1.0:
-		_acc -= 1.0
-		_minute()
+func step(_m: float) -> void:
+	_minute()   # main.gd steps the sim in whole game minutes
 
 
 func _minute() -> void:
@@ -327,6 +318,56 @@ func fault(d, precept_id: String, why: String, tier_override: String = "") -> bo
 		_sentence(d, tier, why)
 	_update_ledger_notice()
 	return true
+
+
+## A misdeed an Elder was told about (word.gd) or saw: written in the Ledger and punished on the
+## spot, whether or not this temple's Precepts name it. Returns true if the culprit is expelled.
+func punish_offence(d, tier: String, why: String, expel := false) -> bool:
+	if d.get("gone") or d.get("dead") == true:
+		return false
+	register(d)
+	var L: Dictionary = ledger[d.id]
+	stats["faults"] += 1
+	L["history"].append("Day %d: %s (%s fault)" % [sim.day(), why, tier])
+	d.add_memory("Disciplined for %s." % why, 0.8)
+	d.mood = maxf(-1.0, d.mood - {"minor": 0.15, "serious": 0.3, "grave": 0.5}[tier])
+	var out := false
+	if expel:
+		L["merit"] = int(L["merit"]) - 5
+		d.face -= 0.4
+		sim.log_event("Sentence for %s (%s): [b]expulsion down the mountain[/b]." % [sim.link(d), why], true)
+		sentences[d.id] = [{"kind": "expel", "mins": 0.0, "text": "expulsion down the mountain"}]
+		out = true
+	elif tier == "minor":
+		L["marks"] = int(L["marks"]) + 1
+		if int(L["marks"]) >= int(rules["marks_to_serious"]):
+			L["marks"] = 0
+			sim.log_event("Too many marks! %s's faults add up to a serious one." % sim.link(d), true)
+			_sentence(d, "serious", "too many faults", false, false)
+		else:
+			_sentence(d, "minor", why)
+	else:
+		_sentence(d, tier, why)
+		if not sentences.get(d.id, []).is_empty() and sentences[d.id][-1]["kind"] == "expel":
+			out = true
+	_update_ledger_notice()
+	if d.get("controlled") == true:
+		_player_serve(d)
+	return out
+
+
+## The player keeps their own feet, so a sentence starts as soon as it is given.
+func _player_serve(d) -> void:
+	if not sentences.has(d.id) or sentences[d.id].is_empty():
+		return
+	var steps := _plan_serve(d)
+	if steps.is_empty():
+		return
+	d._abort()
+	d.plan = steps
+	d._next_step()
+	if sim.ui != null:
+		sim.ui.toast("Your sentence: %s." % sentences[d.id][0]["text"], 7.0)
 
 
 func _sentence(d, tier: String, why: String, mercy := false, counts := true) -> void:
@@ -428,6 +469,11 @@ func _once(key: String) -> bool:
 
 
 func brawl(a, b, audience: Array) -> void:
+	if sim.get("word") != null:   # onlookers carry it to an Elder themselves (word.gd)
+		for w in audience:
+			sim.word.witness(w, a, "brawl", "brawling with %s" % b.short_name(), b)
+			sim.word.witness(w, b, "brawl", "brawling with %s" % a.short_name(), a)
+		return
 	var seen := false
 	for w in audience:
 		if w == judge or w == investigator or (w.tv("honesty") > 0.55 and rng.randf() < 0.6):

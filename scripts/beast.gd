@@ -95,10 +95,6 @@ var face := 1.0               # 1 = head to the right, -1 = mirrored toward a ta
 
 # ================================================================ generation
 
-func generate(first: bool) -> void:
-	generate_from(randi(), first)
-
-
 func generate_from(seed_in: int, first: bool) -> void:
 	seed_value = seed_in
 	var g := RandomNumberGenerator.new()

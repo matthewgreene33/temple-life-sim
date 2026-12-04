@@ -165,6 +165,17 @@ Smoke kills before fire reaches you, as in real fires. Most deaths in a hall fir
    - If it is well kept, high qi flows through the whole temple.
    - If it is neglected, tremors, nightmares, strange animals and qi deviation become more common.
    - If it is broken by neglect or sabotage, the thing escapes. That is a Ruin ending.
+   - **How it works in the build** (scripts/guardian_array.gd). Each Season the temple seals one buried threat, picked at random: a sleeping Calamity Beast, a buried demon general, a flooded dragon vein, or the First Abbot's restless shadow. **Four stone nodes** hold the seal: the Hall Node in front of the Hall's steps, plus three more spread over the courtyard. Every node loses about 11% of its charge a day. It drains faster with a scratched inscription, and twice as fast if the stone is cracked. The Hall of Works tends the nodes with offerings, fresh spirit stones and re-inked inscriptions. The seal's strength is half the average node and half the weakest node, because a seal is only as good as its weakest point.
+   - **Failure stages.** *Steady* above 0.5. *Uneasy* below 0.5: tremors shake the mountain. *Failing* below 0.25: an URGENT notice goes on the board. The seal **breaks** when any node has sat dark for 6 hours or the whole seal falls below 0.08. Then the sealed thing rises, and the Season ends in **Ruin**.
+   - **Who attacks it.** A Planted Disciple chips a stone at night. Black Banner raiders sometimes make a node their target instead of the altar and chip at the strongest one while they hold it. **Raiders only chip when left alone:** a raider with a defender in reach is busy fighting and leaves the stone alone, and a raider who is beaten (under a quarter of their strength) breaks off and runs.
+   - **Where the nodes may stand (placement rules).** The nodes are solid, so a placement checker scans the finished temple (after trees, props and kitchen jars) and only accepts a spot that passes these questions. Otherwise it moves the node to the nearest spot that does:
+     1. Does it block an entrance? It must be more than 2 tiles from any door and clear of the gates.
+     2. Does it block a path? It must be off the worn paths, and every door, bed, seat and key spot must still be reachable once the stone stands there.
+     3. Is it spaced from the other nodes? At least 8 tiles apart, or 4 when the temple is cramped.
+     4. Can it be seen from the top-down view? It must be open courtyard ground. It can't be inside a building, in the two rows a raised roof hides behind it, under a gate, or on the plot kept for the Medicine Hall.
+
+     The checker lives in temple_map.gd (`placement_problem` and `find_placement`), so other solid things placed later can use it too.
+   - **Open question (the user's stance).** It's not settled that every temple should have a dark secret under the stones. For now it stays, because the Array is the temple's main fail condition. Other fail conditions may be designed later, and the Array could become one choice among them rather than a fixture of every temple.
 
 **Hooks:** The Hall of Works owns all of this. Saboteurs (§15) target the Array. Lamp oil links to fire (§4). Water links to gardening (§8) and firefighting. Firewood links to cooking (§8) and alchemy (§7).
 

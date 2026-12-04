@@ -79,7 +79,6 @@ var stats := {"cased": 0, "thefts": 0, "stashed": 0, "framed": 0, "rumours": 0, 
 	"confronts": 0, "reports": 0, "returned": 0, "found": 0, "stolen_back": 0, "traps": 0, "caught": 0}
 var _theft_id := 0
 var _rumour_id := 0
-var _acc := 0.0
 
 
 ## Nearest walkable tile to a hand-made-map coordinate, so fixed spots survive generated layouts.
@@ -95,17 +94,42 @@ func _near(t: Vector2i) -> Vector2i:
 	return m.BOARD_FRONT
 
 
+## Where a hiding place is in this temple: in the building its name gives, so the "hollow log in
+## the Woodshed" is in the Woodshed on a generated temple too.
+func _stash_tile(st: Dictionary) -> Vector2i:
+	var m = sim.map
+	var old: Vector2i = st["tile"]
+	match st["id"]:
+		"log":
+			return m.HIDE_SPOT
+		"woodpile":
+			return m.spot_in(["woodshed"], old, 1)
+		"rice_jar":
+			return m.spot_in(["refectory"], old)
+		"altar":
+			return m.INCENSE_SPOT + Vector2i(-1, 0)
+		"well":
+			return m.WELL_SIDE
+		"plum_tree":
+			if m.layout.is_empty():
+				return old
+			var best := Vector2i(-1, -1)
+			for t in m.objects.keys():
+				if m.objects[t] == "tree" and m.room_at(t) == "courtyard":
+					var w: Vector2i = m.walkable_near(t + Vector2i(0, 1))
+					if best.x < 0 or m.idx(w) < m.idx(best):
+						best = w
+			return best if best.x >= 0 else m.BOARD_FRONT
+	return old
+
+
 func setup(s) -> void:
 	sim = s
 	rng = s.rng
 	var pool := STASH_POOL.duplicate(true)
 	for st in pool:
-		st["tile"] = _near(st["tile"])
-	for i in range(pool.size() - 1, 0, -1):   # seeded: Array.shuffle() uses the global RNG
-		var j: int = rng.randi_range(0, i)
-		var tmp = pool[i]
-		pool[i] = pool[j]
-		pool[j] = tmp
+		st["tile"] = _near(_stash_tile(st))
+	Seeded.shuffle(pool, rng)
 	for st in pool:
 		if stashes.size() >= 4:
 			break
@@ -153,11 +177,8 @@ func active(d) -> bool:
 
 # ---------------------------------------------------------------- per-minute upkeep
 
-func step(m: float) -> void:
-	_acc += m
-	while _acc >= 1.0:
-		_acc -= 1.0
-		_minute()
+func step(_m: float) -> void:
+	_minute()   # main.gd steps the sim in whole game minutes
 
 
 func _minute() -> void:
@@ -564,7 +585,7 @@ func do_theft(thief, victim) -> void:
 					_caught_in_act(thief, d, victim, best, rec)
 					return
 			continue
-		if d.asleep or near > 6:
+		if d.asleep or near > 6 or not sim.map.in_view(d.tile, thief.tile):
 			continue
 		var notice: float = 0.4 + 0.4 * d.tv("curiosity")
 		if sim.map.room_at(d.tile) != victim.dorm:
@@ -579,6 +600,8 @@ func _add_witness(d, thief, victim, it: Dictionary) -> void:
 	d.bark("witness", {"thief": thief.given_name, "victim": victim.given_name})
 	d.add_memory("Saw %s at %s's things." % [thief.short_name(), victim.short_name()], 0.8)
 	sim.log_event("%s sees %s at %s's things!" % [sim.link(d), sim.link(thief), sim.link(victim)], false)
+	if sim.get("word") != null:
+		sim.word.witness(d, thief, "theft", "taking %s's %s" % [victim.short_name(), it["name"]], victim, {"item_id": it["id"]})
 
 
 func _pickpocket(thief, victim) -> void:
@@ -601,7 +624,7 @@ func _pickpocket(thief, victim) -> void:
 	sim.log_event("%s lifts the %s from %s's sleeve in the crowd." % [sim.link(thief), it["name"], sim.link(victim)], false)
 	rec["clues"].append({"kind": "scent", "tag": scents_of(thief, 240.0)[-1], "t": sim.total_minutes})
 	for d in sim.cast:
-		if d != thief and d != victim and active(d) and not d.asleep and dist(d.tile, thief.tile) <= 3:
+		if d != thief and d != victim and active(d) and not d.asleep and dist(d.tile, thief.tile) <= 3 and sim.map.in_view(d.tile, thief.tile):
 			if not sim.roll(thief, 0.75 - 0.2 * d.tv("curiosity")):
 				_add_witness(d, thief, victim, it)
 
@@ -623,7 +646,10 @@ func _caught_in_act(thief, catcher, victim, it: Dictionary, rec: Dictionary) -> 
 	catcher.add_memory("Caught %s red-handed with %s's %s." % [thief.short_name(), victim.short_name(), it["name"]], 1.0)
 	victim.add_grudge(thief, 0.4, "caught with their hand in my things")
 	sim.log_event("[b]Thief![/b] %s catches %s red-handed with %s's %s!" % [sim.link(catcher), sim.link(thief), sim.link(victim), it["name"]], true)
-	sim.law.caught_red_handed(thief, catcher, victim, it)
+	if sim.get("word") != null:   # the catcher still has to reach an Elder (word.gd)
+		sim.word.witness(catcher, thief, "theft", "stealing %s's %s" % [victim.short_name(), it["name"]], victim, {"item_id": it["id"]})
+	else:
+		sim.law.caught_red_handed(thief, catcher, victim, it)
 
 
 func _choose_stash(d) -> Dictionary:
@@ -659,7 +685,7 @@ func hide_loot(thief) -> void:
 	sim.log_event("%s hides the %s in %s. Grudge eases." % [sim.link(thief), it["name"], st["name"]], false)
 	# Someone may have seen them poking around there.
 	for o in sim.cast:
-		if o != thief and active(o) and not o.asleep and dist(o.tile, thief.tile) <= 5 and rng.randf() < 0.25 + 0.3 * o.tv("curiosity") - thief.fortune:
+		if o != thief and active(o) and not o.asleep and dist(o.tile, thief.tile) <= 5 and sim.map.in_view(o.tile, thief.tile) and rng.randf() < 0.25 + 0.3 * o.tv("curiosity") - thief.fortune:
 			o.beliefs["stash:%d" % it["id"]] = {"kind": "stash", "who": thief.id, "stash": st["id"], "where": st["name"], "source": "saw it"}
 			sim.log_event("%s notices %s poking around %s." % [sim.link(o), sim.link(thief), st["name"]], false)
 	thief.scheme = {}
@@ -1025,7 +1051,7 @@ func _confront(d, s) -> Array:
 	say(d, "confront", {"who": s.given_name, "item": it["name"]})
 	var rec := record_for(it)
 	var guilty: bool = not rec.is_empty() and int(rec["thief"]) == s.id
-	var audience: Array = sim.cast.filter(func(o): return o != d and o != s and active(o) and not o.asleep and dist(o.tile, d.tile) <= 6)
+	var audience: Array = sim.cast.filter(func(o): return o != d and o != s and active(o) and not o.asleep and dist(o.tile, d.tile) <= 6 and sim.map.in_view(o.tile, d.tile))
 	sim.log_event("%s confronts %s about the missing %s!" % [sim.link(d), sim.link(s), it["name"]], true)
 	if guilty:
 		var cave: float = (1.0 - s.tv("courage")) * 0.4 + s.tv("honesty") * 0.4 + minf(float(p["conf"]), 3.0) * 0.1

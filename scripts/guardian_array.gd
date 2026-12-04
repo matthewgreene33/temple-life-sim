@@ -15,9 +15,9 @@ const DECAY_PER_DAY := 0.11          # an untended node runs dry in about a week
 const BREAK_AFTER_EMPTY := 360.0     # minutes a node may sit empty before the seal fails
 const SEALED := ["a sleeping Calamity Beast", "a buried demon general", "a flooded dragon vein", "the First Abbot's restless shadow"]
 
-## Where nodes may stand: the hall node always, plus three of the rest each Season.
+## Where nodes may stand on the hand-made map: the Hall node always, plus three of the rest each Season.
 const SPOTS := [
-	{"tile": Vector2i(16, 2), "name": "Hall Node, behind the altar"},
+	{"tile": Vector2i(21, 9), "name": "Hall Node, before the Hall steps"},
 	{"tile": Vector2i(30, 15), "name": "Well Node"},
 	{"tile": Vector2i(30, 1), "name": "Back Cliff Node"},
 	{"tile": Vector2i(19, 27), "name": "Gate Node"},
@@ -37,43 +37,59 @@ var tended_by := {}           # disciple id -> count this Season
 var warned := false
 
 
+## Nodes are set apart, out in the open where they can be seen, and never in anyone's way:
+## map.find_placement() moves each one until it passes the placement checker.
+const NODE_SPACING := 8
+
+
 func place_nodes() -> void:
 	sealed_thing = SEALED[rng.randi_range(0, SEALED.size() - 1)]
-	var pool: Array = SPOTS.slice(1)
-	for i in range(pool.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = pool[i]
-		pool[i] = pool[j]
-		pool[j] = tmp
-	var chosen: Array = [SPOTS[0]] + pool.slice(0, 3)
-	for s in chosen:
-		var t: Vector2i = _free_spot(s["tile"])
+	var pool: Array = _candidate_spots()
+	var first: Dictionary = pool.pop_front()
+	Seeded.shuffle(pool, rng)
+	var need: Array = map.reachable_key_tiles()
+	var placed: Array = []
+	for s in [first] + pool:
+		if nodes.size() >= 4:
+			break
+		var t: Vector2i = map.find_placement(s["tile"], need, placed, NODE_SPACING)
+		if t.x < 0:
+			t = map.find_placement(s["tile"], need, placed, NODE_SPACING / 2)
 		if t.x < 0:
 			continue
+		placed.append(t)
 		nodes.append({"name": s["name"], "tile": t, "charge": rng.randf_range(0.6, 0.85), "inscription_ok": true, "empty_for": 0.0})
 		structures.add_node_part(t, s["name"])
 		last_tended[nodes.size() - 1] = 0.0
 
 
-## The preferred tile if it is free, else the nearest open tile that keeps a walkable neighbour.
-func _free_spot(want: Vector2i) -> Vector2i:
-	var keep_off := {}
-	if map.has_method("spare_plot_tiles"):
-		for t in map.spare_plot_tiles():   # left open for the Medicine Hall
-			keep_off[t] = true
-	for r in 4:
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				var t := want + Vector2i(dx, dy)
-				if not map.walkable(t) or map.objects.has(t) or map.room_at(t) == "" or keep_off.has(t):
-					continue
-				var open := 0
-				for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					if map.walkable(t + off):
-						open += 1
-				if open >= 3:
-					return t
-	return Vector2i(-1, -1)
+## Where nodes would like to stand, the Hall node first (out in front of the Hall's steps).
+## A generated temple brings its own spots (temple_layout.gd spreads them over the courtyard);
+## the hand-made map uses SPOTS.
+func _candidate_spots() -> Array:
+	var hall_front: Vector2i = map.PRIOR_SPOT
+	if map.rooms.has("buddha_hall") and not map.rooms["buddha_hall"]["doors"].is_empty():
+		hall_front = map.rooms["buddha_hall"]["doors"][0] + Vector2i(0, 3)
+	var out: Array = [{"tile": hall_front, "name": SPOTS[0]["name"]}]
+	if map.layout.is_empty() or map.array_nodes.is_empty():
+		out.append_array(SPOTS.slice(1).duplicate(true))
+		return out
+	for t in map.array_nodes:
+		out.append({"tile": t, "name": _spot_name(t)})
+	return out
+
+
+## "Node by the Woodshed": named for the nearest building door, or the courtyard.
+func _spot_name(t: Vector2i) -> String:
+	var best := ""
+	var best_d := 7
+	for id in map.rooms.keys():
+		for door in map.rooms[id]["doors"]:
+			var dd: int = absi(door.x - t.x) + absi(door.y - t.y)
+			if dd < best_d:
+				best_d = dd
+				best = str(map.rooms[id]["name"])
+	return "Node by the %s" % best if best != "" else "Courtyard Node"
 
 
 func node_index_at(t: Vector2i) -> int:

@@ -146,6 +146,30 @@ func test_seasons_run_on_generated_temples() -> void:
 		H.stop(sim)
 
 
+## validate() checks the bare layout. This checks the finished temple, after trees, props, kitchen
+## jars, Guardian Array stones and the Medicine Hall have gone in: every door, bed, seat and key
+## spot can still be walked to from the notice board, and every Array stone can be seen from above.
+func test_finished_temples_are_walkable() -> void:
+	for i in 12:
+		var s: int = 2000 + i * 13
+		var sim := H.start(tree, s)
+		var m = sim.map
+		var cut: Array = []
+		for t in m._key_tiles():
+			if m.walkable(t) and t != m.BOARD_FRONT and m.find_path(m.BOARD_FRONT, t).is_empty():
+				cut.append("%s %s" % [m.room_at(t), str(t)])
+		assert_eq(cut, [], "seed %d: everything can be walked to" % s)
+		var nodes: Array = sim.structures.array.nodes
+		assert_eq(nodes.size(), 4, "seed %d: four Array stones" % s)
+		for nd in nodes:
+			var t: Vector2i = nd["tile"]
+			assert_true(m.open_to_sky(t), "seed %d: %s can be seen from above" % [s, nd["name"]])
+			for o in nodes:
+				if o != nd:
+					assert_gte(absi(o["tile"].x - t.x) + absi(o["tile"].y - t.y), 4, "seed %d: stones spaced apart" % s)
+		H.stop(sim)
+
+
 func test_elders_and_prior_have_their_own_quarters() -> void:
 	for s in [11, 222, 3333, 44444]:
 		var sim := H.start(tree, s)

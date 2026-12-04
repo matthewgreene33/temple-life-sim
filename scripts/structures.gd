@@ -67,7 +67,6 @@ var work_orders := {}  # job key -> true (the player asked for it)
 var storm := {}        # fallback weather: {strength, until}
 var ruined := false
 
-var _acc := 0.0
 var _day := -1
 var _redraw := 0.0
 var _storm_room_warned := {}
@@ -239,6 +238,9 @@ func damage_tile(t: Vector2i, amount: float, cause: String = "blow", by = null) 
 	var p: Dictionary = parts[t]
 	if p["broken"]:
 		return false
+	if by != null and cause in ["smash", "sabotage"] and sim.get("word") != null and sim.by_id.get(by.get("id")) == by:
+		sim.word.saw_deed(by, "array_sabotage" if p["kind"] == "node" else "property_damage",
+			("damaging the %s" if p["kind"] == "node" else "smashing the %s") % p["name"])
 	var mult: float = MATERIALS[p["mat"]].get(cause, 1.0)
 	var dealt: float = amount * mult
 	if dealt <= 0.0:
@@ -365,6 +367,12 @@ func _vandal_seen(t: Vector2i, p: Dictionary, by, broke: bool) -> void:
 			d.say(["Are you mad?!", "Stop! Somebody get the Elders!", "That was the temple!"][rng.randi_range(0, 2)])
 	# Breaking the temple, seen: expulsion. Cracking it: a summons, and they will remember.
 	vandal_marks[by.id] = int(vandal_marks.get(by.id, 0)) + 1
+	if sim.get("word") != null and sim.by_id.get(by.id) == by:
+		# The news has to walk to an Elder; whoever saw it may run (word.gd), and can be stopped.
+		for d in witnesses:
+			if sim.word.can_see(d, by):
+				sim.word.witness(d, by, "wrecking" if broke else "property_damage", "%s the %s" % ["smashing" if broke else "damaging", p["name"]])
+		return
 	if broke and sim.get("law") != null and sim.law.has_method("expel_for"):
 		sim.log_event("%s saw %s smash the %s and runs for the Elders." % [sim.link(reporter), sim.link(by), p["name"]], true)
 		var judge = sim.law.get("judge")
@@ -479,13 +487,10 @@ func _process(delta: float) -> void:
 
 
 ## Called by main._sim_step after combat. Runs whole minutes.
-func step(m: float) -> void:
+func step(_m: float) -> void:
 	if ruined:
 		return
-	_acc += m
-	while _acc >= 1.0 and not ruined:
-		_acc -= 1.0
-		_minute()
+	_minute()   # main.gd steps the sim in whole game minutes
 
 
 func _minute() -> void:

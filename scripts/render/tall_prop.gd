@@ -18,6 +18,7 @@ func setup(m, t: Vector2i, crop: String, obj: String) -> void:
 	object_name = obj
 	position = Vector2(t.x * m.TILE, (t.y + 1) * m.TILE)   # y-sort key: the bottom of the tile
 	scale = Vector2(1.0, 1.0 / m.OBLIQUE_Y)   # stands upright against the camera tilt
+	add_to_group("tall_props")
 
 
 func _process(_delta: float) -> void:
@@ -32,3 +33,13 @@ func _draw() -> void:
 		VectoraithTiles.draw_prop(self, prop, Vector2(0, -map.TILE), Color.WHITE, float(map.TILE))
 	else:
 		VectoraithTiles.draw(self, prop, Vector2(0, -map.TILE))
+
+
+## True if a click at `world` lands on this prop's picture (main.gd's click-to-inspect).
+func hit(world: Vector2) -> bool:
+	if prop == "none" or is_queued_for_deletion():
+		return false
+	var local := to_local(world)
+	if VectoraithTiles.PROPS.has(prop):
+		return VectoraithTiles.hits(VectoraithTiles.prop_rect(prop, Vector2(0, -map.TILE), float(map.TILE)), local)
+	return VectoraithTiles.hits(VectoraithTiles.crop_rect(prop, Vector2(0, -map.TILE)), local)

@@ -96,7 +96,7 @@ func _is_done(h: Dictionary, id: String) -> bool:
 
 func setup() -> void:
 	var outers: Array = sim.cast.filter(func(d): return d.role == "outer")
-	_shuffle(outers)
+	Seeded.shuffle(outers, rng)
 	var taken := {}
 	var pick := func(pred: Callable):
 		for d in outers:
@@ -119,7 +119,7 @@ func setup() -> void:
 			_setup_thief(t)
 	# Two or three of the bigger hearts.
 	var pool := ["spy", "schism", "carrier", "night_blade", "yaoguai"]
-	_shuffle(pool)
+	Seeded.shuffle(pool, rng)
 	var n := rng.randi_range(2, 3)
 	for type in pool.slice(0, n):
 		match type:
@@ -166,14 +166,6 @@ func setup() -> void:
 		sim.log_event("[color=#ff8080](hidden heart)[/color] A martial artist called %s is on the road, meaning to kick the temple's gate on Day %d. Secret reason: %s." % [kh["who_name"], kh["data"]["arrive"], KICKER_SECRETS[secret].to_lower()], false)
 
 
-func _shuffle(a: Array) -> void:
-	for i in range(a.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = a[i]
-		a[i] = a[j]
-		a[j] = tmp
-
-
 func _announce(h: Dictionary, d, extra: String) -> void:
 	var goals: Array = []
 	for g in h["goals"]:
@@ -196,7 +188,7 @@ func _setup_thief(d) -> void:
 func _setup_spy(d) -> void:
 	var h := _new_heart("spy", d)
 	var keys := SPY_GOALS.keys()
-	_shuffle(keys)
+	Seeded.shuffle(keys, rng)
 	h["data"] = {"sect": RIVAL_SECTS[rng.randi_range(0, RIVAL_SECTS.size() - 1)], "contact": false, "night": -1, "todo": keys.slice(0, rng.randi_range(2, 3))}
 	for k in h["data"]["todo"]:
 		_goal(h, k, SPY_GOALS[k])
@@ -320,11 +312,12 @@ func _free_time() -> bool:
 
 ## Who notices the actor doing something they shouldn't. Awake people nearby may see it;
 ## sleepers in the same room may wake to an empty bed or a shadow. Good Fortune helps the actor.
-func _witness(h: Dictionary, actor, radius: int, what: String) -> void:
+## offence: a word.gd offence id; anyone who sees it may run to an Elder. "" = only suspicion.
+func _witness(h: Dictionary, actor, radius: int, what: String, offence: String = "") -> void:
 	for d in sim.cast:
 		if d == actor or d.is_down():
 			continue
-		if _dist(d.tile, actor.tile) > radius:
+		if _dist(d.tile, actor.tile) > radius or not sim.map.in_view(d.tile, actor.tile):
 			continue
 		var add := 0.0
 		if d.asleep:
@@ -335,6 +328,8 @@ func _witness(h: Dictionary, actor, radius: int, what: String) -> void:
 			add = 0.45
 			d.add_memory("Saw %s %s." % [actor.short_name(), what], 0.8)
 			d.bark("witness", {"thief": actor.given_name, "victim": "someone"})
+		if add > 0.0 and offence != "" and sim.get("word") != null and sim.word.can_see(d, actor):
+			sim.word.witness(d, actor, offence, what)
 		if add > 0.0:
 			h["suspicion"] = float(h["suspicion"]) + add * (0.6 + 0.6 * d.tv("honesty"))
 			sim.log_event("%s notices %s %s. (Suspicion of the %s: %.2f)" % [d.label(), actor.label(), what, h["title"], h["suspicion"]], false)
@@ -518,7 +513,7 @@ func plan_for(d, key: String) -> Array:
 	var h := heart_of(d)
 	match key:
 		"season:confined":
-			return [{"walk": Vector2i(38, 25), "text": "Led to the Woodshed under guard"},
+			return [{"walk": sim.map.spot_in(["woodshed"], Vector2i(38, 25), 2), "text": "Led to the Woodshed under guard"},
 				{"act": "kneel", "mins": 120.0, "text": "Kneeling in confinement, awaiting judgement"}]
 		"season:banished":
 			var spot: Vector2i = season.BACK_CLIFF if h.get("fate", "") == "fled" else season.GATE
@@ -603,7 +598,7 @@ func plan_for(d, key: String) -> Array:
 				return []
 			var steps: Array = []
 			if not data["smoke"]:
-				steps.append({"walk": Vector2i(37, 24), "text": "Carrying oily rags to the Woodshed"})
+				steps.append({"walk": sim.map.spot_in(["woodshed"], Vector2i(37, 24)), "text": "Carrying oily rags to the Woodshed"})
 				steps.append({"act": "smoke", "mins": 4.0, "text": "Lighting a smoky fire as a distraction", "cover": "Fetching firewood", "done": _smoke.bind(h, d)})
 			steps.append({"call": _stalk.bind(h, d)})
 			return steps
@@ -643,7 +638,7 @@ func _spy_contact(h: Dictionary, d) -> void:
 	h["data"]["contact"] = true
 	sim.log_event("%s buys sleeping incense, a lock pick and a fake waist token from a pedlar nobody knows. (%s's contact)" % [d.label(), h["data"]["sect"]], false)
 	for o in sim.cast:
-		if o != d and not o.asleep and _dist(o.tile, d.tile) <= 4 and rng.randf() < 0.3 * o.tv("curiosity"):
+		if o != d and not o.asleep and _dist(o.tile, d.tile) <= 4 and sim.map.in_view(o.tile, d.tile) and rng.randf() < 0.3 * o.tv("curiosity"):
 			h["suspicion"] = float(h["suspicion"]) + 0.15
 			o.add_memory("Saw %s buy something odd from a pedlar nobody knows." % d.short_name(), 0.4)
 
@@ -667,7 +662,10 @@ func _spy_deed(h: Dictionary, d, goal: String) -> void:
 			_set_done(h, "defile")
 		"poison":
 			data["poisoned"] = true
-	_witness(h, d, 5, "creeping about at night")
+	var deed: Dictionary = {"chip": ["array_sabotage", "chipping the inscription off a Guardian Array stone"],
+		"sutra": ["theft", "stealing a sutra from the Pavilion"], "defile": ["desecration", "defiling the altar"],
+		"poison": ["poisoning", "slipping something into the Prior's tea"]}.get(goal, ["trespass", "creeping about at night"])
+	_witness(h, d, 5, deed[1], deed[0])
 
 
 func _poison_takes(h: Dictionary) -> void:
@@ -692,7 +690,7 @@ func _signal_done(h: Dictionary, d) -> void:
 	raid["from"] = season.BACK_CLIFF
 	raid["size"] = int(raid["size"]) + 1
 	sim.log_event("%s flashes a shuttered lantern three times from the back cliff. Below, black banners answer." % d.label(), false)
-	_witness(h, d, 6, "signalling with a lantern from the back cliff")
+	_witness(h, d, 6, "signalling with a lantern from the back cliff", "aiding_raiders")
 
 
 func _loot_done(h: Dictionary, d) -> void:
@@ -737,24 +735,31 @@ func _raid_minute(m: float) -> void:
 		u.tick_minute()
 		standing += 1
 		# The brave who stand beside a raider hit it; the raider hits back at anyone in reach.
+		var fighting := false
 		for d in sim.cast:
 			if d.goal_key == "season:defend" and not d.is_down() and _dist(d.tile, u.tile) <= 1:
 				raid["heroes"][d.id] = true
 				sim.combat.exchange(d, u, "beast")
+				fighting = true
 		if u.is_down():
 			sim.log_event("%s falls and is tied up with bell rope." % u.label(), true)
 			continue
 		var near: Array = sim.cast.filter(func(x): return not x.is_down() and _dist(x.tile, u.tile) <= 1)
 		if not near.is_empty():
 			sim.combat.exchange(u, near[rng.randi_range(0, near.size() - 1)], "beast")
-		if u.health() < 0.25 and u.state != "fleeing" and rng.randf() < 0.05:
+			fighting = true
+		# Beaten raiders give up. At a stone of the Array they break off at once: nobody chips
+		# at a seal with the temple's fists in their ribs.
+		var beaten: bool = u.health() < 0.25
+		if beaten and u.state != "fleeing" and (raid["target_kind"] == "node" or rng.randf() < 0.05):
 			u.state = "fleeing"
 			u.path.clear()
 			u.say("Retreat!")
 			sim.log_event("%s breaks and runs for the wall!" % u.label(), true)
 		elif u.state == "holding":
 			if raid["target_kind"] == "node":
-				season.sabotage_node(int(raid["node"]), 0.012, u)
+				if not fighting and not beaten:
+					season.sabotage_node(int(raid["node"]), 0.012, u)
 			else:
 				raid["hold"] = float(raid["hold"]) + 1.0 / 3.0
 			if rng.randf() < 0.004:
@@ -885,7 +890,7 @@ func _kicker_minute(h: Dictionary, m: float) -> void:
 			u.style = {"name": "Mountain-Splitting Kick", "move": "gate kick", "verb": "kicks", "dmg": "bruise"}
 			u.signature = {"name": "Kick That Shames the Gate", "verb": "unleashes the Kick That Shames the Gate on", "dmg": "internal", "power": 2.0}
 			u.tile = season.GATE
-			u.target = Vector2i(21, 24)
+			u.target = season._walkable_near(season.GATE + Vector2i(0, -4))
 			data["unit"] = u
 			units.append(u)
 			sim.add_child(u)
@@ -928,7 +933,12 @@ func _approach_kicker(d) -> Array:
 			var u = kh["data"]["unit"]
 			if u == null or not u.active():
 				return []
-			return [{"walk": u.tile + Vector2i(0, -1), "text": "Walking out to face %s" % u.short_name()},
+			var spot: Vector2i = u.tile
+			for off in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+				if sim.map.walkable(u.tile + off):
+					spot = u.tile + off
+					break
+			return [{"walk": spot, "text": "Walking out to face %s" % u.short_name()},
 				{"call": _start_bout.bind(kh, d)}]
 	return []
 
@@ -936,6 +946,10 @@ func _approach_kicker(d) -> Array:
 func _start_bout(h: Dictionary, d) -> Array:
 	var data: Dictionary = h["data"]
 	var u = data["unit"]
+	if u != null and u.active() and _dist(d.tile, u.tile) > 2 and int(data.get("chase", 0)) < 6:
+		data["chase"] = int(data.get("chase", 0)) + 1   # the Kicker paces about: follow them
+		return _approach_kicker(d)
+	data["chase"] = 0
 	if u == null or _dist(d.tile, u.tile) > 2:
 		data["champion"] = -1
 		return []
@@ -1113,7 +1127,7 @@ func _revolt(h: Dictionary) -> void:
 
 func _breathe(h: Dictionary, d, victim) -> void:
 	_infect(victim, 0.25, h)
-	_witness(h, d, 4, "bending over a sleeper's face")
+	_witness(h, d, 4, "bending over a sleeper's face", "trespass")
 
 
 func _infect(v, amount: float, h: Dictionary) -> void:
@@ -1221,8 +1235,8 @@ func is_sick(d) -> bool:
 
 func _smoke(h: Dictionary, d) -> void:
 	h["data"]["smoke"] = true
-	season.start_fire(Vector2i(38, 24), d, "a smoky fire of oily rags")
-	_witness(h, d, 3, "lighting rags in the Woodshed")
+	season.start_fire(sim.map.spot_in(["woodshed"], Vector2i(38, 24), 1), d, "a smoky fire of oily rags")
+	_witness(h, d, 3, "lighting rags in the Woodshed", "arson")
 
 
 func _stalk(h: Dictionary, d) -> Array:
@@ -1248,7 +1262,7 @@ func _strike(h: Dictionary, d) -> void:
 		_set_done(h, "strike")
 		sim.log_event("[color=#ff6060][b]%s is found in a pool of blood, struck down in the dark.[/b][/color] A thin black knife lies by the bed." % target.label(), true)
 		season.add_moment("%s was struck down by a Night Blade." % target.short_name(), 0.95, "death", [target.id])
-		_witness(h, d, 4, "standing over a bed with a knife")
+		_witness(h, d, 4, "standing over a bed with a knife", "armed_assault")
 	else:
 		target.take_hit("cut", 0.2)
 		target.say("ASSASSIN!")
@@ -1290,7 +1304,7 @@ func _yaoguai_minute(h: Dictionary, m: float) -> void:
 	var seen := 0
 	var add := 0.0
 	for o in sim.cast:
-		if o != d and not o.asleep and not o.is_down() and _dist(o.tile, d.tile) <= 5:
+		if o != d and not o.asleep and not o.is_down() and _dist(o.tile, d.tile) <= 5 and sim.map.in_view(o.tile, d.tile):
 			seen += 1
 			o.add_memory("Swear I saw it: %s, %s." % [d.short_name(), tell], 0.6)
 			add += 0.05 + 0.05 * o.tv("curiosity")

@@ -130,6 +130,125 @@ func room_at(t: Vector2i) -> String:
 	return room_ids[idx(t)]
 
 
+## Can someone at `a` see what happens at `b`? Walls block sight: they must share a room (the
+## courtyard counts as one), or stand on either side of a doorway. Range limits are the caller's.
+func in_view(a: Vector2i, b: Vector2i) -> bool:
+	if room_at(a) == room_at(b):
+		return true
+	return absi(a.x - b.x) + absi(a.y - b.y) <= 1
+
+
+## Roofs are drawn raised on their walls (roof_layer.gd FACADE_H, 46 px), so from above they hide
+## this many rows of ground behind (north of) each building.
+const ROOF_HIDES_ROWS := 2
+
+
+## Seen from above: open courtyard ground, not inside a building, not hidden behind a raised
+## roof and not under a gate.
+func open_to_sky(t: Vector2i) -> bool:
+	if room_at(t) != "courtyard":
+		return false
+	var rects: Array = rooms.keys().map(func(id): return rooms[id]["rect"])
+	var plot: Rect2i = layout.get("spare_plot", Rect2i())
+	if plot.size.x > 0:
+		rects.append(plot)   # the Medicine Hall's roof goes up there later
+	for r in rects:
+		if t.x >= r.position.x - 1 and t.x <= r.end.x and t.y >= r.position.y - ROOF_HIDES_ROWS and t.y < r.position.y:
+			return false
+	for g in gates:
+		for gt in g["tiles"]:
+			if absi(gt.x - t.x) <= 1 and absi(gt.y - t.y) <= 1:
+				return false
+	return true
+
+
+## The placement checker for something solid set down on the finished temple (a Guardian Array
+## stone, a statue...). It asks the basic questions and returns "" if the tile passes, else why not:
+##   is it free, open courtyard ground that can be seen from above?
+##   is it off the worn paths, off the plot kept for the Medicine Hall, and clear of every entrance?
+##   is it at least `spacing` tiles from each of `others`?
+##   does every tile in `need` that can be reached now stay reachable once it stands there?
+func placement_problem(t: Vector2i, need: Array, others: Array = [], spacing: int = 0) -> String:
+	if not walkable(t) or objects.has(t):
+		return "taken"
+	if not open_to_sky(t):
+		return "hidden from above"
+	if paths.has(t):
+		return "on a path"
+	if t in spare_plot_tiles():
+		return "kept for a later building"
+	for id in rooms.keys():
+		for d in rooms[id]["doors"]:
+			if absi(d.x - t.x) + absi(d.y - t.y) <= 2:
+				return "blocks an entrance"
+	for o in others:
+		if absi(o.x - t.x) + absi(o.y - t.y) < spacing:
+			return "too close to another"
+	var k: int = kind[idx(t)]
+	kind[idx(t)] = SOLID
+	var ok := _all_reachable(need)
+	kind[idx(t)] = k
+	return "" if ok else "cuts something off"
+
+
+## The tile nearest `want` (within `radius`, nearest first) that passes placement_problem, or (-1, -1).
+func find_placement(want: Vector2i, need: Array, others: Array = [], spacing: int = 0, radius: int = 8) -> Vector2i:
+	for r in radius + 1:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) + absi(dy) != r:
+					continue
+				var t := want + Vector2i(dx, dy)
+				if in_bounds(t) and placement_problem(t, need, others, spacing) == "":
+					return t
+	return Vector2i(-1, -1)
+
+
+## The tiles that must stay reachable from the notice board when something solid is added.
+func reachable_key_tiles() -> Array:
+	var base: Dictionary = _reach(BOARD_FRONT)
+	return _key_tiles().filter(func(t): return base.has(t))
+
+
+## The walkable tile nearest `t` (itself if it is walkable), else BOARD_FRONT.
+func walkable_near(t: Vector2i) -> Vector2i:
+	if walkable(t):
+		return t
+	for r in range(1, 12):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) + absi(dy) == r and walkable(t + Vector2i(dx, dy)):
+					return t + Vector2i(dx, dy)
+	return BOARD_FRONT
+
+
+## A free floor tile inside the first of `room_ids` this temple has: the n-th nearest the room's
+## middle, so fixed chores and hiding places land in the right building on generated temples.
+## The hand-made map keeps `old`, its own tile. No such room: the walkable tile nearest `old`.
+func spot_in(room_ids: Array, old: Vector2i, n: int = 0) -> Vector2i:
+	if layout.is_empty():
+		return old
+	for id in room_ids:
+		if not rooms.has(id):
+			continue
+		var r: Rect2i = rooms[id]["rect"]
+		var c := r.get_center()
+		var free: Array = []
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var t := Vector2i(x, y)
+				if walkable(t) and room_at(t) == id and not objects.has(t) and not (t in rooms[id]["doors"]):
+					free.append(t)
+		if free.is_empty():
+			continue
+		free.sort_custom(func(a, b):
+			var da: int = (a - c).length_squared()
+			var db: int = (b - c).length_squared()
+			return da < db or (da == db and idx(a) < idx(b)))
+		return free[n % free.size()]
+	return walkable_near(old)
+
+
 func room_name(id: String) -> String:
 	if rooms.has(id):
 		return rooms[id]["name"]
@@ -392,8 +511,10 @@ func _key_tiles() -> Array:
 	out.append_array(seats)
 	out.append_array(cushions)
 	out.append_array(training_spots)
-	for b in beds:
+	for b in beds + elder_beds:
 		out.append(b["tile"])
+	if not prior_bed.is_empty():
+		out.append(prior_bed["tile"])
 	for id in rooms.keys():
 		out.append_array(rooms[id]["doors"])
 	return out
@@ -788,8 +909,6 @@ func _draw() -> void:
 		var lt: Vector2i = lb["tile"]
 		var lc := Color(0.2, 0.15, 0.1, 0.8) if lb.get("dark", false) else Color(1, 0.92, 0.75)
 		draw_string(font, Vector2(lt.x * TILE, lt.y * TILE + 20), lb["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(lb.get("size", 13)), lc)
-	for an in array_nodes:
-		draw_circle(tile_center(an), 4, Color(0.55, 0.85, 0.95, 0.5))
 
 
 ## The temple's holy focus, drawn across the two statue tiles.

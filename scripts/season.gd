@@ -62,7 +62,6 @@ var nodes: Array = []                # fallback Guardian Array: {name, tile, cha
 var fires := {}                      # fallback fire: room id -> {i, found, culprit}
 var burned := {}                     # room id -> true
 
-var _acc := 0.0
 var _hud: Label
 var _hud_layer: CanvasLayer
 var _hud_panel: PanelContainer
@@ -76,11 +75,12 @@ func setup() -> void:
 	z_index = 2
 	GATE = sim.map.GATE_INSIDE
 	ALTAR_SPOT = sim.map.INCENSE_SPOT
+	BACK_CLIFF = _back_of_temple()
 	length_days = rng.randi_range(Tuning.SEASON_DAYS_MIN, Tuning.SEASON_DAYS_MAX)
 	close_reason = CLOSE_REASONS[rng.randi_range(0, CLOSE_REASONS.size() - 1)]
 	if _external_array() == null:
 		var spots := [["Bell Stone", GATE + Vector2i(4, -2)], ["Well Stone", sim.map.WELL_SIDE + Vector2i(1, -1)],
-			["Altar Stone", ALTAR_SPOT + Vector2i(4, 0)], ["Back Cliff Stone", Vector2i(30, 3)]]
+			["Altar Stone", ALTAR_SPOT + Vector2i(4, 0)], ["Back Cliff Stone", BACK_CLIFF + Vector2i(0, 2)]]
 		for s in spots:
 			nodes.append({"name": s[0], "tile": _walkable_near(s[1]), "charge": rng.randf_range(0.7, 0.95)})
 	hearts = Hearts.new()
@@ -90,6 +90,25 @@ func setup() -> void:
 	hearts.setup()
 	_build_hud()
 	sim.log_event("The Great Bell will ring on [b]Day %d[/b] for %s. Whoever reaches the Mountain Gate before the incense burns out will descend the mountain." % [length_days, close_reason["text"]], true)
+
+
+## The back cliff: on the hand-made map its fixed tile; on a generated temple the walkable
+## courtyard tile farthest back (smallest y) that can be reached, nearest the middle.
+func _back_of_temple() -> Vector2i:
+	var m = sim.map
+	if m.layout.is_empty():
+		return BACK_CLIFF
+	var mid: int = m.temple_w / 2
+	var seen: Dictionary = m._reach(m.BOARD_FRONT)
+	for y in m.temple_h:
+		var best := Vector2i(-1, -1)
+		for x in m.temple_w:
+			var t := Vector2i(x, y)
+			if seen.has(t) and m.room_at(t) == "courtyard" and (best.x < 0 or absi(x - mid) < absi(best.x - mid)):
+				best = t
+		if best.x >= 0:
+			return best
+	return GATE
 
 
 func _walkable_near(t: Vector2i) -> Vector2i:
@@ -104,13 +123,10 @@ func _walkable_near(t: Vector2i) -> Vector2i:
 
 # ---------------------------------------------------------------- clock
 
-func step(m: float) -> void:
+func step(_m: float) -> void:
 	if ended:
 		return
-	_acc += m
-	while _acc >= 1.0 and not ended:
-		_acc -= 1.0
-		_minute()
+	_minute()   # main.gd steps the sim in whole game minutes
 
 
 func _minute() -> void:

@@ -288,7 +288,10 @@ func die(cause: String, by = null) -> void:
 	if sim.get("elders") != null:
 		sim.elders.on_death(self)
 		if by != null and by.get("rel") != null and not by.dead and not witnesses.is_empty():
-			sim.elders.summon(by, "killed %s" % short_name(), 0.8)
+			if sim.get("word") != null:   # whoever saw it has to carry the news to an Elder (word.gd)
+				sim.word.saw_deed(by, "murder", "killing %s" % short_name(), self, {}, -1, [self])
+			else:
+				sim.elders.summon(by, "killed %s" % short_name(), 0.8)
 	sim.bury(self)
 	queue_redraw()
 
@@ -611,6 +614,8 @@ func candidates() -> Array:
 	# Schemes, thefts and answering them (crime.gd); investigations, hearings, punishments (discipline.gd).
 	c.append_array(sim.crime.candidates(self, night))
 	c.append_array(sim.law.candidates(self, night))
+	if sim.get("word") != null:
+		c.append_array(sim.word.candidates(self, night))   # witnesses run to Elders, Elders come for culprits (word.gd)
 
 	# A beast in the temple: the brave fight it, everyone else hides (npc-minds.md §4).
 	if sim.combat.beast_active():
@@ -850,6 +855,8 @@ func make_plan(key: String) -> Array:
 		"wander":
 			return [{"walk": map.random_courtyard_tile(rng), "text": "Strolling the courtyard"},
 				{"act": "look", "mins": 5.0, "text": "Looking at the clouds"}]
+	if key.begins_with("word_"):
+		return sim.word.make_plan(self, key)
 	if key.begins_with("crime_"):
 		return sim.crime.make_plan(self, key)
 	if key.begins_with("law_"):

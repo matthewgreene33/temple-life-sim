@@ -679,6 +679,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call(title, "Send them to bed without supper", func(): _order({"kind": "call", "who": who, "cmd": ["punish", who.id, "no_supper", why]}))
 			add.call(title, "Challenge to a duel", func(): _order({"kind": "challenge", "who": who}))
 			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "cmd": ["pickpocket", who.id]}))
+			_add_misdeeds(add, title, who)
 			if who.activity == "train":
 				add.call(title, "Spar", func(): _order({"kind": "call", "who": who, "cmd": ["spar", who.id]}))
 			if sim.cultivation.is_teacher(who) and not _lessons_from(who).is_empty():
@@ -710,6 +711,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			var ft: String = sim.focus["short"]
 			add.call(ft, "Kneel and pray before it", func(): _order({"kind": "pray_focus"}))
 			add.call(ft, "Read about it", func(): sim.show_focus_info())
+			add.call(ft, "Deface it (desecration)", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["deface"]}))
 		elif obj == "cushion":
 			add.call("Prayer cushion", "Kneel and pray here", func(): _order({"kind": "pray", "tile": t}))
 		elif obj == "seat" or obj == "table":
@@ -801,7 +803,12 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if st.parts.has(t) and not bool(st.parts[t]["broken"]):
 				var pn: String = st.parts[t]["name"].capitalize()
 				add.call(pn, "Smash it", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["smash", t.x, t.y]}))
+				var ni2: int = st.array.node_index_at(t)
+				if ni2 >= 0:
+					add.call(pn, "Chip its inscription (sabotage)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "cmd": ["sabotage", ni2]}))
 		# --- the ground itself
+		if map.is_indoor_floor(t) and sim.env != null and sim.env.fuel[map.idx(t)] > 0.0:
+			add.call("Floor", "Set a fire here (arson)", func(): _order({"kind": "call", "tile": t, "cmd": ["arson", t.x, t.y]}))
 		if t in map.training_spots:
 			add.call("Training ground", "Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]}))
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
@@ -1015,7 +1022,10 @@ func _arrive(o: Dictionary) -> void:
 		"call":
 			if o.has("who") and absi(o["who"].tile.x - player.tile.x) + absi(o["who"].tile.y - player.tile.y) > 1:
 				return
-			act(o["cmd"][0], o["cmd"].slice(1))
+			if o.has("cmd"):
+				act(o["cmd"][0], o["cmd"].slice(1))
+			elif o.has("fn"):
+				o["fn"].call()   # pure UI (opens a menu): nothing to journal
 		"act":
 			var a2: Dictionary = player.available_action()
 			if not a2.is_empty() and a2["kind"] in o["want"]:
@@ -1067,18 +1077,15 @@ func _do_pickpocket(who) -> void:
 			who.carrying = null
 			line += " And the %s, too." % player.carrying["name"]
 		_toast(line)
-		if sim.rng.randf() < 0.25:
-			for d in sim.cast:
-				if d != player and d != who and not d.asleep and absi(d.tile.x - player.tile.x) + absi(d.tile.y - player.tile.y) <= 5:
-					d.add_memory("Saw %s's hand in %s's sleeve." % [player.short_name(), who.short_name()], 0.7)
-					d.bark("witness", {"thief": player.given_name, "victim": who.given_name})
-					sim.log_event("%s sees %s's hand in %s's sleeve!" % [sim.link(d), sim.link(player), sim.link(who)], false)
-					break
+		if sim.get("word") != null:
+			sim.word.saw_deed(player, "theft", "picking %s's sleeve" % who.short_name(), who, {}, 5, [who])
 	else:
 		who.add_grudge(player, 0.25, "caught my sleeve")
 		player.face -= 0.1
 		who.say("Hey! Hands to yourself, %s!" % player.given_name)
 		sim.log_event("%s catches %s with a hand in their sleeve." % [sim.link(who), sim.link(player)], true)
+		if sim.get("word") != null:
+			sim.word.witness(who, player, "theft", "reaching into their sleeve", who)
 		_toast("%s caught you! That will not be forgotten." % who.short_name())
 
 
@@ -1199,6 +1206,7 @@ func _do_hide() -> void:
 		return
 	if not player.scheme.has("target"):
 		player.scheme = {"type": "steal", "target": player.carrying["owner"], "stage": "carrying"}
+	player.scheme["stash"] = {"id": "log", "name": "a hollow log in the Woodshed", "tile": player.tile, "far": 0.9}   # where you are standing
 	sim.hide_loot(player)
 	_toast("The loot is in the hollow log.")
 
@@ -1221,6 +1229,183 @@ func _do_search_log() -> void:
 	_toast("You take the %s (%s) from the log. It belongs to %s." % [it["name"], it["mark"], sim.by_id[it["owner"]].short_name()])
 
 
+# ---------------------------------------------------------------- misdeeds (word.gd: anyone who sees can run to an Elder)
+
+func _add_misdeeds(add: Callable, title: String, who) -> void:
+	var word = sim.get("word")
+	if word == null:
+		return
+	var o := func(cmd: Array) -> Dictionary: return {"kind": "call", "who": who, "cmd": cmd}
+	if word.is_authority(who):
+		add.call(title, "Report someone...", func(): _order({"kind": "call", "who": who, "fn": func(): open_report_menu(who)}))
+	if who.is_down():
+		if who.get("dead") != true:
+			add.call(title, "Finish them (murder)", func(): _order(o.call(["kill", who.id])))
+		return
+	add.call(title, "Strike them (assault)", func(): _order(o.call(["strike", who.id, false])))
+	if player.blade != null:
+		add.call(title, "Cut them down with your blade", func(): _order(o.call(["strike", who.id, true])))
+	if not word.reports_about(who, player).is_empty() or word.exposed.get(player.id, {}).has(who.id):
+		add.call(title, "Bribe them to keep quiet (2 coins)", func(): _order(o.call(["silence", who.id, "bribe"])), player.coins < 2)
+		add.call(title, "Threaten them into silence", func(): _order(o.call(["silence", who.id, "threaten"])))
+		add.call(title, "Hold them back", func(): _order(o.call(["silence", who.id, "hold"])))
+	if sim.kitchen != null and sim.kitchen.rat_bane > 0:
+		add.call(title, "Poison their bowl (rat bane)", func(): _order({"kind": "call", "tile": sim.map.COOK_SPOT, "cmd": ["poison", who.id]}))
+
+
+## Tattling (word.gd player_tattle): the game pauses, you pick a person, then one thing you saw them do.
+var _report_menu: PopupMenu
+var _report_speed := -1
+var _report_rows: Array = []
+
+
+func open_report_menu(elder) -> void:
+	if _report_speed < 0:
+		_report_speed = sim.speed_index
+	sim.set_speed(0)
+	var people: Array = sim.cast.filter(func(d): return d != player and d != elder and not d.get("gone") and d.get("dead") != true)
+	people.sort_custom(func(a, b): return sim.word.player_seen_of(a).size() > sim.word.player_seen_of(b).size())
+	_report_rows = []
+	var m := _fresh_report_menu()
+	m.add_item("Report whom to %s?" % elder.short_name())
+	m.set_item_disabled(0, true)
+	m.add_separator()
+	for d in people:
+		var n: int = sim.word.player_seen_of(d).size()
+		m.add_item("%s%s" % [d.short_name(), "   (%d seen)" % n if n > 0 else ""], _report_rows.size())
+		_report_rows.append(func(): _open_seen_menu(elder, d))
+	_popup_report(m)
+
+
+func _open_seen_menu(elder, who) -> void:
+	var seen: Array = sim.word.player_seen_of(who)
+	_report_rows = []
+	var m := _fresh_report_menu()
+	m.add_item("What did you see %s do?" % who.short_name())
+	m.set_item_disabled(0, true)
+	m.add_separator()
+	if seen.is_empty():
+		m.add_item("(You haven't seen them do anything lately.)")
+		m.set_item_disabled(m.item_count - 1, true)
+	for r in seen:
+		var ago: int = int((sim.total_minutes - float(r["t"])) / 60.0)
+		m.add_item("%s  (%s)" % [r["line"], "just now" if ago < 1 else "%dh ago" % ago], _report_rows.size())
+		_report_rows.append(func(): act("tattle", [elder.id, who.id, sim.word.player_saw.find(r)]))
+	m.add_item("Back", _report_rows.size())
+	_report_rows.append(func(): open_report_menu(elder))
+	_popup_report(m)
+
+
+func _tattle(elder, who, r: Dictionary) -> void:
+	_end_report()
+	var res: String = sim.word.player_tattle(player, elder, who, r)
+	_toast({"taken": "%s nods. They will see to %s when they can." % [elder.short_name(), who.short_name()],
+		"not_an_offence": "%s doesn't think that is worth punishing." % elder.short_name(),
+		"already": "That has already been dealt with.", "refused": "That went nowhere."}.get(res, ""), 5.0)
+
+
+func _fresh_report_menu() -> PopupMenu:
+	if _report_menu != null and is_instance_valid(_report_menu):
+		_report_menu.queue_free()
+	_report_menu = PopupMenu.new()
+	_report_menu.max_size = Vector2i(900, 600)
+	_report_menu.id_pressed.connect(func(i: int): _report_rows[i].call_deferred())
+	_report_menu.popup_hide.connect(func(): _check_report_closed.call_deferred())
+	sim.ui.add_child(_report_menu)
+	return _report_menu
+
+
+func _popup_report(m: PopupMenu) -> void:
+	var vp: Vector2 = sim.get_viewport().get_visible_rect().size
+	m.popup(Rect2i(Vector2i(int(vp.x * 0.3), int(vp.y * 0.2)), Vector2i.ZERO))
+
+
+func _check_report_closed() -> void:
+	await sim.get_tree().process_frame
+	if _report_menu == null or not is_instance_valid(_report_menu) or not _report_menu.visible:
+		if _report_menu == null or not is_instance_valid(_report_menu) or not _report_menu.visible:
+			_end_report()
+
+
+func _end_report() -> void:
+	if _report_speed >= 0 and (_report_menu == null or not is_instance_valid(_report_menu) or not _report_menu.visible):
+		sim.set_speed(maxi(1, _report_speed))
+		_report_speed = -1
+
+
+func _do_strike(who, blade: bool) -> void:
+	if who.is_down():
+		return
+	var word = sim.word
+	player.say("Take this!" if not blade else "(the blade flashes)")
+	who.take_hit("cut" if blade else "bruise", (0.55 if blade else 0.3) * (0.6 + player.combat_skill()))
+	who.add_grudge(player, 0.5, "attacked me")
+	var silenced: bool = not word.reports_about(who, player).is_empty()
+	if who.is_down():
+		who.on_downed(player)
+		word.forget_witness(who)
+		sim.log_event("[b]%s strikes %s down.[/b]" % [sim.link(player), sim.link(who)], true)
+		_toast("%s is down.%s" % [who.short_name(), " Whatever they saw, they will not say it today." if silenced else ""])
+	else:
+		sim.log_event("%s hits %s!" % [sim.link(player), sim.link(who)], true)
+		who.say("Ow! Help! %s attacks me!" % player.given_name)
+		word.witness(who, player, "armed_assault" if blade else "assault", "attacking them", who)
+	word.saw_deed(player, "armed_assault" if blade else "assault", "attacking %s" % who.short_name(), who, {}, -1, [who])
+
+
+func _do_kill(who) -> void:
+	if who.get("dead") == true:
+		return
+	sim.word.kill(player, who, "murder")
+	_toast("%s is dead. Pray nobody saw." % who.short_name(), 6.0)
+
+
+func _do_silence(who, method: String) -> void:
+	var r: String = sim.word.silence(player, who, method)
+	var msg := {"bribed": "%s pockets the coins. Their memory is suddenly short.", "refused": "%s refuses your coins, and now they have more to tell.",
+		"scared": "%s goes pale and swears they saw nothing.", "stood_firm": "%s will not be scared. Now they run faster.",
+		"held": "You hold %s back. They struggle, but for now they are going nowhere.", "knocked_out": "%s drops.", "killed": "%s is dead."}
+	_toast((msg[r] % who.short_name()) if msg.has(r) else "That did nothing.")
+	if r == "held":
+		player._start("held", 25.0, "Holding %s back" % who.short_name(), Callable())
+
+
+func _do_poison(who) -> void:
+	var k = sim.kitchen
+	if k.rat_bane <= 0:
+		_toast("The rat bane jar is empty.")
+		return
+	k.rat_bane -= 1
+	var plot: int = k._next_plot
+	k._next_plot += 1
+	k.plots[plot] = {"schemer": player.id, "target": who.id, "witnesses": {}, "day": sim.day()}
+	k.tainted[who.id] = {"by": player.id, "dose": sim.rng.randf_range(0.75, 1.1), "plot": plot}
+	player.add_memory("Rubbed rat bane into %s's bowl." % who.short_name(), 0.95)
+	sim.log_event("%s rubs rat bane into %s's bowl on the kitchen shelf." % [sim.link(player), sim.link(who)], false)
+	k._witness_check(player, plot, 7, 0.45, "rubbing something into %s's bowl" % who.given_name, "poisoning")
+	_toast("Rat bane in %s's bowl. Their next meal will be their last good one." % who.short_name())
+
+
+func _do_sabotage_node(i: int) -> void:
+	sim.season.sabotage_node(i, 0.45, player)
+	sim.word.saw_deed(player, "array_sabotage", "chipping the inscription off a Guardian Array stone")
+	_toast("You chip at the inscription. The Array hums, uneasy.")
+
+
+func _do_deface() -> void:
+	sim.season.add_favour(-0.1, "the altar defaced")
+	sim.log_event("%s smears ash across %s." % [sim.link(player), sim.focus["short"]], false)
+	sim.word.saw_deed(player, "desecration", "defacing %s" % sim.focus["short"])
+	_toast("You smear ash over %s. Heaven noticed. Did anyone else?" % sim.focus["short"])
+
+
+func _do_arson(t: Vector2i) -> void:
+	if not sim.start_fire(t, player, "a fire set by hand"):
+		_toast("Nothing here will catch.")
+		return
+	_toast("The flames take. Walk away slowly.")
+
+
 # ---------------------------------------------------------------- feed hooks
 
 ## Every feed entry passes through here as it is logged.
@@ -1240,6 +1425,7 @@ func on_event(entry: Dictionary) -> void:
 		entry["known"] = entry["public"]
 	else:
 		knowledge.judge(entry)
+		_note_seen(entry, ids)
 	if entry_visible(entry):
 		if sim.ui != null and sim.ui.alerts != null:
 			sim.ui.alerts.on_entry(entry)
@@ -1248,6 +1434,36 @@ func on_event(entry: Dictionary) -> void:
 		if skipping and float(entry.get("interest", 0.0)) >= 0.8:
 			skipping = false
 			_toast("Stopped skipping: something is happening.")
+
+
+## What the player's own eyes caught goes in the tattle list (word.gd): the first person named in
+## the line is who did it. A secret the player watched happen is no secret to them.
+func _note_seen(entry: Dictionary, ids: Array) -> void:
+	if sim.get("word") == null or player == null or ids.is_empty() or ids[0] == player.id or not sim.by_id.has(ids[0]):
+		return
+	var who = sim.by_id[ids[0]]
+	if who.get("fight") != null:
+		return   # blow-by-blow of a duel or a spar is not a misdeed
+	if not knowledge.can_see_person(who) or absi(who.tile.x - player.tile.x) + absi(who.tile.y - player.tile.y) > 10 or player.asleep:
+		return
+	var re := RegEx.new()
+	re.compile("\\[[^\\]]*\\]")
+	var line: String = re.sub(entry["text"], "", true).strip_edges()
+	var stamp := RegEx.new()
+	stamp.compile("^(\\([a-z]+\\)\\s*)?Day \\d+ [\\d:]+ [ap]\\.m\\.\\s*")
+	line = stamp.sub(line, "").strip_edges()
+	# Thoughts, plans and feelings are not something anyone can see.
+	for w in [" plans ", " decides ", " thinking ", "grudge", "ambition", " feels ", " wonders ", " hopes ", " wants "]:
+		if line.contains(w):
+			return
+	if not entry["public"]:
+		if sim.word.classify(line.trim_prefix(who.short_name())) == "":
+			return   # a quiet moment, not worth remembering
+		entry["known"] = true   # a misdeed done in front of you is no secret to you
+	if line.length() > 140:
+		line = line.substr(0, 137) + "..."
+	var rest: String = line.trim_prefix(who.short_name()).strip_edges()
+	sim.word.note_player_saw(who, rest, "", -1, line)
 
 
 func entry_visible(entry: Dictionary) -> bool:
@@ -1581,6 +1797,25 @@ func _exec(c: String, a: Array):
 			return _post_tea(float(a[0]), int(a[1]))
 		"nudge":
 			sim.nudge(str(a[0]), a.slice(1))
+		"deface":
+			_do_deface()
+		"arson":
+			_do_arson(Vector2i(int(a[0]), int(a[1])))
+		"sabotage":
+			_do_sabotage_node(int(a[0]))
+		"kill":
+			_do_kill(_who(a[0]))
+		"strike":
+			_do_strike(_who(a[0]), bool(a[1]))
+		"silence":
+			_do_silence(_who(a[0]), str(a[1]))
+		"poison":
+			_do_poison(_who(a[0]))
+		"tattle":
+			var ws: Array = sim.word.player_saw
+			var wi := int(a[2])
+			if wi >= 0 and wi < ws.size():
+				_tattle(_who(a[0]), _who(a[1]), ws[wi])
 		"beast_bout":
 			_beast_bout(str(a[0]))
 		"engage":
