@@ -45,12 +45,15 @@ const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
 const SeasonSave = preload("res://scripts/save/season_save.gd")
 const WorldMemory = preload("res://scripts/items/world_memory.gd")
 const CombatView = preload("res://scripts/combat_view/combat_view.gd")
+const Standing = preload("res://scripts/standing.gd")
+const Animals = preload("res://scripts/animals.gd")
+const Authority = preload("res://scripts/authority.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
-## The world (pantheon and clans) stays the same across Seasons; the Season seed picks this
-## Season's god and temple from it. (Saving a per-player world is a later step.)
-@export var world_seed := 1
+## Every Season is its own world: by default (0) the pantheon and clans are drawn fresh from the
+## Season seed, so nothing carries over. Set a number to pin one world for testing.
+@export var world_seed := 0
 ## Off = the hand-made map from the first slice, with a random focus.
 @export var generate_temple := true
 
@@ -128,6 +131,10 @@ var roofs                      # tile roofs that fade on hover or when someone i
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
+var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
+var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
+var authority                  # who can scold or punish whom (scripts/authority.gd)
+var _to_bury: Array = []       # the newly dead, taken out of the cast at the start of the next step
 
 var total_minutes := START_MINUTE
 var speed_index := 1
@@ -190,7 +197,7 @@ func _ready() -> void:
 	season_seed = s
 	rng.seed = s
 
-	world = WorldGen.get_world(world_seed)
+	world = WorldGen.get_world(world_seed if world_seed != 0 else s)
 	if generate_temple:
 		temple = WorldGen.generate_temple(world, rng, -1, GameSetup.size_scale() if GameSetup.active else 1.0)
 	if not temple.is_empty() and not temple["layout"].is_empty():
@@ -327,6 +334,13 @@ func _ready() -> void:
 			log_event("%s: %s" % ["Last year" if int(e["ago"]) == 1 else "%d years ago" % int(e["ago"]), e["text"]], true)
 	law = Discipline.new()
 	law.setup(self)
+	standing = Standing.new()
+	standing.setup(self, season_seed * 31 + 5)
+	authority = Authority.new()
+	authority.setup(self, season_seed * 41 + 3)
+	animals = Animals.new()
+	add_child(animals)
+	animals.setup(self, season_seed * 37 + 11)
 	_new_day()
 	for d in cast:
 		d.asleep = true
@@ -452,10 +466,21 @@ func _process(delta: float) -> void:
 		ui.refresh()
 
 
+## Called by disciple.die(): leaves the cast (safely, between steps) but the body stays on the map.
+func bury(d) -> void:
+	if not _to_bury.has(d):
+		_to_bury.append(d)
+
+
 func _sim_step(m: float) -> void:
 	if mode != null:
 		mode.before_step(steps)   # the player's journaled choices for this minute, tea parties
 	steps += 1
+	for d in _to_bury:
+		cast.erase(d)
+		if selected == d:
+			pass   # the player can still look at the body
+	_to_bury.clear()
 	total_minutes += m
 	var mod := minute_of_day()
 	if day() != day_started and mod >= DAY_ROLLOVER:
@@ -478,6 +503,10 @@ func _sim_step(m: float) -> void:
 	if kin != null:
 		kin.step(m)
 	structures.step(m)
+	if animals != null:
+		animals.step(m)
+	if authority != null:
+		authority.npc_step(m)
 
 
 func _once(key: String) -> bool:
@@ -603,6 +632,9 @@ func _make_building_styles() -> void:
 
 
 func _new_day() -> void:
+	if combat.encounter != null:
+		combat.encounter.check_pacts()
+		combat.encounter.check_contraband()   # before incense_lit resets: yesterday's incense counts
 	season.new_day()
 	day_started = day()
 	daily_posted = false
@@ -611,8 +643,13 @@ func _new_day() -> void:
 	events_today = SCHEDULE.duplicate(true)
 	progression.assign_duties()
 	elders.new_day()
-	for d in cast:
+	for d in cast.duplicate():
 		d.new_day()
+	# Bodies are carried to the Buddha Hall for the wake overnight.
+	for d in by_id.values():
+		if d.get("dead") == true and d.visible and day() > int(d.died_day):
+			d.visible = false
+			d.set_process(false)
 	if outdoors != null:
 		outdoors.new_day()
 	combat.add_todays_duels()
@@ -635,6 +672,10 @@ func _new_day() -> void:
 		kin.new_day()
 	if day() > 1 and persist and not replaying:
 		call_deferred("save_season", true)   # autosave at dawn
+	if standing != null:
+		standing.new_day()
+	if authority != null:
+		authority.new_day()
 
 
 # ---------------------------------------------------------------- fire, smoke and temperature

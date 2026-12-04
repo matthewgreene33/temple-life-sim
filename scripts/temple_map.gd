@@ -552,9 +552,33 @@ func find_path(from: Vector2i, to: Vector2i) -> Array:
 
 
 func random_courtyard_tile(rng: RandomNumberGenerator) -> Vector2i:
-	if courtyard_tiles.is_empty():
+	var open: Array = reachable_courtyard()
+	if open.is_empty():
 		return BOARD_FRONT
-	return courtyard_tiles[rng.randi_range(0, courtyard_tiles.size() - 1)]
+	return open[rng.randi_range(0, open.size() - 1)]
+
+
+var _reach_cache: Array = []
+var _reach_for := -1
+
+## Courtyard tiles you can actually walk to from the gate (some layouts leave walled-in pockets).
+func reachable_courtyard() -> Array:
+	if _reach_for == courtyard_tiles.size() and not _reach_cache.is_empty():
+		return _reach_cache
+	var seen := {GATE_INSIDE: true}
+	var q: Array = [GATE_INSIDE]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + o
+			if not seen.has(n) and walkable(n):
+				seen[n] = true
+				q.append(n)
+	_reach_cache = courtyard_tiles.filter(func(t): return seen.has(t))
+	if _reach_cache.is_empty():
+		_reach_cache = courtyard_tiles.duplicate()
+	_reach_for = courtyard_tiles.size()
+	return _reach_cache
 
 
 # ---------------------------------------------------------------- seats

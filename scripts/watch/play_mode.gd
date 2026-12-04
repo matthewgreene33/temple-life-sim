@@ -166,6 +166,193 @@ func _free_bed(id: int) -> Dictionary:
 	return sim.map.beds[0]
 
 
+## Anyone can cook. At the stove from up to an hour before a meal until it is served.
+## Go at the great beast: walk up to it, then fight (or tame, seal, bargain) in two-minute
+## bouts through the same combat rounds the NPCs use, chasing it if it moves, until it is
+## gone, you go down, or you do something else.
+func engage_beast(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active():
+		return
+	var enc = c._get_encounter()
+	enc.approach[player.id] = how
+	_order({"kind": "call", "who": c.beast, "cmd": ["beast_bout", how]})
+
+
+func _beast_bout(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active() or player.is_down():
+		return
+	var b = c.beast
+	if b.tile != player.tile:
+		player.facing = (b.tile - player.tile).sign()
+	var words := {"fight": "Fighting", "tame": "Calming", "seal": "Sealing", "bargain": "Bargaining with"}
+	player._start("fight_beast", 2.0, "%s the %s" % [words.get(how, "Fighting"), b.beast_name],
+		func(): _beast_again(how))
+
+
+func _beast_again(how: String) -> void:
+	var c = sim.combat
+	if c == null or c.beast == null or not c.beast_active() or player.is_down() or not _pending.is_empty():
+		return
+	var b = c.beast
+	if absi(b.tile.x - player.tile.x) + absi(b.tile.y - player.tile.y) <= 2:
+		_beast_bout(how)
+	else:
+		engage_beast(how)
+
+
+# ---------------------------------------------------------------- chores that keep going
+
+var _chore := ""          # "dust:<room>", "sweep", "water", "wood"; "" = not doing a chore
+
+
+## The self-menu entry for today's assigned chore, or "" if there is none left.
+func chore_label() -> String:
+	if player.chores_done or player.job == "":
+		return ""
+	if player.job == "dust":
+		return "Do your chore: dust the %s" % sim.map.room_name(player.duty_room) if player.duty_room != "" else ""
+	var J: Dictionary = sim.progression.JOBS.get(player.job, {})
+	if J.is_empty() or not ["sweep", "water", "wood"].has(player.job):
+		return ""
+	return "Do your chore: %s (%d/%d)" % [J["name"].to_lower(), player.job_count, int(J["quota"])]
+
+
+## Start a chore and keep at it, moving from spot to spot, until it is done or you do something else.
+## "" means today's assigned chore.
+func start_chore(which: String) -> void:
+	if which == "":
+		which = ("dust:" + player.duty_room) if player.job == "dust" else player.job
+	if which.begins_with("dust:") and not player.has_tool("broom"):
+		_toast("You need a broom from the woodshed to dust.")
+		return
+	_order({"kind": "walk", "tile": player.tile})   # clears whatever you were doing
+	_pending = {}
+	_chore = which
+	_chore_queue.clear()
+	_chore_step()
+
+
+func _chore_stop(msg: String) -> void:
+	_chore = ""
+	_chore_queue.clear()
+	player.burden = ""
+	if msg != "":
+		_toast(msg)
+
+
+func _chore_step() -> void:
+	var map = sim.map
+	if _chore.begins_with("dust:"):
+		var room: String = _chore.substr(5)
+		var t: Vector2i = map.dustiest_tile(room, player.id)
+		if t.x < 0 or map.dust[map.idx(t)] <= 0.12 or map.room_avg_dust(room) < 0.08:
+			_chore_stop("The %s is clean." % map.room_name(room))
+			return
+		if not player.has_tool("broom"):
+			_chore_stop("You need a broom to keep dusting.")
+			return
+		_order({"kind": "dust", "tile": t, "chore": true})
+	else:
+		var J: Dictionary = sim.progression.JOBS[_chore]
+		if player.job == _chore and player.job_count >= int(J["quota"]):
+			if not player.chores_done:
+				player.chores_done = true
+				sim.log_event("%s finishes %s." % [sim.link(player), J["name"].to_lower()], true)
+			_chore_stop("Chore done: %s." % J["name"].to_lower())
+			return
+		if _chore_queue.is_empty():
+			var job: String = _chore
+			_chore_queue = sim.progression.steps_for(player, job, func(): _chore_rep_for(job))
+		_run_chore_step()
+		return
+	if _pending.is_empty() and player.activity == "":
+		_chore_stop("")   # couldn't get there: stop instead of trying every frame
+
+
+var _chore_queue: Array = []   # remaining steps of the current repetition (progression.steps_for)
+
+
+## Walk steps become walking orders; act steps start the action with its facing and done.
+func _run_chore_step() -> void:
+	while not _chore_queue.is_empty():
+		var st: Dictionary = _chore_queue.pop_front()
+		if st.has("walk"):
+			if st["walk"] == player.tile:
+				continue
+			_order({"kind": "walk", "tile": st["walk"], "chore": true})
+			if _pending.is_empty():
+				_chore_stop("You can't get there.")
+			return
+		if st.has("act"):
+			player.plan = [st]
+			player._next_step()
+			return
+
+
+func _chore_rep_for(job: String) -> void:
+	if player.job == job:
+		player.job_count += 1
+
+
+## The meal the stove can be cooked for now: one starting within the hour.
+func _next_meal() -> Dictionary:
+	var m: float = sim.minute_of_day()
+	for ev in sim.events_today:
+		if ev.get("kind", "") == "meal" and float(ev["start"]) > m - 5.0 and float(ev["start"]) - m <= 60.0:
+			return ev
+	return {}
+
+
+func _do_cook(choice: Dictionary = {}) -> void:
+	var next: Dictionary = _next_meal()
+	if next.is_empty():
+		_toast("Nothing to cook for yet: come back within the hour before a meal.")
+		return
+	player.face_tile = sim.map.COOK_SPOT + Vector2i(1, 1)
+	if not choice.is_empty():
+		sim.kitchen.choose_dish(player, next, choice)
+	player._start_until("cook", float(next["start"]) + 5.0, "Cooking %s" % next["name"].to_lower(), Callable())
+	if sim.kitchen.cook() != null and sim.kitchen.cook() != player:
+		sim.log_event("%s takes over the stove to cook %s." % [sim.link(player), next["name"].to_lower()], true)
+
+
+## Take control of anyone: their body, history, role and duties become yours. The person you
+## were carries on under their own mind. Works by turning the person into a PlayerCharacter in
+## place (set_script keeps every reference other systems hold to them).
+func take_over(d) -> void:
+	if d == null or d == player or d.get("dead") or d.get("gone"):
+		return
+	var keep := {}
+	for prop in d.get_property_list():
+		if prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			keep[prop["name"]] = d.get(prop["name"])
+	var pos: Vector2 = d.position
+	var vis: bool = d.visible
+	var old = player
+	d.set_script(PlayerCharacter)
+	for k in keep.keys():
+		d.set(k, keep[k])
+	d.position = pos
+	d.visible = vis
+	d.controlled = false
+	if old != null:
+		old.set_controlled(false)
+		old.selected = false
+	player = d
+	if sim.get("crime") != null:
+		sim.crime.register(d)
+	if sim.get("law") != null:
+		sim.law.register(d)
+	d.set_controlled(not watch)
+	sim.log_event("[b]You are now %s[/b] (%s, %s)." % [sim.link(d), d.rank, d.role], true)
+	sim.select(d)
+	if sim.ui != null:
+		sim.ui.rebuild_feed()
+		sim.ui.refresh()
+
+
 func is_player(d) -> bool:
 	return d != null and d == player
 
@@ -252,9 +439,14 @@ func _process(delta: float) -> void:
 		if dir != Vector2i.ZERO:
 			_walk_path.clear()
 			_pending = {}
+			if _chore != "":
+				_chore_stop("")
 		else:
 			dir = _auto_direction()
-		var rate := 3.5 * sqrt(maxf(1.0, float(sim.speed())))
+			if _chore != "" and _pending.is_empty() and _walk_path.is_empty() and player.activity == "" \
+					and not player.is_stepping() and not player.is_down():
+				act("chore_step", [])
+		var rate: float = 3.5 * sqrt(maxf(1.0, float(sim.speed()))) * player.burden_mult()
 		var b_tile: Vector2i = player.tile
 		var b_face: Vector2i = player.facing
 		var b_tgt: Vector2i = player.step_target
@@ -334,10 +526,32 @@ func recentre() -> void:
 
 # ---------------------------------------------------------------- input
 
+## Left-click on open ground walks you there. A person, beast, object or anything with a label
+## under the cursor is left to main's click (inspect), so labels still work.
+func _left_click_walk(world: Vector2) -> bool:
+	var map = sim.map
+	var t: Vector2i = map.world_to_tile(world)
+	if not map.walkable(t) or map.objects.has(t):
+		return false
+	for d in sim.cast:
+		if d.position.distance_to(world) < 22.0:
+			return false
+	if sim.combat != null and sim.combat.beast != null and is_instance_valid(sim.combat.beast) \
+			and sim.combat.beast.position.distance_to(world) < 40.0:
+		return false
+	if t == map.BOARD_FRONT:
+		return false
+	_order({"kind": "walk", "tile": t})
+	return true
+
+
 ## Returns true when the event was handled here and main should ignore it.
 func handle_input(event: InputEvent) -> bool:
 	if replaying:
 		return true   # the Season is being restored: hands off until it is done
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not watch:
+		if _left_click_walk(sim.get_global_mouse_position()):
+			return true
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed:
 			_rc_pos = event.position
@@ -443,9 +657,26 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Watch the fight", func(): sim.combat_view.watch(who))
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
+			var cj: String = chore_label()
+			if cj != "":
+				add.call(title, cj, func(): act("chore", [""]))
+			var enc_y = sim.combat._get_encounter() if sim.combat != null else null
+			if enc_y != null:
+				for v in enc_y.vessels_for(player):
+					var vv: Dictionary = v
+					add.call(title, "Try to unseal the %s from %s" % [vv["beast"], vv["name"]], func(): act("unseal", [enc_y.vessels.find(vv)]))
 			continue
+		if not who.get("dead"):
+			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
+			var au = sim.get("authority")
+			if au != null:
+				var why: String = "slacking" if who.activity in ["nap", "slack"] else ""
+				add.call(title, "Scold %s" % who.short_name(), func(): _order({"kind": "call", "who": who, "cmd": ["scold", who.id, why]}))
+				add.call(title, "Order them to kneel", func(): _order({"kind": "call", "who": who, "cmd": ["punish", who.id, "kneel", why]}))
+				add.call(title, "Order them to scrub the flagstones", func(): _order({"kind": "call", "who": who, "cmd": ["punish", who.id, "scrub", why]}))
+				add.call(title, "Send them to bed without supper", func(): _order({"kind": "call", "who": who, "cmd": ["punish", who.id, "no_supper", why]}))
 			add.call(title, "Challenge to a duel", func(): _order({"kind": "challenge", "who": who}))
 			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "cmd": ["pickpocket", who.id]}))
 			if who.activity == "train":
@@ -458,6 +689,20 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if who.carrying != null and who.carrying["owner"] == player.id:
 				add.call(title, "Snatch back your %s" % who.carrying["name"], func(): _order({"kind": "call", "who": who, "cmd": ["snatch", who.id]}))
 		add.call(title, "Inspect", func(): sim.select(who))
+	# --- a great beast under the cursor
+	var bst = sim.combat.beast if sim.combat != null else null
+	if bst != null and is_instance_valid(bst) and not watch and sim.combat.beast_active() \
+			and (bst.position.distance_to(world) < 40.0 or map.world_to_tile(bst.position) == t or bst.tile == t):
+		var bt: String = "The %s" % bst.beast_name
+		add.call(bt, "Attack it", func(): act("engage", ["fight"]))
+		add.call(bt, "Try to tame it", func(): act("engage", ["tame"]))
+		var held: int = sim.rituals.talismans_of(player) if sim.rituals != null else 0
+		if held > 0:
+			add.call(bt, "Seal it with a talisman (%d carried)" % held, func(): act("engage", ["seal"]))
+		else:
+			add.call(bt, "Seal it (you need a talisman from the box by the altar)", Callable(), true)
+		if bst.intelligence == "speaking":
+			add.call(bt, "Speak with it", func(): act("engage", ["bargain"]))
 	# --- what stands on the tile
 	var obj: String = map.objects.get(t, "")
 	if not watch:
@@ -484,6 +729,16 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(ttl, "Sit and eat%s" % ((": " + dish) if dish != "" else ""), func(): _order({"kind": "eat", "tile": seat_t}))
 				elif obj == "seat":
 					add.call(ttl, "Sit here", func(): _order({"kind": "sit", "tile": seat_t}))
+		if obj == "stove":
+			var next_meal: Dictionary = _next_meal()
+			if next_meal.is_empty():
+				add.call("Stove", "Cook the next meal (come back within the hour before a meal)", Callable(), true)
+			else:
+				var mname: String = next_meal["name"].to_lower()
+				add.call("Stove", "Cook %s: whatever you usually make" % mname, func(): _order({"kind": "call", "tile": map.COOK_SPOT, "cmd": ["cook"]}))
+				for opt in sim.kitchen.menu_options(next_meal):
+					var o: Dictionary = opt
+					add.call("Stove", "Cook %s: %s" % [mname, o["label"]], func(): _order({"kind": "call", "tile": map.COOK_SPOT, "cmd": ["cook", o]}))
 		if t == map.BOARD or t == map.BOARD_FRONT:
 			add.call("Notice board", "Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT}))
 		if t == player.bed_tile:
@@ -501,6 +756,19 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(ct, "Slip the %s back" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "cmd": ["return", owner.id]}))
 		if sim.rituals != null and t.distance_to(sim.rituals.STICKS_SPOT) <= 1.5:
 			add.call("Cup of fortune sticks", "Draw a fortune stick", func(): _order({"kind": "call", "tile": sim.rituals.STICKS_SPOT, "cmd": ["stick"]}))
+		var enc_t = sim.combat._get_encounter() if sim.combat != null else null
+		if enc_t != null:
+			for v in enc_t.vessels_for(player, t):
+				var vt: Dictionary = v
+				add.call(vt["name"].capitalize(), "Try to unseal the %s" % vt["beast"], func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["unseal", enc_t.vessels.find(vt)]}))
+		if sim.rituals != null and t.distance_to(sim.rituals.TALISMAN_SPOT) <= 1.5:
+			var rr = sim.rituals
+			var tb: String = "Talisman box (%d inside)" % rr.talisman_box
+			if rr.talisman_box > 0:
+				add.call(tb, "Take a talisman", func(): _order({"kind": "call", "tile": rr.TALISMAN_SPOT, "cmd": ["take_talisman"]}))
+			else:
+				add.call(tb, "Take a talisman (the box is empty)", Callable(), true)
+			add.call(tb, "Paint a new talisman (half an hour)", func(): _order({"kind": "call", "tile": rr.TALISMAN_SPOT, "cmd": ["paint_talisman"]}))
 		if sim.rituals != null and t.distance_to(sim.rituals.DRUM_SPOT) <= 1.5:
 			add.call("Drum and bell", "Strike the drum and ring the bell", func(): _order({"kind": "call", "tile": sim.rituals.DRUM_SPOT, "cmd": ["drum"]}))
 		if obj == "woodpile" or obj == "log":
@@ -530,16 +798,25 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call(ft2, "Lend a hand (repair or tend)", func(): _order({"kind": "call", "tile": t, "near": not map.walkable(t), "cmd": ["repair", t.x, t.y]}))
 				if broken or roof_bad:
 					add.call(ft2, "Post a work order", func(): act("work_order", [t.x, t.y]))
-			if watch == false and (st.parts.has(t) or roof_bad):
-				pass
+			if st.parts.has(t) and not bool(st.parts[t]["broken"]):
+				var pn: String = st.parts[t]["name"].capitalize()
+				add.call(pn, "Smash it", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["smash", t.x, t.y]}))
 		# --- the ground itself
 		if t in map.training_spots:
 			add.call("Training ground", "Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]}))
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
 			if player.has_tool("broom"):
 				add.call("Floor", "Dust here", func(): _order({"kind": "dust", "tile": t}))
+				var room_here: String = map.room_at(t)
+				add.call("Floor", "Dust the whole %s" % map.room_name(room_here), func(): act("chore", ["dust:" + room_here]))
 			else:
 				add.call("Floor", "Dust here (you need a broom from the shed)", func(): _toast("Fetch a broom from the woodshed first."), true)
+		if t == map.WELL_SIDE or obj == "well":
+			add.call("Well", "Haul water to the kitchen vat", func(): act("chore", ["water"]))
+		if obj == "woodpile" or t.distance_to(sim.kitchen.CHOP_SPOT) <= 1.5:
+			add.call("Woodpile", "Chop firewood", func(): act("chore", ["wood"]))
+		if map.walkable(t) and map.room_at(t) == "courtyard":
+			add.call("Ground", "Sweep the courtyard", func(): act("chore", ["sweep"]))
 		if map.walkable(t):
 			add.call("Ground", "Walk here", func(): _order({"kind": "walk", "tile": t}))
 	if groups.is_empty():
@@ -586,6 +863,29 @@ func _fill_menu(m: PopupMenu, items: Array) -> void:
 		_menu_actions.append(it[1])
 
 
+func _do_unseal(v: Dictionary) -> void:
+	var res: String = sim.combat._get_encounter().try_unseal(player, v)
+	match res:
+		"no_talisman":
+			_toast("Breaking a seal takes a talisman. There is a box of them by the altar.")
+		"busy":
+			_toast("Not while another beast is loose in the temple.")
+		"failed":
+			_toast("The seal holds. Your talisman burns to ash and something inside laughs at you.")
+
+
+func _do_take_talisman() -> void:
+	if sim.rituals.take_talisman(player):
+		_toast("You take a yellow talisman and tuck it in your sleeve. (%d carried, %d left in the box)" % [sim.rituals.talismans_of(player), sim.rituals.talisman_box])
+	else:
+		_toast("The talisman box is empty. Someone will have to paint more.")
+
+
+func _do_paint_talisman() -> void:
+	player.face_tile = sim.rituals.TALISMAN_SPOT + Vector2i(-1, 0)
+	player._start("paint_talisman", 30.0, "Painting a talisman in cinnabar", func(): sim.rituals.painted_talisman(player))
+
+
 func _do_drum() -> void:
 	var r = sim.rituals
 	if sim.minute_of_day() > 330.0 and r.drum_result == "":
@@ -598,6 +898,8 @@ func _do_drum() -> void:
 
 
 func _order(o: Dictionary) -> void:
+	if not o.get("chore", false) and _chore != "":
+		_chore_stop("")   # anything you order yourself interrupts a running chore
 	if sim.speed_index == 0:
 		_toast("Paused: you can look around, but not act.")
 		return
@@ -1279,6 +1581,33 @@ func _exec(c: String, a: Array):
 			return _post_tea(float(a[0]), int(a[1]))
 		"nudge":
 			sim.nudge(str(a[0]), a.slice(1))
+		"beast_bout":
+			_beast_bout(str(a[0]))
+		"engage":
+			engage_beast(str(a[0]))
+		"chore":
+			start_chore(str(a[0]))
+		"chore_step":
+			_chore_step()
+		"take_over":
+			take_over(_who(a[0]))
+		"scold":
+			sim.authority.scold(player, _who(a[0]), str(a[1]))
+		"punish":
+			sim.authority.punish(player, _who(a[0]), str(a[1]), str(a[2]))
+		"cook":
+			_do_cook(a[0] if a.size() > 0 else {})
+		"take_talisman":
+			_do_take_talisman()
+		"paint_talisman":
+			_do_paint_talisman()
+		"smash":
+			sim.structures.player_smash(player, Vector2i(int(a[0]), int(a[1])))
+		"unseal":
+			var vs: Array = sim.combat._get_encounter().vessels
+			var vi := int(a[0])
+			if vi >= 0 and vi < vs.size():
+				_do_unseal(vs[vi])
 		_:
 			push_warning("Unknown journal command: %s" % c)
 	return null

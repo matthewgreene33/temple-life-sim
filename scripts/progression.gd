@@ -166,6 +166,15 @@ func assign_duties() -> void:
 		while slots.size() < n:
 			slots.append({"job": "dust", "room": DUST_ROOMS[i % DUST_ROOMS.size()]})
 			i += 1
+	# Mix the chores up once per Season (same order every day, so it is still a fair rotation);
+	# otherwise the first few people dust every room for the first five days.
+	var mix := RandomNumberGenerator.new()
+	mix.seed = int(sim.season_seed) * 31 + 7
+	for k in range(slots.size() - 1, 0, -1):
+		var j2 := mix.randi_range(0, k)
+		var tmp = slots[k]
+		slots[k] = slots[j2]
+		slots[j2] = tmp
 	for idx in n:
 		var slot: Dictionary = slots[(idx + sim.day()) % n]
 		var d = outers[idx]
@@ -383,16 +392,27 @@ func plan_job(d) -> Array:
 			sim.log_event("%s finishes %s." % [sim.link(d), j["name"].to_lower()], true)
 		return []
 	var done := Callable(self, "_job_rep").bind(d)
+	return steps_for(d, d.job, done)
+
+
+## The steps of one repetition of a chore. done runs when the repetition counts.
+func steps_for(d, job: String, done: Callable) -> Array:
+	var j: Dictionary = JOBS[job]
 	var mins: float = float(j["mins"]) * (1.3 - 0.5 * d.tv("diligence"))
-	match d.job:
+	match job:
 		"water":
+			# Two full buckets are heavy: the walk back is slow until strength catches up.
+			var k = sim.kitchen
 			return [{"walk": map.WELL_SIDE, "text": "Fetching water from the well"},
-				{"act": "job", "mins": 2.0, "text": "Drawing water"},
-				{"walk": map.REFECTORY_ENTRY, "text": "Carrying two buckets to the kitchen"},
-				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
+				{"act": "job", "mins": 2.0, "text": "Drawing water", "done": func(): d.burden = "water"},
+				{"walk": k.VAT_SPOT if k != null else map.REFECTORY_ENTRY, "text": "Staggering back with two full buckets"},
+				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": func():
+					d.burden = ""
+					if k != null:
+						k.water = minf(k.VAT_MAX, k.water + 2.0)
+					done.call()}]
 		"wood":
-			return [{"walk": Vector2i(39, 22) + Vector2i(0, d.job_count % 3), "text": "Going to the woodpile"},
-				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
+			return wood_steps(d, mins, j, done)
 		"kitchen":
 			return [{"walk": Vector2i(9, 26), "text": "Reporting to the kitchen"},
 				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
@@ -405,6 +425,29 @@ func plan_job(d) -> Array:
 	# sweep, patrol, repair: somewhere in the courtyard
 	return [{"walk": map.random_courtyard_tile(rng), "text": j["name"]},
 		{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
+
+
+## Splitting wood, one log at a time: axe from its peg (first time), a log from the pile, onto
+## the stump, split, then the halves into the basket. Each log in the basket counts.
+func wood_steps(d, mins: float, j: Dictionary, done: Callable) -> Array:
+	var k = sim.kitchen
+	var steps: Array = []
+	var has_axe: bool = d.get("tools") != null and d.tools.has("axe")
+	if d.job_count == 0 and not has_axe:
+		steps.append({"walk": k.AXE_SPOT, "text": "Fetching the axe"})
+		steps.append({"act": "job", "mins": 1.0, "text": "Taking the axe from its peg", "face": k.AXE_SPOT + Vector2i(0, -1),
+			"done": func(): if d.get("tools") != null and not d.tools.has("axe"): d.tools.append("axe")})
+	steps.append({"walk": k.LOG_SPOT, "text": "Going for a log"})
+	steps.append({"act": "job", "mins": 1.0, "text": "Picking up a log", "face": k.LOG_SPOT + Vector2i(0, 1)})
+	steps.append({"walk": k.CHOP_SPOT, "text": "Carrying a log to the stump"})
+	steps.append({"act": "job", "mins": 1.0, "text": "Setting the log on the stump", "face": k.CHOP_SPOT + Vector2i(0, 1)})
+	steps.append({"act": "chop", "mins": mins, "text": j["act_text"], "bark": j["bark"], "face": k.CHOP_SPOT + Vector2i(0, 1)})
+	steps.append({"walk": k.BASKET_SPOT, "text": "Carrying split wood to the basket"})
+	steps.append({"act": "job", "mins": 1.0, "text": "Stacking split wood in the basket", "face": k.BASKET_SPOT + Vector2i(0, 1),
+		"done": func():
+			k.split_wood += 1.0
+			done.call()})
+	return steps
 
 
 func _job_rep(d) -> void:

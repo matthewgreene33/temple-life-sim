@@ -36,6 +36,7 @@ const REALMS := [
 const PRACTICE := {
 	"dust": {"footwork": 1.0},
 	"train": {"stance": 1.0, "striking": 0.6},
+	"chop": {"striking": 1.0, "strength": 0.4},
 	"fight": {"footwork": 1.5, "striking": 1.5},
 	"meditate": {"breathing": 0.8},
 	"breathe": {"breathing": 1.0},
@@ -56,6 +57,10 @@ const JOB_PRACTICE := {
 	"herbs": {"scripture": 0.6, "breathing": 0.4},
 }
 const BASE_RATE := 0.0006
+## Training burns food: extra hunger per minute on top of the everyday rate (disciple.gd tick).
+const TRAIN_HUNGER := {"train": 0.0025, "fight": 0.004, "meditate": 0.0008, "breathe": 0.0008}
+const FULL_STOMACH := 0.25      # hunger below this: training on a full stomach
+const EMPTY_STOMACH := 0.7      # hunger above this: training hungry
 const MARTIAL := ["stance", "striking", "footwork"]
 
 ## Which technique tags the temple's focus favours.
@@ -254,11 +259,22 @@ func learn_mult(d, act: String) -> float:
 	if d.health() < 0.6:
 		mult *= 0.6
 	mult *= 1.0 + d.fortune
+	if TRAIN_HUNGER.has(act):
+		mult *= stomach_mult(d)
 	if (act == "train" or act == "meditate" or act == "breathe") and teacher_near(d) != null:
 		mult *= 1.5
 	if sim.focus.get("blessing", "") == "combat" and (act == "train" or act == "fight"):
 		mult *= 1.3
 	return mult
+
+
+## A full stomach makes training stick; an empty one makes it a struggle.
+func stomach_mult(d) -> float:
+	if d.hunger < FULL_STOMACH:
+		return 1.3
+	if d.hunger > EMPTY_STOMACH:
+		return 0.6
+	return 1.0
 
 
 func practise(d, skill: String, amount: float) -> void:
@@ -277,6 +293,8 @@ func on_activity(d, act: String, m: float) -> void:
 		weights = JOB_PRACTICE.get(d.job, {})
 	else:
 		weights = PRACTICE.get(act, {})
+	if TRAIN_HUNGER.has(act):
+		d.hunger = minf(1.0, d.hunger + float(TRAIN_HUNGER[act]) * m)
 	if not weights.is_empty():
 		var mult := learn_mult(d, act) * BASE_RATE * m
 		for k in weights.keys():

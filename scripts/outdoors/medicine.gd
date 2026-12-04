@@ -188,6 +188,11 @@ func _progress(d, m: float) -> void:
 				i["kind"] = "fever"
 				sim.log_event("%s's chill turns into a %s." % [sim.link(d), ILLNESS["fever"]["name"]], true)
 	i["sev"] = sev
+	# The Weeping Cough at its worst, untreated, can kill.
+	if i["kind"] == "plague" and sev >= 0.95 and not treated and rng.randf() < 0.002 * m:
+		illness.erase(d.id)
+		d.die("illness")
+		return
 	d.wounds["sick"] = sev * float(ILLNESS[i["kind"]]["hurt"])
 	if sev > 0.2:
 		d.energy = maxf(0.0, d.energy - m * 0.0004)
@@ -309,6 +314,8 @@ func needs_care(d) -> bool:
 	var i := ill(d)
 	if not i.is_empty() and (i["known"] or float(i["sev"]) > 0.25):
 		return true
+	if float(d.get("meridians")) < 0.6:
+		return true   # torn meridians after a qi deviation
 	return d.health() < 0.75
 
 
@@ -351,6 +358,15 @@ func treat(doc, d) -> String:
 			d.wounds[wk] = maxf(0.0, float(d.wounds[wk]) - 0.06 - 0.06 * sk)
 			done.append(_basic_care(wk))
 		used += 1
+	# Cultivators: pills mend torn meridians, and a spare Qi-Gathering Pill feeds their qi.
+	if float(d.get("meridians")) < 0.85 and int(stock.get("mending_pill", 0)) > 0:
+		var pw: float = _use("mending_pill")
+		d.meridians = minf(1.0, float(d.meridians) + 0.3 * pw)
+		done.append("mends %s's meridians with %s" % [d.short_name(), remedy_name("mending_pill")])
+	elif int(d.get("realm")) >= 1 and float(d.wounds.get("internal", 0.0)) < 0.08 and int(stock.get("qi_pill", 0)) > 1:
+		var pw2: float = _use("qi_pill")
+		d.qi = minf(0.99, float(d.qi) + 0.15 * pw2)
+		done.append("gives %s a %s to help their cultivation" % [d.short_name(), remedy_name("qi_pill")])
 	d.hunger = minf(d.hunger, 0.3)
 	d.add_affection(doc, 0.06)
 	d.add_memory("Was cared for by %s in the Medicine Hall." % doc.short_name(), 0.3)

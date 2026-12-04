@@ -176,6 +176,12 @@ func take_pending_beast():
 	approach.clear()
 	_noted.clear()
 	seal_progress = 0.0
+	# A beast that escaped half-sealed comes back with the old talismans still on it.
+	var half: float = float(L.get("half_sealed", 0.0))
+	if half > 0.0:
+		seal_progress = half * 0.6
+		b.seal_frac = seal_progress
+		b.title = "%s, the one we almost sealed" % b.title
 	bargained_this_visit = false
 	_ability_acc = 0.0
 	return b
@@ -196,6 +202,8 @@ func arrival_text(b) -> String:
 
 ## Called once per combat round while the beast is in the temple, before the blows.
 func round_start(b, near: Array) -> void:
+	if _guardian_beast_meets(b):
+		return
 	_pick_approaches(b, near)
 	_abilities(b)
 	_speak(b)
@@ -214,7 +222,7 @@ func _pick_approaches(b, near: Array) -> void:
 			a = "bargain"
 		elif D.TEMPERAMENTS[b.temperament]["tame"] > 0.2 and d.tv("curiosity") + d.tv("kindness") > 1.3 - float(L["tame"]) * 0.3:
 			a = "tame"
-		elif d.tv("piety") > 0.7 and b.health() < 0.6:
+		elif d.tv("piety") > 0.7 and b.health() < 0.6 and _arm_with_talisman(d):
 			a = "seal"
 		approach[d.id] = a
 		match a:
@@ -227,7 +235,7 @@ func _pick_approaches(b, near: Array) -> void:
 	# A weakened beast tips the pious toward sealing even mid-fight.
 	if b.health() < 0.5:
 		for d in near:
-			if approach.get(d.id, "") == "fight" and d.tv("piety") > 0.7 and rng.randf() < 0.2:
+			if approach.get(d.id, "") == "fight" and d.tv("piety") > 0.7 and rng.randf() < 0.2 and _arm_with_talisman(d):
 				approach[d.id] = "seal"
 				sim.log_event("%s stops fighting: \"Don't kill it. Seal it!\" Out comes a talisman." % sim.link(d), true)
 
@@ -309,12 +317,47 @@ func _watch_for_weakness(b) -> void:
 
 # ---------------------------------------------------------------- sealing (§4: seal it with talismans)
 
+## An NPC who wants to seal needs a talisman: one in their sleeve, or one fetched from the box.
+func _arm_with_talisman(d) -> bool:
+	var r = sim.get("rituals")
+	if r == null:
+		return true
+	if r.talismans_of(d) > 0:
+		return true
+	if r.take_talisman(d):
+		sim.log_event("%s runs to the talisman box by the altar and comes back with a yellow strip." % sim.link(d), true)
+		return true
+	return false
+
+
+var _seal_rounds := {}   # sealer id -> rounds chanted on the current talisman
+
+
 func _seal_step(d, b) -> void:
+	var r = sim.get("rituals")
+	if r != null:
+		if r.talismans_of(d) <= 0:
+			approach[d.id] = "fight"
+			d.say("No more talismans!")
+			sim.log_event("%s has no talisman left and picks up a staff instead." % sim.link(d), true)
+			return
+		_seal_rounds[d.id] = int(_seal_rounds.get(d.id, 0)) + 1
+		if int(_seal_rounds[d.id]) >= r.SEAL_ROUNDS_PER_TALISMAN:
+			_seal_rounds[d.id] = 0
+			r.burn_talisman(d)
+			sim.log_event("A talisman in %s's hand flares and burns to ash. (%d left)" % [sim.link(d), r.talismans_of(d)], true)
 	var weak_bonus: float = (1.0 - b.health()) * 0.08
 	var gain: float = 0.015 + 0.04 * d.tv("piety") + weak_bonus
 	if sim.focus.get("blessing", "") == "combat":
 		gain *= 1.2
+	var q0: int = b.seal_quarters()
 	seal_progress += gain
+	b.seal_frac = minf(seal_progress, 1.0)
+	if b.seal_quarters() > q0 and seal_progress < 1.0:
+		var how: Array = ["", "A talisman sticks to the %s's hide. It shakes its head, annoyed.",
+			"More talismans cling to the %s. It moves slower now, and its blows land softer.",
+			"The %s is half-wrapped in yellow paper, sluggish and weak. One more push!"]
+		sim.log_event(how[b.seal_quarters()] % b.beast_name, true)
 	if seal_progress >= 1.0 and (b.state == "hunting" or b.state == "fleeing"):
 		_sealed(b, d)
 
@@ -332,12 +375,352 @@ func _sealed(b, by) -> void:
 			s.fame += 0.25
 			s.add_memory("Sealed the %s under the temple." % b.beast_name, 1.0)
 	sealed.append(b.title)
-	sim.log_event("[b]The %s is sealed![/b] Yellow talismans flare; it sinks into the stones of the courtyard. Sealers: %s." % [b.beast_name, ", ".join(PackedStringArray(sealers))], true)
-	sim.log_event("Something now sleeps under the temple. It may not sleep forever.", true)
+	# Beasts are sealed into a vessel, not under the temple (that is for demons): whatever the
+	# sealer has in hand. A sword drinks its strength; anything else becomes contraband.
+	var v: Dictionary = seal_into_vessel(b, by)
+	L["vessel"] = v["name"]
+	for id in approach.keys():
+		if approach[id] == "seal":
+			sim.by_id[id].add_memory("Sealed the %s into %s." % [b.beast_name, v["name"]], 1.0)
+	sim.log_event("[b]The %s is sealed![/b] Yellow talismans flare and it pours, roaring, into %s. Sealers: %s." % [b.beast_name, v["name"], ", ".join(PackedStringArray(sealers))], true)
+	sim.log_event(v["line"], true)
 	sim.notices.append({"kind": "heroes", "title": "SEALED", "by": by.full_title(),
-		"text": "SEALED. The %s is now under the courtyard. Please not to dig. Please not to stamp. Please not to remove talismans for any reason, even if they are ugly." % b.beast_name})
+		"text": "SEALED. The %s is now inside %s. Please not to open. Please not to shake. Please not to remove talismans for any reason, even if they are ugly." % [b.beast_name, v["name"]]})
 	sim.notices_version += 1
-	chronicle_add("%s was sealed beneath the temple by %s." % [b.title, ", ".join(PackedStringArray(sealers))])
+	chronicle_add("%s was sealed into %s by %s." % [b.title, v["name"], ", ".join(PackedStringArray(sealers))])
+
+
+## What a beast can be sealed into, and which temperaments are drawn to what.
+const VESSEL_OBJECTS := {"statue": "the stone statue", "urn": "a bronze urn", "stele": "the old stele", "lantern_post": "a stone lantern",
+	"bell": "the temple bell", "mirror": "a bronze mirror", "burner": "the great incense burner", "tree": "an old tree",
+	"well": "the well", "woodpile": "the woodpile", "board": "the notice board", "desk": "a writing desk", "painting": "a hanging painting",
+	"log": "the hollow log", "stove": "the kitchen stove"}
+const VESSEL_TASTE := {
+	"territorial": ["statue", "stele", "bell", "well", "tree"],
+	"hungry": ["urn", "stove", "burner", "woodpile", "gourd"],
+	"cunning": ["blade", "mirror", "desk"],
+	"curious": ["tool", "item", "board", "painting"],
+	"vengeful": ["blade"],
+	"sorrowful": ["painting", "mirror", "tree", "item"],
+}
+var vessels: Array = []   # {beast, seed, kind, name, holder (person id), tile, item}
+var tempted := {}         # person id -> {"amt": 0..1+, "v": vessel dict, or "demon" for the Array's prisoner}
+
+## What sealed things say. {bn} is the beast's name.
+const WHISPERS := {
+	"plea": ["Little monk. Little monk. Is very dark in here.", "One talisman, peeled off. Is all. Is nothing.",
+		"I can smell the kitchen from here. Let me out and I share.", "You have kind face. Kind face opens doors."],
+	"order": ["Come back tonight. When the Bell sleeps. Bring a yellow paper.", "At night. Alone. Peel the red one first.",
+		"Do not tell the Elders. Elders are boring. Come at the Hour of the Rat.", "Move me nearer the gate. Then come back at night."],
+	"bribe": ["I know where the Elder hides the good tea.", "Free me and I teach you the Tiger Step. Real one.",
+		"Your rival will trip tomorrow. I can make it two days.", "I know the name of who stole your thing."],
+	"demon": ["The stone is cracking. Help it along.", "One scratch on the inscription. Only one.", "They feed the nodes and starve you. Why?",
+		"Under the temple is very old and very patient. And very generous."],
+}
+
+
+func _vessel_spot(v: Dictionary) -> Vector2i:
+	if v.has("tile"):
+		return v["tile"]
+	if v.get("kind", "") == "gourd":
+		return Vector2i(-99, -99)   # locked in the Elders' strongroom: muffled
+	var h = sim.by_id.get(int(v.get("holder", -1)))
+	if v.has("item"):
+		for d in sim.cast:
+			if d.items.has(v["item"]) or d.carrying == v["item"]:
+				return d.tile
+		return Vector2i(-99, -99)
+	return h.tile if h != null and not h.get("dead") else Vector2i(-99, -99)
+
+
+## Sealed things talk. About once an hour each vessel whispers to someone near it: pleas,
+## bribes, and instructions to come back at night with a talisman. NPCs who listen grow
+## tempted; the tempted go at night. The demon under the temple whispers near the Array's nodes.
+func tick_whispers() -> void:
+	for v in vessels.duplicate():
+		if rng.randf() > 1.0 / 75.0:
+			continue
+		var at: Vector2i = _vessel_spot(v)
+		if at.x < -50:
+			continue
+		var near: Array = sim.cast.filter(func(d): return not d.is_down() and not d.asleep and absi(d.tile.x - at.x) + absi(d.tile.y - at.y) <= 3)
+		if near.is_empty():
+			continue
+		_whisper(near[rng.randi_range(0, near.size() - 1)], v, v["beast"], v["name"])
+	var st = sim.get("structures")
+	var arr = st.get("array") if st != null else null
+	if arr != null and arr.sealed_thing != "" and not arr.nodes.is_empty() and rng.randf() < 1.0 / 120.0:
+		var i: int = rng.randi_range(0, arr.nodes.size() - 1)
+		var nt: Vector2i = arr.nodes[i]["tile"]
+		var near2: Array = sim.cast.filter(func(d): return not d.is_down() and absi(d.tile.x - nt.x) + absi(d.tile.y - nt.y) <= 4)
+		if not near2.is_empty():
+			_whisper(near2[rng.randi_range(0, near2.size() - 1)], "demon", arr.sealed_thing, "the %s" % arr.nodes[i]["name"])
+	if _night():
+		_tempted_act()
+
+
+func _night() -> bool:
+	var m: float = sim.minute_of_day()
+	return m >= 22.0 * 60.0 or m < 4.0 * 60.0
+
+
+func _whisper(d, v, who_name: String, from_name: String) -> void:
+	var kind: String = "demon" if v is String else ["plea", "order", "bribe"][rng.randi_range(0, 2)]
+	var line: String = WHISPERS[kind][rng.randi_range(0, WHISPERS[kind].size() - 1)]
+	var pl = sim.mode.player if sim.get("mode") != null and sim.mode != null else null
+	# Only the listener hears it: private, except when you are the one listening.
+	sim.log_event("A voice from %s whispers to %s: [i]\"%s\"[/i]" % [from_name, sim.link(d), line], d == pl)
+	if d == pl and d.get("controlled"):
+		return   # the player decides for themself
+	# Who listens: the curious, the greedy and the unhappy; the pious plug their ears.
+	var pull: float = 0.15 + 0.25 * d.tv("curiosity") + 0.25 * d.tv("greed") - 0.35 * d.tv("piety") - 0.2 * d.mood
+	if d.role in ["elder", "prior"]:
+		pull -= 0.25
+	if pull <= 0.0:
+		if rng.randf() < 0.5:
+			d.say("(covers ears) Not listening!")
+		return
+	var t: Dictionary = tempted.get(d.id, {"amt": 0.0, "v": v})
+	t["amt"] = float(t["amt"]) + pull
+	t["v"] = v
+	tempted[d.id] = t
+	d.add_memory("Something in %s spoke to me." % from_name, 0.4)
+
+
+## The most tempted person slips out at night to do what the voice asked.
+func _tempted_act() -> void:
+	for id in tempted.keys():
+		var t: Dictionary = tempted[id]
+		if float(t["amt"]) < 1.0 or not sim.by_id.has(id):
+			continue
+		var d = sim.by_id[id]
+		if d.is_down() or d.get("dead") or d.get("controlled") or d.activity == "unseal":
+			continue
+		var r = sim.get("rituals")
+		if r != null and r.talismans_of(d) <= 0 and not r.take_talisman(d):
+			continue
+		t["amt"] = 0.0
+		d.asleep = false
+		if t["v"] is String:
+			var arr = sim.structures.array
+			var i: int = rng.randi_range(0, arr.nodes.size() - 1)
+			d.plan = [{"walk": _walkable_beside(arr.nodes[i]["tile"]), "text": "Walking somewhere, eyes glassy"},
+				{"act": "unseal", "mins": 15.0, "text": "Scratching at the stone", "done": func(): arr.sabotage(i, 0.25, d)}]
+		else:
+			var v: Dictionary = t["v"]
+			var at: Vector2i = _vessel_spot(v)
+			if at.x < -50:
+				continue
+			d.plan = [{"walk": _walkable_beside(at), "text": "Creeping out in the dark"},
+				{"act": "unseal", "mins": 20.0, "text": "Peeling at a talisman", "done": func(): _npc_unseal(d, v)}]
+		sim.log_event("%s gets up in the night, eyes a little glassy, and slips out." % sim.link(d), false)
+		d._next_step()
+		return
+
+
+func _npc_unseal(d, v: Dictionary) -> void:
+	if not vessels.has(v):
+		return
+	var res := try_unseal(d, v)
+	if res == "freed" or res == "failed":
+		for o in sim.cast:
+			if o != d and not o.asleep and not o.is_down() and absi(o.tile.x - d.tile.x) + absi(o.tile.y - d.tile.y) <= 5:
+				sim.log_event("%s saw %s break a seal in the night." % [sim.link(o), sim.link(d)], true)
+				if sim.get("elders") != null:
+					sim.elders.summon(d, "breaking a seal at night", 0.15)
+				break
+
+
+func _walkable_beside(t: Vector2i) -> Vector2i:
+	if sim.map.walkable(t):
+		return t
+	for off in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+		if sim.map.walkable(t + off):
+			return t + off
+	return t
+
+
+## Sealed beasts go into a vessel, never under the temple (that is for demons). The vessel is
+## picked at random from what is at hand (the sealer's and bystanders' blades, tools and
+## carried things, and objects nearby), weighted by what this beast's temperament is drawn to.
+func seal_into_vessel(b, by) -> Dictionary:
+	var bn: String = b.beast_name
+	var taste: Array = VESSEL_TASTE.get(b.temperament, [])
+	var worst = null
+	var worst_w := 0.0
+	for id in b.wounders.keys():
+		if float(b.wounders[id]) > worst_w and sim.by_id.has(id):
+			worst_w = float(b.wounders[id])
+			worst = sim.by_id[id]
+	var cands: Array = []   # [weight, kind, person, extra]
+	var people: Array = [by]
+	for d in sim.cast:
+		if d != by and not d.is_down() and absi(d.tile.x - b.tile.x) + absi(d.tile.y - b.tile.y) <= 3:
+			people.append(d)
+	for d in people:
+		var near_w: float = 1.0 if d == by else 0.5
+		if d.blade != null:
+			var w: float = near_w * (3.0 if taste.has("blade") else 1.0)
+			if b.temperament == "vengeful" and d == worst:
+				w *= 4.0
+			cands.append([w, "blade", d, null])
+		var tools = d.get("tools")
+		if tools != null:
+			for tl in tools:
+				cands.append([near_w * (3.0 if taste.has("tool") else 1.0), "tool", d, tl])
+		if d.carrying != null and d.carrying is Dictionary and d.carrying.has("name"):
+			cands.append([near_w * (3.0 if taste.has("item") else 1.0), "item", d, d.carrying])
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
+			var t: Vector2i = b.tile + Vector2i(dx, dy)
+			var o: String = sim.map.objects.get(t, "")
+			if VESSEL_OBJECTS.has(o) and not _vessel_at(t):
+				cands.append([0.6 * (3.0 if taste.has(o) else 1.0), "object", null, t])
+	cands.append([0.5 * (3.0 if taste.has("gourd") else 1.0), "gourd", by, null])
+	var total := 0.0
+	for c in cands:
+		total += float(c[0])
+	var roll := rng.randf() * total
+	var pick: Array = cands[cands.size() - 1]
+	for c in cands:
+		roll -= float(c[0])
+		if roll <= 0.0:
+			pick = c
+			break
+	var who = pick[2]
+	var v := {"beast": bn, "seed": b.seed_value, "kind": pick[1], "holder": who.id if who != null else -1}
+	match pick[1]:
+		"blade":
+			who.blade["sealed_beast"] = bn
+			who.blade["name"] = "%s (the %s within)" % [str(who.blade["name"]).split(" (the ")[0], bn]
+			v["name"] = "%s's blade" % who.short_name()
+			v["line"] = "The %s now lives in %s's blade. It hums, heavier and hungrier. Its cuts will bite deeper." % [bn, who.short_name()]
+		"tool":
+			var tl: String = pick[3]
+			who.tools.erase(tl)
+			v["item"] = _vessel_item(who, "%s (the %s sealed inside)" % [tl.capitalize(), bn], bn, true)
+			v["name"] = "%s's %s" % [who.short_name(), tl]
+			v["line"] = "The %s is sealed inside %s's %s. It rattles. The Elders will not like this." % [bn, who.short_name(), tl]
+		"item":
+			var c: Dictionary = pick[3]
+			var base_name: String = str(c["name"]).split(" (the ")[0]
+			c["sealed_beast"] = bn
+			c["contraband"] = true
+			c["name"] = "%s (the %s sealed inside)" % [base_name, bn]
+			v["item"] = c
+			v["name"] = "the %s %s was carrying" % [base_name, who.short_name()]
+			v["line"] = "The %s is sealed inside the %s. It twitches now and then." % [bn, base_name]
+		"object":
+			var t: Vector2i = pick[3]
+			var on: String = VESSEL_OBJECTS[sim.map.objects[t]]
+			v["tile"] = t
+			v["name"] = on
+			v["line"] = "The %s is sealed inside %s. Talismans are pasted all over it. Sometimes, at night, it creaks." % [bn, on]
+		_:
+			v["item"] = _vessel_item(who, "sealing gourd (the %s inside)" % bn, bn, false)
+			v["name"] = "a clay gourd"
+			v["line"] = "%s stoppers the gourd and binds it in red string. It goes to the Elders' keeping." % who.short_name()
+	vessels.append(v)
+	return v
+
+
+func _vessel_at(t: Vector2i) -> bool:
+	for v in vessels:
+		if v.get("tile", Vector2i(-99, -99)) == t:
+			return true
+	return false
+
+
+## The vessels this person could try to unseal: their own blade and belongings, or one at a tile.
+func vessels_for(d, t := Vector2i(-99, -99)) -> Array:
+	var out: Array = []
+	for v in vessels:
+		if v.get("tile", Vector2i(-99, -99)) == t and t != Vector2i(-99, -99):
+			out.append(v)
+		elif v["kind"] == "blade" and v["holder"] == d.id and d.blade != null and d.blade.get("sealed_beast", "") == v["beast"]:
+			out.append(v)
+		elif v.has("item") and d.items.has(v["item"]):
+			out.append(v)
+		elif v.has("item") and d.carrying != null and d.carrying == v["item"]:
+			out.append(v)
+	return out
+
+
+## Breaking a seal takes a talisman and learning. Scripture and breathing decide it; fail and the
+## talisman burns and the seal bites back. Succeed and the beast is loose again, right here.
+func try_unseal(d, v: Dictionary) -> String:
+	var r = sim.get("rituals")
+	if r != null and r.talismans_of(d) <= 0:
+		return "no_talisman"
+	if sim.combat.beast != null:
+		return "busy"
+	if r != null:
+		r.burn_talisman(d)
+	var chance: float = 0.1 + 0.55 * float(d.skills.get("scripture", 0.0)) + 0.35 * float(d.skills.get("breathing", 0.0))
+	if not sim.roll(d, clampf(chance, 0.05, 0.9)):
+		d.take_hit("internal", 0.15)
+		sim.log_event("%s tries to break the seal on %s. The talisman burns, and the seal bites back." % [sim.link(d), v["name"]], true)
+		return "failed"
+	vessels.erase(v)
+	match v["kind"]:
+		"blade":
+			if d.blade != null:
+				d.blade.erase("sealed_beast")
+				d.blade["name"] = str(d.blade["name"]).split(" (the ")[0]
+		"tool", "item", "gourd":
+			var it: Dictionary = v["item"]
+			it.erase("sealed_beast")
+			it["contraband"] = false
+			it["name"] = str(it["name"]).split(" (the ")[0]
+	var keep_pending = pending
+	var keep_omens: Array = omens.duplicate()
+	pending = {"seed": int(v["seed"]), "first": false}
+	sim.combat.summon_beast()
+	pending = keep_pending
+	omens = keep_omens
+	var b = sim.combat.beast
+	if b != null:
+		var at: Vector2i = v.get("tile", d.tile)
+		b.tile = at
+		b.position = sim.map.tile_center(at)
+		b.exit_tile = sim.map.GATE_INSIDE
+		lore[b.seed_value]["fate"] = "unsealed"
+	sim.log_event("[b]%s breaks the seal on %s![/b] The %s bursts out, very awake and very annoyed." % [sim.link(d), v["name"], v["beast"]], true)
+	d.add_memory("Unsealed the %s from %s." % [v["beast"], v["name"]], 0.9)
+	return "freed"
+
+
+func _vessel_item(by, item_name: String, bn: String, contraband: bool) -> Dictionary:
+	_trophy_id += 1
+	var it := {"id": _trophy_id, "name": item_name, "value": 30, "owner": by.id if contraband else -1,
+		"mark": "talisman-bound", "location": "carried" if contraband else "Elders' strongroom", "missed": false,
+		"sealed_beast": bn, "contraband": contraband}
+	if contraband:
+		by.items.append(it)
+	sim.items.append(it)
+	return it
+
+
+## A beast sealed in a disciple's belongings is contraband. Elders notice the rattling.
+func check_contraband() -> void:
+	var elders: Array = sim.cast.filter(func(e): return e.role in ["elder", "prior"] and not e.is_down())
+	if elders.is_empty():
+		return
+	for d in sim.cast:
+		for it in d.items.duplicate():
+			if not it.get("contraband", false) or not it.has("sealed_beast"):
+				continue
+			if rng.randf() > 0.35:
+				continue
+			var e = elders[rng.randi_range(0, elders.size() - 1)]
+			d.items.erase(it)
+			it["owner"] = -1
+			it["location"] = "Elders' strongroom"
+			it["contraband"] = false
+			sim.log_event("%s hears something growl inside %s's %s and takes it away: \"A beast in a %s? Absolutely not.\"" % [sim.link(e), sim.link(d), it["name"].split(" (the ")[0].to_lower(), it["name"].split(" (the ")[0].to_lower()], true)
+			d.add_memory("The Elders took away the %s with the %s in it." % [it["name"].split(" (the ")[0].to_lower(), it["sealed_beast"]], 0.6)
+			if sim.get("elders") != null and sim.elders.has_method("summon"):
+				sim.elders.summon(d, "keeping a sealed beast in a %s" % it["name"].split(" (the ")[0].to_lower(), 0.05)
 
 
 # ---------------------------------------------------------------- taming (§4: rare and dangerous)
@@ -421,6 +804,9 @@ func _bargain(d, b) -> void:
 		var L: Dictionary = lore[b.seed_value]
 		L["fate"] = "bargained"
 		L["pact"] = w["pay"]
+		L["want"] = b.want
+		L["pact_day"] = sim.day() + 1
+		L["pact_paid"] = false
 		sim.log_event("[b]A bargain is struck.[/b] %s agrees: %s. The %s turns and goes, almost politely." % [sim.link(d), w["pay"], b.beast_name], true)
 		sim.notices.append({"kind": "warning", "title": "PACT", "by": d.full_title(),
 			"text": "PACT. The temple promise the %s: %s. Do not break promise. It is the kind that checks." % [b.beast_name, w["pay"]]})
@@ -553,6 +939,10 @@ func drive_off(b, cause: String) -> void:
 
 func on_escaped(b) -> void:
 	var L: Dictionary = lore[b.seed_value]
+	if b.seal_frac >= 0.25:
+		L["half_sealed"] = b.seal_frac
+		sim.log_event("The %s escapes with talismans still flapping on its hide. They will hold some of it, for a while." % b.beast_name, true)
+		chronicle_add("%s escaped half-sealed, yellow paper still on its hide." % b.title)
 	if L["fate"] == "":
 		L["fate"] = "escaped"
 	if L["fate"] == "driven off":
@@ -585,3 +975,68 @@ func on_slain(b, heroes: Array) -> void:
 func chronicle_add(text: String) -> void:
 	chronicle.append({"day": sim.day(), "text": text})
 	sim.log_event("[i]Entered in the Chronicle: %s[/i]" % text, true)
+
+
+# ---------------------------------------------------------------- after the encounter
+
+## A tamed beast guards the mountain paths: when a new beast comes, it may meet it first.
+func _guardian_beast_meets(b) -> bool:
+	if b.state != "hunting" or _noted.has("guardian_met"):
+		return false
+	_noted["guardian_met"] = true
+	for s in lore.keys():
+		var L: Dictionary = lore[s]
+		if L["fate"] == "tamed" and int(s) != int(b.seed_value) and rng.randf() < 0.6:
+			sim.log_event("[b]The tamed %s comes roaring down the mountain path[/b] and throws itself at the %s!" % [L["name"], b.beast_name], true)
+			drive_off(b, "the temple's own %s" % L["name"])
+			return true
+	return false
+
+
+## Called each morning: pacts made with beasts come due. Pay, or it comes back to collect.
+func check_pacts() -> void:
+	for s in lore.keys():
+		var L: Dictionary = lore[s]
+		if L["fate"] != "bargained" or not L.has("pact_day") or sim.day() < int(L["pact_day"]):
+			continue
+		var broken := ""
+		var k = sim.get("kitchen")
+		match String(L.get("want", "")):
+			"food":
+				if not bool(L["pact_paid"]):
+					var total := 0.0
+					if k != null:
+						for bag in k.stores:
+							bag["qty"] = float(bag["qty"]) * 0.5
+							total += float(bag["qty"])
+					L["pact_paid"] = true
+					sim.log_event("The %s's price is paid: half the Refectory's stores are carried out to the forest edge. Bowls will be thinner." % L["name"], true)
+					if total < 3.0:
+						broken = "there was not enough food left to pay"
+			"gold":
+				if not bool(L["pact_paid"]):
+					L["pact_paid"] = true
+					for d in sim.cast:
+						d.coins = maxi(0, int(d.coins) - 1)
+					sim.log_event("The donation box goes to the %s, and everyone chips in a coin to refill it." % L["name"], true)
+			"qi":
+				if not bool(L["pact_paid"]):
+					L["pact_paid"] = true
+					for d in sim.cast:
+						if int(d.rank_level) >= 1:
+							d.qi = maxf(0.0, float(d.qi) - 0.3)
+							d.energy = maxf(0.0, d.energy - 0.3)
+					sim.log_event("In the night the %s drinks from the meditators. The inner disciples wake grey and empty." % L["name"], true)
+			"incense":
+				if not sim.incense_lit:
+					broken = "nobody burned its incense yesterday"
+			_:
+				L["pact_paid"] = true
+		if broken != "":
+			L["fate"] = "escaped"
+			L["pact"] = ""
+			sim.log_event("[color=#ff9080][b]The pact with the %s is broken[/b][/color]: %s. Something on the mountain is coming back." % [L["name"], broken], true)
+			if pending == null and sim.combat.beast == null:
+				pending = {"seed": int(s), "first": false}
+				sim.beast_at = (sim.day() - 1) * 1440.0 + rng.randf_range(600.0, 1000.0)
+			return

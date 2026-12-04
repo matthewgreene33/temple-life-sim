@@ -37,6 +37,11 @@ var OIL_SPOT := Vector2i(36, 23)
 var BANE_JAR := Vector2i(37, 22)                         # rat bane, kept for the rats in the stores
 var BANE_SPOT := Vector2i(37, 23)
 var CHOP_SPOT := Vector2i(38, 24)
+# The wood-splitting yard around the chopping spot: take a log from the pile, set it on the
+# stump, split it with the axe from its peg, stack the halves in the basket.
+var LOG_SPOT := Vector2i(39, 24)
+var BASKET_SPOT := Vector2i(37, 24)
+var AXE_SPOT := Vector2i(38, 23)
 var LAMP_TILES := [Vector2i(20, 10), Vector2i(23, 10), Vector2i(12, 4), Vector2i(31, 4), Vector2i(14, 20), Vector2i(34, 23)]
 
 # ---------------------------------------------------------------- cuisine (varies by temple and chef)
@@ -175,6 +180,7 @@ var stove_heat := 0.0
 var auto_deliveries := true         # set false once a Gate Office system brings supplies
 
 var skill := {}                     # cook id -> skill 0..1
+var order := {}                     # what the cook chose: {ev, by, staple, side, ginger, dumplings}; {} = cook's habit
 var served := {}                    # "day:event id" -> meal record
 var meal: Dictionary = {}           # the meal being eaten now
 var rota := {}                      # "water"/"wood"/"lamps" -> disciple id
@@ -221,11 +227,21 @@ func _relocate() -> void:
 		BANE_JAR = w.call(BANE_JAR)
 		BANE_SPOT = w.call(BANE_SPOT)
 		CHOP_SPOT = w.call(CHOP_SPOT)
+	LOG_SPOT = _walk_near(CHOP_SPOT, [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)])
+	BASKET_SPOT = _walk_near(CHOP_SPOT, [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1)], [LOG_SPOT])
+	AXE_SPOT = _walk_near(CHOP_SPOT, [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(1, -1)], [LOG_SPOT, BASKET_SPOT])
 	var rect2: Rect2i = map.rooms["refectory"]["rect"]
 	var lamps_new: Array = []
 	for t in LAMP_TILES:
 		lamps_new.append(t)
 	LAMP_TILES = lamps_new
+
+
+func _walk_near(c: Vector2i, offs: Array, avoid: Array = []) -> Vector2i:
+	for o in offs:
+		if map.walkable(c + o) and not avoid.has(c + o):
+			return c + o
+	return c
 
 
 func setup() -> void:
@@ -419,8 +435,14 @@ func _stores_summary() -> String:
 
 
 func _porters_arrive() -> void:
+	# With a garden, the porters bring only the staples: greens and tofu must come from the beds.
+	var od = sim.get("outdoors")
+	var has_garden: bool = od != null and od.get("garden") != null
 	for k in DELIVERY.keys():
-		receive(k, DELIVERY[k], rng.randf_range(0.8, 1.0))
+		var q: float = DELIVERY[k]
+		if has_garden and k in ["greens", "tofu", "ginger"]:
+			q *= 0.34
+		receive(k, q, rng.randf_range(0.8, 1.0))
 	lamp_oil += 3.0
 	sim.log_event("Porters puff up the mountain road with sacks of rice, flour, greens, tofu and a jar of lamp oil.", true)
 
@@ -440,18 +462,86 @@ func cook_skill(d) -> float:
 	return float(skill.get(d.id, 0.4))
 
 
-func _serve(ev: Dictionary, key: String) -> void:
+## Whoever is actually cooking: the cook if they're at the stove, otherwise anyone else who is.
+func _at_the_stove(ev: Dictionary):
 	var c = cook()
-	var at_stove: bool = c != null and not c.down and (c.activity == "cook" or c.goal_key == "cook:" + ev["id"])
+	if c != null and not c.down and (c.activity == "cook" or c.goal_key == "cook:" + ev["id"]):
+		return c
+	for d in sim.cast:
+		if d.activity == "cook" and not d.down and d != c:
+			return d
+	return null
+
+
+## The dishes the stores can make right now, for the cook to choose from.
+## Each is {label, staple, side, ginger, dumplings}; the label names what it uses.
+func menu_options(ev: Dictionary) -> Array:
+	var out: Array = []
+	var sides: Array = []
+	for k in ["tofu", "greens", "pickles"]:
+		if amount(k) >= 1.0:
+			sides.append(k)
+	var ginger_ok: bool = amount("ginger") >= 0.5
+	if ev.get("id", "") == "supper" and amount("flour") >= 1.0:
+		for k in ["tofu", "greens"]:
+			if sides.has(k):
+				out.append({"label": "%s (%s filling)" % [cuisine["dumpling"], "tofu" if k == "tofu" else "vegetable"],
+					"staple": "flour", "side": k, "ginger": false, "dumplings": true})
+	for st in ["rice", "millet", "flour"]:
+		if amount(st) < 1.0:
+			continue
+		for sd in sides + [""]:
+			var lbl: String = cuisine["staple"][st] + ("" if sd == "" else " with " + cuisine["side"][sd])
+			out.append({"label": lbl, "staple": st, "side": sd, "ginger": false, "dumplings": false})
+			if ginger_ok:
+				out.append({"label": lbl + " and " + cuisine["soup"], "staple": st, "side": sd, "ginger": true, "dumplings": false})
+	return out
+
+
+## The cook (or whoever took the stove) picks the dish for this meal.
+func choose_dish(d, ev: Dictionary, choice: Dictionary) -> void:
+	order = choice.duplicate()
+	order["ev"] = ev.get("id", "")
+	order["by"] = d.id if d != null else -1
+
+
+func _serve(ev: Dictionary, key: String) -> void:
+	var official = cook()
+	var c = _at_the_stove(ev)
+	var at_stove: bool = c != null
+	if c == null:
+		c = official
+	elif c != official:
+		# Someone else cooked. People notice; the cook takes it as help or as an insult.
+		sim.log_event("[b]%s cooked %s[/b] instead of the cook." % [sim.link(c), ev["name"].to_lower()], true)
+		c.add_memory("I cooked %s for the whole temple." % ev["name"].to_lower(), 0.6)
+		if official != null:
+			if official.goal_key.begins_with("cook:") or official.activity == "cook" or official.tv("pride") > 0.6:
+				official.add_grudge(c, 0.1, "took over my kitchen")
+				official.say("Who said you could touch my stove?")
+			else:
+				official.add_affection(c, 0.1)
+		if not skill.has(c.id):
+			skill[c.id] = clampf(0.15 + 0.3 * c.tv("diligence"), 0.0, 1.0)
 	var cold: bool = outdoor_temperature() < 8.0
 	var dumplings: bool = ev["id"] == "supper" and amount("flour") >= 1.0 and (amount("greens") >= 1.0 or amount("tofu") >= 1.0)
+	# A dish chosen by whoever is at the stove, if the stores still hold what it needs.
+	var chosen: Dictionary = {}
+	if at_stove and not order.is_empty() and order.get("ev", "") == ev["id"] and int(order.get("by", -1)) == c.id:
+		var ok: bool = amount(order["staple"]) >= 1.0 and (order["side"] == "" or amount(order["side"]) >= 1.0)
+		if ok:
+			chosen = order
+			dumplings = bool(order["dumplings"])
+	order = {}
 	var parts: Array = []
 	var freshness: Array = []
 	var q := 0.0
 	var thin := false
 	var spoil := 0.0
 	var staple := ""
-	if dumplings:
+	if not chosen.is_empty():
+		staple = chosen["staple"]
+	elif dumplings:
 		staple = "flour"
 	else:
 		for k in ["rice", "millet", "flour"]:
@@ -469,10 +559,13 @@ func _serve(ev: Dictionary, key: String) -> void:
 		freshness.append(f)
 		parts.append(cuisine["staple"][staple])
 	var side := ""
-	for k in (["greens", "tofu"] if dumplings else ["tofu", "greens", "pickles"]):
-		if amount(k) >= 1.0:
-			side = k
-			break
+	if not chosen.is_empty():
+		side = chosen["side"]
+	else:
+		for k in (["greens", "tofu"] if dumplings else ["tofu", "greens", "pickles"]):
+			if amount(k) >= 1.0:
+				side = k
+				break
 	if side != "":
 		var fs := _use(side)
 		freshness.append(fs)
@@ -481,7 +574,8 @@ func _serve(ev: Dictionary, key: String) -> void:
 	if dumplings:
 		parts = ["%s (%s filling)" % [cuisine["dumpling"], "tofu" if side == "tofu" else "vegetable"]]
 	var ginger := false
-	if cold and amount("ginger") >= 0.5:
+	var want_ginger: bool = bool(chosen["ginger"]) if not chosen.is_empty() else cold
+	if want_ginger and amount("ginger") >= 0.5:
 		freshness.append(_use("ginger", 0.5))
 		ginger = true
 		parts.append("and " + cuisine["soup"])
@@ -1314,6 +1408,27 @@ func describe_tile(t: Vector2i) -> String:
 
 
 ## Bowls on the refectory tables while a meal is being eaten, and the dish name over the room.
+## The splitting stump, the log pile, the basket of split wood and the axe on its peg.
+func _draw_wood_yard(T: int) -> void:
+	var font := ThemeDB.fallback_font
+	var lp: Vector2 = Vector2(LOG_SPOT * T) + Vector2(T * 0.5, T * 0.75)
+	for i in 3:
+		draw_rect(Rect2(lp + Vector2(-12 + i * 2, -4 - i * 5), Vector2(22, 5)), Color(0.45, 0.30, 0.16))
+		draw_circle(lp + Vector2(-12 + i * 2, -1.5 - i * 5), 2.5, Color(0.72, 0.58, 0.38))
+	var st: Vector2 = Vector2(CHOP_SPOT * T) + Vector2(T * 0.5, T * 0.85)
+	draw_rect(Rect2(st + Vector2(-8, -6), Vector2(16, 8)), Color(0.40, 0.27, 0.14))
+	draw_circle(st + Vector2(0, -6), 8, Color(0.70, 0.56, 0.36))
+	var bk: Vector2 = Vector2(BASKET_SPOT * T) + Vector2(T * 0.5, T * 0.8)
+	draw_rect(Rect2(bk + Vector2(-9, -8), Vector2(18, 10)), Color(0.62, 0.48, 0.26))
+	var fill: int = clampi(int(split_wood), 0, 6)
+	for i in fill:
+		draw_rect(Rect2(bk + Vector2(-8 + i * 3, -12), Vector2(2, 5)), Color(0.78, 0.62, 0.40))
+	var ax: Vector2 = Vector2(AXE_SPOT * T) + Vector2(T * 0.5, T * 0.2)
+	draw_line(ax + Vector2(-6, 6), ax + Vector2(6, -6), Color(0.45, 0.30, 0.16), 2.0)
+	draw_rect(Rect2(ax + Vector2(3, -9), Vector2(6, 5)), Color(0.6, 0.62, 0.65))
+	draw_string(font, st + Vector2(-26, 14), "Splitting stump", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 0.92, 0.75, 0.7))
+
+
 func _draw_meal(T: int) -> void:
 	if meal.is_empty() or map == null:
 		return
@@ -1366,6 +1481,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var T: int = TempleMap.TILE
 	_draw_meal(T)
+	_draw_wood_yard(T)
 	# Storage jars.
 	for i in JARS.size():
 		var p: Vector2 = Vector2(JARS[i] * T)

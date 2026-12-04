@@ -91,6 +91,7 @@ func step(m: float) -> void:
 func _round() -> void:
 	_guard.clear()
 	_get_encounter().foreshadow()
+	_get_encounter().tick_whispers()
 	_check_duels()
 	for f in fights.duplicate():
 		_fight_round(f)
@@ -154,6 +155,8 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 	var amount: float = 0.07 * float(move["power"]) * (0.6 + att.combat_skill()) * rng.randf_range(0.7, 1.3)
 	if kind == "spar":
 		amount *= 0.4
+	if att is Beast:
+		amount *= 1.0 - 0.12 * att.seal_quarters()   # talismans on its hide weaken its blows
 	var dealt := 0.0
 	var part_txt := ""
 	var note := ""
@@ -171,6 +174,10 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		dealt = def.take_hit(move["dmg"], amount * p)
 		if move.get("poison", false):
 			dealt += def.take_hit("internal", amount * 0.3)
+		# A beast does not stop at Down. The worse the wounds, the likelier it finishes them.
+		if def.is_down() and not def.get("dead") and def.has_method("die"):
+			if rng.randf() < 0.15 + 0.6 * maxf(0.0, def.raw_wounds() - 1.0):
+				def.die("beast", att)
 		if encounter != null:
 			encounter.on_beast_hit(att, def)
 	else:

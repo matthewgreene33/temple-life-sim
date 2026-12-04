@@ -57,6 +57,8 @@ func test_hearing_convicts_on_found_item() -> void:
 	it["location"] = "chest"
 	thief.scheme = {"type": "steal", "target": victim.id, "owner": victim.id, "stage": "waiting", "method": "empty_room"}
 	sim.crime.do_theft(thief, victim)
+	if thief.carrying != null:
+		it = thief.carrying   # the thief takes the most valuable thing in the chest, not always items[0]
 	if thief.scheme.get("stage", "") != "carrying":
 		pass   # caught in the act is also a valid ending
 	else:

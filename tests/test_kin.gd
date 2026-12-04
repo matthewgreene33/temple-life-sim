@@ -136,7 +136,7 @@ func test_debt_gets_paid() -> void:
 	sim.kin.letters.bag.erase(l)
 	sim.kin.letters._deliver(l)
 	assert_gte(sim.kin.st(d)["debt"], 1, "a debt letter creates a debt")
-	sim.kin.st(d)["silver"] = 20
+	d.coins = 20
 	sim.kin.letters._debts_daily()
 	assert_eq(sim.kin.st(d)["debt"], 0, "with enough silver, the debt is paid")
 	assert_true(sim.kin.letters.outbox.any(func(x): return x["kind"] == "debt_payment"), "the silver goes home by letter")

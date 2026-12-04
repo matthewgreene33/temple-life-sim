@@ -454,7 +454,7 @@ func _guide(g: Dictionary, h) -> void:
 		it["location"] = "chest"
 		h.items.append(it)
 		sim.items.append(it)
-		kin.st(h)["silver"] = int(kin.st(h)["silver"]) + 3
+		h.coins = int(h.coins) + 3
 		kin.feed("[b]%s digs where the ghost of %s pointed[/b] and finds %s %s." % [kin.link(h), g["name"], it["name"], g["where"]], true)
 		_move_on(g, h, "points the way to treasure and is gone")
 

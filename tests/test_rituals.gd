@@ -76,7 +76,8 @@ func test_founders_day_runs_and_hosts_remember() -> void:
 		elif d.tv("diligence") < 0.4:
 			late += float(fd["attendees"][id])
 			nl += 1
-	if ne > 0 and nl > 0:
+	# "On average" needs at least two of each; with one lazy attendee a single nap decides it.
+	if ne >= 2 and nl >= 2:
 		assert_true(early / ne < late / nl, "diligent arrive before lazy (%.0f vs %.0f)" % [early / ne, late / nl])
 	H.stop(sim)
 

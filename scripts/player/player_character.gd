@@ -329,3 +329,68 @@ func _activity_word() -> String:
 		"incense":
 			return "lighting incense"
 	return "sitting"
+
+
+# ---------------------------------------------------------------- what you got out of it
+
+var _gain_act := ""          # the activity being tracked
+var _gain_from := {}         # snapshot taken when it started
+var _gain_full := false      # trained on a full stomach at some point
+
+
+func _gain_snapshot() -> Dictionary:
+	return {"skills": skills.duplicate(), "fighting": fighting, "realm": realm, "layer": layer, "qi": qi,
+		"techniques": techniques.duplicate()}
+
+
+## When you finish an action, the feed tells you what it did for you:
+## "Breathing 21.4 -> 22.9", qi progress, a new layer, a technique learned.
+func tick(m: float) -> void:
+	super.tick(m)
+	if not controlled or dead:
+		return
+	var cu = sim.get("cultivation") if sim != null else null
+	if activity == _gain_act:
+		if cu != null and cu.TRAIN_HUNGER.has(activity) and hunger < cu.FULL_STOMACH:
+			_gain_full = true
+		return
+	if _gain_act != "" and not _gain_from.is_empty():
+		var line := gain_report(_gain_from, _gain_full)
+		if line != "":
+			sim.log_event("[color=#e0c070]You[/color] finish %s: %s" % [_act_phrase(_gain_act), line], true)
+	_gain_act = activity
+	_gain_from = _gain_snapshot() if activity != "" else {}
+	_gain_full = false
+
+
+func gain_report(from: Dictionary, full_stomach := false) -> String:
+	var bits: Array = []
+	var names: Dictionary = {"stance": "Stance", "strength": "Strength", "striking": "Striking",
+		"footwork": "Footwork", "breathing": "Breathing", "scripture": "Scripture"}
+	for k in names.keys():
+		var a: float = float(from["skills"].get(k, 0.0)) * 100.0
+		var b: float = float(skills.get(k, 0.0)) * 100.0
+		if b - a >= 0.05:
+			bits.append("%s %.1f → [b]%.1f[/b]" % [names[k], a, b])
+	if int(realm) != int(from["realm"]) or int(layer) != int(from["layer"]):
+		var cu = sim.get("cultivation")
+		bits.append("broke through to [b]%s[/b]" % (cu.realm_name(self) if cu != null else "a new layer"))
+	elif qi - float(from["qi"]) >= 0.005:
+		bits.append("qi %d%% → [b]%d%%[/b]" % [int(float(from["qi"]) * 100.0), int(qi * 100.0)])
+	for t in techniques:
+		if not from["techniques"].has(t):
+			var cu2 = sim.get("cultivation")
+			var tn: String = cu2.by_id[t]["name"] if cu2 != null and cu2.by_id.has(t) else str(t)
+			bits.append("learned [b]%s[/b]" % tn)
+	if bits.is_empty():
+		return ""
+	var s := ", ".join(PackedStringArray(bits))
+	if full_stomach:
+		s += " (full-stomach bonus)"
+	return s + "."
+
+
+func _act_phrase(act: String) -> String:
+	var p := {"train": "training", "fight": "the fight", "meditate": "meditating", "breathe": "breathing practice",
+		"pray": "praying", "listen": "the lecture", "dust": "dusting", "job": "your work", "read": "reading"}
+	return p.get(act, act)

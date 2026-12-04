@@ -42,7 +42,9 @@ func test_player_joins_the_cast() -> void:
 		assert_false(beds.has(d.bed_tile), "%s has their own bed" % d.short_name())
 		beds[d.bed_tile] = true
 	assert_eq(p.items.size(), 1, "player owns one thing")
-	assert_ne(p.duty_room, "", "the rota gives the player a duty")
+	assert_ne(p.job, "", "the rota gives the player a chore")
+	if p.job == "dust":
+		assert_ne(p.duty_room, "", "a dusting chore names its room")
 	H.stop(sim)
 
 
@@ -277,6 +279,9 @@ func test_dusting_chores() -> void:
 		return
 	_to_minute(sim, 440.0)
 	var p = sim.mode.player
+	p.job = "dust"   # the rota is shuffled per Season: give the player a dusting day
+	p.duty_room = "west_dorm"
+	p.chores_done = false
 	assert_false(p.has_tool("broom"), "no broom at first")
 	sim.mode._do_broom(true)
 	assert_true(p.has_tool("broom"), "broom taken from the shed")
