@@ -292,7 +292,7 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 	assert_true(b.seal_frac > 0.2, "it returns with the old talismans on")
 	assert_true("almost sealed" in b.title, "and a new name: %s" % b.title)
 	# Sealing it puts it into something at hand. Give the player a broom and nothing else nearby.
-	p.tools = ["broom"]
+	sim.gear.hands[p.id] = sim.gear.make("broom")
 	p.blade = null
 	p.carrying = null
 	var kinds := {}
@@ -302,14 +302,14 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 		enc.vessels.erase(v)
 		if v["kind"] == "tool":
 			p.items.erase(v["item"])
-		p.tools = ["broom"]
+		sim.gear.hands[p.id] = sim.gear.make("broom")
 	assert_has(kinds, "tool", "sometimes it goes into the broom")
 	assert_false(kinds.has("blade"), "no blade, so never into a blade")
 	# The broom vessel is contraband; Elders take it away.
 	var v2: Dictionary = enc.seal_into_vessel(b, p)
 	while v2["kind"] != "tool":
 		enc.vessels.erase(v2)
-		p.tools = ["broom"]
+		sim.gear.hands[p.id] = sim.gear.make("broom")
 		v2 = enc.seal_into_vessel(b, p)
 	assert_true(p.items.has(v2["item"]), "you now own a broom with a beast in it")
 	assert_eq(enc.vessels_for(p).size(), 1, "and could try to unseal it")
@@ -412,7 +412,7 @@ func test_chores_rotate_and_the_player_can_do_them_all() -> void:
 	m.start_chore("wood")
 	_drive_until(sim, func(): return p.job_count >= 2, 240)
 	assert_gte(p.job_count, 2, "split logs reached the basket")
-	assert_true(p.tools.has("axe"), "took the axe from its peg")
+	assert_true(sim.gear.holding(p, "hatchet"), "took the hatchet from the tool chest")
 	assert_gte(k.split_wood, wood0 + 2.0, "the basket filled")
 	assert_ne(m._chore, "", "still going on its own")
 	m._chore_stop("")
@@ -432,8 +432,8 @@ func test_chores_rotate_and_the_player_can_do_them_all() -> void:
 	for i in sim.map.dust.size():
 		if sim.map.room_ids[i] == room and sim.map.kind[i] == sim.map.FLOOR:
 			sim.map.dust[i] = 0.5
-	if not p.tools.has("broom"):
-		p.tools.append("broom")
+	if not p.has_tool("broom"):
+		sim.gear.hands[p.id] = sim.gear.make("broom")
 	m.start_chore("dust:" + room)
 	_drive_until(sim, func(): return m._chore == "", 600)
 	assert_true(sim.map.room_avg_dust(room) < 0.1, "the whole room got dusted (avg %.2f)" % sim.map.room_avg_dust(room))
@@ -451,10 +451,14 @@ func test_every_temple_has_places_for_every_chore() -> void:
 		var reach := func(t: Vector2i) -> bool:
 			return map.walkable(t) and (t == from or not map.find_path(from, t).is_empty())
 		var spots := {"well": map.WELL_SIDE, "vat": k.VAT_SPOT, "stump": k.CHOP_SPOT, "log pile": k.LOG_SPOT,
-			"basket": k.BASKET_SPOT, "axe peg": k.AXE_SPOT}
+			"basket": k.BASKET_SPOT}
 		for name in spots.keys():
 			if not reach.call(spots[name]):
 				problems.append("seed %d: %s at %s unreachable" % [seed_in, name, spots[name]])
+		if sim.gear.plan_fetch(sim.cast[0], "hatchet").is_empty():
+			problems.append("seed %d: no hatchet anywhere to split wood with" % seed_in)
+		if sim.gear.plan_fetch(sim.cast[0], "broom").is_empty():
+			problems.append("seed %d: no broom anywhere to dust with" % seed_in)
 		if k.LOG_SPOT == k.BASKET_SPOT or k.LOG_SPOT == k.CHOP_SPOT or k.BASKET_SPOT == k.CHOP_SPOT:
 			problems.append("seed %d: wood yard spots overlap" % seed_in)
 		var ct: Vector2i = map.random_courtyard_tile(sim.rng)

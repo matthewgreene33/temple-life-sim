@@ -1,0 +1,522 @@
+extends Node2D
+## What people carry, and where everything else sits: hands, scabbards, sleeves, containers, the ground.
+##
+## No bag inventory. Everyone has:
+##   one hand slot    one visible thing: a broom, a bucket, a drawn sword, a hoe.
+##   a scabbard (鞘)   once picked up it is worn on the back and holds one sword. Drawing takes a moment.
+##   sleeve pockets   SLEEVE_SLOTS small things (talismans, pills, letters). The pockets belong to the
+##                    robe, not the person: if a robe ever comes off, what is in its sleeves goes with it.
+##
+## Everything else is a real object somewhere: in a container (broom cabinets and the tool chest in the
+## woodshed, the talisman box by the altar...) or on the ground. Anything can go into any container with
+## room. NPCs follow the same rules: no broom left in the cabinets means dusting by hand.
+##
+## Each Season builds its own Gear: nothing carries over.
+
+## What things are. "small" things fit in a sleeve; "worn" things go on the body when picked up.
+const KINDS := {
+	"broom": {"name": "broom", "small": false},
+	"bucket": {"name": "bucket", "small": false},
+	"hoe": {"name": "hoe", "small": false},
+	"rake": {"name": "bamboo rake", "small": false},
+	"hatchet": {"name": "hatchet", "small": false},
+	"sword": {"name": "iron practice sword", "small": false, "sword": true},
+	"scabbard": {"name": "scabbard", "small": false, "worn": true},
+	"talisman": {"name": "talisman", "small": true},
+	"pill": {"name": "pill", "small": true},
+	"letter": {"name": "letter", "small": true},
+	"robe": {"name": "robe", "small": false},
+}
+
+## Containers: which map objects hold things, and how many. Capacity counts items; tune freely.
+const CONTAINERS := {
+	"broom_cabinet": {"name": "Broom cabinet", "capacity": 4},
+	"tool_chest": {"name": "Tool chest", "capacity": 10},
+	"weapon_rack": {"name": "Weapon rack", "capacity": 6},
+	"talisman_box": {"name": "Talisman box", "capacity": 20},
+}
+## What each container starts the Season with.
+const STOCK := {
+	"broom_cabinet": ["broom", "broom", "broom", "broom"],
+	"tool_chest": ["bucket", "bucket", "hoe", "rake", "hatchet", "scabbard", "sword"],
+	"weapon_rack": ["sword", "sword", "scabbard", "scabbard"],
+}
+## Where a thing goes back to when an NPC tidies up (else any container with room).
+const HOME := {"broom": "broom_cabinet", "talisman": "talisman_box", "sword": "weapon_rack", "scabbard": "weapon_rack"}
+
+const SLEEVE_SLOTS := 3
+const DRAW_MINUTES := 1.0   # drawing a sword from the scabbard takes a moment
+
+var sim
+var map
+var containers := {}   # tile -> {kind, name, tile, capacity, items: [item]}
+var ground := {}       # tile -> [item]
+var hands := {}        # person id -> item
+var scabbards := {}    # person id -> {"item": scabbard item, "sword": item or null}
+var robes := {}        # person id -> the robe they wear: {uid, kind: "robe", name, pockets: [item]}
+var _next := 0
+
+
+func setup(s) -> void:
+	sim = s
+	map = s.map
+	for t in map.objects.keys():
+		var what: String = map.objects[t]
+		if CONTAINERS.has(what):
+			var c := add_container(t, what)
+			for k in STOCK.get(what, []):
+				c["items"].append(make(k))
+	for d in sim.cast:
+		robe_on(d)
+
+
+# ---------------------------------------------------------------- things
+
+func make(kind: String) -> Dictionary:
+	_next += 1
+	var it := {"uid": _next, "kind": kind, "name": str(KINDS.get(kind, {"name": kind})["name"])}
+	if kind == "robe":
+		it["pockets"] = []
+	return it
+
+
+static func is_small(it: Dictionary) -> bool:
+	return bool(KINDS.get(it["kind"], {}).get("small", false))
+
+
+static func a_name(it: Dictionary) -> String:
+	var n: String = it["name"]
+	return ("an " if n.substr(0, 1) in ["a", "e", "i", "o", "u"] else "a ") + n
+
+
+# ---------------------------------------------------------------- containers and the ground
+
+func add_container(t: Vector2i, kind: String) -> Dictionary:
+	var spec: Dictionary = CONTAINERS[kind]
+	var c := {"kind": kind, "name": spec["name"], "tile": t, "capacity": int(spec["capacity"]), "items": []}
+	containers[t] = c
+	return c
+
+
+func container_at(t: Vector2i) -> Variant:
+	return containers.get(t, null)
+
+
+func room_in(c: Dictionary) -> int:
+	return int(c["capacity"]) - c["items"].size()
+
+
+func count_in(c, kind: String) -> int:
+	if c == null:
+		return 0
+	var n := 0
+	for it in c["items"]:
+		if it["kind"] == kind:
+			n += 1
+	return n
+
+
+## "4 brooms" / "2 buckets, a hoe and a scabbard" / "nothing".
+func contents_text(c: Dictionary) -> String:
+	var counts := {}
+	var order: Array = []
+	for it in c["items"]:
+		if not counts.has(it["name"]):
+			order.append(it["name"])
+		counts[it["name"]] = int(counts.get(it["name"], 0)) + 1
+	if order.is_empty():
+		return "empty"
+	var parts: Array = []
+	for n in order:
+		parts.append(("%d %ss" % [counts[n], n]) if counts[n] > 1 else ("a " + n))
+	if parts.size() == 1:
+		return parts[0]
+	return ", ".join(parts.slice(0, parts.size() - 1)) + " and " + parts[-1]
+
+
+func ground_at(t: Vector2i) -> Array:
+	return ground.get(t, [])
+
+
+func _to_ground(t: Vector2i, it: Dictionary) -> void:
+	if not ground.has(t):
+		ground[t] = []
+	ground[t].append(it)
+	queue_redraw()
+
+
+func _from(list: Array, kind: String, uid := -1) -> Variant:
+	for i in list.size():
+		var it: Dictionary = list[i]
+		if (uid >= 0 and it["uid"] == uid) or (uid < 0 and it["kind"] == kind):
+			list.remove_at(i)
+			return it
+	return null
+
+
+# ---------------------------------------------------------------- what a person has
+
+func robe_on(d) -> Dictionary:
+	if not robes.has(d.id):
+		robes[d.id] = make("robe")
+	return robes[d.id]
+
+
+func hand_of(d) -> Variant:
+	return hands.get(d.id, null)
+
+
+func holding(d, kind: String) -> bool:
+	var h = hand_of(d)
+	return h != null and h["kind"] == kind
+
+
+func sleeve_of(d) -> Array:
+	return robe_on(d)["pockets"]
+
+
+func count_sleeve(d, kind: String) -> int:
+	var n := 0
+	for it in sleeve_of(d):
+		if it["kind"] == kind:
+			n += 1
+	return n
+
+
+func scabbard_of(d) -> Variant:
+	return scabbards.get(d.id, null)
+
+
+func sword_sheathed(d) -> bool:
+	var s = scabbard_of(d)
+	return s != null and s["sword"] != null
+
+
+## Put a thing on a person where it naturally goes. Returns where ("" = no room, nothing changed).
+func receive(d, it: Dictionary) -> String:
+	var k: String = it["kind"]
+	if k == "scabbard" and scabbard_of(d) == null:
+		scabbards[d.id] = {"item": it, "sword": null}
+		return "scabbard"
+	if KINDS.get(k, {}).get("sword", false) and scabbard_of(d) != null and scabbard_of(d)["sword"] == null:
+		scabbards[d.id]["sword"] = it
+		return "sheath"
+	if is_small(it) and sleeve_of(d).size() < SLEEVE_SLOTS:
+		sleeve_of(d).append(it)
+		return "sleeve"
+	if hand_of(d) == null:
+		hands[d.id] = it
+		return "hand"
+	return ""
+
+
+func _where_text(where: String, it: Dictionary) -> String:
+	match where:
+		"scabbard":
+			return "You sling the scabbard across your back."
+		"sheath":
+			return "You slide the %s into your scabbard." % it["name"]
+		"sleeve":
+			return "You tuck the %s into your sleeve." % it["name"]
+	return "You take the %s in your hands." % it["name"]
+
+
+func _full_text(d, it: Dictionary) -> String:
+	var h = hand_of(d)
+	if is_small(it):
+		return "Your sleeves are full and your hands hold %s." % a_name(h)
+	return "Your hands are full (%s). Put it down first." % a_name(h)
+
+
+## Take one thing of a kind out of the container at t. {ok, text}.
+func take(d, t: Vector2i, kind: String) -> Dictionary:
+	var c = container_at(t)
+	if c == null:
+		return {"ok": false, "text": "There is nothing to open here."}
+	var it = _from(c["items"], kind)
+	if it == null:
+		return {"ok": false, "text": "The %s has no %s left." % [c["name"].to_lower(), KINDS.get(kind, {"name": kind})["name"]]}
+	var where := receive(d, it)
+	if where == "":
+		c["items"].append(it)
+		return {"ok": false, "text": _full_text(d, it)}
+	_changed()
+	return {"ok": true, "text": "%s (%s now holds %s.)" % [_where_text(where, it), c["name"], contents_text(c)]}
+
+
+## Pick a thing up off the ground at t.
+func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
+	var list: Array = ground_at(t)
+	var it = _from(list, "", uid)
+	if it == null:
+		return {"ok": false, "text": "It isn't there any more."}
+	var where := receive(d, it)
+	if where == "":
+		list.append(it)
+		return {"ok": false, "text": _full_text(d, it)}
+	if list.is_empty():
+		ground.erase(t)
+	_changed()
+	return {"ok": true, "text": _where_text(where, it)}
+
+
+## Take something off the person. which: "hand", "scabbard" (with its sword), "sword" (sheathed only), "sleeve:<uid>".
+func _take_off(d, which: String) -> Variant:
+	if which == "hand":
+		var h = hand_of(d)
+		hands.erase(d.id)
+		return h
+	if which == "scabbard":
+		var s = scabbard_of(d)
+		if s == null:
+			return null
+		scabbards.erase(d.id)
+		var it: Dictionary = s["item"]
+		it["sword"] = s["sword"]   # a scabbard set down keeps its sword
+		return it
+	if which == "sword":
+		var s2 = scabbard_of(d)
+		if s2 == null or s2["sword"] == null:
+			return null
+		var sw = s2["sword"]
+		s2["sword"] = null
+		return sw
+	if which.begins_with("sleeve:"):
+		return _from(sleeve_of(d), "", int(which.substr(7)))
+	return null
+
+
+func _put_back_on(d, which: String, it: Dictionary) -> void:
+	if which == "hand":
+		hands[d.id] = it
+	elif which == "scabbard":
+		scabbards[d.id] = {"item": it, "sword": it.get("sword", null)}
+		it.erase("sword")
+	elif which == "sword":
+		scabbards[d.id]["sword"] = it
+	else:
+		sleeve_of(d).append(it)
+
+
+## A scabbard put down holding a sword counts as two things in a container.
+static func _bulk(it: Dictionary) -> int:
+	return 2 if it.get("sword", null) != null else 1
+
+
+## Put something into the container at t.
+func put(d, t: Vector2i, which: String) -> Dictionary:
+	var c = container_at(t)
+	if c == null:
+		return {"ok": false, "text": "There is nothing to put it in here."}
+	var it = _take_off(d, which)
+	if it == null:
+		return {"ok": false, "text": "You aren't carrying that."}
+	if room_in(c) < _bulk(it):
+		_put_back_on(d, which, it)
+		return {"ok": false, "text": "The %s is full (%d of %d)." % [c["name"].to_lower(), c["items"].size(), c["capacity"]]}
+	if it.get("sword", null) != null:   # the scabbard goes in, and its sword beside it
+		c["items"].append(it["sword"])
+	it.erase("sword")
+	c["items"].append(it)
+	_changed()
+	return {"ok": true, "text": "You put the %s in the %s. (%s)" % [it["name"], c["name"].to_lower(), contents_text(c)]}
+
+
+## Drop something where the person stands.
+func drop(d, which: String) -> Dictionary:
+	var it = _take_off(d, which)
+	if it == null:
+		return {"ok": false, "text": "You aren't carrying that."}
+	var sw = it.get("sword", null)
+	it.erase("sword")
+	_to_ground(d.tile, it)
+	if sw != null:
+		_to_ground(d.tile, sw)
+		_changed()
+		return {"ok": true, "text": "You unbuckle the scabbard and set it down, sword and all."}
+	_changed()
+	return {"ok": true, "text": "You set the %s down on the ground." % it["name"]}
+
+
+## Small thing from hand to sleeve, or from sleeve to hand.
+func to_sleeve(d) -> Dictionary:
+	var h = hand_of(d)
+	if h == null or not is_small(h):
+		return {"ok": false, "text": "That won't fit in a sleeve."}
+	if sleeve_of(d).size() >= SLEEVE_SLOTS:
+		return {"ok": false, "text": "Your sleeves are full."}
+	hands.erase(d.id)
+	sleeve_of(d).append(h)
+	_changed()
+	return {"ok": true, "text": "You tuck the %s into your sleeve." % h["name"]}
+
+
+func from_sleeve(d, uid: int) -> Dictionary:
+	if hand_of(d) != null:
+		return {"ok": false, "text": "Your hands are full (%s)." % a_name(hand_of(d))}
+	var it = _from(sleeve_of(d), "", uid)
+	if it == null:
+		return {"ok": false, "text": "It isn't in your sleeve."}
+	hands[d.id] = it
+	_changed()
+	return {"ok": true, "text": "You take the %s out of your sleeve." % it["name"]}
+
+
+## Called when the draw finishes (it takes DRAW_MINUTES). Whatever was in the hand goes on the ground.
+func draw_sword(d) -> Dictionary:
+	if not sword_sheathed(d):
+		return {"ok": false, "text": "Your scabbard is empty."}
+	var h = hand_of(d)
+	var extra := ""
+	if h != null and not KINDS.get(h["kind"], {}).get("sword", false):
+		hands.erase(d.id)
+		_to_ground(d.tile, h)
+		extra = " The %s drops to the ground." % h["name"]
+	elif h != null:
+		return {"ok": false, "text": "You already have a sword in your hand."}
+	hands[d.id] = _take_off(d, "sword")
+	_changed()
+	return {"ok": true, "text": "You draw the %s.%s" % [hands[d.id]["name"], extra]}
+
+
+func sheathe(d) -> Dictionary:
+	var h = hand_of(d)
+	var s = scabbard_of(d)
+	if h == null or not KINDS.get(h["kind"], {}).get("sword", false):
+		return {"ok": false, "text": "You aren't holding a sword."}
+	if s == null or s["sword"] != null:
+		return {"ok": false, "text": "You have no empty scabbard."}
+	hands.erase(d.id)
+	s["sword"] = h
+	_changed()
+	return {"ok": true, "text": "You slide the %s back into its scabbard." % h["name"]}
+
+
+## A body drops what was in its hands. (The robe, sleeves and scabbard stay on it.)
+func on_death(d) -> void:
+	var h = hand_of(d)
+	if h != null:
+		hands.erase(d.id)
+		_to_ground(d.tile, h)
+
+
+## In a fight a sheathed sword comes out first (anything else in the hand is dropped).
+func ready_for_fight(d) -> void:
+	if sword_sheathed(d):
+		var h = hand_of(d)
+		if h == null or not KINDS.get(h["kind"], {}).get("sword", false):
+			var r := draw_sword(d)
+			if r["ok"] and sim != null:
+				sim.log_event("%s draws a sword." % sim.link(d), false)
+
+
+func holds_sword(d) -> bool:
+	var h = hand_of(d)
+	return h != null and KINDS.get(h["kind"], {}).get("sword", false)
+
+
+# ---------------------------------------------------------------- NPC plans (same rules as the player)
+
+## A walkable tile next to a container (the container's own tile if it is walkable).
+func access_tile(t: Vector2i, from: Vector2i) -> Vector2i:
+	if map.walkable(t):
+		return t
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for dv in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+		var n: Vector2i = t + dv
+		if map.walkable(n) and Vector2(n - from).length() < best_d:
+			best_d = Vector2(n - from).length()
+			best = n
+	return best
+
+
+func _nearest(from: Vector2i, ok: Callable) -> Variant:
+	var best = null
+	var best_d := INF
+	for c in containers.values():
+		if not ok.call(c):
+			continue
+		var dd: float = Vector2(c["tile"] - from).length()
+		if dd < best_d and access_tile(c["tile"], from).x >= 0:
+			best_d = dd
+			best = c
+	return best
+
+
+## Steps to fetch one thing of a kind from the nearest container that has one. [] if none anywhere.
+func plan_fetch(d, kind: String) -> Array:
+	var c = _nearest(d.tile, func(cc): return count_in(cc, kind) > 0)
+	if c == null:
+		return []
+	var t: Vector2i = c["tile"]
+	var noun: String = KINDS.get(kind, {"name": kind})["name"]
+	return [{"walk": access_tile(t, d.tile), "text": "Fetching %s from the %s" % [noun, c["name"].to_lower()]},
+		{"call": func():
+			var h = hand_of(d)
+			if h != null and h["kind"] != kind and not is_small({"kind": kind}):
+				drop(d, "hand")
+			take(d, t, kind)
+			return []}]
+
+
+## Steps to put whatever is in the hand back in a container (its home kind first). [] if nothing to do.
+func plan_stow(d) -> Array:
+	var h = hand_of(d)
+	if h == null:
+		return []
+	var home: String = HOME.get(h["kind"], "tool_chest")
+	var c = _nearest(d.tile, func(cc): return cc["kind"] == home and room_in(cc) > 0)
+	if c == null:
+		c = _nearest(d.tile, func(cc): return room_in(cc) > 0)
+	if c == null:
+		return []
+	var t: Vector2i = c["tile"]
+	return [{"walk": access_tile(t, d.tile), "text": "Putting the %s away" % h["name"]},
+		{"call": func():
+			put(d, t, "hand")
+			return []}]
+
+
+# ---------------------------------------------------------------- drawing
+
+func _changed() -> void:
+	queue_redraw()
+	if sim != null and sim.get("ui") != null and sim.ui.has_method("refresh_inventory"):
+		sim.ui.refresh_inventory()
+
+
+func _draw() -> void:
+	if map == null:
+		return
+	for t in ground.keys():
+		var p: Vector2 = map.tile_center(t)
+		var i := 0
+		for it in ground[t]:
+			draw_item(self, it["kind"], p + Vector2(-6 + i * 5, 4 + i * 2), 0.7)
+			i += 1
+
+
+## A little picture of a thing, centred on at, for the ground and for hands.
+static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0) -> void:
+	var dir := Vector2(cos(angle), sin(angle))
+	match kind:
+		"broom":
+			ci.draw_line(at - dir * 8.0, at + dir * 6.0, Color(0.5, 0.35, 0.18), 1.5)
+			ci.draw_circle(at + dir * 8.0, 3.0, Color(0.8, 0.7, 0.35))
+		"bucket":
+			ci.draw_rect(Rect2(at + Vector2(-4, -4), Vector2(8, 8)), Color(0.48, 0.34, 0.2))
+			ci.draw_rect(Rect2(at + Vector2(-4, -4), Vector2(8, 2)), Color(0.3, 0.3, 0.32))
+		"hoe", "rake", "hatchet":
+			ci.draw_line(at - dir * 8.0, at + dir * 7.0, Color(0.5, 0.35, 0.18), 1.5)
+			ci.draw_line(at + dir * 7.0, at + dir * 7.0 + Vector2(-dir.y, dir.x) * 4.0, Color(0.55, 0.55, 0.58), 2.5)
+		"sword":
+			ci.draw_line(at - dir * 3.0, at + dir * 10.0, Color(0.86, 0.88, 0.92), 2.0)
+			ci.draw_line(at - dir * 3.0 + Vector2(-dir.y, dir.x) * 3.0, at - dir * 3.0 - Vector2(-dir.y, dir.x) * 3.0, Color(0.7, 0.55, 0.2), 2.0)
+			ci.draw_line(at - dir * 3.0, at - dir * 7.0, Color(0.35, 0.2, 0.12), 2.0)
+		"scabbard":
+			ci.draw_line(at - dir * 8.0, at + dir * 8.0, Color(0.30, 0.16, 0.10), 3.0)
+		"talisman":
+			ci.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(4, 8)), Color(0.95, 0.85, 0.3))
+		_:
+			ci.draw_rect(Rect2(at + Vector2(-3, -3), Vector2(6, 6)), Color(0.85, 0.82, 0.75))

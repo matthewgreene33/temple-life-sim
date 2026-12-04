@@ -55,7 +55,7 @@ const MATS := {
 
 ## What each map object is made of (temple_map.gd object names).
 const OBJECT_MATS := {
-	"bed": M_STRAW, "cushion": M_CLOTH, "table": M_PLANK, "seat": M_PLANK, "woodpile": M_FIREWOOD,
+	"bed": M_STRAW, "cushion": M_CLOTH, "table": M_PLANK, "seat": M_PLANK, "woodpile": M_FIREWOOD, "broom_cabinet": M_PLANK, "tool_chest": M_PLANK,
 	"log": M_FIREWOOD, "board": M_PLANK, "statue": M_LACQUER, "altar": M_LACQUER, "tree": M_FOLIAGE,
 	"stove": M_STONE, "well": M_STONE, "burner": M_STONE, "brazier": M_STONE, "furnace": M_STONE,
 	"shelf": M_PLANK, "chest": M_PLANK, "scroll_rack": M_PAPER, "lamp": M_OIL, "curtain": M_CLOTH,

@@ -564,10 +564,10 @@ func seal_into_vessel(b, by) -> Dictionary:
 			if b.temperament == "vengeful" and d == worst:
 				w *= 4.0
 			cands.append([w, "blade", d, null])
-		var tools = d.get("tools")
-		if tools != null:
-			for tl in tools:
-				cands.append([near_w * (3.0 if taste.has("tool") else 1.0), "tool", d, tl])
+		var g = sim.get("gear")
+		var h = g.hand_of(d) if g != null else null
+		if h != null and not g.KINDS.get(h["kind"], {}).get("sword", false) and h["kind"] != "talisman":
+			cands.append([near_w * (3.0 if taste.has("tool") else 1.0), "tool", d, h])
 		if d.carrying != null and d.carrying is Dictionary and d.carrying.has("name"):
 			cands.append([near_w * (3.0 if taste.has("item") else 1.0), "item", d, d.carrying])
 	for dy in range(-4, 5):
@@ -596,8 +596,10 @@ func seal_into_vessel(b, by) -> Dictionary:
 			v["name"] = "%s's blade" % who.short_name()
 			v["line"] = "The %s now lives in %s's blade. It hums, heavier and hungrier. Its cuts will bite deeper." % [bn, who.short_name()]
 		"tool":
-			var tl: String = pick[3]
-			who.tools.erase(tl)
+			var held: Dictionary = pick[3]
+			var tl: String = str(held["name"])
+			sim.gear.hands.erase(who.id)   # the tool becomes the vessel: a keepsake, not gear any more
+			sim.gear._changed()
 			v["item"] = _vessel_item(who, "%s (the %s sealed inside)" % [tl.capitalize(), bn], bn, true)
 			v["name"] = "%s's %s" % [who.short_name(), tl]
 			v["line"] = "The %s is sealed inside %s's %s. It rattles. The Elders will not like this." % [bn, who.short_name(), tl]

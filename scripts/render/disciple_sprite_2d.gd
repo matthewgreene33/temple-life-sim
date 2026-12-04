@@ -429,6 +429,7 @@ func _hand() -> Vector2:
 
 
 func _draw_props() -> void:
+	_draw_gear()
 	if pose == "":
 		return
 	var p := _props
@@ -490,3 +491,23 @@ func _draw_props() -> void:
 		"look":
 			if fposmod(ph, 2.5) < 0.8:
 				p.draw_line(h, h + dv * 8.0 + Vector2(0, -3), Color(0.9, 0.8, 0.65), 1.5)            # a finger along the shelf
+
+
+## What they carry (scripts/items/gear.gd): a scabbard across the back, the thing in their hand.
+func _draw_gear() -> void:
+	var sim = disciple.get("sim")
+	if sim == null or sim.get("gear") == null or disciple.get("dead"):
+		return
+	var g = sim.gear
+	var sc = g.scabbard_of(disciple)
+	if sc != null:
+		var a := Vector2(-6, -24) if facing != "left" else Vector2(6, -24)
+		var b := Vector2(6, -6) if facing != "left" else Vector2(-6, -6)
+		_props.draw_line(a, b, Color(0.30, 0.16, 0.10), 2.5)                       # the scabbard on its strap
+		if sc["sword"] != null:
+			_props.draw_line(a, a + (a - b).normalized() * 5.0, Color(0.35, 0.2, 0.12), 2.0)   # the hilt over the shoulder
+			_props.draw_circle(a, 1.5, Color(0.7, 0.55, 0.2))
+	var h = g.hand_of(disciple)
+	if h != null and pose == "":   # an activity pose draws its own tool
+		var ang := -1.2 if facing != "left" else -1.94
+		g.draw_item(_props, h["kind"], _hand() + Vector2(0, 2), ang)

@@ -278,6 +278,11 @@ var _chore_queue: Array = []   # remaining steps of the current repetition (prog
 func _run_chore_step() -> void:
 	while not _chore_queue.is_empty():
 		var st: Dictionary = _chore_queue.pop_front()
+		if st.has("call"):
+			var more = st["call"].call()
+			if more is Array and not more.is_empty():
+				_chore_queue = more + _chore_queue
+			continue
 		if st.has("walk"):
 			if st["walk"] == player.tile:
 				continue
@@ -665,6 +670,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				for v in enc_y.vessels_for(player):
 					var vv: Dictionary = v
 					add.call(title, "Try to unseal the %s from %s" % [vv["beast"], vv["name"]], func(): act("unseal", [enc_y.vessels.find(vv)]))
+			if not watch:
+				_self_gear_menu(add, title)
 			continue
 		if not who.get("dead"):
 			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
@@ -771,14 +778,19 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			else:
 				add.call(tb, "Take a talisman (the box is empty)", Callable(), true)
 			add.call(tb, "Paint a new talisman (half an hour)", func(): _order({"kind": "call", "tile": rr.TALISMAN_SPOT, "cmd": ["paint_talisman"]}))
+			var box = sim.gear.container_at(rr.TALISMAN_SPOT)
+			if box != null:
+				_put_menu(add, tb, box)
 		if sim.rituals != null and t.distance_to(sim.rituals.DRUM_SPOT) <= 1.5:
 			add.call("Drum and bell", "Strike the drum and ring the bell", func(): _order({"kind": "call", "tile": sim.rituals.DRUM_SPOT, "cmd": ["drum"]}))
-		if obj == "woodpile" or obj == "log":
-			var wt: String = "Woodpile" if obj == "woodpile" else "Hollow log"
-			if player.has_tool("broom"):
-				add.call(wt, "Put the broom back in the shed", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["broom", false]}))
-			else:
-				add.call(wt, "Take a broom from the shed", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["broom", true]}))
+		# --- containers (broom cabinets, the tool chest...) and things lying on the ground
+		var ctr = sim.gear.container_at(sim.owner_of_filler(t))
+		if ctr != null and (sim.rituals == null or ctr["tile"] != sim.rituals.TALISMAN_SPOT):
+			_container_menu(add, ctr)
+		for it in sim.gear.ground_at(t):
+			var gi_t: String = "%s (on the ground)" % str(it["name"]).capitalize()
+			var uid: int = it["uid"]
+			add.call(gi_t, "Pick it up", func(): _order({"kind": "call", "tile": t, "cmd": ["pick_up", t.x, t.y, uid]}))
 		if obj == "log":
 			if player.carrying != null:
 				add.call("Hollow log", "Hide the %s inside" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["hide"]}))
@@ -817,7 +829,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				var room_here: String = map.room_at(t)
 				add.call("Floor", "Dust the whole %s" % map.room_name(room_here), func(): act("chore", ["dust:" + room_here]))
 			else:
-				add.call("Floor", "Dust here (you need a broom from the shed)", func(): _toast("Fetch a broom from the woodshed first."), true)
+				add.call("Floor", "Dust here (you need a broom from the woodshed cabinets)", func(): _toast("Fetch a broom from a cabinet in the woodshed first."), true)
 		if t == map.WELL_SIDE or obj == "well":
 			add.call("Well", "Haul water to the kitchen vat", func(): act("chore", ["water"]))
 		if obj == "woodpile" or t.distance_to(sim.kitchen.CHOP_SPOT) <= 1.5:
@@ -1055,13 +1067,92 @@ func _do_stick() -> void:
 		_toast("Stick %d, %s: \"%s\"" % [res["num"], r.RATINGS[res["rating"]]["name"], res["poem"]], 10.0)
 
 
-func _do_broom(take: bool) -> void:
-	if take and not player.has_tool("broom"):
-		player.tools.append("broom")
-		_toast("You take a broom from the shed. Now you can dust.")
-	elif not take:
-		player.tools.erase("broom")
-		_toast("The broom goes back in the shed.")
+# ---------------------------------------------------------------- hands, scabbard, sleeves, containers
+
+## Open a container: take any kind of thing inside, or put in anything you carry.
+func _container_menu(add: Callable, c: Dictionary) -> void:
+	var title: String = "%s (%d of %d)" % [c["name"], c["items"].size(), c["capacity"]]
+	var t: Vector2i = c["tile"]
+	var near: bool = not sim.map.walkable(t)
+	var seen := {}
+	for it in c["items"]:
+		if seen.has(it["kind"]):
+			continue
+		seen[it["kind"]] = true
+		var k: String = it["kind"]
+		add.call(title, "Take %s (%d inside)" % [sim.gear.a_name(it), sim.gear.count_in(c, k)],
+			func(): _order({"kind": "call", "tile": t, "near": near, "cmd": ["gear", "take", t.x, t.y, k]}))
+	if c["items"].is_empty():
+		add.call(title, "It's empty", Callable(), true)
+	_put_menu(add, title, c)
+
+
+## "Put your broom in", one line for each thing you carry.
+func _put_menu(add: Callable, title: String, c: Dictionary) -> void:
+	var t: Vector2i = c["tile"]
+	var near: bool = not sim.map.walkable(t)
+	var g = sim.gear
+	var full: bool = g.room_in(c) <= 0
+	var put := func(which: String, label: String) -> void:
+		add.call(title, label + (" (full)" if full else ""),
+			func(): _order({"kind": "call", "tile": t, "near": near, "cmd": ["gear", "put", t.x, t.y, which]}), full)
+	var h = g.hand_of(player)
+	if h != null:
+		put.call("hand", "Put your %s in" % h["name"])
+	for it in g.sleeve_of(player):
+		put.call("sleeve:%d" % it["uid"], "Put the %s from your sleeve in" % it["name"])
+	var sc = g.scabbard_of(player)
+	if sc != null:
+		put.call("scabbard", "Put your scabbard in" + (" (sword and all)" if sc["sword"] != null else ""))
+
+
+## Right-click yourself: drop, draw, sheathe, tuck away.
+## Gear moves, journaled so a saved Season replays them.
+func _gear_cmd(a: Array) -> void:
+	var g = sim.gear
+	match str(a[0]):
+		"take":
+			_toast(g.take(player, Vector2i(int(a[1]), int(a[2])), str(a[3]))["text"])
+		"put":
+			_toast(g.put(player, Vector2i(int(a[1]), int(a[2])), str(a[3]))["text"])
+		"drop":
+			_toast(g.drop(player, str(a[1]))["text"])
+		"to_sleeve":
+			_toast(g.to_sleeve(player)["text"])
+		"from_sleeve":
+			_toast(g.from_sleeve(player, int(a[1]))["text"])
+		"sheathe":
+			_toast(g.sheathe(player)["text"])
+		"draw":
+			_do_draw()
+
+
+func _self_gear_menu(add: Callable, title: String) -> void:
+	var g = sim.gear
+	var h = g.hand_of(player)
+	var sc = g.scabbard_of(player)
+	if h != null:
+		add.call(title, "Drop the %s" % h["name"], func(): act("gear", ["drop", "hand"]))
+		if g.is_small(h) and g.sleeve_of(player).size() < g.SLEEVE_SLOTS:
+			add.call(title, "Tuck the %s into your sleeve" % h["name"], func(): act("gear", ["to_sleeve"]))
+		if g.holds_sword(player) and sc != null and sc["sword"] == null:
+			add.call(title, "Sheathe your sword", func(): act("gear", ["sheathe"]))
+	if sc != null:
+		if sc["sword"] != null and not g.holds_sword(player):
+			add.call(title, "Draw your sword" + ((" (drops the %s)" % h["name"]) if h != null else ""), func(): act("gear", ["draw"]))
+		add.call(title, "Drop your scabbard" + (" (sword and all)" if sc["sword"] != null else ""), func(): act("gear", ["drop", "scabbard"]))
+	for it in g.sleeve_of(player):
+		var uid: int = it["uid"]
+		if h == null:
+			add.call(title, "Take the %s out of your sleeve" % it["name"], func(): act("gear", ["from_sleeve", uid]))
+		add.call(title, "Drop the %s from your sleeve" % it["name"], func(): act("gear", ["drop", "sleeve:%d" % uid]))
+
+
+## Drawing takes a moment.
+func _do_draw() -> void:
+	if player.is_busy():
+		player._abort()
+	player._start("draw_sword", sim.gear.DRAW_MINUTES, "Drawing your sword", func(): _toast(sim.gear.draw_sword(player)["text"]))
 
 
 func _do_pickpocket(who) -> void:
@@ -1797,6 +1888,10 @@ func _exec(c: String, a: Array):
 			return _post_tea(float(a[0]), int(a[1]))
 		"nudge":
 			sim.nudge(str(a[0]), a.slice(1))
+		"pick_up":
+			_toast(sim.gear.pick_up(player, Vector2i(int(a[0]), int(a[1])), int(a[2]))["text"])
+		"gear":
+			_gear_cmd(a)
 		"deface":
 			_do_deface()
 		"arson":

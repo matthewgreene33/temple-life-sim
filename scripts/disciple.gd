@@ -169,7 +169,13 @@ func label() -> String:
 
 
 func combat_skill() -> float:
-	return fighting + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0)
+	var sword: float = 0.06 if sim != null and sim.get("gear") != null and sim.gear.holds_sword(self) else 0.0
+	return fighting + sword + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0)
+
+
+## What is in their hands (scripts/items/gear.gd): a broom gates dusting with a broom.
+func has_tool(t: String) -> bool:
+	return sim != null and sim.get("gear") != null and sim.gear.holding(self, t)
 
 
 func pick_move(r: RandomNumberGenerator) -> Dictionary:
@@ -252,6 +258,8 @@ func die(cause: String, by = null) -> void:
 	path.clear()
 	plan.clear()
 	carrying = null
+	if sim.get("gear") != null:
+		sim.gear.on_death(self)
 	goal_text = "Dead"
 	bark_left = 0.0
 	if _art != null:
@@ -367,6 +375,8 @@ func on_downed(by) -> void:
 
 func enter_fight(f: Dictionary, opponent) -> void:
 	_abort()
+	if sim.get("gear") != null:
+		sim.gear.ready_for_fight(self)
 	face_who = opponent
 	fight = f
 	activity = "fight"
@@ -788,7 +798,8 @@ func make_plan(key: String) -> Array:
 				"done": _finish_cooking.bind(key)}]
 	match key:
 		"sleep":
-			return [{"walk": bed_tile, "text": "Going to bed"}, {"call": _arrive_bed},
+			var stow: Array = sim.gear.plan_stow(self) if sim.get("gear") != null else []
+			return stow + [{"walk": bed_tile, "text": "Going to bed"}, {"call": _arrive_bed},
 				{"act": "sleep", "mins": 600.0, "text": "Sleeping", "done": _on_wake}]
 		"chores":
 			if job == "dust":
@@ -910,9 +921,16 @@ func _plan_dust() -> Array:
 	var t: Vector2i = map.dustiest_tile(duty_room, id)
 	if t.x < 0:
 		return []
-	return [{"walk": t, "text": "Off to dust the %s" % map.room_name(duty_room)},
-		{"act": "dust", "mins": 6.0 - 3.0 * tv("diligence"), "text": "Dusting the %s" % map.room_name(duty_room),
-			"bark": "dust", "done": _dusted.bind(t)}]
+	var mins: float = 6.0 - 3.0 * tv("diligence")
+	var how := "Dusting the %s" % map.room_name(duty_room)
+	var fetch: Array = []
+	if not has_tool("broom") and sim.get("gear") != null:
+		fetch = sim.gear.plan_fetch(self, "broom")
+		if fetch.is_empty():   # every broom is out: a rag and twice the time
+			mins *= 1.8
+			how = "Dusting the %s by hand (no broom left in the woodshed)" % map.room_name(duty_room)
+	return fetch + [{"walk": t, "text": "Off to dust the %s" % map.room_name(duty_room)},
+		{"act": "dust", "mins": mins, "text": how, "bark": "dust", "done": _dusted.bind(t)}]
 
 
 # ---------------------------------------------------------------- step callbacks

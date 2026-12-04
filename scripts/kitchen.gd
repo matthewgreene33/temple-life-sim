@@ -1410,7 +1410,7 @@ func describe_tile(t: Vector2i) -> String:
 
 
 ## Bowls on the refectory tables while a meal is being eaten, and the dish name over the room.
-## The splitting stump, the log pile, the basket of split wood and the axe on its peg.
+## The splitting stump, the log pile and the basket of split wood (the hatchet lives in the tool chest).
 func _draw_wood_yard(T: int) -> void:
 	var font := ThemeDB.fallback_font
 	var lp: Vector2 = Vector2(LOG_SPOT * T) + Vector2(T * 0.5, T * 0.75)
@@ -1425,9 +1425,6 @@ func _draw_wood_yard(T: int) -> void:
 	var fill: int = clampi(int(split_wood), 0, 6)
 	for i in fill:
 		draw_rect(Rect2(bk + Vector2(-8 + i * 3, -12), Vector2(2, 5)), Color(0.78, 0.62, 0.40))
-	var ax: Vector2 = Vector2(AXE_SPOT * T) + Vector2(T * 0.5, T * 0.2)
-	draw_line(ax + Vector2(-6, 6), ax + Vector2(6, -6), Color(0.45, 0.30, 0.16), 2.0)
-	draw_rect(Rect2(ax + Vector2(3, -9), Vector2(6, 5)), Color(0.6, 0.62, 0.65))
 	draw_string(font, st + Vector2(-26, 14), "Splitting stump", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 0.92, 0.75, 0.7))
 
 

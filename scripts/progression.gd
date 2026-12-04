@@ -436,11 +436,9 @@ func steps_for(d, job: String, done: Callable) -> Array:
 func wood_steps(d, mins: float, j: Dictionary, done: Callable) -> Array:
 	var k = sim.kitchen
 	var steps: Array = []
-	var has_axe: bool = d.get("tools") != null and d.tools.has("axe")
-	if d.job_count == 0 and not has_axe:
-		steps.append({"walk": k.AXE_SPOT, "text": "Fetching the axe"})
-		steps.append({"act": "job", "mins": 1.0, "text": "Taking the axe from its peg", "face": k.AXE_SPOT + Vector2i(0, -1),
-			"done": func(): if d.get("tools") != null and not d.tools.has("axe"): d.tools.append("axe")})
+	var g = sim.get("gear")
+	if g != null and not g.holding(d, "hatchet"):
+		steps.append_array(g.plan_fetch(d, "hatchet"))   # the hatchet lives in the tool chest
 	steps.append({"walk": k.LOG_SPOT, "text": "Going for a log"})
 	steps.append({"act": "job", "mins": 1.0, "text": "Picking up a log", "face": k.LOG_SPOT + Vector2i(0, 1)})
 	steps.append({"walk": k.CHOP_SPOT, "text": "Carrying a log to the stump"})
