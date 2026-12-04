@@ -672,6 +672,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(title, "Try to unseal the %s from %s" % [vv["beast"], vv["name"]], func(): act("unseal", [enc_y.vessels.find(vv)]))
 			if not watch:
 				_self_gear_menu(add, title)
+				for e in _my_events():
+					var ev: Dictionary = e[1]
+					add.call(title, e[0], func(): _go_to_event(ev))
 			continue
 		if not who.get("dead"):
 			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
@@ -721,6 +724,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(ft, "Deface it (desecration)", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["deface"]}))
 		elif obj == "cushion":
 			add.call("Prayer cushion", "Kneel and pray here", func(): _order({"kind": "pray", "tile": t}))
+			add.call("Prayer cushion", "Meditate here", func(): _order({"kind": "call", "tile": t, "cmd": ["meditate", t.x, t.y]}))
 		elif obj == "seat" or obj == "table":
 			var seat_t: Vector2i = t
 			if obj == "table":
@@ -797,6 +801,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call("Hollow log", "Search it", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["search_log"]}))
 		if obj == "well" or t == map.WELL_SIDE:
 			add.call("Well", "Sit by the well", func(): _order({"kind": "act", "tile": map.WELL_SIDE, "want": ["well"]}))
+			add.call("Well", "Do breathing exercises", func(): _order({"kind": "call", "tile": map.WELL_SIDE, "cmd": ["breathe"]}))
 		if t == map.INCENSE_SPOT or obj == "burner":
 			add.call("Incense burner", "Light incense", func(): _order({"kind": "act", "tile": map.INCENSE_SPOT, "want": ["incense"]}))
 		# --- the temple fabric (Hall of Works)
@@ -823,6 +828,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call("Floor", "Set a fire here (arson)", func(): _order({"kind": "call", "tile": t, "cmd": ["arson", t.x, t.y]}))
 		if t in map.training_spots:
 			add.call("Training ground", "Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]}))
+			add.call("Training ground", "Do breathing exercises", func(): _order({"kind": "call", "tile": t, "cmd": ["breathe"]}))
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
 			if player.has_tool("broom"):
 				add.call("Floor", "Dust here", func(): _order({"kind": "dust", "tile": t}))
@@ -1183,6 +1189,138 @@ func _do_pickpocket(who) -> void:
 func _do_spar(who) -> void:
 	if not sim.combat.start_spar(player, who):
 		_toast("%s isn't up for sparring right now." % who.short_name())
+
+
+## Meditation (cultivation.gd _meditate): the only way to feel qi for the first time and,
+## after that, to fill each layer toward a breakthrough.
+func _do_meditate(t: Vector2i) -> void:
+	if player.tile != t or player.is_busy():
+		return
+	var occ: int = sim.cushion_occ.get(t, -1)
+	if occ >= 0 and occ != player.id:
+		_toast("Someone is already sitting on that cushion.")
+		return
+	player._abort()
+	sim.cushion_occ[t] = player.id
+	player.cushion = t
+	var cult = sim.cultivation
+	player.plan = [{"act": "meditate", "mins": 40.0, "text": "Meditating (%s)" % cult.realm_name(player),
+		"done": Callable(cult, "_finish_sit").bind(player)}]
+	player._next_step()
+	player.say(cult._pick("meditate"))
+	_cultivation_hint()
+
+
+## Breathing exercises: Breathing skill, and the same first chance to feel qi, anywhere quiet.
+func _do_breathe() -> void:
+	if player.is_busy():
+		return
+	player._abort()
+	player.plan = [{"act": "breathe", "mins": 30.0, "text": "Doing breathing exercises"}]
+	player._next_step()
+	player.say(sim.cultivation._pick("breathe"))
+	_cultivation_hint()
+
+
+func _cultivation_hint() -> void:
+	var cult = sim.cultivation
+	var tip := ""
+	if player.realm == 0:
+		if float(player.skills.get("breathing", 0.0)) < 0.28:
+			tip = "Your breath is not steady enough to feel qi yet. Keep practising."
+		else:
+			tip = "Breathe slowly. Qi may stir any moment now."
+	else:
+		tip = "%s. Qi %d%% toward the next layer." % [cult.realm_name(player), int(player.qi * 100.0)]
+	if cult.teacher_near(player) != null:
+		tip += " An Elder nearby makes it go faster."
+	_toast(tip)
+
+
+## Today's lectures, exams, ordinations and duels the player can still go to (self menu).
+func _my_events() -> Array:
+	var out: Array = []
+	var m: float = sim.minute_of_day()
+	for ev in sim.events_today:
+		if ev.get("resolved", false) or (ev["kind"] == "duel" and ev.get("started", false)) or player.done_events.has(ev["id"]):
+			continue
+		var when: String = sim.fmt_time(float(ev["start"]))
+		match ev["kind"]:
+			"lecture":
+				if m < float(ev["end"]) - 4.0:
+					out.append(["Go to the lecture: %s (%s)" % [ev["topic"]["title"], when], ev])
+			"exam":
+				if m < float(ev["end"]) - 4.0:
+					var mine: bool = ev["candidates"].has(player.id) or ev["examiner"] == player.id
+					out.append([("Go to your rank examination (%s)" if mine else "Go watch the rank examination (%s)") % when, ev])
+			"ordination":
+				if m < float(ev["end"]) - 4.0:
+					var cand = sim.by_id[ev["candidate"]]
+					out.append([("Go to your ordination (%s)" % when) if cand == player else ("Go witness %s's ordination (%s)" % [cand.short_name(), when]), ev])
+			"duel":
+				if (ev["a"] == player.id or ev["b"] == player.id) and m < float(ev["start"]) + 30.0:
+					var foe = sim.by_id[ev["b"] if ev["a"] == player.id else ev["a"]]
+					out.append(["Go to your duel with %s (%s)" % [foe.short_name(), when], ev])
+	return out
+
+
+func _go_to_event(ev: Dictionary) -> void:
+	if ev["kind"] == "duel":
+		var mark: Vector2i = sim.map.DUEL_SPOT_A if ev["a"] == player.id else sim.map.DUEL_SPOT_B
+		_order({"kind": "walk", "tile": mark})
+		_toast("Stand on your mark in the Training Yard by %s." % sim.fmt_time(float(ev["start"])))
+		return
+	# Ask the event where we would go, the way an NPC plans it, but hold no cushion while walking.
+	var had: Vector2i = player.cushion
+	var steps: Array = sim.progression.plan_event(player, ev)
+	if player.cushion != had:
+		sim.release_cushion(player)
+	if steps.size() < 2 or not steps[0].has("walk"):
+		_toast("You can't go to that.")
+		return
+	var spot: Vector2i = steps[0]["walk"]
+	var act: Dictionary = steps[1]
+	_order({"kind": "call", "tile": spot, "cmd": ["attend", str(ev["id"])]})
+
+
+## Journal replay of arriving at an event: plan it again the way _go_to_event did, then take part.
+func _attend_by_id(id: String) -> void:
+	var ev: Dictionary = {}
+	for e in sim.events_today:
+		if str(e.get("id", "")) == id:
+			ev = e
+	if ev.is_empty():
+		return
+	var had: Vector2i = player.cushion
+	var steps: Array = sim.progression.plan_event(player, ev)
+	if player.cushion != had:
+		sim.release_cushion(player)
+	if steps.size() < 2 or not steps[0].has("walk"):
+		return
+	_begin_attend(ev, steps[1], steps[0]["walk"])
+
+
+## Arrived: take part exactly like an NPC attendee (progression.gd _present checks goal_key).
+func _begin_attend(ev: Dictionary, act: Dictionary, spot: Vector2i) -> void:
+	if ev.get("resolved", false) or sim.minute_of_day() >= float(ev["end"]) - 4.0:
+		_toast("Too late: it is over.")
+		return
+	if player.tile != spot or player.fight != null or player.down:
+		return
+	player._abort()
+	if spot in sim.map.cushions:
+		var occ: int = sim.cushion_occ.get(spot, -1)
+		if occ >= 0 and occ != player.id:
+			_toast("Someone took that cushion. Sit on a free one.")
+			return
+		sim.cushion_occ[spot] = player.id
+		player.cushion = spot
+	player.attending[ev["id"]] = true
+	player.goal_key = "attend:" + ev["id"]
+	player.plan = [act.duplicate()]
+	player._next_step()
+	if sim.minute_of_day() < float(ev["start"]):
+		_toast("You are early. Wait here until %s." % sim.fmt_time(float(ev["start"])))
 
 
 func _lessons_from(t) -> Array:
@@ -1890,6 +2028,12 @@ func _exec(c: String, a: Array):
 			_toast(sim.gear.pick_up(player, Vector2i(int(a[0]), int(a[1])), int(a[2]))["text"])
 		"gear":
 			_gear_cmd(a)
+		"meditate":
+			_do_meditate(Vector2i(int(a[0]), int(a[1])))
+		"breathe":
+			_do_breathe()
+		"attend":
+			_attend_by_id(str(a[0]))
 		"deface":
 			_do_deface()
 		"arson":
