@@ -16,6 +16,7 @@ var fighting := 0.2
 var down := false
 var asleep := false
 var fight = null
+var activity := ""         # what the sprite poses for (render/disciple_sprite_2d.gd ACT_POSE)
 var look_override := {}
 var art = null
 var walk_velocity := Vector2.ZERO

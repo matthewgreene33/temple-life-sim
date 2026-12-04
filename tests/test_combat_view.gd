@@ -135,6 +135,8 @@ func test_attack_animation_choice() -> void:
 	var sim := H.start(tree, 9595)
 	var art = null
 	for d in sim.cast:
+		if str(d.style.get("family", "")) == "sword":
+			continue   # sword stylists use sword strikes for everything: test the unarmed choice on a fist
 		if d._art == null and Sprite2DArt.available():
 			d._process(0.0)
 		if d._art != null:
