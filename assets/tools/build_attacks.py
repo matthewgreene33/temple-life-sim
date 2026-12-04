@@ -24,7 +24,7 @@ import build_extras as BX
 W, H, PIVOT, PITCH = 64, 64, (22, 60), BD.PITCH
 for _m in (BD, BX):
     _m.W, _m.H, _m.PIVOT = W, H, PIVOT
-ATTACKS = D.UNARMED_ATTACKS + D.SWORD_ATTACKS
+ATTACKS = D.UNARMED_ATTACKS + D.SWORD_ATTACKS + D.STANCES
 NF = 5
 BD.ANIMS.update({a: NF for a in ATTACKS})   # shared with build_extras
 FACING = 'right'
@@ -90,7 +90,7 @@ def build_body(name, verbose=True):
         Image.fromarray(normal_to_rgb(sn, si > 0)).save(os.path.join(out, key + '_n.png'))
     ameta = dict(cell=[W, H], pivot=list(PIVOT), cols=cols,
                  rows=[dict(anim=a, facing=FACING, frames=NF, fps=12) for a in ATTACKS],
-                 layers=sorted(keys), unarmed=D.UNARMED_ATTACKS, sword=D.SWORD_ATTACKS)
+                 layers=sorted(keys), unarmed=D.UNARMED_ATTACKS, sword=D.SWORD_ATTACKS, stances=D.STANCES)
     json.dump(ameta, open(os.path.join(out, 'sheet.json'), 'w'), indent=1)
     return out
 
@@ -109,7 +109,7 @@ def preview(name, path):
             prims = []
             for L, v in [('body', None), ('legwear', 'trousers'), ('shoes', 'cloth'), ('robe', 'standard'), ('sash', 'knot'), ('hair', 'topknot')]:
                 prims += BD.frame_prims(b, J, L, v)
-            if anim in D.SWORD_ATTACKS:
+            if anim in D.SWORD_ATTACKS or anim in D.STANCES:
                 prims += X.part('blade', b, J, 'jian') + X.part('hilt', b, J, 'disc')
             order = ['body', 'blade', 'hilt', 'legwear', 'shoes', 'robe', 'sash', 'hair']
             res = render_layers(prims, cam, order)

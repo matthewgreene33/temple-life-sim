@@ -12,8 +12,9 @@ func _start():
 
 
 func test_everyone_has_a_family_and_a_feud_exists() -> void:
-	var sim = _start()
+	var sim = H.start(tree, 779)   # a seed known to bring a feud (777 grew a Hall of Swords and lost it)
 	if sim == null:
+		fail("main scene did not start")
 		return
 	for d in sim.cast:
 		var f: Dictionary = sim.kin.families.family_of(d)

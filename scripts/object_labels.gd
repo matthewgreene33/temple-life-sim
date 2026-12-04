@@ -58,6 +58,7 @@ const LABELS := {
 	"cane_rack": ["Cane rack", "Bamboo canes for punishments."],
 	"bench": ["Bench", "A plain wooden bench."],
 	"weapon_rack": ["Weapon rack", "Staves, spears and practice swords."],
+	"sword_stand": ["Sword stand", "A lacquered stand where a famous blade is displayed for all to admire."],
 	"coal": ["Coal heap", "Charcoal for the forge."],
 	"forge": ["Forge", "A charcoal forge with leather bellows."],
 	"anvil": ["Anvil", "An iron anvil on a stump."],

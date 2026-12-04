@@ -13,6 +13,7 @@ extends RefCounted
 const CastGenerator = preload("res://scripts/cast_generator.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const Knowledge = preload("res://scripts/watch/knowledge.gd")
+const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
 
 const TAB_NAMES := ["Overview", "Needs", "Health", "Thoughts", "People", "Skills", "Items", "Nature"]
 
@@ -203,6 +204,7 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 		it_s += "  nothing of their own\n"
 	if d.blade != null:
 		it_s += "\n[b]Carries:[/b] [color=#%s]%s[/color], a legendary blade %s\n" % [d.blade["glow"].to_html(false), d.blade["name"], d.blade.get("desc", "")]
+		it_s += SwordSpirit.sheet_text(d, -1, true)
 	if d.carrying != null and all_seeing:
 		var owner_name: String = sim.by_id[d.carrying["owner"]].short_name() if sim.by_id.has(d.carrying["owner"]) else "someone"
 		it_s += "[color=#ff8080][b]In their sleeve:[/b] %s, which belongs to %s[/color]\n" % [d.carrying["name"], owner_name]
@@ -386,7 +388,7 @@ static func known_tabs(panel, d) -> Array:
 	if c != null and k.can_see_person(d) and int(c["owner"]) == me.id:
 		it_s += "[color=#ff8080][b]Something in their sleeve is marked with %s. That's YOUR mark.[/b][/color]\n" % c["mark"]
 	if d.blade != null:
-		it_s += "Carries [color=#%s]%s[/color]. Everybody knows that sword.\n" % [d.blade["glow"].to_html(false), d.blade["name"]]
+		it_s += SwordSpirit.sheet_text(d, me.id, false)   # what you know about it, which may be nothing
 	t["Items"] = it_s if it_s != "" else "Nothing you've seen.\n"
 	t["Needs"] = "[b]Looks:[/b] %s\n\n[i]You can only guess how they really feel.[/i]\n" % panel._visible_mood(d)
 	return _ordered(t)

@@ -9,6 +9,7 @@ extends RefCounted
 ## between runs; the ones ticked for this game are copied into `characters`.
 
 const LIBRARY_PATH := "user://characters.json"
+const SWORD_LIBRARY_PATH := "user://swords.json"   # hand-made swords from the sword maker
 
 ## Temple size: scales how many blocks of land the temple grows from (temple_layout.gd).
 const SIZES := {
@@ -41,6 +42,7 @@ static var history_years := 0
 static var characters: Array = []    # hand-made characters for this game (see blank_character())
 static var play_as := -1             # index into characters of the one the player plays, or -1
 static var start_watch := false
+static var swords: Array = []        # hand-made swords for this game: they wait on the weapon rack
 
 
 static func reset() -> void:
@@ -53,6 +55,7 @@ static func reset() -> void:
 	characters = []
 	play_as = -1
 	start_watch = false
+	swords = []
 
 
 static func size_scale() -> float:
@@ -62,7 +65,7 @@ static func size_scale() -> float:
 static func to_dict() -> Dictionary:
 	return {"active": active, "season_seed": season_seed, "temple_size": temple_size, "disciples": disciples,
 		"elders": elders, "history_years": history_years, "characters": characters.duplicate(true),
-		"play_as": play_as, "start_watch": start_watch}
+		"play_as": play_as, "start_watch": start_watch, "swords": swords.duplicate(true)}
 
 
 static func from_dict(d: Dictionary) -> void:
@@ -82,6 +85,9 @@ static func from_dict(d: Dictionary) -> void:
 	if play_as >= characters.size():
 		play_as = -1
 	start_watch = bool(d.get("start_watch", false))
+	for s in d.get("swords", []):
+		if s is Dictionary:
+			swords.append(s)
 
 
 ## Characters placed in the cast (the one the player plays arrives separately, as the newcomer).
@@ -174,5 +180,25 @@ static func save_library(lib: Array) -> void:
 	var f := FileAccess.open(LIBRARY_PATH, FileAccess.WRITE)
 	if f == null:
 		push_warning("could not write %s" % LIBRARY_PATH)
+		return
+	f.store_string(JSON.stringify(lib, "\t"))
+
+
+static func load_swords() -> Array:
+	if not FileAccess.file_exists(SWORD_LIBRARY_PATH):
+		return []
+	var f := FileAccess.open(SWORD_LIBRARY_PATH, FileAccess.READ)
+	if f == null:
+		return []
+	var parsed = JSON.parse_string(f.get_as_text())
+	if not (parsed is Array):
+		return []
+	return parsed.filter(func(s): return s is Dictionary)
+
+
+static func save_swords(lib: Array) -> void:
+	var f := FileAccess.open(SWORD_LIBRARY_PATH, FileAccess.WRITE)
+	if f == null:
+		push_warning("could not write %s" % SWORD_LIBRARY_PATH)
 		return
 	f.store_string(JSON.stringify(lib, "\t"))

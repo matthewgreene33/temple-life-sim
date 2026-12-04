@@ -33,6 +33,7 @@ const JOBS := {
 	"repair": {"name": "Repairs", "quota": 5, "mins": 9.0, "act_text": "Mending a loose roof tile", "bark": "repair"},
 	"patrol": {"name": "Gate and grounds watch", "quota": 8, "mins": 4.0, "act_text": "Watching the grounds", "bark": "patrol"},
 	"copy": {"name": "Copying sutras", "quota": 5, "mins": 14.0, "act_text": "Copying a sutra, tongue out", "bark": "copy"},
+	"guard": {"name": "Guarding the Hall of Swords", "quota": 6, "mins": 15.0, "act_text": "Standing guard over the famous blades", "bark": "patrol"},
 	"herbs": {"name": "Grinding herbs", "quota": 6, "mins": 10.0, "act_text": "Grinding herbs for the Hall of Healing", "bark": "herbs"},
 }
 const OUTER_JOBS := ["sweep", "water", "wood"]
@@ -161,6 +162,8 @@ func assign_duties() -> void:
 		slots.append({"job": "dust", "room": r})
 	for j in OUTER_JOBS:
 		slots.append({"job": j, "room": ""})
+	if map.rooms.has("sword_hall"):
+		slots.push_front({"job": "guard", "room": "sword_hall"})   # somebody always watches the blades
 	var n: int = outers.size()
 	if n > 0:
 		# Fewer people than slots: drop the extra chores first, then the least-used rooms.
@@ -419,6 +422,9 @@ func steps_for(d, job: String, done: Callable) -> Array:
 			return wood_steps(d, mins, j, done)
 		"kitchen":
 			return [{"walk": map.spot_in(["refectory"], Vector2i(9, 26)), "text": "Reporting to the kitchen"},
+				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
+		"guard":
+			return [{"walk": map.spot_in(["sword_hall"], map.random_courtyard_tile(rng), d.job_count % 3), "text": "Going to stand guard in the Hall of Swords"},
 				{"act": "job", "mins": mins, "text": j["act_text"], "bark": j["bark"], "done": done}]
 		"herbs":
 			return [{"walk": map.spot_in(["healing_hall", "medicine_hall", "refectory"], Vector2i(4, 27)), "text": "Going to grind herbs"},

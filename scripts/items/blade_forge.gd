@@ -9,6 +9,8 @@ extends RefCounted
 
 const Item = preload("res://scripts/items/item.gd")
 const Blade = preload("res://scripts/items/blade.gd")
+const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
+const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 
 ## Beast traits (beast.gd TRAITS) -> the blade aspect a weapon forged from it inherits.
 const BEAST_TRAIT_ASPECT := {
@@ -38,7 +40,58 @@ const NAME_TEMPLATES := [
 	"Old {M} {F} Remember Everything",
 	"{A} {F} of {M} Sorrow",
 	"Please Do Not Touch {A} {N}",
+	"{NUM} {N} {F}",
+	"{N} Over {PL}",
+	"The {T}'s Last {N}",
+	"{A} {AN} Tooth",
+	"{N}-Drinker",
+	"{PL} {N}",
+	"Ten Thousand {N}s Return",
+	"{A} {N}, {A2} {N2}",
+	"Who Cuts the {N2}",
+	"{AN} That Sleeps in {PL}",
+	"{N} Without End",
+	"{M} Widow",
+	"Broken {N} Still Sharp",
+	"{A} {AN} Cries at Night",
+	"Sorry For The {N}",
+	"{F} of the {NUM} {N}s",
+	"Heaven-Splitting {N}",
+	"{N} Under the {N2}",
+	"The {B}'s Revenge",
+	"Moon Abandons {PL}",
+	"{AN} Swallows the {N}",
+	"{A} {AN} {F}",
+	"Last {N} of {PL}",
+	"{N} Is Coming, Run",
+	"{M} {AN} Who Waits",
+	"The {N} Nobody Returns",
+	"{A2} {F} of {PL}",
+	"Eats {N}, Spits {N2}",
+	"{T}'s {A} Apology",
+	"{NUM} Steps to {N}",
+	"{AN} {N} Cutter",
+	"Do Not Wake {A} {AN}",
+	"{N2} That Remembers {B}",
+	"Grandmother {A} {N}",
+	"{PL} Weeps {N}",
 ]
+## More words for names, so that two blades with the same power rarely share a name.
+const NAME_WORDS := {
+	"frost": [["Frost", "Winter", "Snow", "White Breath", "Ice"], ["Winter", "Snow", "Hoarfrost", "Cold Moon", "Glacier"]],
+	"thunder": [["Thunder", "Storm", "Lightning", "Roaring"], ["Storm", "Thunder", "Lightning", "Heaven's Drum", "Bolt"]],
+	"burning": [["Burning", "Ember", "Scorching", "Red Fire", "Ash"], ["Ember", "Flame", "Furnace", "Cinder", "Phoenix"]],
+	"thirsting": [["Thirsting", "Crimson", "Red", "Hungry", "Bleeding"], ["Crimson", "Blood", "Red Rain", "Thirst", "Leech"]],
+	"singing": [["Singing", "Humming", "Chiming", "Whistling"], ["Song", "Bell", "Flute", "Echo", "Lute"]],
+	"weeping": [["Weeping", "Grieving", "Mourning", "Sad"], ["Sorrow", "Tears", "Rain", "Funeral", "Widow's Veil"]],
+	"shadow": [["Shadow", "Midnight", "Dark", "Hidden", "Ink"], ["Midnight", "Shadow", "Night", "Eclipse", "Ink"]],
+	"mirror": [["Mirror", "Moon", "Bright", "Silver"], ["Moon", "Mirror", "Reflection", "Still Water", "Lake"]],
+	"gentle": [["Gentle", "Merciful", "Kind", "Soft"], ["Mercy", "Lotus", "Spring", "Feather", "Willow"]],
+}
+const NUMBERS := ["Seven", "Nine", "Three", "Ten Thousand", "Hundred", "Eight", "Five", "Twelve", "Thirty-Six", "Single"]
+const PLACES := ["the River", "Cold Mountain", "the Lake", "Black Pass", "the Capital", "Bamboo Forest", "the Ninth Hell",
+	"the Southern Sea", "Broken Cloud Peak", "the Old Well", "Plum Valley", "the Frozen Lake", "the Desert", "Ten Mile Bridge"]
+const ANIMALS := ["Dragon", "Tiger", "Crane", "Snake", "Fox", "Carp", "Phoenix", "Toad", "Monkey", "Moth", "Wolf", "Turtle", "Centipede", "Swallow"]
 const DUEL_PLACES := ["on the frozen lake", "at the top of Broken Cloud Peak", "in the rain outside the capital",
 	"on the roof of a teahouse", "at the Mid-Autumn tournament", "in a bamboo forest at midnight"]
 
@@ -93,6 +146,9 @@ static func generate(rng: RandomNumberGenerator, season: int, opts: Dictionary =
 	if rng.randf() < curse_p:
 		b.curse = str(_pick(rng, Blade.CURSES.keys()))
 		b.curse_strength = rng.randf_range(0.0, 0.3)
+	# Last, so every blade rolled before spirits existed keeps its name, history and curse.
+	SwordSpirit.awaken(rng, b, {"kind": str(opts.get("spirit_kind", "")), "nature": str(opts.get("spirit_nature", "")),
+		"chance": 0.8 if tier == "great" else 0.4})
 	return _wrap(rng, b, season, "lost to memory", tier)
 
 
@@ -123,6 +179,7 @@ static func forge_from_beast(rng: RandomNumberGenerator, beast_name: String, bea
 	var curse_p: float = float(Blade.MATERIALS[b.material]["curse"]) * (1.2 - furnace_quality)
 	if rng.randf() < curse_p and not b.has_aspect("gentle"):
 		b.curse = str(_pick(rng, Blade.CURSES.keys()))
+	SwordSpirit.awaken(rng, b, {"kind": "beast"})   # a beast's bone remembers the beast
 	var it = _wrap(rng, b, season, smith, "great")
 	it.maker = "%s, from the %s" % [smith, beast_name]
 	return it
@@ -133,6 +190,7 @@ static func combat_dict(rng: RandomNumberGenerator, season: int = 0) -> Dictiona
 	var it = generate(rng, season)
 	var d: Dictionary = it.blade.to_combat_dict()
 	d["item"] = it
+	d["look"] = SwordSmith.for_blade(it.blade, rng)
 	return d
 
 
@@ -249,9 +307,16 @@ static func _make_name(rng: RandomNumberGenerator, b) -> String:
 	for e in b.lineage:
 		if str(e.get("wielder", "")).begins_with("the ") and rng.randf() < 0.6:
 			title = str(e["wielder"]).substr(4)
+	var words1: Array = NAME_WORDS.get(a1, [["Old"], ["Iron"]])
+	var words2: Array = NAME_WORDS.get(a2, [["Old"], ["Iron"]])
 	return t.format({
-		"A": Blade.ASPECTS[a1]["adj"] if a1 != "" else "Old",
-		"N": Blade.ASPECTS[a2]["noun"] if a2 != "" else "Iron",
+		"A": _pick(rng, words1[0] + ([Blade.ASPECTS[a1]["adj"]] if a1 != "" else [])),
+		"N": _pick(rng, words2[1] + ([Blade.ASPECTS[a2]["noun"]] if a2 != "" else [])),
+		"A2": _pick(rng, words2[0]),
+		"N2": _pick(rng, words1[1]),
+		"NUM": _pick(rng, NUMBERS),
+		"PL": _pick(rng, PLACES),
+		"AN": _pick(rng, ANIMALS),
 		"M": Blade.MATERIALS[b.material]["adj"],
 		"F": Blade.FORMS[b.form]["name"],
 		"T": title,
@@ -272,7 +337,7 @@ static func _write_legends(rng: RandomNumberGenerator, b) -> void:
 	var told: String = best["text"]
 	var r := rng.randf()
 	if r < 0.25 and best.has("beast"):
-		told = told.replace(str(best["beast"]), "a %s as big as a temple" % str(best["beast"]))
+		told = told.replace("the " + str(best["beast"]), "%s %s as big as a temple" % ["an" if str(best["beast"]).left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a", str(best["beast"])])
 	elif r < 0.45 and best.has("wielder"):
 		told = told.replace(str(best["wielder"]), "the %s" % _pick(rng, TITLES))
 	elif r < 0.6:

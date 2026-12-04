@@ -86,8 +86,12 @@ ATTACKS = {
                    _K(aL=_GC, aR=(150, 10), blade=-10, lean=-8),
                    _K(aR=(45, 60), blade=40)],
 }
+# ready stance with a sword: one leg back, both hands on the hilt, blade tilted up (a slow breath)
+ATTACKS['guard'] = [dict(L=(44, 58), R=(-38, 4), aL=(50, 58), aR=(50, 58), blade=b, lean=l)
+                    for b, l in [(42, 7), (43, 7.5), (44, 8), (43, 7.5), (42, 7)]]
 UNARMED_ATTACKS = ['punch', 'palm', 'kick', 'sweep', 'rising']
 SWORD_ATTACKS = ['slash', 'thrust', 'rising_cut']
+STANCES = ['guard']
 
 # ------------------------------------------------------------------- skeleton
 

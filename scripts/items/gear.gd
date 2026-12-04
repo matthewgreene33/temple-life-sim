@@ -34,6 +34,7 @@ const CONTAINERS := {
 	"tool_chest": {"name": "Tool chest", "capacity": 10},
 	"weapon_rack": {"name": "Weapon rack", "capacity": 6},
 	"talisman_box": {"name": "Talisman box", "capacity": 20},
+	"sword_stand": {"name": "Sword stand", "capacity": 1},   # the Hall of Swords: one famous blade each
 }
 ## What each container starts the Season with.
 const STOCK := {
@@ -41,6 +42,8 @@ const STOCK := {
 	"tool_chest": ["bucket", "bucket", "hoe", "rake", "hatchet", "scabbard", "sword"],
 	"weapon_rack": ["sword", "sword", "scabbard", "scabbard"],
 }
+const SwordSmith = preload("res://scripts/items/sword_smith.gd")
+const GameSetup = preload("res://scripts/game_setup.gd")
 ## Where a thing goes back to when an NPC tidies up (else any container with room).
 const HOME := {"broom": "broom_cabinet", "talisman": "talisman_box", "sword": "weapon_rack", "scabbard": "weapon_rack"}
 
@@ -54,6 +57,7 @@ var ground := {}       # tile -> [item]
 var hands := {}        # person id -> item
 var scabbards := {}    # person id -> {"item": scabbard item, "sword": item or null}
 var robes := {}        # person id -> the robe they wear: {uid, kind: "robe", name, pockets: [item]}
+var stolen: Array = []  # blades taken from the Hall of Swords: {item, thief, day} (sword_hall.gd)
 var _next := 0
 
 
@@ -68,6 +72,101 @@ func setup(s) -> void:
 				c["items"].append(make(k))
 	for d in sim.cast:
 		robe_on(d)
+		if d.blade != null and d.blade.get("look", null) is Dictionary:
+			# A legendary blade rides on its owner's back in its own scabbard.
+			var sc := make("scabbard")
+			var sw := make("sword")
+			sw["spec"] = d.blade["look"]
+			sw["name"] = str(d.blade.get("name", sw["name"]))
+			sw["legendary"] = true
+			scabbards[d.id] = {"item": sc, "sword": sw}
+	_rack_made_swords()
+
+
+## Swords made in the sword maker (New Game screen) go where the New Game screen sent them
+## ("place"): "rack" (the weapon rack), "hall" (a stand in the Hall of Swords), "char:<name>"
+## (that hand-made character's back) or "" (fate: legendary ones to the best fighter, others to
+## the rack). Then any empty stands in the Hall of Swords get blades with histories of their own.
+func _rack_made_swords() -> void:
+	var made: Array = GameSetup.swords if GameSetup.active else []
+	var racks: Array = containers.values().filter(func(c): return c["kind"] == "weapon_rack")
+	var spare: Array = containers.values().filter(func(c): return c["kind"] == "tool_chest")
+	var stands: Array = containers.values().filter(func(c): return c["kind"] == "sword_stand")
+	for spec in made:
+		var place: String = str(spec.get("place", ""))
+		var legendary: bool = spec.get("legend", null) is Dictionary
+		if place == "hall" and _to_stand(stands, display_item(spec)):
+			continue
+		var holder = null
+		if place.begins_with("char:"):
+			for d in sim.cast:
+				var c = d.get("custom")
+				if c is Dictionary and not c.is_empty() and ("%s %s" % [c.get("surname", ""), c.get("given_name", "")]).strip_edges() == place.substr(5):
+					holder = d
+		elif place == "" and legendary:
+			for d in sim.cast:
+				if d.blade == null and d.get("dead") != true and d.get("controlled") != true and (holder == null or d.fighting > holder.fighting):
+					holder = d
+		if holder != null:
+			arm(holder, spec)
+			continue
+		var it := make("sword")
+		it["spec"] = spec.duplicate()
+		it["name"] = str(spec.get("name", it["name"]))
+		for c in racks + spare:
+			if room_in(c) > 0:
+				c["items"].append(it)
+				break
+	# The Hall's own famous blades.
+	if not stands.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([int(sim.season_seed), "sword_hall"])
+		var Forge = load("res://scripts/items/blade_forge.gd")
+		var want := mini(stands.size(), rng.randi_range(2, 4))
+		var have := 0
+		for c in stands:
+			have += c["items"].size()
+		for _i in maxi(0, want - have):
+			var it = Forge.generate(rng, 0, {"tier": "great" if rng.randf() < 0.5 else "lesser"})
+			var spec := SwordSmith.for_blade(it.blade, rng)
+			spec["legend"] = it.blade.to_dict()
+			_to_stand(stands, display_item(spec))
+
+
+## A sword as a thing on a stand or a rack, carrying its look and (if any) its history.
+func display_item(spec: Dictionary) -> Dictionary:
+	var it := make("sword")
+	it["spec"] = spec.duplicate(true)
+	it["name"] = str(spec.get("name", it["name"]))
+	if spec.get("legend", null) is Dictionary:
+		it["legendary"] = true
+	return it
+
+
+func _to_stand(stands: Array, it: Dictionary) -> bool:
+	for c in stands:
+		if room_in(c) > 0:
+			c["items"].append(it)
+			return true
+	return false
+
+
+## Puts a made sword on someone's back in its scabbard. A legendary one becomes their blade,
+## with its spirit and history (sword_spirit.gd works on them from the first morning).
+func arm(holder, spec: Dictionary) -> void:
+	var sw := display_item(spec)
+	if spec.get("legend", null) is Dictionary:
+		var b = load("res://scripts/items/blade.gd").from_dict(spec["legend"])
+		var cd: Dictionary = b.to_combat_dict()
+		cd["look"] = spec.duplicate(true)
+		holder.blade = cd
+		holder.backstory.append("Carries %s, a legendary blade %s." % [b.blade_name, cd["desc"]])
+		sw["name"] = b.blade_name
+	if scabbards.has(holder.id):
+		_to_ground(holder.tile, scabbards[holder.id]["item"])
+		if scabbards[holder.id]["sword"] != null:
+			_to_ground(holder.tile, scabbards[holder.id]["sword"])
+	scabbards[holder.id] = {"item": make("scabbard"), "sword": sw}
 
 
 # ---------------------------------------------------------------- things
@@ -470,7 +569,7 @@ func plan_stow(d) -> Array:
 	var home: String = HOME.get(h["kind"], "tool_chest")
 	var c = _nearest(d.tile, func(cc): return cc["kind"] == home and room_in(cc) > 0)
 	if c == null:
-		c = _nearest(d.tile, func(cc): return room_in(cc) > 0)
+		c = _nearest(d.tile, func(cc): return room_in(cc) > 0 and cc["kind"] != "sword_stand")
 	if c == null:
 		return []
 	var t: Vector2i = c["tile"]
@@ -491,16 +590,32 @@ func _changed() -> void:
 func _draw() -> void:
 	if map == null:
 		return
+	# The Hall of Swords: each famous blade lies across the two arms of its stand.
+	for c in containers.values():
+		if c["kind"] != "sword_stand" or c["items"].is_empty():
+			continue
+		var it: Dictionary = c["items"][0]
+		var mid: Vector2 = map.tile_center(c["tile"]) + Vector2(0, 6)
+		for x in [-14.0, 11.0]:
+			draw_rect(Rect2(mid + Vector2(x, -5), Vector2(3, 9)), Color(0.36, 0.14, 0.09))
+			draw_rect(Rect2(mid + Vector2(x, -5), Vector2(3, 9)), Color(0.12, 0.05, 0.03), false, 1.0)
+		if it.get("spec", {}).is_empty():
+			draw_item(self, it["kind"], mid + Vector2(0, -5), 0.0)
+		else:
+			# Shown big and a little tall (the oblique camera squashes it) so each blade reads.
+			draw_set_transform(mid + Vector2(-8, -6), 0.0, Vector2(1.0, 1.6))
+			SwordSmith.draw_bare(self, it["spec"], Vector2.ZERO, 0.0, 0.0, 1.3)
+			draw_set_transform(Vector2.ZERO)
 	for t in ground.keys():
 		var p: Vector2 = map.tile_center(t)
 		var i := 0
 		for it in ground[t]:
-			draw_item(self, it["kind"], p + Vector2(-6 + i * 5, 4 + i * 2), 0.7)
+			draw_item(self, it["kind"], p + Vector2(-6 + i * 5, 4 + i * 2), 0.7, it.get("spec", {}))
 			i += 1
 
 
 ## A little picture of a thing, centred on at, for the ground and for hands.
-static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0) -> void:
+static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, spec := {}) -> void:
 	var dir := Vector2(cos(angle), sin(angle))
 	match kind:
 		"broom":
@@ -513,6 +628,9 @@ static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0) -
 			ci.draw_line(at - dir * 8.0, at + dir * 7.0, Color(0.5, 0.35, 0.18), 1.5)
 			ci.draw_line(at + dir * 7.0, at + dir * 7.0 + Vector2(-dir.y, dir.x) * 4.0, Color(0.55, 0.55, 0.58), 2.5)
 		"sword":
+			if not spec.is_empty():
+				SwordSmith.draw_bare(ci, spec, at, angle)
+				return
 			ci.draw_line(at - dir * 3.0, at + dir * 10.0, Color(0.86, 0.88, 0.92), 2.0)
 			ci.draw_line(at - dir * 3.0 + Vector2(-dir.y, dir.x) * 3.0, at - dir * 3.0 - Vector2(-dir.y, dir.x) * 3.0, Color(0.7, 0.55, 0.2), 2.0)
 			ci.draw_line(at - dir * 3.0, at - dir * 7.0, Color(0.35, 0.2, 0.12), 2.0)

@@ -65,6 +65,11 @@ static func generate_temple(world: Dictionary, rng: RandomNumberGenerator, god_i
 	var lopts := {"weights": weights, "wealth": wealth, "god": god}
 	if size_scale != 1.0:
 		lopts["size_scale"] = size_scale
+	var GS = load("res://scripts/game_setup.gd")
+	if GS.active:
+		for sw in GS.swords:
+			if str(sw.get("place", "")) == "hall":
+				lopts["sword_hall"] = true
 	var layout := TempleLayout.generate(rng, lopts)
 	if layout.is_empty() and size_scale != 1.0:
 		lopts.erase("size_scale")   # a cramped plot that would not fit: build an ordinary temple instead

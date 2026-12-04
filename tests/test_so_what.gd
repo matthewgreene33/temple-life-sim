@@ -405,7 +405,16 @@ func test_chores_rotate_and_the_player_can_do_them_all() -> void:
 	var m = sim.mode
 	var p = m.player
 	var k = sim.kitchen
-	# Wood: axe, log, stump, split, basket, repeated.
+	# Wood: axe, log, stump, split, basket, repeated. Anyone else on wood puts the hatchet back.
+	for d in sim.cast:
+		var held = sim.gear.hands.get(d.id)
+		if d != p and held != null and held["kind"] == "hatchet":
+			d.job = ""
+			sim.gear.hands.erase(d.id)
+			for c in sim.gear.containers.values():
+				if c["kind"] == "tool_chest":
+					c["items"].append(held)
+					break
 	p.job = "wood"
 	p.job_count = 0
 	p.chores_done = false
