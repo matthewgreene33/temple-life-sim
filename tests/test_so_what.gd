@@ -364,3 +364,72 @@ func test_sealed_things_whisper_and_tempt_people_at_night() -> void:
 	var acts: Array = d.plan.map(func(st): return st.get("act", ""))
 	assert_true(d.activity == "unseal" or acts.has("unseal"), "they set off to unseal it (%s, %s)" % [d.activity, str(acts)])
 	H.stop(sim)
+
+
+func _drive_until(sim, cond: Callable, max_minutes: int) -> void:
+	var m = sim.mode
+	for i in max_minutes:
+		for k in 6:
+			m._process(0.25)
+		H.advance(sim, 1)
+		if cond.call():
+			return
+
+
+func test_chores_rotate_and_the_player_can_do_them_all() -> void:
+	# The rotation is mixed: the player is not stuck dusting for the first five days.
+	var got_other := 0
+	for seed_in in [777, 1234, 99]:
+		var s0 = H.start(tree, seed_in)
+		var jobs := {}
+		for day in 5:
+			s0.progression.assign_duties()
+			jobs[s0.mode.player.job] = true
+			H.advance(s0, 1440)
+		if jobs.size() > 1:
+			got_other += 1
+		H.stop(s0)
+	assert_gte(got_other, 2, "most Seasons give the player more than dusting in the first five days")
+
+	var sim = H.start(tree, 777)
+	if sim.mode.watch:
+		sim.mode.set_watch(false)
+	sim.set_speed(1)
+	H.advance(sim, int(9 * 60 - sim.minute_of_day()))
+	var m = sim.mode
+	var p = m.player
+	var k = sim.kitchen
+	# Wood: axe, log, stump, split, basket, repeated.
+	p.job = "wood"
+	p.job_count = 0
+	p.chores_done = false
+	var wood0: float = k.split_wood
+	m.start_chore("wood")
+	_drive_until(sim, func(): return p.job_count >= 2, 240)
+	assert_gte(p.job_count, 2, "split logs reached the basket")
+	assert_true(p.tools.has("axe"), "took the axe from its peg")
+	assert_gte(k.split_wood, wood0 + 2.0, "the basket filled")
+	assert_ne(m._chore, "", "still going on its own")
+	m._chore_stop("")
+	# Water: heavy until strength grows, and hauling builds strength.
+	p.skills["strength"] = 0.0
+	p.burden = "water"
+	assert_true(p.burden_mult() < 0.5, "two full buckets slow a weak disciple right down")
+	var s0: float = float(p.skills.get("strength", 0.0))
+	p.path = [p.tile, p.tile]
+	p._walk(10.0)
+	assert_true(float(p.skills["strength"]) > s0, "hauling trains strength")
+	p.skills["strength"] = 0.8
+	assert_eq(p.burden_mult(), 1.0, "a strong disciple carries water at full speed")
+	p.burden = ""
+	# Dusting a whole room keeps going spot to spot until it is clean.
+	var room: String = "west_dorm"
+	for i in sim.map.dust.size():
+		if sim.map.room_ids[i] == room and sim.map.kind[i] == sim.map.FLOOR:
+			sim.map.dust[i] = 0.5
+	if not p.tools.has("broom"):
+		p.tools.append("broom")
+	m.start_chore("dust:" + room)
+	_drive_until(sim, func(): return m._chore == "", 600)
+	assert_true(sim.map.room_avg_dust(room) < 0.1, "the whole room got dusted (avg %.2f)" % sim.map.room_avg_dust(room))
+	H.stop(sim)

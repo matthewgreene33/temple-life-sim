@@ -191,6 +191,100 @@ func _beast_again(how: String) -> void:
 		engage_beast(how)
 
 
+# ---------------------------------------------------------------- chores that keep going
+
+var _chore := ""          # "dust:<room>", "sweep", "water", "wood"; "" = not doing a chore
+
+
+## The self-menu entry for today's assigned chore, or "" if there is none left.
+func chore_label() -> String:
+	if player.chores_done or player.job == "":
+		return ""
+	if player.job == "dust":
+		return "Do your chore: dust the %s" % sim.map.room_name(player.duty_room) if player.duty_room != "" else ""
+	var J: Dictionary = sim.progression.JOBS.get(player.job, {})
+	if J.is_empty() or not ["sweep", "water", "wood"].has(player.job):
+		return ""
+	return "Do your chore: %s (%d/%d)" % [J["name"].to_lower(), player.job_count, int(J["quota"])]
+
+
+## Start a chore and keep at it, moving from spot to spot, until it is done or you do something else.
+## "" means today's assigned chore.
+func start_chore(which: String) -> void:
+	if which == "":
+		which = ("dust:" + player.duty_room) if player.job == "dust" else player.job
+	if which.begins_with("dust:") and not player.has_tool("broom"):
+		_toast("You need a broom from the woodshed to dust.")
+		return
+	_order({"kind": "walk", "tile": player.tile})   # clears whatever you were doing
+	_pending = {}
+	_chore = which
+	_chore_queue.clear()
+	_chore_step()
+
+
+func _chore_stop(msg: String) -> void:
+	_chore = ""
+	_chore_queue.clear()
+	player.burden = ""
+	if msg != "":
+		_toast(msg)
+
+
+func _chore_step() -> void:
+	var map = sim.map
+	if _chore.begins_with("dust:"):
+		var room: String = _chore.substr(5)
+		var t: Vector2i = map.dustiest_tile(room, player.id)
+		if t.x < 0 or map.dust[map.idx(t)] <= 0.12 or map.room_avg_dust(room) < 0.08:
+			_chore_stop("The %s is clean." % map.room_name(room))
+			return
+		if not player.has_tool("broom"):
+			_chore_stop("You need a broom to keep dusting.")
+			return
+		_order({"kind": "dust", "tile": t, "chore": true})
+	else:
+		var J: Dictionary = sim.progression.JOBS[_chore]
+		if player.job == _chore and player.job_count >= int(J["quota"]):
+			if not player.chores_done:
+				player.chores_done = true
+				sim.log_event("%s finishes %s." % [sim.link(player), J["name"].to_lower()], true)
+			_chore_stop("Chore done: %s." % J["name"].to_lower())
+			return
+		if _chore_queue.is_empty():
+			var job: String = _chore
+			_chore_queue = sim.progression.steps_for(player, job, func(): _chore_rep_for(job))
+		_run_chore_step()
+		return
+	if _pending.is_empty() and player.activity == "":
+		_chore_stop("")   # couldn't get there: stop instead of trying every frame
+
+
+var _chore_queue: Array = []   # remaining steps of the current repetition (progression.steps_for)
+
+
+## Walk steps become walking orders; act steps start the action with its facing and done.
+func _run_chore_step() -> void:
+	while not _chore_queue.is_empty():
+		var st: Dictionary = _chore_queue.pop_front()
+		if st.has("walk"):
+			if st["walk"] == player.tile:
+				continue
+			_order({"kind": "walk", "tile": st["walk"], "chore": true})
+			if _pending.is_empty():
+				_chore_stop("You can't get there.")
+			return
+		if st.has("act"):
+			player.plan = [st]
+			player._next_step()
+			return
+
+
+func _chore_rep_for(job: String) -> void:
+	if player.job == job:
+		player.job_count += 1
+
+
 ## The meal the stove can be cooked for now: one starting within the hour.
 func _next_meal() -> Dictionary:
 	var m: float = sim.minute_of_day()
@@ -328,9 +422,14 @@ func _process(delta: float) -> void:
 		if dir != Vector2i.ZERO:
 			_walk_path.clear()
 			_pending = {}
+			if _chore != "":
+				_chore_stop("")
 		else:
 			dir = _auto_direction()
-		var rate := 3.5 * sqrt(maxf(1.0, float(sim.speed())))
+			if _chore != "" and _pending.is_empty() and _walk_path.is_empty() and player.activity == "" \
+					and not player.is_stepping() and not player.is_down():
+				_chore_step()
+		var rate: float = 3.5 * sqrt(maxf(1.0, float(sim.speed()))) * player.burden_mult()
 		player.drive(dir, delta, rate)
 		if dir != Vector2i.ZERO:
 			detached = false
@@ -509,6 +608,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		var title: String = "You (%s)" % who.short_name() if who == player else who.short_name()
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
+			var cj: String = chore_label()
+			if cj != "":
+				add.call(title, cj, func(): start_chore(""))
 			var enc_y = sim.combat._get_encounter() if sim.combat != null else null
 			if enc_y != null:
 				for v in enc_y.vessels_for(player):
@@ -656,8 +758,16 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
 			if player.has_tool("broom"):
 				add.call("Floor", "Dust here", func(): _order({"kind": "dust", "tile": t}))
+				var room_here: String = map.room_at(t)
+				add.call("Floor", "Dust the whole %s" % map.room_name(room_here), func(): start_chore("dust:" + room_here))
 			else:
 				add.call("Floor", "Dust here (you need a broom from the shed)", func(): _toast("Fetch a broom from the woodshed first."), true)
+		if t == map.WELL_SIDE or obj == "well":
+			add.call("Well", "Haul water to the kitchen vat", func(): start_chore("water"))
+		if obj == "woodpile" or t.distance_to(sim.kitchen.CHOP_SPOT) <= 1.5:
+			add.call("Woodpile", "Chop firewood", func(): start_chore("wood"))
+		if map.walkable(t) and map.room_at(t) == "courtyard":
+			add.call("Ground", "Sweep the courtyard", func(): start_chore("sweep"))
 		if map.walkable(t):
 			add.call("Ground", "Walk here", func(): _order({"kind": "walk", "tile": t}))
 	if groups.is_empty():
@@ -739,6 +849,8 @@ func _do_drum() -> void:
 
 
 func _order(o: Dictionary) -> void:
+	if not o.get("chore", false) and _chore != "":
+		_chore_stop("")   # anything you order yourself interrupts a running chore
 	if sim.speed_index == 0:
 		_toast("Paused: you can look around, but not act.")
 		return

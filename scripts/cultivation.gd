@@ -36,6 +36,7 @@ const REALMS := [
 const PRACTICE := {
 	"dust": {"footwork": 1.0},
 	"train": {"stance": 1.0, "striking": 0.6},
+	"chop": {"striking": 1.0, "strength": 0.4},
 	"fight": {"footwork": 1.5, "striking": 1.5},
 	"meditate": {"breathing": 0.8},
 	"breathe": {"breathing": 1.0},

@@ -37,6 +37,11 @@ var OIL_SPOT := Vector2i(36, 23)
 var BANE_JAR := Vector2i(37, 22)                         # rat bane, kept for the rats in the stores
 var BANE_SPOT := Vector2i(37, 23)
 var CHOP_SPOT := Vector2i(38, 24)
+# The wood-splitting yard around the chopping spot: take a log from the pile, set it on the
+# stump, split it with the axe from its peg, stack the halves in the basket.
+var LOG_SPOT := Vector2i(39, 24)
+var BASKET_SPOT := Vector2i(37, 24)
+var AXE_SPOT := Vector2i(38, 23)
 var LAMP_TILES := [Vector2i(20, 10), Vector2i(23, 10), Vector2i(12, 4), Vector2i(31, 4), Vector2i(14, 20), Vector2i(34, 23)]
 
 # ---------------------------------------------------------------- cuisine (varies by temple and chef)
@@ -222,11 +227,21 @@ func _relocate() -> void:
 		BANE_JAR = w.call(BANE_JAR)
 		BANE_SPOT = w.call(BANE_SPOT)
 		CHOP_SPOT = w.call(CHOP_SPOT)
+	LOG_SPOT = _walk_near(CHOP_SPOT, [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)])
+	BASKET_SPOT = _walk_near(CHOP_SPOT, [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1)], [LOG_SPOT])
+	AXE_SPOT = _walk_near(CHOP_SPOT, [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(1, -1)], [LOG_SPOT, BASKET_SPOT])
 	var rect2: Rect2i = map.rooms["refectory"]["rect"]
 	var lamps_new: Array = []
 	for t in LAMP_TILES:
 		lamps_new.append(t)
 	LAMP_TILES = lamps_new
+
+
+func _walk_near(c: Vector2i, offs: Array, avoid: Array = []) -> Vector2i:
+	for o in offs:
+		if map.walkable(c + o) and not avoid.has(c + o):
+			return c + o
+	return c
 
 
 func setup() -> void:
@@ -1393,6 +1408,27 @@ func describe_tile(t: Vector2i) -> String:
 
 
 ## Bowls on the refectory tables while a meal is being eaten, and the dish name over the room.
+## The splitting stump, the log pile, the basket of split wood and the axe on its peg.
+func _draw_wood_yard(T: int) -> void:
+	var font := ThemeDB.fallback_font
+	var lp: Vector2 = Vector2(LOG_SPOT * T) + Vector2(T * 0.5, T * 0.75)
+	for i in 3:
+		draw_rect(Rect2(lp + Vector2(-12 + i * 2, -4 - i * 5), Vector2(22, 5)), Color(0.45, 0.30, 0.16))
+		draw_circle(lp + Vector2(-12 + i * 2, -1.5 - i * 5), 2.5, Color(0.72, 0.58, 0.38))
+	var st: Vector2 = Vector2(CHOP_SPOT * T) + Vector2(T * 0.5, T * 0.85)
+	draw_rect(Rect2(st + Vector2(-8, -6), Vector2(16, 8)), Color(0.40, 0.27, 0.14))
+	draw_circle(st + Vector2(0, -6), 8, Color(0.70, 0.56, 0.36))
+	var bk: Vector2 = Vector2(BASKET_SPOT * T) + Vector2(T * 0.5, T * 0.8)
+	draw_rect(Rect2(bk + Vector2(-9, -8), Vector2(18, 10)), Color(0.62, 0.48, 0.26))
+	var fill: int = clampi(int(split_wood), 0, 6)
+	for i in fill:
+		draw_rect(Rect2(bk + Vector2(-8 + i * 3, -12), Vector2(2, 5)), Color(0.78, 0.62, 0.40))
+	var ax: Vector2 = Vector2(AXE_SPOT * T) + Vector2(T * 0.5, T * 0.2)
+	draw_line(ax + Vector2(-6, 6), ax + Vector2(6, -6), Color(0.45, 0.30, 0.16), 2.0)
+	draw_rect(Rect2(ax + Vector2(3, -9), Vector2(6, 5)), Color(0.6, 0.62, 0.65))
+	draw_string(font, st + Vector2(-26, 14), "Splitting stump", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 0.92, 0.75, 0.7))
+
+
 func _draw_meal(T: int) -> void:
 	if meal.is_empty() or map == null:
 		return
@@ -1445,6 +1481,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var T: int = TempleMap.TILE
 	_draw_meal(T)
+	_draw_wood_yard(T)
 	# Storage jars.
 	for i in JARS.size():
 		var p: Vector2 = Vector2(JARS[i] * T)

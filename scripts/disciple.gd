@@ -109,6 +109,15 @@ var duty_room := ""
 var scheme := {}               # crime.gd: {type, target, owner, stage, method, ...}
 var gone := false              # away from the temple (Reflection Cave, or expelled)
 var carrying = null
+var burden := ""               # "water": two full buckets; slows walking until strength catches up
+
+
+## How fast someone walks under their load. Water halves you and worse, until strength grows.
+func burden_mult() -> float:
+	if burden == "":
+		return 1.0
+	var st: float = float(skills.get("strength", 0.0))
+	return lerpf(0.3, 1.0, clampf(st / 0.7, 0.0, 1.0))
 var coins := 3
 var pending_notice = null
 var notices_read := -1
@@ -513,7 +522,9 @@ func tick(m: float) -> void:
 
 
 func _walk(m: float) -> void:
-	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence"))
+	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult()
+	if burden != "" and sim.get("cultivation") != null:
+		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
 	while move_progress >= 1.0 and not path.is_empty():
 		move_progress -= 1.0
 		tile = path.pop_front()
@@ -712,6 +723,7 @@ func _block(key: String) -> void:
 
 
 func _abort() -> void:
+	burden = ""   # whatever you were hauling, you put down
 	path.clear()
 	move_progress = 0.0
 	plan.clear()
