@@ -132,10 +132,12 @@ static func _name_for(rng: RandomNumberGenerator, s: Dictionary) -> String:
 ## "a dark-iron willow-leaf saber with a cloud-shaped guard, red cord grip and a long blue tassel,
 ##  in a cinnabar-red lacquered scabbard"
 static func describe(s: Dictionary) -> String:
-	var t := "a %s %s with a %s %s, %s grip" % [METALS.get(s["metal"], METALS["steel"])["name"], FORMS.get(s["form"], FORMS["jian"])["long"],
-		str(s.get("guard_metal", "iron")), GUARDS.get(s["guard"], "guard"), str(s.get("wrap", "leather")).replace("_", " ")]
+	var gmet := str(s.get("guard_metal", "iron"))
+	var t := "%s %s with %s %s %s, %s grip" % [METALS.get(s["metal"], METALS["steel"])["name"], FORMS.get(s["form"], FORMS["jian"])["long"],
+		"an" if gmet.substr(0, 1) in ["a", "e", "i", "o", "u"] else "a", gmet, GUARDS.get(s["guard"], "guard"), str(s.get("wrap", "leather")).replace("_", " ")]
 	if str(s.get("tassel", "")) != "":
 		t += " and a %s %s tassel" % [str(s["tassel"]) if s["tassel"] != "bead" else "beaded", str(s.get("silk", "red"))]
+	t = ("an " if t.substr(0, 1) in ["a", "e", "i", "o", "u"] else "a ") + t
 	t += ", in a %s scabbard" % LACQUERS.get(s.get("lacquer", "brown"), LACQUERS["brown"])["name"]
 	if str(s.get("glow", "")) != "":
 		t += ". There is a faint light in the steel"
@@ -302,7 +304,7 @@ static func draw_sheathed(ci: CanvasItem, s: Dictionary, mouth: Vector2, tip: Ve
 static func draw_bare(ci: CanvasItem, s: Dictionary, at: Vector2, angle: float, t := 0.0) -> void:
 	var dir := Vector2(cos(angle), sin(angle))
 	var side := Vector2(-dir.y, dir.x)
-	var ln: float = float(FORMS.get(str(s.get("form", "jian")), FORMS["jian"])["length"]) * 0.7
+	var ln: float = float(FORMS.get(str(s.get("form", "jian")), FORMS["jian"])["length"]) * 1.1
 	var steel := blade_tint(s)
 	var gl := glow_of(s)
 	if gl.a > 0.0:

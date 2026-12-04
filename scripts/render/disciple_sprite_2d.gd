@@ -44,6 +44,7 @@ var attack_t := 0.0
 var attack_facing := "right"
 var _attack_parts := {}         # part name -> attack sheet part ({} if missing)
 var _dir := ""
+var _back: Node2D               # the scabbard slung across the back: over the body seen from behind, under it from the front
 var _props: Node2D              # tools in hand for the current activity (bowl, duster, broom...), drawn over the body
 var pose := ""                  # the activity animation playing now (see ACT_POSE)
 
@@ -141,6 +142,10 @@ func setup(d) -> void:
 	_props = Node2D.new()
 	add_child(_props)
 	_props.draw.connect(_draw_props)
+	_back = Node2D.new()
+	add_child(_back)
+	move_child(_back, 0)   # drawn before the body layers: under them from the front
+	_back.draw.connect(_draw_back)
 
 
 func _add(bank: RefCounted, dir: String, part_name: String, palette: String) -> void:
@@ -415,6 +420,9 @@ func _apply_pose() -> void:
 	if _props != null:
 		_props.z_index = -1 if facing == "up" else 1
 		_props.queue_redraw()
+	if _back != null:
+		_back.z_index = 1 if facing == "up" else 0
+		_back.queue_redraw()
 
 
 ## The hand position for the facing direction, relative to the feet.
@@ -494,26 +502,43 @@ func _draw_props() -> void:
 				p.draw_line(h, h + dv * 8.0 + Vector2(0, -3), Color(0.9, 0.8, 0.65), 1.5)            # a finger along the shelf
 
 
-## What they carry (scripts/items/gear.gd): a scabbard across the back, the thing in their hand.
+## What they carry (scripts/items/gear.gd): the thing in their hand (the scabbard is _draw_back).
 func _draw_gear() -> void:
 	var sim = disciple.get("sim")
 	if sim == null or sim.get("gear") == null or disciple.get("dead"):
 		return
-	var g = sim.gear
-	var sc = g.scabbard_of(disciple)
-	if sc != null:
-		var a := Vector2(-6, -24) if facing != "left" else Vector2(6, -24)
-		var b := Vector2(6, -6) if facing != "left" else Vector2(-6, -6)
-		var sw = sc["sword"]
-		if sw != null and not sw.get("spec", {}).is_empty():   # a made sword: its own scabbard colours and hilt
-			SwordSmith.draw_sheathed(_props, sw["spec"], a, b, _t)
-			_draw_hand(g)
-			return
-		_props.draw_line(a, b, Color(0.30, 0.16, 0.10), 2.5)                       # the scabbard on its strap
-		if sc["sword"] != null:
-			_props.draw_line(a, a + (a - b).normalized() * 5.0, Color(0.35, 0.2, 0.12), 2.0)   # the hilt over the shoulder
-			_props.draw_circle(a, 1.5, Color(0.7, 0.55, 0.2))
-	_draw_hand(g)
+	_draw_hand(sim.gear)
+
+
+## The scabbard across the back. From behind it lies over the robe, hilt over the right shoulder;
+## from the front it is under the body, so only the hilt, the tassel and the tip show.
+func _draw_back() -> void:
+	var sim = disciple.get("sim")
+	if sim == null or sim.get("gear") == null or disciple.get("dead"):
+		return
+	var sc = sim.gear.scabbard_of(disciple)
+	if sc == null:
+		return
+	var a := Vector2(-11, -21)  # the mouth: the hilt pokes out over the shoulder
+	var b := Vector2(10, -1)    # the tip, by the far hip
+	match facing:
+		"up":
+			a = Vector2(7, -30)
+			b = Vector2(-7, -5)
+		"left":
+			a = Vector2(3, -31)
+			b = Vector2(8, -4)
+		"right":
+			a = Vector2(-3, -31)
+			b = Vector2(-8, -4)
+	var sw = sc["sword"]
+	if sw != null and not sw.get("spec", {}).is_empty():   # a sword with its own scabbard colours and hilt
+		SwordSmith.draw_sheathed(_back, sw["spec"], a, b, _t)
+		return
+	_back.draw_line(a, b, Color(0.30, 0.16, 0.10), 2.5)                       # the scabbard on its strap
+	if sw != null:
+		_back.draw_line(a, a + (a - b).normalized() * 5.0, Color(0.35, 0.2, 0.12), 2.0)   # the hilt over the shoulder
+		_back.draw_circle(a, 1.5, Color(0.7, 0.55, 0.2))
 
 
 func _draw_hand(g) -> void:
