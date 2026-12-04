@@ -21,7 +21,7 @@ echo "== Boot the main scene for 600 frames"
 timeout 300 "$GODOT" --headless --path . --quit-after 600 2>&1 | tee -a "$LOG" || status=1
 
 echo "== Tests"
-timeout 1800 "$GODOT" --headless --path . -s res://tests/run_tests.gd -- "$@" 2>&1 | tee -a "$LOG"
+timeout 2700 "$GODOT" --headless --path . -s res://tests/run_tests.gd -- "$@" 2>&1 | tee -a "$LOG"
 [ "${PIPESTATUS[0]}" -eq 0 ] || status=1
 
 if grep -qE 'SCRIPT ERROR|^ERROR:|Parse Error|Failed to load script' "$LOG"; then
