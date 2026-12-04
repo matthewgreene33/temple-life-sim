@@ -74,13 +74,13 @@ func test_view_tells_the_fight_and_closes() -> void:
 	view._start(f)
 	assert_eq(view.speed_override(8.0), CombatView.SLOW_SPEED, "time slows while watching")
 	assert_eq(view.speed_override(0.0), 0.0, "pause still pauses")
-	for i in 30:
+	for i in 60:   # one blow a round, so up to MAX_ROUNDS
 		if not sim.combat.fights.has(f):
 			break
 		sim.combat._fight_round(f)
 		for k in 25:
 			view._process(0.1)
-	for k in 80:
+	for k in 40 + int(view.queue.size() * CombatView.BEAT_GAP * 10):
 		view._process(0.1)
 	assert_gte(view._beats_shown, 1, "beats were shown")
 	var text := " ".join(PackedStringArray(view.lines))
