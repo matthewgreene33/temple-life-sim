@@ -41,6 +41,7 @@ const OFFENCES := {
 	"arson": {"tier": "grave", "name": "setting fire to the temple", "expel": true},
 	"poisoning": {"tier": "grave", "name": "poisoning food", "expel": true},
 	"array_sabotage": {"tier": "grave", "name": "sabotaging the Guardian Array"},
+	"wrecking": {"tier": "grave", "name": "smashing temple property to pieces", "expel": true},
 	"aiding_raiders": {"tier": "grave", "name": "helping raiders", "expel": true},
 	"murder": {"tier": "grave", "name": "murder", "expel": true},
 }

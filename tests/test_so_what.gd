@@ -112,7 +112,12 @@ func test_smashing_the_temple_gets_you_summoned_and_repairs_finish() -> void:
 	witness.tile = t + Vector2i(1, 1)
 	witness.asleep = false
 	st.damage_tile(t, 9999.0, "blow", vandal)
-	assert_eq(sim.law.sentences.get(vandal.id, [{}])[0].get("kind", ""), "expel", "someone saw it: the vandal is expelled")
+	# The Elder saw it with their own eyes, so no messenger is needed: they come and expel the vandal.
+	for i in 120:
+		H.advance(sim, 1)
+		if vandal.gone or sim.law.sentences.get(vandal.id, [{}])[0].get("kind", "") == "expel":
+			break
+	assert_true(vandal.gone or sim.law.sentences.get(vandal.id, [{}])[0].get("kind", "") == "expel", "someone saw it: the vandal is expelled")
 	st.repair_tile(t, 0.6)
 	assert_true(st._jobs().any(func(j): return j.get("tile", Vector2i(-9, -9)) == t), "a part repaired to 60% stays on the job list until whole")
 	H.stop(sim)

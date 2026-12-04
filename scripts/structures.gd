@@ -371,7 +371,7 @@ func _vandal_seen(t: Vector2i, p: Dictionary, by, broke: bool) -> void:
 		# The news has to walk to an Elder; whoever saw it may run (word.gd), and can be stopped.
 		for d in witnesses:
 			if sim.word.can_see(d, by):
-				sim.word.witness(d, by, "property_damage", "%s the %s" % ["smashing" if broke else "damaging", p["name"]])
+				sim.word.witness(d, by, "wrecking" if broke else "property_damage", "%s the %s" % ["smashing" if broke else "damaging", p["name"]])
 		return
 	if broke and sim.get("law") != null and sim.law.has_method("expel_for"):
 		sim.log_event("%s saw %s smash the %s and runs for the Elders." % [sim.link(reporter), sim.link(by), p["name"]], true)
