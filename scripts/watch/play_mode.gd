@@ -1864,8 +1864,6 @@ func _exec(c: String, a: Array):
 			_do_stick()
 		"drum":
 			_do_drum()
-		"broom":
-			_do_broom(bool(a[0]))
 		"hide":
 			_do_hide()
 		"search_log":

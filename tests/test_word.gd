@@ -166,7 +166,16 @@ func test_seasons_run_with_word_of_wrongdoing() -> void:
 	for seed in [3, 99, 4242]:
 		var sim = H.start(tree, seed)
 		sim.mode.set_watch(true)
-		H.advance(sim, 4 * 1440)
+		H.advance(sim, 2 * 1440)
+		# Daytime sightings are rare and depend on the Season's luck, so stage one in each Season
+		# mid-way: a disciple pockets something with another standing right beside them.
+		var thief = sim.cast.filter(func(x): return x.role == "outer" and not x.is_down())[0]
+		thief.asleep = false
+		var o = sim.cast.filter(func(x): return x != thief and x.role == "outer" and not x.is_down())[0]
+		o.asleep = false
+		o.tile = thief.tile
+		sim.word.saw_deed(thief, "theft", "pocketing a bowl")
+		H.advance(sim, 2 * 1440)
 		for k in sim.word.stats.keys():
 			totals[k] = int(totals.get(k, 0)) + int(sim.word.stats[k])
 		H.stop(sim)

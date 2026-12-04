@@ -320,7 +320,8 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 	p.skills["breathing"] = 1.0
 	var res := ""
 	for i in 8:
-		sim.rituals.talismans_held[p.id] = 1
+		if sim.rituals.talismans_of(p) < 1:
+			sim.gear.receive(p, sim.gear.make("talisman"))
 		res = enc.try_unseal(p, v2)
 		if res == "freed":
 			break
@@ -364,7 +365,7 @@ func test_sealed_things_whisper_and_tempt_people_at_night() -> void:
 	for i in 6:
 		enc._whisper(d, v, "Ash Toad", "the broom")
 	assert_gte(float(enc.tempted[d.id]["amt"]), 1.0, "they are tempted")
-	sim.rituals.talismans_held[d.id] = 1
+	sim.gear.receive(d, sim.gear.make("talisman"))
 	enc._tempted_act()
 	var acts: Array = d.plan.map(func(st): return st.get("act", ""))
 	assert_true(d.activity == "unseal" or acts.has("unseal"), "they set off to unseal it (%s, %s)" % [d.activity, str(acts)])
