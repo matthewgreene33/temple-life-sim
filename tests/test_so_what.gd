@@ -433,3 +433,30 @@ func test_chores_rotate_and_the_player_can_do_them_all() -> void:
 	_drive_until(sim, func(): return m._chore == "", 600)
 	assert_true(sim.map.room_avg_dust(room) < 0.1, "the whole room got dusted (avg %.2f)" % sim.map.room_avg_dust(room))
 	H.stop(sim)
+
+
+func test_every_temple_has_places_for_every_chore() -> void:
+	var problems: Array = []
+	for i in 24:
+		var seed_in: int = 1000 + i * 7919
+		var sim = H.start(tree, seed_in)
+		var map = sim.map
+		var k = sim.kitchen
+		var from: Vector2i = map.GATE_INSIDE
+		var reach := func(t: Vector2i) -> bool:
+			return map.walkable(t) and (t == from or not map.find_path(from, t).is_empty())
+		var spots := {"well": map.WELL_SIDE, "vat": k.VAT_SPOT, "stump": k.CHOP_SPOT, "log pile": k.LOG_SPOT,
+			"basket": k.BASKET_SPOT, "axe peg": k.AXE_SPOT}
+		for name in spots.keys():
+			if not reach.call(spots[name]):
+				problems.append("seed %d: %s at %s unreachable" % [seed_in, name, spots[name]])
+		if k.LOG_SPOT == k.BASKET_SPOT or k.LOG_SPOT == k.CHOP_SPOT or k.BASKET_SPOT == k.CHOP_SPOT:
+			problems.append("seed %d: wood yard spots overlap" % seed_in)
+		var ct: Vector2i = map.random_courtyard_tile(sim.rng)
+		if not reach.call(ct):
+			problems.append("seed %d: no courtyard to sweep" % seed_in)
+		for r in sim.progression.DUST_ROOMS:
+			if not map.rooms.has(r):
+				problems.append("seed %d: no %s to dust" % [seed_in, r])
+		H.stop(sim)
+	assert_true(problems.is_empty(), "chore places: %s" % str(problems.slice(0, 8)))

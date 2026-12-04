@@ -503,8 +503,30 @@ func recentre() -> void:
 
 # ---------------------------------------------------------------- input
 
+## Left-click on open ground walks you there. A person, beast, object or anything with a label
+## under the cursor is left to main's click (inspect), so labels still work.
+func _left_click_walk(world: Vector2) -> bool:
+	var map = sim.map
+	var t: Vector2i = map.world_to_tile(world)
+	if not map.walkable(t) or map.objects.has(t):
+		return false
+	for d in sim.cast:
+		if d.position.distance_to(world) < 22.0:
+			return false
+	if sim.combat != null and sim.combat.beast != null and is_instance_valid(sim.combat.beast) \
+			and sim.combat.beast.position.distance_to(world) < 40.0:
+		return false
+	if t == map.BOARD_FRONT:
+		return false
+	_order({"kind": "walk", "tile": t})
+	return true
+
+
 ## Returns true when the event was handled here and main should ignore it.
 func handle_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not watch:
+		if _left_click_walk(sim.get_global_mouse_position()):
+			return true
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed:
 			_rc_pos = event.position
