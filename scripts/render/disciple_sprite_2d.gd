@@ -265,9 +265,9 @@ func _process(delta: float) -> void:
 		return
 	_sword_frame = {}
 	if pose == "fight" and not _hand_spec().is_empty() and has_attacks(_dir):
-		# Battle stance: the guard frame of the thrust, the wielder's own sword gripped in hand.
+		# Battle stance: one leg back, both hands on the hilt, their own sword tilted up, breathing.
 		var sf := facing if facing in ["left", "right"] else ("left" if facing == "up" else "right")
-		_pose_attack(STANCE[0], STANCE[1], sf, true)
+		_pose_attack(STANCE, int(_t * 2.5) % 5, sf, true)
 		return
 	for l in layers:
 		var sp0: Sprite2D = l["sprite"]
@@ -397,7 +397,7 @@ func _grip_at(anim: String, frame: int) -> Vector2:
 			var rows: Array = sheet.get("rows", [])
 			for r in rows.size():
 				var a: String = rows[r]["anim"]
-				if not (a in SWORD):
+				if not (a in SWORD or a == STANCE):
 					continue
 				var pts: Array = []
 				for f in int(rows[r]["frames"]):
@@ -418,8 +418,8 @@ func _grip_at(anim: String, frame: int) -> Vector2:
 
 ## The blade's angle on each sword frame (degrees: 0 points up, 90 ahead), the keyframes of
 ## assets/tools/disciple.py that drew the sheet.
-const BLADE_DEG := {"slash": [-40, 20, 105, 140, 40], "thrust": [90, 90, 90, 92, 60], "rising_cut": [150, 95, 25, -10, 40]}
-const STANCE := ["thrust", 1]
+const BLADE_DEG := {"slash": [-40, 20, 105, 140, 40], "thrust": [90, 90, 90, 92, 60], "rising_cut": [150, 95, 25, -10, 40], "guard": [42, 43, 44, 43, 42]}
+const STANCE := "guard"   # one leg back, both hands on the hilt, blade tilted up
 
 
 func _draw_held_sword() -> void:

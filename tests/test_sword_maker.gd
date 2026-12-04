@@ -157,3 +157,75 @@ func test_maker_rolls_a_legendary_history_and_it_arrives_on_someones_back() -> v
 	if found != null:
 		assert_true(sim.gear.sword_sheathed(found), "in its scabbard on their back")
 	H.stop(sim)
+
+
+const SwordHall := preload("res://scripts/items/sword_hall.gd")
+
+
+func test_a_sword_sent_to_the_hall_raises_the_hall_with_a_guard() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var spec := SwordSmith.forge(rng, {"grade": "masterwork", "name": "Heron Above Still Water"})
+	spec["place"] = "hall"
+	GameSetup.reset()
+	GameSetup.active = true
+	GameSetup.season_seed = 4242
+	GameSetup.swords = [spec]
+	var sim = H.start(tree, 4242)
+	GameSetup.reset()
+	if sim == null:
+		fail("main scene did not start")
+		return
+	assert_true(sim.map.rooms.has("sword_hall"), "a sword sent to the Hall of Swords means the temple has one")
+	var shown: Array = SwordHall.blades_on_display(sim).map(func(it): return str(it["name"]))
+	assert_true(shown.has("Heron Above Still Water"), "the made sword stands on display")
+	assert_gte(shown.size(), 2, "the hall has famous blades of its own too")
+	var guards: Array = sim.cast.filter(func(d): return d.job == "guard")
+	assert_eq(guards.size(), 1, "one disciple guards the hall")
+	# A night thief: a slack guard loses a blade, a watchful one catches the thief.
+	var thief = null
+	for d in sim.cast:
+		if thief == null and d.role == "outer" and d.job != "guard" and d.get("controlled") != true:
+			thief = d
+	thief.traits["greed"] = 0.95
+	thief.traits["honesty"] = 0.05
+	thief.traits["courage"] = 0.9
+	for d in sim.cast:
+		if d != thief and SwordHall.would_steal(d):
+			d.traits["greed"] = 0.1
+	guards[0].traits["diligence"] = 0.0
+	guards[0].traits["courage"] = 0.0
+	var lost := 0
+	for day in range(2, 8):
+		sim.total_minutes = (day - 1) * 1440.0 + 300.0
+		var r: Dictionary = SwordHall.night(sim, true)
+		if not r.is_empty() and not r["caught"]:
+			lost += 1
+	assert_gte(lost, 1, "a slack guard loses a blade in the night")
+	assert_eq(sim.gear.stolen.size(), lost, "the stolen blades are recorded with their thief")
+	assert_eq(SwordHall.blades_on_display(sim).size(), shown.size() - lost, "gone from their stands")
+	guards[0].traits["diligence"] = 1.0
+	guards[0].traits["courage"] = 1.0
+	var caught := 0
+	for day in range(8, 20):
+		sim.total_minutes = (day - 1) * 1440.0 + 300.0
+		var r: Dictionary = SwordHall.night(sim, true)
+		if not r.is_empty() and r["caught"]:
+			caught += 1
+	assert_gte(caught, 1, "a watchful guard catches the thief")
+	H.stop(sim)
+
+
+func test_arm_puts_a_made_sword_on_a_back() -> void:
+	var sim = H.start(tree, 77)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	var spec := SwordSmith.forge(rng, {"grade": "fine", "name": "Little Plum"})
+	var d = sim.cast[3]
+	sim.gear.arm(d, spec)
+	assert_true(sim.gear.sword_sheathed(d), "the sword hangs in a scabbard on their back")
+	assert_eq(str(sim.gear.scabbards[d.id]["sword"]["name"]), "Little Plum", "it is the made sword")
+	H.stop(sim)

@@ -317,6 +317,8 @@ func _queue_preview() -> void:
 # ---------------------------------------------------------------- characters
 
 func _rebuild_chars() -> void:
+	if _swords_box != null:
+		_rebuild_swords.call_deferred()   # who can carry a sword follows who is in the game
 	for ch in _chars_box.get_children():
 		ch.queue_free()
 	if library.is_empty():
@@ -432,6 +434,7 @@ func _rebuild_swords() -> void:
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
+		row.add_child(_place_picker(i))
 		var ed := Button.new()
 		ed.text = "Edit"
 		ed.pressed.connect(open_sword_maker.bind(i))
@@ -441,6 +444,45 @@ func _rebuild_swords() -> void:
 		del.pressed.connect(_delete_sword.bind(i))
 		row.add_child(del)
 		_swords_box.add_child(row)
+
+
+## Where a made sword starts the Season: "rack", "hall" (the Hall of Swords, which then always
+## stands), "char:<Surname Given>" (on that hand-made character's back) or "" (left to fate).
+func sword_places() -> Array:
+	var out: Array = [["", "Let fate decide"], ["rack", "Weapon rack"], ["hall", "Hall of Swords"]]
+	for k in included.keys():
+		if k < library.size():
+			var c: Dictionary = library[k]
+			var nm := ("%s %s" % [c.get("surname", ""), c.get("given_name", "")]).strip_edges()
+			if nm != "":
+				out.append(["char:" + nm, "On %s's back" % nm])
+	return out
+
+
+func _place_picker(i: int) -> OptionButton:
+	var opt := OptionButton.new()
+	opt.tooltip_text = "Where this sword starts the Season"
+	var cur: String = str(sword_library[i].get("place", ""))
+	var places := sword_places()
+	var sel := 0
+	for k in places.size():
+		opt.add_item(places[k][1], k)
+		opt.set_item_metadata(k, places[k][0])
+		if places[k][0] == cur:
+			sel = k
+	opt.select(sel)
+	opt.item_selected.connect(func(k): set_sword_place(i, str(opt.get_item_metadata(k))))
+	return opt
+
+
+func set_sword_place(i: int, place: String) -> void:
+	if i < 0 or i >= sword_library.size():
+		return
+	sword_library[i]["place"] = place
+	if place != "":
+		swords_in[i] = true   # placing a sword brings it into the Season
+	GameSetup.save_swords(sword_library)
+	_rebuild_swords()
 
 
 func _sword_in(on: bool, i: int) -> void:

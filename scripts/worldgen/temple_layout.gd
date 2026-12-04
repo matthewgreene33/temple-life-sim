@@ -46,6 +46,7 @@ const BUILDINGS := {
 	"elders_court": {"name": "Elders' Court", "floor": Color(0.45, 0.34, 0.26), "high": true},
 	"healing_hall": {"name": "Hall of Healing", "floor": Color(0.44, 0.40, 0.31), "wall": ["herb_shelf"], "floor_props": ["cot", "cot", "cot"], "pair": "discipline_hall"},
 	"discipline_hall": {"name": "Hall of Discipline", "floor": Color(0.38, 0.28, 0.24), "wall": ["cane_rack", "bench"], "centre": "desk", "pair": "healing_hall"},
+	"sword_hall": {"name": "Hall of Swords", "floor": Color(0.34, 0.28, 0.26), "wall": ["sword_stand"], "centre": "small_altar", "high": true},
 	"armoury": {"name": "Armoury", "floor": Color(0.36, 0.33, 0.31), "wall": ["weapon_rack"], "pair": "forge_court"},
 	"forge_court": {"name": "Forge Court", "floor": Color(0.33, 0.29, 0.27), "wall": ["coal"], "centre": "forge", "floor_props": ["anvil"], "pair": "armoury"},
 	"alchemy_chamber": {"name": "Alchemy Chamber", "floor": Color(0.38, 0.30, 0.34), "wall": ["jar_shelf"], "centre": "furnace"},
@@ -435,9 +436,15 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 
 	# ---- the god's extra buildings, as many as fit.
 	var extras := _choose_extras(rng, build_w, wealth)
+	# The Hall of Swords: on some temples (decided from the seed without drawing from rng, so other
+	# temples are laid out exactly as before), and always when the New Game screen sends a sword there.
+	var hall_rng := RandomNumberGenerator.new()
+	hall_rng.seed = hash([rng.seed, "sword_hall"])
+	if bool(opts.get("sword_hall", false)) or hall_rng.randf() < 0.3:
+		extras.push_front("sword_hall")
 	var ruined := ""
 	if wealth < 0.35:
-		var indoor: Array = extras.filter(func(b): return not BUILDINGS[b].get("outdoor", false))
+		var indoor: Array = extras.filter(func(b): return not BUILDINGS[b].get("outdoor", false) and b != "sword_hall")
 		if not indoor.is_empty():
 			ruined = indoor[rng.randi_range(0, indoor.size() - 1)]
 	var outdoor: Array = []

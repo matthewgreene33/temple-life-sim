@@ -1044,7 +1044,7 @@ func _draw_object(t: Vector2i, what: String) -> void:
 
 ## Which of the pack's pieces stands in for each piece of building furniture.
 const PROP_ART := {
-	"shelf": "crates", "desk": "chest", "herb_shelf": "crates", "cane_rack": "fence", "bench": "bench_half", "weapon_rack": "fence",
+	"shelf": "crates", "desk": "chest", "herb_shelf": "crates", "cane_rack": "fence", "bench": "bench_half", "weapon_rack": "fence", "sword_stand": "fence",
 	"coal": "jar", "forge": "urn", "anvil": "jar", "jar_shelf": "crates", "furnace": "urn", "tablet": "stele", "bone_niche": "stele",
 	"ledger_shelf": "crates", "tub": "barrel", "bucket": "barrel", "rice_sack": "jar", "great_bell": "urn", "great_drum": "barrel",
 	"lumber": "logs", "tool_rack": "fence", "small_altar": "urn", "grave": "stele", "armillary": "urn", "watch_post": "lantern_post",
@@ -1057,6 +1057,7 @@ const PROP_ART := {
 const PROP_COLOURS := {
 	"shelf": [Color(0.36, 0.22, 0.12), "S"], "desk": [Color(0.50, 0.32, 0.18), "D"], "herb_shelf": [Color(0.30, 0.42, 0.22), "H"],
 	"cane_rack": [Color(0.40, 0.26, 0.14), "C"], "bench": [Color(0.42, 0.28, 0.16), "b"], "weapon_rack": [Color(0.45, 0.45, 0.50), "W"],
+	"sword_stand": [Color(0.55, 0.20, 0.14), "/"],
 	"coal": [Color(0.12, 0.12, 0.12), "c"], "forge": [Color(0.65, 0.25, 0.10), "F"], "anvil": [Color(0.25, 0.25, 0.28), "A"],
 	"jar_shelf": [Color(0.48, 0.40, 0.30), "J"], "furnace": [Color(0.60, 0.42, 0.15), "F"], "tablet": [Color(0.15, 0.10, 0.08), "T"],
 	"bone_niche": [Color(0.80, 0.78, 0.70), "o"], "ledger_shelf": [Color(0.36, 0.22, 0.12), "L"], "tub": [Color(0.35, 0.55, 0.60), "~"],

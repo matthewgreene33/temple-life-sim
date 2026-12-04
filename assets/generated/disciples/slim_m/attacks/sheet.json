@@ -56,6 +56,12 @@
    "facing": "right",
    "frames": 5,
    "fps": 12
+  },
+  {
+   "anim": "guard",
+   "facing": "right",
+   "frames": 5,
+   "fps": 12
   }
  ],
  "layers": [
@@ -133,5 +139,8 @@
   "slash",
   "thrust",
   "rising_cut"
+ ],
+ "stances": [
+  "guard"
  ]
 }
