@@ -40,6 +40,7 @@ const SWORD := ["slash", "thrust", "rising_cut"]
 const ATTACK_FPS := 12.0
 const ATTACK_PIVOT := Vector2(22, 60)
 var attack := ""                # the attack playing now, or ""
+var _sword_frame := {}          # {anim, frame, facing} while a made sword is drawn in an attack or stance frame
 var attack_t := 0.0
 var attack_facing := "right"
 var _attack_parts := {}         # part name -> attack sheet part ({} if missing)
@@ -262,6 +263,12 @@ func _process(delta: float) -> void:
 	visible = not disciple.down
 	if attack != "" and _draw_attack(delta):
 		return
+	_sword_frame = {}
+	if pose == "fight" and not _hand_spec().is_empty() and has_attacks(_dir):
+		# Battle stance: the guard frame of the thrust, the wielder's own sword gripped in hand.
+		var sf := facing if facing in ["left", "right"] else ("left" if facing == "up" else "right")
+		_pose_attack(STANCE[0], STANCE[1], sf, true)
+		return
 	for l in layers:
 		var sp0: Sprite2D = l["sprite"]
 		if sp0.texture != l["part"]["index"]:
@@ -291,8 +298,9 @@ static func has_attacks(body_dir: String) -> bool:
 ## Which attack animation fits a move: sword moves (or a drawn sword) use the sword strikes,
 ## kicks and sweeps their own, palms the palm strike, anything else a random unarmed one.
 func attack_for(move: Dictionary, r: RandomNumberGenerator) -> String:
-	var blade_move: bool = move.get("blade", false) or (has_sword and disciple != null and str(disciple.style.get("family", "")) == "sword")
-	if blade_move and has_sword:
+	var armed: bool = has_sword or not _hand_spec().is_empty()
+	var blade_move: bool = move.get("blade", false) or (armed and disciple != null and str(disciple.style.get("family", "")) == "sword")
+	if blade_move and armed:
 		return SWORD[r.randi() % SWORD.size()]
 	var words := (str(move.get("name", "")) + " " + str(move.get("verb", ""))).to_lower()
 	if move.get("effect", "") == "sweep" or "sweep" in words:
@@ -329,19 +337,30 @@ func _draw_attack(delta: float) -> bool:
 	var frame := int(attack_t * ATTACK_FPS)
 	if frame >= 5:
 		attack = ""
+		_sword_frame = {}
 		return false
-	var sword_anim: bool = attack in SWORD
+	_pose_attack(attack, frame, attack_facing, attack in SWORD)
+	return true
+
+
+## Poses every layer on one frame of the shared attack sheet. A sword frame with a made sword in
+## hand hides the sheet's plain blade and has _draw_props draw the wielder's own sword in the grip.
+func _pose_attack(anim: String, frame: int, face: String, sword_anim: bool) -> void:
+	var own := _hand_spec()
+	_sword_frame = {"anim": anim, "frame": frame, "facing": face} if sword_anim and not own.is_empty() else {}
+	_props.z_index = 1
+	_props.queue_redraw()
 	for l in layers:
 		var s: Sprite2D = l["sprite"]
 		var part: Dictionary = _attack_part(l["part"]["name"])
 		if part.is_empty():
 			s.visible = false
 			continue
-		var c: Dictionary = SpriteSheet.cell_for(part, attack, attack_facing, frame)
+		var c: Dictionary = SpriteSheet.cell_for(part, anim, face, frame)
 		if c.is_empty():
 			s.visible = false
 			continue
-		s.visible = sword_anim if s in sword_layers else true
+		s.visible = (sword_anim and _sword_frame.is_empty()) if s in sword_layers else true
 		s.texture = part["index"]
 		var sz: Vector2i = part["size"]
 		var r: Rect2 = c["rect"]
@@ -349,7 +368,74 @@ func _draw_attack(delta: float) -> bool:
 		s.flip_h = c["flip"]
 		var px: float = (64.0 - ATTACK_PIVOT.x) if c["flip"] else ATTACK_PIVOT.x
 		s.position = Vector2(-px, 12.0 - ATTACK_PIVOT.y)
-	return true
+
+
+## The made sword in hand ({} if they hold none, or no gear).
+func _hand_spec() -> Dictionary:
+	var sim = disciple.get("sim") if disciple != null else null
+	if sim == null or sim.get("gear") == null:
+		return {}
+	var h = sim.gear.hand_of(disciple)
+	return h.get("spec", {}) if h != null else {}
+
+
+## Where the hand is on each frame of each sword attack, found from the sheet's hilt layer
+## (cell pixels, facing right). Cached per body.
+static var _grips := {}
+
+
+func _grip_at(anim: String, frame: int) -> Vector2:
+	if not _grips.has(_dir):
+		var out := {}
+		var sheet = JSON.parse_string(FileAccess.get_file_as_string(_dir.path_join("attacks/sheet.json")))
+		var tex = load(_dir.path_join("attacks/hilt_disc.png"))
+		var img: Image = tex.get_image() if tex != null else null
+		if sheet is Dictionary and img != null:
+			if img.is_compressed():
+				img.decompress()
+			var cell: Array = sheet.get("cell", [64, 64])
+			var rows: Array = sheet.get("rows", [])
+			for r in rows.size():
+				var a: String = rows[r]["anim"]
+				if not (a in SWORD):
+					continue
+				var pts: Array = []
+				for f in int(rows[r]["frames"]):
+					var sum := Vector2.ZERO
+					var n := 0
+					for y in int(cell[1]):
+						for x in int(cell[0]):
+							var px := Vector2i(f * int(cell[0]) + x, r * int(cell[1]) + y)
+							if px.x < img.get_width() and px.y < img.get_height() and img.get_pixelv(px).a > 0.5:
+								sum += Vector2(x, y)
+								n += 1
+					pts.append(sum / n if n > 0 else Vector2(ATTACK_PIVOT.x + 10, ATTACK_PIVOT.y - 20))
+				out[a] = pts
+		_grips[_dir] = out
+	var g: Array = _grips[_dir].get(anim, [])
+	return g[frame] if frame < g.size() else Vector2(ATTACK_PIVOT.x + 10, ATTACK_PIVOT.y - 20)
+
+
+## The blade's angle on each sword frame (degrees: 0 points up, 90 ahead), the keyframes of
+## assets/tools/disciple.py that drew the sheet.
+const BLADE_DEG := {"slash": [-40, 20, 105, 140, 40], "thrust": [90, 90, 90, 92, 60], "rising_cut": [150, 95, 25, -10, 40]}
+const STANCE := ["thrust", 1]
+
+
+func _draw_held_sword() -> void:
+	var f: Dictionary = _sword_frame
+	var spec := _hand_spec()
+	if f.is_empty() or spec.is_empty():
+		return
+	var cellp := _grip_at(f["anim"], int(f["frame"]))
+	var deg: float = float(BLADE_DEG.get(f["anim"], [90, 90, 90, 90, 90])[int(f["frame"])])
+	var ang := deg_to_rad(deg - 90.0)
+	var at := Vector2(cellp.x - ATTACK_PIVOT.x, cellp.y + 12.0 - ATTACK_PIVOT.y)
+	if f["facing"] == "left":
+		at.x = -at.x
+		ang = PI - ang
+	var dir := Vector2(cos(ang), sin(ang))
+	SwordSmith.draw_bare(_props, spec, at + dir * 1.5, ang, _t, 1.15)
 
 
 static func _first(bank: RefCounted, names: Array) -> String:
@@ -438,6 +524,9 @@ func _hand() -> Vector2:
 
 
 func _draw_props() -> void:
+	if not _sword_frame.is_empty():
+		_draw_held_sword()
+		return
 	_draw_gear()
 	if pose == "":
 		return
@@ -543,15 +632,6 @@ func _draw_back() -> void:
 
 func _draw_hand(g) -> void:
 	var h = g.hand_of(disciple)
-	if h != null and pose == "fight" and not h.get("spec", {}).is_empty():
-		# A drawn sword in a fight: held out toward the opponent, the point weaving.
-		var ph: float = _t + float(disciple.id) * 0.37
-		var weave := sin(ph * 5.0) * 0.35
-		var base_ang: float = {"right": -0.45, "left": PI + 0.45, "up": -1.75, "down": 2.3}.get(facing, 2.3)
-		if facing == "left":
-			weave = -weave
-		SwordSmith.draw_bare(_props, h["spec"], _hand() + Vector2(0, 1), base_ang + weave, _t, 1.15)
-		return
 	if h != null and pose == "":   # an activity pose draws its own tool
 		var ang := -1.2 if facing != "left" else -1.94
 		g.draw_item(_props, h["kind"], _hand() + Vector2(0, 2), ang, h.get("spec", {}))

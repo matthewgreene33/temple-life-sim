@@ -221,5 +221,14 @@ func _shot(d: Dictionary, b, info: String, path: String) -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(path.replace(".png", "_fight.png"))
+	# Mid-swing: the slash, with the same sword.
+	side.text = "Mid-swing (slash)"
+	if me.art != null:
+		me.art.attack = "slash"
+		me.art.attack_t = 2.2 / 12.0
+		me.art.attack_facing = "right"
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(path.replace(".png", "_swing.png"))
 	ui.queue_free()
 	await process_frame

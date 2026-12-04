@@ -87,7 +87,30 @@ func _rack_made_swords() -> void:
 		return
 	var racks: Array = containers.values().filter(func(c): return c["kind"] == "weapon_rack")
 	var spare: Array = containers.values().filter(func(c): return c["kind"] == "tool_chest")
+	var Blade = load("res://scripts/items/blade.gd")
 	for spec in GameSetup.swords:
+		if spec.get("legend", null) is Dictionary:
+			# A legendary sword from the sword maker arrives on someone's back: the best fighter
+			# who carries no legendary blade yet (not the newcomer, who comes with nothing).
+			var holder = null
+			for d in sim.cast:
+				if d.blade == null and d.get("dead") != true and d.get("controlled") != true and (holder == null or d.fighting > holder.fighting):
+					holder = d
+			if holder != null:
+				var b = Blade.from_dict(spec["legend"])
+				var cd: Dictionary = b.to_combat_dict()
+				cd["look"] = spec.duplicate()
+				holder.blade = cd
+				holder.backstory.append("Carries %s, a legendary blade %s." % [b.blade_name, cd["desc"]])
+				var sc := make("scabbard")
+				var sw := make("sword")
+				sw["spec"] = cd["look"]
+				sw["name"] = b.blade_name
+				sw["legendary"] = true
+				if scabbards.has(holder.id):
+					_to_ground(holder.tile, scabbards[holder.id]["item"])
+				scabbards[holder.id] = {"item": sc, "sword": sw}
+				continue
 		var it := make("sword")
 		it["spec"] = spec.duplicate()
 		it["name"] = str(spec.get("name", it["name"]))

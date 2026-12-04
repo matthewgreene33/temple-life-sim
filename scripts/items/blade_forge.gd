@@ -40,7 +40,58 @@ const NAME_TEMPLATES := [
 	"Old {M} {F} Remember Everything",
 	"{A} {F} of {M} Sorrow",
 	"Please Do Not Touch {A} {N}",
+	"{NUM} {N} {F}",
+	"{N} Over {PL}",
+	"The {T}'s Last {N}",
+	"{A} {AN} Tooth",
+	"{N}-Drinker",
+	"{PL} {N}",
+	"Ten Thousand {N}s Return",
+	"{A} {N}, {A2} {N2}",
+	"Who Cuts the {N2}",
+	"{AN} That Sleeps in {PL}",
+	"{N} Without End",
+	"{M} Widow",
+	"Broken {N} Still Sharp",
+	"{A} {AN} Cries at Night",
+	"Sorry For The {N}",
+	"{F} of the {NUM} {N}s",
+	"Heaven-Splitting {N}",
+	"{N} Under the {N2}",
+	"The {B}'s Revenge",
+	"Moon Abandons {PL}",
+	"{AN} Swallows the {N}",
+	"{A} {AN} {F}",
+	"Last {N} of {PL}",
+	"{N} Is Coming, Run",
+	"{M} {AN} Who Waits",
+	"The {N} Nobody Returns",
+	"{A2} {F} of {PL}",
+	"Eats {N}, Spits {N2}",
+	"{T}'s {A} Apology",
+	"{NUM} Steps to {N}",
+	"{AN} {N} Cutter",
+	"Do Not Wake {A} {AN}",
+	"{N2} That Remembers {B}",
+	"Grandmother {A} {N}",
+	"{PL} Weeps {N}",
 ]
+## More words for names, so that two blades with the same power rarely share a name.
+const NAME_WORDS := {
+	"frost": [["Frost", "Winter", "Snow", "White Breath", "Ice"], ["Winter", "Snow", "Hoarfrost", "Cold Moon", "Glacier"]],
+	"thunder": [["Thunder", "Storm", "Lightning", "Roaring"], ["Storm", "Thunder", "Lightning", "Heaven's Drum", "Bolt"]],
+	"burning": [["Burning", "Ember", "Scorching", "Red Fire", "Ash"], ["Ember", "Flame", "Furnace", "Cinder", "Phoenix"]],
+	"thirsting": [["Thirsting", "Crimson", "Red", "Hungry", "Bleeding"], ["Crimson", "Blood", "Red Rain", "Thirst", "Leech"]],
+	"singing": [["Singing", "Humming", "Chiming", "Whistling"], ["Song", "Bell", "Flute", "Echo", "Lute"]],
+	"weeping": [["Weeping", "Grieving", "Mourning", "Sad"], ["Sorrow", "Tears", "Rain", "Funeral", "Widow's Veil"]],
+	"shadow": [["Shadow", "Midnight", "Dark", "Hidden", "Ink"], ["Midnight", "Shadow", "Night", "Eclipse", "Ink"]],
+	"mirror": [["Mirror", "Moon", "Bright", "Silver"], ["Moon", "Mirror", "Reflection", "Still Water", "Lake"]],
+	"gentle": [["Gentle", "Merciful", "Kind", "Soft"], ["Mercy", "Lotus", "Spring", "Feather", "Willow"]],
+}
+const NUMBERS := ["Seven", "Nine", "Three", "Ten Thousand", "Hundred", "Eight", "Five", "Twelve", "Thirty-Six", "Single"]
+const PLACES := ["the River", "Cold Mountain", "the Lake", "Black Pass", "the Capital", "Bamboo Forest", "the Ninth Hell",
+	"the Southern Sea", "Broken Cloud Peak", "the Old Well", "Plum Valley", "the Frozen Lake", "the Desert", "Ten Mile Bridge"]
+const ANIMALS := ["Dragon", "Tiger", "Crane", "Snake", "Fox", "Carp", "Phoenix", "Toad", "Monkey", "Moth", "Wolf", "Turtle", "Centipede", "Swallow"]
 const DUEL_PLACES := ["on the frozen lake", "at the top of Broken Cloud Peak", "in the rain outside the capital",
 	"on the roof of a teahouse", "at the Mid-Autumn tournament", "in a bamboo forest at midnight"]
 
@@ -256,9 +307,16 @@ static func _make_name(rng: RandomNumberGenerator, b) -> String:
 	for e in b.lineage:
 		if str(e.get("wielder", "")).begins_with("the ") and rng.randf() < 0.6:
 			title = str(e["wielder"]).substr(4)
+	var words1: Array = NAME_WORDS.get(a1, [["Old"], ["Iron"]])
+	var words2: Array = NAME_WORDS.get(a2, [["Old"], ["Iron"]])
 	return t.format({
-		"A": Blade.ASPECTS[a1]["adj"] if a1 != "" else "Old",
-		"N": Blade.ASPECTS[a2]["noun"] if a2 != "" else "Iron",
+		"A": _pick(rng, words1[0] + ([Blade.ASPECTS[a1]["adj"]] if a1 != "" else [])),
+		"N": _pick(rng, words2[1] + ([Blade.ASPECTS[a2]["noun"]] if a2 != "" else [])),
+		"A2": _pick(rng, words2[0]),
+		"N2": _pick(rng, words1[1]),
+		"NUM": _pick(rng, NUMBERS),
+		"PL": _pick(rng, PLACES),
+		"AN": _pick(rng, ANIMALS),
 		"M": Blade.MATERIALS[b.material]["adj"],
 		"F": Blade.FORMS[b.form]["name"],
 		"T": title,

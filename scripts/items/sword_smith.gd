@@ -52,7 +52,7 @@ const STYLES := {
 	"hook": {"name": "hook sword", "long": "sword with a hooked tip", "len": 14.0, "w": 1.2, "form": "jian"},
 	"oxtail": {"name": "oxtail saber", "long": "oxtail saber, its belly swelling wide near the tip", "len": 14.0, "w": 1.5, "form": "dao"},
 	"zhanmadao": {"name": "horse-cutter", "long": "long straight horse-cutting zhanmadao with an angled tip", "len": 18.0, "w": 1.35, "form": "dadao"},
-	"butterfly": {"name": "butterfly sword", "long": "short broad butterfly sword", "len": 9.0, "w": 1.9, "form": "dao"},
+	"butterfly": {"name": "butterfly sword", "long": "butterfly sword", "len": 9.0, "w": 1.9, "form": "dao"},
 }
 const FORM_STYLE := {"jian": "jian", "dao": "dao", "liuye": "liuye", "dadao": "dadao", "dagger": "jian"}
 ## Seven guards (where blade meets grip) and seven grips (with their pommels).
@@ -89,9 +89,18 @@ const GRADES := {
 
 ## Masterwork swords get a proper name: two halves, like the old named swords (poetic, not legendary).
 const NAME_A := ["Autumn", "Cold", "Green", "Sleeping", "Falling", "Quiet", "Red", "White", "Drunken", "Lonely",
-	"Ninth", "Plum", "Rain", "Iron", "Moon", "Willow", "Crane", "Frost", "Swallow", "Pine"]
+	"Ninth", "Plum", "Rain", "Iron", "Moon", "Willow", "Crane", "Frost", "Swallow", "Pine",
+	"Spring", "Winter", "Black", "Jade", "Golden", "Silver", "Hidden", "Laughing", "Weeping", "Wandering",
+	"Morning", "Evening", "Midnight", "First", "Last", "Northern", "Southern", "Distant", "Broken", "Patient",
+	"Thousand-Year", "Seventh", "Floating", "Burning", "Singing", "Silent", "Bamboo", "Lotus", "Peach", "Tea"]
 const NAME_B := ["Cicada", "Water", "Snake Tongue", "Dragon", "Lotus", "Rain", "Cloud", "Wind", "Crane", "Lamp",
-	"Bell", "River", "Swallow", "Mountain", "Pearl", "Tiger", "Lantern", "Thunder", "Blossom", "Silk"]
+	"Bell", "River", "Swallow", "Mountain", "Pearl", "Tiger", "Lantern", "Thunder", "Blossom", "Silk",
+	"Moon", "Star", "Frost", "Fox", "Phoenix", "Pine", "Tide", "Ember", "Echo", "Mirror",
+	"Brush", "Scroll", "Gate", "Bridge", "Well", "Boat", "Feather", "Tooth", "Claw", "Wave",
+	"Petal", "Mist", "Shadow", "Flute", "Kite", "Arrow", "Lake", "Snow", "Smoke", "Root"]
+## Masterwork name patterns ({A} {B} picked above; {C} a second noun).
+const NAME_PATTERNS := ["{A} {B}", "{A} {B}", "{A} {B}", "{B} of the {A} {C}", "{A} {B} Cuts {C}", "{B} in the {C}",
+	"{A} {B}, {A2} {C}", "Old {B}", "{B} and {C}", "The {A} One", "{B} Without {C}"]
 const SMITH_SURNAMES := ["Ou", "Gan", "Mo", "Feng", "Tang", "Lu", "Shen", "Bai", "Hu", "Kong"]
 const SMITH_PLACES := ["Dragon Spring", "Cold Well", "the river town", "Black Pass", "the capital", "Seven Pines", "Iron Hill"]
 
@@ -161,7 +170,8 @@ static func _name_for(rng: RandomNumberGenerator, s: Dictionary) -> String:
 			return "plain %s %s" % [METALS[s["metal"]]["name"], form]
 		"fine":
 			return "fine %s %s" % [METALS[s["metal"]]["name"], form]
-	return "%s %s" % [_pick(rng, NAME_A), _pick(rng, NAME_B)]
+	return str(_pick(rng, NAME_PATTERNS)).format({"A": _pick(rng, NAME_A), "B": _pick(rng, NAME_B),
+		"C": _pick(rng, NAME_B), "A2": _pick(rng, NAME_A)})
 
 
 ## "a dark-iron willow-leaf saber with a cloud-shaped guard, red cord grip and a long blue tassel,

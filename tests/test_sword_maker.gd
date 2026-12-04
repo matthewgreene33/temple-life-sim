@@ -29,6 +29,10 @@ func test_maker_edits_and_saves_a_sword() -> void:
 	m.edit(SwordSmith.forge(rng, {"grade": "fine"}))
 	m._fields["style"].select(m._fields["style"].get_item_count() - 1)
 	m._picked(m._fields["style"].get_item_count() - 1, "style")
+	for k in ["guard", "grip", "lacquer", "length", "jewel", "grade"]:
+		m._roll_one(k)
+	m._fields["grade"].select(0)
+	m._picked(0, "grade")
 	m._name_edit.text = ""
 	m.s["name"] = ""
 	var out: Dictionary = m.finished()
@@ -117,3 +121,39 @@ func test_shapes_are_mostly_pointed_and_vary() -> void:
 		for p in long:
 			xmax2 = maxf(xmax2, p.x)
 		assert_gte(xmax2, xmax * 1.15, "%s gets longer with length" % st)
+
+
+func test_maker_rolls_a_legendary_history_and_it_arrives_on_someones_back() -> void:
+	var m = SwordMaker.new()
+	tree.root.add_child(m)
+	await tree.process_frame
+	for k in ["spirit_kind", "spirit_nature"]:
+		var o: OptionButton = m._fields[k]
+		for i in o.item_count:
+			if str(o.get_item_metadata(i)) == ("beast" if k == "spirit_kind" else "violent"):
+				o.select(i)
+	m._roll_history()
+	var out: Dictionary = m.finished()
+	assert_true(out.has("legend"), "a legendary sword carries its history")
+	assert_eq(str(out["legend"]["spirit"]["kind"]), "beast", "the picked spirit kind")
+	assert_eq(str(out["legend"]["spirit"]["nature"]), "violent", "the picked nature")
+	m._roll_name()
+	assert_ne(str(m.s["name"]), "", "a rolled name")
+	m.queue_free()
+	GameSetup.reset()
+	GameSetup.active = true
+	GameSetup.season_seed = 4242
+	GameSetup.swords = [out]
+	var sim = H.start(tree, 4242)
+	GameSetup.reset()
+	if sim == null:
+		fail("main scene did not start")
+		return
+	var found = null
+	for d in sim.cast:
+		if d.blade != null and str(d.blade.get("name", "")) == str(out["name"]):
+			found = d
+	assert_not_null(found, "someone in the cast carries it")
+	if found != null:
+		assert_true(sim.gear.sword_sheathed(found), "in its scabbard on their back")
+	H.stop(sim)
