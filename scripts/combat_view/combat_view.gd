@@ -19,8 +19,8 @@ const Commentary = preload("res://scripts/combat_view/commentary.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
 
-const SLOW_SPEED := 0.45        # game minutes per real second while watching (one round ~2 s)
-const BEAT_GAP := 1.0           # seconds between beats while watching
+const SLOW_SPEED := 0.4         # game minutes per real second while watching (one blow ~2.5 s)
+const BEAT_GAP := 2.0           # seconds between beats while watching: half the old pace
 const IMPACT_DELAY := 0.22      # attack wind-up before the hit lands
 const ZOOM := 3.6
 const OUTRO := 3.0              # seconds the result stays up before the view closes
@@ -287,6 +287,10 @@ func _present(beat: Dictionary, told: bool) -> void:
 	var def = beat["def"]
 	if att == null or def == null or not is_instance_valid(att) or not is_instance_valid(def):
 		return
+	if beat.has("skip"):   # a lost turn: no swing, just the word over their head
+		if told or _on_screen(att):
+			_pending.append([0.0, beat.merged({"told": told})])
+		return
 	var art = att.get("_art")
 	if art != null and art.has_method("play_attack"):
 		art.play_attack(def, beat["move"], rng)
@@ -313,11 +317,10 @@ func _impact(beat: Dictionary, _late: bool) -> void:
 	for fx in fx_for(beat):
 		HitFX.spawn(sim, fx, at, flip, upright)
 	var wound := ""
-	if beat["hit"]:
+	for w in words_for(beat, sim.combat):
+		_float_word(def if not w[2] else att, w[0], w[1])
+	if beat["hit"] and not beat.has("skip"):
 		wound = sim.combat.wound_word(float(beat.get("dealt", 0.0)), str(beat.get("dmg", "")))
-		_float_word(at + Vector2(0, -22), wound, _dmg_colour(str(beat.get("dmg", ""))))
-	elif beat.get("near", false):
-		_float_word(at + Vector2(0, -22), "near miss!", Color(0.9, 0.9, 0.95))
 	if beat.get("told", false):
 		for l in Commentary.lines_for(beat, rng, wound):
 			_say(l)
@@ -325,12 +328,61 @@ func _impact(beat: Dictionary, _late: bool) -> void:
 			_shake = 0.25
 
 
+const WRESTLE_WORDS := {"grab": "grabbed!", "throw": "thrown!", "lock": "arm locked!", "gouge": "eye gouged!",
+	"headbutt": "headbutt!", "trip": "tripped!"}
+const SKIP_WORDS := {"dizzy": "dizzy...", "held": "held!", "free": "breaks free!", "winded": "winded...", "stumbles": "stumbles!"}
+const HOW_WORDS := {"dodge": "dodged!", "block": "blocked!", "parry": "parried!"}
+
+
+## The words that float up for a beat, in order: [text, colour, over_attacker]. A skipped turn
+## shows over the one who lost it; everything else over the one it happened to.
+static func words_for(beat: Dictionary, combat) -> Array:
+	var out: Array = []
+	if beat.has("skip"):
+		out.append([SKIP_WORDS.get(str(beat["skip"]), str(beat["skip"])), Color(0.85, 0.8, 1.0), true])
+		return out
+	var effect: String = str(beat.get("effect", ""))
+	if not beat["hit"]:
+		if beat.get("near", false):
+			out.append(["near miss!", Color(0.9, 0.9, 0.95), false])
+		else:
+			out.append([HOW_WORDS.get(str(beat.get("how", "dodge")), "missed!"), Color(0.75, 0.85, 0.95), false])
+		return out
+	if effect.begins_with("wrestle:"):
+		out.append([WRESTLE_WORDS.get(effect.substr(8), "grappled!"), Color(1.0, 0.95, 0.7), false])
+	if float(beat.get("dealt", 0.0)) > 0.0 and combat != null:
+		out.append([combat.wound_word(float(beat["dealt"]), str(beat.get("dmg", ""))), _dmg_colour(str(beat.get("dmg", ""))), false])
+	var limb_word := limb_word_for(beat)
+	if limb_word != "":
+		out.append([limb_word, Color(1.0, 0.45, 0.35), false])
+	return out
+
+
+## "left arm broken!", "dazed!", "half-blind!" for a blow that crossed an injury threshold.
+static func limb_word_for(beat: Dictionary) -> String:
+	var ll: String = str(beat.get("limb_line", ""))
+	if ll == "":
+		return ""
+	var broke: bool = ll.contains("break") or ll.contains("cracks") or ll.contains("blinded")
+	match str(beat.get("limb", "")):
+		"head":
+			return "skull cracked!" if broke else "dazed!"
+		"eyes":
+			return "half-blind!" if broke else "eye swollen!"
+		"torso":
+			return "ribs broken!" if broke else "winded!"
+	var part: String = str(beat.get("part", "limb"))
+	return "%s %s!" % [part, "broken" if broke else "hurt"]
+
+
 ## Which pixelfx effects a blow gets: the damage type or element, plus a crit flash for
 ## signature moves and terrible wounds, a parry clash for near misses.
 static func fx_for(beat: Dictionary) -> Array:
 	var move: Dictionary = beat["move"]
+	if beat.has("skip"):
+		return []
 	if not beat["hit"]:
-		return ["parry"] if beat.get("near", false) else []
+		return ["parry"] if beat.get("near", false) or beat.get("how", "") == "parry" else []
 	var out: Array = []
 	var effect: String = str(beat.get("effect", ""))
 	var dmg: String = str(beat.get("dmg", ""))
@@ -361,33 +413,43 @@ static func _dmg_colour(dmg: String) -> Color:
 		"chill": Color(0.6, 0.85, 1.0), "burn": Color(1.0, 0.6, 0.25)}.get(dmg, Color(1, 1, 1))
 
 
-func _float_word(at: Vector2, text: String, col: Color) -> void:
+var _words := {}   # target instance id -> live FloatWords over it, so words stack, not fuse
+
+
+func _float_word(over, text: String, col: Color) -> void:
+	if over == null or not is_instance_valid(over):
+		return
+	var id: int = over.get_instance_id()
+	var live: Array = _words.get(id, []).filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
 	var w := FloatWord.new()
 	w.text = text
 	w.col = col
-	w.position = at
+	w.position = over.position + Vector2(0, -40 - 13 * live.size())
 	w.scale = Vector2(1.0, 1.0 / TempleMap.OBLIQUE_Y)
 	w.z_index = 30
+	live.append(w)
+	_words[id] = live
 	sim.add_child(w)
 
 
 class FloatWord extends Node2D:
+	const LIFE := 2.2
 	var text := ""
 	var col := Color.WHITE
 	var t := 0.0
 
 	func _process(delta: float) -> void:
 		t += delta
-		position.y -= delta * 18.0
-		if t > 1.2:
+		position.y -= delta * 9.0
+		if t > LIFE:
 			queue_free()
 		queue_redraw()
 
 	func _draw() -> void:
 		var f := ThemeDB.fallback_font
-		var a := clampf(1.4 - t, 0.0, 1.0)
-		draw_string_outline(f, Vector2(-60, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 120, 10, 3, Color(0, 0, 0, a))
-		draw_string(f, Vector2(-60, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 120, 10, Color(col, a))
+		var a := clampf((LIFE - t) / 0.5, 0.0, 1.0)
+		draw_string_outline(f, Vector2(-70, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 140, 12, 4, Color(0, 0, 0, a))
+		draw_string(f, Vector2(-70, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 140, 12, Color(col, a))
 
 
 # ---------------------------------------------------------------- camera (play_mode.update_camera)

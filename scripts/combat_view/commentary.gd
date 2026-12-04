@@ -55,6 +55,14 @@ static func lines_for(info: Dictionary, r: RandomNumberGenerator, wound: String)
 	var move: Dictionary = info["move"]
 	var mv: String = str(move.get("name", "a blow"))
 	var out: Array = []
+	if info.has("skip") or str(info.get("effect", "")).begins_with("wrestle:") or (not info["hit"] and info.has("line")):
+		if str(info.get("line", "")) != "":
+			out.append(_cap(str(info["line"])) + ".")
+		if str(info.get("limb_line", "")) != "":
+			out.append("[color=#ff9080]%s![/color]" % _cap(str(info["limb_line"])))
+		if info.get("downed", false):
+			out.append("[b]" + (_pick(r, DOWN) % [b]) + "[/b]")
+		return out
 	var att_beast: bool = info["att"].get("beast_name") != null
 	var def_beast: bool = info["def"].get("beast_name") != null
 	if move.get("signature", false):
@@ -102,9 +110,15 @@ static func lines_for(info: Dictionary, r: RandomNumberGenerator, wound: String)
 		out.append(t6 % [a, b] if t6.count("%s") == 2 else t6 % [b])
 	elif info.get("stunned", false):
 		out.append(_pick(r, STUN) % [b])
+	if str(info.get("limb_line", "")) != "":
+		out.append("[color=#ff9080]%s![/color]" % _cap(str(info["limb_line"])))
 	if info.get("downed", false):
 		out.append("[b]" + (_pick(r, DOWN) % [b]) + "[/b]")
 	return out
+
+
+static func _cap(t: String) -> String:
+	return t if t == "" else t[0].to_upper() + t.substr(1)
 
 
 static func stance_line(d, r: RandomNumberGenerator) -> String:

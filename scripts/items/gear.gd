@@ -163,6 +163,8 @@ func robe_on(d) -> Dictionary:
 
 
 func hand_of(d) -> Variant:
+	if d == null or not ("id" in d):   # outsiders and beasts carry no temple gear
+		return null
 	return hands.get(d.id, null)
 
 

@@ -12,7 +12,7 @@ const BladeForge = preload("res://scripts/items/blade_forge.gd")
 
 const DUEL_START := 960      # Hour of the Monkey, 4:00 p.m.
 const DUEL_END := 1010
-const MAX_ROUNDS := 25
+const MAX_ROUNDS := 50   # one attacker per round: fighters take turns
 
 ## Styles and signature moves live in martial_arts.gd. STYLES is kept as an alias for old callers.
 const STYLES := MA.STYLES
@@ -106,6 +106,8 @@ func wound_word(amount: float, dmg: String) -> String:
 ## How hard a fighter is to hit: their own evasion, their style's guard, a raised guard this round.
 func _evasion(f) -> float:
 	var e: float = f.evasion
+	if "limbs" in f:
+		e -= 0.12 * f.worst_leg()   # a bad leg can't step out of the way
 	if "style" in f:
 		e += float(f.style.get("guard", 0.0))
 	if _guard.has(f.get_instance_id()):
@@ -132,7 +134,16 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 	if att.stunned > 0:
 		att.stunned -= 1
 		return
-	var move: Dictionary = move_override if not move_override.is_empty() else att.pick_move(rng)
+	if move_override.is_empty() and "limbs" in att and _lost_turn(att, def, kind):
+		return
+	var move: Dictionary = move_override
+	if move.is_empty():
+		move = _maneuver(att, def)
+	if move.is_empty():
+		move = att.pick_move(rng)
+	if move.has("wrestle"):
+		_wrestle(att, def, kind, move)
+		return
 	var luck := 2.0 if sim.focus["blessing"] == "combat" else 1.0
 	var chance: float = 0.55 + (att.combat_skill() + _formation_bonus(att, def) - def.combat_skill()) * 0.5 + att.fortune * luck - def.fortune * 0.5 * luck - _evasion(def)
 	chance = clampf(chance, 0.1, 0.95)
@@ -146,9 +157,15 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 	if roll >= chance:
 		if kind == "duel" or sig:
 			sim.log_event("%s's %s misses %s." % [att.label(), move["name"], def.label()], true)
-		blow.emit({"att": att, "def": def, "kind": kind, "move": move, "hit": false, "near": roll - chance < 0.08})
+		blow.emit({"att": att, "def": def, "kind": kind, "move": move, "hit": false, "near": roll - chance < 0.08, "how": _miss_how(def)})
 		return
 	var amount: float = 0.07 * float(move["power"]) * (0.6 + att.combat_skill()) * rng.randf_range(0.7, 1.3)
+	if "limbs" in att:
+		# A hurt arm hits softer; a hurt leg kicks softer.
+		var kick: bool = "kick" in str(move.get("verb", "")) or "kick" in str(move.get("name", "")) or str(move.get("aim", "")) == "leg"
+		amount *= 1.0 - 0.45 * (att.worst_leg() if kick else att.worst_arm())
+	var limb_part := ""
+	var limb_line := ""
 	if kind == "spar":
 		amount *= 0.4
 	if att is Beast:
@@ -168,6 +185,8 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 	elif att is Beast:
 		var p: float = MA.phase_mult(move.get("element", ""), def.style.get("element", "") if "style" in def else "")
 		dealt = def.take_hit(move["dmg"], amount * p)
+		limb_part = _part_for(move)
+		limb_line = def.hurt_limb(limb_part, dealt * 2.0) if "limbs" in def else ""
 		if move.get("poison", false):
 			dealt += def.take_hit("internal", amount * 0.3)
 		# A beast does not stop at Down. The worse the wounds, the likelier it finishes them.
@@ -179,6 +198,14 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 	else:
 		var p2: float = MA.phase_mult(move.get("element", ""), def.style.get("element", "") if "style" in def else "")
 		dealt = def.take_hit(move["dmg"], amount * p2)
+		if "limbs" in def:
+			limb_part = _part_for(move)
+			limb_line = def.hurt_limb(limb_part, dealt * (1.6 if limb_part == "eyes" else 2.2))
+	if limb_part != "" and part_txt == "" and "LIMB_NAMES" in def:
+		part_txt = " on the %s" % def.LIMB_NAMES.get(limb_part, limb_part)
+	if limb_line != "":
+		sim.log_event(_cap(limb_line) + "!", true)
+		_drop_if_broken(def)
 	if effect == "drain":
 		att.heal_some(dealt * 0.6)
 	elif effect == "stun" and rng.randf() < 0.35:
@@ -205,7 +232,7 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		sim.log_event("%s %s %s%s: %s%s." % [att.label(), move["verb"], def.label(), part_txt, wound_word(dealt, move["dmg"]), extra], true)
 	blow.emit({"att": att, "def": def, "kind": kind, "move": move, "hit": true, "near": false, "dealt": dealt,
 		"dmg": move.get("dmg", ""), "part": part_txt.trim_prefix(" on the "), "note": note, "effect": effect,
-		"stunned": def.stunned > 0, "downed": def.is_down()})
+		"stunned": def.stunned > 0, "downed": def.is_down(), "limb": limb_part, "limb_line": limb_line})
 	if effect == "combo" and not def.is_down() and rng.randf() < 0.6:
 		var again := move.duplicate()
 		again["effect"] = ""
@@ -215,6 +242,186 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		return
 	if def.is_down():
 		sim.log_event("[b]%s is Down![/b]" % def.label(), true)
+		def.on_downed(att)
+
+
+# ---------------------------------------------------------------- the body (Dwarf Fortress-style wrestling)
+
+const WRESTLE_FAMILIES := ["fist", "palm", "leg"]
+
+
+## Where a strike lands on a person: the move's aim if it has one, else anywhere.
+func _part_for(move: Dictionary) -> String:
+	match str(move.get("aim", "")):
+		"head":
+			return "head"
+		"eye":
+			return "eyes" if rng.randf() < 0.6 else "head"
+		"leg":
+			return "leg_l" if rng.randf() < 0.5 else "leg_r"
+		"body":
+			return "torso"
+	var r := rng.randf()
+	if r < 0.35:
+		return "torso"
+	if r < 0.55:
+		return "head"
+	if r < 0.85:
+		return "arm_l" if rng.randf() < 0.5 else "arm_r"
+	return "leg_l" if rng.randf() < 0.5 else "leg_r"
+
+
+func _miss_how(def) -> String:
+	if def is Beast:
+		return "dodge"
+	var r := rng.randf()
+	if sim.get("gear") != null and sim.gear.holds_sword(def) and r < 0.4:
+		return "parry"
+	if r < 0.7:
+		return "block" if r >= 0.4 else "dodge"
+	return "dodge"
+
+
+## A broken sword arm can't hold the sword.
+func _drop_if_broken(d) -> void:
+	if not ("limbs" in d) or d.limb("arm_r") < 0.8:
+		return
+	if sim.get("gear") != null and sim.gear.holds_sword(d) and sim.gear.hand_of(d) != null:
+		sim.gear.drop(d, "hand")
+		sim.log_event("%s's sword clatters to the ground." % d.label(), true)
+
+
+## Old injuries cost turns: a battered head makes you dizzy, cracked ribs wind you, a bad leg
+## trips you, and someone's grip has to be broken before you can strike.
+func _lost_turn(att, def, kind: String) -> bool:
+	var why := ""
+	var line := ""
+	var h: float = att.limb("head")
+	if att.held_by != null and (not is_instance_valid(att.held_by) or att.held_by.is_down() or att.held_by.fight == null):
+		att.held_by = null
+	if att.held_by != null and att.held_by == def:
+		var esc: float = 0.3 + 0.35 * float(att.skills.get("strength", 0.0)) - 0.25 * float(def.skills.get("strength", 0.0)) - 0.3 * att.worst_arm()
+		if rng.randf() < clampf(esc, 0.1, 0.8):
+			att.held_by = null
+			why = "free"
+			line = "%s wrenches free of %s's grip" % [att.label(), def.label()]
+		else:
+			why = "held"
+			line = "%s struggles in %s's grip" % [att.label(), def.label()]
+	elif h > 0.2 and rng.randf() < clampf((h - 0.2) * 0.9, 0.0, 0.55):
+		why = "dizzy"
+		line = "%s reels, dizzy from that blow to the head" % att.label()
+	elif att.limb("torso") > 0.45 and rng.randf() < 0.18:
+		why = "winded"
+		line = "%s doubles over, too winded to strike" % att.label()
+	elif att.worst_leg() > 0.6 and rng.randf() < 0.15:
+		why = "stumbles"
+		line = "%s stumbles on the bad leg" % att.label()
+	if why == "":
+		return false
+	if kind == "duel" or why in ["dizzy", "free"]:
+		sim.log_event("%s." % line, true)
+	blow.emit({"att": att, "def": def, "kind": kind, "move": {"name": why}, "hit": false, "skip": why, "line": line})
+	return true
+
+
+## Sometimes a fighter wrestles instead of striking: grabs, throws, arm locks, eye gouges,
+## headbutts and trips. Fists and palms wrestle most; sword-holders hardly at all.
+func _maneuver(att, def) -> Dictionary:
+	if att is Beast or def is Beast or not ("limbs" in att) or not ("limbs" in def):
+		return {}
+	if def.held_by == att:
+		var r := rng.randf()
+		if r < 0.45:
+			return {"wrestle": "throw", "name": "throw", "verb": "throws", "dmg": "bruise", "power": 1.2}
+		if r < 0.8:
+			return {"wrestle": "lock", "name": "arm lock", "verb": "twists", "dmg": "internal", "power": 0.9}
+		def.held_by = null   # let go to strike freely
+		return {}
+	var fam: String = str(att.style.get("family", "")) if "style" in att else ""
+	var p := 0.12 + (0.18 if fam in WRESTLE_FAMILIES else 0.0)
+	if sim.get("gear") != null and sim.gear.holds_sword(att):
+		p -= 0.08
+	if rng.randf() > p:
+		return {}
+	var r2 := rng.randf()
+	if r2 < 0.4:
+		return {"wrestle": "grab", "name": "grab", "verb": "grabs", "dmg": "bruise", "power": 0.0}
+	if r2 < 0.6 and fam in ["fist", "palm"]:
+		return {"wrestle": "gouge", "name": "eye gouge", "verb": "gouges", "dmg": "cut", "power": 0.6}
+	if r2 < 0.8:
+		return {"wrestle": "headbutt", "name": "headbutt", "verb": "headbutts", "dmg": "bruise", "power": 1.0}
+	return {"wrestle": "trip", "name": "leg hook", "verb": "trips", "dmg": "bruise", "power": 0.5}
+
+
+func _wrestle(att, def, kind: String, move: Dictionary) -> void:
+	var w: String = move["wrestle"]
+	var chance: float = 0.5 + (att.combat_skill() - def.combat_skill()) * 0.5 - _evasion(def)
+	chance += {"grab": 0.1, "throw": 0.05, "lock": 0.1, "gouge": -0.12, "headbutt": 0.0, "trip": 0.0}.get(w, 0.0)
+	chance = clampf(chance, 0.1, 0.9)
+	var A: String = att.label()
+	var B: String = def.label()
+	if rng.randf() >= chance:
+		var miss_line: String = {"grab": "%s grabs for %s and catches only air", "throw": "%s tries to throw %s, but they keep their feet",
+			"lock": "%s goes for %s's arm, but they twist loose", "gouge": "%s jabs at %s's eyes and misses",
+			"headbutt": "%s lunges with a headbutt; %s ducks", "trip": "%s hooks at %s's leg; they step over it"}[w] % [A, B]
+		if w in ["throw", "lock"]:
+			def.held_by = null
+		if kind == "duel":
+			sim.log_event("%s." % miss_line, true)
+		blow.emit({"att": att, "def": def, "kind": kind, "move": move, "hit": false, "near": false, "line": miss_line, "how": "dodge"})
+		return
+	var amount: float = 0.07 * float(move["power"]) * (0.6 + att.combat_skill()) * rng.randf_range(0.7, 1.3) * (1.0 - 0.4 * att.worst_arm())
+	if kind == "spar":
+		amount *= 0.4
+	var dealt := 0.0
+	var line := ""
+	var limb_line := ""
+	var part := ""
+	match w:
+		"grab":
+			def.held_by = att
+			part = "arm_l" if rng.randf() < 0.5 else "arm_r"
+			line = "%s grabs %s by the %s" % [A, B, def.LIMB_NAMES[part]]
+		"throw":
+			dealt = def.take_hit("bruise", amount)
+			def.held_by = null
+			def.stunned = 1
+			part = "torso" if rng.randf() < 0.7 else "head"
+			limb_line = def.hurt_limb(part, dealt * 2.0 + 0.05)
+			line = "%s throws %s to the ground" % [A, B]
+		"lock":
+			part = "arm_r" if rng.randf() < 0.6 else "arm_l"
+			dealt = def.take_hit("internal", amount * 0.6)
+			limb_line = def.hurt_limb(part, 0.22 + amount * 2.0)
+			line = "%s twists %s's %s behind their back" % [A, B, def.LIMB_NAMES[part]]
+		"gouge":
+			part = "eyes"
+			dealt = def.take_hit("cut", amount * 0.5)
+			limb_line = def.hurt_limb("eyes", 0.3 + amount)
+			line = "%s jabs a thumb into %s's eye" % [A, B]
+		"headbutt":
+			part = "head"
+			dealt = def.take_hit("bruise", amount)
+			limb_line = def.hurt_limb("head", dealt * 2.4)
+			att.hurt_limb("head", 0.05)
+			line = "%s headbutts %s square on the nose" % [A, B]
+		"trip":
+			part = "leg_l" if rng.randf() < 0.5 else "leg_r"
+			dealt = def.take_hit("bruise", amount)
+			def.stunned = 1
+			limb_line = def.hurt_limb(part, dealt * 1.5)
+			line = "%s hooks %s's leg and drops them" % [A, B]
+	if kind == "duel" or w in ["throw", "gouge", "lock"] or limb_line != "":
+		sim.log_event("%s%s." % [line, (". " + _cap(limb_line)) if limb_line != "" else ""], true)
+	if limb_line != "":
+		_drop_if_broken(def)
+	blow.emit({"att": att, "def": def, "kind": kind, "move": move, "hit": true, "near": false, "dealt": dealt,
+		"dmg": move["dmg"], "part": def.LIMB_NAMES.get(part, ""), "limb": part, "note": "", "effect": "wrestle:" + w,
+		"stunned": def.stunned > 0, "downed": def.is_down(), "line": line, "limb_line": limb_line})
+	if def.is_down():
+		def.held_by = null
+		sim.log_event("[b]%s is Down![/b]" % B, true)
 		def.on_downed(att)
 
 
@@ -241,8 +448,16 @@ func start_spar(a, b) -> bool:
 func _fight_round(f: Dictionary) -> void:
 	var a = f["a"]
 	var b = f["b"]
-	exchange(a, b, f["kind"])
-	exchange(b, a, f["kind"])
+	# Fighters take turns, so blows (and the words over their heads) never land at once. The
+	# quicker footwork opens.
+	if not f.has("next"):
+		var fa: float = float(a.skills.get("footwork", 0.0)) if "skills" in a else 0.0
+		var fb: float = float(b.skills.get("footwork", 0.0)) if "skills" in b else 0.0
+		f["next"] = a if fa >= fb else b
+	var first = f["next"]
+	var second = b if first == a else a
+	exchange(first, second, f["kind"])
+	f["next"] = second
 	f["rounds"] += 1
 	var a_out: bool = a.is_down() or a.health() < f["yield_at"]
 	var b_out: bool = b.is_down() or b.health() < f["yield_at"]
@@ -552,3 +767,7 @@ func _slay_beast() -> void:
 				sim.chronicle.tag(d, "coward")
 			if d.tv("pride") > 0.6:
 				d.mood = maxf(-1.0, d.mood - 0.2)
+
+
+static func _cap(t: String) -> String:
+	return t if t == "" else t[0].to_upper() + t.substr(1)

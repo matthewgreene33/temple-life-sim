@@ -60,6 +60,55 @@ var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn":
 var down := false
 var fight = null               # the fight they're in, if any
 var stunned := 0
+## Where on the body they are hurt (0..1 each), on top of the wound kinds above. A hurt arm hits
+## weaker, a hurt leg dodges worse, a gouged eye aims worse, a battered head makes them dizzy.
+var limbs := {"head": 0.0, "eyes": 0.0, "torso": 0.0, "arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
+var held_by = null             # who has them in a grip, mid-fight (combat.gd wrestling)
+const LIMB_NAMES := {"head": "head", "eyes": "eyes", "torso": "ribs", "arm_l": "left arm", "arm_r": "right arm",
+	"leg_l": "left leg", "leg_r": "right leg"}
+
+
+func limb(part: String) -> float:
+	return float(limbs.get(part, 0.0))
+
+
+func worst_arm() -> float:
+	return maxf(limb("arm_l"), limb("arm_r"))
+
+
+func worst_leg() -> float:
+	return maxf(limb("leg_l"), limb("leg_r"))
+
+
+## Hurt one part. Returns the line to tell when it crosses a threshold (limp, broken), or "".
+func hurt_limb(part: String, amount: float) -> String:
+	if not limbs.has(part):
+		return ""
+	var before: float = limb(part)
+	var after: float = minf(1.0, before + amount)
+	limbs[part] = after
+	var nm: String = LIMB_NAMES[part]
+	if before < 0.8 and after >= 0.8:
+		match part:
+			"head":
+				return "%s's skull cracks: their eyes roll" % short_name()
+			"eyes":
+				return "%s is half-blinded, clawing at their face" % short_name()
+			"torso":
+				return "ribs break with a wet crack"
+			_:
+				return "%s's %s breaks" % [short_name(), nm]
+	if before < 0.45 and after >= 0.45:
+		match part:
+			"head":
+				return "%s is dazed, their eyes swimming" % short_name()
+			"eyes":
+				return "%s's eye swells shut" % short_name()
+			"torso":
+				return "%s is winded, wheezing" % short_name()
+			_:
+				return "%s's %s goes weak and clumsy" % [short_name(), nm]
+	return ""
 var evasion := 0.0
 var fame := 0.0
 var challenged := {}           # ids they've already challenged
@@ -170,7 +219,8 @@ func label() -> String:
 
 func combat_skill() -> float:
 	var sword: float = 0.06 if sim != null and sim.get("gear") != null and sim.gear.holds_sword(self) else 0.0
-	return fighting + sword + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0)
+	return fighting + sword + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0) \
+		- 0.3 * limb("eyes") - 0.08 * worst_arm() - 0.08 * worst_leg()
 
 
 ## What is in their hands (scripts/items/gear.gd): a broom gates dusting with a broom.
@@ -386,6 +436,7 @@ func enter_fight(f: Dictionary, opponent) -> void:
 
 func leave_fight() -> void:
 	fight = null
+	held_by = null
 	face_who = null
 	if activity == "fight":
 		activity_left = 0.0
@@ -406,6 +457,8 @@ func _heal(m: float) -> void:
 		if bleeding and k in ["cut", "internal", "burn", "poison"]:
 			continue   # bleeding out: only a healer can turn this around
 		wounds[k] = maxf(0.0, float(wounds[k]) - float(rates[k]) * m * mult)
+	for part in limbs.keys():
+		limbs[part] = maxf(0.0, float(limbs[part]) - 0.00025 * m * mult)   # a broken arm takes days
 	if down and health() > 0.35:
 		down = false
 		goal_text = "Getting up, slowly"
