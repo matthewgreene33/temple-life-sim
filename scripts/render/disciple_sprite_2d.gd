@@ -523,8 +523,8 @@ func _draw_back() -> void:
 	var b := Vector2(10, -1)    # the tip, by the far hip
 	match facing:
 		"up":
-			a = Vector2(7, -30)
-			b = Vector2(-7, -5)
+			a = Vector2(7, -24)   # seen from behind: the hilt just over the shoulder blade, the sheath down the back
+			b = Vector2(-7, 1)
 		"left":
 			a = Vector2(3, -31)
 			b = Vector2(8, -4)
