@@ -5,6 +5,7 @@ extends Node2D
 
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
+const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 
 const SHADER_CODE := """
 shader_type canvas_item;
@@ -503,11 +504,20 @@ func _draw_gear() -> void:
 	if sc != null:
 		var a := Vector2(-6, -24) if facing != "left" else Vector2(6, -24)
 		var b := Vector2(6, -6) if facing != "left" else Vector2(-6, -6)
+		var sw = sc["sword"]
+		if sw != null and not sw.get("spec", {}).is_empty():   # a made sword: its own scabbard colours and hilt
+			SwordSmith.draw_sheathed(_props, sw["spec"], a, b, _t)
+			_draw_hand(g)
+			return
 		_props.draw_line(a, b, Color(0.30, 0.16, 0.10), 2.5)                       # the scabbard on its strap
 		if sc["sword"] != null:
 			_props.draw_line(a, a + (a - b).normalized() * 5.0, Color(0.35, 0.2, 0.12), 2.0)   # the hilt over the shoulder
 			_props.draw_circle(a, 1.5, Color(0.7, 0.55, 0.2))
+	_draw_hand(g)
+
+
+func _draw_hand(g) -> void:
 	var h = g.hand_of(disciple)
 	if h != null and pose == "":   # an activity pose draws its own tool
 		var ang := -1.2 if facing != "left" else -1.94
-		g.draw_item(_props, h["kind"], _hand() + Vector2(0, 2), ang)
+		g.draw_item(_props, h["kind"], _hand() + Vector2(0, 2), ang, h.get("spec", {}))

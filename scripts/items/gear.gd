@@ -41,6 +41,8 @@ const STOCK := {
 	"tool_chest": ["bucket", "bucket", "hoe", "rake", "hatchet", "scabbard", "sword"],
 	"weapon_rack": ["sword", "sword", "scabbard", "scabbard"],
 }
+const SwordSmith = preload("res://scripts/items/sword_smith.gd")
+const GameSetup = preload("res://scripts/game_setup.gd")
 ## Where a thing goes back to when an NPC tidies up (else any container with room).
 const HOME := {"broom": "broom_cabinet", "talisman": "talisman_box", "sword": "weapon_rack", "scabbard": "weapon_rack"}
 
@@ -68,6 +70,23 @@ func setup(s) -> void:
 				c["items"].append(make(k))
 	for d in sim.cast:
 		robe_on(d)
+	_rack_made_swords()
+
+
+## Swords made in the sword maker (New Game screen) wait on the weapon rack, as far as there is room.
+func _rack_made_swords() -> void:
+	if not GameSetup.active or GameSetup.swords.is_empty():
+		return
+	var racks: Array = containers.values().filter(func(c): return c["kind"] == "weapon_rack")
+	var spare: Array = containers.values().filter(func(c): return c["kind"] == "tool_chest")
+	for spec in GameSetup.swords:
+		var it := make("sword")
+		it["spec"] = spec.duplicate()
+		it["name"] = str(spec.get("name", it["name"]))
+		for c in racks + spare:
+			if room_in(c) > 0:
+				c["items"].append(it)
+				break
 
 
 # ---------------------------------------------------------------- things
@@ -493,12 +512,12 @@ func _draw() -> void:
 		var p: Vector2 = map.tile_center(t)
 		var i := 0
 		for it in ground[t]:
-			draw_item(self, it["kind"], p + Vector2(-6 + i * 5, 4 + i * 2), 0.7)
+			draw_item(self, it["kind"], p + Vector2(-6 + i * 5, 4 + i * 2), 0.7, it.get("spec", {}))
 			i += 1
 
 
 ## A little picture of a thing, centred on at, for the ground and for hands.
-static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0) -> void:
+static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, spec := {}) -> void:
 	var dir := Vector2(cos(angle), sin(angle))
 	match kind:
 		"broom":
@@ -511,6 +530,9 @@ static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0) -
 			ci.draw_line(at - dir * 8.0, at + dir * 7.0, Color(0.5, 0.35, 0.18), 1.5)
 			ci.draw_line(at + dir * 7.0, at + dir * 7.0 + Vector2(-dir.y, dir.x) * 4.0, Color(0.55, 0.55, 0.58), 2.5)
 		"sword":
+			if not spec.is_empty():
+				SwordSmith.draw_bare(ci, spec, at, angle)
+				return
 			ci.draw_line(at - dir * 3.0, at + dir * 10.0, Color(0.86, 0.88, 0.92), 2.0)
 			ci.draw_line(at - dir * 3.0 + Vector2(-dir.y, dir.x) * 3.0, at - dir * 3.0 - Vector2(-dir.y, dir.x) * 3.0, Color(0.7, 0.55, 0.2), 2.0)
 			ci.draw_line(at - dir * 3.0, at - dir * 7.0, Color(0.35, 0.2, 0.12), 2.0)
