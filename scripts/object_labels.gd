@@ -42,6 +42,8 @@ const LABELS := {
 	# Kitchen, woodshed and stores
 	"stove": ["Stove", "A brick stove with two iron pots."],
 	"woodpile": ["Woodpile", "Split firewood stacked to dry."],
+	"broom_cabinet": ["Broom cabinet", "A tall plank cabinet. Brooms go back in it after chores, in theory."],
+	"tool_chest": ["Tool chest", "Buckets, a hoe, a rake, a hatchet, and whatever else got thrown in."],
 	"log": ["Chopping log", "A stump for splitting firewood, axe marks all over it."],
 	"lumber": ["Lumber", "Planks and beams waiting for repairs."],
 	"tool_rack": ["Tool rack", "Saws, chisels, mallets and adzes."],

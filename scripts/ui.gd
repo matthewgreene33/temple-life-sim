@@ -327,6 +327,11 @@ func toggle_inventory() -> void:
 	inventory.toggle()
 
 
+func refresh_inventory() -> void:
+	if inventory != null:
+		inventory.refresh()
+
+
 func toggle_journal() -> void:
 	board.toggle("journal")
 

@@ -18,7 +18,6 @@ var step_target := NO_STEP
 var step_progress := 0.0
 var you_pulse := 0.0
 var _carry := 0.0   # step progress carried over from the step that just ended
-var tools: Array = []     # carried tools: "broom" gates dusting, taken from the woodshed
 
 
 func _ready() -> void:
@@ -56,10 +55,6 @@ func _abort() -> void:
 	super._abort()
 	step_target = NO_STEP
 	step_progress = 0.0
-
-
-func has_tool(t: String) -> bool:
-	return tools.has(t)
 
 
 func is_busy() -> bool:

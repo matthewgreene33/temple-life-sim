@@ -278,8 +278,13 @@ func test_dusting_chores() -> void:
 	_to_minute(sim, 440.0)
 	var p = sim.mode.player
 	assert_false(p.has_tool("broom"), "no broom at first")
-	sim.mode._do_broom(true)
-	assert_true(p.has_tool("broom"), "broom taken from the shed")
+	var cab = null
+	for c in sim.gear.containers.values():
+		if sim.gear.count_in(c, "broom") > 0:
+			cab = c
+	assert_not_null(cab, "a broom cabinet still has a broom")
+	assert_true(sim.gear.take(p, cab["tile"], "broom")["ok"], "took a broom from the cabinet")
+	assert_true(p.has_tool("broom"), "broom in hand")
 	var t := Vector2i(5, 13)
 	var r: Rect2i = sim.map.rooms[p.duty_room]["rect"]
 	t = r.get_center()

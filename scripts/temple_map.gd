@@ -510,6 +510,8 @@ func _build() -> void:
 	# Woodshed
 	_solid("woodpile", [Vector2i(40, 22), Vector2i(41, 22), Vector2i(41, 23)])
 	_solid("log", [Vector2i(40, 27)])
+	_solid("broom_cabinet", [Vector2i(36, 22), Vector2i(37, 22), Vector2i(38, 22)])
+	_solid("tool_chest", [Vector2i(36, 27)])
 
 	# Courtyard
 	_solid("board", [BOARD])
@@ -904,6 +906,7 @@ const PROP_ART := {
 	"ledger_shelf": "crates", "tub": "barrel", "bucket": "barrel", "rice_sack": "jar", "great_bell": "urn", "great_drum": "barrel",
 	"lumber": "logs", "tool_rack": "fence", "small_altar": "urn", "grave": "stele", "armillary": "urn", "watch_post": "lantern_post",
 	"lantern": "lantern_post", "rock": "bush", "cot": "bench_half", "chest": "chest",
+	"broom_cabinet": "crates", "tool_chest": "chest",
 }
 
 
@@ -920,7 +923,8 @@ const PROP_COLOURS := {
 	"watch_post": [Color(0.35, 0.22, 0.14), "^"], "lantern": [Color(0.85, 0.35, 0.15), "l"], "rock": [Color(0.42, 0.42, 0.40), ""],
 	"cot": [Color(0.80, 0.78, 0.70), ""], "chest": [Color(0.42, 0.24, 0.12), ""], "screen": [Color(0.75, 0.68, 0.55), ""],
 	"paving": [Color(0.62, 0.60, 0.56), ""], "stage": [Color(0.55, 0.30, 0.20), ""], "herb": [Color(0.35, 0.55, 0.28), ""],
-	"cabbage": [Color(0.45, 0.62, 0.35), ""],
+	"cabbage": [Color(0.45, 0.62, 0.35), ""], "broom_cabinet": [Color(0.40, 0.26, 0.14), "B"],
+	"tool_chest": [Color(0.42, 0.24, 0.12), "T"],
 }
 
 

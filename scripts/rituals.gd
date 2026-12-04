@@ -28,8 +28,11 @@ var TALISMAN_SPOT := Vector2i(18, 3) # red lacquer box of yellow fu talismans, t
 # ---------------------------------------------------------------- talismans (fu 符)
 ## Yellow paper strips painted in cinnabar. Sealing a beast burns them up; the box by the altar
 ## holds the temple's stock, Elders carry one in their sleeve, and anyone can try to paint more.
-var talisman_box := 5
-var talismans_held := {}             # person id -> talismans carried
+## They are real items (scripts/items/gear.gd): in the box, in someone's sleeve, or anywhere else.
+const TALISMANS_AT_START := 5
+var talisman_box: int:                # how many are in the red box right now
+	get:
+		return sim.gear.count_in(_box(), "talisman") if sim != null and sim.get("gear") != null else 0
 const SEAL_ROUNDS_PER_TALISMAN := 6
 var GATE_ALTAR := Vector2i(20, 27)   # Ghost Month offerings for the hungry ones, inside the gate
 var OPERA_CENTER := Vector2i(21, 21)
@@ -179,9 +182,13 @@ func setup(s) -> void:
 	ghost_end = ghost_start + 4
 	SEASON_DAYS = sim.season.length_days
 	_relocate()
-	for d in sim.cast:
-		if d.role in ["elder", "prior"]:
-			talismans_held[d.id] = 1
+	if sim.get("gear") != null:
+		var box: Dictionary = sim.gear.add_container(TALISMAN_SPOT, "talisman_box")
+		for i in TALISMANS_AT_START:
+			box["items"].append(sim.gear.make("talisman"))
+		for d in sim.cast:
+			if d.role in ["elder", "prior"]:
+				sim.gear.receive(d, sim.gear.make("talisman"))
 	var hall: String = "buddha_hall"
 	var prior = _prior()
 	var pid: int = prior.id if prior != null else -1
@@ -1637,25 +1644,32 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+func _box() -> Variant:
+	return sim.gear.container_at(TALISMAN_SPOT)
+
+
+## Talismans in their sleeves (or in their hand).
 func talismans_of(d) -> int:
-	return int(talismans_held.get(d.id, 0)) if d != null else 0
+	if d == null:
+		return 0
+	return sim.gear.count_sleeve(d, "talisman") + (1 if sim.gear.holding(d, "talisman") else 0)
 
 
-## Take a talisman from the box. False if the box is empty.
+## Take a talisman from the box into the sleeve. False if the box is empty or there's no room.
 func take_talisman(d) -> bool:
-	if talisman_box <= 0:
-		return false
-	talisman_box -= 1
-	talismans_held[d.id] = talismans_of(d) + 1
-	return true
+	return bool(sim.gear.take(d, TALISMAN_SPOT, "talisman")["ok"])
 
 
 ## Burn one carried talisman (sealing). False if they had none.
 func burn_talisman(d) -> bool:
-	if talismans_of(d) <= 0:
-		return false
-	talismans_held[d.id] = talismans_of(d) - 1
-	return true
+	for it in sim.gear.sleeve_of(d):
+		if it["kind"] == "talisman":
+			sim.gear.sleeve_of(d).erase(it)
+			return true
+	if sim.gear.holding(d, "talisman"):
+		sim.gear.hands.erase(d.id)
+		return true
+	return false
 
 
 ## Half an hour with brush and cinnabar. Scripture and piety decide whether the strokes take.
@@ -1663,8 +1677,16 @@ func burn_talisman(d) -> bool:
 func painted_talisman(d) -> bool:
 	var chance: float = 0.25 + 0.5 * float(d.skills.get("scripture", 0.0)) + 0.25 * d.tv("piety")
 	if sim.roll(d, clampf(chance, 0.1, 0.95)):
-		talisman_box += 1
-		sim.log_event("%s paints a talisman in cinnabar and lays it in the box by the altar." % sim.link(d), true)
+		var box = _box()
+		var it: Dictionary = sim.gear.make("talisman")
+		if box != null and sim.gear.room_in(box) > 0:
+			box["items"].append(it)
+			sim.log_event("%s paints a talisman in cinnabar and lays it in the box by the altar." % sim.link(d), true)
+		elif sim.gear.receive(d, it) != "":
+			sim.log_event("%s paints a talisman in cinnabar. The box is full, so it goes in their sleeve." % sim.link(d), true)
+		else:
+			sim.gear._to_ground(d.tile, it)
+			sim.log_event("%s paints a talisman in cinnabar and, with nowhere to put it, sets it down." % sim.link(d), true)
 		if sim.get("cultivation") != null:
 			sim.cultivation.practise(d, "scripture", 0.01)
 		return true

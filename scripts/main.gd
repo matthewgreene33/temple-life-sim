@@ -28,6 +28,7 @@ const Kin = preload("res://scripts/kin/kin.gd")
 const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
+const Gear = preload("res://scripts/items/gear.gd")
 const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
@@ -118,6 +119,7 @@ var items: Array = []
 var scenery                    # the valley outside the walls (scripts/render/scenery_layer.gd)
 var lighting                   # day/night tint and lamp glows (scripts/render/lighting_layer.gd)
 var roofs                      # tile roofs that fade on hover or when someone is inside
+var gear                       # hands, scabbards, sleeves, containers, things on the ground (scripts/items/gear.gd)
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
@@ -222,6 +224,10 @@ func _ready() -> void:
 	kin.setup(self)
 	item_world = ItemWorld.new(1)
 	item_world.adopt_cast(cast)
+	gear = Gear.new()
+	add_child(gear)
+	move_child(gear, outdoors.get_index() + 1)   # things on the ground draw under people
+	gear.setup(self)
 
 	chronicle = Chronicle.new()
 	add_child(chronicle)
@@ -1271,12 +1277,19 @@ func tile_title(t: Vector2i) -> String:
 		return "Secret door"
 	if what != "" and what != "prop:none":
 		return ObjectLabels.title(what)
+	if gear != null and not gear.ground_at(t).is_empty():
+		var on: Array = gear.ground_at(t)
+		return "%s on the ground" % str(on[0]["name"]).capitalize() if on.size() == 1 else "%d things on the ground" % on.size()
 	return ObjectLabels.ground_title(map, t)
 
 
 func tile_subtitle(t: Vector2i) -> String:
 	var room: String = map.room_name(map.room_at(t))
-	return room if room != "" else "Outside the walls"
+	room = room if room != "" else "Outside the walls"
+	var c = gear.container_at(owner_of_filler(t)) if gear != null else null
+	if c != null:
+		room += " · holds %s (%d of %d)" % [gear.contents_text(c), c["items"].size(), c["capacity"]]
+	return room
 
 
 func show_focus_info() -> void:

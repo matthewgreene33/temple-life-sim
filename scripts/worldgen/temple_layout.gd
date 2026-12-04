@@ -1259,6 +1259,9 @@ static func _woodshed(L: Dictionary, r: Rect2i, mirror: bool) -> void:
 	_room(L, "woodshed", "Woodshed", r, [m.call(Vector2i(0, 3))], Color(0.36, 0.30, 0.22), {"building": "woodshed"})
 	_solid(L, "woodpile", [m.call(Vector2i(5, 1)), m.call(Vector2i(6, 1)), m.call(Vector2i(6, 2))])
 	_solid(L, "log", [m.call(Vector2i(5, 6))])
+	# Three cabinets of four brooms along the back wall, and a chest of other tools (scripts/items/gear.gd).
+	_solid(L, "broom_cabinet", [m.call(Vector2i(1, 1)), m.call(Vector2i(2, 1)), m.call(Vector2i(3, 1))])
+	_solid(L, "tool_chest", [m.call(Vector2i(1, 6))])
 	L["spots"]["HIDE_SPOT"] = m.call(Vector2i(4, 6))
 	L["spots"]["NAP_SPOT"] = m.call(Vector2i(2, 5))
 
