@@ -8,7 +8,60 @@ const SeasonSave := preload("res://scripts/save/season_save.gd")
 const MainScript := preload("res://scripts/main.gd")
 const HistorySim := preload("res://scripts/history_sim.gd")
 const TitleScene := preload("res://scenes/title.tscn")
+const NewGameScreen := preload("res://scripts/ui/title/new_game_screen.gd")
+const SwordSmith := preload("res://scripts/items/sword_smith.gd")
+const SwordArt := preload("res://scripts/items/sword_art.gd")
 const SEED := 3131
+
+
+func test_sword_maker_gems_and_season_round_trip() -> void:
+	var screen := NewGameScreen.new()
+	tree.root.add_child(screen)
+	screen.open_sword_maker(-1)
+	var maker = screen._sword_maker
+	await tree.process_frame
+	await tree.process_frame
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED
+	var spec := SwordSmith.forge(rng, {"style": "goose_quill", "grade": "legendary", "gems": []})
+	maker.edit(spec)
+	maker._roll_history()
+	maker._fields["length"].value = SwordSmith.MIN_SIZE
+	var short_length := SwordArt.blade_len(maker.s)
+	maker._fields["length"].value = SwordSmith.MAX_LENGTH
+	maker._fields["width"].value = SwordSmith.MAX_WIDTH
+	assert_true(SwordArt.blade_len(maker.s) > short_length * 5.0, "the new size range changes the actual outline")
+	for part in [Vector2(0, 0), Vector2(7, 0), Vector2(-2, 0), Vector2(-SwordArt.grip_len(maker.s) - 0.45, 0)]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = maker._preview_origin() + part * maker._preview_scale()
+		maker._gem_input(click)
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.position = maker._preview_origin() + Vector2(10, 0) * maker._preview_scale()
+	maker._gem_input(drag)
+	var crafted: Dictionary = maker.finished()
+	assert_eq(crafted["gems"].size(), 4, "gems can go on blade, guard, grip and pommel")
+	assert_eq(crafted["gems"][3]["part"], "blade", "a gem can be dragged between parts")
+	await tree.process_frame
+	assert_true(spec["gems"].is_empty(), "editing works on a copy")
+	assert_eq(SwordSmith.normalised({"jewel": "jade"})["gems"].size(), 2, "old jewel saves still load")
+	for style in SwordSmith.STYLES:
+		var polygon := SwordArt.blade_poly({"style": style, "length": 1.0, "width": 1.0})
+		assert_true(not Geometry2D.triangulate_polygon(polygon).is_empty(), "%s has a drawable outline" % style)
+	screen.free()
+	GameSetup.active = true
+	GameSetup.swords = [crafted, SwordSmith.forge(rng, {"grade": "fine", "place": "rack"})]
+	var snapshot = JSON.parse_string(JSON.stringify(GameSetup.to_dict()))
+	GameSetup.from_dict(snapshot)
+	var sim := H.start(tree, SEED)
+	var wielders: Array = sim.cast.filter(func(person): return person.blade != null and person.blade.get("name") == crafted["name"])
+	assert_eq(wielders.size(), 1, "the selected legendary design starts on a carrier")
+	if not wielders.is_empty():
+		assert_eq(wielders[0].sword_look()["gems"], crafted["gems"], "the game portrait uses the saved settings")
+	assert_true(sim.item_world.containers.has(MainScript.SWORD_RACK), "ordinary hand-made swords go in the weapon rack")
+	H.stop(sim)
 
 
 func _count(sim, role: String) -> int:

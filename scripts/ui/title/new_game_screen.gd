@@ -11,6 +11,7 @@ const Style = preload("res://scripts/ui/ui_style.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
 const TempleMinimap = preload("res://scripts/ui/title/temple_minimap.gd")
 const CharacterMaker = preload("res://scripts/ui/title/character_maker.gd")
+const SwordMaker = preload("res://scripts/ui/title/sword_maker.gd")
 
 var library: Array = []         # every hand-made character (user://characters.json)
 var included := {}              # library index -> true: in this game
@@ -37,6 +38,11 @@ var _maker
 var _maker_index := -1
 var _main: Control
 var _preview_queued := false
+var sword_library: Array = []   # every hand-made sword (user://swords.json)
+var swords_in := {}             # sword_library index -> true: on the weapon rack this Season
+var _swords_box: VBoxContainer
+var _sword_maker
+var _sword_index := -1
 
 
 func _ready() -> void:
@@ -156,6 +162,20 @@ func _ready() -> void:
 	make.pressed.connect(open_maker.bind(-1))
 	right.add_child(make)
 
+	right.add_child(Style.label("Hand-made swords", 18, Style.GOLD))
+	right.add_child(Style.label("Choose which swords join this Season.", 12, Color(1, 1, 1, 0.6)))
+	var sscroll := ScrollContainer.new()
+	sscroll.custom_minimum_size = Vector2(0, 110)
+	right.add_child(sscroll)
+	_swords_box = VBoxContainer.new()
+	_swords_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sscroll.add_child(_swords_box)
+	var smake := Button.new()
+	smake.text = "Make a sword..."
+	smake.custom_minimum_size = Vector2(0, 36)
+	smake.pressed.connect(open_sword_maker.bind(-1))
+	right.add_child(smake)
+
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	bottom.add_theme_constant_override("separation", 12)
@@ -181,6 +201,23 @@ func _ready() -> void:
 	_maker.saved.connect(_maker_saved)
 	_maker.cancelled.connect(_close_maker)
 	add_child(_maker)
+
+	sword_library = GameSetup.load_swords()
+	for i in sword_library.size():
+		for sw in GameSetup.swords:
+			if sw == sword_library[i]:
+				swords_in[i] = true
+	_sword_maker = SwordMaker.new()
+	_sword_maker.visible = false
+	_sword_maker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sword_maker.offset_left = 60
+	_sword_maker.offset_top = 40
+	_sword_maker.offset_right = -60
+	_sword_maker.offset_bottom = -40
+	_sword_maker.saved.connect(_sword_saved)
+	_sword_maker.cancelled.connect(_close_maker)
+	add_child(_sword_maker)
+	_rebuild_swords()
 
 	# Characters picked last time stay picked.
 	for ch in GameSetup.characters:
@@ -280,6 +317,8 @@ func _queue_preview() -> void:
 # ---------------------------------------------------------------- characters
 
 func _rebuild_chars() -> void:
+	if _swords_box != null:
+		_rebuild_swords.call_deferred()   # who can carry a sword follows who is in the game
 	for ch in _chars_box.get_children():
 		ch.queue_free()
 	if library.is_empty():
@@ -363,15 +402,130 @@ func _maker_saved(ch: Dictionary) -> void:
 
 func _close_maker() -> void:
 	_maker.visible = false
+	_sword_maker.visible = false
 	_main.visible = true
 
 
 ## Esc closes the character maker first. Returns true if it did.
 func handle_escape() -> bool:
-	if _maker.visible:
+	if _maker.visible or _sword_maker.visible:
 		_close_maker()
 		return true
 	return false
+
+
+# ---------------------------------------------------------------- swords
+
+func _rebuild_swords() -> void:
+	for ch in _swords_box.get_children():
+		ch.queue_free()
+	if sword_library.is_empty():
+		_swords_box.add_child(Style.label("No swords yet.", 14, Color(1, 1, 1, 0.6)))
+	for i in sword_library.size():
+		var sw: Dictionary = sword_library[i]
+		var row := HBoxContainer.new()
+		var inc := CheckBox.new()
+		inc.button_pressed = swords_in.has(i)
+		inc.tooltip_text = "Include this sword in the Season"
+		inc.toggled.connect(_sword_in.bind(i))
+		row.add_child(inc)
+		var l := Style.label(str(sw.get("name", "a sword")), 14)
+		l.tooltip_text = str(sw.get("desc", ""))
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		row.add_child(_place_picker(i))
+		var ed := Button.new()
+		ed.text = "Edit"
+		ed.pressed.connect(open_sword_maker.bind(i))
+		row.add_child(ed)
+		var del := Button.new()
+		del.text = "Delete"
+		del.pressed.connect(_delete_sword.bind(i))
+		row.add_child(del)
+		_swords_box.add_child(row)
+
+
+## A hand-made sword can start on the rack or, for a legendary blade, with a carrier.
+func sword_places(legendary: bool) -> Array:
+	var out: Array = [["rack", "Weapon rack"]]
+	if not legendary:
+		return out
+	out.push_front(["", "Let fate decide"])
+	for k in included.keys():
+		if k < library.size():
+			var c: Dictionary = library[k]
+			var nm := ("%s %s" % [c.get("surname", ""), c.get("given_name", "")]).strip_edges()
+			if nm != "":
+				out.append(["char:" + nm, "On %s's back" % nm])
+	return out
+
+
+func _place_picker(i: int) -> OptionButton:
+	var opt := OptionButton.new()
+	opt.tooltip_text = "Where this sword starts the Season"
+	var cur: String = str(sword_library[i].get("place", ""))
+	var places := sword_places(sword_library[i].get("grade") == "legendary")
+	var sel := 0
+	for k in places.size():
+		opt.add_item(places[k][1], k)
+		opt.set_item_metadata(k, places[k][0])
+		if places[k][0] == cur:
+			sel = k
+	opt.select(sel)
+	opt.item_selected.connect(func(k): set_sword_place(i, str(opt.get_item_metadata(k))))
+	return opt
+
+
+func set_sword_place(i: int, place: String) -> void:
+	if i < 0 or i >= sword_library.size():
+		return
+	sword_library[i]["place"] = place
+	if place != "":
+		swords_in[i] = true   # placing a sword brings it into the Season
+	GameSetup.save_swords(sword_library)
+	_rebuild_swords()
+
+
+func _sword_in(on: bool, i: int) -> void:
+	if on:
+		swords_in[i] = true
+	else:
+		swords_in.erase(i)
+
+
+func open_sword_maker(i: int) -> void:
+	_sword_index = i
+	if i >= 0:
+		_sword_maker.edit(sword_library[i])
+	else:
+		var r := RandomNumberGenerator.new()
+		r.randomize()
+		_sword_maker.edit(SwordMaker.SwordSmith.forge(r, {"grade": "fine"}))
+	_main.visible = false
+	_sword_maker.visible = true
+
+
+func _sword_saved(sw: Dictionary) -> void:
+	if _sword_index >= 0:
+		sword_library[_sword_index] = sw
+	else:
+		sword_library.append(sw)
+		swords_in[sword_library.size() - 1] = true
+	GameSetup.save_swords(sword_library)
+	_rebuild_swords()
+	_close_maker()
+
+
+func _delete_sword(i: int) -> void:
+	sword_library.remove_at(i)
+	var inc2 := {}
+	for k in swords_in.keys():
+		if k != i:
+			inc2[k if k < i else k - 1] = true
+	swords_in = inc2
+	GameSetup.save_swords(sword_library)
+	_rebuild_swords()
 
 
 # ---------------------------------------------------------------- begin
@@ -394,6 +548,11 @@ func apply_to_setup() -> void:
 			if i == play_as:
 				GameSetup.play_as = GameSetup.characters.size()
 			GameSetup.characters.append(library[i].duplicate(true))
+	var skeys: Array = swords_in.keys()
+	skeys.sort()
+	for i in skeys:
+		if i < sword_library.size():
+			GameSetup.swords.append(sword_library[i].duplicate(true))
 
 
 func _begin() -> void:

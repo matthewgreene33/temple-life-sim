@@ -831,6 +831,10 @@ var _art = null   # the layered HD-2D sprite, when the generated art is present
 var _trail := PackedVector2Array()   # where this minute's walk started, then each tile reached
 
 
+func sword_look() -> Dictionary:
+	return DiscipleSprite2D.SwordSmith.legendary_look(blade, id * 104729 + int(sim.season_seed)) if blade != null else {}
+
+
 ## Where the sim has this person right now (tile, plus part of the way to the next one).
 func _sim_pos() -> Vector2:
 	var p: Vector2 = map.tile_center(tile)
@@ -881,6 +885,20 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _draw_carried_blade() -> void:
+	var attack: String = _art.attack if _art != null else ""
+	if attack in DiscipleSprite2D.SWORD:
+		return # The attack sprite already draws the blade in hand.
+	var facing: String = _art.facing if _art != null else "down"
+	var spec := sword_look()
+	if fight != null and attack.is_empty():
+		var direction: Vector2 = {"right": Vector2.RIGHT, "left": Vector2.LEFT, "down": Vector2.DOWN, "up": Vector2.UP}[facing]
+		var hand := direction * 6.0 + Vector2(0, -6)
+		DiscipleSprite2D.SwordSmith.draw_bare(self, spec, hand, (direction * 18.0 + Vector2(0, -8)).angle())
+		return
+	DiscipleSprite2D.draw_scabbard(self, facing, spec)
+
+
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	if selected:
@@ -892,13 +910,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(-30, 26), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.9))
 		return
 	if blade != null:
-		var glow: Color = blade["glow"]
-		draw_line(Vector2(8, 8), Vector2(18, -14), Color(glow, 0.35), 5.0)
-		draw_line(Vector2(8, 8), Vector2(18, -14), glow.lightened(0.3), 2.0)
-	if _art != null and _art.has_sword and fight != null and _art.attack == "":
-		var sd := Vector2(1, 0) if _art.facing == "right" else (Vector2(-1, 0) if _art.facing == "left" else Vector2(0, 1 if _art.facing == "down" else -1))
-		draw_line(sd * 6.0 + Vector2(0, -6), sd * 24.0 + Vector2(0, -14), Color(0.9, 0.93, 1.0), 3.0)   # the drawn blade
-		draw_line(sd * 6.0 + Vector2(0, -6), sd * 24.0 + Vector2(0, -14), Color(1, 1, 1, 0.5), 1.0)
+		_draw_carried_blade()
 	if _art == null:
 		draw_circle(Vector2(0, 4), 10, robe)
 		draw_circle(Vector2(0, -8), 6.5, skin)

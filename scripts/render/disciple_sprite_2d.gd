@@ -5,6 +5,7 @@ extends Node2D
 
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
+const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 
 const SHADER_CODE := """
 shader_type canvas_item;
@@ -29,7 +30,7 @@ var _last_pos := Vector2.ZERO
 var _t := 0.0
 var _moving_for := 0.0
 var has_sword := false
-var sword_layers: Array = []    # sprites shown only while the sword is sheathed on the back
+var sword_layers: Array = []    # drawn sword parts used for attacks and the portrait
 var extras: Dictionary = {}     # what the look picked beyond the base parts (for inspection and tests)
 ## Shared attack animations (assets/generated/disciples/<body>/attacks/, built by
 ## assets/tools/build_attacks.py): 5 unarmed and 3 sword strikes on the same skeleton as every
@@ -44,15 +45,8 @@ var attack_facing := "right"
 var _attack_parts := {}         # part name -> attack sheet part ({} if missing)
 var _dir := ""
 
-const EPIC := ["famous", "alone, in winter", "dragon", "ghost", "flooded", "swordswoman", "hero", "general", "champion", "bandit", "army", "war", "magistrate", "capital"]
 const HAIR_NATURAL := ["black", "black", "black", "blue_black", "dark_brown", "brown"]
 const HAIR_UNUSUAL := ["chestnut", "auburn", "ginger", "copper", "dirty_blond", "golden", "ash_blond", "indigo_dye", "crimson_dye", "jade_dye", "plum_dye", "sky_dye", "rose_dye"]
-const BLADES := ["jian", "dao", "liuye", "dadao", "dagger"]
-const BLADE_MATS := ["steel", "bright_steel", "dark_iron", "bronze", "jade_blade", "black_iron"]
-const HILTS := ["disc", "wing", "cloud", "ring"]
-const HILT_METALS := ["brass", "iron", "bronze"]
-const HILT_WRAPS := ["red_cord", "black_cord", "white_cord", "blue_cord", "leather"]
-const TASSELS := ["short", "long", "bead"]
 const SILKS := ["black", "blue", "gold", "jade", "purple", "red", "white"]
 
 
@@ -110,24 +104,34 @@ func setup(d) -> void:
 	if rng.randf() < 0.2:
 		extras["earring"] = pick.call(["stud", "drop", "long"])
 		_add(bank, dir, "earring_" + extras["earring"], _first(bank, ["jewel/" + pick.call(["brass", "bronze", "jade", "silver"])]))
-	# A procedurally combined sword, carried sheathed on the back until a fight draws it.
-	has_sword = d.blade != null or rng.randf() < _sword_chance(d)
+	# Only a carried legendary blade gets weapon layers.
+	has_sword = d.blade != null
 	if has_sword:
-		var legendary: bool = d.blade != null
-		var kind: String = pick.call(BLADES)
-		var mat: String = "jade_blade" if legendary else pick.call(BLADE_MATS)
-		var hilt: String = pick.call(HILTS)
-		var tassel: String = pick.call(TASSELS)
-		var silk: String = "gold" if legendary else pick.call(SILKS)
-		extras["sword"] = "%s %s, %s hilt, %s %s tassel" % [mat.replace("_", " "), kind, hilt, silk, tassel]
+		var spec := SwordSmith.legendary_look(d.blade, int(d.id) * 104729 + int(d.sim.season_seed))
+		var kind: String = spec.get("form", "jian")
+		var metal: String = SwordSmith.METALS.get(spec.get("metal"), SwordSmith.METALS["steel"])["palette"]
+		var hilt: String = {"wing": "wing", "cloud": "cloud", "ruyi": "cloud", "crescent": "wing", "ring": "ring"}.get(spec.get("guard"), "disc")
+		var tassel: String = spec.get("tassel", "")
 		var before := layers.size()
-		_add(bank, dir, "blade_" + kind, _first(bank, ["blade/" + mat, "blade/steel"]))
-		_add(bank, dir, "hilt_" + hilt, _first(bank, ["hilt/%s/%s" % [pick.call(HILT_METALS), pick.call(HILT_WRAPS)], "hilt/brass/leather"]))
-		_add(bank, dir, "tassel_" + tassel, _first(bank, ["tassel/" + silk]))
+		_add(bank, dir, "blade_" + kind, _first(bank, ["blade/" + metal, "blade/steel"]))
+		_add(bank, dir, "hilt_" + hilt, _first(bank, ["hilt/%s/%s" % [spec.get("guard_metal"), spec.get("wrap")], "hilt/brass/leather"]))
+		if not tassel.is_empty():
+			if tassel not in ["short", "long", "bead"]:
+				tassel = "long"
+			_add(bank, dir, "tassel_" + tassel, _first(bank, ["tassel/%s" % spec.get("silk"), "tassel/gold"]))
 		for i in range(before, layers.size()):
-			sword_layers.append(layers[i]["sprite"])
+			var sprite: Sprite2D = layers[i]["sprite"]
+			sprite.hide()
+			sword_layers.append(sprite)
 	_last_pos = d.position
 	z_index = 0
+
+
+static func draw_scabbard(canvas: CanvasItem, facing: String, spec: Dictionary) -> void:
+	var side := -1.0 if facing == "left" else 1.0
+	var mouth := Vector2(11 * side, -18)
+	var tip := Vector2(-5 * side, 10)
+	SwordSmith.draw_sheathed(canvas, spec, mouth, tip, 0.0, true, 1.35)
 
 
 func _add(bank: RefCounted, dir: String, part_name: String, palette: String) -> void:
@@ -146,24 +150,6 @@ func _add(bank: RefCounted, dir: String, part_name: String, palette: String) -> 
 	s.material = mat
 	add_child(s)
 	layers.append({"sprite": s, "part": part})
-
-
-## Not everyone carries a sword: rare for ordinary disciples, likelier for Elders and the Prior,
-## and for people whose backstory is epic or who already fight well.
-func _sword_chance(d) -> float:
-	var c := 0.05
-	if d.role == "prior" or int(d.rank_level) >= 3:
-		c = 0.8
-	elif int(d.rank_level) == 2:
-		c = 0.25
-	var story := " ".join(PackedStringArray(d.backstory)).to_lower()
-	for w in EPIC:
-		if w in story:
-			c += 0.35
-			break
-	if float(d.fighting) > 0.6:
-		c += 0.15
-	return minf(c, 0.95)
 
 
 func _look_for(d) -> Dictionary:
@@ -234,10 +220,7 @@ func _process(delta: float) -> void:
 		var sp0: Sprite2D = l["sprite"]
 		if sp0.texture != l["part"]["index"]:
 			sp0.texture = l["part"]["index"]
-		if not (sp0 in sword_layers):
-			sp0.visible = true
-	for sp in sword_layers:
-		sp.visible = disciple.fight == null   # drawn swords are shown by the fight, sheathed ones ride the back
+		sp0.visible = not sword_layers.has(sp0)
 	var fade: float = 0.55 if disciple.asleep else 1.0
 	modulate = Color(fade, fade, fade * 1.05, 1.0)
 	for l in layers:

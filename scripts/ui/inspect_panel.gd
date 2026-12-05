@@ -10,6 +10,7 @@ const Style = preload("res://scripts/ui/ui_style.gd")
 const PortraitSlot = preload("res://scripts/ui/portrait_slot.gd")
 const Knowledge = preload("res://scripts/watch/knowledge.gd")
 const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
+const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
 
 var sim
 var ui
@@ -19,10 +20,11 @@ var sub_label: Label
 var body: RichTextLabel
 var follow_button: Button
 var seeing_button: CheckButton
+var back_button: Button
 var tabs: TabBar
 var tab_index := 0        # remembered between people, like Dwarf Fortress's unit sheet
 var _tab_texts: Array = []
-var _shown_id := -1
+var _showing_sword := false
 
 
 func _ready() -> void:
@@ -62,6 +64,11 @@ func _ready() -> void:
 	seeing_button = Style.check("All-seeing")
 	seeing_button.toggled.connect(func(on): sim.set_all_seeing(on))
 	buttons.add_child(seeing_button)
+	back_button = Style.button("Back", false)
+	back_button.pressed.connect(func():
+		clear_sword()
+		refresh())
+	buttons.add_child(back_button)
 	var close := Style.button("X", false)
 	close.pressed.connect(func(): sim.select(null))
 	buttons.add_child(close)
@@ -86,6 +93,14 @@ func refresh() -> void:
 		visible = false
 		return
 	visible = true
+	_showing_sword = _showing_sword and d != null and d.blade != null
+	back_button.visible = _showing_sword
+	if back_button.visible:
+		follow_button.visible = false
+		seeing_button.visible = sim.mode.watch
+		seeing_button.set_pressed_no_signal(sim.all_seeing)
+		_show_sword(d.blade)
+		return
 	if d == null and not sim.info.is_empty():
 		portrait.visible = false
 		follow_button.visible = false
@@ -129,6 +144,61 @@ func refresh() -> void:
 		sub_label.text = "%s · %s" % [d.rank, d.hall] if known else d.rank
 		_sheet(UnitSheet.known_tabs(self, d))
 	portrait.queue_redraw()
+
+
+func open_sword(carrier_id: int) -> void:
+	var d = sim.selected
+	if not is_instance_valid(d) or d.id != carrier_id or d.blade == null:
+		return
+	portrait.set_sword(d.sword_look())
+	_showing_sword = true
+	refresh()
+	body.scroll_to_line(0)
+
+
+func clear_sword() -> void:
+	_showing_sword = false
+
+
+func _show_sword(blade: Dictionary) -> void:
+	portrait.visible = true
+	name_label.text = str(blade["name"])
+	sub_label.text = "Legendary blade"
+	var text := str(blade.get("desc", ""))
+	if sim.all_seeing:
+		text += "\n\n[b]History[/b]\n" + _sword_history(blade)
+	_plain(text)
+
+
+func _sword_history(blade: Dictionary) -> String:
+	var item = blade.get("item")
+	var data = blade.get("data")
+	if data == null and item != null:
+		data = item.blade
+	var lineage := PackedStringArray()
+	if data != null:
+		for event in data.lineage:
+			lineage.append(str(event["text"]))
+		if lineage.is_empty() and not data.legend_true.is_empty():
+			lineage.append(data.legend_true)
+	var events := lineage.duplicate()
+	var spirit := SwordSpirit.spirit_text(data)
+	if not spirit.is_empty():
+		events.append(spirit)
+	if item != null:
+		for event in item.history:
+			var text: String = event["text"]
+			var season: int = event["season"]
+			var day: int = event["day"]
+			if season < 0 and lineage.has(text): # the item also stores a copy of the generated lineage
+				continue
+			if season >= 0:
+				var date := "Season %d" % season
+				if day > 0:
+					date += ", day %d" % day
+				text = "%s — %s" % [date, text]
+			events.append(text)
+	return "No history recorded." if events.is_empty() else "\n\n".join(events).replace("[", "[lb]")
 
 
 ## Shows a person's sheet as tabs, keeping the tab you were on.

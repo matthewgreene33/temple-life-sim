@@ -26,18 +26,30 @@ const PEOPLE_SURNAMES := ["Zhao", "Qian", "Sun", "Li", "Zhou", "Wu", "Zheng", "W
 const PEOPLE_GIVEN := ["Wen", "Jun", "Mei", "Bao", "Ming", "Hua", "Lan", "Yun", "Tao", "Ning", "Fei", "Hao", "Rui", "Xin"]
 const BEAST_ADJ := ["Darkness", "Vampire", "Frost", "Flame", "Many-Eyed", "Iron", "Weeping", "Hundred-Fanged"]
 const BEAST_BASE := ["Snake", "Toad", "Centipede", "Ape", "Crane", "Carp", "Tiger", "Moth"]
-## Broken-translated name templates. {A} aspect adj, {N} aspect noun, {M} material adj, {F} form,
+## Wuxia blade names. {A} aspect adj, {N} aspect noun, {M} material adj, {F} form,
 ## {T} title, {B} beast. Lines with {B} are only used for blades that slew a beast.
 const NAME_TEMPLATES := [
 	"{A} {N} {F} of the {T}",
 	"{A} {N} {F}",
-	"Little {A} Who Bite",
-	"{M} {N} Who Never Sleep",
-	"The {F} That Is Kill the {B}",
-	"{N} of {B} Ending",
-	"Old {M} {F} Remember Everything",
-	"{A} {F} of {M} Sorrow",
-	"Please Do Not Touch {A} {N}",
+	"Little {A} Biter",
+	"Sleepless {M} {F}",
+	"{B} Vanquisher",
+	"{N} at the Fall of the {B}",
+	"The Old {M} Oath",
+	"{A} {F} of Parting",
+	"Forbidden {N}",
+	"Seven Stars Over {N}",
+	"Ninefold {A} {F}",
+	"{N} Beyond the Jade Pass",
+	"{F} of the White Crane",
+	"Moon Over the Reed Ferry",
+	"{A} Dragon Gate",
+	"Ten Thousand Li of {N}",
+	"{M} Beneath the Pine",
+	"{F} That Parts the Clouds",
+	"{N} at the Mountain Gate",
+	"River-Crossing {A} {F}",
+	"Secret Oath of the {T}",
 ]
 const DUEL_PLACES := ["on the frozen lake", "at the top of Broken Cloud Peak", "in the rain outside the capital",
 	"on the roof of a teahouse", "at the Mid-Autumn tournament", "in a bamboo forest at midnight"]

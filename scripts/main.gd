@@ -28,6 +28,11 @@ const Kin = preload("res://scripts/kin/kin.gd")
 const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
+const SwordSmith = preload("res://scripts/items/sword_smith.gd")
+const BladeForge = preload("res://scripts/items/blade_forge.gd")
+const Blade = preload("res://scripts/items/blade.gd")
+const Item = preload("res://scripts/items/item.gd")
+const SWORD_RACK := "handmade_swords"
 const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
@@ -298,6 +303,7 @@ func _ready() -> void:
 	mode.sim = self
 	add_child(mode)
 	began_watch = mode.watch
+	_place_handmade_swords()
 
 	ui = TempleUI.new()
 	ui.sim = self
@@ -1245,6 +1251,7 @@ func show_temple_info() -> void:
 
 
 func select(d) -> void:
+	ui.inspect.clear_sword()
 	info = {}
 	if selected != null:
 		selected.selected = false
@@ -1404,6 +1411,57 @@ func describe(d) -> String:
 	return s + UnitSheet.joined(UnitSheet.tabs(self, d, all_seeing))
 
 
+func _place_handmade_swords() -> void:
+	if not GameSetup.active or GameSetup.swords.is_empty():
+		return
+	var forge_rng := RandomNumberGenerator.new()
+	forge_rng.seed = season_seed + 7123
+	for saved in GameSetup.swords:
+		var spec := SwordSmith.normalised(saved)
+		var place := str(spec.get("place", ""))
+		var grade := str(spec.get("grade", "fine"))
+		var sword = Item.new()
+		sword.kind = "weapon"
+		sword.name = str(spec.get("name", "Hand-made sword"))
+		sword.value = SwordSmith.GRADES.get(grade, SwordSmith.GRADES["fine"])["value"]
+		sword.sword_look = spec
+		sword.sword_look.erase("legend")
+		var carrier = null
+		if grade == "legendary":
+			var data = Blade.from_dict(saved["legend"]) if saved.get("legend") is Dictionary else BladeForge.generate(forge_rng, item_world.season).blade
+			data.blade_name = sword.name
+			data.look = sword.sword_look
+			sword.blade = data
+			sword.kind = "blade"
+			for event in data.lineage:
+				sword.add_history(-1, 0, str(event["text"]))
+			if place.is_empty() or place.begins_with("char:"):
+				for person in cast:
+					if place == "char:" + person.short_name() or (place.is_empty() and person.blade == null):
+						carrier = person
+						break
+		if carrier == null:
+			_rack_sword(sword)
+		else:
+			var holder := ItemWorld.back_of(carrier.id)
+			item_world.add_person(carrier.id, carrier.short_name())
+			if carrier.blade != null and carrier.blade.get("item") != null:
+				var previous = carrier.blade["item"]
+				item_world.containers[holder]["items"].erase(previous.id)
+				_rack_sword(previous)
+			sword.owner_id = carrier.id
+			sword.blade.take_wielder(carrier.id, 0.2)
+			item_world.spawn(sword, holder)
+			carrier.blade = sword.blade.to_combat_dict()
+			carrier.blade["item"] = sword
+
+
+func _rack_sword(sword) -> void:
+	item_world.add_container(SWORD_RACK, "rack", Item.TEMPLE, {"name": "Weapon rack", "place": "woodshed"})
+	sword.owner_id = Item.TEMPLE
+	item_world.spawn(sword, SWORD_RACK)
+
+
 func describe_tile(t: Vector2i) -> String:
 	var s := "[b]%s[/b]  tile %d,%d\n" % [map.room_name(map.room_at(t)), t.x, t.y]
 	if map.is_indoor_floor(t):
@@ -1413,6 +1471,12 @@ func describe_tile(t: Vector2i) -> String:
 		s += crime.describe_tile(t)
 	if structures != null:
 		s += structures.describe_tile(t)
+	if (map.objects.get(t) == "weapon_rack" or map.room_at(t) == "woodshed") and item_world.containers.has(SWORD_RACK):
+		s += "\n[b]Weapon rack[/b]\n"
+		for id in item_world.containers[SWORD_RACK]["items"]:
+			var sword = item_world.get_item(id)
+			var desc := SwordSmith.describe(sword.sword_look) if not sword.sword_look.is_empty() else ""
+			s += "%s — %s\n" % [sword.display_name().replace("[", "[lb]"), desc]
 	var arr: Array = map.prints.get(t, [])
 	if arr.is_empty():
 		s += "No footprints here."

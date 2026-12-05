@@ -51,6 +51,7 @@ var history: Array = []            # {season, day, text}: provenance, owner chan
 var owners_past: Array = []        # {name, season} so it can be recognised in later Seasons
 var resonance = null               # Resonance
 var blade = null                   # blade data (blade.gd) when kind == "blade"
+var sword_look := {}
 var destroyed := false
 
 
@@ -122,6 +123,8 @@ func to_dict() -> Dictionary:
 	}
 	if blade != null:
 		d["blade"] = blade.to_dict()
+	if not sword_look.is_empty():
+		d["sword_look"] = sword_look.duplicate(true)
 	return d
 
 
@@ -146,6 +149,7 @@ static func from_dict(d: Dictionary):
 	it.owners_past = Array(d.get("owners_past", [])).duplicate(true)
 	it.resonance = Resonance.from_dict(d.get("resonance", {}))
 	it.destroyed = bool(d.get("destroyed", false))
+	it.sword_look = Dictionary(d.get("sword_look", {})).duplicate(true)
 	if d.has("blade"):
 		var Blade = load("res://scripts/items/blade.gd")
 		it.blade = Blade.from_dict(d["blade"])

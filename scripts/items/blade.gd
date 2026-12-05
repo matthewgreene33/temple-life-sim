@@ -91,6 +91,8 @@ var sulking := false
 # ---- curse
 var curse := ""                  # "" or a CURSES key
 var curse_strength := 0.0        # 0..1, grows with use
+var spirit := {}
+var look := {}                  # saved sword maker appearance
 
 
 func has_will() -> bool:
@@ -371,7 +373,7 @@ func to_dict() -> Dictionary:
 		"source_beast": source_beast, "home_sect": home_sect, "glow": glow.to_html(false),
 		"temperament": temperament, "wants": wants.duplicate(true), "bonds": bonds.duplicate(),
 		"wielder_id": wielder_id, "days_unused": days_unused, "sulking": sulking,
-		"curse": curse, "curse_strength": curse_strength}
+		"curse": curse, "curse_strength": curse_strength, "spirit": spirit.duplicate(true), "look": look.duplicate(true)}
 
 
 static func from_dict(d: Dictionary):
@@ -394,4 +396,6 @@ static func from_dict(d: Dictionary):
 	b.sulking = bool(d.get("sulking", false))
 	b.curse = str(d.get("curse", ""))
 	b.curse_strength = float(d.get("curse_strength", 0.0))
+	b.spirit = Dictionary(d.get("spirit", {})).duplicate(true)
+	b.look = Dictionary(d.get("look", {})).duplicate(true)
 	return b

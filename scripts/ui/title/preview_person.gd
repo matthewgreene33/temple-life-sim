@@ -24,6 +24,7 @@ var wrap_x := Vector2(-1, -1)   # (min, max) x: walking off one side comes back 
 
 ## Builds (or rebuilds) the sprite. Returns false when the generated art is missing.
 func build() -> bool:
+	queue_redraw()
 	if art != null:
 		art.queue_free()
 		art = null
@@ -38,6 +39,15 @@ func build() -> bool:
 func face(dir: String) -> void:
 	if art != null:
 		art.facing = dir
+		queue_redraw()
+
+
+func _draw() -> void:
+	if art != null and blade != null:
+		var facing: String = art.facing
+		if not is_zero_approx(walk_velocity.x):
+			facing = "right" if walk_velocity.x > 0.0 else "left"
+		DiscipleSprite2D.draw_scabbard(self, facing, DiscipleSprite2D.SwordSmith.legendary_look(blade, id + season_seed))
 
 
 func _process(delta: float) -> void:

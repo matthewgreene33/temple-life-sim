@@ -4,7 +4,58 @@ extends "res://tests/lib/test_case.gd"
 const H := preload("res://tests/lib/sim_harness.gd")
 const TempleMap := preload("res://scripts/temple_map.gd")
 const Director := preload("res://scripts/watch/director.gd")
+const BladeForge := preload("res://scripts/items/blade_forge.gd")
 const SEED := 777
+
+
+func test_carried_sword_link_and_history_visibility() -> void:
+	var sim := H.start(tree, SEED)
+	assert_not_null(sim, "the temple starts")
+	if sim == null:
+		return
+	var person = sim.cast[0]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED
+	person.blade = BladeForge.combat_dict(rng, 1)
+	var item = person.blade["item"]
+	person._process(0.0)
+	var art = person._art
+	assert_false(art.sword_layers.any(func(sprite): return sprite.visible), "the drawn blade is hidden while sheathed")
+	art.play_attack(null, {"blade": true}, rng)
+	art._process(0.0)
+	assert_true(art.sword_layers.any(func(sprite): return sprite.visible), "the drawn blade appears in a sword strike")
+	art._process(1.0)
+	assert_false(art.sword_layers.any(func(sprite): return sprite.visible), "the drawn blade hides after the strike")
+	item.add_history(1, 3, "Passed to the new keeper.")
+	var first_event: String = item.blade.lineage[0]["text"]
+	sim.mode.set_watch(true)
+	sim.select(person)
+	var panel = sim.ui.inspect
+	panel.open_tab("Items")
+	var link := "sword:%d" % person.id
+	assert_true(link in panel.body.text, "the Items tab links to the carried sword")
+	panel.body.meta_clicked.emit(link)
+	assert_true(panel.portrait.sword_view, "clicking the link opens the sword portrait")
+	assert_eq(panel.portrait.sword_spec, person.sword_look(), "the portrait uses the carrier's generated sword art")
+	assert_eq(panel.name_label.text, item.blade.blade_name, "the sword portrait shows its name")
+	assert_false(first_event in panel.body.text, "history is private by default")
+	sim.set_all_seeing(true)
+	assert_eq(panel.body.text.count(first_event), 1, "lineage is shown without the copied item entries")
+	assert_true("Season 1, day 3" in panel.body.text and "Passed to the new keeper." in panel.body.text, "recent history is included")
+	sim.set_all_seeing(false)
+	assert_false("Passed to the new keeper." in panel.body.text, "history hides even while the sword is open")
+	panel.back_button.pressed.emit()
+	assert_true(link in panel.body.text, "Back returns to the same Items tab")
+	panel.body.meta_clicked.emit(link)
+	var unarmed = sim.cast[1]
+	unarmed.blade = null
+	unarmed._process(0.0)
+	assert_true(unarmed._art.sword_layers.is_empty(), "the sprite has no sword without a legendary blade")
+	sim.select(unarmed)
+	assert_false(panel.portrait.sword_view, "selecting another person leaves the sword portrait")
+	panel.body.meta_clicked.emit("sword:%d" % unarmed.id)
+	assert_false(panel.portrait.sword_view, "a person without a blade cannot open a sword portrait")
+	H.stop(sim)
 
 
 func _start():

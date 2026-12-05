@@ -266,6 +266,9 @@ func rebuild_feed() -> void:
 
 func on_meta_clicked(meta) -> void:
 	var s := str(meta)
+	if s.begins_with("sword:"):
+		inspect.open_sword(int(s.substr(6)))
+		return
 	if s.begins_with("watchfight:"):
 		sim.combat_view.watch_offered()
 		return

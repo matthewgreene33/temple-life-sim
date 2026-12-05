@@ -8,6 +8,9 @@ extends Control
 
 var subject = null
 var silhouette := false
+var sword_view := false
+var sword_spec := {}
+const SwordArt = preload("res://scripts/items/sword_art.gd")
 
 
 func _ready() -> void:
@@ -15,8 +18,19 @@ func _ready() -> void:
 
 
 func set_subject(d, hide_face := false) -> void:
+	sword_view = false
+	sword_spec = {}
+	texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	subject = d
 	silhouette = hide_face
+	queue_redraw()
+
+
+func set_sword(spec: Dictionary) -> void:
+	subject = null
+	sword_view = true
+	sword_spec = spec
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	queue_redraw()
 
 
@@ -38,6 +52,13 @@ func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, Color(0.16, 0.12, 0.09))
 	draw_rect(r, Color(0.55, 0.38, 0.2), false, 2.0)
+	if sword_view:
+		var length := SwordArt.blade_len(sword_spec)
+		var grip := SwordArt.grip_len(sword_spec)
+		var scale := minf(5.0, size.x * 0.86 / (length + grip + 2.0))
+		var guard := r.get_center() - Vector2((length - grip) * scale * 0.5, 0).rotated(-0.55)
+		SwordArt.draw_sword(self, sword_spec, guard, -0.55, scale)
+		return
 	if subject == null or not is_instance_valid(subject):
 		return
 	var tex = null
