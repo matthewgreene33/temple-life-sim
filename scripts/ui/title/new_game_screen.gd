@@ -31,11 +31,13 @@ var _eld_label: Label
 var _years: HSlider
 var _years_label: Label
 var _mode_opt: OptionButton
+var _player_summary: Label
 var _minimap
 var _temple_text: RichTextLabel
 var _chars_box: VBoxContainer
 var _maker
 var _maker_index := -1
+var _play_new_character := false
 var _main: Control
 var _preview_queued := false
 var sword_library: Array = []   # every hand-made sword (user://swords.json)
@@ -127,10 +129,15 @@ func _ready() -> void:
 	left.add_child(_row("Years", yrow))
 	left.add_child(Style.label("Years lived before the Season starts: friendships, grudges, duels,\ndisasters and promotions, written in the temple's annals (T).", 12, Color(1, 1, 1, 0.55)))
 	_mode_opt = OptionButton.new()
-	_mode_opt.add_item("Play: you are the newcomer at the gate")
+	_mode_opt.add_item("Play: control your starting character")
 	_mode_opt.add_item("Watch: see the whole temple from above")
 	_mode_opt.select(1 if GameSetup.start_watch else 0)
+	_mode_opt.item_selected.connect(func(_index): _update_player_summary())
 	left.add_child(_row("Start", _mode_opt))
+	var elder := Button.new()
+	elder.text = "Create an Elder to play..."
+	elder.pressed.connect(open_maker.bind(-1, true))
+	left.add_child(elder)
 
 	# ---- the temple this seed grows
 	var mid := VBoxContainer.new()
@@ -149,7 +156,7 @@ func _ready() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right)
 	right.add_child(Style.label("Hand-made characters", 18, Style.GOLD))
-	right.add_child(Style.label("Tick who joins this Season. They take places in the cast;\nthe one you play arrives as the newcomer.", 12, Color(1, 1, 1, 0.6)))
+	right.add_child(Style.label("Tick to add to the cast. Use Play as to choose your starting character.", 12, Color(1, 1, 1, 0.6)))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(scroll)
@@ -179,6 +186,9 @@ func _ready() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	bottom.add_theme_constant_override("separation", 12)
+	_player_summary = Style.label("", 16, Style.GOLD)
+	_player_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(_player_summary)
 	var b_back := Button.new()
 	b_back.text = "Back"
 	b_back.custom_minimum_size = Vector2(120, 42)
@@ -317,6 +327,7 @@ func _queue_preview() -> void:
 # ---------------------------------------------------------------- characters
 
 func _rebuild_chars() -> void:
+	_update_player_summary()
 	if _swords_box != null:
 		_rebuild_swords.call_deferred()   # who can carry a sword follows who is in the game
 	for ch in _chars_box.get_children():
@@ -337,8 +348,10 @@ func _rebuild_chars() -> void:
 		var l := Style.label("%s\n%s, %d" % [name, GameSetup.ROLES[ch["role"]]["name"], int(ch["age"])], 14)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
-		var me := CheckBox.new()
-		me.text = "Play as"
+		var me := Button.new()
+		me.toggle_mode = true
+		me.custom_minimum_size.x = 96.0
+		me.text = "Playing as" if play_as == i else "Play as"
 		me.button_pressed = play_as == i
 		me.toggled.connect(_play_as.bind(i))
 		row.add_child(me)
@@ -351,6 +364,19 @@ func _rebuild_chars() -> void:
 		del.pressed.connect(_delete.bind(i))
 		row.add_child(del)
 		_chars_box.add_child(row)
+
+
+func _update_player_summary() -> void:
+	if _mode_opt.selected == 1:
+		_player_summary.text = "Starting in Watch mode"
+	elif play_as >= 0 and play_as < library.size():
+		var ch: Dictionary = library[play_as]
+		var name := ("%s %s" % [ch["surname"], ch["given_name"]]).strip_edges()
+		var role_id: String = ch["role"] if ch["role"] in ["outer", "inner", "core", "elder"] else "outer"
+		var role: String = GameSetup.ROLES[role_id]["name"]
+		_player_summary.text = "You will play as %s · %s" % [name if not name.is_empty() else "your character", role]
+	else:
+		_player_summary.text = "You will play as a new Outer disciple"
 
 
 func _include(on: bool, i: int) -> void:
@@ -367,6 +393,7 @@ func _play_as(on: bool, i: int) -> void:
 	play_as = i if on else (-1 if play_as == i else play_as)
 	if on:
 		included[i] = true
+		_mode_opt.select(0)
 	_rebuild_chars()
 
 
@@ -382,9 +409,14 @@ func _delete(i: int) -> void:
 	_rebuild_chars()
 
 
-func open_maker(i: int) -> void:
+func open_maker(i: int, play_as_elder := false) -> void:
 	_maker_index = i
-	_maker.edit(library[i] if i >= 0 else GameSetup.blank_character())
+	_play_new_character = play_as_elder
+	var character: Dictionary = library[i] if i >= 0 else GameSetup.blank_character()
+	if play_as_elder:
+		character["role"] = "elder"
+		character["age"] = 55
+	_maker.edit(character)
 	_main.visible = false
 	_maker.visible = true
 
@@ -394,13 +426,18 @@ func _maker_saved(ch: Dictionary) -> void:
 		library[_maker_index] = ch
 	else:
 		library.append(ch)
-		included[library.size() - 1] = true
+		var index := library.size() - 1
+		included[index] = true
+		if _play_new_character:
+			play_as = index
+			_mode_opt.select(0)
 	GameSetup.save_library(library)
 	_rebuild_chars()
 	_close_maker()
 
 
 func _close_maker() -> void:
+	_play_new_character = false
 	_maker.visible = false
 	_sword_maker.visible = false
 	_main.visible = true

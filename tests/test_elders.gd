@@ -15,10 +15,25 @@ func test_new_game_player_elder_has_office_authority_and_quarters() -> void:
 	var screen := NewGameScreen.new()
 	tree.root.add_child(screen)
 	screen.library = [character]
+	screen.included = {}
+	screen.play_as = -1
 	screen._seed_edit.text = "33"
 	screen._eld_fate.button_pressed = false
 	screen._eld_slider.value = GameSetup.MAX_ELDERS
-	screen._play_as(true, 0)
+	screen._rebuild_chars()
+	await tree.process_frame
+	var row: HBoxContainer = screen._chars_box.get_child(0)
+	var include: CheckBox = row.get_child(0)
+	include.button_pressed = true
+	assert_true("new Outer disciple" in screen._player_summary.text, "including an Elder in the cast does not choose them as your player")
+	await tree.process_frame
+	row = screen._chars_box.get_child(0)
+	var choose_player: Button = row.get_child(2)
+	choose_player.button_pressed = true
+	assert_true("Ming · Elder" in screen._player_summary.text, "the starting role is visible before Begin the Season")
+	screen.open_maker(-1, true)
+	assert_eq(screen._maker.c["role"], "elder", "the Elder shortcut opens the editor with the role already set")
+	screen._close_maker()
 	screen._begin()
 	screen.free()
 	GameSetup.from_dict(GameSetup.to_dict())
