@@ -897,6 +897,8 @@ func _draw() -> void:
 				var dc := DUST_COLOR
 				dc.a = dust[i] * 0.55
 				draw_rect(r, dc)
+			if t in training_spots:
+				_draw_training_mark(r)
 			if prints.has(t):
 				var arr: Array = prints[t]
 				for j in arr.size():
@@ -955,6 +957,14 @@ func _draw() -> void:
 		var lt: Vector2i = lb["tile"]
 		var lc := Color(0.2, 0.15, 0.1, 0.8) if lb.get("dark", false) else Color(1, 0.92, 0.75)
 		draw_string(font, Vector2(lt.x * TILE, lt.y * TILE + 20), lb["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(lb.get("size", 13)), lc)
+
+
+## A brass inlay identifies a practice tile against any of the courtyard ground textures.
+func _draw_training_mark(tile_rect: Rect2) -> void:
+	var inlay := tile_rect.grow(-3.0)
+	draw_rect(inlay, Color(0.46, 0.24, 0.09, 0.43))
+	draw_rect(inlay, Color(0.19, 0.10, 0.05, 0.90), false, 3.0)
+	draw_rect(inlay, Color(0.91, 0.71, 0.40, 0.95), false, 1.5)
 
 
 ## The temple's holy focus, drawn across the two statue tiles.

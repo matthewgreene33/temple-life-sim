@@ -124,6 +124,8 @@ static func blurb(what: String) -> String:
 static func ground_title(map, t: Vector2i) -> String:
 	if not map.in_bounds(t):
 		return "Mountainside"
+	if t in map.training_spots:
+		return "Training Yard practice tile"
 	match int(map.kind[map.idx(t)]):
 		map.FLOOR:
 			return "Wooden floor" if map.room_at(t) != "courtyard" else "Paving"
