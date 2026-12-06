@@ -440,10 +440,17 @@ func candidates(d, night: bool, in_chores: bool) -> Array:
 	var care := wants_care(d)
 	if care > 0.0 and has_hall() and free_cot(d).x >= 0:
 		c.append({"key": "w:care", "score": care})
-	if sim.rescue_transport_enabled and has_hall():
+	if sim.rescue_transport_enabled or sim.emergency_rescue_enabled:
 		for patient in sim.cast:
+			if not patient.is_down() or patient == d or patient.dead or patient.gone or patient.rescuer != null:
+				continue
 			var distance: int = _distance(d.tile, patient.tile)
-			if distance <= 8 and can_rescue(d, patient):
+			if distance > 8:
+				continue
+			if sim.emergency_rescue_enabled and _evacuation_danger(patient.tile):
+				if _can_evacuate(d, patient):
+					c.append({"key": "w:evacuate:%d" % patient.id, "score": 1.46 - 0.02 * distance})
+			elif has_hall() and can_rescue(d, patient):
 				c.append({"key": "w:rescue:%d" % patient.id, "score": 1.24 - 0.01 * distance})
 	if d.id == physician_id:
 		_doctor_candidates(d, c, night, in_chores)
@@ -514,6 +521,15 @@ func _next_patient(doc, night: bool):
 
 
 func make_plan(d, key: String) -> Array:
+	if key.begins_with("w:evacuate:"):
+		var patient = sim.by_id.get(int(key.substr(11)))
+		if not _can_evacuate(d, patient):
+			return []
+		var pickup := pickup_tile(d, patient, true)
+		if pickup.x < 0:
+			return []
+		return [{"walk": pickup, "text": "Going to pull %s out of danger" % patient.short_name()},
+			{"call": _start_evacuation.bind(d, patient)}]
 	if key.begins_with("w:rescue:"):
 		var patient = sim.by_id.get(int(key.substr(9)))
 		if not can_rescue(d, patient):
@@ -966,12 +982,106 @@ func _lay_in_bed(carrier, patient, tile: Vector2i) -> void:
 		sim.log_event("%s lays %s in bed." % [sim.link(carrier), sim.link(patient)], true)
 
 
+func _beast_within(tile: Vector2i, distance: int) -> bool:
+	return sim.combat.beast_active() and _distance(tile, sim.combat.beast.tile) <= distance
+
+
+func _evacuation_danger(tile: Vector2i, buffer := false) -> bool:
+	return sim.env.is_burning(tile) or sim.env._fire_within(tile, 3 if buffer else 1) \
+		or sim.env.smoke_at(tile) >= sim.env.SMOKE_THICK or _beast_within(tile, 5 if buffer else 2)
+
+
+func evacuation_passable(tile: Vector2i) -> bool:
+	return map.walkable(tile) and not sim.env.is_burning(tile) \
+		and sim.env.smoke_at(tile) < sim.env.SMOKE_CHOKING and not _beast_within(tile, 0)
+
+
+func _can_evacuate(carrier, patient) -> bool:
+	return sim.emergency_rescue_enabled and can_drag(carrier, patient) and patient.is_down() \
+		and carrier.health() > 0.5 and carrier.tv("courage") >= 0.45 and _evacuation_danger(patient.tile)
+
+
+func _evacuation_route(start: Vector2i) -> Dictionary:
+	var parents := {start: start}
+	var distance := {start: 0}
+	var queue: Array[Vector2i] = [start]
+	var fallback := Vector2i(-1, -1)
+	var cursor := 0
+	while cursor < queue.size():
+		var tile: Vector2i = queue[cursor]
+		cursor += 1
+		if not _evacuation_danger(tile):
+			if fallback.x < 0:
+				fallback = tile
+			if not _evacuation_danger(tile, true):
+				fallback = tile
+				break
+		if distance[tile] >= 12:
+			continue
+		for offset in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var next: Vector2i = tile + offset
+			if parents.has(next) or not evacuation_passable(next):
+				continue
+			# An escape route can leave the beast's reach, but cannot head deeper into it.
+			if _beast_within(next, 2) and _distance(next, sim.combat.beast.tile) < _distance(tile, sim.combat.beast.tile):
+				continue
+			distance[next] = distance[tile] + 1
+			parents[next] = tile
+			queue.append(next)
+	if fallback.x < 0:
+		return {}
+	var path: Array = []
+	var tile := fallback
+	while tile != start:
+		path.push_front(tile)
+		tile = parents[tile]
+	return {"tile": fallback, "path": path}
+
+
+func _start_evacuation(carrier, patient) -> void:
+	if not _can_evacuate(carrier, patient) or _distance(carrier.tile, patient.tile) > 1:
+		return
+	var route := _evacuation_route(carrier.tile)
+	if route.is_empty() or not start_drag(carrier, patient):
+		return
+	_set_evacuation_route(carrier, route)
+
+
+func _set_evacuation_route(carrier, route: Dictionary) -> void:
+	carrier.goal_text = "Dragging %s out of danger" % carrier.rescue_patient.short_name()
+	carrier.path = route["path"]
+	carrier.move_progress = 0.0
+	carrier.plan = [{"call": _finish_evacuation.bind(carrier)}]
+
+
+func route_evacuation(carrier) -> void:
+	var route := _evacuation_route(carrier.tile)
+	if route.is_empty():
+		carrier._abort()
+	else:
+		_set_evacuation_route(carrier, route)
+
+
+func _finish_evacuation(carrier) -> void:
+	var patient = carrier.rescue_patient
+	if patient == null:
+		return
+	if _evacuation_danger(carrier.tile):
+		route_evacuation(carrier)
+		return
+	carrier._abort()
+	carrier.goal_key = ""
+	carrier.goal_text = "Standing"
+	sim.log_event("%s drags %s out of danger and sets them down." % [sim.link(carrier), sim.link(patient)], true)
+
+
 func can_rescue(carrier, patient) -> bool:
 	return sim.rescue_transport_enabled and _can_take_hold(carrier, patient) and patient.is_down() \
-		and not patient.tile in cots and free_cot(patient).x >= 0
+		and not patient.tile in cots and free_cot(patient).x >= 0 \
+		and (not sim.emergency_rescue_enabled or not _evacuation_danger(patient.tile))
 
 
-func pickup_tile(carrier, patient) -> Vector2i:
+func pickup_tile(carrier, patient, avoid_hazards := false) -> Vector2i:
 	if _distance(carrier.tile, patient.tile) <= 1:
 		return carrier.tile
 	var best := Vector2i(-1, -1)
@@ -979,6 +1089,8 @@ func pickup_tile(carrier, patient) -> Vector2i:
 	for offset in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.ZERO]:
 		var tile: Vector2i = patient.tile + offset
 		var route: Array = map.find_path(carrier.tile, tile)
+		if avoid_hazards and route.any(func(t): return not evacuation_passable(t)):
+			continue
 		if not route.is_empty() and route.size() < best_distance:
 			best = tile
 			best_distance = route.size()
@@ -994,6 +1106,8 @@ func start_rescue(carrier, patient) -> bool:
 		if cot_occ.get(tile, patient.id) != patient.id or not map.walkable(tile):
 			continue
 		var route: Array = map.find_path(carrier.tile, tile)
+		if sim.emergency_rescue_enabled and route.any(func(t): return _evacuation_danger(t)):
+			continue
 		if (carrier.tile == tile or not route.is_empty()) and route.size() < best_distance:
 			cot = tile
 			best_distance = route.size()

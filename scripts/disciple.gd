@@ -616,6 +616,9 @@ func _walk(m: float) -> void:
 	if burden != "" and sim.get("cultivation") != null:
 		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
 	while move_progress >= 1.0 and not path.is_empty():
+		if rescue_patient != null and goal_key.begins_with("w:evacuate:") and not sim.outdoors.evacuation_passable(path[0]):
+			sim.outdoors.route_evacuation(self)
+			return
 		if rescue_patient != null and not map.walkable(path[0]):
 			_abort()
 			return

@@ -515,3 +515,62 @@ func test_strict_elder_drags_slacker_but_kind_elder_gives_an_order() -> void:
 	assert_eq(elder.path.back() if not elder.path.is_empty() else elder.tile, sim.map.WELL_SIDE,
 		"the drag follows the junior's assigned water chore")
 	H.stop(sim)
+
+
+func _run_evacuation_plan(rescuer) -> void:
+	for i in 35:
+		if not rescuer.path.is_empty():
+			rescuer._walk(1.0)
+		elif not rescuer.plan.is_empty():
+			rescuer._next_step()
+		else:
+			break
+
+
+func test_emergency_fire_rescue_does_not_require_a_cot() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var rescuer = sim.by_id[o.gardener_id]
+	var patient = sim.mode.player
+	var fire_tile: Vector2i = sim.map.BOARD_FRONT
+	var pickup: Vector2i = o._beside(fire_tile)
+	patient.tile = fire_tile
+	rescuer.tile = pickup
+	rescuer.traits["courage"] = 1.0
+	patient.take_hit("cut", 1.0)
+	assert_true(sim.env.ignite(fire_tile, "test fire", true), "the casualty is on a burning tile")
+	sim.env.fire[sim.map.idx(fire_tile)] = 0.8
+	for cot in o.cots:
+		o.cot_occ[cot] = o.physician_id
+	rescuer.reconsider()
+	assert_eq(rescuer.goal_key, "w:evacuate:%d" % patient.id, "evacuation outranks fleeing for this rescuer")
+	_set_next_drag_roll(rescuer.rng, 0.0, 0.9)
+	_run_evacuation_plan(rescuer)
+	assert_false(o._evacuation_danger(patient.tile, true), "the patient is set down clear of the fire")
+	assert_eq(patient.rescuer, null, "the rescuer lets go once the patient is clear")
+	assert_false(patient.tile in o.cots, "a full hall does not prevent evacuation")
+	assert_true(o.care_requests.is_empty(), "a ground evacuation does not claim a medicine bed")
+	H.stop(sim)
+
+
+func test_emergency_beast_rescue_pulls_a_patient_out_of_reach() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var rescuer = sim.by_id[o.gardener_id]
+	var patient = sim.mode.player
+	var starting_tile: Vector2i = sim.map.BOARD_FRONT
+	sim.combat.summon_beast()
+	sim.combat.beast.tile = starting_tile
+	sim.combat.beast.state = "hunting"
+	patient.tile = o._beside(starting_tile)
+	rescuer.tile = patient.tile
+	rescuer.traits["courage"] = 1.0
+	patient.take_hit("cut", 1.0)
+	rescuer.reconsider()
+	assert_eq(rescuer.goal_key, "w:evacuate:%d" % patient.id, "a nearby beast prompts evacuation")
+	_set_next_drag_roll(rescuer.rng, 0.0, 0.9)
+	_run_evacuation_plan(rescuer)
+	assert_gte(o._distance(patient.tile, starting_tile), 6, "the rescuer puts distance between victim and beast")
+	assert_eq(patient.rescuer, null, "the rescuer sets the victim down")
+	assert_true(o.cot_occ.is_empty(), "immediate evacuation does not reserve a cot")
+	H.stop(sim)
