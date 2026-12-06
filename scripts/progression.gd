@@ -227,6 +227,11 @@ func _plan_lecture() -> void:
 	if teachers.is_empty():
 		return
 	var t = teachers[rng.randi_range(0, teachers.size() - 1)]
+	if sim.elder_duties_enabled and t.get("controlled") == true:
+		for other in teachers:
+			if other.get("controlled") != true:
+				t = other
+				break
 	var chance: float = 0.3 + 0.35 * t.tv("diligence") + 0.15 * t.tv("sociability")
 	if rng.randf() > chance:
 		return
@@ -315,6 +320,91 @@ func step(_m: float) -> void:
 			_resolve(ev)
 
 
+const LECTURE_IMAGES := [
+	["Bamboo bending in rain", "the Bamboo in the Rain", "Bamboo bends under the rain, then rises when it passes."],
+	["A crooked ladle", "the Crooked Ladle", "A crooked ladle can still carry water all the way to the stove."],
+	["A pine branch shedding snow", "the Snow on the Pine", "Watch the pine bend, shed its snow, and slowly stand upright."],
+	["Mist hiding a stone bridge", "the Bridge in the Mist", "When mist hides the bridge, the first step matters more than the far shore."],
+	["A lantern in a mountain pass", "the Lantern at the Pass", "A single lantern shows enough of the pass for one careful step."],
+	["A crane waiting by the reeds", "the Crane Among the Reeds", "The crane stands so quietly the reeds forget it is there."],
+	["Tea cooling in a clay cup", "the Cooling Tea", "A cup of tea cools while two friends argue over who should drink first."],
+	["A plum branch in winter", "the Winter Plum", "The plum tree flowers before anyone has thought to put away their winter coat."],
+	["Rain polishing a roof tile", "the Rain-Washed Tile", "Rain runs over the same roof tile a thousand times and leaves it shining."],
+	["A carp below the moon", "the Carp and the Moon", "A carp parts the moon's reflection and the moon comes back together."],
+	["A bell fading across the valley", "the Bell Across the Valley", "We can still hear the bell after the hand that rang it has come to rest."],
+	["An inkstone worn smooth", "the Worn Inkstone", "An inkstone grows smooth under a patient hand."],
+	["A broom beside the gate", "the Broom at the Gate", "Each morning the same broom sweeps a courtyard of new leaves."],
+	["An empty bowl after supper", "the Empty Bowl", "The empty bowl has room for tomorrow's rice."],
+]
+const LECTURE_LESSONS := [
+	["Yielding preserves strength", "Yield before your strength is spent, and you will have strength when you need it.", "stance"],
+	["Watch before you move", "Watch where the weight settles before you decide where to move.", "footwork"],
+	["Patience is practised", "Patience grows through the small tasks we repeat when nobody is watching.", "scripture"],
+	["Begin with the breath", "Settle your breath before you try to settle the world around you.", "breathing"],
+	["Power comes from balance", "Power starts in a steady base. The hands only carry it the last little way.", "striking"],
+]
+const LECTURE_PRACTICES := [
+	["Hold Bow Stance", "In the yard today, hold Bow Stance and notice where you carry extra tension."],
+	["Cross the hall in silence", "Cross the length of this hall and see how few of us can hear your feet."],
+	["Copy one line slowly", "Copy one line of scripture tonight. Leave enough room for each stroke."],
+	["Count ten breaths", "Before your next chore, stop long enough to count ten steady breaths."],
+	["Teach a younger disciple", "Show one younger disciple how to do an ordinary chore. See what they notice that you missed."],
+]
+
+func lecture_images() -> Array:
+	var draw: Array = range(LECTURE_IMAGES.size())
+	var options := RandomNumberGenerator.new()
+	options.seed = int(sim.season_seed) ^ (int(sim.day()) * 7187)
+	Seeded.shuffle(draw, options)
+	return draw.slice(0, 10)
+
+
+func lecture_title(image: int) -> String:
+	var formats := ["On %s", "Lessons from %s", "What We Learn from %s"]
+	return formats[(int(sim.day()) + image) % formats.size()] % LECTURE_IMAGES[image][1]
+
+
+func can_compose_lecture(d, ev: Dictionary) -> bool:
+	var now: float = sim.minute_of_day()
+	return sim.elder_duties_enabled and sim.elders.is_elder(d) and sim.elders.available(d) and not d.asleep \
+		and ev.get("kind") == "lecture" and not ev.has("composed") and not ev.get("resolved", false) \
+		and now >= float(ev["start"]) and now < float(ev["end"]) - 12.0 and map.room_at(d.tile) == ev["room"]
+
+
+func compose_lecture(d, ev: Dictionary, image: int, point: int, practice: int) -> bool:
+	if not can_compose_lecture(d, ev) or not lecture_images().has(image) \
+		or point < 0 or point >= LECTURE_LESSONS.size() or practice < 0 or practice >= LECTURE_PRACTICES.size():
+		return false
+	var old = sim.by_id.get(ev["teacher"])
+	if old != null and old != d and old.goal_key == "attend:" + ev["id"]:
+		old._abort()
+		old.think_timer = 0.0
+	var title := lecture_title(image)
+	ev["teacher"] = d.id
+	ev["topic"] = {"title": title, "skill": LECTURE_LESSONS[point][2]}
+	ev["name"] = "Lecture: " + title
+	ev["composed"] = {"lines": [LECTURE_IMAGES[image][2], LECTURE_LESSONS[point][1], LECTURE_PRACTICES[practice][1]], "said": 0}
+	for n in sim.notices:
+		if n.get("kind") == "progress" and n.get("title") == "LECTURE" and int(n.get("expires", 0)) == sim.day():
+			n["by"] = d.full_title()
+			n["text"] = "%s spoke on \"%s\" in the Buddha Hall." % [d.full_title(), title]
+	sim.notices_version += 1
+	sim.log_event("%s takes the floor to give %s." % [sim.link(d), title], true)
+	_say_composed(d, ev)
+	return true
+
+
+func _say_composed(t, ev: Dictionary) -> void:
+	var speech: Dictionary = ev["composed"]
+	var i: int = speech["said"]
+	if i >= speech["lines"].size():
+		return
+	var line: String = speech["lines"][i]
+	speech["said"] += 1
+	t.say(line)
+	sim.log_event("%s says, \"%s\"" % [sim.link(t), line], true)
+
+
 const LECTURE_SPEECH := [
 	"\"Breath first. The sword, the brush and the broom all start with breath.\"",
 	"\"A student who is certain has stopped learning. Sit lower.\"",
@@ -330,6 +420,11 @@ const LECTURE_SPEECH := [
 func _lecture_speaks(ev: Dictionary) -> void:
 	var t = sim.by_id.get(ev["teacher"])
 	if t == null or t.is_down() or map.room_at(t.tile) != ev["room"]:
+		return
+	if ev.has("composed"):
+		_say_composed(t, ev)
+		return
+	if sim.elder_duties_enabled and t.get("controlled") == true:
 		return
 	var line: String = LECTURE_SPEECH[rng.randi_range(0, LECTURE_SPEECH.size() - 1)]
 	if "%s" in line:
@@ -776,6 +871,9 @@ func _resolve(ev: Dictionary) -> void:
 func _resolve_lecture(ev: Dictionary) -> void:
 	var t = sim.by_id[ev["teacher"]]
 	var here := _attendees(ev)
+	if sim.elder_duties_enabled and t.get("controlled") == true and not ev.has("composed"):
+		sim.log_event("%s did not give the lecture. The students disperse." % sim.link(t), true)
+		return
 	if not here.has(t):
 		sim.log_event("%s never arrives for the lecture. The students meditate on patience." % sim.link(t), true)
 		return
@@ -891,6 +989,54 @@ func _notice(title: String, by: String, text: String, expires: int) -> void:
 
 
 ## The duty rota the Prior pins each morning (replaces the slice's dusting-only rota).
+func rota_members() -> Array:
+	return sim.cast.filter(func(d): return d.role == "outer" and d.rank_level == 0 and not d.dead and not d.gone)
+
+
+func can_post_rota(elder) -> bool:
+	var chores: Dictionary = sim.event_by_id("chores")
+	return sim.elder_duties_enabled and sim.elders.is_elder(elder) and not elder.is_down() and elder.fight == null \
+		and elder.tile == map.BOARD_FRONT and not chores.is_empty() and sim.minute_of_day() < float(chores["start"])
+
+
+func post_rota(elder, ordered_ids: Array) -> bool:
+	if not can_post_rota(elder):
+		return false
+	var members := rota_members()
+	if ordered_ids.size() != members.size():
+		return false
+	var assignments := {}
+	for d in members:
+		assignments[d.id] = {"job": d.job, "room": d.duty_room}
+	var seen := {}
+	for id in ordered_ids:
+		if not assignments.has(int(id)) or seen.has(int(id)):
+			return false
+		seen[int(id)] = true
+	var next_owner := {}
+	for i in members.size():
+		var d = members[i]
+		var old_id := int(ordered_ids[i])
+		var duty: Dictionary = assignments[old_id]
+		d.job = duty["job"]
+		d.duty_room = duty["room"]
+		next_owner[old_id] = d.id
+	for chore in sim.kitchen.rota.keys():
+		var old_id: int = sim.kitchen.rota[chore]
+		sim.kitchen.rota[chore] = next_owner.get(old_id, old_id)
+	for d in members:
+		if d.job in ["water", "wood"]:
+			sim.kitchen.rota[d.job] = d.id
+	sim.post_daily_notices(elder)
+	return true
+
+
+func duty_label(d) -> String:
+	if d.job == "dust":
+		return "Dust the %s" % map.room_name(d.duty_room)
+	return str(JOBS.get(d.job, {}).get("name", "Unassigned"))
+
+
 func rota_text() -> String:
 	var s := "DUTY ROTA. Day %d.\n" % sim.day()
 	for room in DUST_ROOMS:
@@ -906,6 +1052,15 @@ func rota_text() -> String:
 				names2.append(d.short_name())
 		if not names2.is_empty():
 			s += "  %s: %s\n" % [JOBS[j]["name"], ", ".join(PackedStringArray(names2))]
+	if sim.elder_duties_enabled and map.rooms.has("sword_hall"):
+		var guards: Array = sim.cast.filter(func(d): return d.job == "guard")
+		for d in guards:
+			s += "  %s: %s\n" % [JOBS["guard"]["name"], d.short_name()]
+	for chore in ["water", "wood", "lamps"]:
+		if sim.elder_duties_enabled and sim.kitchen.rota.has(chore):
+			var d = sim.by_id.get(sim.kitchen.rota[chore])
+			if d != null:
+				s += "  Kitchen %s: %s\n" % [chore, d.short_name()]
 	var hall_lines: Array = []
 	for d in sim.cast:
 		if d.role == "outer" and d.rank_level == 1 and d.job != "":

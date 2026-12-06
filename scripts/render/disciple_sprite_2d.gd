@@ -256,6 +256,8 @@ func _process(delta: float) -> void:
 				else:
 					facing = "down" if v.y > 0.0 else "up"
 	pose = "" if _moving_for > 0.0 or disciple.asleep else String(ACT_POSE.get(disciple.activity, ""))
+	if _moving_for <= 0.0 and not disciple.asleep and disciple.activity == "train":
+		pose = "stance_" + disciple.held_stance
 	var in_bed: bool = disciple.asleep and disciple.activity == "sleep" and disciple.tile == disciple.bed_tile \
 		and disciple.map != null and disciple.map.objects.get(disciple.tile) == "bed"
 	if in_bed:
@@ -508,6 +510,18 @@ func _apply_pose() -> void:
 			off.y = -absf(sin(ph * 5.0)) * 1.0 if fposmod(ph, 3.0) < 1.2 else 0.0
 		"look":
 			rot = sin(ph * 0.8) * 0.04
+		"stance_horse":
+			sc = Vector2(1.28, 0.77)
+			off.y = 5.0
+		"stance_bow":
+			sc = Vector2(1.15, 0.9)
+			var side := signf(dv.x) if dv.x != 0.0 else 1.0
+			off.x = side * 4.0
+			rot = side * 0.20
+		"stance_empty":
+			sc = Vector2(0.82, 1.03)
+			off.x = -4.0 if dv.x >= 0.0 else 4.0
+			rot = -0.08 if dv.x >= 0.0 else 0.08
 		"fight":
 			off = dv * maxf(0.0, sin(ph * 5.0)) * 3.0
 	position = off

@@ -634,6 +634,9 @@ func _do_activity(m: float) -> void:
 			cb.call()
 
 
+var held_stance := "horse"
+
+
 func _next_step() -> void:
 	var step: Dictionary = plan.pop_front()
 	if step.has("walk"):
@@ -644,6 +647,8 @@ func _next_step() -> void:
 			goal_text = step["text"]
 	elif step.has("act"):
 		activity = step["act"]
+		if activity == "train":
+			held_stance = str(step.get("stance", "horse"))
 		var mins: float = step.get("mins", 0.0)
 		if step.has("until"):
 			mins = float(step["until"]) - sim.minute_of_day()
@@ -715,7 +720,14 @@ func candidates() -> Array:
 		var kind: String = ev["kind"]
 		var ev_id: String = ev["id"]
 		if kind == "meal" and role == "cook" and m >= float(ev["start"]) - 45.0 and m < float(ev["end"]) and not done_events.has("cook:" + ev_id):
-			c.append({"key": "cook:" + ev_id, "score": 0.97})
+			var score := 0.97
+			if sim.elder_duties_enabled and not sim.combat.beast_active():
+				var route: Array = map.find_path(tile, map.COOK_SPOT)
+				var lead: float = sim.kitchen.PREP_MINUTES + sim.kitchen.STOVE_MINUTES + THINK_EVERY
+				lead += float(route.size()) / (WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")))
+				if m >= float(ev["start"]) - lead:
+					score = 1.05
+			c.append({"key": "cook:" + ev_id, "score": score})
 		if (kind == "prayer" or kind == "meal" or kind == "duel" or ev.has("spot")) and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
 			var lead := lead_minutes + _travel_minutes(ev["room"])
 			if m >= float(ev["start"]) - lead and m < float(ev["end"]) - 5.0:

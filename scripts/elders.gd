@@ -21,6 +21,12 @@ const HALL_FOR := {
 	"Scripture": "Scripture Pavilion",
 	"Healing": "Hall of Healing",
 }
+const STANCES := {"horse": "Horse Stance", "bow": "Bow Stance", "empty": "Empty Stance"}
+const HOLD_MINUTES := 10.0
+const DRILL_MINUTES := 35.0
+const DRILL_START := 850.0
+const MEETING_START := 920.0
+const MEETING_END := 955.0
 const ROUND_START := 760.0       # after the midday meal
 const ROUND_END := 1000.0        # before supper
 const SUMMONS_WAIT := 90.0       # minutes a summoned person has before it counts as defiance
@@ -37,6 +43,11 @@ var round_state := {}            # elder id -> {start, done, started}
 var checked_today := {}          # group key -> true
 var inspected_today := 0
 var caught_today := 0
+var drill := {}
+var drill_number := 0
+var npc_drill_started := false
+var meeting := {}
+var meeting_opened := false
 
 
 # ---------------------------------------------------------------- generation
@@ -186,6 +197,13 @@ func announce() -> void:
 # ---------------------------------------------------------------- daily rhythm
 
 func new_day() -> void:
+	drill.clear()
+	npc_drill_started = false
+	meeting_opened = false
+	meeting = {"id": "elder_meeting", "kind": "elder_meeting", "name": "Elders' meeting",
+		"start": MEETING_START, "end": MEETING_END, "room": "elders_court"}
+	if sim.elder_duties_enabled:
+		sim.events_today.append(meeting)
 	checked_today.clear()
 	round_state.clear()
 	inspected_today = 0
@@ -201,6 +219,15 @@ func new_day() -> void:
 
 
 func step(_m: float) -> void:
+	if not drill.is_empty() and not drill_active():
+		drill.clear()
+	if sim.elder_duties_enabled and not meeting_opened and sim.minute_of_day() >= MEETING_START and sim.minute_of_day() < MEETING_END:
+		for elder in elders:
+			if available(elder) and sim.map.room_at(elder.tile) == "elders_court":
+				meeting_opened = true
+				elder.say("Elders, let us hear the temple's business.")
+				sim.log_event("The Elders' meeting opens in the Elders' Court.", true)
+				break
 	# Defiance: a summons nobody answered by the deadline is judged in absentia.
 	var late: Array = []
 	for cid in summons.keys():
@@ -222,6 +249,16 @@ func candidates_for(d, m: float, night: bool) -> Array:
 	var c: Array = []
 	if night or d.asleep or d.is_down():
 		return c
+	if sim.elder_duties_enabled and is_elder(d) and m >= MEETING_START - 25.0 and m < MEETING_END - 4.0:
+		c.append({"key": "elders:meeting", "score": 1.07})
+	if drill_active() and d.id == drill["teacher"]:
+		c.append({"key": "elders:call_drill", "score": 1.03})
+	if sim.elder_duties_enabled and not npc_drill_started and m >= DRILL_START - 18.0 and m < DRILL_START + 22.0 and d == drill_teacher():
+		c.append({"key": "elders:call_drill", "score": 1.03})
+	if not is_elder(d) and drill_active() and not drill["completed"].has(d.id):
+		var holding: bool = d.goal_key == "elders:join_drill" and d.activity == "train"
+		if holding or can_join_drill(d):
+			c.append({"key": "elders:join_drill", "score": 0.95 + 0.18 * d.tv("diligence")})
 	if round_state.has(d.id):
 		var st: Dictionary = round_state[d.id]
 		if not bool(st["done"]) and m >= float(st["start"]) and m < ROUND_END:
@@ -235,6 +272,23 @@ func candidates_for(d, m: float, night: bool) -> Array:
 
 func make_plan(d, key: String) -> Array:
 	match key:
+		"elders:meeting":
+			return meeting_plan(d)
+		"elders:call_drill":
+			if drill_active() and d.id == drill["teacher"]:
+				return [{"act": "lead_drill", "mins": float(drill["end"]) - sim.total_minutes,
+					"text": "Leading the yard drill"}]
+			var spot := yard_spot(d)
+			if spot.x < 0:
+				return []
+			return [{"walk": spot, "text": "Walking to lead a yard drill"},
+				{"act": "wait_drill", "until": DRILL_START, "text": "Waiting for the yard drill",
+					"done": _npc_call_drill.bind(d)}]
+		"elders:join_drill":
+			var spot := yard_spot(d)
+			if spot.x < 0:
+				return []
+			return [{"walk": spot, "text": "Going to join the yard drill"}, {"call": _begin_drill_hold.bind(d)}]
 		"elders:round":
 			return _plan_round(d)
 		"elders:court":
@@ -245,6 +299,95 @@ func make_plan(d, key: String) -> Array:
 			return [{"walk": _court_tile(idx + 1), "text": "Summoned by %s" % sim.by_id[summons[d.id]["elder"]].full_title()},
 				{"call": _await_judgement.bind(d)}]
 	return []
+
+
+func available(d) -> bool:
+	return d != null and not d.dead and not d.gone and not d.is_down() and d.fight == null
+
+
+func meeting_plan(d) -> Array:
+	if not sim.elder_duties_enabled or not is_elder(d) or not available(d):
+		return []
+	var spot := _room_spot("elders_court")
+	return [{"walk": spot, "text": "Going to the Elders' meeting"},
+		{"act": "elder_meeting", "until": MEETING_END, "text": "Attending the Elders' meeting"}]
+
+
+func yard_spot(d) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var distance := INF
+	for spot in sim.map.training_spots:
+		var cost: float = d.tile.distance_squared_to(spot)
+		if cost < distance and (spot == d.tile or not sim.map.find_path(d.tile, spot).is_empty()):
+			best = spot
+			distance = cost
+	return best
+
+
+func drill_teacher():
+	for d in elders:
+		if available(d) and d.get("controlled") != true and not d.asleep:
+			return d
+	return null
+
+
+func drill_active() -> bool:
+	if drill.is_empty() or sim.total_minutes >= float(drill["end"]) or sim.combat.beast_active():
+		return false
+	var teacher = sim.by_id.get(drill["teacher"])
+	return available(teacher) and not teacher.asleep and teacher.tile in sim.map.training_spots
+
+
+func can_join_drill(d) -> bool:
+	return drill_active() and available(d) and not d.asleep and sim.total_minutes + HOLD_MINUTES < float(drill["end"])
+
+
+func _npc_call_drill(d) -> void:
+	if d != drill_teacher() or npc_drill_started:
+		return
+	var ids := STANCES.keys()
+	call_drill(d, ids[(sim.day() - 1) % ids.size()])
+
+
+func call_drill(d, stance: String) -> bool:
+	if not sim.elder_duties_enabled or not is_elder(d) or not available(d) or d.asleep or not d.tile in sim.map.training_spots \
+		or not STANCES.has(stance) or drill_active() or sim.combat.beast_active() or sim.season.state != "living":
+		return false
+	drill_number += 1
+	npc_drill_started = true
+	drill = {"id": drill_number, "teacher": d.id, "stance": stance,
+		"end": sim.total_minutes + DRILL_MINUTES, "completed": {}}
+	d.say("%s. Hold it steady!" % STANCES[stance])
+	sim.log_event("%s calls %s in the Training Yard." % [sim.link(d), STANCES[stance]], true)
+	if d.get("controlled") != true:
+		d.plan = [{"act": "lead_drill", "mins": DRILL_MINUTES, "text": "Leading the yard drill"}]
+	return true
+
+
+func _begin_drill_hold(d) -> Array:
+	if not can_join_drill(d) or not d.tile in sim.map.training_spots:
+		return []
+	return [stance_step(d, drill["stance"])]
+
+
+func stance_step(d, stance: String) -> Dictionary:
+	var call_id := -1
+	if can_join_drill(d) and d.id != drill["teacher"] and stance == drill["stance"] \
+		and not drill["completed"].has(d.id):
+		call_id = int(drill["id"])
+	return {"act": "train", "mins": HOLD_MINUTES if call_id >= 0 else 30.0, "stance": stance,
+		"text": "Practising %s" % STANCES[stance], "done": _finish_stance.bind(d, stance, call_id)}
+
+
+func _finish_stance(d, stance: String, call_id: int) -> void:
+	d._trained()
+	if call_id < 0 or not drill_active() or call_id != drill["id"] or stance != drill["stance"] \
+		or not available(d) or not d.tile in sim.map.training_spots or drill["completed"].has(d.id):
+		return
+	drill["completed"][d.id] = true
+	d.merit += 1.0
+	sim.cultivation.practise(d, "stance", 0.035)
+	sim.log_event("%s completes the %s drill." % [sim.link(d), STANCES[stance]], true)
 
 
 func _court_tile(slot: int) -> Vector2i:

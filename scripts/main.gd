@@ -179,6 +179,7 @@ var world_memory               # what the world remembers between Seasons (scrip
 var world_memory_start := {}   # ... as it stood when this Season began (saved with the Season)
 var replay := {}               # the save being restored, while replaying
 var replaying := false
+var elder_duties_enabled := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -192,6 +193,7 @@ func _ready() -> void:
 	if not _pending_load.is_empty():
 		# Loading a saved Season: build exactly the same temple, then replay the journal.
 		replay = _pending_load
+		elder_duties_enabled = bool(replay.get("elder_duties_enabled", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():
@@ -847,7 +849,7 @@ func post_daily_notices(by) -> void:
 	var poster: String = "the Prior" if by == null else by.full_title()
 	var sched := "NOTICE. Day %d of the Season.\n" % day()
 	for ev in events_today:
-		if ev["kind"] in ["bell", "prayer", "meal", "chores", "free"]:
+		if ev["kind"] in ["bell", "prayer", "meal", "chores", "free", "elder_meeting"]:
 			var where := ""
 			if map.rooms.has(ev["room"]):
 				where = ", " + map.room_name(ev["room"])

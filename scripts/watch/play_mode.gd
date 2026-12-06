@@ -820,6 +820,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call("Stove", "Cook %s: %s" % [mname, o["label"]], func(): _order({"kind": "call", "tile": map.COOK_SPOT, "cmd": ["cook", o]}))
 		if t == map.BOARD or t == map.BOARD_FRONT:
 			add.call("Notice board", "Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT}))
+			if sim.elders.is_elder(player):
+				add.call("Notice board", "Make today's duty rota", func(): _order({"kind": "call",
+					"tile": map.BOARD_FRONT, "fn": _open_rota_editor}))
 		if t == player.bed_tile:
 			add.call("Your bed", "Lie down and sleep", func(): _order({"kind": "sleep", "tile": t}))
 		for owner in sim.cast:
@@ -851,7 +854,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			var box = sim.gear.container_at(rr.TALISMAN_SPOT)
 			if box != null:
 				_put_menu(add, tb, box)
-		if sim.rituals != null and t.distance_to(sim.rituals.DRUM_SPOT) <= 1.5:
+		if (not sim.elder_duties_enabled or sim.elders.is_elder(player)) and t.distance_to(sim.rituals.DRUM_SPOT) <= 1.5:
 			add.call("Drum and bell", "Strike the drum and ring the bell", func(): _order({"kind": "call", "tile": sim.rituals.DRUM_SPOT, "cmd": ["drum"]}))
 		# --- containers (broom cabinets, the tool chest...) and things lying on the ground
 		var ctr = sim.gear.container_at(sim.owner_of_filler(t))
@@ -893,7 +896,11 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if map.is_indoor_floor(t) and sim.env != null and sim.env.fuel[map.idx(t)] > 0.0:
 			add.call("Floor", "Set a fire here (arson)", func(): _order({"kind": "call", "tile": t, "cmd": ["arson", t.x, t.y]}))
 		if t in map.training_spots:
-			add.call("Training ground", "Practise horse stance", func(): _order({"kind": "act", "tile": t, "want": ["train"]}))
+			for stance: String in sim.elders.STANCES:
+				var label: String = sim.elders.STANCES[stance]
+				add.call("Training ground", "Practise " + label, func(): _order({"kind": "call", "tile": t, "cmd": ["stance", stance]}))
+				if sim.elders.is_elder(player):
+					add.call("Training ground", "Call " + label, func(): _order({"kind": "call", "tile": t, "cmd": ["call_drill", stance]}))
 			add.call("Training ground", "Do breathing exercises", func(): _order({"kind": "call", "tile": t, "cmd": ["breathe"]}))
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
 			if player.has_tool("broom"):
@@ -990,13 +997,13 @@ func _do_paint_talisman() -> void:
 
 func _do_drum() -> void:
 	var r = sim.rituals
-	if sim.minute_of_day() > 330.0 and r.drum_result == "":
-		_toast("The morning drum was never struck today. It is too late to wake the temple.")
+	if not r.can_ring_morning_bell(player):
+		_toast("The morning bell is unavailable.")
 		return
-	if r.drum_result != "":
-		_toast("The morning drum has already been struck today.")
-		return
-	r._drum_done(player)
+	if sim.elder_duties_enabled and sim.minute_of_day() < r.BELL_TIME:
+		player._start_until("drum", r.BELL_TIME, "Waiting to ring the morning bell", r._drum_done.bind(player))
+	else:
+		r._drum_done(player)
 
 
 func _order(o: Dictionary) -> void:
@@ -1326,6 +1333,11 @@ func _my_events() -> Array:
 			"lecture":
 				if m < float(ev["end"]) - 4.0:
 					out.append(["Go to the lecture: %s (%s)" % [ev["topic"]["title"], when], ev])
+				if sim.elders.is_elder(player) and not ev.has("composed") and m < float(ev["end"]) - 12.0:
+					out.append(["Compose a lecture (%s)" % when, {"kind": "compose_lecture", "event": ev}])
+			"elder_meeting":
+				if sim.elders.is_elder(player) and m < float(ev["end"]) - 4.0:
+					out.append(["Go to the Elders' meeting (%s)" % when, ev])
 			"exam":
 				if m < float(ev["end"]) - 4.0:
 					var mine: bool = ev["candidates"].has(player.id) or ev["examiner"] == player.id
@@ -1342,6 +1354,14 @@ func _my_events() -> Array:
 
 
 func _go_to_event(ev: Dictionary) -> void:
+	if ev["kind"] == "compose_lecture":
+		_order({"kind": "call", "tile": sim.map.PRIOR_SPOT, "fn": _open_lecture_composer.bind(ev["event"])})
+		return
+	if ev["kind"] == "elder_meeting":
+		var steps: Array = sim.elders.meeting_plan(player)
+		if not steps.is_empty():
+			_order({"kind": "call", "tile": steps[0]["walk"], "cmd": ["elder_meeting"]})
+		return
 	if ev["kind"] == "duel":
 		var mark: Vector2i = sim.map.DUEL_SPOT_A if ev["a"] == player.id else sim.map.DUEL_SPOT_B
 		_order({"kind": "walk", "tile": mark})
@@ -1398,6 +1418,94 @@ func _begin_attend(ev: Dictionary, act: Dictionary, spot: Vector2i) -> void:
 	player._next_step()
 	if sim.minute_of_day() < float(ev["start"]):
 		_toast("You are early. Wait here until %s." % sim.fmt_time(float(ev["start"])))
+
+
+var _elder_dialog: AcceptDialog
+
+
+func _elder_form(title: String, submit: String) -> VBoxContainer:
+	_elder_dialog = AcceptDialog.new()
+	_elder_dialog.title = title
+	_elder_dialog.ok_button_text = submit
+	_elder_dialog.add_cancel_button("Cancel")
+	var form := VBoxContainer.new()
+	form.custom_minimum_size.x = 470.0
+	_elder_dialog.add_child(form)
+	sim.ui.add_child(_elder_dialog)
+	var speed: int = sim.speed_index
+	sim.speed_index = 0
+	_elder_dialog.visibility_changed.connect(func():
+		if not _elder_dialog.visible:
+			sim.speed_index = speed
+			_elder_dialog.queue_free()
+			_elder_dialog = null)
+	return form
+
+
+func _choice(form: VBoxContainer, title: String, values: Array) -> OptionButton:
+	var label := Label.new()
+	label.text = title
+	form.add_child(label)
+	var choice := OptionButton.new()
+	for value in values:
+		choice.add_item(str(value))
+	form.add_child(choice)
+	return choice
+
+
+func _open_rota_editor() -> void:
+	if _elder_dialog != null:
+		return
+	if not sim.progression.can_post_rota(player):
+		_toast("You can post the rota at the notice board before chores start.")
+		return
+	var members: Array = sim.progression.rota_members()
+	if members.is_empty():
+		_toast("There are no outer disciples to assign.")
+		return
+	var form := _elder_form("Daily duty rota", "Post rota")
+	var choices: Array[OptionButton] = []
+	var ids: Array = members.map(func(d): return d.id)
+	var duties: Array = members.map(func(d): return sim.progression.duty_label(d))
+	var order := ids.duplicate()
+	for i in members.size():
+		var choice := _choice(form, members[i].short_name(), duties)
+		choice.select(i)
+		choices.append(choice)
+		choice.item_selected.connect(func(index: int):
+			var other: int = order.find(ids[index])
+			var previous: int = ids.find(order[i])
+			order[other] = order[i]
+			order[i] = ids[index]
+			choices[other].select(previous))
+	_elder_dialog.confirmed.connect(func(): act("post_rota", [order.duplicate()]))
+	_elder_dialog.popup_centered()
+
+
+func _open_lecture_composer(ev: Dictionary) -> void:
+	if _elder_dialog != null:
+		return
+	var progress = sim.progression
+	if not progress.can_compose_lecture(player, ev):
+		_toast("Compose the lecture in the Buddha Hall once lecture time begins.")
+		return
+	var form := _elder_form("Compose a lecture", "Deliver lecture")
+	var prompts: Array = progress.lecture_images()
+	var image := _choice(form, "Opening image", prompts.map(func(i): return progress.LECTURE_IMAGES[i][0]))
+	var title := Label.new()
+	form.add_child(title)
+	var point := _choice(form, "Key point", progress.LECTURE_LESSONS.map(func(row): return row[0]))
+	var practice := _choice(form, "Close with a practice", progress.LECTURE_PRACTICES.map(func(row): return row[0]))
+	var deliver := _elder_dialog.get_ok_button()
+	for choice in [image, point, practice]:
+		choice.select(-1)
+		choice.item_selected.connect(func(_index: int):
+			deliver.disabled = image.selected < 0 or point.selected < 0 or practice.selected < 0
+			if image.selected >= 0:
+				title.text = progress.lecture_title(prompts[image.selected]))
+	deliver.disabled = true
+	_elder_dialog.confirmed.connect(func(): act("compose_lecture", [ev["id"], prompts[image.selected], point.selected, practice.selected]))
+	_elder_dialog.popup_centered()
 
 
 func _lessons_from(t) -> Array:
@@ -2195,6 +2303,24 @@ func _exec(c: String, a: Array):
 			_do_meditate(Vector2i(int(a[0]), int(a[1])))
 		"breathe":
 			_do_breathe()
+		"stance":
+			player.practise_stance(str(a[0]))
+		"call_drill":
+			if not sim.elders.call_drill(player, str(a[0])):
+				_toast("You need to be in the yard, with no drill already underway.")
+		"post_rota":
+			if not sim.progression.post_rota(player, a[0]):
+				_toast("The rota can be posted at the notice board before chores start.")
+		"compose_lecture":
+			var ev: Dictionary = sim.event_by_id(str(a[0]))
+			if sim.progression.compose_lecture(player, ev, int(a[1]), int(a[2]), int(a[3])):
+				player._start_until("lecture", float(ev["end"]), ev["name"], Callable())
+			else:
+				_toast("The lecture is unavailable.")
+		"elder_meeting":
+			if sim.elder_duties_enabled and sim.elders.is_elder(player) and sim.elders.available(player) and sim.map.room_at(player.tile) == "elders_court" \
+				and sim.minute_of_day() < sim.elders.MEETING_END:
+				player._start_until("elder_meeting", sim.elders.MEETING_END, "Attending the Elders' meeting", Callable())
 		"attend":
 			_attend_by_id(str(a[0]))
 		"deface":

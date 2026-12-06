@@ -232,11 +232,20 @@ func interact() -> String:
 		"well":
 			_start("sit", 20.0, "Sitting by the well", _rested)
 		"train":
-			_start("train", 30.0, "Practising horse stance", _trained)
+			practise_stance("horse")
 		"dust":
 			var t := tile
 			_start("dust", 6.0 - 3.0 * tv("diligence"), "Dusting the %s" % map.room_name(map.room_at(t)), _player_dusted.bind(t))
 	return a["kind"]
+
+
+func practise_stance(stance: String) -> void:
+	if not controlled or down or fight != null or not tile in map.training_spots or not sim.elders.STANCES.has(stance):
+		return
+	var step: Dictionary = sim.elders.stance_step(self, stance)
+	_abort()
+	plan = [step]
+	_next_step()
 
 
 func _start(act: String, mins: float, text: String, done: Callable) -> void:

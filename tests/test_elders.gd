@@ -122,3 +122,138 @@ func test_stricter_elders_punish_harder() -> void:
 		results.append(10.0 - victim.merit)
 	assert_true(results[1] > results[0], "a harsh Elder takes more merit than a lenient one")
 	H.stop(sim)
+
+
+func _start_as_elder():
+	GameSetup.reset()
+	GameSetup.active = true
+	GameSetup.elders = 2
+	var character := GameSetup.blank_character()
+	character["role"] = "elder"
+	GameSetup.characters = [character]
+	GameSetup.play_as = 0
+	return H.start(tree, 33)
+
+
+func test_elder_rota_updates_duties_kitchen_and_board() -> void:
+	var sim = _start_as_elder()
+	var elder = sim.mode.player
+	elder._abort()
+	elder.tile = sim.map.BOARD_FRONT
+	sim.total_minutes = 405.0
+	sim.kitchen.step(1.0)
+	var members: Array = sim.progression.rota_members()
+	var wood = members.filter(func(d): return d.job == "wood").front()
+	var replacement = members.filter(func(d): return d.job == "dust").front()
+	var ids: Array = members.map(func(d): return d.id)
+	var a: int = ids.find(wood.id)
+	var b: int = ids.find(replacement.id)
+	ids[a] = replacement.id
+	ids[b] = wood.id
+	sim.mode.act("post_rota", [ids])
+	assert_eq(replacement.job, "wood", "the posted rota changes the worker's actual job")
+	assert_eq(sim.kitchen.rota["wood"], replacement.id, "the kitchen uses the posted worker")
+	assert_eq(wood.job, "dust", "the former wood carrier takes the swapped duty")
+	assert_true(sim.notices.any(func(n): return n["title"] == "Duty rota" and n["by"] == elder.full_title()), "the board records who posted the rota")
+	sim.total_minutes = 700.0
+	assert_false(sim.progression.post_rota(elder, ids), "chores cannot be reassigned retroactively")
+	H.stop(sim)
+
+
+func test_stance_call_rewards_matching_uninterrupted_hold_once() -> void:
+	var sim = H.start(tree, 33)
+	var trainee = sim.mode.player
+	var elder = sim.elders.elders[0]
+	trainee._abort()
+	elder._abort()
+	trainee.tile = sim.map.training_spots[0]
+	elder.tile = sim.map.training_spots[1]
+	sim.total_minutes = 850.0
+	assert_true(sim.elders.call_drill(elder, "bow"), "an Elder physically in the yard can call a drill")
+	assert_true(sim.elders.candidates_for(trainee, 850.0, false).any(func(c): return c["key"] == "elders:join_drill"), "trainee AI can join")
+	var before: float = trainee.merit
+	sim.mode.act("stance", ["empty"])
+	assert_eq(trainee.held_stance, "empty", "the renderer receives the chosen stance")
+	trainee._do_activity(30.0)
+	assert_eq(trainee.merit, before, "a different stance earns no drill credit")
+	sim.mode.act("stance", ["bow"])
+	trainee._do_activity(4.0)
+	trainee._abort()
+	assert_eq(trainee.merit, before, "an interrupted hold earns no drill credit")
+	sim.mode.act("stance", ["bow"])
+	trainee._do_activity(10.0)
+	assert_eq(trainee.merit, before + 1.0, "a complete matching hold earns the drill reward")
+	sim.mode.act("stance", ["bow"])
+	trainee._do_activity(30.0)
+	assert_eq(trainee.merit, before + 1.0, "the same call awards credit only once")
+	H.stop(sim)
+
+
+func test_morning_bell_passes_to_available_elder_and_rings_once() -> void:
+	var sim = _start_as_elder()
+	var primary = sim.mode.player
+	var backup = sim.elders.elders[0]
+	primary._abort()
+	backup._abort()
+	backup.tile = sim.rituals.DRUM_SPOT
+	sim.total_minutes = sim.rituals.BELL_BACKUP_TIME
+	sim.rituals.ringer = primary
+	sim.rituals._cover_morning_bell()
+	assert_eq(sim.rituals.ringer, backup, "a reachable NPC Elder takes over from an absent player Elder")
+	sim.total_minutes = sim.rituals.BELL_TIME
+	sim.rituals._drum_done(backup)
+	var result: String = sim.rituals.drum_result
+	assert_ne(result, "", "the backup can complete the rite")
+	primary.tile = sim.rituals.DRUM_SPOT
+	sim.mode.act("drum")
+	assert_eq(sim.rituals.drum_result, result, "the same morning bell is only resolved once")
+	assert_false(sim.rituals.drum_practice.has(primary.id), "the second Elder gets no credit for a duplicate ring")
+	assert_eq(sim.season.state, "living", "the morning rite leaves the Season running")
+	H.stop(sim)
+
+
+func test_elder_meeting_and_lecture_composer_use_scheduled_events() -> void:
+	var sim = _start_as_elder()
+	var elder = sim.mode.player
+	var ordinary = sim.cast.filter(func(d): return d.role == "outer").front()
+	var meeting: Dictionary = sim.event_by_id("elder_meeting")
+	assert_ne(meeting, {}, "the meeting is on the daily schedule")
+	assert_eq(sim.elders.meeting_plan(ordinary), [], "ordinary disciples cannot attend")
+	var meeting_steps: Array = sim.elders.meeting_plan(elder)
+	elder._abort()
+	elder.tile = meeting_steps[0]["walk"]
+	sim.total_minutes = meeting["start"]
+	sim.mode.act("elder_meeting")
+	assert_eq(elder.activity, "elder_meeting", "the player Elder attends in person")
+	sim.elders.step(1.0)
+	assert_true(sim.elders.meeting_opened, "the timed meeting opens with an Elder present")
+	elder._abort()
+	elder.tile = sim.map.PRIOR_SPOT
+	var start: float = sim.progression.LECTURE["start"]
+	sim.total_minutes = start
+	var lecture := {"id": "test_player_lecture", "kind": "lecture", "name": "Lecture",
+		"start": start, "end": start + 50.0, "room": "buddha_hall", "teacher": sim.elders.elders[0].id,
+		"topic": {"title": "Original title", "skill": "stance"}}
+	sim.events_today.append(lecture)
+	var images: Array = sim.progression.lecture_images()
+	assert_eq(images.size(), 10, "a lecture offers ten opening images")
+	assert_ne(sim.progression.lecture_title(images[0]), sim.progression.lecture_title(images[1]), "the first choice changes the title")
+	sim.mode._open_lecture_composer(lecture)
+	assert_true(sim.mode._elder_dialog != null, "the scheduled lecture opens the composer")
+	var dialog: AcceptDialog = sim.mode._elder_dialog
+	assert_true(dialog.get_ok_button().disabled, "the composer waits for the first choice and key points")
+	var form := dialog.get_children().filter(func(node): return node is VBoxContainer).front() as VBoxContainer
+	var choices := form.get_children().filter(func(node): return node is OptionButton)
+	for i in choices.size():
+		var choice: OptionButton = choices[i]
+		choice.select(i + 1)
+		choice.item_selected.emit(i + 1)
+	assert_false(dialog.get_ok_button().disabled, "selecting the three parts enables delivery")
+	dialog.confirmed.emit()
+	dialog.hide()
+	assert_eq(lecture["topic"]["title"], sim.progression.lecture_title(images[1]), "the event stores the generated title")
+	assert_eq(lecture["teacher"], elder.id, "the player takes the floor")
+	assert_eq(lecture["composed"]["said"], 1, "the player says the opening line")
+	sim.progression._lecture_speaks(lecture)
+	assert_eq(lecture["composed"]["said"], 2, "later lecture ticks deliver the selected points")
+	H.stop(sim)

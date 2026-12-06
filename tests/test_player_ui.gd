@@ -355,6 +355,10 @@ func test_sitting_at_breakfast() -> void:
 	assert_eq(p.available_action().get("kind", ""), "eat", "an empty seat at breakfast offers a meal")
 	p.interact()
 	assert_eq(sim.seat_occ.get(seat, -1), p.id, "the seat is taken by the player")
+	var breakfast: Dictionary = sim.current_event()
+	while not sim.kitchen.food_for(p) and sim.minute_of_day() < float(breakfast["end"]):
+		H.advance(sim, 1)
+	assert_true(sim.kitchen.food_for(p), "the server reaches the player's table during breakfast")
 	assert_ne(sim.kitchen.dish_for(sim.current_event()), "", "a real dish is on the table")
 	H.advance(sim, 6)
 	assert_true(p.hunger < 0.7, "hunger falls while you eat, not only at the end")

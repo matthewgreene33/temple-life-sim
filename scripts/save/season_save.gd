@@ -23,6 +23,7 @@ static func snapshot(sim) -> Dictionary:
 		people[str(id)] = k.people[id].duplicate()
 	return {
 		"version": VERSION,
+		"elder_duties_enabled": sim.elder_duties_enabled,
 		"label": label_for(sim),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"season_seed": sim.season_seed,

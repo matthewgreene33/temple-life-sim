@@ -142,6 +142,9 @@ var report_scheme := {"bribe": -1, "sabotage": -1, "method": ""}
 
 # ---- today
 var ringer = null
+const BELL_BACKUP_TIME := 278.0
+const BELL_TIME := 300.0
+const BELL_LATEST := 318.0
 var drum_result := ""           # "", perfect, steady, shaky, disaster, silent
 var morning_focus := 0.0
 var sticks := {}                # disciple id -> {num, rating, poem, hint, why, redrawn}
@@ -297,7 +300,11 @@ func new_day() -> void:
 	_tally_hearth()
 	_spread_rumours()
 	# The morning drum (§30b): one disciple on the rota strikes it before dawn.
-	var pool: Array = sim.cast.filter(func(d): return (d.role == "outer" or d.role == "incense") and not d.is_down())
+	var pool: Array
+	if sim.elder_duties_enabled:
+		pool = sim.elders.elders.filter(func(d): return sim.elders.available(d))
+	else:
+		pool = sim.cast.filter(func(d): return (d.role == "outer" or d.role == "incense") and not d.is_down())
 	ringer = null
 	if not pool.is_empty():
 		ringer = pool[(today * 5 + 3) % pool.size()]
@@ -306,6 +313,9 @@ func new_day() -> void:
 			sim.log_event("%s is on the drum rota and sets their mind to wake before the bell." % sim.link(ringer), false)
 		else:
 			sim.log_event("%s is on the drum rota, and is going to sleep right through it." % sim.link(ringer), false)
+	for elder in pool:
+		if sim.elder_duties_enabled and elder != ringer and elder.get("controlled") != true:
+			elder.wake_minute = minf(elder.wake_minute, BELL_BACKUP_TIME)
 	# Fortune sticks (§30a): who fancies a draw today.
 	for d in sim.cast:
 		var chance: float = 0.15 + 0.45 * d.tv("piety") + 0.2 * d.tv("curiosity") + (0.15 if is_ghost_month() else 0.0)
@@ -638,8 +648,9 @@ func candidates_for(d, m: float, night: bool) -> Array:
 	var c: Array = []
 	if sim == null or d.is_down():
 		return c
-	if d == ringer and drum_result == "" and m >= d.wake_minute and m >= 266.0 and m < 300.0:
-		c.append({"key": "rite:drum", "score": 1.02})
+	var last_call := BELL_LATEST - 1.0 if sim.elder_duties_enabled else BELL_TIME
+	if d == ringer and drum_result == "" and m >= d.wake_minute and m >= 266.0 and m < last_call:
+		c.append({"key": "rite:drum", "score": 1.19 if sim.elder_duties_enabled else 1.02})
 	if float(cowering.get(d.id, -1.0)) > sim.total_minutes:
 		c.append({"key": "rite:cower", "score": 0.99})
 	if night:
@@ -672,7 +683,7 @@ func make_plan(d, key: String) -> Array:
 	match key:
 		"drum":
 			return [{"walk": DRUM_SPOT, "text": "Hurrying to the drum in the dark"},
-				{"act": "drum", "until": 300.0, "text": "Striking the morning drum and bell", "done": _drum_done.bind(d)}]
+				{"act": "drum", "until": BELL_TIME, "text": "Waiting at the morning drum and bell", "done": _drum_done.bind(d)}]
 		"cower":
 			var until: float = fmod(float(cowering.get(d.id, sim.total_minutes)), 1440.0)
 			return [{"walk": d.bed_tile, "text": "Going back to bed (bad fortune)"},
@@ -1181,6 +1192,9 @@ func _fortune_for(d) -> Dictionary:
 func _drum_done(d) -> void:
 	if drum_result != "":
 		return
+	if sim.elder_duties_enabled and (not sim.elders.is_elder(d) or not sim.elders.available(d) \
+		or d.asleep or d.tile != DRUM_SPOT or sim.minute_of_day() < BELL_TIME):
+		return
 	var late: bool = sim.minute_of_day() > 301.0
 	var skill: float = 0.3 + 0.3 * d.tv("diligence") + 0.1 * d.tv("piety") + 0.15 * d.energy \
 		+ minf(0.15, 0.03 * float(drum_practice.get(d.id, 0))) + rng.randf_range(-0.25, 0.25) - (0.25 if late else 0.0)
@@ -1218,8 +1232,38 @@ func _drum_done(d) -> void:
 				o.rel_to(d.id)["respect"] = float(o.rel_to(d.id)["respect"]) - 0.05
 
 
+func can_ring_morning_bell(d) -> bool:
+	var now: float = sim.minute_of_day()
+	if not sim.elder_duties_enabled:
+		return drum_result == "" and now <= 330.0
+	return sim.elders.is_elder(d) and sim.elders.available(d) and not d.asleep and d.tile == DRUM_SPOT \
+		and drum_result == "" and now >= 266.0 and now < BELL_LATEST
+
+
+func _cover_morning_bell() -> void:
+	if ringer != null and sim.elders.available(ringer) and not ringer.asleep:
+		if ringer.tile == DRUM_SPOT or (ringer.goal_key == "rite:drum" and not ringer.path.is_empty()):
+			return
+	var best = null
+	var shortest := 1000000
+	for elder in sim.elders.elders:
+		if not sim.elders.available(elder) or elder.asleep or elder.get("controlled") == true:
+			continue
+		var path: Array = map.find_path(elder.tile, DRUM_SPOT)
+		if (elder.tile == DRUM_SPOT or not path.is_empty()) and path.size() < shortest:
+			shortest = path.size()
+			best = elder
+	if best != null and best != ringer:
+		ringer = best
+		ringer.think_timer = 0.0
+		sim.log_event("%s takes over the morning bell duty." % sim.link(ringer), false)
+
+
 func _drum_and_fish(mod: float) -> void:
-	if mod >= 302.0 and drum_result == "" and _once("drum_silent"):
+	if sim.elder_duties_enabled and mod >= BELL_BACKUP_TIME and mod < BELL_LATEST and drum_result == "":
+		_cover_morning_bell()
+	var deadline := BELL_LATEST if sim.elder_duties_enabled else 302.0
+	if mod >= deadline and drum_result == "" and _once("drum_silent"):
 		drum_result = "silent"
 		morning_focus = -0.1
 		if ringer != null:
