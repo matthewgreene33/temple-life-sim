@@ -527,6 +527,42 @@ func _cases_for(a) -> Array:
 	return cases.filter(func(cs): return cs["status"] == "open" and cs["authority"] == a.id)
 
 
+## Only cases actually delivered to this authority appear in their player menu.
+func reported_cases(a) -> Array:
+	var open: Array = []
+	for cs in _cases_for(a):
+		var inc := incident_by_id(cs["inc"])
+		if inc.is_empty() or inc["judged"]:
+			continue
+		var culprit = sim.by_id.get(inc["culprit"])
+		if _alive(culprit):
+			open.append({"id": cs["id"], "target": culprit, "offence": name_of(inc["offence"])})
+	return open
+
+
+func start_report_confrontation(a, case_id: int) -> bool:
+	if not _active(a) or a.fight != null or not is_authority(a):
+		return false
+	for item in reported_cases(a):
+		var target = item["target"]
+		if item["id"] == case_id and _dist(a.tile, target.tile) <= 2:
+			a._abort()
+			a.plan = [_confrontation_step(a, case_id, target)]
+			a._next_step()
+			return true
+	return false
+
+
+func _confrontation_step(a, case_id: int, target) -> Dictionary:
+	return {"act": "court", "mins": 4.0, "text": "Confronting %s" % target.short_name(),
+		"done": _finish_confrontation.bind(a, case_id, target)}
+
+
+func _finish_confrontation(a, case_id: int, target) -> void:
+	if _active(a) and a.fight == null and _alive(target) and _dist(a.tile, target.tile) <= 2:
+		_judge(a, case_id, false)
+
+
 func _case(id: int) -> Dictionary:
 	for cs in cases:
 		if cs["id"] == id:
@@ -544,6 +580,8 @@ func _seek_culprit(a, case_id: int, tries: int) -> Array:
 		cs["status"] = "closed"
 		return []
 	if _dist(a.tile, c.tile) <= 2:
+		if sim.fullplay_rules:
+			return [_confrontation_step(a, case_id, c)]
 		return [{"act": "court", "mins": 4.0, "text": "Confronting %s" % c.short_name(), "done": _judge.bind(a, case_id, false)}]
 	if tries >= SEEK_TRIES:
 		# They kept slipping away: judged without them, and harder for it.

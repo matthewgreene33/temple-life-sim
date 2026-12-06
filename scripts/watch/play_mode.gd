@@ -226,7 +226,7 @@ func chore_label() -> String:
 	if player.job == "dust":
 		return "Do your chore: dust the %s" % sim.map.room_name(player.duty_room) if player.duty_room != "" else ""
 	var J: Dictionary = sim.progression.JOBS.get(player.job, {})
-	if J.is_empty() or not ["sweep", "water", "wood"].has(player.job):
+	if J.is_empty():
 		return ""
 	return "Do your chore: %s (%d/%d)" % [J["name"].to_lower(), player.job_count, int(J["quota"])]
 
@@ -234,8 +234,12 @@ func chore_label() -> String:
 ## Start a chore and keep at it, moving from spot to spot, until it is done or you do something else.
 ## "" means today's assigned chore.
 func start_chore(which: String) -> void:
+	if watch or (sim.speed_index == 0 and not replaying) or player.is_down() or player.fight != null:
+		return
 	if which == "":
 		which = ("dust:" + player.duty_room) if player.job == "dust" else player.job
+	if which.is_empty() or (not which.begins_with("dust:") and (which == "dust" or not sim.progression.JOBS.has(which))):
+		return
 	if which.begins_with("dust:") and not player.has_tool("broom"):
 		_toast("You need a broom from the woodshed to dust.")
 		return
@@ -330,6 +334,8 @@ func _run_chore_step() -> void:
 		if st.has("walk"):
 			if st["walk"] == player.tile:
 				continue
+			if replaying:
+				return   # The journal's movement entries take the player to this step's destination.
 			_order({"kind": "walk", "tile": st["walk"], "chore": true})
 			if _pending.is_empty():
 				_chore_stop("You can't get there.")
@@ -491,6 +497,7 @@ func _process(delta: float) -> void:
 	if not watch and not paused:
 		var dir := _held_direction()
 		if dir != Vector2i.ZERO:
+			_interrupt_inspection()
 			_walk_path.clear()
 			_pending = {}
 			if _chore != "":
@@ -588,7 +595,7 @@ func recentre() -> void:
 func _left_click_walk(world: Vector2) -> bool:
 	var map = sim.map
 	var t: Vector2i = map.world_to_tile(world)
-	if not map.walkable(t) or map.objects.has(t):
+	if not map.walkable(t) or (map.objects.has(t) and not sim.outdoors.is_garden_bed(t)):
 		return false
 	for d in sim.cast:
 		if d.position.distance_to(world) < 22.0:
@@ -625,6 +632,10 @@ func handle_input(event: InputEvent) -> bool:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return false
 	match event.keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			if not watch:
+				_interact()
+				return true
 		KEY_E:
 			if not watch:
 				sim.ui.toggle_inventory()
@@ -682,7 +693,8 @@ func interact_hint() -> String:
 		return ""
 	if sim.speed_index == 0:
 		return "Paused: look around, click anyone to inspect"
-	return ""
+	var action: Dictionary = player.available_action()
+	return "Enter · " + str(action["label"]) if not action.is_empty() else ""
 
 
 # ---------------------------------------------------------------- right-click context menu
@@ -726,6 +738,14 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					add.call(title, "Try to unseal the %s from %s" % [vv["beast"], vv["name"]], func(): act("unseal", [enc_y.vessels.find(vv)]))
 			if not watch:
 				_self_gear_menu(add, title)
+				if sim.elders.can_inspect_now(player):
+					add.call(title, "Walk your inspection round", func(): act("elder_inspect"))
+				for report in sim.word.reported_cases(player):
+					var case_id: int = report["id"]
+					var target = report["target"]
+					var charge: String = report["offence"]
+					add.call("Reports to you", "Confront %s about %s" % [target.short_name(), charge],
+						func(): _order({"kind": "call", "who": target, "cmd": ["report_confrontation", case_id]}))
 				for e in _my_events():
 					var ev: Dictionary = e[1]
 					add.call(title, e[0], func(): _go_to_event(ev))
@@ -734,6 +754,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
+			if sim.outdoors.can_treat(player, who):
+				add.call(title, "Examine and treat", func(): _order({"kind": "call", "who": who, "cmd": ["treat_patient", who.id]}))
 			var au = sim.get("authority")
 			if au != null:
 				var why: String = "slacking" if who.activity in ["nap", "slack"] else ""
@@ -823,6 +845,22 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if sim.elders.is_elder(player):
 				add.call("Notice board", "Make today's duty rota", func(): _order({"kind": "call",
 					"tile": map.BOARD_FRONT, "fn": _open_rota_editor}))
+				if sim.elders.can_hear_summons(player):
+					add.call("Notice board", "Hear chore summons", func(): _order({"kind": "call",
+						"tile": sim.elders._court_tile(0), "cmd": ["hear_chore_summons"]}))
+		if t in sim.outdoors.cots:
+			add.call("Medicine Hall cot", "Lie down for care", func(): _order({"kind": "call", "tile": t,
+				"cmd": ["rest_for_care", t.x, t.y]}), sim.outdoors.cot_occ.get(t, player.id) != player.id)
+		var ward_room: String = map.room_at(t)
+		if map.walkable(t) and sim.outdoors.can_ward_room(player, ward_room):
+			add.call(map.room_name(ward_room), "Ward the room with mugwort", func(): _order({"kind": "call",
+				"tile": t, "cmd": ["ward_room", ward_room]}))
+		if t == sim.outdoors.cabinet or t == sim.outdoors.furnace:
+			var job := "brew" if t == sim.outdoors.cabinet else "refine"
+			var label: String = sim.outdoors.medicine_job_label(player, job)
+			if not label.is_empty():
+				var station: Vector2i = sim.outdoors.brew_spot if job == "brew" else sim.outdoors.furnace_spot
+				add.call("Medicine Hall", label, func(): _order({"kind": "call", "tile": station, "cmd": ["medicine_job", job]}))
 		if t == player.bed_tile:
 			add.call("Your bed", "Lie down and sleep", func(): _order({"kind": "sleep", "tile": t}))
 		for owner in sim.cast:
@@ -913,14 +951,18 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call("Well", "Haul water to the kitchen vat", func(): act("chore", ["water"]))
 			if sim.gear.holding(player, "bucket"):
 				add.call("Well", "Fill your garden bucket", _begin_garden_chore.bind("fill"))
-		if obj == "plot":
+		if sim.outdoors.is_garden_bed(t):
 			for job in sim.outdoors.garden_jobs_at(t):
 				var need: String = sim.outdoors.garden_tool_message(player, job)
 				var action: String = sim.outdoors.GARDEN_LABELS[job]
 				if need.is_empty():
 					add.call("Garden bed", action, _begin_garden_chore.bind(job, t))
 				else:
-					add.call("Garden bed", "%s — %s" % [action, need], Callable(), true)
+					var source: Dictionary = sim.outdoors.garden_tool_source(player, job)
+					if source.is_empty():
+						add.call("Garden bed", "%s — %s" % [action, need], Callable(), true)
+					else:
+						add.call("Garden bed", "Fetch %s and %s" % [source["name"], action.to_lower()], _begin_garden_chore.bind(job, t))
 			add.call("Garden bed", "Tend the garden", _begin_garden_chore)
 		if obj == "woodpile" or t.distance_to(sim.kitchen.CHOP_SPOT) <= 1.5:
 			add.call("Woodpile", "Chop firewood", func(): act("chore", ["wood"]))
@@ -1012,6 +1054,7 @@ func _order(o: Dictionary) -> void:
 	if sim.speed_index == 0:
 		_toast("Paused: you can look around, but not act.")
 		return
+	_interrupt_inspection()
 	_walk_path.clear()
 	_pending = o
 	if o["kind"] == "pray_focus":
@@ -1031,6 +1074,11 @@ func _order(o: Dictionary) -> void:
 			return
 		_pending = {"kind": "pray", "tile": best}
 	_plan_path()
+
+
+func _interrupt_inspection() -> void:
+	if player.goal_key == "elders:round" and (player.activity != "" or not player.path.is_empty() or not player.plan.is_empty()):
+		act("stop_inspection")
 
 
 func _plan_path() -> void:
@@ -1338,6 +1386,9 @@ func _my_events() -> Array:
 			"elder_meeting":
 				if sim.elders.is_elder(player) and m < float(ev["end"]) - 4.0:
 					out.append(["Go to the Elders' meeting (%s)" % when, ev])
+			"hearing":
+				if m < float(ev["end"]):
+					out.append(["Go to the hearing (%s)" % when, ev])
 			"exam":
 				if m < float(ev["end"]) - 4.0:
 					var mine: bool = ev["candidates"].has(player.id) or ev["examiner"] == player.id
@@ -1361,6 +1412,11 @@ func _go_to_event(ev: Dictionary) -> void:
 		var steps: Array = sim.elders.meeting_plan(player)
 		if not steps.is_empty():
 			_order({"kind": "call", "tile": steps[0]["walk"], "cmd": ["elder_meeting"]})
+		return
+	if ev["kind"] == "hearing":
+		var steps: Array = sim.law.make_plan(player, "law_hearing:%d" % int(ev["case"]))
+		if not steps.is_empty():
+			_order({"kind": "call", "tile": steps[0]["walk"], "cmd": ["attend_hearing", ev["id"]]})
 		return
 	if ev["kind"] == "duel":
 		var mark: Vector2i = sim.map.DUEL_SPOT_A if ev["a"] == player.id else sim.map.DUEL_SPOT_B
@@ -2359,6 +2415,41 @@ func _exec(c: String, a: Array):
 			start_chore(str(a[0]))
 		"chore_step":
 			_chore_step()
+		"elder_inspect":
+			if not watch and sim.elders.can_inspect_now(player):
+				_chore_stop("")
+				_pending = {}
+				_walk_path.clear()
+				player.switch_goal("elders:round")
+		"stop_inspection":
+			if player.goal_key == "elders:round":
+				player._abort()
+				player.goal_key = ""
+				player.goal_text = "Standing"
+		"hear_chore_summons":
+			if not watch and sim.elders.can_hear_summons(player) and player.tile == sim.elders._court_tile(0):
+				player.switch_goal("elders:court")
+		"report_confrontation":
+			if not watch and not sim.word.start_report_confrontation(player, int(a[0])):
+				_toast("You can't act on that report right now.")
+		"rest_for_care":
+			if not watch and not sim.outdoors.start_cot_rest(player, Vector2i(int(a[0]), int(a[1]))):
+				_toast("That cot is unavailable.")
+		"treat_patient":
+			if not watch and not sim.outdoors.start_treatment(player, _who(a[0])):
+				_toast("You can't treat this patient right now.")
+		"medicine_job":
+			if not watch and not sim.outdoors.start_medicine_job(player, str(a[0])):
+				_toast("That medicine work is unavailable.")
+		"ward_room":
+			if not watch and not sim.outdoors.start_room_ward(player, str(a[0])):
+				_toast("You can't ward that room right now.")
+		"attend_hearing":
+			var hearing: Dictionary = sim.event_by_id(str(a[0]))
+			if not watch and hearing.get("kind") == "hearing":
+				var steps: Array = sim.law.make_plan(player, "law_hearing:%d" % int(hearing["case"]))
+				if not steps.is_empty() and player.tile == steps[0]["walk"]:
+					_begin_attend(hearing, steps[1], steps[0]["walk"])
 		"work_garden_plot":
 			if not watch and not sim.outdoors.start_player_garden_work(player, str(a[0]), Vector2i(int(a[1]), int(a[2]))):
 				_chore_stop("That bed no longer needs this work, or you're missing a tool.")

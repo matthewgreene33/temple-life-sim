@@ -478,6 +478,17 @@ func _job_spot(job: String) -> Vector2i:
 	return sim.map.BOARD_FRONT
 
 
+func can_inspect_now(elder) -> bool:
+	var round: Dictionary = round_state.get(elder.id, {})
+	var m: float = sim.minute_of_day()
+	return available(elder) and not round.is_empty() and not round["done"] \
+		and m >= float(round["start"]) and m < ROUND_END
+
+
+func can_hear_summons(elder) -> bool:
+	return available(elder) and is_elder(elder) and not _open_cases_of(elder).is_empty()
+
+
 func _plan_round(elder) -> Array:
 	var st: Dictionary = round_state.get(elder.id, {})
 	if st.is_empty() or bool(st["done"]):

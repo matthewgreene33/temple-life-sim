@@ -717,3 +717,24 @@ func test_duel_offered_in_the_self_menu() -> void:
 	var labels: Array = sim.mode._my_events().map(func(e): return e[0])
 	assert_true(labels.any(func(l): return "Go to your duel with" in l), "your duel is offered")
 	H.stop(sim)
+
+
+func test_player_can_do_assigned_hall_work() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var player = sim.mode.player
+	player._abort()
+	player.job = "copy"
+	player.chores_done = false
+	player.job_count = 0
+	sim.speed_index = 1
+	assert_true("copying sutras" in sim.mode.chore_label(), "assigned hall work appears in the player menu")
+	sim.mode.act("chore", [""])
+	for i in 180:
+		sim.mode._process(0.4)
+		H.advance(sim, 1)
+		if player.job_count > 0:
+			break
+	assert_gte(player.job_count, 1, "copying sutras credits the same duty counter as NPC work")
+	H.stop(sim)

@@ -158,10 +158,16 @@ func _draw() -> void:
 func available_action() -> Dictionary:
 	if not controlled or down or fight != null:
 		return {}
+	if goal_key == "elders:round" and (activity != "" or not path.is_empty() or not plan.is_empty()):
+		return {"label": "Stop your inspection round", "kind": "stop"}
 	if activity != "":
 		return {"label": "Stop %s" % _activity_word(), "kind": "stop"}
 	var front: Vector2i = tile + facing
 	var m: float = sim.minute_of_day()
+	if sim.outdoors.is_garden_bed(tile):
+		var job: String = sim.outdoors.garden_job_for(self, tile)
+		if not job.is_empty() and (job != "water" or int(sim.gear.hand_of(self).get("garden_water", 0)) > 0):
+			return {"label": "%s this bed" % sim.outdoors.GARDEN_LABELS[job], "kind": "garden", "job": job}
 
 	# People first: someone in front of you, or right beside you.
 	var person = _person_near(front)
@@ -233,6 +239,8 @@ func interact() -> String:
 			_start("sit", 20.0, "Sitting by the well", _rested)
 		"train":
 			practise_stance("horse")
+		"garden":
+			sim.outdoors.start_player_garden_work(self, a["job"], tile)
 		"dust":
 			var t := tile
 			_start("dust", 6.0 - 3.0 * tv("diligence"), "Dusting the %s" % map.room_name(map.room_at(t)), _player_dusted.bind(t))
@@ -326,6 +334,14 @@ func _activity_word() -> String:
 			return "sleeping"
 		"dust":
 			return "dusting"
+		"garden":
+			return "working the garden"
+		"draw_water":
+			return "filling the bucket"
+		"brew", "refine":
+			return "making medicine"
+		"treat":
+			return "tending the patient"
 		"chat":
 			return "chatting"
 		"train":

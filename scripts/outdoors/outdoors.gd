@@ -330,7 +330,8 @@ func step(m: float) -> void:
 	medicine.step(m)
 	for t in cot_occ.keys():
 		var d = sim.by_id.get(cot_occ[t])
-		if d == null or (d.tile != t and d.path.is_empty() and d.goal_key != "w:care"):
+		if d == null or (d.tile != t and d.path.is_empty() and d.goal_key != "w:care") \
+			or (d.get("controlled") == true and d.activity != "nap"):
 			cot_occ.erase(t)
 
 
@@ -474,8 +475,7 @@ func make_plan(d, key: String) -> Array:
 		if p == null:
 			return []
 		var spot: Vector2i = _beside(p.tile)
-		return [{"walk": spot, "text": "Hurrying to %s with the medicine box" % p.short_name()},
-			{"act": "treat", "mins": 12.0, "text": "Treating %s" % p.short_name(), "done": _treated.bind(d, p)}]
+		return [{"walk": spot, "text": "Hurrying to %s with the medicine box" % p.short_name()}, _treatment_step(d, p)]
 	if key.begins_with("w:ward:"):
 		var room: String = key.substr(7)
 		var spot2: Vector2i = map.rooms[room]["rect"].get_center() if map.rooms.has(room) else d.tile
@@ -497,8 +497,7 @@ func make_plan(d, key: String) -> Array:
 			if cot.x < 0:
 				return []
 			cot_occ[cot] = d.id
-			return [{"walk": cot, "text": "Going to the Medicine Hall to lie down"},
-				{"act": "nap", "mins": 90.0, "text": "Lying on a cot in the Medicine Hall", "done": _rested.bind(d)}]
+			return [{"walk": cot, "text": "Going to the Medicine Hall to lie down"}, _rest_step(d)]
 		"w:brew":
 			var rid: String = medicine.brew_choice(false)
 			if rid == "":
@@ -525,11 +524,22 @@ const GARDEN_VERBS := {"harvest": "Harvesting", "plant": "Planting", "water": "W
 const GARDEN_MINUTES := {"harvest": 5.0, "plant": 6.0, "water": 2.5, "weed": 6.0, "pests": 4.0}
 
 
+func is_garden_bed(tile: Vector2i) -> bool:
+	return garden != null and tile in plot_tiles and map.walkable(tile)
+
+
 func garden_jobs_at(tile: Vector2i) -> Array:
-	var plot: Dictionary = garden.plot_at(tile) if garden != null else {}
-	if plot.is_empty():
+	if not is_garden_bed(tile):
 		return []
+	var plot: Dictionary = garden.plot_at(tile)
 	return GARDEN_LABELS.keys().filter(func(job): return _garden_job_applies(job, plot))
+
+
+func garden_job_for(d, tile: Vector2i) -> String:
+	for job in garden_jobs_at(tile):
+		if garden_tool_message(d, job).is_empty():
+			return job
+	return ""
 
 
 func _garden_job_applies(job: String, plot: Dictionary) -> bool:
@@ -567,29 +577,68 @@ func garden_tool_message(d, job: String) -> String:
 	return ""
 
 
+const GARDEN_TOOLS := {"plant": ["trowel", "hoe"], "weed": ["hoe", "rake"], "water": ["bucket"]}
+
+
+func garden_tool_source(d, job: String) -> Dictionary:
+	var gear = sim.gear
+	for kind in GARDEN_TOOLS.get(job, []):
+		var small: bool = gear.is_small({"kind": kind})
+		if gear.hand_of(d) != null and (not small or gear.sleeve_of(d).size() >= gear.SLEEVE_SLOTS):
+			continue
+		for container in gear.containers.values():
+			if gear.count_in(container, kind) == 0:
+				continue
+			var tile: Vector2i = container["tile"]
+			var access: Vector2i = gear.access_tile(tile, d.tile)
+			if access.x >= 0 and (access == d.tile or not map.find_path(d.tile, access).is_empty()):
+				return {"kind": kind, "tile": tile, "access": access, "name": gear.KINDS[kind]["name"]}
+	return {}
+
+
 func player_garden_steps(d, job: String, tile: Vector2i) -> Array:
-	if garden == null or not _garden_job_applies(job, garden.plot_at(tile)) or garden_tool_message(d, job) != "":
+	if not is_garden_bed(tile) or not _garden_job_applies(job, garden.plot_at(tile)):
 		return []
 	var plan: Array = []
-	if job == "water" and int(sim.gear.hand_of(d).get("garden_water", 0)) <= 0:
-		plan = garden_water_steps()
+	var tool = sim.gear.hand_of(d)
+	if not garden_tool_message(d, job).is_empty():
+		var source := garden_tool_source(d, job)
+		if source.is_empty():
+			return []
+		var chest: Vector2i = source["tile"]
+		plan.append({"walk": source["access"], "text": "Fetching the " + str(source["name"])})
+		plan.append({"cmd": ["gear", "take", chest.x, chest.y, source["kind"]]})
+		tool = null
+	if job == "water" and (tool == null or int(tool.get("garden_water", 0)) <= 0):
+		plan.append_array(garden_water_steps())
 	plan.append({"walk": tile, "text": "Walking to the garden bed"})
 	plan.append({"cmd": ["work_garden_plot", job, tile.x, tile.y]})
 	return plan
 
 
 func start_player_garden_work(d, job: String, tile: Vector2i) -> bool:
-	if garden == null or d.tile != tile or not _garden_job_applies(job, garden.plot_at(tile)) or garden_tool_message(d, job) != "":
+	var step := _garden_activity(d, job, tile)
+	if step.is_empty():
 		return false
+	d._abort()
+	d.plan = [step]
+	d._next_step()
+	return true
+
+
+func _garden_activity(d, job: String, tile: Vector2i) -> Dictionary:
+	if d.tile != tile or d.is_down() or d.fight != null or not is_garden_bed(tile) \
+		or not _garden_job_applies(job, garden.plot_at(tile)) or garden_tool_message(d, job) != "":
+		return {}
 	if job == "water" and int(sim.gear.hand_of(d).get("garden_water", 0)) <= 0:
-		return false
+		return {}
 	var minutes: float = GARDEN_MINUTES[job]
 	if job == "weed" and sim.gear.holding(d, "rake"):
 		minutes = 3.0
 	if job == "harvest" and _has_garden_tool(d, "pruners"):
 		minutes = 3.0
-	d._start("garden", minutes, GARDEN_VERBS[job] + " the garden bed", _finish_player_garden.bind(d, job, tile))
-	return true
+	return {"act": "garden", "mins": minutes, "text": GARDEN_VERBS[job] + " the garden bed",
+		"done": _finish_garden_work.bind(d, job, tile)}
 
 
 func garden_water_steps() -> Array:
@@ -598,10 +647,19 @@ func garden_water_steps() -> Array:
 
 
 func start_garden_bucket_fill(d) -> bool:
-	if d.tile != map.WELL_SIDE or not sim.gear.holding(d, "bucket"):
+	var step := _garden_fill_activity(d)
+	if step.is_empty():
 		return false
-	d._start("draw_water", 4.0, "Filling the garden bucket", _fill_garden_bucket.bind(d))
+	d._abort()
+	d.plan = [step]
+	d._next_step()
 	return true
+
+
+func _garden_fill_activity(d) -> Dictionary:
+	if d.tile != map.WELL_SIDE or d.is_down() or d.fight != null or not sim.gear.holding(d, "bucket"):
+		return {}
+	return {"act": "draw_water", "mins": 4.0, "text": "Filling the garden bucket", "done": _fill_garden_bucket.bind(d)}
 
 
 func _fill_garden_bucket(d) -> void:
@@ -611,9 +669,10 @@ func _fill_garden_bucket(d) -> void:
 	sim.log_event("%s fills a bucket at the well for the garden." % sim.link(d), true)
 
 
-func _finish_player_garden(d, job: String, tile: Vector2i) -> void:
+func _finish_garden_work(d, job: String, tile: Vector2i) -> void:
 	var plot: Dictionary = garden.plot_at(tile)
-	if d.tile != tile or not _garden_job_applies(job, plot) or garden_tool_message(d, job) != "":
+	if d.tile != tile or d.is_down() or d.fight != null or not is_garden_bed(tile) \
+		or not _garden_job_applies(job, plot) or garden_tool_message(d, job) != "":
 		return
 	if job == "water":
 		var bucket: Dictionary = sim.gear.hand_of(d)
@@ -645,6 +704,8 @@ func _garden_plan(d) -> Array:
 	var job: Dictionary = garden.next_job()
 	if job.is_empty():
 		return []
+	if sim.fullplay_rules:
+		return _shared_garden_plan(d, job)
 	var plan: Array = []
 	if job["job"] == "water":
 		plan.append({"walk": map.WELL_SIDE, "text": "Fetching water for the garden"})
@@ -655,6 +716,42 @@ func _garden_plan(d) -> Array:
 		plan.append({"act": "garden", "mins": GARDEN_MINUTES[job["job"]], "text": "%s the %s" % [GARDEN_VERBS[job["job"]], what],
 			"done": _gardened.bind(d, job["job"], [p])})
 	return plan
+
+
+func _shared_garden_plan(d, job: Dictionary) -> Array:
+	var kind: String = job["job"]
+	var plan: Array = []
+	if not garden_tool_message(d, kind).is_empty():
+		var source := garden_tool_source(d, kind)
+		if source.is_empty():
+			return sim.gear.plan_stow(d)
+		plan.append({"walk": source["access"], "text": "Fetching the " + str(source["name"])})
+		plan.append({"call": _borrow_garden_tool.bind(d, source)})
+	if kind == "water":
+		if not sim.gear.holding(d, "bucket") or int(sim.gear.hand_of(d).get("garden_water", 0)) <= 0:
+			plan.append({"walk": map.WELL_SIDE, "text": "Fetching water for the garden"})
+			plan.append({"call": _garden_fill_steps.bind(d)})
+	for plot in job["plots"]:
+		var tile: Vector2i = plot["tile"]
+		plan.append({"walk": tile, "text": "Walking out to the garden"})
+		plan.append({"call": _garden_action_steps.bind(d, kind, tile)})
+	return plan
+
+
+func _borrow_garden_tool(d, source: Dictionary) -> Array:
+	if d.tile == source["access"]:
+		sim.gear.take(d, source["tile"], source["kind"])
+	return []
+
+
+func _garden_fill_steps(d) -> Array:
+	var step := _garden_fill_activity(d)
+	return [step] if not step.is_empty() else []
+
+
+func _garden_action_steps(d, job: String, tile: Vector2i) -> Array:
+	var step := _garden_activity(d, job, tile)
+	return [step] if not step.is_empty() else []
 
 
 func _beside(t: Vector2i) -> Vector2i:
@@ -684,8 +781,93 @@ func _nearest_indoor(from: Vector2i) -> Vector2i:
 
 # ---------------------------------------------------------------- step callbacks
 
+func _rest_step(d) -> Dictionary:
+	return {"act": "nap", "mins": 90.0, "text": "Lying on a cot in the Medicine Hall", "done": _rested.bind(d)}
+
+
+func start_cot_rest(d, cot: Vector2i) -> bool:
+	if d.tile != cot or not cot in cots or cot_occ.get(cot, d.id) != d.id or d.is_down() or d.fight != null:
+		return false
+	var step := _rest_step(d)
+	d._abort()
+	cot_occ[cot] = d.id
+	d.plan = [step]
+	d._next_step()
+	return true
+
+
+func can_treat(doc, patient) -> bool:
+	return doc.id == physician_id and patient != null and patient != doc and not patient.dead \
+		and not patient.gone and patient.fight == null and medicine.needs_care(patient)
+
+
+func _treatment_step(doc, patient) -> Dictionary:
+	return {"act": "treat", "mins": 12.0, "text": "Treating %s" % patient.short_name(),
+		"done": _treated.bind(doc, patient)}
+
+
+func start_treatment(doc, patient) -> bool:
+	if not can_treat(doc, patient) or doc.is_down() or doc.fight != null \
+		or absi(doc.tile.x - patient.tile.x) + absi(doc.tile.y - patient.tile.y) > 2:
+		return false
+	doc._abort()
+	doc.plan = [_treatment_step(doc, patient)]
+	doc._next_step()
+	return true
+
+
+func medicine_job_label(doc, job: String) -> String:
+	if doc.id != physician_id or not has_hall():
+		return ""
+	var refining := job == "refine"
+	if refining and refined_day == sim.day():
+		return ""
+	var recipe: String = medicine.brew_choice(refining)
+	if recipe == "":
+		return ""
+	return ("Refine " if refining else "Brew ") + medicine.remedy_name(recipe)
+
+
+func start_medicine_job(doc, job: String) -> bool:
+	if (job != "brew" and job != "refine") or doc.is_down() or doc.fight != null:
+		return false
+	if doc.tile != (furnace_spot if job == "refine" else brew_spot) or medicine_job_label(doc, job) == "":
+		return false
+	var steps := make_plan(doc, "w:" + job)
+	if steps.size() < 2:
+		return false
+	doc._abort()
+	doc.plan = [steps[1]]
+	doc._next_step()
+	return true
+
+
+func can_ward_room(doc, room: String) -> bool:
+	if doc.id != physician_id or not map.rooms.has(room) or not garden.has("mugwort") \
+		or float(medicine.ward_until.get(room, 0.0)) > sim.total_minutes:
+		return false
+	for id in medicine.illness:
+		var patient = sim.by_id.get(id)
+		var illness: Dictionary = medicine.illness[id]
+		if patient != null and patient.dorm == room and illness["known"] and illness["kind"] == "plague":
+			return true
+	return false
+
+
+func start_room_ward(doc, room: String) -> bool:
+	if doc.is_down() or doc.fight != null or map.room_at(doc.tile) != room or not can_ward_room(doc, room):
+		return false
+	var steps := make_plan(doc, "w:ward:" + room)
+	doc._abort()
+	doc.plan = [steps[1]]
+	doc._next_step()
+	return true
+
+
 func _treated(doc, p) -> void:
-	if absi(doc.tile.x - p.tile.x) + absi(doc.tile.y - p.tile.y) > 2:
+	if p.dead or p.gone or absi(doc.tile.x - p.tile.x) + absi(doc.tile.y - p.tile.y) > 2:
+		return
+	if sim.fullplay_rules and not can_treat(doc, p):
 		return
 	sim.log_event(medicine.treat(doc, p), true)
 

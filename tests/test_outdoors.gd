@@ -162,3 +162,99 @@ func test_plague_spreads_and_quarantine_follows() -> void:
 	assert_false(med.illness.has(zero) and med.illness[zero]["kind"] == "plague", "patient zero is over the cough")
 	assert_true(med.immune.has(zero), "and is immune now")
 	H.stop(sim)
+
+
+func test_garden_context_fetches_a_tool_and_works_the_clicked_bed() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var player = sim.mode.player
+	o.gardener_id = -1
+	player._abort()
+	sim.speed_index = 1
+	var plot: Dictionary = o.garden.plots[0]
+	var tile: Vector2i = plot["tile"]
+	plot["crop"] = ""
+	o.garden.seeds["moon_orchid"] = 1
+	var at: Vector2 = sim.map.tile_center(tile)
+	assert_true(sim.mode._left_click_walk(at), "left-clicking the soil walks to the garden bed")
+	sim.mode._open_context_menu(at, Vector2(200, 160))
+	var menu: PopupMenu = sim.mode._menu
+	var fetch: Callable
+	for group in menu.get_children():
+		if group is PopupMenu:
+			for row in group.item_count:
+				if group.get_item_text(row).begins_with("Fetch ") and group.get_item_text(row).ends_with(" and plant"):
+					fetch = sim.mode._menu_actions[group.get_item_id(row)]
+	menu.hide()
+	assert_true(fetch.is_valid(), "right-clicking the bed offers to fetch a tool and plant")
+	if fetch.is_valid():
+		fetch.call()
+		for i in 250:
+			sim.mode._process(0.4)
+			H.advance(sim, 1)
+			if plot["crop"] != "":
+				break
+	assert_eq(plot["crop"], "moon_orchid", "the command walks to the shed, fetches a real tool and plants the selected bed")
+	assert_true(o._has_garden_tool(player, "trowel") or o._has_garden_tool(player, "hoe"), "the tool actually occupies inventory")
+	player.tile = tile
+	player._abort()
+	plot["growth"] = 1.0
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	assert_true(sim.mode.handle_input(key), "Enter interacts with the bed underfoot")
+	assert_eq(player.activity, "garden", "Enter starts a timed harvest")
+	player._do_activity(5.0)
+	assert_eq(plot["crop"], "", "keyboard harvest uses the same garden stock")
+	H.stop(sim)
+
+
+func test_medicine_hall_uses_same_care_when_physician_is_player_controlled() -> void:
+	var sim = H.start(tree, 555)
+	var o = sim.outdoors
+	var patient = sim.mode.player
+	var doc = sim.by_id[o.physician_id]
+	var cot: Vector2i = o.cots[0]
+	patient._abort()
+	patient.tile = cot
+	patient.wounds["cut"] = 0.7
+	sim.mode.act("rest_for_care", [cot.x, cot.y])
+	assert_eq(patient.activity, "nap", "the player can rest on a Medicine Hall cot")
+	assert_eq(o.cot_occ.get(cot), patient.id, "the same cot reservation keeps other patients off")
+	sim.mode.take_over(doc)
+	doc._abort()
+	doc.tile = o._beside(cot)
+	sim.mode.act("treat_patient", [patient.id])
+	assert_eq(doc.activity, "treat", "a controlled physician can start the existing treatment")
+	doc._do_activity(12.0)
+	assert_true(patient.wounds["cut"] < 0.7, "treatment heals the same wounds as NPC care")
+	assert_true(o.medicine.last_care.has(patient.id), "the treatment obeys the shared care interval")
+	H.stop(sim)
+
+
+func test_npc_gardener_fetches_and_spends_real_bucket_water() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var gardener = sim.by_id[o.gardener_id]
+	gardener._abort()
+	o.weather.kind = "clear"
+	for p in o.garden.plots:
+		p["crop"] = "greens"
+		p["growth"] = 0.1
+		p["water"] = 0.8
+		p["weeds"] = 0.0
+		p["pests"] = false
+	var bed: Dictionary = o.garden.plots[0]
+	bed["water"] = 0.1
+	var plan: Array = o.make_plan(gardener, "w:garden")
+	assert_false(plan.is_empty(), "the gardener plans a visit to the tool chest and the well")
+	for step in plan:
+		if step.has("walk"):
+			gardener.tile = step["walk"]
+		elif step.has("call"):
+			for activity in step["call"].call():
+				activity["done"].call()
+	assert_true(sim.gear.holding(gardener, "bucket"), "the NPC borrows a bucket from the shared chest")
+	assert_eq(bed["water"], 1.0, "the NPC waters the same plots as the player")
+	assert_eq(sim.gear.hand_of(gardener).get("garden_water"), 2, "the NPC spends one of the bucket's three uses")
+	H.stop(sim)

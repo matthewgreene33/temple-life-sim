@@ -257,3 +257,41 @@ func test_elder_meeting_and_lecture_composer_use_scheduled_events() -> void:
 	sim.progression._lecture_speaks(lecture)
 	assert_eq(lecture["composed"]["said"], 2, "later lecture ticks deliver the selected points")
 	H.stop(sim)
+
+
+func test_controlled_elder_can_follow_up_a_delivered_report() -> void:
+	var sim = _start_as_elder()
+	var elder = sim.mode.player
+	var members: Array = sim.cast.filter(func(d): return d.role == "outer")
+	var culprit = members[0]
+	var witness = members[1]
+	elder._abort()
+	elder.tile = sim.map.BOARD_FRONT
+	culprit.tile = elder.tile + Vector2i(1, 0)
+	var incident: Dictionary = sim.word._incident(culprit, "property_damage", "damaged a wall", null, {})
+	sim.word._open_case(incident, witness, elder)
+	var reports: Array = sim.word.reported_cases(elder)
+	assert_eq(reports.size(), 1, "the report reaches the player Elder's case list")
+	if reports.is_empty():
+		H.stop(sim)
+		return
+	sim.mode.act("report_confrontation", [reports[0]["id"]])
+	assert_eq(elder.activity, "court", "the player uses the NPC confrontation action")
+	elder._do_activity(4.0)
+	assert_true(incident["judged"], "the existing ruling logic resolves the report")
+	assert_true(sim.word.reported_cases(elder).is_empty(), "the resolved case leaves the list")
+	H.stop(sim)
+
+
+func test_player_inspection_round_runs_the_npc_plan() -> void:
+	var sim = _start_as_elder()
+	var elder = sim.mode.player
+	elder._abort()
+	sim.total_minutes = float(sim.elders.round_state[elder.id]["start"]) + 1.0
+	sim.mode.act("elder_inspect")
+	assert_eq(elder.goal_key, "elders:round", "the player starts the existing inspection plan")
+	H.advance(sim, 30)
+	assert_gte(sim.elders.inspected_today, 1, "the controlled Elder physically reaches and checks a stop")
+	sim.mode.act("stop_inspection")
+	assert_true(elder.path.is_empty() and elder.plan.is_empty(), "the player can cancel the rest of the round")
+	H.stop(sim)
