@@ -28,6 +28,97 @@ func _place(sim, t: Vector2i) -> void:
 	p.facing = Vector2i(0, 1)
 
 
+func test_stolen_valuable_can_move_between_sleeve_ground_and_chest() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var player = sim.mode.player
+	var owner = sim.cast.filter(func(d): return d != player and not d.items.is_empty())[0]
+	var item: Dictionary = owner.items[0]
+	item["location"] = "carried by " + player.short_name()
+	player.carrying = item
+	sim.speed_index = 1
+	var drop_tile: Vector2i = sim.map.BOARD_FRONT
+	_place(sim, drop_tile)
+	sim.mode.act("valuables_drop", [item["id"]])
+	assert_eq(player.carrying, null, "a ground drop frees the sleeve")
+	var ground: Array = sim.gear.ground_at(drop_tile)
+	assert_eq(ground.size(), 1, "the dropped item is visible through the gear system")
+	if ground.is_empty():
+		H.stop(sim)
+		return
+	var pickup := [drop_tile.x, drop_tile.y, ground[0]["uid"]]
+	_place(sim, player.bed_tile)
+	sim.mode.act("pick_up", pickup)
+	assert_eq(player.carrying, null, "pickup requires standing at the item")
+	_place(sim, drop_tile)
+	sim.mode.act("pick_up", pickup)
+	assert_eq(player.carrying, item, "pickup restores the original item")
+	assert_true(sim.gear.ground_at(drop_tile).is_empty(), "pickup removes the ground copy")
+	_place(sim, player.bed_tile)
+	sim.mode.act("open_own_chest")
+	var buttons: Array = sim.ui.inventory.find_children("*", "Button", true, false)
+	assert_true(buttons.any(func(button): return button.text == "Put in chest"), "the chest offers an inventory action")
+	sim.mode.act("chest_put", [item["id"]])
+	assert_eq(player.carrying, null, "stowing frees the sleeve")
+	assert_eq(item["owner"], owner.id, "stowing does not change ownership")
+	assert_true(sim.mode.chest_contents(player).has(item), "the item appears in the player's chest")
+	assert_false(sim.mode.chest_contents(owner).has(item), "the item is absent from its owner's chest")
+	sim.mode.act("chest_take", [player.id, item["id"]])
+	assert_eq(player.carrying, item, "the same item can be retrieved")
+	assert_false(sim.mode.chest_contents(player).has(item), "retrieval removes the chest copy")
+	H.stop(sim)
+
+
+func test_ground_valuable_reactions_depend_on_finder_and_witnesses() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var player = sim.mode.player
+	var others: Array = sim.cast.filter(func(d): return d != player)
+	var owner = others[0]
+	var opportunist = others[1]
+	var helper = others[2]
+	var item: Dictionary = owner.items[0]
+	item["mark"] = "their name brushed underneath"
+	item["location"] = "carried by " + player.short_name()
+	player.carrying = item
+	var drop_tile: Vector2i = sim.map.BOARD_FRONT
+	_place(sim, drop_tile)
+	sim.gear.drop_valuable(player, int(item["id"]))
+	for d in others:
+		d.asleep = true
+	owner.tile = sim.map.GATE_INSIDE
+	opportunist.tile = drop_tile
+	opportunist.asleep = false
+	opportunist.traits.merge({"greed": 1.0, "honesty": 0.0, "kindness": 0.0, "courage": 0.0}, true)
+	sim.crime.notice_ground_valuable(opportunist, drop_tile)
+	assert_eq(opportunist.carrying, null, "a cautious opportunist leaves the pendant when watched")
+	assert_eq(sim.gear.ground_at(drop_tile).size(), 1, "leaving it makes no transfer")
+	_place(sim, sim.map.GATE_INSIDE)
+	sim.crime.notice_ground_valuable(opportunist, drop_tile)
+	assert_eq(opportunist.carrying, item, "the same opportunist pockets it with no one watching")
+	assert_eq(opportunist.scheme.get("stage"), "carrying", "the finder plans to hide the loot")
+	assert_eq(sim.crime.record_for(item).get("thief"), opportunist.id, "keeping it opens a theft trail")
+	sim.gear.drop_valuable(opportunist, int(item["id"]))
+	helper.tile = drop_tile
+	helper.asleep = false
+	helper.traits.merge({"greed": 0.0, "honesty": 1.0, "kindness": 1.0}, true)
+	sim.crime.notice_ground_valuable(helper, drop_tile)
+	assert_eq(helper.carrying, item, "the honest finder carries the same pendant to its owner")
+	assert_eq(sim.crime.ground_returns.get(helper.id), item["id"], "the finder intends to return it")
+	var plan: Array = sim.crime.make_plan(helper, "crime_return_valuable")
+	assert_true(not plan.is_empty() and plan[0].has("walk"), "the handoff requires travel")
+	sim.crime._deliver_ground_valuable(helper, owner, int(item["id"]))
+	assert_eq(helper.carrying, item, "the pendant cannot be returned remotely")
+	helper.tile = owner.tile
+	sim.crime._deliver_ground_valuable(helper, owner, int(item["id"]))
+	assert_eq(helper.carrying, null, "the handoff frees the finder's sleeve")
+	assert_eq(item["location"], "chest", "the pendant is back with the owner")
+	assert_true(sim.crime.record_for(item).is_empty(), "the active theft trail is closed")
+	H.stop(sim)
+
+
 func test_player_joins_the_cast() -> void:
 	var sim = _start()
 	if sim == null:

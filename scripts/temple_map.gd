@@ -472,6 +472,32 @@ func place_prop(t: Vector2i, prop: String, need: Array) -> bool:
 	return false
 
 
+func has_lantern_span(left: Vector2i) -> bool:
+	var right := left + Vector2i(VectoraithTiles.LANTERN_SPAN, 0)
+	return objects.get(left) == "prop:lantern_string" and objects.get(right) in ["prop:lantern_anchor", "prop:none"]
+
+
+func place_lantern_span(left: Vector2i, need: Array) -> bool:
+	var right := left + Vector2i(VectoraithTiles.LANTERN_SPAN, 0)
+	var previous := {}
+	for t in [left, right]:
+		if need.has(t) or not walkable(t) or objects.has(t):
+			return false
+		previous[t] = kind[idx(t)]
+	objects[left] = "prop:lantern_string"
+	objects[right] = "prop:lantern_anchor"
+	for t in previous:
+		kind[idx(t)] = SOLID
+		astar.set_point_solid(t, true)
+	if _all_reachable(need):
+		return true
+	for t in previous:
+		objects.erase(t)
+		kind[idx(t)] = previous[t]
+		astar.set_point_solid(t, false)
+	return false
+
+
 ## The open plot the layout kept for a building added later (the Medicine Hall), with its ring.
 ## Ponds, trees and props keep off it.
 func spare_plot_tiles() -> Array:
@@ -809,6 +835,22 @@ func forget_old_prints(now: float, max_age: float) -> void:
 
 # ---------------------------------------------------------------- drawing (placeholder art)
 
+func _wall_building(t: Vector2i) -> String:
+	var id: String = room_ids[idx(t)]
+	return rooms.get(id, {}).get("shared_roof", id)
+
+
+func wall_connections(tile: Vector2i) -> int:
+	var building := _wall_building(tile)
+	var mask := 0
+	var offsets := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+	for i in offsets.size():
+		var neighbour: Vector2i = tile + offsets[i]
+		if in_bounds(neighbour) and kind[idx(neighbour)] == WALL and _wall_building(neighbour) == building:
+			mask |= 1 << i
+	return mask
+
+
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	for y in H:
@@ -824,7 +866,7 @@ func _draw() -> void:
 			elif k == WATER:
 				col = WATER_COLOR.lightened(0.05 * float((x + y) % 2))
 			elif k == WALL:
-				col = WALL_COLOR
+				col = rooms.get(rid, {}).get("floor", COURTYARD_A)
 			elif rid == "courtyard":
 				col = COURTYARD_A if (x + y) % 2 == 0 else COURTYARD_B
 			else:
@@ -845,18 +887,10 @@ func _draw() -> void:
 				var stone_tint := Color.WHITE if rid == "courtyard" else Color(1, 1, 1).lerp(col.lightened(0.35), 0.75)
 				VectoraithTiles.draw_floor(self, r, (x * 3 + y * 5 + (x / 3) * 7) % 4, stone_tint)
 			if k == WALL:
-				var wn: bool = in_bounds(t + Vector2i(0, -1)) and kind[idx(t + Vector2i(0, -1))] == WALL
-				var ws: bool = in_bounds(t + Vector2i(0, 1)) and kind[idx(t + Vector2i(0, 1))] == WALL
-				var we: bool = in_bounds(t + Vector2i(1, 0)) and kind[idx(t + Vector2i(1, 0))] == WALL
-				var ww: bool = in_bounds(t + Vector2i(-1, 0)) and kind[idx(t + Vector2i(-1, 0))] == WALL
-				var vert: bool = (wn or ws) and not (we or ww)
-				VectoraithTiles.draw_wall(self, r, Color.WHITE, vert)
-				# Depth: the wall casts a soft shadow onto the floor to its south and east.
-				if not ws and in_bounds(t + Vector2i(0, 1)) and kind[idx(t + Vector2i(0, 1))] != WALL:
-					draw_rect(Rect2(r.position + Vector2(0, TILE), Vector2(TILE, 7)), Color(0, 0, 0, 0.26))
-					draw_rect(Rect2(r.position + Vector2(0, TILE + 7), Vector2(TILE, 4)), Color(0, 0, 0, 0.12))
-				if vert and not we and in_bounds(t + Vector2i(1, 0)) and kind[idx(t + Vector2i(1, 0))] != WALL:
-					draw_rect(Rect2(r.position + Vector2(TILE, 0), Vector2(6, TILE)), Color(0, 0, 0, 0.2))
+				var wall_floor := Color.WHITE.lerp(col.lightened(0.35), 0.75) if rooms.has(rid) else Color.WHITE
+				VectoraithTiles.draw_floor(self, r, (x * 3 + y * 5 + (x / 3) * 7) % 4, wall_floor)
+				if not VectoraithTiles.draw_wall(self, r, wall_connections(t)):
+					draw_rect(r, WALL_COLOR)
 			if k == GROUND and paths.has(t):
 				draw_rect(r.grow(-1.0), col.darkened(0.14))
 			if k == FLOOR and rid != "courtyard" and dust[i] > 0.02:
@@ -876,9 +910,18 @@ func _draw() -> void:
 		VectoraithTiles.draw_pond(self, Rect2(Vector2(pr.position) * TILE, Vector2(pr.size) * TILE), frame, variant)
 	for sp in bridges:
 		VectoraithTiles.draw_bridge(self, Rect2(Vector2(sp.position.x * TILE - 4, sp.position.y * TILE + 2), Vector2(sp.size.x * TILE + 8, 28)))
+	# Building shadows belong to the ground layer so they never darken a passing sprite.
+	for id in rooms.keys():
+		if id == "courtyard" or rooms[id].has("shared_roof"):
+			continue
+		var room: Rect2i = rooms[id]["rect"]
+		var foot := Rect2(Vector2(room.position * TILE), Vector2(room.size * TILE))
+		draw_rect(Rect2(Vector2(foot.position.x + 6, foot.end.y), Vector2(foot.size.x, 12)), Color(0, 0, 0, 0.17))
+		draw_rect(Rect2(Vector2(foot.end.x, foot.position.y), Vector2(6, foot.size.y + 8)), Color(0, 0, 0, 0.12))
 	for st in steps:
-		for j in 4:
-			draw_rect(Rect2(Vector2(st.x * TILE + 2, st.y * TILE + 3 + j * 7), Vector2(TILE - 4, 3)), COURTYARD_A.lightened(0.18))
+		if not VectoraithTiles.draw_stone_steps(self, Rect2(Vector2(st * TILE), Vector2(TILE, TILE))):
+			for j in 4:
+				draw_rect(Rect2(Vector2(st.x * TILE + 2, st.y * TILE + 3 + j * 7), Vector2(TILE - 4, 3)), COURTYARD_A.lightened(0.18))
 	for t in objects.keys():
 		_draw_object(t, objects[t])
 
@@ -906,7 +949,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2(rr.position.x * TILE + 6, rr.position.y * TILE + 21), 0.0, Vector2(1.0, 1.0 / OBLIQUE_Y))   # upright text
 		draw_string(font, Vector2.ZERO, rooms[id]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.92, 0.75))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	draw_string(font, Vector2(BOARD.x * TILE - 30, BOARD.y * TILE - 4), "Notice Board", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 0.85))
+	if not VectoraithTiles.has_prop("notice_board"):
+		draw_string(font, Vector2(BOARD.x * TILE - 30, BOARD.y * TILE - 4), "Notice Board", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 0.85))
 	for lb in labels:
 		var lt: Vector2i = lb["tile"]
 		var lc := Color(0.2, 0.15, 0.1, 0.8) if lb.get("dark", false) else Color(1, 0.92, 0.75)
@@ -971,18 +1015,17 @@ func _draw_object(t: Vector2i, what: String) -> void:
 		"statue":
 			_draw_focus(t, p)
 		"altar":
-			draw_rect(Rect2(p + Vector2(1, 6), Vector2(30, 20)), Color(0.55, 0.12, 0.10))
+			if not VectoraithTiles.draw_prop(self, "altar_shrine", p):
+				draw_rect(Rect2(p + Vector2(1, 6), Vector2(30, 20)), Color(0.55, 0.12, 0.10))
 		"cushion":
 			draw_circle(c, 9, Color(0.85, 0.52, 0.18))
-		"bed":
-			if VectoraithTiles.has_prop("bench_half"):
-				VectoraithTiles.draw_prop(self, "bench_half", p, Color(0.92, 0.86, 0.72))     # a plank cot
-				draw_rect(Rect2(p + Vector2(5, 4), Vector2(22, 6)), Color(0.95, 0.93, 0.88))   # pillow
-				VectoraithTiles.draw_prop(self, "chest", p + Vector2(4, 12), Color.WHITE)       # chest at the foot, from the pack
-			else:
-				draw_rect(Rect2(p + Vector2(3, 3), Vector2(26, 26)), Color(0.78, 0.72, 0.58))
-				draw_rect(Rect2(p + Vector2(5, 4), Vector2(22, 7)), Color(0.95, 0.93, 0.88))
-				draw_rect(Rect2(p + Vector2(9, 22), Vector2(14, 8)), Color(0.42, 0.24, 0.12))
+		"bed", "cot":
+			if not VectoraithTiles.draw_cot(self, p, what == "bed"):
+				draw_rect(Rect2(p + Vector2(2, 3), Vector2(28, 17)), Color(0.78, 0.72, 0.58))
+				draw_rect(Rect2(p + Vector2(4, 5), Vector2(8, 12)), Color(0.95, 0.93, 0.88))
+				if what == "bed":
+					var coffer := VectoraithTiles.BED_CHEST_RECT
+					draw_rect(Rect2(p + coffer.position, coffer.size), Color(0.42, 0.24, 0.12))
 		"table":
 			# the pack's wooden bench planks, tinted to a darker table
 			if not VectoraithTiles.draw_prop(self, "bench_half", p + Vector2(0, 2), Color(0.78, 0.56, 0.38)):
@@ -990,9 +1033,9 @@ func _draw_object(t: Vector2i, what: String) -> void:
 		"seat":
 			if not VectoraithTiles.draw_prop(self, "bench_half", p):
 				draw_rect(Rect2(p + Vector2(4, 10), Vector2(24, 12)), Color(0.36, 0.22, 0.12))
-		"stove":
-			draw_rect(Rect2(p + Vector2(1, 4), Vector2(30, 26)), Color(0.30, 0.28, 0.27))
-			draw_circle(c + Vector2(0, 4), 6, Color(0.95, 0.45, 0.12))
+		"stove", "pill_furnace":
+			if not VectoraithTiles.draw_stove(self, p):
+				draw_rect(Rect2(p + Vector2(1, 4), Vector2(30, 26)), Color(0.30, 0.28, 0.27))
 		"woodpile":
 			if not VectoraithTiles.draw_prop(self, "logs", p):
 				for j in 3:
@@ -1002,9 +1045,10 @@ func _draw_object(t: Vector2i, what: String) -> void:
 				draw_rect(Rect2(p + Vector2(1, 9), Vector2(30, 14)), Color(0.44, 0.29, 0.16))
 				draw_circle(p + Vector2(4, 16), 5, Color(0.12, 0.08, 0.05))
 		"board":
-			draw_rect(Rect2(p + Vector2(0, 2), Vector2(32, 26)), Color(0.40, 0.24, 0.12))
-			draw_rect(Rect2(p + Vector2(4, 6), Vector2(10, 12)), Color(0.96, 0.93, 0.82))
-			draw_rect(Rect2(p + Vector2(17, 8), Vector2(11, 14)), Color(0.96, 0.93, 0.82))
+			if not VectoraithTiles.has_prop("notice_board"):   # otherwise drawn by a y-sorted TallProp
+				draw_rect(Rect2(p + Vector2(0, 2), Vector2(32, 26)), Color(0.40, 0.24, 0.12))
+				draw_rect(Rect2(p + Vector2(4, 6), Vector2(10, 12)), Color(0.96, 0.93, 0.82))
+				draw_rect(Rect2(p + Vector2(17, 8), Vector2(11, 14)), Color(0.96, 0.93, 0.82))
 		"burner":
 			if not VectoraithTiles.draw_prop(self, "urn", p):
 				draw_circle(c, 12, Color(0.55, 0.42, 0.22))
@@ -1032,8 +1076,15 @@ func _draw_object(t: Vector2i, what: String) -> void:
 			draw_rect(Rect2(p + Vector2(0, 14), Vector2(TILE, 3)), Color(0.42, 0.28, 0.16))
 		"secret_door":
 			draw_rect(Rect2(p + Vector2(4, 2), Vector2(24, 28)), WALL_COLOR.lightened(0.08))
-		"cot", "chest", "screen", "paving", "stage", "herb", "cabbage":
-			draw_rect(Rect2(p + Vector2(3, 3), Vector2(26, 26)), _prop_colour(what))
+		"screen":
+			if not VectoraithTiles.draw_facade_piece(self, "window", Rect2(p + Vector2(2, 0), Vector2(28, 30))):
+				draw_rect(Rect2(p + Vector2(3, 3), Vector2(26, 26)), _prop_colour(what))
+		"paving":
+			if not VectoraithTiles.draw_floor(self, Rect2(p, Vector2(TILE, TILE)), 0):
+				draw_rect(Rect2(p, Vector2(TILE, TILE)), _prop_colour(what))
+		"stage":
+			if not VectoraithTiles.draw_terrain(self, Rect2(p, Vector2(TILE, TILE)), "planks", 0):
+				draw_rect(Rect2(p, Vector2(TILE, TILE)), _prop_colour(what))
 		_:
 			if PROP_ART.has(what) and VectoraithTiles.draw_prop(self, PROP_ART[what], p):
 				return
@@ -1048,8 +1099,9 @@ const PROP_ART := {
 	"coal": "jar", "forge": "urn", "anvil": "jar", "jar_shelf": "crates", "furnace": "urn", "tablet": "stele", "bone_niche": "stele",
 	"ledger_shelf": "crates", "tub": "barrel", "bucket": "barrel", "rice_sack": "jar", "great_bell": "urn", "great_drum": "barrel",
 	"lumber": "logs", "tool_rack": "fence", "small_altar": "urn", "grave": "stele", "armillary": "urn", "watch_post": "lantern_post",
-	"lantern": "lantern_post", "rock": "bush", "cot": "bench_half", "chest": "chest",
+	"lantern": "lantern_post", "rock": "bush", "chest": "chest", "herb": "herb_bed", "cabbage": "cabbage_head",
 	"broom_cabinet": "crates", "tool_chest": "chest",
+	"herb_cabinet": "chest",
 }
 
 

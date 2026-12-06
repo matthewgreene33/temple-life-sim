@@ -42,6 +42,7 @@ static var history_years := 0
 static var characters: Array = []    # hand-made characters for this game (see blank_character())
 static var play_as := -1             # index into characters of the one the player plays, or -1
 static var start_watch := false
+static var playable_elder_start := true
 static var swords: Array = []        # hand-made swords for this game: they wait on the weapon rack
 
 
@@ -55,6 +56,7 @@ static func reset() -> void:
 	characters = []
 	play_as = -1
 	start_watch = false
+	playable_elder_start = true
 	swords = []
 
 
@@ -65,7 +67,8 @@ static func size_scale() -> float:
 static func to_dict() -> Dictionary:
 	return {"active": active, "season_seed": season_seed, "temple_size": temple_size, "disciples": disciples,
 		"elders": elders, "history_years": history_years, "characters": characters.duplicate(true),
-		"play_as": play_as, "start_watch": start_watch, "swords": swords.duplicate(true)}
+		"play_as": play_as, "start_watch": start_watch, "swords": swords.duplicate(true),
+		"playable_elder_start": playable_elder_start}
 
 
 static func from_dict(d: Dictionary) -> void:
@@ -85,6 +88,8 @@ static func from_dict(d: Dictionary) -> void:
 	if play_as >= characters.size():
 		play_as = -1
 	start_watch = bool(d.get("start_watch", false))
+	# Older Seasons replay the same outer-disciple start they originally used.
+	playable_elder_start = bool(d.get("playable_elder_start", false))
 	for s in d.get("swords", []):
 		if s is Dictionary:
 			swords.append(s)
@@ -103,6 +108,10 @@ static func player_character() -> Dictionary:
 	if play_as >= 0 and play_as < characters.size():
 		return characters[play_as]
 	return {}
+
+
+static func player_is_elder() -> bool:
+	return active and playable_elder_start and player_character().get("role", "") == "elder"
 
 
 ## How many outer disciples and extra Elders this Season's cast needs, before any random roll.

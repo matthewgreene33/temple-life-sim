@@ -63,8 +63,11 @@ func test_poison_plot_points_at_the_cook() -> void:
 	H.advance(sim, 3 * 1440)
 	var joined := "\n".join(H.plain_feed(sim))
 	assert_true(k.rat_bane < 3, "rat bane was taken")
-	assert_true(victim.memories.any(func(m): return "Poison" in m["text"]) or "collapses" in joined or "doubles over" in joined, "the target was poisoned")
-	assert_true("questions" in joined or "Nobody is named" in joined or "names" in joined, "someone investigated")
+	var sick: bool = victim.memories.any(func(m): return "Poison" in m["text"]) or "collapses" in joined or "doubles over" in joined
+	var intercepted: bool = k.plots.values().any(func(plot): return plot["target"] == target_id and plot.get("intercepted", false))
+	assert_true(sick or intercepted, "the plot reaches a bowl and is either intercepted or affects its target")
+	if sick and not intercepted:
+		assert_true("questions" in joined or "Nobody is named" in joined or "names" in joined, "someone investigated")
 	H.stop(sim)
 
 
@@ -93,6 +96,8 @@ func test_cooking_is_real_ingredients_and_skill() -> void:
 	var ev := _meal_ev(sim, "breakfast")
 	assert_false(ev.is_empty(), "breakfast is on the schedule")
 	c.activity = "cook"
+	c.tile = sim.map.COOK_SPOT
+	c.asleep = false
 
 	# 1. A meal spends a staple, a side, water and firewood.
 	_restock(k)
@@ -168,4 +173,100 @@ func test_cooking_is_real_ingredients_and_skill() -> void:
 		k._serve(ev, "g:%d" % i)
 		stale_q += float(k.meal["quality"])
 	assert_true(fresh_q > stale_q, "fresh ingredients cook better than stale ones")
+	H.stop(sim)
+
+
+func test_kitchen_is_an_attached_room_with_a_working_door() -> void:
+	var sim = H.start(tree, 777)
+	var map = sim.map
+	var k = sim.kitchen
+	assert_eq(map.room_at(map.COOK_SPOT), "kitchen", "the stove is in the side kitchen")
+	assert_eq(map.room_at(map.seats[0]), "refectory", "dining seats stay in the refectory")
+	var door: Vector2i = map.rooms["kitchen"]["doors"][0]
+	for spot in [map.COOK_SPOT, k.PANTRY_SPOT, k.SHELF_SPOT, k.VAT_SPOT, k.BIN_SPOT]:
+		assert_eq(map.room_at(spot), "kitchen", "service takes place in the attached room")
+		var route: Array = map.find_path(map.REFECTORY_ENTRY, spot)
+		assert_true(route.has(door), "the inside doorway connects the refectory and each kitchen station")
+	H.stop(sim)
+
+
+func test_cook_can_intercept_a_bowl_without_inventing_a_suspect() -> void:
+	var sim = H.start(tree, 4242)
+	var k = sim.kitchen
+	var c = k.cook()
+	var ev := _meal_ev(sim, "breakfast")
+	var target = sim.cast.filter(func(d): return d != c)[0]
+	var schemer = sim.cast.filter(func(d): return d != c and d != target)[0]
+	var key := "%d:%s" % [sim.day(), ev["id"]]
+	c.tile = sim.map.REFECTORY_ENTRY
+	c.activity = "cook"
+	c.asleep = false
+	assert_eq(k._at_the_stove(ev), null, "a distant cooking activity is not hands-on work")
+	c.tile = sim.map.COOK_SPOT
+	assert_eq(k._at_the_stove(ev), c, "the cook works once at the stove")
+	var plot := 300
+	k.plots[plot] = {"schemer": schemer.id, "target": target.id, "witnesses": {}}
+	k.tainted[target.id] = {"by": schemer.id, "dose": 0.9, "plot": plot}
+	_restock(k)
+	k._prepare_meal(c, key, k.PREP_MINUTES)
+	assert_eq(c.goal_text, "Cooking at the stove", "preparation moves to the cooking stage")
+	assert_true(k.request_bowl_inspection(c, ev), "the cook can ask to inspect this service")
+	k._prepare_meal(c, key, k.STOVE_MINUTES)
+	k._serve(ev, key)
+	assert_true(k.meal["intercepted"].has(target.id), "the prepared cook replaces the disturbed bowl")
+	assert_false(k.tainted.has(target.id), "the original bowl is no longer on the serving shelf")
+	assert_true(k.plots[plot]["witnesses"].is_empty(), "finding the bowl does not create eyewitness testimony")
+	c.tile = k.SHELF_SPOT
+	assert_true(k.take_meal_tray(c), "the inspected replacement can be carried to the table")
+	target.seat = sim.map.seats[0]
+	c.tile = target.seat
+	assert_true(k.serve_meal_table(c, k._table_tile(target.seat)), "the cook serves the replacement")
+	var before: float = target.wounds.get("poison", 0.0)
+	k.on_eat(target, ev)
+	assert_eq(target.wounds.get("poison", 0.0), before, "the recipient eats without taking poison damage")
+	H.stop(sim)
+
+
+func test_cooked_food_reaches_each_table_only_when_someone_serves_it() -> void:
+	var sim = H.start(tree, 777)
+	var k = sim.kitchen
+	var cook = k.cook()
+	var player = sim.mode.player
+	cook.tile = sim.map.COOK_SPOT
+	cook.activity = "cook"
+	cook.asleep = false
+	_restock(k)
+	k._serve(_meal_ev(sim, "breakfast"), "service:test")
+	assert_false(k.food_is_out(), "cooking alone puts nothing on the tables")
+	var tables: Array = k.meal["tables"].keys()
+	assert_eq(tables.size(), 2, "each long table has its own service")
+	if tables.size() != 2:
+		H.stop(sim)
+		return
+	var first = sim.cast.filter(func(d): return d != player and d != cook)[0]
+	var second = sim.cast.filter(func(d): return d != player and d != cook and d != first)[0]
+	first.seat = k.meal["tables"][tables[0]][0]
+	second.seat = k.meal["tables"][tables[1]][0]
+	assert_false(k.take_meal_tray(cook), "the cook must walk to the shelf to take a tray")
+	var pick_up: Array = k.make_plan(cook, "kitchen:serve_meal")
+	assert_eq(pick_up[0]["walk"], k.SHELF_SPOT, "the NPC plan approaches the shelf")
+	cook.tile = k.SHELF_SPOT
+	assert_true(k.take_meal_tray(cook), "the NPC takes a physical tray")
+	var deliver: Array = k.make_plan(cook, "kitchen:serve_meal")
+	assert_true(deliver[0].has("walk"), "the NPC must carry the tray into the refectory")
+	assert_false(k.serve_meal_table(cook, k._table_tile(first.seat)), "a tray cannot be served from the kitchen")
+	cook.tile = first.seat
+	assert_true(k.serve_meal_table(cook, k._table_tile(first.seat)), "the first table can eat after the NPC arrives")
+	assert_true(k.food_for(first), "the first diner now has a bowl")
+	assert_false(k.food_for(second), "the other table is still waiting")
+	player.tile = k.SHELF_SPOT
+	sim.speed_index = 1
+	sim.mode.act("take_meal_tray")
+	assert_true(k.has_tray(player), "the player uses the same shelf")
+	player.tile = second.seat
+	var tile: Vector2i = k._table_tile(second.seat)
+	sim.mode.act("serve_meal_tray", [tile.x, tile.y])
+	assert_true(k.food_for(second), "the player can serve the second table")
+	assert_false(k.has_tray(player), "serving uses the carried tray")
+	assert_false(k.tray_available(), "neither table can get a duplicate tray")
 	H.stop(sim)

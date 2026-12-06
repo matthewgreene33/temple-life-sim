@@ -4,6 +4,7 @@ extends Node2D
 ## and comes back when the room is empty and the pointer has left.
 
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
+const FigureClearance = preload("res://scripts/render/figure_clearance.gd")
 const ROOF_REGION := Rect2(32, 56, 32, 32)
 const COVER_ALPHA := 0.96
 const FADE_SPEED := 4.0
@@ -14,6 +15,7 @@ var alpha := {}          # room id -> current opacity
 var _atlas: AtlasTexture
 var hovered_room := ""
 var _gold: AtlasTexture
+var _figures: Array[Rect2] = []
 
 
 func _ready() -> void:
@@ -21,37 +23,57 @@ func _ready() -> void:
 
 
 func _rooms_south_first() -> Array:
-	var ids: Array = sim.map.rooms.keys()
+	var ids: Array = sim.map.rooms.keys().filter(func(id): return id != "courtyard" and not sim.map.rooms[id].has("shared_roof"))
 	ids.sort_custom(func(a, b): return sim.map.rooms[a]["rect"].end.y > sim.map.rooms[b]["rect"].end.y)
 	return ids
+
+
+static func cover_bounds(foot: Rect2) -> Rect2:
+	return Rect2(foot.position - Vector2(4, FACADE_H), foot.size + Vector2(8, FACADE_H))
+
+
+func _room_foot(id: String) -> Rect2:
+	var rr: Rect2i = sim.map.rooms[id]["rect"]
+	var tile: float = sim.map.TILE
+	return Rect2(Vector2(rr.position) * tile, Vector2(rr.size) * tile)
+
+
+func _collect_figures() -> void:
+	_figures.clear()
+	for d in sim.cast:
+		if FigureClearance.visible_walker(d, sim.map):
+			_figures.append(FigureClearance.body(to_local(d.global_position), sim.map.OBLIQUE_Y))
 
 
 func _process(delta: float) -> void:
 	if sim == null or sim.map == null:
 		return
-	var mouse: Vector2 = get_global_mouse_position()
+	_collect_figures()
+	var mouse: Vector2 = get_local_mouse_position()
 	var mouse_tile: Vector2i = sim.map.world_to_tile(mouse)
 	hovered_room = ""
+	var ids := _rooms_south_first()
 	# The raised roof and the front facade are what you see, so hover tests that silhouette first.
-	for id in _rooms_south_first():
-		var rr: Rect2i = sim.map.rooms[id]["rect"]
-		var T: int = sim.map.TILE
-		var foot := Rect2(Vector2(rr.position) * T, Vector2(rr.size) * T)
-		var silhouette := Rect2(foot.position - Vector2(0, FACADE_H), foot.size + Vector2(0, FACADE_H))
-		if id != "courtyard" and float(alpha.get(id, COVER_ALPHA)) > 0.3 and silhouette.has_point(mouse):
+	for id in ids:
+		if float(alpha.get(id, COVER_ALPHA)) > 0.3 and cover_bounds(_room_foot(id)).has_point(mouse):
 			hovered_room = id
 			break
 	if hovered_room == "" and sim.map.in_bounds(mouse_tile):
 		hovered_room = sim.map.room_at(mouse_tile)
+		hovered_room = sim.map.rooms.get(hovered_room, {}).get("shared_roof", hovered_room)
 	var occupied := {}
 	for d in sim.cast:
 		if d.get("gone"):
 			continue
 		var rid: String = sim.map.room_at(d.tile)
 		if rid != "":
+			rid = sim.map.rooms.get(rid, {}).get("shared_roof", rid)
 			occupied[rid] = true
-	for id in sim.map.rooms.keys():
-		if id == "courtyard":
+	for id in ids:
+		# A fade-in can resume after a walker clears the eaves. Hide immediately on overlap
+		# so entering from outside or crossing a doorway never has a clipped frame.
+		if FigureClearance.overlaps(cover_bounds(_room_foot(id)), _figures):
+			alpha[id] = 0.0
 			continue
 		var want: float = COVER_ALPHA
 		if id == hovered_room or occupied.has(id):
@@ -87,43 +109,19 @@ func _style_for(id: String) -> Dictionary:
 	return {"wall": "wall_white", "tint": Color.WHITE, "roof_tint": Color(1.0, 0.92, 0.85), "gold": false}
 
 
-var _caps: Array = []
-var _caps_built := false
-
-
-## Walls stand up: a slate cap with a bright edge rises over the floor to the north of every
-## horizontal wall, so walls read as having height, not as painted lines.
-func _draw_wall_caps() -> void:
-	var m = sim.map
-	if not _caps_built:
-		_caps_built = true
-		for y in m.H:
-			for x in m.W:
-				var t := Vector2i(x, y)
-				if m.kind[m.idx(t)] != m.WALL:
-					continue
-				var north_wall: bool = m.in_bounds(t + Vector2i(0, -1)) and m.kind[m.idx(t + Vector2i(0, -1))] == m.WALL
-				var south_wall: bool = m.in_bounds(t + Vector2i(0, 1)) and m.kind[m.idx(t + Vector2i(0, 1))] == m.WALL
-				var side: bool = (m.in_bounds(t + Vector2i(1, 0)) and m.kind[m.idx(t + Vector2i(1, 0))] == m.WALL) or (m.in_bounds(t + Vector2i(-1, 0)) and m.kind[m.idx(t + Vector2i(-1, 0))] == m.WALL)
-				if not north_wall and (side or not south_wall):
-					_caps.append(t)
-	var T: int = m.TILE
-	for t in _caps:
-		if m.kind[m.idx(t)] != m.WALL:
-			continue
-		var p := Vector2(t.x * T, t.y * T)
-		draw_rect(Rect2(p + Vector2(-1, -22), Vector2(T + 2, 22)), Color(0.22, 0.24, 0.29))
-		draw_rect(Rect2(p + Vector2(-1, -22), Vector2(T + 2, 4)), Color(0.50, 0.52, 0.58))
-		draw_rect(Rect2(p + Vector2(-1, -5), Vector2(T + 2, 5)), Color(0.55, 0.14, 0.12))
-
-
 func _draw_exterior() -> void:
 	var g: Vector2i = sim.map.GATE_INSIDE
 	var T: int = sim.map.TILE
 	# The gate arch spans the path; the lions flank it.
-	VectoraithTiles.draw(self, "gate_arch", Vector2(g.x * T, (g.y + 1) * T - 32))
-	VectoraithTiles.draw(self, "lion_l", Vector2((g.x - 3) * T, g.y * T))
-	VectoraithTiles.draw(self, "lion_r", Vector2((g.x + 3) * T, g.y * T))
+	_draw_exterior_piece("gate_arch", Vector2(g.x * T, (g.y + 1) * T - 32))
+	_draw_exterior_piece("lion_l", Vector2((g.x - 3) * T, g.y * T))
+	_draw_exterior_piece("lion_r", Vector2((g.x + 3) * T, g.y * T))
+
+
+func _draw_exterior_piece(name: String, anchor: Vector2) -> void:
+	var piece := VectoraithTiles.crop_rect(name, anchor)
+	if not piece.is_empty() and not FigureClearance.overlaps(piece[1], _figures):
+		VectoraithTiles.draw(self, name, anchor)
 
 
 func _draw() -> void:
@@ -131,7 +129,6 @@ func _draw() -> void:
 	if tex == null or sim == null or sim.map == null:
 		return
 	_draw_exterior()
-	_draw_wall_caps()
 	if _atlas == null:
 		_atlas = AtlasTexture.new()
 		_atlas.atlas = tex
@@ -151,7 +148,7 @@ func _draw() -> void:
 		if a <= 0.01:
 			continue
 		var r: Rect2i = sim.map.rooms[id]["rect"]
-		var foot := Rect2(Vector2(r.position) * T, Vector2(r.size) * T)
+		var foot := _room_foot(id)
 		var roof := Rect2(foot.position - Vector2(0, FACADE_H), foot.size)
 		var facade := Rect2(Vector2(foot.position.x, foot.end.y - FACADE_H), Vector2(foot.size.x, FACADE_H))
 		var style: Dictionary = _style_for(id)
@@ -160,9 +157,6 @@ func _draw() -> void:
 			atlas = _gold   # the Hall gets the golden palace roof
 		var roof_col: Color = style["roof_tint"]
 		var wall_col: Color = style["tint"]
-		# A soft drop shadow on the ground in front of the building.
-		draw_rect(Rect2(foot.position + Vector2(6, foot.size.y), Vector2(foot.size.x, 12)), Color(0, 0, 0, 0.30 * a))
-		draw_rect(Rect2(foot.position + Vector2(foot.size.x, FACADE_H), Vector2(8, foot.size.y - FACADE_H + 12)), Color(0, 0, 0, 0.20 * a))
 		# Front facade: red panels, lattice windows, and doors where the room opens to the south.
 		var door_xs := {}
 		for d in sim.map.rooms[id]["doors"]:

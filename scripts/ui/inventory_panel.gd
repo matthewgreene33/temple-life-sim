@@ -7,6 +7,7 @@ const Style = preload("res://scripts/ui/ui_style.gd")
 var sim
 var ui
 var _box: VBoxContainer
+var _chest_owner = null
 
 
 func _ready() -> void:
@@ -23,15 +24,27 @@ func _ready() -> void:
 	offset_right = 180
 	offset_top = -150
 	offset_bottom = 150
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = 270.0
+	add_child(scroll)
 	_box = VBoxContainer.new()
-	add_child(_box)
+	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_box)
 	visible = false
 
 
 func toggle() -> void:
 	visible = not visible
 	if visible:
+		_chest_owner = null
 		refresh()
+
+
+func open_chest(owner) -> void:
+	_chest_owner = owner
+	visible = true
+	refresh()
 
 
 func refresh() -> void:
@@ -39,15 +52,22 @@ func refresh() -> void:
 		return
 	var p = sim.mode.player
 	for c in _box.get_children():
+		_box.remove_child(c)
 		c.queue_free()
 	var head := HBoxContainer.new()
 	_box.add_child(head)
-	var title := Style.label("Your things (E to close)", 17)
+	var heading := "Your things (E to close)"
+	if _chest_owner != null:
+		heading = "Your chest" if _chest_owner == p else "%s's chest" % _chest_owner.short_name()
+	var title := Style.label(heading, 17)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var close := Style.button("X", false)
 	close.pressed.connect(func(): visible = false)
 	head.add_child(close)
+	if _chest_owner != null:
+		_show_chest(p, _chest_owner)
+		return
 	_box.add_child(Style.label("Coins: %d" % p.coins, 14))
 	var g = sim.gear
 	var h = g.hand_of(p)
@@ -73,7 +93,47 @@ func refresh() -> void:
 		_box.add_child(Style.label("  %s (%s), %s" % [it["name"], it["mark"], where], 13))
 	if p.carrying != null:
 		_box.add_child(Style.label("Hidden in your sleeve", 15, Color(0.95, 0.6, 0.5)))
-		_box.add_child(Style.label("  %s (%s), belongs to %s" % [p.carrying["name"], p.carrying["mark"], sim.by_id[p.carrying["owner"]].short_name()], 13))
+		var item: Dictionary = p.carrying
+		_row(_valuable_label(item), "Drop here", _move_item.bind("valuables_drop", [item["id"]]))
+		var chest := Style.button("Go to your chest", false)
+		chest.pressed.connect(sim.mode.order_own_chest)
+		_box.add_child(chest)
+
+
+func _valuable_label(item: Dictionary) -> String:
+	var owner = sim.by_id[item["owner"]]
+	return "%s (%s) · %s" % [item["name"], item["mark"], owner.short_name()]
+
+
+func _show_chest(player, owner) -> void:
+	if player.tile != owner.bed_tile or player.gone:
+		_box.add_child(Style.label("Stand at the chest to use it.", 13))
+		return
+	var contents: Array = sim.mode.chest_contents(owner)
+	if contents.is_empty():
+		_box.add_child(Style.label("Empty", 13))
+	for item in contents:
+		var item_id: int = item["id"]
+		if player.carrying == null and (owner == player or item["owner"] == owner.id):
+			var verb := "Take" if owner == player else "Steal"
+			_row(_valuable_label(item), verb, _move_item.bind("chest_take", [owner.id, item_id]))
+		else:
+			_box.add_child(Style.label(_valuable_label(item), 13))
+	if player.carrying != null:
+		_box.add_child(Style.label("In your sleeve", 15, Color(0.95, 0.6, 0.5)))
+		var held: Dictionary = player.carrying
+		if owner == player:
+			_row(_valuable_label(held), "Put in chest", _move_item.bind("chest_put", [held["id"]]))
+		else:
+			_box.add_child(Style.label(_valuable_label(held), 13))
+
+
+func _move_item(command: String, args: Array) -> void:
+	if sim.speed_index == 0:
+		sim.mode._toast("Resume time to move the item.")
+		return
+	if sim.mode._can_move_items():
+		sim.mode.act(command, args)
 
 
 func _row(text: String, button: String, fn: Callable) -> void:

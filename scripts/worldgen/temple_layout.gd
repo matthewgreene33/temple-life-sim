@@ -1249,16 +1249,24 @@ static func _refectory(L: Dictionary, r: Rect2i, mirror: bool) -> void:
 		return r.position + Vector2i((r.size.x - 1 - rel.x) if mirror else rel.x, rel.y)
 	_room(L, "refectory", "Refectory", r, [m.call(Vector2i(12, 4)), m.call(Vector2i(12, 5))], Color(0.40, 0.33, 0.25), {"building": "refectory"})
 	for x in range(2, 10):
-		_solid(L, "table", [m.call(Vector2i(x, 3)), m.call(Vector2i(x, 7))])
-		for y in [2, 4, 6, 8]:
+		_solid(L, "table", [m.call(Vector2i(x, 3))])
+		if x < 7:
+			_solid(L, "table", [m.call(Vector2i(x, 7))])
+		var rows := [2, 4, 6, 8] if x < 7 else [2, 4]
+		for y in rows:
 			var s: Vector2i = m.call(Vector2i(x, y))
 			L["seats"].append(s)
 			L["objects"][s] = "seat"
 		L["seat_across"][m.call(Vector2i(x, 2))] = m.call(Vector2i(x, 4))
 		L["seat_across"][m.call(Vector2i(x, 4))] = m.call(Vector2i(x, 2))
-		L["seat_across"][m.call(Vector2i(x, 6))] = m.call(Vector2i(x, 8))
-		L["seat_across"][m.call(Vector2i(x, 8))] = m.call(Vector2i(x, 6))
+		if x < 7:
+			L["seat_across"][m.call(Vector2i(x, 6))] = m.call(Vector2i(x, 8))
+			L["seat_across"][m.call(Vector2i(x, 8))] = m.call(Vector2i(x, 6))
 	L["head_seats"] = [m.call(Vector2i(2, 2)), m.call(Vector2i(2, 4))]
+	var kitchen_x := 0 if mirror else 7
+	var kitchen := Rect2i(r.position + Vector2i(kitchen_x, 6), Vector2i(6, 6))
+	_room(L, "kitchen", "Kitchen", kitchen, [m.call(Vector2i(10, 6))], Color(0.36, 0.31, 0.24),
+		{"building": "kitchen", "shared_roof": "refectory"})
 	_solid(L, "stove", [m.call(Vector2i(10, 10)), m.call(Vector2i(11, 10))])
 	L["spots"]["COOK_SPOT"] = m.call(Vector2i(10, 9))
 	L["spots"]["REFECTORY_ENTRY"] = m.call(Vector2i(11, 5))

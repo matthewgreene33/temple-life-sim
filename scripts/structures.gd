@@ -133,6 +133,8 @@ func _build_parts() -> void:
 			var def: Array = OBJECT_PARTS[what]
 			_add_part(t, def[0], float(def[1]), "furniture", def[2])
 	for id in map.rooms.keys():
+		if map.rooms[id].has("shared_roof"):
+			continue
 		var r: Rect2i = map.rooms[id]["rect"]
 		var hp: float = MATERIALS["tile"]["hp"] * maxf(2.0, float(r.size.x * r.size.y) / 12.0)
 		roofs[id] = {"hp": hp, "max": hp, "broken": false}

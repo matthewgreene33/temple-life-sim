@@ -214,20 +214,23 @@ func _clear(p: Dictionary) -> void:
 # ---------------------------------------------------------------- gardener's work
 
 ## What most needs doing, in order: harvest, plant, water, weed, pests. Returns {job, plots}.
-func next_job() -> Dictionary:
+func can_plant_now() -> bool:
+	if int(seeds.get("moon_orchid", 0)) > 0:
+		return true
 	var w = sim.outdoors.weather
 	var season: String = w.season_id()
+	var temperature: float = w.outdoor_temp_c()
+	return CROPS.values().any(func(c): return season in c["seasons"] and float(c["min"]) <= temperature + 3.0)
+
+
+func next_job() -> Dictionary:
+	var w = sim.outdoors.weather
 	var ripe := plots.filter(func(p): return p["crop"] != "" and float(p["growth"]) >= 1.0)
 	if not ripe.is_empty():
 		return {"job": "harvest", "plots": ripe.slice(0, 3)}
 	var bare := plots.filter(func(p): return p["crop"] == "")
-	if not bare.is_empty():
-		var can_plant := false
-		for id in CROPS.keys():
-			if season in CROPS[id]["seasons"] and float(CROPS[id]["min"]) <= w.outdoor_temp_c() + 3.0:
-				can_plant = true
-		if can_plant:
-			return {"job": "plant", "plots": bare.slice(0, 3)}
+	if not bare.is_empty() and can_plant_now():
+		return {"job": "plant", "plots": bare.slice(0, 3)}
 	if not w.is_raining() and not w.is_snowing():
 		var dry := plots.filter(func(p): return p["crop"] != "" and float(p["water"]) < 0.4)
 		if not dry.is_empty():

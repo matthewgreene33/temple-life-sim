@@ -256,12 +256,17 @@ func _process(delta: float) -> void:
 				else:
 					facing = "down" if v.y > 0.0 else "up"
 	pose = "" if _moving_for > 0.0 or disciple.asleep else String(ACT_POSE.get(disciple.activity, ""))
-	if disciple.fight != null and _moving_for <= 0.0:
+	var in_bed: bool = disciple.asleep and disciple.activity == "sleep" and disciple.tile == disciple.bed_tile \
+		and disciple.map != null and disciple.map.objects.get(disciple.tile) == "bed"
+	if in_bed:
+		facing = "down"
+		pose = "bed_sleep"
+	elif disciple.fight != null and _moving_for <= 0.0:
 		pose = "fight"
 	_apply_pose()
-	var anim := "walk" if _moving_for > 0.0 else "idle"
+	var anim := "walk" if _moving_for > 0.0 and not in_bed else "idle"
 	visible = not disciple.down
-	if attack != "" and _draw_attack(delta):
+	if not in_bed and attack != "" and _draw_attack(delta):
 		return
 	_sword_frame = {}
 	if pose == "fight" and not _hand_spec().is_empty() and has_attacks(_dir):
@@ -276,8 +281,8 @@ func _process(delta: float) -> void:
 		if not (sp0 in sword_layers):
 			sp0.visible = true
 	for sp in sword_layers:
-		sp.visible = disciple.fight == null and not _scabbard_drawn()   # drawn swords are shown by the fight, sheathed ones ride the back
-	var fade: float = 0.55 if disciple.asleep else 1.0
+		sp.visible = not in_bed and disciple.fight == null and not _scabbard_drawn()
+	var fade: float = 0.82 if in_bed else (0.55 if disciple.asleep else 1.0)
 	modulate = Color(fade, fade, fade * 1.05, 1.0)
 	for l in layers:
 		var c: Dictionary = SpriteSheet.cell_for(l["part"], anim, facing, int(_t * (8.0 if anim == "walk" else 3.0)))
@@ -466,6 +471,11 @@ func _apply_pose() -> void:
 	var rot := 0.0
 	var ph: float = _t + float(disciple.id) * 0.37
 	match pose:
+		"bed_sleep":
+			# The feet are the sprite's origin. Turn the pillow end to the left and keep the body above the coffer.
+			off = disciple.map.tile_center(disciple.tile) - disciple.position + Vector2(10, -5)
+			sc = Vector2(0.63, 0.74)
+			rot = -PI * 0.5
 		"eat":
 			off.y = absf(sin(ph * 3.0)) * 1.5                  # dipping to the bowl
 		"dust":
@@ -504,9 +514,11 @@ func _apply_pose() -> void:
 	scale = sc
 	rotation = rot
 	if _props != null:
+		_props.visible = pose != "bed_sleep"
 		_props.z_index = -1 if facing == "up" else 1
 		_props.queue_redraw()
 	if _back != null:
+		_back.visible = pose != "bed_sleep"
 		_back.z_index = 1 if facing == "up" else 0
 		_back.queue_redraw()
 

@@ -70,6 +70,7 @@ const BARKS := {
 var sim
 var rng: RandomNumberGenerator
 var stashes: Array = []          # this temple's hiding places
+var ground_returns := {}         # finder id -> item id they intend to return
 var thefts: Array = []           # the truth: {id, item, thief, victim, t, method, clues, discovered, resolved, framed}
 var scents := {}                 # disciple id -> Array of {tag, t}
 var traps := {}                  # owner id -> true (flour around their chest)
@@ -197,6 +198,7 @@ func _minute() -> void:
 			if arr.size() > 12:
 				arr.remove_at(0)
 		_maybe_stumble_on_stash(d)
+		notice_ground_valuable(d, d.tile)
 
 
 ## The smells someone carries right now: their home smell plus anything from the last half day.
@@ -324,6 +326,11 @@ func candidates(d, night: bool) -> Array:
 	var c: Array = []
 	if d.get("gone"):
 		return c
+	if ground_returns.has(d.id):
+		if d.carrying == null or d.carrying["id"] != ground_returns[d.id]:
+			ground_returns.erase(d.id)
+		else:
+			c.append({"key": "crime_return_valuable", "score": 1.18})
 	var m: float = sim.minute_of_day()
 	if not d.scheme.is_empty():
 		var sc: Dictionary = d.scheme
@@ -373,6 +380,8 @@ func candidates(d, night: bool) -> Array:
 func make_plan(d, key: String) -> Array:
 	var sc: Dictionary = d.scheme
 	match key:
+		"crime_return_valuable":
+			return _plan_ground_return(d)
 		"crime_case":
 			var target = sim.by_id[sc["target"]]
 			var spot := _near_tile(target.tile, 3)
@@ -541,10 +550,12 @@ func record_for(it: Dictionary) -> Dictionary:
 	return {}
 
 
-func do_theft(thief, victim) -> void:
+func do_theft(thief, victim, selected_id := -1) -> void:
 	var best = null
 	var best_score := -1.0
 	for it in _chest_loot(victim):
+		if selected_id >= 0 and int(it["id"]) != selected_id:
+			continue
 		var s: float = float(it["value"]) * (0.5 + thief.tv("greed")) + rng.randf()
 		if s > best_score:
 			best_score = s
@@ -826,7 +837,7 @@ func share_gossip(teller, listener) -> void:
 ## Owners check their chest (and what they wear) at bedtime.
 func check_chest(d) -> void:
 	for it in d.items:
-		if it["missed"] or it["location"] == "chest" or it["location"] == "worn":
+		if it["missed"] or it["location"] == "chest" or it["location"] == "worn" or d.carrying == it or it.get("set_down_by") == d.id:
 			continue
 		it["missed"] = true
 		d.mood = maxf(-1.0, d.mood - 0.4)
@@ -1092,6 +1103,9 @@ func brawl(a, b, audience: Array) -> void:
 
 
 func _return_item(it: Dictionary, owner, line: String) -> void:
+	if it["location"] == "on the ground" and sim.gear != null:
+		sim.gear.remove_ground_valuable(it)
+	it.erase("set_down_by")
 	it["location"] = "worn" if WORN_ITEMS.has(it["name"]) and record_method(it) == "pickpocket" else "chest"
 	it["stash"] = ""
 	it["missed"] = false
@@ -1166,6 +1180,98 @@ func _search_spot(d, spot_id: String, spot_name: String) -> void:
 			say(d, "found_other", {"item": it["name"], "mark": it["mark"]})
 			_found_other(d, it, spot_name)
 	pursuits.erase(d.id)
+
+
+## Ordinary foot traffic gives each disciple a chance to react to exposed valuables.
+func notice_ground_valuable(d, tile: Vector2i) -> void:
+	if sim.gear == null or not active(d) or d.asleep or d.fight != null or d.carrying != null:
+		return
+	if sim.mode != null and d == sim.mode.player and not sim.mode.watch:
+		return
+	for entry in sim.gear.ground_at(tile):
+		if not entry.has("valuable"):
+			continue
+		var item: Dictionary = entry["valuable"]
+		if item.get("set_down_by", -1) == d.id:
+			continue
+		var owner = sim.by_id[item["owner"]]
+		if d == owner:
+			_return_item(item, owner, "%s spots their missing %s on the ground and takes it back." % [sim.link(d), item["name"]])
+			return
+		var reaction := _ground_reaction(d, owner, item, tile)
+		if reaction == "leave":
+			if _once_per(d, "ground:%d" % entry["uid"]):
+				d.say("Better leave that where it is.")
+			continue
+		if not sim.gear.pick_up(d, tile, int(entry["uid"]))["ok"]:
+			return
+		stats["found"] += 1
+		if reaction == "return":
+			ground_returns[d.id] = item["id"]
+			d.say("I know whose this is.")
+			d.add_memory("Found %s's %s on the ground. I should bring it back." % [owner.short_name(), item["name"]], 0.5)
+			sim.log_event("%s finds %s's %s and sets out to return it." % [sim.link(d), sim.link(owner), item["name"]], false)
+		else:
+			var previous := record_for(item)
+			if not previous.is_empty():
+				previous["resolved"] = true
+			_new_record(d, owner, item, "found")
+			d.scheme = {"type": "steal", "target": owner.id, "stage": "carrying"}
+			d.add_memory("I picked up a %s nobody was guarding." % item["name"], 0.5)
+			sim.log_event("%s slips the %s into their sleeve and means to keep it." % [sim.link(d), item["name"]], false)
+		d.think_timer = 0.0
+		return
+
+
+func _ground_reaction(finder, owner, item: Dictionary, tile: Vector2i) -> String:
+	var affection: float = finder.rel_to(owner.id)["affection"]
+	var knows: bool = item["mark"] == "their name brushed underneath" or affection > 0.15
+	if not knows and finder.notices_read >= sim.notices_version:
+		knows = sim.notices.any(func(n):
+			return n["kind"] == "lost" and n["text"].contains(item["mark"]) and n["text"].contains(item["name"]))
+	var greed: float = finder.tv("greed")
+	var honesty: float = finder.tv("honesty")
+	var care: float = finder.tv("kindness")
+	if knows and honesty * 0.7 + care * 0.3 + affection * 0.2 > greed + 0.1:
+		return "return"
+	var observed: bool = sim.cast.any(func(other):
+		return other != finder and active(other) and not other.asleep and dist(other.tile, tile) <= 3 and sim.map.in_view(other.tile, tile))
+	if finder.scheme.is_empty() and not owner.gone and greed > 0.6 and greed > honesty + 0.15:
+		if not observed or finder.tv("courage") > 0.7:
+			return "keep"
+	return "leave"
+
+
+func _plan_ground_return(finder) -> Array:
+	var item = finder.carrying
+	if item == null or item["id"] != ground_returns.get(finder.id, -1):
+		return []
+	var owner = sim.by_id[item["owner"]]
+	var target: Vector2i = owner.bed_tile if owner.gone else owner.tile
+	var stop_range := 0 if owner.gone else 1
+	if dist(finder.tile, target) <= stop_range:
+		return [{"act": "return_valuable", "mins": 2.0, "text": "Returning the " + item["name"],
+			"done": _deliver_ground_valuable.bind(finder, owner, int(item["id"]))}]
+	var best: Array = []
+	var stops: Array = [Vector2i.ZERO] if owner.gone else [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	for offset in stops:
+		var path: Array = sim.map.find_path(finder.tile, target + offset)
+		if not path.is_empty() and (best.is_empty() or path.size() < best.size()):
+			best = path
+	if best.is_empty():
+		return []
+	return [{"walk": best.back(), "text": "Taking the %s back to %s" % [item["name"], owner.short_name()]}]
+
+
+func _deliver_ground_valuable(finder, owner, item_id: int) -> void:
+	var item = finder.carrying
+	var target: Vector2i = owner.bed_tile if owner.gone else owner.tile
+	if item == null or int(item["id"]) != item_id or dist(finder.tile, target) > (0 if owner.gone else 1):
+		return
+	ground_returns.erase(finder.id)
+	_return_item(item, owner, "%s brings %s's %s back." % [sim.link(finder), sim.link(owner), item["name"]])
+	owner.add_affection(finder, 0.15)
+	owner.add_memory("%s brought back my %s." % [finder.short_name(), item["name"]], 0.65)
 
 
 ## Stumbling on a stash (napping in the woodshed, fetching rice, drawing water).

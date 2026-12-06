@@ -102,7 +102,7 @@ func _holy_day() -> bool:
 
 ## What is on the tables for this meal, once the cook has served it. "" before then.
 func dish_for(ev: Dictionary) -> String:
-	if not meal.is_empty() and meal["ev"] == ev.get("id", ""):
+	if food_is_out() and meal["ev"] == ev.get("id", ""):
 		return meal["dish"]
 	return ""
 
@@ -182,6 +182,11 @@ var auto_deliveries := true         # set false once a Gate Office system brings
 var skill := {}                     # cook id -> skill 0..1
 var order := {}                     # what the cook chose: {ev, by, staple, side, ginger, dumplings}; {} = cook's habit
 var served := {}                    # "day:event id" -> meal record
+var preparation := {}               # meal key -> {cook, minutes, inspection_requested}
+const PREP_MINUTES := 4.0
+const STOVE_MINUTES := 12.0
+const SERVING_GRACE := 12.0
+const TRAY_TIMEOUT := 14.0
 var meal: Dictionary = {}           # the meal being eaten now
 var rota := {}                      # "water"/"wood"/"lamps" -> disciple id
 var supply_done := {}               # chore -> true when finished today
@@ -215,6 +220,16 @@ func _relocate() -> void:
 	VAT_SPOT = r.call(VAT_SPOT)
 	BIN = r.call(BIN)
 	BIN_SPOT = r.call(BIN_SPOT)
+	if map.rooms.has("kitchen"):
+		var local := func(x: int, y: int) -> Vector2i: return cs + Vector2i(x * sx, y)
+		JARS = [local.call(-2, -2), local.call(-2, -1)]
+		PANTRY_SPOT = local.call(-1, -1)
+		SHELF = [local.call(1, -2), local.call(1, -1)]
+		SHELF_SPOT = local.call(0, -1)
+		VAT = local.call(-2, 1)
+		VAT_SPOT = local.call(-2, 0)
+		BIN = local.call(-1, 1)
+		BIN_SPOT = local.call(-1, 0)
 	if map.rooms.has("woodshed"):
 		var rect: Rect2i = map.rooms["woodshed"]["rect"]
 		var w := func(t: Vector2i) -> Vector2i:
@@ -275,12 +290,21 @@ func step(m: float) -> void:
 	_spoil(m)
 	_burn_lamps(m, mod)
 	stove_heat = maxf(0.0, stove_heat - m / 60.0)
+	_reclaim_trays()
 	for ev in sim.events_today:
 		if ev["kind"] != "meal":
 			continue
 		var key := "%d:%s" % [sim.day(), ev["id"]]
-		if mod >= float(ev["start"]) and mod < float(ev["end"]) and not served.has(key):
-			_serve(ev, key)
+		if mod >= float(ev["start"]) - 60.0 and mod < float(ev["end"]) and not served.has(key):
+			var c = _at_the_stove(ev)
+			if c != null:
+				_prepare_meal(c, key, m)
+			if mod >= float(ev["start"]):
+				var batch: Dictionary = preparation.get(key, {})
+				if c != null and float(batch.get("minutes", 0.0)) >= PREP_MINUTES + STOVE_MINUTES:
+					_serve(ev, key)
+				elif mod >= minf(float(ev["start"]) + SERVING_GRACE, float(ev["end"]) - 1.0):
+					_cancel_service(ev, key)
 		elif mod >= float(ev["end"]) and meal.get("key", "") == key:
 			meal = {}
 	if auto_deliveries and sim.day() % 3 == 0 and mod >= 600.0 and _once("delivery"):
@@ -313,6 +337,7 @@ func _new_day() -> void:
 			if key.begins_with("favour:") and int(key.split(":")[1]) < sim.day() - 2:
 				rumours[id].erase(key)
 	sorted_today.clear()
+	preparation.clear()
 	var outers: Array = sim.cast.filter(func(d): return d.role == "outer")
 	rota.clear()
 	if outers.size() >= 3:
@@ -333,10 +358,10 @@ func outdoor_temperature() -> float:
 	return float(climate.get("base", 10.0)) + weather_offset + 5.0 * cos((mod - 900.0) / 1440.0 * TAU)
 
 
-## The storeroom sits in the corner of the refectory, so the stove warms it while cooking.
+## The stove warms the kitchen stores while cooking.
 func storeroom_temperature() -> float:
 	if sim.has_method("room_temperature"):
-		return sim.room_temperature("refectory")
+		return sim.room_temperature("kitchen" if map.rooms.has("kitchen") else "refectory")
 	return outdoor_temperature() * 0.6 + 6.0 + stove_heat * 8.0
 
 
@@ -462,15 +487,164 @@ func cook_skill(d) -> float:
 	return float(skill.get(d.id, 0.4))
 
 
-## Whoever is actually cooking: the cook if they're at the stove, otherwise anyone else who is.
-func _at_the_stove(ev: Dictionary):
+func _cooking_here(d) -> bool:
+	return d != null and not d.down and not d.gone and not d.dead and not d.asleep and d.activity == "cook" and d.tile == map.COOK_SPOT
+
+
+## Whoever is actively at the stove. A cooking goal alone doesn't prepare food.
+func _at_the_stove(_ev: Dictionary):
+	if sim.mode != null and not sim.mode.watch and _cooking_here(sim.mode.player):
+		return sim.mode.player
 	var c = cook()
-	if c != null and not c.down and (c.activity == "cook" or c.goal_key == "cook:" + ev["id"]):
+	if _cooking_here(c):
 		return c
 	for d in sim.cast:
-		if d.activity == "cook" and not d.down and d != c:
+		if _cooking_here(d):
 			return d
 	return null
+
+
+func _prepare_meal(cook_at_stove, key: String, minutes: float) -> void:
+	var batch: Dictionary = preparation.get(key, {})
+	if batch.get("cook", -1) != cook_at_stove.id:
+		batch = {"cook": cook_at_stove.id, "minutes": 0.0, "inspection_requested": false}
+		preparation[key] = batch
+	batch["minutes"] = minf(PREP_MINUTES + STOVE_MINUTES, float(batch["minutes"]) + minutes)
+	if batch["minutes"] < PREP_MINUTES:
+		cook_at_stove.goal_text = "Preparing ingredients"
+	elif batch["minutes"] < PREP_MINUTES + STOVE_MINUTES:
+		cook_at_stove.goal_text = "Cooking at the stove"
+	else:
+		cook_at_stove.goal_text = "Laying out bowls for service"
+
+
+func request_bowl_inspection(d, ev: Dictionary) -> bool:
+	if not _cooking_here(d) or ev.is_empty():
+		return false
+	var key := "%d:%s" % [sim.day(), ev["id"]]
+	if served.has(key):
+		return false
+	_prepare_meal(d, key, 0.0)
+	preparation[key]["inspection_requested"] = true
+	return true
+
+
+func _cancel_service(ev: Dictionary, key: String) -> void:
+	meal = {"key": key, "ev": ev["id"], "dish": "no cooked meal", "quality": 0.0, "grade": "missed",
+		"available": false, "cook": -1, "extra": [], "sick": []}
+	served[key] = meal
+	preparation.erase(key)
+	if order.get("ev", "") == ev["id"]:
+		order.clear()
+	promised.clear()
+	sim.log_event("Today's %s was not served. The stove wasn't ready in time." % ev["name"].to_lower(), true)
+
+
+func food_is_out() -> bool:
+	return not meal.is_empty() and meal.get("available", true)
+
+
+func _table_tile(seat: Vector2i) -> Vector2i:
+	for dy in [1, -1]:
+		var t := seat + Vector2i(0, dy)
+		if map.objects.get(t) == "table":
+			return t
+	return Vector2i(-1, -1)
+
+
+func table_group(tile: Vector2i) -> Vector2i:
+	if map.objects.get(tile) != "table":
+		return Vector2i(-1, -1)
+	while map.objects.get(tile + Vector2i.LEFT) == "table":
+		tile += Vector2i.LEFT
+	return tile
+
+
+func _serving_tables() -> Dictionary:
+	var tables := {}
+	for seat in map.seats:
+		var table := table_group(_table_tile(seat))
+		if table.x >= 0:
+			tables.get_or_add(table, []).append(seat)
+	return tables
+
+
+func food_for(d) -> bool:
+	if not food_is_out():
+		return false
+	if d.seat.x < 0:
+		return map.room_at(d.tile) == "refectory"
+	return meal.get("plated", {}).has(table_group(_table_tile(d.seat)))
+
+
+func has_tray(d) -> bool:
+	return meal.get("trays", {}).has(d.id)
+
+
+func tray_available() -> bool:
+	return meal.get("tables", {}).size() > meal.get("plated", {}).size() + meal.get("trays", {}).size()
+
+
+func table_needs_service(tile: Vector2i) -> bool:
+	var table := table_group(tile)
+	return meal.get("tables", {}).has(table) and not meal.get("plated", {}).has(table)
+
+
+func take_meal_tray(d) -> bool:
+	if d.tile != SHELF_SPOT or d.gone or d.dead or d.down or d.fight != null or has_tray(d) or not tray_available():
+		return false
+	meal["trays"][d.id] = sim.total_minutes
+	d.goal_text = "Carrying a meal tray"
+	sim.log_event("%s picks up a tray of %s in the kitchen." % [sim.link(d), meal["dish"]], false)
+	return true
+
+
+func serve_meal_table(d, tile: Vector2i) -> bool:
+	var distance := absi(d.tile.x - tile.x) + absi(d.tile.y - tile.y)
+	if distance != 1 or d.gone or d.dead or d.down or d.fight != null or not has_tray(d) or not table_needs_service(tile):
+		return false
+	var table := table_group(tile)
+	meal["trays"].erase(d.id)
+	meal["plated"][table] = d.id
+	meal["available"] = true
+	d.goal_text = "Serving the refectory"
+	sim.log_event("%s sets a tray of %s on the table." % [sim.link(d), meal["dish"]], true)
+	return true
+
+
+func _reclaim_trays() -> void:
+	var trays: Dictionary = meal.get("trays", {})
+	for id in trays.keys():
+		var d = sim.by_id.get(id)
+		var player_holds_it: bool = sim.mode != null and not sim.mode.watch and d == sim.mode.player
+		var abandoned: bool = not player_holds_it and sim.total_minutes - float(trays[id]) >= TRAY_TIMEOUT
+		if d == null or d.gone or d.dead or d.down or abandoned:
+			trays.erase(id)
+
+
+func _plan_meal_service(d) -> Array:
+	if not has_tray(d):
+		if not tray_available():
+			return []
+		return [{"walk": SHELF_SPOT, "text": "Going to the kitchen for a meal tray"},
+			{"act": "lift_tray", "mins": 1.0, "text": "Picking up a meal tray", "done": take_meal_tray.bind(d)}]
+	var best: Array = []
+	var spot := Vector2i(-1, -1)
+	for table in meal["tables"]:
+		if meal["plated"].has(table):
+			continue
+		for seat in meal["tables"][table]:
+			var tile := _table_tile(seat)
+			if seat == d.tile:
+				return [{"act": "serve_tray", "mins": 1.0, "text": "Setting out the bowls", "done": serve_meal_table.bind(d, tile)}]
+			var path: Array = map.find_path(d.tile, seat)
+			if not path.is_empty() and (spot.x < 0 or path.size() < best.size()):
+				best = path
+				spot = seat
+	if spot.x < 0:
+		return []
+	return [{"walk": spot, "text": "Carrying a tray to the refectory"},
+		{"act": "serve_tray", "mins": 1.0, "text": "Setting out the bowls", "done": serve_meal_table.bind(d, _table_tile(spot))}]
 
 
 ## The dishes the stores can make right now, for the cook to choose from.
@@ -508,10 +682,10 @@ func choose_dish(d, ev: Dictionary, choice: Dictionary) -> void:
 func _serve(ev: Dictionary, key: String) -> void:
 	var official = cook()
 	var c = _at_the_stove(ev)
-	var at_stove: bool = c != null
 	if c == null:
-		c = official
-	elif c != official:
+		_cancel_service(ev, key)
+		return
+	if c != official:
 		# Someone else cooked. People notice; the cook takes it as help or as an insult.
 		sim.log_event("[b]%s cooked %s[/b] instead of the cook." % [sim.link(c), ev["name"].to_lower()], true)
 		c.add_memory("I cooked %s for the whole temple." % ev["name"].to_lower(), 0.6)
@@ -527,7 +701,7 @@ func _serve(ev: Dictionary, key: String) -> void:
 	var dumplings: bool = ev["id"] == "supper" and amount("flour") >= 1.0 and (amount("greens") >= 1.0 or amount("tofu") >= 1.0)
 	# A dish chosen by whoever is at the stove, if the stores still hold what it needs.
 	var chosen: Dictionary = {}
-	if at_stove and not order.is_empty() and order.get("ev", "") == ev["id"] and int(order.get("by", -1)) == c.id:
+	if not order.is_empty() and order.get("ev", "") == ev["id"] and int(order.get("by", -1)) == c.id:
 		var ok: bool = amount(order["staple"]) >= 1.0 and (order["side"] == "" or amount(order["side"]) >= 1.0)
 		if ok:
 			chosen = order
@@ -598,13 +772,9 @@ func _serve(ev: Dictionary, key: String) -> void:
 			if f < SPOILED:
 				spoil += (SPOILED - f) / SPOILED / freshness.size()
 		avg_fresh /= freshness.size()
-	if at_stove:
-		q = 0.2 + 0.5 * cook_skill(c) + 0.25 * (avg_fresh - 0.5) + 0.08 * c.mood + c.fortune * 0.5
-		skill[c.id] = minf(1.0, cook_skill(c) + 0.004)
-	else:
-		q = 0.12
-		parts = ["cold leftovers nobody cooked"]
-	var touch := _chef_touch(c) if at_stove else ""
+	q = 0.2 + 0.5 * cook_skill(c) + 0.25 * (avg_fresh - 0.5) + 0.08 * c.mood + c.fortune * 0.5
+	skill[c.id] = minf(1.0, cook_skill(c) + 0.004)
+	var touch := _chef_touch(c)
 	if touch != "":
 		parts[0] = touch + " " + parts[0]
 		q += 0.04
@@ -624,38 +794,40 @@ func _serve(ev: Dictionary, key: String) -> void:
 
 	# Extra portions: whoever charmed the cook today, plus the cook's favourite.
 	var extra: Array = []
-	if at_stove:
-		for id in promised.keys():
-			extra.append(id)
-		var fav = null
-		var best := 0.25
-		for o in sim.cast:
-			if o == c or extra.has(o.id):
-				continue
-			var a: float = c.rel_to(o.id)["affection"]
-			if a > best:
-				best = a
-				fav = o
-		if fav != null:
-			extra.append(fav.id)
+	for id in promised.keys():
+		extra.append(id)
+	var fav = null
+	var best := 0.25
+	for o in sim.cast:
+		if o == c or extra.has(o.id):
+			continue
+		var a: float = c.rel_to(o.id)["affection"]
+		if a > best:
+			best = a
+			fav = o
+	if fav != null:
+		extra.append(fav.id)
 	promised.clear()
 
 	var dish := " ".join(PackedStringArray(parts))
+	var intercepted := _check_bowls(c, key)
 	meal = {"key": key, "ev": ev["id"], "dish": dish, "quality": q, "grade": grade_word(q), "spoil": spoil,
 		"extra": extra, "dumplings": dumplings, "thin": thin, "ginger": ginger, "cook": c.id if c != null else -1,
-		"problems": problems, "sick": []}
+		"problems": problems, "sick": [], "intercepted": intercepted, "available": false,
+		"ready_at": sim.total_minutes, "tables": _serving_tables(), "plated": {}, "trays": {}}
+	preparation.erase(key)
 	served[key] = meal
-	var line := "Today's %s: [b]%s[/b] (%s)." % [ev["name"].to_lower(), dish, meal["grade"]]
+	var line := "Today's %s is ready in the kitchen: [b]%s[/b] (%s)." % [ev["name"].to_lower(), dish, meal["grade"]]
 	if not problems.is_empty():
 		line += " Trouble: %s." % ", ".join(PackedStringArray(problems))
 	sim.log_event(line, true)
 	if spoil > 0.0:
 		sim.log_event("Some of the %s in that pot had gone off. (risk of food sickness %d%%)" % [dish, int(spoil * 60.0)], false)
-	if at_stove and not water_ok and rota.has("water") and not supply_done.get("water", false):
+	if not water_ok and rota.has("water") and not supply_done.get("water", false):
 		var slacker = sim.by_id[rota["water"]]
 		c.add_grudge(slacker, 0.12, "left the water vat empty")
 		sim.log_event("%s bangs a ladle on the empty vat: \"%s! Where is my water?\"" % [sim.link(c), slacker.given_name], true)
-	if at_stove and not wood_ok and rota.has("wood") and not supply_done.get("wood", false):
+	if not wood_ok and rota.has("wood") and not supply_done.get("wood", false):
 		var lazy = sim.by_id[rota["wood"]]
 		c.add_grudge(lazy, 0.12, "no firewood for the stove")
 		sim.log_event("%s glares at the empty firewood bin and mutters %s's name." % [sim.link(c), lazy.given_name], true)
@@ -672,8 +844,8 @@ static func grade_word(q: float) -> String:
 
 
 ## disciple.gd calls this when someone finishes eating at a meal.
-func on_eat(d, ev: Dictionary) -> void:
-	if meal.is_empty() or meal["ev"] != ev.get("id", ""):
+func on_eat(d, ev: Dictionary, in_kitchen := false) -> void:
+	if not food_is_out() or (not in_kitchen and not food_for(d)) or meal["ev"] != ev.get("id", ""):
 		return
 	var q: float = meal["quality"]
 	if meal["thin"]:
@@ -711,7 +883,11 @@ func on_eat(d, ev: Dictionary) -> void:
 
 ## The cook eats standing at the stove after the meal is served.
 func on_cook_done(d, ev_id: String) -> void:
-	on_eat(d, {"id": ev_id})
+	var key := "%d:%s" % [sim.day(), ev_id]
+	var batch: Dictionary = served.get(key, {})
+	if meal.get("key", "") == key and food_is_out() and batch["cook"] == d.id:
+		d.hunger = minf(d.hunger, 0.15)
+		on_eat(d, {"id": ev_id}, true)
 
 
 func _extra_portion(d, c) -> void:
@@ -774,6 +950,14 @@ func candidates_for(d, night: bool, in_chores: bool) -> Array:
 	var c: Array = []
 	if night or d.down:
 		return c
+	if has_tray(d):
+		c.append({"key": "kitchen:serve_meal", "score": 1.24})
+	elif tray_available():
+		var c_at_stove = sim.by_id.get(meal["cook"])
+		var help_needed: bool = c_at_stove == null or c_at_stove.gone or c_at_stove.dead or c_at_stove.down
+		var delay: float = sim.total_minutes - float(meal["ready_at"])
+		if d == c_at_stove or (d.role == "cook" and delay >= 7.0) or ((help_needed or delay >= 12.0) and d.tv("kindness") > 0.65):
+			c.append({"key": "kitchen:serve_meal", "score": 1.18 if d == c_at_stove else 1.04})
 	var m: float = sim.minute_of_day()
 	var ev: Dictionary = sim.current_event()
 	var at_meal: bool = not ev.is_empty() and ev["kind"] == "meal"
@@ -809,7 +993,7 @@ func candidates_for(d, night: bool, in_chores: bool) -> Array:
 	# Sweet-talking the cook for a snack.
 	if free and not at_meal and not begged.has(d.id):
 		var k = cook()
-		if k != null and not k.asleep and not k.down and map.room_at(k.tile) == "refectory":
+		if k != null and not k.asleep and not k.down and map.room_at(k.tile) in ["refectory", "kitchen"]:
 			var want: float = 0.1 + 0.35 * d.hunger + 0.3 * d.tv("greed") + 0.1 * d.tv("sociability") + d._jitter("beg")
 			c.append({"key": "kitchen:beg", "score": want})
 	return c
@@ -826,6 +1010,8 @@ func _urgency(chore: String) -> float:
 
 func make_plan(d, key: String) -> Array:
 	match key:
+		"kitchen:serve_meal":
+			return _plan_meal_service(d)
 		"kitchen:water":
 			var frozen := outdoor_temperature() < -2.0
 			return [{"walk": map.WELL_SIDE, "text": "Carrying buckets to the well"},
@@ -1138,8 +1324,7 @@ func _woodshed_quiet(d) -> bool:
 	return true
 
 
-## Nobody else in the kitchen. The cook can poison anytime they're alone; anyone else needs
-## the cook out of the room.
+## A bold antagonist may risk one person in the side kitchen. The dining room isn't counted.
 func _kitchen_window(d) -> bool:
 	var m: float = sim.minute_of_day()
 	if m >= 1250.0 or m < 300.0:
@@ -1147,12 +1332,12 @@ func _kitchen_window(d) -> bool:
 	var ev: Dictionary = sim.current_event()
 	if not ev.is_empty() and ev["kind"] == "meal":
 		return false
+	var present := 0
+	var room := "kitchen" if map.rooms.has("kitchen") else "refectory"
 	for o in sim.cast:
-		if o == d or o.asleep:
-			continue
-		if map.room_at(o.tile) == "refectory":
-			return false
-	return true
+		if o != d and not o.asleep and not o.gone and not o.dead and not o.down and map.room_at(o.tile) == room:
+			present += 1
+	return present == 0 or (present == 1 and d.tv("courage") > 0.65)
 
 
 func _took_bane(d) -> void:
@@ -1174,31 +1359,71 @@ func _tainted(d) -> void:
 		return
 	var s: Dictionary = schemes[d.id]
 	var target = sim.by_id[s["target"]]
-	tainted[target.id] = {"by": d.id, "dose": rng.randf_range(0.75, 1.1), "plot": s["plot"]}
+	if d.tile != SHELF_SPOT or not _kitchen_window(d) or target.gone or target.dead or tainted.has(target.id):
+		return
 	s["stage"] = "waiting"
+	_mark_bowl(d, target, int(s["plot"]))
+	# A cunning poisoner gets ahead of the story and points at the kitchen.
+	if tainted.has(target.id) and d.role != "cook" and d.tv("honesty") < 0.3 and cook() != null:
+		_add_rumour(d, "poison:%d" % s["plot"], {"type": "poison", "suspect": cook().id, "victim": target.id, "plot": s["plot"]})
+
+
+func _mark_bowl(d, target, plot: int) -> void:
+	tainted[target.id] = {"by": d.id, "dose": rng.randf_range(0.75, 1.1), "plot": plot}
 	d.add_memory("Rubbed rat bane into %s's bowl." % target.short_name(), 0.95)
 	sim.log_event("%s rubs rat bane into %s's bowl on the kitchen shelf." % [sim.link(d), sim.link(target)], false)
-	_witness_check(d, s["plot"], 7, 0.45, "rubbing something into %s's bowl" % target.given_name, "poisoning")
-	# A cunning poisoner gets ahead of the story and points at the kitchen.
-	if d.role != "cook" and d.tv("honesty") < 0.3 and cook() != null:
-		_add_rumour(d, "poison:%d" % s["plot"], {"type": "poison", "suspect": cook().id, "victim": target.id, "plot": s["plot"]})
+	_witness_check(d, plot, 7, 0.45, "rubbing something into %s's bowl" % target.given_name, "poisoning")
 
 
 func _witness_check(d, plot: int, radius: int, base: float, what: String, offence: String = "") -> void:
 	for o in sim.cast:
-		if o == d or o.asleep or o.down:
+		if o == d or o.asleep or o.down or o.gone or o.dead:
 			continue
 		var dist: int = absi(o.tile.x - d.tile.x) + absi(o.tile.y - d.tile.y)
-		if dist > radius:
+		if dist > radius or not map.in_view(o.tile, d.tile):
 			continue
 		var notice: float = base + 0.35 * o.tv("curiosity") - 0.03 * dist
+		var watched_bowls: bool = offence == "poisoning" and _cooking_here(o)
+		if watched_bowls:
+			notice += 0.2 + 0.2 * cook_skill(o)
 		if not sim.roll(d, 1.0 - notice):
 			var strength := 1.0 if dist <= 3 else 0.5
 			plots[plot]["witnesses"][o.id] = strength
 			o.add_memory("Saw %s %s." % [d.short_name(), what], 0.6 + 0.2 * strength)
 			sim.log_event("%s sees %s %s." % [sim.link(o), sim.link(d), what], false)
+			if watched_bowls:
+				tainted[plots[plot]["target"]]["flagged_by"] = o.id
+				o.say("Leave that bowl here. I'll set another out.")
 			if offence != "" and sim.get("word") != null and sim.word.can_see(o, d):
 				sim.word.witness(o, d, offence, what, sim.by_id.get(plots[plot]["target"]))
+
+
+func _check_bowls(c, meal_key: String) -> Array:
+	var held: Array = []
+	var batch: Dictionary = preparation.get(meal_key, {})
+	var deliberate: bool = batch.get("cook", -1) == c.id and batch.get("inspection_requested", false)
+	for id in tainted.keys():
+		var bowl: Dictionary = tainted[id]
+		if bowl["by"] == c.id:
+			continue
+		var witnessed: bool = bowl.get("flagged_by", -1) == c.id
+		var attention: float = 0.12 + 0.38 * cook_skill(c) + 0.30 * c.tv("diligence")
+		# A deliberate inspection always catches a disturbed bowl. A routine check can miss it.
+		if not witnessed and not deliberate and rng.randf() >= attention:
+			continue
+		tainted.erase(id)
+		var plot: Dictionary = plots.get(bowl["plot"], {})
+		plot["intercepted"] = true
+		var schemer_id: int = bowl["by"]
+		if schemes.get(schemer_id, {}).get("plot", -1) == bowl["plot"]:
+			schemes.erase(schemer_id)
+		held.append(id)
+		var recipient = sim.by_id[id]
+		c.add_memory("Set aside %s's disturbed bowl before serving." % recipient.short_name(), 0.8)
+		sim.log_event("%s sets aside %s's bowl and brings a fresh one from the pot." % [sim.link(c), sim.link(recipient)], true)
+		if not witnessed:
+			sim.log_event("The bowl had been disturbed. %s can't say who touched it." % sim.link(c), false)
+	return held
 
 
 func _poisoned(d, t: Dictionary) -> void:
@@ -1386,14 +1611,20 @@ func describe_person(d) -> String:
 
 
 func describe_tile(t: Vector2i) -> String:
-	if map.room_at(t) != "refectory" and map.room_at(t) != "woodshed":
+	if map.room_at(t) not in ["refectory", "kitchen", "woodshed"]:
 		return ""
 	var s := "\n[b]Kitchen and supplies[/b]\n"
 	s += "Cuisine: %s style. " % cuisine.get("name", "plain")
-	if not meal.is_empty():
+	if food_is_out():
 		s += "On the tables now: [b]%s[/b] (%s).\n" % [meal["dish"], meal["grade"]]
+	elif meal.has("ready_at"):
+		s += "Ready in the kitchen: [b]%s[/b]. Waiting to be served.\n" % meal["dish"]
 	else:
 		s += "No meal is out right now.\n"
+	for batch in preparation.values():
+		var c = sim.by_id.get(batch["cook"])
+		if _cooking_here(c):
+			s += "%s: %s (%d/%d minutes).\n" % [c.short_name(), c.goal_text, int(batch["minutes"]), int(PREP_MINUTES + STOVE_MINUTES)]
 	s += "Stores: %s\n" % _stores_summary()
 	var off := spoiled_amount()
 	if off > 0.0:
@@ -1429,15 +1660,15 @@ func _draw_wood_yard(T: int) -> void:
 
 
 func _draw_meal(T: int) -> void:
-	if meal.is_empty() or map == null:
+	if not food_is_out() or map == null:
 		return
 	var q: float = meal["quality"]
 	var col := Color(0.85, 0.72, 0.45) if q > 0.45 else Color(0.55, 0.5, 0.42)
 	if q > 0.7:
 		col = Color(0.95, 0.8, 0.4)
 	for s in sim.map.seats:
-		var tbl := Vector2i(s.x, s.y + 1 if map.objects.get(Vector2i(s.x, s.y + 1), "") == "table" else s.y - 1)
-		if map.objects.get(tbl, "") != "table":
+		var tbl := _table_tile(s)
+		if not meal["plated"].has(table_group(tbl)):
 			continue
 		var c := Vector2(tbl * T) + Vector2(16, 16)
 		var seat_here: bool = sim.seat_occ.has(s)
@@ -1449,6 +1680,21 @@ func _draw_meal(T: int) -> void:
 	var rr: Rect2i = map.rooms["refectory"]["rect"]
 	draw_string(font, Vector2(rr.position.x * T + 6, rr.position.y * T + 14), "%s: %s" % [meal["ev"].capitalize(), meal["dish"]],
 		HORIZONTAL_ALIGNMENT_LEFT, 12 * T, 13, Color(1, 0.95, 0.75))
+
+
+func _draw_tray_at(at: Vector2) -> void:
+	draw_rect(Rect2(at - Vector2(8, 3), Vector2(16, 6)), Color(0.47, 0.26, 0.13))
+	for x in [-4.0, 3.0]:
+		draw_circle(at + Vector2(x, -1.5), 2.5, Color(0.93, 0.84, 0.64))
+
+
+func _draw_service_trays() -> void:
+	if tray_available():
+		_draw_tray_at(map.tile_center(SHELF[0]))
+	for id in meal.get("trays", {}):
+		var d = sim.by_id.get(id)
+		if d != null and d.visible:
+			_draw_tray_at(d.position + Vector2(0, -9))
 
 
 static func _skill_word(v: float) -> String:
@@ -1480,6 +1726,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var T: int = TempleMap.TILE
 	_draw_meal(T)
+	_draw_service_trays()
 	_draw_wood_yard(T)
 	# Storage jars.
 	for i in JARS.size():
@@ -1492,7 +1739,8 @@ func _draw() -> void:
 	# Bowl shelf.
 	for t in SHELF:
 		var p: Vector2 = Vector2(t * T)
-		draw_rect(Rect2(p + Vector2(0, 6), Vector2(32, 20)), Color(0.42, 0.26, 0.14))
+		if not VectoraithTiles.draw_prop(self, "bench_half", p, Color(0.80, 0.69, 0.57)):
+			draw_rect(Rect2(p + Vector2(0, 6), Vector2(32, 20)), Color(0.42, 0.26, 0.14))
 		for j in 3:
 			draw_circle(p + Vector2(6 + j * 10, 14), 4, Color(0.9, 0.88, 0.82))
 	if sim.all_seeing and not tainted.is_empty():

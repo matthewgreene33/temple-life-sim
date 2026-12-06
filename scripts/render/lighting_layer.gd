@@ -4,6 +4,7 @@ extends Node2D
 ## lit lamps, braziers, stoves, the incense burner and fires cast soft additive glows after dark.
 
 const DayNight = preload("res://scripts/render/day_night_cycle.gd")
+const Tiles = preload("res://scripts/render/vectoraith_tiles.gd")
 const NIGHT_TINT := Color(0.40, 0.46, 0.72)
 
 var sim
@@ -70,8 +71,16 @@ func _draw() -> void:
 				_spot(Vector2(l["tile"] * T) + Vector2(16, 16), 70.0, warm, 0.75)
 	_spot(sim.map.tile_center(sim.map.BURNER), 56.0, warm, 0.6)
 	for t in sim.map.objects.keys():
-		if sim.map.objects[t] == "lantern":
+		var prop: String = sim.map.objects[t]
+		if prop == "lantern":
 			_spot(sim.map.tile_center(t) + Vector2(0, -16), 64.0, warm, 0.7)
+		elif prop == "prop:lantern_post":
+			var foot := Vector2(t * T) + Vector2(T * 0.5, T)
+			_spot(foot + Vector2(0, -55.0 / sim.map.OBLIQUE_Y), 54.0, warm, 0.55)
+		elif prop == "prop:lantern_string" and sim.map.has_lantern_span(t):
+			var foot := Vector2(t * T) + Vector2(T * 0.5, T)
+			for offset in Tiles.LANTERN_LIGHTS:
+				_spot(foot + offset * Vector2(1, 1 / sim.map.OBLIQUE_Y) * (T / 32.0), 44.0, warm, 0.52)
 	var env = sim.get("env")
 	if env != null:
 		for s in env.sources:

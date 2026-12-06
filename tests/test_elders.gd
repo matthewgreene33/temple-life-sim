@@ -2,6 +2,52 @@
 extends "res://tests/lib/test_case.gd"
 
 const H := preload("res://tests/lib/sim_harness.gd")
+const GameSetup := preload("res://scripts/game_setup.gd")
+const NewGameScreen := preload("res://scripts/ui/title/new_game_screen.gd")
+
+
+func test_new_game_player_elder_has_office_authority_and_quarters() -> void:
+	GameSetup.reset()
+	var character := GameSetup.blank_character()
+	character["role"] = "elder"
+	character["given_name"] = "Ming"
+	character["sister"] = true
+	var screen := NewGameScreen.new()
+	tree.root.add_child(screen)
+	screen.library = [character]
+	screen._seed_edit.text = "33"
+	screen._eld_fate.button_pressed = false
+	screen._eld_slider.value = GameSetup.MAX_ELDERS
+	screen._play_as(true, 0)
+	screen._begin()
+	screen.free()
+	GameSetup.from_dict(GameSetup.to_dict())
+	var sim = H.start(tree, 33)
+	var player = sim.mode.player
+	assert_eq(player.given_name, "Ming", "the chosen character starts the Season")
+	assert_eq(player.role, "elder", "the player's Elder role survives spawning")
+	assert_eq(player.rank_level, 3, "progression assigns Elder rank")
+	assert_eq(player.honorific, "Elder", "the office supplies the Elder honorific")
+	assert_true(player.sister, "the office preserves the chosen identity")
+	assert_true(sim.elders.is_elder(player), "the player is registered with the Elders")
+	assert_true(sim.word.is_authority(player), "witnesses can report to the player")
+	assert_true(sim.elders.round_state.has(player.id), "the player is included in the inspection schedule")
+	assert_eq(player.dorm, "elders_court", "the player sleeps in the Elders' Court")
+	assert_true(sim.cast.all(func(d): return d == player or d.bed_tile != player.bed_tile), "the player has a private cell even at maximum Elder count")
+	assert_eq(sim.elders.elders.size(), GameSetup.MAX_ELDERS + 1, "the four cells and the Prior's quarters are filled")
+	H.stop(sim)
+
+
+func test_older_elder_selection_preserves_original_save_replay() -> void:
+	var character := GameSetup.blank_character()
+	character["role"] = "elder"
+	GameSetup.from_dict({"characters": [character], "play_as": 0})
+	var sim = H.start(tree, 33)
+	var player = sim.mode.player
+	assert_eq(player.role, "outer", "a legacy Season replays its original player role")
+	assert_eq(player.rank_level, 0, "a legacy Season replays its original rank")
+	assert_true(not sim.elders.is_elder(player), "the original roster remains intact")
+	H.stop(sim)
 
 
 func test_elder_count_varies_and_is_shown() -> void:

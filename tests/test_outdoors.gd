@@ -67,6 +67,57 @@ func test_garden_grows_and_gets_harvested() -> void:
 	H.stop(sim)
 
 
+func test_player_can_garden_with_woodshed_tools() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var player = sim.mode.player
+	var gear = sim.gear
+	var chest: Dictionary = gear.containers.values().filter(func(c): return c["kind"] == "tool_chest")[0]
+	var p: Dictionary = o.garden.plots[0]
+	var tile: Vector2i = p["tile"]
+	player.tile = tile
+	player.asleep = false
+	p["crop"] = ""
+	assert_false(o.start_player_garden_work(player, "plant", tile), "planting requires a tool")
+	for kind in ["hoe", "trowel", "pruners"]:
+		assert_true(gear.take(player, chest["tile"], kind)["ok"], "the woodshed stocks " + kind)
+		assert_eq(gear.count_sleeve(player, kind), 1, "the tool fits in a sleeve")
+	assert_eq(gear.sleeve_of(player).size(), 3, "the tools share the three sleeve slots")
+	assert_true(gear.take(player, chest["tile"], "rake")["ok"], "the woodshed stocks the rake")
+	assert_true(gear.holding(player, "rake"), "the long rake occupies the hand")
+	assert_false(gear.is_small(gear.hand_of(player)), "the rake cannot fit in a sleeve")
+
+	sim.speed_index = 1
+	o.garden.seeds["moon_orchid"] = 1
+	sim.mode.act("work_garden_plot", ["plant", tile.x, tile.y])
+	assert_eq(p["crop"], "", "planting is timed")
+	player._do_activity(8.0)
+	assert_eq(p["crop"], "moon_orchid", "the player plants in the same bed system as the NPC")
+	p["weeds"] = 0.8
+	sim.mode.act("work_garden_plot", ["weed", tile.x, tile.y])
+	player._do_activity(3.0)
+	assert_eq(p["weeds"], 0.0, "using the rake clears weeds from the bed")
+
+	gear.put(player, chest["tile"], "hand")
+	assert_true(gear.take(player, chest["tile"], "bucket")["ok"], "the player can swap the rake for a bucket")
+	player.tile = sim.map.WELL_SIDE
+	sim.mode.act("fill_garden_bucket")
+	player._do_activity(4.0)
+	assert_eq(gear.hand_of(player).get("garden_water"), 3, "water is fetched at the well")
+	player.tile = tile
+	p["water"] = 0.2
+	sim.mode.act("work_garden_plot", ["water", tile.x, tile.y])
+	player._do_activity(3.0)
+	assert_eq(p["water"], 1.0, "watering changes the bed's moisture")
+	assert_eq(gear.hand_of(player).get("garden_water"), 2, "watering spends the bucket's water")
+	p["growth"] = 1.0
+	sim.mode.act("work_garden_plot", ["harvest", tile.x, tile.y])
+	player._do_activity(3.0)
+	assert_eq(p["crop"], "", "the harvested bed is empty")
+	assert_true(o.garden.has("moon_orchid", 1), "the harvest goes to the shared garden stores")
+	H.stop(sim)
+
+
 func test_physician_treats_the_wounded() -> void:
 	var sim = H.start(tree, 555)
 	H.advance(sim, 480)   # chores time, day 1

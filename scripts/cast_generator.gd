@@ -54,7 +54,9 @@ static func generate(rng: RandomNumberGenerator, map, sim) -> Array:
 		var n_dis: int = int(plan["disciples"]) if int(plan["disciples"]) >= 0 else CAST_SIZE - 1 - elder_slots
 		if int(plan["elders"]) >= 0:
 			elder_slots = int(plan["elders"])
-		elder_slots = clampi(maxi(elder_slots, int(plan["need_elders"])), 0, GameSetup.MAX_ELDERS)
+		# The player arrives separately but needs one of the Elders' Court cells.
+		var npc_elder_limit := GameSetup.MAX_ELDERS - int(GameSetup.player_is_elder())
+		elder_slots = clampi(maxi(elder_slots, int(plan["need_elders"])), 0, npc_elder_limit)
 		n_dis = clampi(maxi(n_dis, int(plan["need_outers"]) + 2), GameSetup.MIN_DISCIPLES, GameSetup.MAX_DISCIPLES)
 		cast_size = 1 + n_dis + elder_slots
 		custom_at = _place_custom(GameSetup.cast_characters(), cast_size, elder_slots)

@@ -562,10 +562,13 @@ func tick(m: float) -> void:
 		return
 	# Where this minute's walk starts, for drawing it smoothly (see _process).
 	_trail = PackedVector2Array([_sim_pos()])
-	if activity == "eat":
+	if activity == "eat" and sim.kitchen.food_for(self):
 		hunger = maxf(0.0, hunger - 0.045 * m)   # a bowl actually fills you, minute by minute
+		goal_text = "Eating " + sim.kitchen.meal["dish"]
 	else:
 		hunger = minf(1.0, hunger + 0.0011 * m)
+		if activity == "eat":
+			goal_text = "Waiting for food"
 	if asleep:
 		energy = minf(1.0, energy + m / 400.0)
 	else:
@@ -606,6 +609,10 @@ func _walk(m: float) -> void:
 
 
 func _do_activity(m: float) -> void:
+	if activity == "eat" and not sim.kitchen.food_for(self):
+		if sim.current_event().get("kind", "") == "meal" and sim.kitchen.meal.get("grade", "") != "missed":
+			return   # The eating timer starts when a server reaches this table.
+		activity_left = 0.0
 	activity_left -= m
 	if activity == "pray":
 		prayed_minutes += m
@@ -1033,6 +1040,9 @@ func _finish_prayer(ev: Dictionary) -> void:
 
 func _finish_meal(ev: Dictionary) -> void:
 	done_events[ev["id"]] = true
+	if not sim.kitchen.food_for(self):
+		_release_spots()
+		return
 	hunger = 0.0
 	mood = minf(1.0, mood + 0.05)
 	sim.kitchen.on_eat(self, ev)
@@ -1042,7 +1052,6 @@ func _finish_meal(ev: Dictionary) -> void:
 
 func _finish_cooking(key: String) -> void:
 	done_events[key] = true
-	hunger = 0.0
 	sim.kitchen.on_cook_done(self, key.substr(5))
 
 

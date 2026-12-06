@@ -114,7 +114,11 @@ func _spawn_player() -> void:
 	p.backstory = ["Arrived at the Mountain Gate three days ago with one bundle and a lot of hope."]
 	p.sandal = CastGenerator.SANDALS[g.randi_range(0, CastGenerator.SANDALS.size() - 1)]
 	p.foot_size = CastGenerator.SIZES[g.randi_range(0, CastGenerator.SIZES.size() - 1)]
-	var bed := _free_bed(p.id)
+	var elder_start := GameSetup.player_is_elder()
+	if elder_start:
+		p.role = "elder"
+		p.robe = Color(0.55, 0.18, 0.16)
+	var bed := _free_bed(p.id, elder_start)
 	p.bed_tile = bed["tile"]
 	p.dorm = bed["dorm"]
 	p.tile = p.bed_tile
@@ -130,18 +134,22 @@ func _spawn_player() -> void:
 	p.signature = Combat.make_signature(g, p.style)
 	var mine: Dictionary = GameSetup.player_character() if GameSetup.active else {}
 	if not mine.is_empty():
-		# Made in the character maker (New Game): still the newcomer at the gate, but as designed.
+		# Apply the character maker's identity and traits after generating the defaults.
 		CastGenerator.apply_identity(p, mine)
 		CastGenerator.apply_nature(g, p, mine)
-		if not (str(mine["role"]) in ["outer", "inner", "core"]):
+		if not elder_start and not (str(mine["role"]) in ["outer", "inner", "core"]):
 			p.rank = "Outer disciple"
-		if str(mine["backstory"]).strip_edges() == "":
-			p.backstory = ["Arrived at the Mountain Gate three days ago with one bundle and a lot of hope."]
+		if elder_start and str(mine["backstory"]).strip_edges() == "":
+			p.backstory = ["Holds office in the Elders' Court."]
 	sim.cast.append(p)
 	sim.by_id[p.id] = p
+	if elder_start:
+		sim.elders.register_player_elder(p)
 	MindGenerator.add_one(sim.rng, p)
 	if sim.progression != null:
 		sim.progression.setup_disciple(p)
+	if elder_start:
+		p.sister = bool(mine["sister"])
 	if sim.cultivation != null:
 		sim.cultivation.setup_disciple(p)
 	sim.items.append_array(p.items)
@@ -153,10 +161,14 @@ func _spawn_player() -> void:
 		sim.law.register(p)
 
 
-func _free_bed(id: int) -> Dictionary:
+func _free_bed(id: int, elder_start := false) -> Dictionary:
 	var taken := {}
 	for d in sim.cast:
 		taken[d.bed_tile] = true
+	if elder_start:
+		for b in sim.map.elder_beds:
+			if not taken.has(b["tile"]):
+				return b
 	var want: int = (id % 2) * 8 + id / 2
 	if want < sim.map.beds.size() and not taken.has(sim.map.beds[want]["tile"]):
 		return sim.map.beds[want]
@@ -242,8 +254,40 @@ func _chore_stop(msg: String) -> void:
 		_toast(msg)
 
 
+func _begin_garden_chore(job := "", tile := Vector2i(-1, -1)) -> void:
+	if watch or player.gone or player.is_down() or player.fight != null:
+		return
+	if sim.speed_index == 0:
+		_toast("Resume time to work in the garden.")
+		return
+	var steps: Array
+	if job == "fill":
+		steps = sim.outdoors.garden_water_steps()
+	elif job == "":
+		steps = sim.outdoors.next_player_garden_steps(player)
+	else:
+		steps = sim.outdoors.player_garden_steps(player, job, tile)
+	if steps.is_empty():
+		_toast("No garden work suits the tools you're carrying right now.")
+		return
+	_chore_stop("")
+	_pending = {}
+	_walk_path.clear()
+	_chore = "garden" if job == "" else "garden_once"
+	_chore_queue = steps
+	_run_chore_step()
+
+
 func _chore_step() -> void:
 	var map = sim.map
+	if _chore.begins_with("garden"):
+		if _chore_queue.is_empty() and _chore == "garden":
+			_chore_queue = sim.outdoors.next_player_garden_steps(player)
+		if _chore_queue.is_empty():
+			_chore_stop("Done tending the garden.")
+		else:
+			_run_chore_step()
+		return
 	if _chore.begins_with("dust:"):
 		var room: String = _chore.substr(5)
 		var t: Vector2i = map.dustiest_tile(room, player.id)
@@ -294,6 +338,9 @@ func _run_chore_step() -> void:
 			player.plan = [st]
 			player._next_step()
 			return
+		if st.has("cmd"):
+			act(st["cmd"][0], st["cmd"].slice(1))
+			return
 
 
 func _chore_rep_for(job: String) -> void:
@@ -305,7 +352,8 @@ func _chore_rep_for(job: String) -> void:
 func _next_meal() -> Dictionary:
 	var m: float = sim.minute_of_day()
 	for ev in sim.events_today:
-		if ev.get("kind", "") == "meal" and float(ev["start"]) > m - 5.0 and float(ev["start"]) - m <= 60.0:
+		var key := "%d:%s" % [sim.day(), ev["id"]]
+		if ev.get("kind", "") == "meal" and not sim.kitchen.served.has(key) and float(ev["start"]) > m - 5.0 and float(ev["start"]) - m <= 60.0:
 			return ev
 	return {}
 
@@ -318,7 +366,8 @@ func _do_cook(choice: Dictionary = {}) -> void:
 	player.face_tile = sim.map.COOK_SPOT + Vector2i(1, 1)
 	if not choice.is_empty():
 		sim.kitchen.choose_dish(player, next, choice)
-	player._start_until("cook", float(next["start"]) + 5.0, "Cooking %s" % next["name"].to_lower(), Callable())
+	var stop := minf(float(next["end"]), float(next["start"]) + sim.kitchen.SERVING_GRACE + 1.0)
+	player._start_until("cook", stop, "Preparing %s" % next["name"].to_lower(), sim.kitchen.on_cook_done.bind(player, next["id"]))
 	if sim.kitchen.cook() != null and sim.kitchen.cook() != player:
 		sim.log_event("%s takes over the stove to cook %s." % [sim.link(player), next["name"].to_lower()], true)
 
@@ -450,7 +499,10 @@ func _process(delta: float) -> void:
 			dir = _auto_direction()
 			if _chore != "" and _pending.is_empty() and _walk_path.is_empty() and player.activity == "" \
 					and not player.is_stepping() and not player.is_down():
-				act("chore_step", [])
+				if _chore.begins_with("garden"):
+					_chore_step()   # Walks and timed garden actions are journaled separately.
+				else:
+					act("chore_step", [])
 		var rate: float = 3.5 * sqrt(maxf(1.0, float(sim.speed()))) * player.burden_mult()
 		var b_tile: Vector2i = player.tile
 		var b_face: Vector2i = player.facing
@@ -648,6 +700,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			groups.append({"title": title, "items": []})
 		groups[gi[title]]["items"].append([label, fn, disabled])
 	var t: Vector2i = map.world_to_tile(world)
+	if sim.tile_at(world) == map.BOARD:
+		t = map.BOARD
 	# --- people under the cursor (nearest first)
 	var near_people: Array = []
 	for d in sim.cast:
@@ -735,19 +789,31 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 						seat_t = n
 						break
 			var ttl: String = "Table" if obj == "table" else "Bench"
+			if obj == "table" and sim.kitchen.has_tray(player) and sim.kitchen.table_needs_service(t):
+				add.call(ttl, "Serve this table", func():
+					_order({"kind": "call", "tile": t, "near": true, "cmd": ["serve_meal_tray", t.x, t.y]}))
 			if seat_t.x >= 0:
 				var ev: Dictionary = sim.current_event()
 				var dish: String = sim.kitchen.dish_for(ev) if not ev.is_empty() else ""
 				if not ev.is_empty() and ev["kind"] == "meal" and not player.done_events.has(ev["id"]):
-					add.call(ttl, "Sit and eat%s" % ((": " + dish) if dish != "" else ""), func(): _order({"kind": "eat", "tile": seat_t}))
+					var table_tile: Vector2i = sim.kitchen._table_tile(seat_t)
+					var served_here: bool = dish != "" and not sim.kitchen.table_needs_service(table_tile)
+					var sit_text := "Sit and eat " + dish if served_here else "Sit and wait for food"
+					add.call(ttl, sit_text, func(): _order({"kind": "eat", "tile": seat_t}))
 				elif obj == "seat":
 					add.call(ttl, "Sit here", func(): _order({"kind": "sit", "tile": seat_t}))
+		if obj == "stove" or t == sim.kitchen.SHELF_SPOT or t in sim.kitchen.SHELF:
+			if sim.kitchen.tray_available() and not sim.kitchen.has_tray(player):
+				add.call("Serving shelf", "Take a meal tray", func():
+					_order({"kind": "call", "tile": sim.kitchen.SHELF_SPOT, "cmd": ["take_meal_tray"]}))
 		if obj == "stove":
 			var next_meal: Dictionary = _next_meal()
 			if next_meal.is_empty():
 				add.call("Stove", "Cook the next meal (come back within the hour before a meal)", Callable(), true)
 			else:
 				var mname: String = next_meal["name"].to_lower()
+				if player.activity == "cook" and player.tile == map.COOK_SPOT:
+					add.call("Stove", "Inspect bowls before serving", func(): act("inspect_bowls", [next_meal["id"]]))
 				add.call("Stove", "Cook %s: whatever you usually make" % mname, func(): _order({"kind": "call", "tile": map.COOK_SPOT, "cmd": ["cook"]}))
 				for opt in sim.kitchen.menu_options(next_meal):
 					var o: Dictionary = opt
@@ -760,7 +826,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if owner.bed_tile != t:
 				continue
 			if owner == player:
-				add.call("Your chest", "Check your chest", func(): _order({"kind": "call", "tile": t, "cmd": ["own_chest"]}))
+				add.call("Your chest", "Open", order_own_chest)
 			else:
 				var ct: String = "%s's chest" % owner.short_name()
 				add.call(ct, "Search it", func(): _order({"kind": "call", "tile": t, "cmd": ["search_chest", owner.id]}))
@@ -838,6 +904,17 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call("Floor", "Dust here (you need a broom from the woodshed cabinets)", func(): _toast("Fetch a broom from a cabinet in the woodshed first."), true)
 		if t == map.WELL_SIDE or obj == "well":
 			add.call("Well", "Haul water to the kitchen vat", func(): act("chore", ["water"]))
+			if sim.gear.holding(player, "bucket"):
+				add.call("Well", "Fill your garden bucket", _begin_garden_chore.bind("fill"))
+		if obj == "plot":
+			for job in sim.outdoors.garden_jobs_at(t):
+				var need: String = sim.outdoors.garden_tool_message(player, job)
+				var action: String = sim.outdoors.GARDEN_LABELS[job]
+				if need.is_empty():
+					add.call("Garden bed", action, _begin_garden_chore.bind(job, t))
+				else:
+					add.call("Garden bed", "%s — %s" % [action, need], Callable(), true)
+			add.call("Garden bed", "Tend the garden", _begin_garden_chore)
 		if obj == "woodpile" or t.distance_to(sim.kitchen.CHOP_SPOT) <= 1.5:
 			add.call("Woodpile", "Chop firewood", func(): act("chore", ["wood"]))
 		if map.walkable(t) and map.room_at(t) == "courtyard":
@@ -1370,6 +1447,63 @@ func _do_snatch(who) -> void:
 		sim.log_event("%s grabs for the %s but %s twists away." % [sim.link(player), it["name"], sim.link(who)], true)
 
 
+func order_own_chest() -> void:
+	if not watch and not player.gone:
+		_order({"kind": "call", "tile": player.bed_tile, "cmd": ["open_own_chest"]})
+
+
+func chest_contents(owner) -> Array:
+	var stash := "chest:%d" % owner.id
+	return sim.items.filter(func(item):
+		return (item["owner"] == owner.id and item["location"] == "chest") or item.get("stash", "") == stash)
+
+
+func _can_move_items() -> bool:
+	if watch or player.gone or player.is_down() or player.fight != null or player.is_stepping():
+		return false
+	return replaying or sim.speed_index != 0
+
+
+func _put_in_own_chest(item_id: int) -> void:
+	if not _can_move_items() or player.tile != player.bed_tile:
+		return
+	var item = player.carrying
+	if item == null or int(item["id"]) != item_id:
+		return
+	if item["owner"] == player.id:
+		item["location"] = "chest"
+		item["stash"] = ""
+		item["missed"] = false
+	else:
+		item["location"] = "stored in %s's chest" % player.short_name()
+		item["stash"] = "chest:%d" % player.id
+	player.carrying = null
+	player.scheme = {}
+
+
+func _take_from_chest(owner, item_id: int) -> void:
+	if owner == null or not _can_move_items() or player.tile != owner.bed_tile or player.carrying != null:
+		return
+	var item = sim.crime._item_by_id(item_id)
+	if item == null or not chest_contents(owner).has(item):
+		return
+	if owner == player:
+		player.carrying = item
+		item["stash"] = ""
+		item["location"] = "carried by " + player.short_name()
+	elif item["owner"] == owner.id:
+		player._start("look", 2.0, "Fumbling with %s's chest" % owner.short_name(), _steal_selected.bind(owner, item_id))
+
+
+func _steal_selected(owner, item_id: int) -> void:
+	if player.tile != owner.bed_tile or player.carrying != null:
+		return
+	player.scheme = {"type": "steal", "target": owner.id, "stage": "start"}
+	sim.crime.do_theft(player, owner, item_id)
+	if sim.ui.inventory.visible:
+		sim.ui.inventory.refresh()
+
+
 func _do_own_chest() -> void:
 	var missing := false
 	for it in player.items:
@@ -1401,6 +1535,8 @@ func _search_done(owner) -> void:
 			d.add_grudge(player, 0.1, "was rummaging in %s's chest" % owner.short_name())
 			d.bark("suspect")
 			break
+	if not replaying and player.tile == owner.bed_tile:
+		sim.ui.inventory.open_chest(owner)
 
 
 func _do_steal(owner) -> void:
@@ -1600,7 +1736,23 @@ func _do_silence(who, method: String) -> void:
 
 
 func _do_poison(who) -> void:
+	if who == null or who == player or who.gone or who.dead or player.tile != sim.map.COOK_SPOT:
+		return
+	if sim.current_event().get("kind", "") == "meal":
+		_toast("The bowls are being served.")
+		return
+	if sim.kitchen.tainted.has(who.id):
+		_toast("That bowl has already been disturbed.")
+		return
+	player._start("taint", 2.0, "Tampering with a bowl", _finish_poison.bind(who))
+
+
+func _finish_poison(who) -> void:
 	var k = sim.kitchen
+	if who.gone or who.dead or player.tile != sim.map.COOK_SPOT or k.tainted.has(who.id):
+		return
+	if sim.current_event().get("kind", "") == "meal":
+		return
 	if k.rat_bane <= 0:
 		_toast("The rat bane jar is empty.")
 		return
@@ -1608,11 +1760,8 @@ func _do_poison(who) -> void:
 	var plot: int = k._next_plot
 	k._next_plot += 1
 	k.plots[plot] = {"schemer": player.id, "target": who.id, "witnesses": {}, "day": sim.day()}
-	k.tainted[who.id] = {"by": player.id, "dose": sim.rng.randf_range(0.75, 1.1), "plot": plot}
-	player.add_memory("Rubbed rat bane into %s's bowl." % who.short_name(), 0.95)
-	sim.log_event("%s rubs rat bane into %s's bowl on the kitchen shelf." % [sim.link(player), sim.link(who)], false)
-	k._witness_check(player, plot, 7, 0.45, "rubbing something into %s's bowl" % who.given_name, "poisoning")
-	_toast("Rat bane in %s's bowl. Their next meal will be their last good one." % who.short_name())
+	k._mark_bowl(player, who, plot)
+	_toast("You tampered with %s's bowl." % who.short_name())
 
 
 func _do_sabotage_node(i: int) -> void:
@@ -1992,6 +2141,18 @@ func _exec(c: String, a: Array):
 			_do_snatch(_who(a[0]))
 		"own_chest":
 			_do_own_chest()
+		"open_own_chest":
+			if player.tile == player.bed_tile:
+				sim.check_chest(player)
+				if not replaying:
+					sim.ui.inventory.open_chest(player)
+		"chest_put":
+			_put_in_own_chest(int(a[0]))
+		"chest_take":
+			_take_from_chest(_who(a[0]), int(a[1]))
+		"valuables_drop":
+			if _can_move_items() and sim.map.walkable(player.tile):
+				_toast(sim.gear.drop_valuable(player, int(a[0]))["text"])
 		"search_chest":
 			_do_search_chest(_who(a[0]))
 		"steal":
@@ -2025,7 +2186,9 @@ func _exec(c: String, a: Array):
 		"nudge":
 			sim.nudge(str(a[0]), a.slice(1))
 		"pick_up":
-			_toast(sim.gear.pick_up(player, Vector2i(int(a[0]), int(a[1])), int(a[2]))["text"])
+			var tile := Vector2i(int(a[0]), int(a[1]))
+			if player.tile == tile and _can_move_items():
+				_toast(sim.gear.pick_up(player, tile, int(a[2]))["text"])
 		"gear":
 			_gear_cmd(a)
 		"meditate":
@@ -2048,6 +2211,15 @@ func _exec(c: String, a: Array):
 			_do_silence(_who(a[0]), str(a[1]))
 		"poison":
 			_do_poison(_who(a[0]))
+		"inspect_bowls":
+			if not watch and (replaying or sim.speed_index != 0) and sim.kitchen.request_bowl_inspection(player, sim.event_by_id(str(a[0]))):
+				_toast("You'll check the bowls before serving.")
+		"take_meal_tray":
+			if not watch and not sim.kitchen.take_meal_tray(player):
+				_toast("There's no tray you can take here.")
+		"serve_meal_tray":
+			if not watch and not sim.kitchen.serve_meal_table(player, Vector2i(int(a[0]), int(a[1]))):
+				_toast("You need a tray and a table that's still waiting.")
 		"tattle":
 			var ws: Array = sim.word.player_saw
 			var wi := int(a[2])
@@ -2061,6 +2233,12 @@ func _exec(c: String, a: Array):
 			start_chore(str(a[0]))
 		"chore_step":
 			_chore_step()
+		"work_garden_plot":
+			if not watch and not sim.outdoors.start_player_garden_work(player, str(a[0]), Vector2i(int(a[1]), int(a[2]))):
+				_chore_stop("That bed no longer needs this work, or you're missing a tool.")
+		"fill_garden_bucket":
+			if not watch and not sim.outdoors.start_garden_bucket_fill(player):
+				_chore_stop("You need to be at the well holding a bucket.")
 		"take_over":
 			take_over(_who(a[0]))
 		"scold":

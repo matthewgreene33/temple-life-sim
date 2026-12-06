@@ -4,6 +4,8 @@ extends RefCounted
 ## temple. What goes where follows the layout (door of the Hall, the gate, the woodshed and
 ## refectory) and the temple's theme and wealth. Nothing ever cuts off a bed, door or key spot.
 
+const Tiles = preload("res://scripts/render/vectoraith_tiles.gd")
+
 
 static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float) -> int:
 	var placed := 0
@@ -77,22 +79,6 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 			for xx in range(rect.position.x, rect.end.x):
 				if (xx + yy) % 2 == 0 and try.call(Vector2i(xx, yy), "fence"):
 					placed += 1
-	# Lantern strings: a red post at each end, hung with lanterns, across open courtyard.
-	var strings := 0
-	for t in courtyard:
-		if strings >= (2 if natural else 1):
-			break
-		var far := Vector2i(t.x + 4, t.y)
-		if blocked.has(t) or blocked.has(far):
-			continue
-		var clear := true
-		for dx in range(0, 5):
-			var q := Vector2i(t.x + dx, t.y)
-			if map.paths.has(q) or map.objects.has(q) or map.bridge_tiles.has(q) or not map.walkable(q) or map.room_ids[map.idx(q)] != "courtyard":
-				clear = false
-		if clear and try.call(t, "lantern_string") and try.call(far, "none"):
-			strings += 1
-			placed += 2
 	# Landmarks: a pagoda for temples that can afford one, a small shrine with urns near the Hall.
 	if wealth > 0.35:
 		for t in courtyard:
@@ -120,5 +106,24 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 		if try.call(g + off, "signpost"):
 			placed += 1
 			break
+	# Place the last wide props together so neither a collision failure nor a later prop splits the span.
+	var strings := 0
+	for t in courtyard:
+		if strings >= (2 if natural else 1):
+			break
+		var far: Vector2i = t + Vector2i(Tiles.LANTERN_SPAN, 0)
+		if blocked.has(t) or blocked.has(far) or map.paths.has(t) or map.paths.has(far):
+			continue
+		if _lantern_clearance(map, t) and map.place_lantern_span(t, need):
+			strings += 1
+			placed += 2
 	return placed
 
+
+static func _lantern_clearance(map, left: Vector2i) -> bool:
+	for dx in range(Tiles.LANTERN_SPAN + 1):
+		for dy in [-1, 0]:
+			var t := left + Vector2i(dx, dy)
+			if not map.walkable(t) or map.room_at(t) != "courtyard" or map.objects.has(t) or map.bridge_tiles.has(t):
+				return false
+	return true

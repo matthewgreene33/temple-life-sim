@@ -7,6 +7,112 @@ const Clans := preload("res://scripts/worldgen/clans.gd")
 const TempleLayout := preload("res://scripts/worldgen/temple_layout.gd")
 const WorldGen := preload("res://scripts/worldgen/world_gen.gd")
 const CastGenerator := preload("res://scripts/cast_generator.gd")
+const Tiles := preload("res://scripts/render/vectoraith_tiles.gd")
+const RoofLayer := preload("res://scripts/render/roof_layer.gd")
+const FigureClearance := preload("res://scripts/render/figure_clearance.gd")
+
+
+func test_raised_building_cover_accounts_for_sprite_height_outside_the_room() -> void:
+	var foot := Rect2(96, 96, 128, 128)
+	var cover := RoofLayer.cover_bounds(foot)
+	for position in [Vector2(160, 240), Vector2(160, 80), Vector2(80, 160), Vector2(240, 160)]:
+		assert_false(foot.has_point(position), "feet are on an adjacent tile outside the building")
+		var figures: Array[Rect2] = [FigureClearance.body(position, 0.78)]
+		assert_true(FigureClearance.overlaps(cover, figures), "the sprite overlaps the roof or its eaves")
+	var far_figures: Array[Rect2] = [FigureClearance.body(Vector2(160, 320), 0.78)]
+	assert_false(FigureClearance.overlaps(cover, far_figures), "a walker past the overhang leaves the roof alone")
+
+
+func test_walkable_tiles_under_eaves_reveal_character_without_waiting_to_fade() -> void:
+	var sim := H.start(tree, 222)
+	var map = sim.map
+	var player = sim.mode.player
+	var count := 0
+	for id in sim.roofs._rooms_south_first():
+		var room: Rect2i = map.rooms[id]["rect"]
+		var cover := RoofLayer.cover_bounds(sim.roofs._room_foot(id))
+		for y in range(room.position.y - 1, room.end.y + 1):
+			for x in range(room.position.x - 1, room.end.x + 1):
+				var t := Vector2i(x, y)
+				if room.has_point(t) or not map.walkable(t):
+					continue
+				var feet: Vector2 = map.tile_center(t)
+				if not cover.intersects(FigureClearance.body(feet, map.OBLIQUE_Y)):
+					continue
+				player.tile = t
+				player.position = feet
+				sim.roofs.alpha[id] = 0.96
+				sim.roofs._process(0.0)
+				assert_eq(sim.roofs.alpha[id], 0.0, "the overlapping art clears in this frame")
+				count += 1
+	assert_true(count > 0, "the generated temple has walkable tiles below raised art")
+	assert_false(sim.roofs._rooms_south_first().has("kitchen"), "the kitchen uses the refectory roof")
+	H.stop(sim)
+
+
+func test_notice_board_can_be_clicked_on_its_visible_sign() -> void:
+	var sim := H.start(tree, 222)
+	var board = null
+	for prop in tree.get_nodes_in_group("tall_props"):
+		if prop.get_parent() == sim and prop.tile == sim.map.BOARD:
+			board = prop
+			break
+	assert_not_null(board, "the notice board has its own world sprite")
+	if board != null:
+		var found: bool = false
+		var crop: Array = Tiles.prop_rect("notice_board", Vector2(0, -sim.map.TILE), float(sim.map.TILE))
+		var bounds: Rect2 = crop[1]
+		for y in range(1, int(bounds.size.y), 2):
+			var world: Vector2 = board.to_global(bounds.position + Vector2(bounds.size.x * 0.5, y))
+			if sim.map.world_to_tile(world) != sim.map.BOARD and board.hit(world):
+				assert_eq(sim.tile_at(world), sim.map.BOARD, "clicks above the board tile still resolve to the board")
+				found = true
+				break
+		assert_true(found, "part of the opaque board extends beyond its base tile")
+	H.stop(sim)
+
+
+func test_wall_turns_map_to_all_four_corner_orientations() -> void:
+	var sim := H.start(tree, 222)
+	var map = sim.map
+	var tile := Vector2i(15, 15)
+	var offsets := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+	map.kind[map.idx(tile)] = map.WALL
+	map.room_ids[map.idx(tile)] = "test_wall"
+	for i in offsets.size():
+		var next := (i + 1) % offsets.size()
+		for j in offsets.size():
+			var neighbour: Vector2i = tile + offsets[j]
+			map.kind[map.idx(neighbour)] = map.WALL if j in [i, next] else map.FLOOR
+			map.room_ids[map.idx(neighbour)] = "test_wall"
+		var mask: int = map.wall_connections(tile)
+		assert_eq(mask, (1 << i) | (1 << next), "the turn uses exactly its two connected neighbours")
+		assert_eq(Tiles.WALL_TURNS[mask], i, "each turn selects its own corner rotation")
+		var unrelated: Vector2i = tile + offsets[(i + 2) % offsets.size()]
+		map.kind[map.idx(unrelated)] = map.WALL
+		map.room_ids[map.idx(unrelated)] = "separate_building"
+		assert_eq(map.wall_connections(tile), mask, "a neighbouring building doesn't turn the corner into a junction")
+	H.stop(sim)
+
+
+func test_lantern_strings_require_two_real_supports() -> void:
+	var count := 0
+	for seed_value in [222, 777, 2026]:
+		var sim := H.start(tree, seed_value)
+		var map = sim.map
+		for t in map.objects:
+			if map.objects[t] != "prop:lantern_string":
+				continue
+			count += 1
+			var far: Vector2i = t + Vector2i(Tiles.LANTERN_SPAN, 0)
+			assert_eq(map.objects.get(far), "prop:lantern_anchor", "a span has an actual far post")
+			assert_false(map.walkable(t) or map.walkable(far), "both post feet are solid")
+			assert_true(map.has_lantern_span(t), "rendering can draw the supported strand")
+			map.objects[far] = "broken"
+			assert_false(map.has_lantern_span(t), "losing the far support removes the strand")
+			map.objects[far] = "prop:lantern_anchor"
+		H.stop(sim)
+	assert_true(count > 0, "the generated examples have at least one supported strand")
 
 
 func test_pantheon_shape() -> void:

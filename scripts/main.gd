@@ -294,6 +294,10 @@ func _ready() -> void:
 			var pp = TallProp.new()
 			add_child(pp)
 			pp.setup(map, t, what.substr(5), what)
+		elif what == "board" and VectoraithTiles.has_prop("notice_board"):
+			var board_art = TallProp.new()
+			add_child(board_art)
+			board_art.setup(map, t, "notice_board", what)
 		elif (what == "tree" or what == "lantern") and VectoraithTiles.has(what):
 			var tp = TallProp.new()
 			add_child(tp)
@@ -829,6 +833,8 @@ func duel_watch_spot(d) -> Vector2i:
 
 func on_step(d, t: Vector2i) -> void:
 	map.leave_print(t, {"who": d.id, "sandal": d.sandal, "size": d.foot_size, "t": total_minutes})
+	if crime != null:
+		crime.notice_ground_valuable(d, t)
 	if env != null:
 		env.on_step(d, t)
 
@@ -1384,6 +1390,9 @@ func tile_at(world: Vector2) -> Vector2i:
 ## A "prop:none" tile is filler for the wide prop beside it (the far post of a lantern string,
 ## the sides of a pagoda): it reports that prop. Anything else is its own owner.
 func owner_of_filler(t: Vector2i) -> Vector2i:
+	if map.objects.get(t) == "prop:lantern_anchor":
+		var left := t - Vector2i(VectoraithTiles.LANTERN_SPAN, 0)
+		return left if map.has_lantern_span(left) else t
 	if map.objects.get(t, "") != "prop:none":
 		return t
 	for dx in [1, -1, 2, 3, 4]:   # left post up to 4 tiles left; a pagoda either side

@@ -14,7 +14,7 @@ const LABELS := {
 	"altar": ["Altar", "Offerings, incense and the day's flowers are set out here."],
 	"pillar": ["Pillar", "A lacquered red column holding up the Hall's roof."],
 	"cushion": ["Meditation cushion", "A round straw cushion, worn flat by long sittings."],
-	"bed": ["Bed", "A plank cot with a folded quilt and a chest underneath."],
+	"bed": ["Bed", "A plank bed with a pillow and quilt. A small chest stands beside it."],
 	"cot": ["Cot", "A narrow cot for the sick or a tired guest."],
 	"seat": ["Bench seat", "Where the disciples sit to eat."],
 	"table": ["Table", "A long low table."],

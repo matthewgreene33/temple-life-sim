@@ -70,17 +70,30 @@ func setup() -> void:
 	var n_extra := elders.size() - 1
 	var extra_i := 0
 	for d in elders:
-		var title := "Prior"
-		if d.role == "elder":
-			title = TITLES[extra_i % TITLES.size()]
+		var is_prior: bool = d.role == "prior"
+		var title: String = "Prior" if is_prior else TITLES[extra_i % TITLES.size()]
+		_set_office(d, title, not is_prior or n_extra == 0)
+		if not is_prior:
 			extra_i += 1
-			d.hall = "%s (Elder of %s)" % [HALL_FOR[title], title]
-		d.rank = "Elder"
-		d.honorific = "Elder" if d.role == "elder" else d.honorific
-		info[d.id] = {"title": title, "strictness": 0.0, "inspects": d.role == "elder" or n_extra == 0}
 	_shape_strictness()
 	for d in elders:
 		info[d.id]["strictness"] = _strictness_of(d)
+
+
+## The hand-made player joins after the NPC offices have been assigned.
+func register_player_elder(d) -> void:
+	var title: String = TITLES[(elders.size() - 1) % TITLES.size()]
+	elders.append(d)
+	_set_office(d, title, true)
+	info[d.id]["strictness"] = _strictness_of(d)
+
+
+func _set_office(d, title: String, inspects: bool) -> void:
+	d.rank = "Elder"
+	if d.role == "elder":
+		d.hall = "%s (Elder of %s)" % [HALL_FOR[title], title]
+		d.honorific = "Elder"
+	info[d.id] = {"title": title, "strictness": 0.0, "inspects": inspects}
 
 
 ## Make sure a temple with several Elders has a spread: not all strict, not all soft.

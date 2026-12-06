@@ -17,7 +17,9 @@ extends Node2D
 const KINDS := {
 	"broom": {"name": "broom", "small": false},
 	"bucket": {"name": "bucket", "small": false},
-	"hoe": {"name": "hoe", "small": false},
+	"hoe": {"name": "hand hoe", "small": true},
+	"trowel": {"name": "garden trowel", "small": true},
+	"pruners": {"name": "pruning shears", "small": true},
 	"rake": {"name": "bamboo rake", "small": false},
 	"hatchet": {"name": "hatchet", "small": false},
 	"sword": {"name": "iron practice sword", "small": false, "sword": true},
@@ -39,7 +41,7 @@ const CONTAINERS := {
 ## What each container starts the Season with.
 const STOCK := {
 	"broom_cabinet": ["broom", "broom", "broom", "broom"],
-	"tool_chest": ["bucket", "bucket", "hoe", "rake", "hatchet", "scabbard", "sword"],
+	"tool_chest": ["bucket", "bucket", "hoe", "trowel", "pruners", "rake", "hatchet", "scabbard", "sword"],
 	"weapon_rack": ["sword", "sword", "scabbard", "scabbard"],
 }
 const SwordSmith = preload("res://scripts/items/sword_smith.gd")
@@ -244,6 +246,31 @@ func _to_ground(t: Vector2i, it: Dictionary) -> void:
 	queue_redraw()
 
 
+func drop_valuable(d, item_id: int) -> Dictionary:
+	var item = d.carrying
+	if item == null or int(item["id"]) != item_id:
+		return {"ok": false, "text": "That item is no longer in your sleeve."}
+	var dropped := make("keepsake")
+	dropped["name"] = item["name"]
+	dropped["valuable"] = item
+	item["location"] = "on the ground"
+	item["stash"] = ""
+	item["set_down_by"] = d.id
+	d.carrying = null
+	d.scheme = {}
+	_to_ground(d.tile, dropped)
+	_changed()
+	return {"ok": true, "text": "You set the %s down." % item["name"]}
+
+
+func remove_ground_valuable(item: Dictionary) -> void:
+	for t in ground.keys():
+		ground[t] = ground[t].filter(func(entry): return entry.get("valuable") != item)
+		if ground[t].is_empty():
+			ground.erase(t)
+	queue_redraw()
+
+
 func _from(list: Array, kind: String, uid := -1) -> Variant:
 	for i in list.size():
 		var it: Dictionary = list[i]
@@ -351,6 +378,18 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 	var it = _from(list, "", uid)
 	if it == null:
 		return {"ok": false, "text": "It isn't there any more."}
+	if it.has("valuable"):
+		var item: Dictionary = it["valuable"]
+		if d.carrying != null:
+			list.append(it)
+			return {"ok": false, "text": "Your sleeve is full."}
+		if list.is_empty():
+			ground.erase(t)
+		item["location"] = "carried by " + d.short_name()
+		item.erase("set_down_by")
+		d.carrying = item
+		_changed()
+		return {"ok": true, "text": "You put the %s in your sleeve." % item["name"]}
 	var where := receive(d, it)
 	if where == "":
 		list.append(it)
@@ -624,7 +663,14 @@ static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, s
 		"bucket":
 			ci.draw_rect(Rect2(at + Vector2(-4, -4), Vector2(8, 8)), Color(0.48, 0.34, 0.2))
 			ci.draw_rect(Rect2(at + Vector2(-4, -4), Vector2(8, 2)), Color(0.3, 0.3, 0.32))
-		"hoe", "rake", "hatchet":
+		"hoe", "trowel":
+			ci.draw_line(at - dir * 4.0, at + dir * 3.0, Color(0.5, 0.35, 0.18), 1.5)
+			var head := at + dir * 3.0
+			ci.draw_line(head - Vector2(-dir.y, dir.x) * 2.5, head + Vector2(-dir.y, dir.x) * 2.5, Color(0.63, 0.65, 0.66), 2.0)
+		"pruners":
+			ci.draw_line(at - dir * 4.0, at + dir * 4.0 + Vector2(-dir.y, dir.x) * 2.0, Color(0.64, 0.67, 0.67), 1.5)
+			ci.draw_line(at - dir * 4.0, at + dir * 4.0 - Vector2(-dir.y, dir.x) * 2.0, Color(0.64, 0.67, 0.67), 1.5)
+		"rake", "hatchet":
 			ci.draw_line(at - dir * 8.0, at + dir * 7.0, Color(0.5, 0.35, 0.18), 1.5)
 			ci.draw_line(at + dir * 7.0, at + dir * 7.0 + Vector2(-dir.y, dir.x) * 4.0, Color(0.55, 0.55, 0.58), 2.5)
 		"sword":

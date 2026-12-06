@@ -11,6 +11,7 @@ const Garden = preload("res://scripts/outdoors/garden.gd")
 const Medicine = preload("res://scripts/outdoors/medicine.gd")
 const WeatherFx = preload("res://scripts/outdoors/weather_fx.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
+const Tiles = preload("res://scripts/render/vectoraith_tiles.gd")
 
 const HALL_SIZE := Vector2i(9, 7)
 const HALL_FLOOR := Color(0.44, 0.38, 0.30)
@@ -519,20 +520,139 @@ func make_plan(d, key: String) -> Array:
 	return []
 
 
+const GARDEN_LABELS := {"harvest": "Harvest", "plant": "Plant", "water": "Water", "pests": "Remove pests", "weed": "Weed"}
+const GARDEN_VERBS := {"harvest": "Harvesting", "plant": "Planting", "water": "Watering", "weed": "Weeding", "pests": "Picking caterpillars off"}
+const GARDEN_MINUTES := {"harvest": 5.0, "plant": 6.0, "water": 2.5, "weed": 6.0, "pests": 4.0}
+
+
+func garden_jobs_at(tile: Vector2i) -> Array:
+	var plot: Dictionary = garden.plot_at(tile) if garden != null else {}
+	if plot.is_empty():
+		return []
+	return GARDEN_LABELS.keys().filter(func(job): return _garden_job_applies(job, plot))
+
+
+func _garden_job_applies(job: String, plot: Dictionary) -> bool:
+	if plot.is_empty():
+		return false
+	match job:
+		"harvest":
+			return plot["crop"] != "" and float(plot["growth"]) >= 1.0
+		"plant":
+			return plot["crop"] == "" and garden.can_plant_now()
+		"water":
+			return plot["crop"] != "" and float(plot["water"]) < 0.65
+		"weed":
+			return float(plot["weeds"]) > 0.15
+		"pests":
+			return plot["crop"] != "" and plot["pests"]
+	return false
+
+
+func _has_garden_tool(d, kind: String) -> bool:
+	return sim.gear.holding(d, kind) or sim.gear.count_sleeve(d, kind) > 0
+
+
+func garden_tool_message(d, job: String) -> String:
+	match job:
+		"plant":
+			if not _has_garden_tool(d, "trowel") and not _has_garden_tool(d, "hoe"):
+				return "Get a trowel or hand hoe from the woodshed tool chest."
+		"weed":
+			if not sim.gear.holding(d, "rake") and not _has_garden_tool(d, "hoe"):
+				return "Get a hand hoe or hold the bamboo rake from the woodshed."
+		"water":
+			if not sim.gear.holding(d, "bucket"):
+				return "Hold a bucket from the woodshed tool chest."
+	return ""
+
+
+func player_garden_steps(d, job: String, tile: Vector2i) -> Array:
+	if garden == null or not _garden_job_applies(job, garden.plot_at(tile)) or garden_tool_message(d, job) != "":
+		return []
+	var plan: Array = []
+	if job == "water" and int(sim.gear.hand_of(d).get("garden_water", 0)) <= 0:
+		plan = garden_water_steps()
+	plan.append({"walk": tile, "text": "Walking to the garden bed"})
+	plan.append({"cmd": ["work_garden_plot", job, tile.x, tile.y]})
+	return plan
+
+
+func start_player_garden_work(d, job: String, tile: Vector2i) -> bool:
+	if garden == null or d.tile != tile or not _garden_job_applies(job, garden.plot_at(tile)) or garden_tool_message(d, job) != "":
+		return false
+	if job == "water" and int(sim.gear.hand_of(d).get("garden_water", 0)) <= 0:
+		return false
+	var minutes: float = GARDEN_MINUTES[job]
+	if job == "weed" and sim.gear.holding(d, "rake"):
+		minutes = 3.0
+	if job == "harvest" and _has_garden_tool(d, "pruners"):
+		minutes = 3.0
+	d._start("garden", minutes, GARDEN_VERBS[job] + " the garden bed", _finish_player_garden.bind(d, job, tile))
+	return true
+
+
+func garden_water_steps() -> Array:
+	return [{"walk": map.WELL_SIDE, "text": "Taking the garden bucket to the well"},
+		{"cmd": ["fill_garden_bucket"]}]
+
+
+func start_garden_bucket_fill(d) -> bool:
+	if d.tile != map.WELL_SIDE or not sim.gear.holding(d, "bucket"):
+		return false
+	d._start("draw_water", 4.0, "Filling the garden bucket", _fill_garden_bucket.bind(d))
+	return true
+
+
+func _fill_garden_bucket(d) -> void:
+	if d.tile != map.WELL_SIDE or not sim.gear.holding(d, "bucket"):
+		return
+	sim.gear.hand_of(d)["garden_water"] = 3
+	sim.log_event("%s fills a bucket at the well for the garden." % sim.link(d), true)
+
+
+func _finish_player_garden(d, job: String, tile: Vector2i) -> void:
+	var plot: Dictionary = garden.plot_at(tile)
+	if d.tile != tile or not _garden_job_applies(job, plot) or garden_tool_message(d, job) != "":
+		return
+	if job == "water":
+		var bucket: Dictionary = sim.gear.hand_of(d)
+		var water: int = bucket.get("garden_water", 0)
+		if water <= 0:
+			return
+		bucket["garden_water"] = water - 1
+	_gardened(d, job, [plot])
+	if job == "water" or job == "weed":
+		sim.log_event("%s tends the garden bed." % sim.link(d), true)
+
+
+func next_player_garden_steps(d) -> Array:
+	if garden == null:
+		return []
+	for job in GARDEN_LABELS:
+		if job == "water" and (weather.is_raining() or weather.is_snowing()):
+			continue
+		if garden_tool_message(d, job) != "":
+			continue
+		for plot in garden.plots:
+			var tile: Vector2i = plot["tile"]
+			if _garden_job_applies(job, plot) and (tile == d.tile or not map.find_path(d.tile, tile).is_empty()):
+				return player_garden_steps(d, job, tile)
+	return []
+
+
 func _garden_plan(d) -> Array:
 	var job: Dictionary = garden.next_job()
 	if job.is_empty():
 		return []
 	var plan: Array = []
-	var verbs := {"harvest": "Harvesting", "plant": "Planting", "water": "Watering", "weed": "Weeding", "pests": "Picking caterpillars off"}
-	var mins := {"harvest": 5.0, "plant": 6.0, "water": 2.5, "weed": 6.0, "pests": 4.0}
 	if job["job"] == "water":
 		plan.append({"walk": map.WELL_SIDE, "text": "Fetching water for the garden"})
 		plan.append({"act": "draw_water", "mins": 4.0, "text": "Hauling up a bucket at the well"})
 	for p in job["plots"]:
 		var what: String = garden.crop_name(p["crop"]) if p["crop"] != "" else "a bare bed"
 		plan.append({"walk": p["tile"], "text": "Walking out to the garden"})
-		plan.append({"act": "garden", "mins": mins[job["job"]], "text": "%s the %s" % [verbs[job["job"]], what],
+		plan.append({"act": "garden", "mins": GARDEN_MINUTES[job["job"]], "text": "%s the %s" % [GARDEN_VERBS[job["job"]], what],
 			"done": _gardened.bind(d, job["job"], [p])})
 	return plan
 
@@ -692,36 +812,25 @@ func _draw() -> void:
 			for k in int(float(p["weeds"]) * 5.0):
 				draw_circle(r.position + Vector2(4 + (k * 11) % 24, 5 + (k * 7) % 22), 2, Color(0.45, 0.55, 0.25))
 		if p["crop"] != "":
-			var col: Color = Garden.CROPS[p["crop"]]["color"]
-			if float(p["health"]) < 0.5:
-				col = col.lerp(Color(0.55, 0.45, 0.30), 0.6)
+			var crop: Dictionary = Garden.CROPS[p["crop"]]
+			var col: Color = Color.WHITE.lerp(crop["color"], 0.32)
+			var wilt: float = clampf(1.0 - float(p["health"]), 0.0, 1.0)
+			col = col.lerp(Color(0.64, 0.51, 0.33), wilt * 0.75)
 			var g: float = p["growth"]
 			var rad: float = 3.0 + 8.0 * g
-			draw_circle(r.get_center(), rad, Color(0.25, 0.50, 0.22))
+			if not Tiles.draw_garden_crop(self, r.get_center(), g, p["crop"] in ["cabbage", "greens"], col):
+				draw_circle(r.get_center(), rad, Color(0.25, 0.50, 0.22).lerp(col, 0.4))
 			if g >= 1.0:
-				draw_circle(r.get_center(), rad * 0.55, col)
 				draw_arc(r.get_center(), rad + 2, 0, TAU, 16, Color(1, 1, 0.6, 0.6), 1.5)
-			elif g > 0.5:
-				draw_circle(r.get_center(), rad * 0.35, col)
 			if p["pests"]:
 				draw_circle(r.get_center() + Vector2(6, -5), 2.5, Color(1.0, 0.6, 0.2))
 	if not plot_tiles.is_empty():
 		draw_string(ThemeDB.fallback_font, Vector2(garden_rect.position.x * T + 2, garden_rect.position.y * T - 3), "Herb and Vegetable Garden",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.95, 1.0, 0.85))
-	# Medicine Hall furniture.
-	for t in cots:
-		var p2 := Vector2(t.x * T, t.y * T)
-		draw_rect(Rect2(p2 + Vector2(4, 3), Vector2(24, 26)), Color(0.70, 0.62, 0.48))
-		draw_rect(Rect2(p2 + Vector2(6, 4), Vector2(20, 6)), Color(0.92, 0.95, 0.90))
-	if cabinet.x >= 0 and has_hall():
-		var pc := Vector2(cabinet.x * T, cabinet.y * T)
-		draw_rect(Rect2(pc + Vector2(1, 1), Vector2(30, 30)), Color(0.45, 0.25, 0.12))
-		for k in 9:
-			draw_rect(Rect2(pc + Vector2(3 + (k % 3) * 9, 3 + int(k / 3) * 9), Vector2(8, 8)), Color(0.60, 0.38, 0.20))
-	if furnace.x >= 0 and has_hall():
-		var cf: Vector2 = map.tile_center(furnace)
-		draw_circle(cf, 13, Color(0.35, 0.33, 0.30))
-		draw_circle(cf, 7, Color(0.95, 0.5, 0.15).lerp(Color(0.2, 0.18, 0.16), 1.0 - medicine.furnace_heat))
+	# The furniture itself is rendered by TempleMap. This glow follows actual furnace use.
+	if furnace.x >= 0 and has_hall() and medicine.furnace_heat > 0.0:
+		var cf: Vector2 = map.tile_center(furnace) + Vector2(0, -5)
+		draw_circle(cf, 6, Color(0.95, 0.5, 0.15, medicine.furnace_heat * 0.7))
 	if has_hall() and medicine.quarantine:
 		var pd := Vector2(hall_door.x * T, hall_door.y * T)
 		draw_rect(Rect2(pd + Vector2(4, 4), Vector2(24, 24)), Color(0.9, 0.85, 0.3, 0.85))
