@@ -332,7 +332,7 @@ func die(cause: String, by = null) -> void:
 		_art.visible = false
 	var how := {"wounds": "of their wounds", "beast": "in the jaws of the beast", "fire": "in the fire", "poison": "of poison",
 		"illness": "of the sickness", "cold": "of the cold", "old age": "peacefully, of old age", "murder": "murdered",
-		"qi": "when their qi turned on them"}
+		"qi": "when their qi turned on them", "escort": "while on escort duty"}
 	var by_txt := ""
 	if by != null and by.has_method("short_name"):
 		by_txt = " at the hands of %s" % by.short_name()
@@ -342,7 +342,7 @@ func die(cause: String, by = null) -> void:
 		if o == self or o.dead:
 			continue
 		var aff: float = float(o.rel_to(id)["affection"])
-		var near: bool = not o.asleep and absi(o.tile.x - tile.x) + absi(o.tile.y - tile.y) <= 8
+		var near: bool = cause != "escort" and not o.asleep and absi(o.tile.x - tile.x) + absi(o.tile.y - tile.y) <= 8
 		if near:
 			witnesses.append(o)
 		var hit: float = 0.1 + maxf(0.0, aff) * 0.6 + (0.1 if near else 0.0)

@@ -515,6 +515,10 @@ func chronicle_data() -> Dictionary:
 	var lives: Array = []
 	for d in sim.cast:
 		lives.append({"id": d.id, "name": d.full_title(), "rank": d.rank, "fate": fates.get(d.id, "")})
+	var escorts = sim.elders.escorts
+	if escorts != null:
+		for d in escorts.away_members():
+			lives.append({"id": d.id, "name": d.full_title(), "rank": d.rank, "fate": "away on escort duty"})
 	var top: Array = moments.duplicate()
 	top.sort_custom(func(a, b): return float(a["weight"]) > float(b["weight"]))
 	return {"ending": ending.get("kind", ""), "cause": ending.get("cause", ""), "title": ending.get("title", ""),

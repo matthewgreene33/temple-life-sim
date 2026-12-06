@@ -764,6 +764,10 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					var charge: String = report["offence"]
 					add.call("Reports to you", "Confront %s about %s" % [target.short_name(), charge],
 						func(): _order({"kind": "call", "who": target, "cmd": ["report_confrontation", case_id]}))
+				var escorts = sim.elders.escorts
+				if escorts != null and escorts.can_discuss(player):
+					var label := "Decide on the escort request" if escorts.report.is_empty() else "Review the escort report"
+					add.call("Elders' meeting", label, _open_escort_agenda)
 				for e in _my_events():
 					var ev: Dictionary = e[1]
 					add.call(title, e[0], func(): _go_to_event(ev))
@@ -1550,6 +1554,57 @@ func _choice(form: VBoxContainer, title: String, values: Array) -> OptionButton:
 		choice.add_item(str(value))
 	form.add_child(choice)
 	return choice
+
+
+func _open_escort_agenda() -> void:
+	if _elder_dialog != null:
+		return
+	var escorts = sim.elders.escorts
+	if escorts == null or not escorts.can_discuss(player):
+		return
+	var id: int = escorts.agenda_id()
+	var reviewing: bool = not escorts.report.is_empty()
+	var form := _elder_form("Escort report" if reviewing else "Escort request", "Record decision")
+	var detail := Label.new()
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.text = str(escorts.report["text"]) if reviewing else escorts.request_text()
+	form.add_child(detail)
+	if reviewing:
+		var response := _choice(form, "How should the Elders respond?", escorts.REVIEWS)
+		_elder_dialog.confirmed.connect(func(): act("escort_review", [id, response.selected]))
+	else:
+		var people: Array = escorts.candidates()
+		var route_options: Array = ["Decline the request"]
+		var route_ids := [-1]
+		if people.size() >= 2 and sim.cast.size() >= 5:
+			for id_option in escorts.allowed_approaches():
+				route_ids.append(id_option)
+				route_options.append(escorts.APPROACHES[id_option])
+		var approach := _choice(form, "Instructions", route_options)
+		var names: Array = people.map(func(d): return escorts.candidate_label(d))
+		var party_form := VBoxContainer.new()
+		form.add_child(party_form)
+		var lead := _choice(party_form, "Lead disciple", names)
+		var partner := _choice(party_form, "Second disciple", names)
+		if people.size() >= 2:
+			partner.select(1)
+		var submit := _elder_dialog.get_ok_button()
+		var refresh := func(_index: int):
+			var sending := approach.selected > 0
+			party_form.visible = sending
+			submit.disabled = sending and lead.selected == partner.selected
+		approach.item_selected.connect(refresh)
+		lead.item_selected.connect(refresh)
+		partner.item_selected.connect(refresh)
+		refresh.call(0)
+		_elder_dialog.confirmed.connect(func():
+			var lead_id := -1
+			var partner_id := -1
+			if approach.selected > 0:
+				lead_id = people[lead.selected].id
+				partner_id = people[partner.selected].id
+			act("escort_decision", [id, lead_id, partner_id, route_ids[approach.selected]]))
+	_elder_dialog.popup_centered()
 
 
 func _open_rota_editor() -> void:
@@ -2464,10 +2519,18 @@ func _exec(c: String, a: Array):
 				player._start_until("lecture", float(ev["end"]), ev["name"], Callable())
 			else:
 				_toast("The lecture is unavailable.")
+		"escort_decision":
+			if not watch and sim.elders.escorts != null:
+				return sim.elders.escorts.decide(player, int(a[0]), int(a[1]), int(a[2]), int(a[3]))
+		"escort_review":
+			if not watch and sim.elders.escorts != null:
+				return sim.elders.escorts.review(player, int(a[0]), int(a[1]))
 		"elder_meeting":
 			if sim.elder_duties_enabled and sim.elders.is_elder(player) and sim.elders.available(player) and sim.map.room_at(player.tile) == "elders_court" \
 				and sim.minute_of_day() < sim.elders.MEETING_END:
 				player._start_until("elder_meeting", sim.elders.MEETING_END, "Attending the Elders' meeting", Callable())
+				if not replaying and sim.elders.escorts != null and sim.elders.escorts.agenda_id() >= 0:
+					_toast("When the meeting opens, right-click yourself to discuss the escort.")
 		"attend":
 			_attend_by_id(str(a[0]))
 		"deface":

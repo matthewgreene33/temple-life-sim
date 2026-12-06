@@ -623,8 +623,20 @@ func _evening_review() -> void:
 		return
 	var tomorrow: int = sim.day() + 1
 	var cands: Array = []
-	for d in sim.cast:
-		if cands.size() < 2 and not _scheduled_for(d.id) and ready_for_exam(d) and sim.roll(ex, 0.6 + 0.1 * float(ex.rel_to(d.id)["respect"])):
+	var escorts = sim.elders.escorts
+	var candidates_for_review: Array = sim.cast
+	if escorts != null and not escorts.recommended.is_empty():
+		candidates_for_review = sim.cast.filter(func(d): return escorts.is_recommended(d.id))
+		candidates_for_review.append_array(sim.cast.filter(func(d): return not escorts.is_recommended(d.id)))
+	for d in candidates_for_review:
+		if cands.size() == 2:
+			break
+		if _scheduled_for(d.id) or not ready_for_exam(d):
+			continue
+		if escorts != null and escorts.is_recommended(d.id):
+			escorts.recommended.erase(d.id)
+			cands.append(d.id)
+		elif sim.roll(ex, 0.6 + 0.1 * float(ex.rel_to(d.id)["respect"])):
 			cands.append(d.id)
 	if not cands.is_empty():
 		var ev := {"id": "exam_d%d" % tomorrow, "kind": "exam", "name": "Rank examination",

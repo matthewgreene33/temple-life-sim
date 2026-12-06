@@ -32,6 +32,7 @@ static func snapshot(sim) -> Dictionary:
 		"contested_drag_enabled": sim.contested_drag_enabled,
 		"emergency_rescue_enabled": sim.emergency_rescue_enabled,
 		"drag_distress_enabled": sim.drag_distress_enabled,
+		"escort_meetings_enabled": sim.escort_meetings_enabled,
 		"label": label_for(sim),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"season_seed": sim.season_seed,
@@ -60,6 +61,9 @@ static func fingerprint(sim) -> String:
 	var h: Array = [sim.steps, str(sim.rng.state), sim._feed_n]
 	for d in sim.cast:
 		h.append([d.id, d.tile.x, d.tile.y, d.coins, int(d.mood * 1000.0), int(d.health() * 1000.0)])
+	if sim.escort_meetings_enabled:
+		var escorts = sim.elders.escorts
+		h.append([str(escorts.rng.state), escorts.request, escorts.journey, escorts.report, escorts.recommended, escorts.client_trust])
 	return "%d:%d:%x" % [sim.steps, sim._feed_n, hash(str(h))]
 
 

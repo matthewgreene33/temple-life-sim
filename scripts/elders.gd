@@ -32,8 +32,11 @@ const ROUND_END := 1000.0        # before supper
 const SUMMONS_WAIT := 90.0       # minutes a summoned person has before it counts as defiance
 const COURT_RANGE := 4           # tiles from the board that count as "standing before the Elder"
 
+const EscortAgendas = preload("res://scripts/elders/escorts.gd")
+
 var sim
 var rng: RandomNumberGenerator
+var escorts = null
 
 var elders: Array = []           # every Elder, the Prior first
 var info := {}                   # elder id -> {title, strictness, inspects}
@@ -86,6 +89,9 @@ func setup() -> void:
 		_set_office(d, title, not is_prior or n_extra == 0)
 		if not is_prior:
 			extra_i += 1
+	if sim.escort_meetings_enabled:
+		escorts = EscortAgendas.new()
+		escorts.setup(sim)
 	_shape_strictness()
 	for d in elders:
 		info[d.id]["strictness"] = _strictness_of(d)
@@ -200,6 +206,8 @@ func new_day() -> void:
 	drill.clear()
 	npc_drill_started = false
 	meeting_opened = false
+	if escorts != null:
+		escorts.new_day()
 	meeting = {"id": "elder_meeting", "kind": "elder_meeting", "name": "Elders' meeting",
 		"start": MEETING_START, "end": MEETING_END, "room": "elders_court"}
 	if sim.elder_duties_enabled:
@@ -228,6 +236,8 @@ func step(_m: float) -> void:
 				elder.say("Elders, let us hear the temple's business.")
 				sim.log_event("The Elders' meeting opens in the Elders' Court.", true)
 				break
+	if escorts != null:
+		escorts.step()
 	# Defiance: a summons nobody answered by the deadline is judged in absentia.
 	var late: Array = []
 	for cid in summons.keys():
@@ -249,6 +259,8 @@ func candidates_for(d, m: float, night: bool) -> Array:
 	var c: Array = []
 	if night or d.asleep or d.is_down():
 		return c
+	if escorts != null and escorts.should_muster(d):
+		c.append({"key": "elders:escort_gate", "score": 1.23})
 	if sim.elder_duties_enabled and is_elder(d) and m >= MEETING_START - 25.0 and m < MEETING_END - 4.0:
 		c.append({"key": "elders:meeting", "score": 1.07})
 	if drill_active() and d.id == drill["teacher"]:
@@ -274,6 +286,8 @@ func make_plan(d, key: String) -> Array:
 	match key:
 		"elders:meeting":
 			return meeting_plan(d)
+		"elders:escort_gate":
+			return escorts.muster_plan(d)
 		"elders:call_drill":
 			if drill_active() and d.id == drill["teacher"]:
 				return [{"act": "lead_drill", "mins": float(drill["end"]) - sim.total_minutes,
