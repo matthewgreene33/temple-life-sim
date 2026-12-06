@@ -120,7 +120,7 @@ func decide(elder, id: int, lead_id: int, partner_id: int, approach: int) -> boo
 		"depart_day": sim.day() + 1, "notes": [], "state": "safe", "injuries": {}, "loss": -1,
 		"bonds": 0.0, "traits": {}, "reward": 0.0}
 	request = {}
-	_notice("Escort approved", "%s assigns %s and %s to %s. They meet at the Mountain Gate tomorrow at %s." % [
+	_notice("Escort approved", "%s assigns %s and %s to %s. They meet at the Mountain Gate tomorrow at %s" % [
 		elder.full_title(), lead.short_name(), partner.short_name(), journey["route"]["road"],
 		sim.fmt_time(DEPARTURE)])
 	return true
