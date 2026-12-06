@@ -26,6 +26,7 @@ const KINDS := {
 	"scabbard": {"name": "scabbard", "small": false, "worn": true},
 	"talisman": {"name": "talisman", "small": true},
 	"pill": {"name": "pill", "small": true},
+	"rat_bane": {"name": "rat bane dose", "small": true},
 	"letter": {"name": "letter", "small": true},
 	"robe": {"name": "robe", "small": false},
 }
@@ -309,6 +310,15 @@ func count_sleeve(d, kind: String) -> int:
 		if it["kind"] == kind:
 			n += 1
 	return n
+
+
+func consume_carried(d, kind: String) -> bool:
+	if holding(d, kind):
+		hands.erase(d.id)
+	elif _from(sleeve_of(d), kind) == null:
+		return false
+	_changed()
+	return true
 
 
 func scabbard_of(d) -> Variant:

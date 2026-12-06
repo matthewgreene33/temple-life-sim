@@ -848,6 +848,11 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				if sim.elders.can_hear_summons(player):
 					add.call("Notice board", "Hear chore summons", func(): _order({"kind": "call",
 						"tile": sim.elders._court_tile(0), "cmd": ["hear_chore_summons"]}))
+		if sim.carried_poison_rules:
+			var source: Dictionary = sim.kitchen.bane_source()
+			if t == source["tile"] or t == source["spot"]:
+				add.call("Rat bane jar", "Take one dose" if sim.kitchen.rat_bane > 0 else "The jar is empty",
+					func(): _order({"kind": "call", "tile": source["spot"], "cmd": ["take_bane"]}), sim.kitchen.rat_bane <= 0)
 		if t in sim.outdoors.cots:
 			add.call("Medicine Hall cot", "Lie down for care", func(): _order({"kind": "call", "tile": t,
 				"cmd": ["rest_for_care", t.x, t.y]}), sim.outdoors.cot_occ.get(t, player.id) != player.id)
@@ -1778,8 +1783,16 @@ func _add_misdeeds(add: Callable, title: String, who) -> void:
 		add.call(title, "Bribe them to keep quiet (2 coins)", func(): _order(o.call(["silence", who.id, "bribe"])), player.coins < 2)
 		add.call(title, "Threaten them into silence", func(): _order(o.call(["silence", who.id, "threaten"])))
 		add.call(title, "Hold them back", func(): _order(o.call(["silence", who.id, "hold"])))
-	if sim.kitchen != null and sim.kitchen.rat_bane > 0:
-		add.call(title, "Poison their bowl (rat bane)", func(): _order({"kind": "call", "tile": sim.map.COOK_SPOT, "cmd": ["poison", who.id]}))
+	if sim.kitchen != null:
+		var k = sim.kitchen
+		if sim.carried_poison_rules:
+			if k.carries_bane(player):
+				add.call(title, "Poison their bowl (use carried dose)", func(): _order({"kind": "call",
+					"tile": k.SHELF_SPOT, "cmd": ["poison", who.id]}))
+			else:
+				add.call(title, "Poison their bowl (requires a dose from the %s)" % k.bane_source()["name"], Callable(), true)
+		elif k.rat_bane > 0:
+			add.call(title, "Poison their bowl (rat bane)", func(): _order({"kind": "call", "tile": sim.map.COOK_SPOT, "cmd": ["poison", who.id]}))
 
 
 ## Tattling (word.gd player_tattle): the game pauses, you pick a person, then one thing you saw them do.
@@ -1899,8 +1912,32 @@ func _do_silence(who, method: String) -> void:
 		player._start("held", 25.0, "Holding %s back" % who.short_name(), Callable())
 
 
+func _do_take_bane() -> void:
+	var k = sim.kitchen
+	if watch or not sim.carried_poison_rules or player.tile != k.bane_source()["spot"] or player.is_down() or player.fight != null:
+		return
+	if k.rat_bane <= 0 or not k._can_carry_bane(player):
+		_toast("You need a dose in the jar and room to carry it.")
+		return
+	player._abort()
+	player._start("fetch_bane", 3.0, "Taking a dose from the rat bane jar", func():
+		if k.take_bane(player):
+			_toast("You take one dose of rat bane.")
+		else:
+			_toast("You couldn't take a dose."))
+
+
+func _poison_spot() -> Vector2i:
+	return sim.kitchen.SHELF_SPOT if sim.carried_poison_rules else sim.map.COOK_SPOT
+
+
 func _do_poison(who) -> void:
-	if who == null or who == player or who.gone or who.dead or player.tile != sim.map.COOK_SPOT:
+	if who == null or who == player or who.gone or who.dead or player.tile != _poison_spot():
+		return
+	if sim.carried_poison_rules and (watch or player.is_down() or player.fight != null):
+		return
+	if sim.carried_poison_rules and not sim.kitchen.carries_bane(player):
+		_toast("You need to carry a dose of rat bane first.")
 		return
 	if sim.current_event().get("kind", "") == "meal":
 		_toast("The bowls are being served.")
@@ -1908,22 +1945,27 @@ func _do_poison(who) -> void:
 	if sim.kitchen.tainted.has(who.id):
 		_toast("That bowl has already been disturbed.")
 		return
+	if sim.carried_poison_rules:
+		player._abort()
 	player._start("taint", 2.0, "Tampering with a bowl", _finish_poison.bind(who))
 
 
 func _finish_poison(who) -> void:
 	var k = sim.kitchen
-	if who.gone or who.dead or player.tile != sim.map.COOK_SPOT or k.tainted.has(who.id):
+	if who.gone or who.dead or player.tile != _poison_spot() or k.tainted.has(who.id):
 		return
 	if sim.current_event().get("kind", "") == "meal":
 		return
-	if k.rat_bane <= 0:
-		_toast("The rat bane jar is empty.")
-		return
-	k.rat_bane -= 1
-	var plot: int = k._next_plot
-	k._next_plot += 1
-	k.plots[plot] = {"schemer": player.id, "target": who.id, "witnesses": {}, "day": sim.day()}
+	if sim.carried_poison_rules:
+		if not sim.gear.consume_carried(player, "rat_bane"):
+			_toast("You no longer have a dose of rat bane.")
+			return
+	else:
+		if k.rat_bane <= 0:
+			_toast("The rat bane jar is empty.")
+			return
+		k.rat_bane -= 1
+	var plot: int = k._create_poison_plot(player, who.id)
 	k._mark_bowl(player, who, plot)
 	_toast("You tampered with %s's bowl." % who.short_name())
 
@@ -2391,6 +2433,8 @@ func _exec(c: String, a: Array):
 			_do_strike(_who(a[0]), bool(a[1]))
 		"silence":
 			_do_silence(_who(a[0]), str(a[1]))
+		"take_bane":
+			_do_take_bane()
 		"poison":
 			_do_poison(_who(a[0]))
 		"inspect_bowls":

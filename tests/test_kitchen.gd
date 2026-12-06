@@ -270,3 +270,53 @@ func test_cooked_food_reaches_each_table_only_when_someone_serves_it() -> void:
 	assert_false(k.has_tray(player), "serving uses the carried tray")
 	assert_false(k.tray_available(), "neither table can get a duplicate tray")
 	H.stop(sim)
+
+
+func test_player_must_fetch_and_spend_a_carried_poison_dose() -> void:
+	var sim = H.start(tree, 777)
+	var k = sim.kitchen
+	var player = sim.mode.player
+	var target = sim.cast.filter(func(d): return d != player)[0]
+	player._abort()
+	player.tile = k.SHELF_SPOT
+	sim.total_minutes = 450.0
+	var initial: int = k.rat_bane
+	sim.mode.act("poison", [target.id])
+	assert_ne(player.activity, "taint", "a stocked jar elsewhere cannot poison a bowl")
+	assert_eq(k.rat_bane, initial, "the attempt leaves the distant stock alone")
+	var source: Dictionary = k.bane_source()
+	assert_eq(source["tile"], sim.outdoors.cabinet, "the jar is at the Medicine Hall cabinet when present")
+	sim.mode.act("take_bane", [])
+	assert_false(k.carries_bane(player), "a character at the kitchen cannot take from the medicine cabinet")
+	player.tile = source["spot"]
+	sim.mode.act("take_bane", [])
+	assert_false(k.carries_bane(player), "taking a dose takes time")
+	player._do_activity(3.0)
+	assert_true(k.carries_bane(player), "the dose is now a physical item")
+	assert_eq(k.rat_bane, initial - 1, "acquisition spends one unit of stock")
+	player.tile = k.SHELF_SPOT
+	sim.mode.act("poison", [target.id])
+	var dose: Dictionary = sim.gear.sleeve_of(player).filter(func(it): return it["kind"] == "rat_bane").front()
+	assert_true(sim.gear.drop(player, "sleeve:%d" % dose["uid"])["ok"], "the dose can be put down")
+	player._do_activity(2.0)
+	assert_false(k.tainted.has(target.id), "losing the dose before finishing cancels the application")
+	assert_true(sim.gear.pick_up(player, player.tile, dose["uid"])["ok"], "the same dose can be recovered")
+	sim.mode.act("poison", [target.id])
+	player._do_activity(2.0)
+	assert_true(k.tainted.has(target.id), "the carried dose reaches the bowl")
+	assert_false(k.carries_bane(player), "the completed action spends the carried dose")
+	assert_eq(k.rat_bane, initial - 1, "application leaves the medicine cabinet stock alone")
+	H.stop(sim)
+
+
+func test_rat_bane_has_a_woodshed_source_without_a_medicine_hall() -> void:
+	var sim = H.start(tree, 777)
+	var k = sim.kitchen
+	var player = sim.mode.player
+	sim.outdoors.hall_rect = Rect2i()
+	assert_eq(k.bane_source()["spot"], k.BANE_SPOT, "the woodshed provides the fallback")
+	player._abort()
+	player.tile = k.BANE_SPOT
+	assert_true(k.take_bane(player), "the fallback dispenses the same item")
+	assert_true(k.carries_bane(player), "the player can carry the fallback dose")
+	H.stop(sim)

@@ -181,6 +181,7 @@ var replay := {}               # the save being restored, while replaying
 var replaying := false
 var elder_duties_enabled := true
 var fullplay_rules := true
+var carried_poison_rules := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -196,6 +197,7 @@ func _ready() -> void:
 		replay = _pending_load
 		elder_duties_enabled = bool(replay.get("elder_duties_enabled", false))
 		fullplay_rules = bool(replay.get("fullplay_rules", false))
+		carried_poison_rules = bool(replay.get("carried_poison_rules", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():

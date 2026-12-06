@@ -11,7 +11,7 @@ extends Node2D
 ##   * The kitchen as a gossip hub: everyone who delivers water or wood or begs a snack trades
 ##     rumours with the cook.
 ##   * Supply chores: carrying water from the well, chopping and hauling firewood, filling lamps.
-##   * Poisoning: a ruthless grudge-holder takes rat bane from the woodshed and rubs it into
+##   * Poisoning: a ruthless grudge-holder fetches and carries a dose before tampering with
 ##     their target's bowl. When someone collapses, everyone looks at the cook first.
 ##
 ## Hooks in other files are one-liners: main.gd calls step(), share_gossip(), describe_person(),
@@ -171,7 +171,7 @@ var firewood := 6.0                 # split, by the stove
 var split_wood := 8.0               # split, stacked in the woodshed
 var lamp_oil := 4.0                 # units in the woodshed jar
 var lamps: Array = []               # {tile, oil 0..1}
-var rat_bane := 3                   # doses in the woodshed jar
+var rat_bane := 3                   # doses left in the supply jar
 var rat_bane_checked := 3           # what the jar held last time anyone looked
 var has_cellar := false
 var climate: Dictionary = {}
@@ -966,9 +966,10 @@ func candidates_for(d, night: bool, in_chores: bool) -> Array:
 	# The poisoner's plot outranks almost everything.
 	if schemes.has(d.id):
 		var s: Dictionary = schemes[d.id]
-		if s["stage"] == "fetch" and not at_meal and _woodshed_quiet(d):
+		var needs_bane: bool = not carries_bane(d) if sim.carried_poison_rules else s["stage"] == "fetch"
+		if s["stage"] != "waiting" and needs_bane and not at_meal and _bane_source_quiet(d):
 			c.append({"key": "kitchen:fetch_bane", "score": 1.15})
-		elif s["stage"] == "carry" and _kitchen_window(d):
+		elif s["stage"] != "waiting" and not needs_bane and _kitchen_window(d):
 			c.append({"key": "kitchen:taint", "score": 1.15})
 
 	if d.role == "cook":
@@ -1051,9 +1052,11 @@ func make_plan(d, key: String) -> Array:
 			return [{"walk": map.COOK_SPOT, "text": "Back to the kitchen"},
 				{"act": "tend", "mins": 30.0, "text": "Chopping greens and watching the pot"}]
 		"kitchen:fetch_bane":
-			return [{"walk": BANE_SPOT, "text": "Slipping into the woodshed", "cover": "Walking to the woodshed"},
-				{"act": "fetch_bane", "mins": 3.0, "text": "Scooping rat bane into a paper twist", "cover": "Poking around the woodshed",
-					"done": _took_bane.bind(d)}]
+			var source := bane_source()
+			var room: String = source["name"]
+			return [{"walk": source["spot"], "text": "Going to the " + room, "cover": "Walking to the " + room},
+				{"act": "fetch_bane", "mins": 3.0, "text": "Taking a dose from the rat bane jar",
+					"cover": "Looking around the " + room, "done": _took_bane.bind(d)}]
 		"kitchen:taint":
 			return [{"walk": SHELF_SPOT, "text": "Slipping into the empty kitchen", "cover": "Looking for a snack"},
 				{"act": "taint", "mins": 2.0, "text": "Rubbing rat bane into %s's bowl" % sim.by_id[schemes[d.id]["target"]].short_name(),
@@ -1289,7 +1292,7 @@ func start_poison_scheme(d, target, reason: String) -> void:
 	schemes[d.id] = {"target": target.id, "stage": "fetch", "plot": -1}
 	d.add_memory("Decided %s should taste something bitter." % target.short_name(), 0.95)
 	d.say("(staring at %s's bowl)" % target.given_name)
-	sim.log_event("%s decides to poison %s (%s). First, rat bane from the woodshed." % [sim.link(d), sim.link(target), reason], false)
+	sim.log_event("%s decides to poison %s (%s). First, rat bane from the %s." % [sim.link(d), sim.link(target), reason, bane_source()["name"]], false)
 
 
 ## A watch-mode nudge (P): the coldest heart with the worst grudge starts a poison plot now.
@@ -1315,11 +1318,39 @@ func nudge_poison() -> void:
 	start_poison_scheme(best, best_target, "a nudge from the heavens")
 
 
-func _woodshed_quiet(d) -> bool:
-	if rat_bane <= 0:
+func bane_source() -> Dictionary:
+	if sim.carried_poison_rules and sim.outdoors.has_hall():
+		return {"spot": sim.outdoors.brew_spot, "tile": sim.outdoors.cabinet, "room": "medicine_hall", "name": "Medicine Hall"}
+	return {"spot": BANE_SPOT, "tile": BANE_JAR, "room": "woodshed", "name": "woodshed"}
+
+
+func carries_bane(d) -> bool:
+	return sim.gear.holding(d, "rat_bane") or sim.gear.count_sleeve(d, "rat_bane") > 0
+
+
+func _can_carry_bane(d) -> bool:
+	return sim.gear.hand_of(d) == null or sim.gear.sleeve_of(d).size() < sim.gear.SLEEVE_SLOTS
+
+
+func take_bane(d) -> bool:
+	var source := bane_source()
+	if rat_bane <= 0 or d.tile != source["spot"] or d.is_down() or d.fight != null or not _can_carry_bane(d):
 		return false
+	if sim.gear.receive(d, sim.gear.make("rat_bane")) == "":
+		return false
+	rat_bane -= 1
+	sim.gear._changed()
+	d.add_memory("Took a dose of rat bane from the " + str(source["name"]) + ".", 0.8)
+	sim.log_event("%s takes a dose of rat bane from the %s." % [sim.link(d), source["name"]], false)
+	return true
+
+
+func _bane_source_quiet(d) -> bool:
+	if rat_bane <= 0 or (sim.carried_poison_rules and not _can_carry_bane(d)):
+		return false
+	var room: String = bane_source()["room"]
 	for o in sim.cast:
-		if o != d and not o.asleep and map.room_at(o.tile) == "woodshed" and o.activity != "nap":
+		if o != d and not o.asleep and map.room_at(o.tile) == room and o.activity != "nap":
 			return false
 	return true
 
@@ -1343,15 +1374,24 @@ func _kitchen_window(d) -> bool:
 func _took_bane(d) -> void:
 	if not schemes.has(d.id) or rat_bane <= 0:
 		return
-	rat_bane -= 1
+	if sim.carried_poison_rules:
+		if not take_bane(d):
+			return
+	else:
+		rat_bane -= 1
+		d.add_memory("Took a twist of rat bane from the woodshed.", 0.8)
+		sim.log_event("%s pockets a twist of rat bane from the woodshed jar." % sim.link(d), false)
 	schemes[d.id]["stage"] = "carry"
+	var plot := _create_poison_plot(d, int(schemes[d.id]["target"]))
+	schemes[d.id]["plot"] = plot
+	_witness_check(d, plot, 4, 0.25, "taking something from the rat bane jar")
+
+
+func _create_poison_plot(d, target_id: int) -> int:
 	var plot := _next_plot
 	_next_plot += 1
-	schemes[d.id]["plot"] = plot
-	plots[plot] = {"schemer": d.id, "target": schemes[d.id]["target"], "witnesses": {}, "day": sim.day()}
-	d.add_memory("Took a twist of rat bane from the woodshed.", 0.8)
-	sim.log_event("%s pockets a twist of rat bane from the woodshed jar." % sim.link(d), false)
-	_witness_check(d, plot, 4, 0.25, "taking something from the rat bane jar")
+	plots[plot] = {"schemer": d.id, "target": target_id, "witnesses": {}, "day": sim.day()}
+	return plot
 
 
 func _tainted(d) -> void:
@@ -1361,6 +1401,10 @@ func _tainted(d) -> void:
 	var target = sim.by_id[s["target"]]
 	if d.tile != SHELF_SPOT or not _kitchen_window(d) or target.gone or target.dead or tainted.has(target.id):
 		return
+	if sim.carried_poison_rules and not sim.gear.consume_carried(d, "rat_bane"):
+		return
+	if int(s["plot"]) < 0:
+		s["plot"] = _create_poison_plot(d, target.id)
 	s["stage"] = "waiting"
 	_mark_bowl(d, target, int(s["plot"]))
 	# A cunning poisoner gets ahead of the story and points at the kitchen.
@@ -1500,9 +1544,9 @@ func _investigate(inc: Dictionary) -> void:
 
 	var plot: Dictionary = plots.get(inc["plot"], {})
 	if inc["kind"] == "poison" and not plot.is_empty():
-		# The woodshed jar.
+		# Compare the supply jar with its last count.
 		if rat_bane < rat_bane_checked:
-			sim.log_event("Someone checks the woodshed: the rat bane jar is lighter than it should be. This was no spoiled tofu.", true)
+			sim.log_event("Someone checks the %s: the rat bane jar is lighter than it should be. This was no spoiled tofu." % bane_source()["name"], true)
 			rat_bane_checked = rat_bane
 		var schemer = sim.by_id[plot["schemer"]]
 		for wid in plot["witnesses"].keys():
@@ -1576,7 +1620,7 @@ func _post_notice() -> void:
 			t += "  %s: %s\n" % [{"water": "Carry water to the vat", "wood": "Chop and haul firewood", "lamps": "Fill the lamps at dusk"}[chore], who.short_name()]
 	t += "Stores: %s.\n" % _stores_summary()
 	t += "Outside it is %d degrees. " % int(round(outdoor_temperature()))
-	t += "Do not touch the rat bane in the woodshed. Is for rats. Only rats."
+	t += "Do not touch the rat bane in the %s. Is for rats. Only rats." % bane_source()["name"]
 	var k = cook()
 	sim.notices.append({"kind": "kitchen", "title": "Kitchen rota", "by": k.full_title() if k != null else "the kitchen", "text": t})
 	sim.notices_version += 1
@@ -1634,7 +1678,7 @@ func describe_tile(t: Vector2i) -> String:
 	s += "Water vat: %d of %d buckets   Firewood by stove: %d   Split in woodshed: %d\n" % [int(water), int(VAT_MAX), int(firewood), int(split_wood)]
 	s += "Lamp oil: %.1f jars' worth\n" % lamp_oil
 	if sim.all_seeing:
-		s += "Rat bane doses in the woodshed jar: %d\n" % rat_bane
+		s += "Rat bane doses in the %s jar: %d\n" % [bane_source()["name"], rat_bane]
 		for b in stores:
 			s += "  %s x%.1f, fresh %d%%\n" % [INGREDIENTS[b["key"]]["name"], b["qty"], int(float(b["fresh"]) * 100.0)]
 	return s
@@ -1762,10 +1806,13 @@ func _draw() -> void:
 	# Woodshed jars.
 	if not VectoraithTiles.draw_prop(self, "jar", Vector2(OIL_JAR * T), Color(1.0, 0.9, 0.5)):
 		draw_circle(Vector2(OIL_JAR * T) + Vector2(16, 16), 10, Color(0.62, 0.52, 0.20))
-	if not VectoraithTiles.draw_prop(self, "jar", Vector2(BANE_JAR * T), Color(0.55, 0.62, 0.5)):
+	var bane_in_woodshed: bool = not sim.carried_poison_rules or not sim.outdoors.has_hall()
+	var jar_tint := Color(0.55, 0.62, 0.5) if bane_in_woodshed else Color(0.82, 0.74, 0.63)
+	if not VectoraithTiles.draw_prop(self, "jar", Vector2(BANE_JAR * T), jar_tint):
 		draw_circle(Vector2(BANE_JAR * T) + Vector2(16, 18), 8, Color(0.30, 0.33, 0.28))
-		draw_line(Vector2(BANE_JAR * T) + Vector2(12, 14), Vector2(BANE_JAR * T) + Vector2(20, 22), Color(0.9, 0.9, 0.85), 1.5)
-		draw_line(Vector2(BANE_JAR * T) + Vector2(20, 14), Vector2(BANE_JAR * T) + Vector2(12, 22), Color(0.9, 0.9, 0.85), 1.5)
+		if bane_in_woodshed:
+			draw_line(Vector2(BANE_JAR * T) + Vector2(12, 14), Vector2(BANE_JAR * T) + Vector2(20, 22), Color(0.9, 0.9, 0.85), 1.5)
+			draw_line(Vector2(BANE_JAR * T) + Vector2(20, 14), Vector2(BANE_JAR * T) + Vector2(12, 22), Color(0.9, 0.9, 0.85), 1.5)
 	# Stove smoke while cooking.
 	if stove_heat > 0.0:
 		var sp := Vector2(map.COOK_SPOT * T) + Vector2(32, 16)
