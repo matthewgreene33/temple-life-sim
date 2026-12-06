@@ -217,7 +217,7 @@ func _grab_for_chores(elder, target) -> void:
 			continue
 		var tile: Vector2i = step["walk"]
 		if elder.tile == tile or not sim.map.find_path(elder.tile, tile).is_empty():
-			if sim.outdoors.start_drag(elder, target):
+			if sim.outdoors.start_drag(elder, target, false):
 				elder.plan = [{"walk": tile, "text": "Dragging %s back to chores" % target.short_name()},
 					{"call": _finish_chore_drag.bind(elder, target, tile)}]
 				elder._next_step()

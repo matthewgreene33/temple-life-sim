@@ -63,6 +63,11 @@ var rescuer = null
 var drag_resist_at := 0.0
 var drag_tiles := 0
 var drag_moved_at := 0.0
+var hostile_drag := false
+var muffled_drag := false
+var drag_wake_at := 0.0
+var drag_sleep_tiles := 0
+var drag_call_at := 0.0
 var fight = null               # the fight they're in, if any
 var stunned := 0
 ## Where on the body they are hurt (0..1 each), on top of the wound kinds above. A hurt arm hits
@@ -591,6 +596,8 @@ func tick(m: float) -> void:
 	if mind != null:
 		mind.tick(m)
 	if rescuer != null:
+		if hostile_drag:
+			sim.outdoors.update_drag_distress(self)
 		if not get("controlled") and not down:
 			if not sim.contested_drag_enabled or sim.total_minutes - rescuer.drag_moved_at >= 3.0:
 				sim.outdoors.try_break_drag(self)

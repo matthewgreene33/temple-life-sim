@@ -27,6 +27,7 @@ const KINDS := {
 	"talisman": {"name": "talisman", "small": true},
 	"pill": {"name": "pill", "small": true},
 	"rat_bane": {"name": "rat bane dose", "small": true},
+	"wet_rag": {"name": "wet rag", "small": true},
 	"letter": {"name": "letter", "small": true},
 	"robe": {"name": "robe", "small": false},
 }
@@ -73,6 +74,8 @@ func setup(s) -> void:
 			var c := add_container(t, what)
 			for k in STOCK.get(what, []):
 				c["items"].append(make(k))
+			if what == "tool_chest" and sim.drag_distress_enabled:
+				c["items"].append(make("wet_rag"))
 	for d in sim.cast:
 		robe_on(d)
 		if d.blade != null and d.blade.get("look", null) is Dictionary:

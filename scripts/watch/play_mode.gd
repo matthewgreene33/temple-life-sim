@@ -641,6 +641,10 @@ func handle_input(event: InputEvent) -> bool:
 			if not watch:
 				_interact()
 				return true
+		KEY_H:
+			if not watch and player.hostile_drag and player.rescuer != null:
+				act("call_during_drag")
+				return true
 		KEY_E:
 			if not watch:
 				sim.ui.toggle_inventory()
@@ -704,7 +708,8 @@ func interact_hint() -> String:
 		return ""
 	var action: Dictionary = player.available_action()
 	if not action.is_empty():
-		return "Enter · " + str(action["label"])
+		var call_hint := "   H · Call for help" if sim.outdoors.can_call_during_drag(player) else ""
+		return "Enter · " + str(action["label"]) + call_hint
 	return "Paused: click anyone to inspect" if sim.speed_index == 0 else ""
 
 
@@ -770,6 +775,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if sim.outdoors.can_drag(player, who):
 				add.call(title, "Drag", func(): _order({"kind": "call", "who": who,
 					"cmd": ["drag_person", who.id]}))
+				if sim.outdoors.has_drag_cloth(player):
+					add.call(title, "Drag and muffle (use wet rag)", func(): _order({"kind": "call", "who": who,
+						"cmd": ["drag_person", who.id, true]}))
 			elif not sim.drag_rules_enabled and sim.outdoors.can_rescue(player, who):
 				add.call(title, "Carry to Medicine Hall", func(): _order({"kind": "call", "who": who,
 					"cmd": ["rescue_patient", who.id]}))
@@ -2309,7 +2317,7 @@ var _replay_i := 0
 
 ## Do something the player chose, and write it in the journal.
 func act(c: String, a: Array = []):
-	if player.rescuer != null and player.rescuer.is_dragging() and c not in ["interact", "watch", "take_over", "nudge"]:
+	if player.rescuer != null and player.rescuer.is_dragging() and c not in ["interact", "watch", "take_over", "nudge", "call_during_drag"]:
 		return
 	if not watch and not replaying and sim.speed_index == 0:
 		match c:
@@ -2520,8 +2528,12 @@ func _exec(c: String, a: Array):
 		"rest_for_care":
 			if not watch and not sim.outdoors.start_cot_rest(player, Vector2i(int(a[0]), int(a[1]))):
 				_toast("That cot is unavailable.")
+		"call_during_drag":
+			if not watch and not sim.outdoors.call_during_drag(player):
+				_toast("You cannot call for help right now.")
 		"drag_person":
-			if not watch and not sim.outdoors.start_drag(player, _who(a[0])):
+			var muffle := a.size() > 1 and bool(a[1])
+			if not watch and not sim.outdoors.start_drag(player, _who(a[0]), true, muffle):
 				_toast("You could not get a grip on them.")
 		"place_dragged_in_bed":
 			if not watch and not sim.outdoors.place_dragged_in_bed(player, Vector2i(int(a[0]), int(a[1]))):

@@ -425,6 +425,7 @@ func test_drag_resistance_and_regular_beds() -> void:
 	var bed: Vector2i = patient.bed_tile
 	patient.tile = bed
 	carrier.tile = bed
+	patient.asleep = false
 	patient.skills["strength"] = 1.0
 	carrier.skills["strength"] = 0.0
 	_set_next_drag_roll(carrier.rng, 0.0, 0.15)
@@ -458,6 +459,7 @@ func test_drag_contest_checks_strength_and_rerolls_every_two_tiles() -> void:
 	var target = sim.mode.player
 	elder.tile = sim.map.BOARD_FRONT
 	target.tile = elder.tile
+	target.asleep = false
 	target.skills["strength"] = 1.0
 	elder.skills["strength"] = 0.0
 	_set_next_drag_roll(elder.rng, 0.35, 0.65)
@@ -573,4 +575,92 @@ func test_emergency_beast_rescue_pulls_a_patient_out_of_reach() -> void:
 	assert_gte(o._distance(patient.tile, starting_tile), 6, "the rescuer puts distance between victim and beast")
 	assert_eq(patient.rescuer, null, "the rescuer sets the victim down")
 	assert_true(o.cot_occ.is_empty(), "immediate evacuation does not reserve a cot")
+	H.stop(sim)
+
+
+func test_hostile_drag_sleep_and_distress_witnesses() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var carrier = sim.by_id[o.gardener_id]
+	var patient = sim.mode.player
+	var listener = sim.by_id[o.physician_id]
+	var place: Vector2i = patient.bed_tile
+	carrier.tile = place
+	patient.tile = place
+	listener.tile = place
+	listener.asleep = true
+	patient.skills["strength"] = 1.0
+	carrier.skills["strength"] = 0.0
+	patient.asleep = true
+	_set_next_drag_roll(carrier.rng, 0.55, 0.65)
+	assert_true(o.start_drag(carrier, patient), "a difficult grab can succeed while the target is asleep")
+	assert_true(patient.asleep, "the target remains asleep briefly during the drag")
+	assert_false(o.call_during_drag(patient), "a sleeping target cannot shout")
+	assert_eq(o.try_break_drag(patient), "unavailable", "the sleeper cannot immediately fight the grip")
+	var route: Array = sim.map.find_path(place, sim.map.BOARD_FRONT)
+	assert_gte(route.size(), 4, "the carrier has room to move the sleeper")
+	if route.size() >= 4:
+		carrier.path = route
+		for i in 4:
+			carrier.move_progress = 1.0
+			carrier._walk(0.0)
+		assert_false(patient.asleep, "after four tiles the person wakes")
+		listener.tile = patient.tile
+		var key := InputEventKey.new()
+		key.keycode = KEY_H
+		key.pressed = true
+		assert_true(sim.mode.handle_input(key), "H calls for help during a hostile drag")
+		assert_false(listener.asleep, "the cry wakes a nearby listener")
+		assert_true(sim.word.incidents.any(func(inc): return inc["offence"] == "hostile_drag" and listener.id in inc["witnesses"]),
+			"a listener who sees the drag enters the normal witness system")
+	H.stop(sim)
+
+
+func test_hostile_drag_rag_muffles_calls_and_is_spent() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var carrier = sim.by_id[o.gardener_id]
+	var patient = sim.mode.player
+	var chest: Dictionary = sim.gear.containers.values().filter(func(c): return c["kind"] == "tool_chest")[0]
+	carrier.tile = patient.tile
+	patient.asleep = false
+	assert_false(o.start_drag(carrier, patient, true, true), "the option requires an actual item")
+	assert_true(sim.gear.take(carrier, chest["tile"], "wet_rag")["ok"], "the rag comes from the tool chest")
+	_set_next_drag_roll(carrier.rng, 0.0, 0.15)
+	assert_true(o.start_drag(carrier, patient, true, true), "the carrier can use the rag on a successful grab")
+	assert_true(patient.muffled_drag, "this drag muffles the victim")
+	assert_false(o.has_drag_cloth(carrier), "the rag has been used")
+	assert_false(o.call_during_drag(patient), "a muffled victim cannot alert anyone by shouting")
+	assert_eq(patient.available_action().get("kind"), "break_drag", "a muffled victim can still struggle")
+	carrier._abort()
+	assert_false(patient.muffled_drag, "muffling ends when the grip is released")
+	H.stop(sim)
+
+
+func test_night_blade_can_use_the_same_hostile_drag() -> void:
+	var sim = H.start(tree, 777)
+	var carrier = sim.by_id[sim.outdoors.gardener_id]
+	var patient = sim.mode.player
+	var hearts = sim.season.hearts
+	carrier.tile = patient.bed_tile
+	patient.tile = carrier.tile
+	patient.asleep = true
+	var hiding_place: Vector2i = sim.map.HIDE_SPOT
+	var fallback := {"act": "strike"}
+	var h: Dictionary = hearts._new_heart("night_blade", carrier)
+	h["data"] = {"target": patient.id, "tries": 0}
+	hearts._goal(h, "strike", "Night Blade assignment")
+	_set_next_drag_roll(carrier.rng, 0.0, 0.15)
+	var next: Array = hearts._drag_night_target(h, carrier, patient, hiding_place, fallback)
+	assert_eq(patient.rescuer, carrier, "the nighttime event starts the same drag")
+	assert_true(patient.hostile_drag, "nighttime transport can trigger a distress call")
+	assert_eq(next[0].get("walk") if not next.is_empty() else null, hiding_place, "the scripted event uses the existing hide spot")
+	if patient.rescuer == carrier:
+		carrier.tile = hiding_place
+		patient.tile = hiding_place
+		_set_next_drag_roll(sim.rng, 0.0, 0.05)
+		hearts._finish_night_drag(h, carrier, patient, hiding_place)
+		assert_true(patient.dead, "the existing Night Blade attack can resolve after transport")
+		assert_eq(patient.killer, carrier, "the ordinary death and witness system gets the culprit")
+		assert_true(hearts._is_done(h, "strike"), "the original Night Blade goal completes")
 	H.stop(sim)

@@ -34,6 +34,7 @@ const OFFENCES := {
 	"intimidation": {"tier": "serious", "name": "threatening a witness"},
 	"obstruction": {"tier": "serious", "name": "holding a witness back by force"},
 	"assault": {"tier": "serious", "name": "beating a fellow disciple"},
+	"hostile_drag": {"tier": "serious", "name": "dragging a fellow disciple by force"},
 	"drawn_blade": {"tier": "serious", "name": "drawing a blade outside a sanctioned duel"},
 	"desecration": {"tier": "serious", "name": "desecrating the altar"},
 	# grave
@@ -73,6 +74,7 @@ const LINES := {
 var sim
 var rng: RandomNumberGenerator
 var incidents: Array = []         # {id, culprit, offence, detail, victim, t, tile, extra, judged, reported}
+var distress_alerts := {}         # listener id -> last cry they heard
 var reports := {}                 # witness id -> Array of incident ids they are carrying
 var exposed := {}                 # culprit id -> {witness id: incident id} the culprit knows about
 var tried := {}                   # "culprit:witness" -> methods already tried
@@ -218,6 +220,45 @@ func saw_deed(culprit, offence: String, detail: String, victim = null, extra: Di
 	return seen
 
 
+func observe_hostile_drag(carrier, patient) -> void:
+	saw_deed(carrier, "hostile_drag", "dragging %s by force" % patient.short_name(), patient, {}, -1, [patient])
+
+
+func hear_drag_distress(patient) -> void:
+	var carrier = patient.rescuer
+	# The victim can later report firsthand. Listeners only identify the culprit if they also see.
+	witness(patient, carrier, "hostile_drag", "dragging %s by force" % patient.short_name(), patient)
+	for listener in sim.cast:
+		if listener == patient or listener == carrier or not _active(listener) or listener.rescuer != null \
+			or listener.fight != null or _dist(listener.tile, patient.tile) > 7:
+			continue
+		var path: Array = sim.map.find_path(listener.tile, patient.tile)
+		if listener.tile != patient.tile and (path.is_empty() or path.size() > 7):
+			continue
+		if listener.asleep:
+			listener._abort()
+		if _dist(listener.tile, carrier.tile) <= (NIGHT_SIGHT if sim.is_night_for(carrier) else SIGHT) and can_see(listener, carrier):
+			witness(listener, carrier, "hostile_drag", "dragging %s by force" % patient.short_name(), patient)
+		elif _is_player(listener):
+			sim.ui.toast("You hear a cry for help nearby.", 4.0)
+		else:
+			distress_alerts[listener.id] = {"tile": patient.tile, "victim": patient.id, "until": sim.total_minutes + 18.0}
+			listener.think_timer = 0.0
+
+
+func _investigate_distress(d) -> void:
+	var alert: Dictionary = distress_alerts.get(d.id, {})
+	distress_alerts.erase(d.id)
+	if alert.is_empty() or sim.total_minutes >= float(alert["until"]):
+		return
+	var patient = sim.by_id.get(alert["victim"])
+	if not _active(patient) or not patient.hostile_drag or patient.rescuer == null:
+		return
+	var carrier = patient.rescuer
+	if _dist(d.tile, carrier.tile) <= (NIGHT_SIGHT if sim.is_night_for(carrier) else SIGHT) and can_see(d, carrier):
+		witness(d, carrier, "hostile_drag", "dragging %s by force" % patient.short_name(), patient)
+
+
 ## o saw culprit do it. Decide whether to speak up, and if so start the run to an Elder.
 func witness(o, culprit, offence: String, detail: String, victim = null, extra: Dictionary = {}) -> void:
 	if o == null or culprit == null or o == culprit or not _alive(o) or o.get("gone"):
@@ -305,6 +346,12 @@ func candidates(d, night: bool) -> Array:
 	var c: Array = []
 	if not _active(d) or _is_player(d):
 		return c
+	var alert: Dictionary = distress_alerts.get(d.id, {})
+	if not alert.is_empty():
+		if sim.total_minutes < float(alert["until"]):
+			c.append({"key": "word_distress", "score": 1.15})
+		else:
+			distress_alerts.erase(d.id)
 	# A witness with something to tell runs for an Elder, day or night.
 	if carrying_report(d):
 		c.append({"key": "word_report", "score": 1.25})
@@ -320,6 +367,12 @@ func candidates(d, night: bool) -> Array:
 
 func make_plan(d, key: String) -> Array:
 	match key:
+		"word_distress":
+			var alert: Dictionary = distress_alerts.get(d.id, {})
+			if alert.is_empty():
+				return []
+			return [{"walk": alert["tile"], "text": "Investigating a cry for help"},
+				{"call": _investigate_distress.bind(d)}]
 		"word_report":
 			return [{"call": _seek_authority.bind(d, 0)}]
 		"word_discipline":

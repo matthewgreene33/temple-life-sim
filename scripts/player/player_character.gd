@@ -168,7 +168,7 @@ func available_action() -> Dictionary:
 	if not controlled or down or fight != null:
 		return {}
 	if rescuer != null:
-		return {"label": "Break free", "kind": "break_drag"} if rescuer.is_dragging() else {}
+		return {"label": "Break free", "kind": "break_drag"} if rescuer.is_dragging() and not (hostile_drag and asleep) else {}
 	if is_dragging():
 		var bed: Vector2i = sim.outdoors.nearby_bed_for_drag(self)
 		if bed.x >= 0:

@@ -1243,11 +1243,39 @@ func _stalk(h: Dictionary, d) -> Array:
 	var target = _by(int(h["data"]["target"]))
 	if target == null or target.is_down():
 		return []
-	return [{"walk": target.tile, "text": "Moving through the smoke and shadows"},
-		{"act": "strike", "mins": 1.0, "text": "Drawing a thin black knife", "cover": "Sleepwalking?", "done": _strike.bind(h, d)}]
+	var strike := {"act": "strike", "mins": 1.0, "text": "Drawing a thin black knife",
+		"cover": "Sleepwalking?", "done": _strike.bind(h, d)}
+	if sim.drag_distress_enabled and target.asleep:
+		var hiding_place: Vector2i = sim.map.HIDE_SPOT
+		if hiding_place != target.tile and not sim.map.find_path(target.tile, hiding_place).is_empty():
+			var prep: Array = []
+			if not sim.outdoors.has_drag_cloth(d):
+				prep = sim.gear.plan_fetch(d, "wet_rag")
+			return prep + [{"walk": target.tile, "text": "Moving through the smoke and shadows"},
+				{"call": _drag_night_target.bind(h, d, target, hiding_place, strike)}]
+	return [{"walk": target.tile, "text": "Moving through the smoke and shadows"}, strike]
 
 
-func _strike(h: Dictionary, d) -> void:
+func _drag_night_target(h: Dictionary, d, target, hiding_place: Vector2i, fallback: Dictionary) -> Array:
+	if _dist(d.tile, target.tile) > 1 or target.dead or target.gone:
+		return []
+	if not target.asleep or d.tile == hiding_place or sim.map.find_path(d.tile, hiding_place).is_empty():
+		return [fallback]
+	if not sim.outdoors.start_drag(d, target, true, sim.outdoors.has_drag_cloth(d)):
+		return [fallback]
+	return [{"walk": hiding_place, "text": "Dragging someone through the shadows"},
+		{"call": _finish_night_drag.bind(h, d, target, hiding_place)}]
+
+
+func _finish_night_drag(h: Dictionary, d, target, hiding_place: Vector2i) -> void:
+	if d.rescue_patient != target:
+		return
+	d._abort()
+	if d.tile == hiding_place:
+		_strike(h, d, true)
+
+
+func _strike(h: Dictionary, d, dragged := false) -> void:
 	var target = _by(int(h["data"]["target"]))
 	if target == null:
 		return
@@ -1257,12 +1285,17 @@ func _strike(h: Dictionary, d) -> void:
 		return
 	var chance: float = 0.45 + 0.4 * d.fighting - 0.3 * target.fighting + (0.15 if target.asleep else 0.0)
 	if sim.roll(d, clampf(chance, 0.15, 0.9)):
-		target.take_hit("cut", 1.4)
+		if not dragged:
+			target.take_hit("cut", 1.4)
 		fallen[target.id] = true
 		_set_done(h, "strike")
-		sim.log_event("[color=#ff6060][b]%s is found in a pool of blood, struck down in the dark.[/b][/color] A thin black knife lies by the bed." % target.label(), true)
+		if dragged:
+			sim.word.kill(d, target)
+		else:
+			sim.log_event("[color=#ff6060][b]%s is found in a pool of blood, struck down in the dark.[/b][/color] A thin black knife lies by the bed." % target.label(), true)
 		season.add_moment("%s was struck down by a Night Blade." % target.short_name(), 0.95, "death", [target.id])
-		_witness(h, d, 4, "standing over a bed with a knife", "armed_assault")
+		if not dragged:
+			_witness(h, d, 4, "standing over a bed with a knife", "armed_assault")
 	else:
 		target.take_hit("cut", 0.2)
 		target.say("ASSASSIN!")

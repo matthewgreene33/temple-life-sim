@@ -875,14 +875,24 @@ func _take_hold(carrier, patient, burden: String) -> void:
 	carrier.burden = burden
 
 
-func start_drag(carrier, patient) -> bool:
+func has_drag_cloth(carrier) -> bool:
+	return sim.drag_distress_enabled and (sim.gear.holding(carrier, "wet_rag") or sim.gear.count_sleeve(carrier, "wet_rag") > 0)
+
+
+func start_drag(carrier, patient, hostile := true, muffle := false) -> bool:
 	if not can_drag(carrier, patient) or _distance(carrier.tile, patient.tile) > 1:
 		return false
+	if muffle and not has_drag_cloth(carrier):
+		return false
+	var covert: bool = sim.drag_distress_enabled and hostile and (not patient.is_down() or muffle)
+	var sleeping: bool = covert and patient.asleep and not patient.is_down()
 	if sim.contested_drag_enabled:
 		var chance := _drag_chance(carrier, patient)
 		if patient.is_down():
 			# A downed person is dead weight and plays no part in the contest.
 			chance = clampf(0.9 + 0.08 * float(carrier.skills.get("strength", 0.0)), 0.9, 0.98)
+		elif sleeping:
+			chance = clampf(chance + 0.55, 0.8, 0.98)
 		if carrier.rng.randf() >= chance:
 			sim.log_event("%s tries to drag %s, but cannot get a grip." % [sim.link(carrier), sim.link(patient)], true)
 			return false
@@ -892,8 +902,39 @@ func start_drag(carrier, patient) -> bool:
 	patient.drag_resist_at = sim.total_minutes
 	patient.goal_text = "Being dragged by %s" % carrier.short_name()
 	carrier.goal_text = "Dragging %s" % patient.short_name()
-	sim.log_event("%s starts dragging %s." % [sim.link(carrier), sim.link(patient)], true)
+	if covert:
+		patient.hostile_drag = true
+		patient.muffled_drag = muffle and sim.gear.consume_carried(carrier, "wet_rag")
+		patient.asleep = sleeping
+		patient.drag_wake_at = sim.total_minutes + 6.0
+		patient.drag_sleep_tiles = 4 if sleeping else 0
+		patient.drag_call_at = sim.total_minutes
+		sim.word.observe_hostile_drag(carrier, patient)
+		sim.log_event("%s starts dragging %s." % [sim.link(carrier), sim.link(patient)], false)
+	else:
+		sim.log_event("%s starts dragging %s." % [sim.link(carrier), sim.link(patient)], true)
 	return true
+
+
+func can_call_during_drag(patient) -> bool:
+	return patient.hostile_drag and patient.rescuer != null and not patient.muffled_drag \
+		and not patient.asleep and not patient.is_down() and not patient.dead and not patient.gone
+
+
+func call_during_drag(patient) -> bool:
+	if not can_call_during_drag(patient) or sim.total_minutes < patient.drag_call_at:
+		return false
+	patient.drag_call_at = sim.total_minutes + 6.0
+	patient.say("Help! Let me go!")
+	sim.word.hear_drag_distress(patient)
+	return true
+
+
+func update_drag_distress(patient) -> void:
+	if patient.asleep and sim.total_minutes >= patient.drag_wake_at:
+		patient.asleep = false
+	if not patient.get("controlled"):
+		call_during_drag(patient)
 
 
 func _drag_chance(actor, opponent) -> float:
@@ -903,15 +944,25 @@ func _drag_chance(actor, opponent) -> float:
 
 func check_drag_step(carrier) -> void:
 	carrier.drag_moved_at = sim.total_minutes
+	var patient = carrier.rescue_patient
+	var was_sleeping: bool = patient.hostile_drag and patient.asleep
+	if was_sleeping:
+		patient.drag_sleep_tiles -= 1
+		if patient.drag_sleep_tiles <= 0:
+			patient.asleep = false
 	carrier.drag_tiles += 1
 	if carrier.drag_tiles >= 2:
 		carrier.drag_tiles = 0
-		try_break_drag(carrier.rescue_patient, true)
+		if patient.hostile_drag:
+			sim.word.observe_hostile_drag(carrier, patient)
+		if not was_sleeping:
+			try_break_drag(patient, true)
 
 
 func try_break_drag(patient, on_step := false) -> String:
 	var carrier = patient.rescuer
-	if carrier == null or not carrier.is_dragging() or patient.is_down() or patient.dead or patient.gone:
+	if carrier == null or not carrier.is_dragging() or patient.is_down() or patient.dead or patient.gone \
+		or (patient.hostile_drag and patient.asleep):
 		return "unavailable"
 	if not on_step:
 		if sim.total_minutes < patient.drag_resist_at:
@@ -1042,7 +1093,7 @@ func _start_evacuation(carrier, patient) -> void:
 	if not _can_evacuate(carrier, patient) or _distance(carrier.tile, patient.tile) > 1:
 		return
 	var route := _evacuation_route(carrier.tile)
-	if route.is_empty() or not start_drag(carrier, patient):
+	if route.is_empty() or not start_drag(carrier, patient, false):
 		return
 	_set_evacuation_route(carrier, route)
 
@@ -1128,6 +1179,10 @@ func drop_rescue_patient(carrier) -> void:
 	carrier.burden = ""
 	patient.rescuer = null
 	patient.tile = carrier.tile
+	if patient.hostile_drag:
+		patient.hostile_drag = false
+		patient.muffled_drag = false
+		patient.asleep = false
 	_rested(patient)
 	patient.goal_text = "Down, groaning on the ground" if patient.down else "Resting"
 
