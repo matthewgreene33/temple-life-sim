@@ -50,7 +50,9 @@ var _hour_acc := 0.0
 func setup(s, r: RandomNumberGenerator) -> void:
 	sim = s
 	rng = r
-	stock = {"wound_powder": 2, "liniment": 2, "ginger_broth": 2, "burn_salve": 1}
+	# New Seasons start with raw garden supplies and an empty shelf of finished medicine.
+	if not sim.required_medicine_hall:
+		stock = {"wound_powder": 2, "liniment": 2, "ginger_broth": 2, "burn_salve": 1}
 
 
 func ill(d) -> Dictionary:
@@ -470,7 +472,14 @@ func _cure_for_any(kind: String) -> String:
 	return ""
 
 
+func _can_prepare_at(doc, station: Vector2i) -> bool:
+	return not sim.required_medicine_hall or (doc.id == sim.outdoors.physician_id and doc.tile == station \
+		and sim.outdoors.has_hall() and not doc.is_down() and doc.fight == null)
+
+
 func brew(doc, rid: String) -> String:
+	if not _can_prepare_at(doc, sim.outdoors.brew_spot):
+		return ""
 	if rid == "" or not _can_make(rid):
 		return ""
 	var needs: Dictionary = REMEDIES[rid]["needs"]
@@ -484,6 +493,8 @@ func brew(doc, rid: String) -> String:
 
 ## The pill furnace (§7): fire level and timing decide the grade. A cracked pill can burst.
 func refine(doc, rid: String) -> String:
+	if not _can_prepare_at(doc, sim.outdoors.furnace_spot):
+		return ""
 	if rid == "" or not _can_make(rid):
 		return ""
 	var needs: Dictionary = REMEDIES[rid]["needs"]

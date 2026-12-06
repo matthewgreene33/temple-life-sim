@@ -36,6 +36,7 @@ const ROCK := 5   # the mountain outside the walls
 
 const GRID_W := 60
 const GRID_H := 60
+const MEDICINE_HALL_SIZE := Vector2i(9, 7)
 
 ## Extra buildings the god's domains can ask for. "outdoor" ones are areas without walls.
 ## wall: solid props placed along the inside walls. floor: walkable props scattered inside.
@@ -128,6 +129,14 @@ static func validate(L: Dictionary) -> Array:
 		must.append(["cushion", c])
 	for t in L["training_spots"]:
 		must.append(["training spot", t])
+	if L.get("require_medicine_hall", false):
+		var hall: Dictionary = L["rooms"].get("medicine_hall", {})
+		if hall.is_empty():
+			problems.append("missing Medicine Hall")
+		else:
+			var fixtures: Dictionary = hall["medicine"]
+			for t in medicine_access_tiles(fixtures):
+				must.append(["Medicine Hall station or garden bed", t])
 	for m in must:
 		if not seen.has(m[1]):
 			problems.append("%s at %s unreachable" % [m[0], str(m[1])])
@@ -227,12 +236,21 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		plan["max_h"] = mini(int(plan["max_h"]), 7)
 		plan["max_w"] = NC
 		plan["side"] = float(plan["side"]) + 0.6
+	var require_medicine: bool = opts.get("require_medicine_hall", true)
+	if require_medicine and _attempt >= 6:
+		plan["max_w"] = NC
+		plan["max_h"] = NC
 	var target := int(54 + wealth * 26.0 + rng.randi_range(-3, 3))
 	# Temple size from the New Game screen (game_setup.gd): 1.0 is the ordinary temple.
 	var size_scale: float = float(opts.get("size_scale", 1.0))
 	if size_scale != 1.0:
 		target = int(float(target) * size_scale)
-	target = mini(target, int(float(plan["max_w"] * plan["max_h"]) * (0.8 if size_scale <= 1.0 else 0.95)))
+	if require_medicine:
+		target += 4 * int(_attempt / 3.0)
+	var fill_limit := 0.8 if size_scale <= 1.0 else 0.95
+	if require_medicine and _attempt >= 6:
+		fill_limit = 0.95
+	target = mini(target, int(float(plan["max_w"] * plan["max_h"]) * fill_limit))
 	var sym := rng.randf() < float(plan["sym"])
 
 	# ---- 1. the footprint
@@ -269,7 +287,7 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		"site": site, "site_name": SITES[site]["name"], "water_source": SITES[site]["water"],
 		"wealth": wealth, "protection": protect, "plan": plan_id, "symmetric": sym,
 		"pieces": [], "kind": PackedInt32Array(), "room_ids": [], "objects": {},
-		"rooms": {}, "areas": [], "labels": [],
+		"rooms": {}, "areas": [], "labels": [], "require_medicine_hall": require_medicine,
 		"beds": [], "seats": [], "seat_across": {}, "head_seats": [], "cushions": [], "training_spots": [],
 		"spots": {}, "gates": [], "spirit_wall": [], "thresholds": thresholds, "door_guardians": door_guardians,
 		"bridge": [], "bridge_kind": "", "secret_door": Vector2i(-1, -1), "array_nodes": [],
@@ -417,22 +435,25 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		last_fail = "no room for the Elders' Court"
 		return {}
 
-	# ---- an empty plot kept for a building the temple adds later (the Medicine Hall, 9 x 7,
-	# with open ground all round it).
+	# ---- the Medicine Hall and room for herb beds before optional buildings compete for land.
 	sat = _sat_pair(L)
 	var plot_score := func(r: Rect2i, _s: String) -> float:
 		return -absf(_d(L, r.get_center()) - 0.6) + rng.randf() * 0.5
-	var plot := _best_rect(L, sat, Vector2i(11, 9), [""], plot_score, rng, Callable(), false)
+	var plot := _best_rect(L, sat, MEDICINE_HALL_SIZE + Vector2i(2, 2), [""], plot_score, rng, Callable(), false)
 	L["spare_plot"] = Rect2i()
-	if plot.is_empty() and _attempt < 8:
-		last_fail = "no spare plot for a later building"
-		return {}   # try another footprint: a temple with no room to grow is cramped
+	if plot.is_empty() and (require_medicine or _attempt < 8):
+		last_fail = "no room for the Medicine Hall" if require_medicine else "no spare plot for a later building"
+		return {}
 	if not plot.is_empty():
 		var pr: Rect2i = plot["rect"]
 		for y in range(pr.position.y, pr.end.y):
 			for x in range(pr.position.x, pr.end.x):
 				_reserve(L, Vector2i(x, y), 2)
-		L["spare_plot"] = pr.grow(-1)
+		var r := pr.grow(-1)
+		if require_medicine:
+			_build_medicine_hall(L, r)
+		else:
+			L["spare_plot"] = r
 
 	# ---- the god's extra buildings, as many as fit.
 	var extras := _choose_extras(rng, build_w, wealth)
@@ -1462,6 +1483,45 @@ static func _solid(L: Dictionary, obj: String, tiles: Array) -> void:
 	for t in tiles:
 		_put(L, t, SOLID)
 		L["objects"][t] = obj
+
+
+## Shared furnishing for the generated hall and the hand-built fallback map.
+static func medicine_room(r: Rect2i, door: Vector2i, garden: Rect2i) -> Dictionary:
+	var inner := r.grow(-1)
+	var cabinet := Vector2i(inner.end.x - 1, inner.position.y)
+	var furnace := cabinet + Vector2i(-2, 0)
+	var cots: Array = []
+	for x in range(inner.position.x, inner.end.x - 1):
+		cots.append(Vector2i(x, inner.end.y - 1))
+	return {"id": "medicine_hall", "name": "Medicine Hall", "rect": r,
+		"doors": [door], "floor": Color(0.44, 0.38, 0.30), "building": "medicine_hall",
+		"medicine": {"cots": cots, "cabinet": cabinet, "furnace": furnace,
+			"brew": cabinet + Vector2i.DOWN, "refine": furnace + Vector2i.DOWN,
+			"physician": cabinet + Vector2i.LEFT, "garden": garden}}
+
+
+static func medicine_access_tiles(fixtures: Dictionary) -> Array:
+	var tiles: Array = fixtures["cots"].duplicate()
+	tiles.append_array([fixtures["brew"], fixtures["refine"], fixtures["physician"]])
+	var garden: Rect2i = fixtures["garden"]
+	for x in range(garden.position.x, garden.end.x):
+		tiles.append(Vector2i(x, garden.position.y))
+	return tiles
+
+
+static func _build_medicine_hall(L: Dictionary, r: Rect2i) -> void:
+	var door := _std_door(r, "S")
+	var garden := Rect2i(r.position + Vector2i(1, -1), Vector2i(r.size.x - 2, 1))
+	var def := medicine_room(r, door, garden)
+	_room(L, def["id"], def["name"], r, [door], def["floor"], {"building": def["building"], "medicine": def["medicine"]})
+	_mark_room(L, r, [door])
+	var fixtures: Dictionary = def["medicine"]
+	for t in fixtures["cots"]:
+		L["objects"][t] = "cot"
+	_solid(L, "herb_cabinet", [fixtures["cabinet"]])
+	_solid(L, "pill_furnace", [fixtures["furnace"]])
+	for x in range(garden.position.x, garden.end.x):
+		L["_needs"].append(Vector2i(x, garden.position.y))
 
 
 static func _i(t: Vector2i) -> int:

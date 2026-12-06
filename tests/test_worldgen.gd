@@ -182,12 +182,14 @@ func test_layouts_are_valid_for_many_gods() -> void:
 	for i in 40:
 		rng.seed = 1000 + i
 		var god: Dictionary = gods[i * 2]
-		var L: Dictionary = TempleLayout.generate(rng, {"weights": Pantheon.temple_weights(god), "wealth": float(i % 10) / 10.0})
+		var scale: float = [0.8, 1.0, 1.4][i % 3]
+		var L: Dictionary = TempleLayout.generate(rng, {"weights": Pantheon.temple_weights(god),
+			"wealth": float(i % 10) / 10.0, "size_scale": scale})
 		assert_false(L.is_empty(), "layout %d generated" % i)
 		if L.is_empty():
 			continue
 		assert_eq(TempleLayout.validate(L), [], "layout %d reachable" % i)
-		for id in ["buddha_hall", "west_dorm", "east_dorm", "refectory", "woodshed", "prior_quarters", "elders_court"]:
+		for id in ["buddha_hall", "west_dorm", "east_dorm", "refectory", "woodshed", "prior_quarters", "elders_court", "medicine_hall"]:
 			assert_has(L["rooms"], id, "layout %d has %s" % [i, id])
 		assert_eq(L["elder_beds"].size(), 4, "four elder cells")
 		assert_false(L["prior_bed"].is_empty(), "the Prior has a bed")
@@ -218,6 +220,17 @@ func test_layouts_are_valid_for_many_gods() -> void:
 	assert_gte(buildings.size(), 12, "domains produce varied buildings (%s)" % str(buildings.keys()))
 	assert_gte(with_wall, 1, "some temples have spirit walls")
 	assert_gte(without_wall, 1, "some temples are badly protected")
+
+
+func test_medicine_hall_and_garden_access_survive_fallback() -> void:
+	var map := H.TempleMap.new({}, true)
+	var hall: Dictionary = map.rooms.get("medicine_hall", {})
+	assert_false(hall.is_empty(), "the fallback temple has a Medicine Hall")
+	if not hall.is_empty():
+		for tile in hall["doors"] + TempleLayout.medicine_access_tiles(hall["medicine"]):
+			assert_true(map.walkable(tile), "fallback hall access tile %s is walkable" % tile)
+			assert_false(map.find_path(map.BOARD_FRONT, tile).is_empty(), "fallback hall access tile %s is reachable" % tile)
+	map.free()
 
 
 func test_domains_drive_buildings() -> void:

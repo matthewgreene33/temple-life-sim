@@ -182,6 +182,7 @@ var replaying := false
 var elder_duties_enabled := true
 var fullplay_rules := true
 var carried_poison_rules := true
+var required_medicine_hall := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -198,6 +199,7 @@ func _ready() -> void:
 		elder_duties_enabled = bool(replay.get("elder_duties_enabled", false))
 		fullplay_rules = bool(replay.get("fullplay_rules", false))
 		carried_poison_rules = bool(replay.get("carried_poison_rules", false))
+		required_medicine_hall = bool(replay.get("required_medicine_hall", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():
@@ -215,12 +217,12 @@ func _ready() -> void:
 
 	world = WorldGen.get_world(world_seed if world_seed != 0 else s)
 	if generate_temple:
-		temple = WorldGen.generate_temple(world, rng, -1, GameSetup.size_scale() if GameSetup.active else 1.0)
+		temple = WorldGen.generate_temple(world, rng, -1, GameSetup.size_scale() if GameSetup.active else 1.0, required_medicine_hall)
 	if not temple.is_empty() and not temple["layout"].is_empty():
 		map = TempleMap.new(temple["layout"])
 		focus = temple["focus"]
 	else:
-		map = TempleMap.new()
+		map = TempleMap.new({}, required_medicine_hall)
 		focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
 	add_child(map)
 	map.seed_dust(rng)

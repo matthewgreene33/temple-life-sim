@@ -49,7 +49,11 @@ func setup(s) -> void:
 	rng.seed = int(s.season_seed) * 7919 + 17
 	weather = Weather.new()
 	weather.setup(s, rng.randi())
-	_carve_hall()
+	var hall: Dictionary = map.rooms.get("medicine_hall", {})
+	if hall.has("medicine"):
+		_use_medicine_hall(hall)
+	else:
+		_carve_hall()
 	_lay_garden()
 	garden = Garden.new()
 	garden.setup(s, rng, plot_tiles, garden_rect)
@@ -63,6 +67,18 @@ func setup(s) -> void:
 	fx.outdoors = self
 	s.add_child(fx)
 	weather.new_day()
+
+
+func _use_medicine_hall(hall: Dictionary) -> void:
+	hall_rect = hall["rect"]
+	hall_door = hall["doors"][0]
+	var fixtures: Dictionary = hall["medicine"]
+	cots = fixtures["cots"].duplicate()
+	cabinet = fixtures["cabinet"]
+	furnace = fixtures["furnace"]
+	brew_spot = fixtures["brew"]
+	furnace_spot = fixtures["refine"]
+	doc_spot = fixtures["physician"]
 
 
 func has_hall() -> bool:
@@ -254,7 +270,10 @@ func _lay_garden() -> void:
 		if best != null:
 			break
 	if best == null:
-		return
+		var fixtures: Dictionary = map.rooms.get("medicine_hall", {}).get("medicine", {})
+		if not fixtures.has("garden"):
+			return
+		best = fixtures["garden"]
 	garden_rect = best
 	for y in range(garden_rect.position.y, garden_rect.end.y):
 		for x in range(garden_rect.position.x, garden_rect.end.x):
@@ -278,7 +297,7 @@ func _garden_fits(r: Rect2i) -> bool:
 
 func _pick_staff() -> void:
 	var outers: Array = sim.cast.filter(func(d): return d.role == "outer")
-	if outers.size() < 4:
+	if outers.size() < (2 if sim.required_medicine_hall else 4):
 		return
 	outers.sort_custom(func(a, b): return a.tv("curiosity") + a.tv("diligence") > b.tv("curiosity") + b.tv("diligence"))
 	var doc = outers[0]
@@ -430,7 +449,10 @@ func _doctor_candidates(d, c: Array, night: bool, in_chores: bool) -> void:
 		c.append({"key": "w:treat:%d" % patient.id, "score": 1.05 if urgent else (0.9 if night else 1.0)})
 	if night:
 		return
-	var work_mult := 1.0 if in_chores else 0.7
+	# Stock the empty medicine shelf during chores, below patient care and scheduled duties.
+	var work_mult := 0.7
+	if in_chores:
+		work_mult = 1.5 if sim.required_medicine_hall else 1.0
 	if has_hall():
 		var rid: String = medicine.brew_choice(false)
 		if rid != "":

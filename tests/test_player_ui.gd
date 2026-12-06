@@ -28,6 +28,38 @@ func _place(sim, t: Vector2i) -> void:
 	p.facing = Vector2i(0, 1)
 
 
+func test_paused_play_actions_resume_at_the_selected_speed() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var player = sim.mode.player
+	sim.set_speed(3)
+	sim.toggle_pause()
+	sim.select(player)
+	sim.ui.toggle_inventory()
+	assert_eq(sim.speed_index, 0, "inspection and opening inventory leave the clock paused")
+	sim.ui.toggle_inventory()
+	var destination: Vector2i = sim.map.BOARD_FRONT
+	sim.mode._order({"kind": "walk", "tile": destination})
+	assert_eq(sim.speed_index, 3, "a walk order resumes the previous speed")
+	assert_eq(sim.mode._pending.get("tile"), destination, "the order is queued")
+	sim.toggle_pause()
+	_place(sim, player.bed_tile)
+	for other in sim.cast:
+		if other != player:
+			other.tile = sim.map.GATE_INSIDE
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	sim.mode.handle_input(enter)
+	assert_eq(sim.speed_index, 3, "Enter resumes at the same speed")
+	assert_eq(player.activity, "sleep", "Enter starts the selected action")
+	sim.toggle_pause()
+	sim.mode.set_watch(true)
+	assert_eq(sim.speed_index, 0, "switching to Watch leaves the clock paused")
+	H.stop(sim)
+
+
 func test_stolen_valuable_can_move_between_sleeve_ground_and_chest() -> void:
 	var sim = _start()
 	if sim == null:
@@ -59,7 +91,10 @@ func test_stolen_valuable_can_move_between_sleeve_ground_and_chest() -> void:
 	sim.mode.act("open_own_chest")
 	var buttons: Array = sim.ui.inventory.find_children("*", "Button", true, false)
 	assert_true(buttons.any(func(button): return button.text == "Put in chest"), "the chest offers an inventory action")
-	sim.mode.act("chest_put", [item["id"]])
+	sim.set_speed(2)
+	sim.toggle_pause()
+	sim.ui.inventory._move_item("chest_put", [item["id"]])
+	assert_eq(sim.speed_index, 2, "the inventory transfer resumes the previous speed")
 	assert_eq(player.carrying, null, "stowing frees the sleeve")
 	assert_eq(item["owner"], owner.id, "stowing does not change ownership")
 	assert_true(sim.mode.chest_contents(player).has(item), "the item appears in the player's chest")

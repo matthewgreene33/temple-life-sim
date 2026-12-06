@@ -8,7 +8,7 @@ func test_hall_and_garden_are_built_and_reachable() -> void:
 	var sim = H.start(tree, 777)
 	var o = sim.outdoors
 	assert_not_null(o, "outdoors exists")
-	assert_true(o.has_hall(), "a Medicine Hall was carved")
+	assert_true(o.has_hall(), "a Medicine Hall was built")
 	assert_has(sim.map.rooms, "medicine_hall")
 	assert_gte(o.cots.size(), 3, "the hall has cots")
 	assert_gte(o.plot_tiles.size(), 6, "the garden has beds")
@@ -87,9 +87,11 @@ func test_player_can_garden_with_woodshed_tools() -> void:
 	assert_true(gear.holding(player, "rake"), "the long rake occupies the hand")
 	assert_false(gear.is_small(gear.hand_of(player)), "the rake cannot fit in a sleeve")
 
-	sim.speed_index = 1
+	sim.set_speed(2)
+	sim.toggle_pause()
 	o.garden.seeds["moon_orchid"] = 1
-	sim.mode.act("work_garden_plot", ["plant", tile.x, tile.y])
+	sim.mode._begin_garden_chore("plant", tile)
+	assert_eq(sim.speed_index, 2, "a garden order resumes the previous speed")
 	assert_eq(p["crop"], "", "planting is timed")
 	player._do_activity(8.0)
 	assert_eq(p["crop"], "moon_orchid", "the player plants in the same bed system as the NPC")
@@ -120,33 +122,31 @@ func test_player_can_garden_with_woodshed_tools() -> void:
 
 func test_physician_treats_the_wounded() -> void:
 	var sim = H.start(tree, 555)
-	H.advance(sim, 480)   # chores time, day 1
 	var o = sim.outdoors
-	var patient = null
-	for d in sim.cast:
-		if d.id != o.physician_id and d.role == "outer":
-			patient = d
-			break
-	# Knocked Down, so the physician always comes running (a walking-wounded patient is left to
-	# find the hall alone, and whether one does in four hours is luck).
-	patient.take_hit("cut", 1.2)
+	var doc = sim.by_id[o.physician_id]
+	var patient = sim.by_id[o.gardener_id]
+	# Start with a reachable emergency and an available physician. Ordinary events can
+	# otherwise incapacitate the physician before the test sets up the patient's injury.
+	sim.total_minutes = 600.0
+	doc._abort()
+	doc.tile = o.doc_spot
+	patient._abort()
+	patient.tile = o.cots[0]
+	patient.take_hit("cut", 1.0)
 	assert_true(patient.is_down(), "the patient is Down")
 	var hp: float = patient.health()
-	H.advance(sim, 240)
+	H.advance(sim, 90)
 	assert_true(o.medicine.last_care.has(patient.id), "the physician saw the patient")
 	assert_true(patient.health() > hp, "the patient is healthier")
 	H.stop(sim)
 
 
 func test_plague_spreads_and_quarantine_follows() -> void:
-	# Seed 4321 now draws a raid that burns the Great Hall on day 4, and its outbreak peaks late;
-	# 2222 is an ordinary outbreak (checked: 1111, 3333 and 5555 fade too).
 	var sim = H.start(tree, 2222)
 	var med = sim.outdoors.medicine
 	H.advance(sim, 200)
 	med.start_outbreak()
 	assert_eq(med.plague_count(), 1, "patient zero")
-	var zero: int = med.illness.keys()[0]
 	var seen := {"max": 1}   # a dictionary, because lambdas capture plain locals by value
 	H.advance(sim, 4 * 1440, func(s):
 		seen["max"] = maxi(seen["max"], s.outdoors.medicine.plague_count())
@@ -157,10 +157,10 @@ func test_plague_spreads_and_quarantine_follows() -> void:
 	assert_gte(max_cases, 2, "the cough spread to someone else")
 	assert_true(med.quarantine or med.plague_count() == 0 or med.plague_count(true) < 2, "quarantine declared once two cases were known")
 	H.advance(sim, 6 * 1440)
-	# Not "fewer cases than the peak": a second outbreak may start by chance once this one ends.
-	# The body always fights the cough off after about three days, so patient zero has beaten it.
-	assert_false(med.illness.has(zero) and med.illness[zero]["kind"] == "plague", "patient zero is over the cough")
-	assert_true(med.immune.has(zero), "and is immune now")
+	# Other wounds may kill patient zero. Recovery and immunity apply to surviving patients.
+	assert_false(med.immune.is_empty(), "patients have recovered and gained immunity")
+	for id in med.immune:
+		assert_false(med.illness.get(id, {}).get("kind") == "plague", "immune patients are over the cough")
 	H.stop(sim)
 
 
@@ -257,4 +257,43 @@ func test_npc_gardener_fetches_and_spends_real_bucket_water() -> void:
 	assert_true(sim.gear.holding(gardener, "bucket"), "the NPC borrows a bucket from the shared chest")
 	assert_eq(bed["water"], 1.0, "the NPC waters the same plots as the player")
 	assert_eq(sim.gear.hand_of(gardener).get("garden_water"), 2, "the NPC spends one of the bucket's three uses")
+	H.stop(sim)
+
+
+func test_salve_requires_garden_stock_and_the_physician_at_the_cabinet() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var med = o.medicine
+	var doc = sim.by_id[o.physician_id]
+	var herb_store: Dictionary = o.garden.store
+	var recipe := "burn_salve"
+	assert_true(med.stock.is_empty(), "the season starts with no finished remedies")
+	for herb in med.REMEDIES[recipe]["needs"]:
+		herb_store[herb] = 0
+	doc.tile = o.brew_spot
+	assert_eq(med.brew(doc, recipe), "", "the physician needs herbs from the garden")
+	for herb in med.REMEDIES[recipe]["needs"]:
+		herb_store[herb] = 1
+	var other = sim.by_id[o.gardener_id]
+	other.tile = o.brew_spot
+	assert_eq(med.brew(other, recipe), "", "the gardener cannot substitute for the physician")
+	doc.tile = o.furnace_spot
+	assert_eq(med.brew(doc, recipe), "", "the physician needs to work at the cabinet")
+	doc.tile = o.brew_spot
+	assert_false(med.brew(doc, recipe).is_empty(), "the physician prepares the salve")
+	for herb in med.REMEDIES[recipe]["needs"]:
+		assert_eq(herb_store[herb], 0, "the batch uses up the required herb")
+	assert_eq(med.stock.get(recipe), 3, "the batch stocks the medicine shelf")
+	H.stop(sim)
+
+
+func test_npc_physician_stocks_the_shelf_during_chores() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var doc = sim.by_id[o.physician_id]
+	sim.total_minutes = 600.0
+	doc._abort()
+	doc.tile = o.brew_spot
+	H.advance(sim, 95)
+	assert_false(o.medicine.stock.is_empty(), "the physician makes remedies during chores")
 	H.stop(sim)

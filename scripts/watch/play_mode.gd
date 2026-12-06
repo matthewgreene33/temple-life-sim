@@ -234,7 +234,7 @@ func chore_label() -> String:
 ## Start a chore and keep at it, moving from spot to spot, until it is done or you do something else.
 ## "" means today's assigned chore.
 func start_chore(which: String) -> void:
-	if watch or (sim.speed_index == 0 and not replaying) or player.is_down() or player.fight != null:
+	if watch or player.is_down() or player.fight != null:
 		return
 	if which == "":
 		which = ("dust:" + player.duty_room) if player.job == "dust" else player.job
@@ -261,9 +261,6 @@ func _chore_stop(msg: String) -> void:
 func _begin_garden_chore(job := "", tile := Vector2i(-1, -1)) -> void:
 	if watch or player.gone or player.is_down() or player.fight != null:
 		return
-	if sim.speed_index == 0:
-		_toast("Resume time to work in the garden.")
-		return
 	var steps: Array
 	if job == "fill":
 		steps = sim.outdoors.garden_water_steps()
@@ -277,6 +274,7 @@ func _begin_garden_chore(job := "", tile := Vector2i(-1, -1)) -> void:
 	_chore_stop("")
 	_pending = {}
 	_walk_path.clear()
+	_resume_for_action()
 	_chore = "garden" if job == "" else "garden_once"
 	_chore_queue = steps
 	_run_chore_step()
@@ -676,12 +674,14 @@ func toggle_director() -> void:
 	sim.ui.refresh()
 
 
+func _resume_for_action() -> void:
+	if not watch and not replaying and sim.speed_index == 0:
+		sim.set_speed(sim.speed_before_pause)
+
+
 func _interact() -> void:
 	if watch:
 		_toast("You are watching. Press P to take control of %s." % player.short_name())
-		return
-	if sim.speed_index == 0:
-		_toast("Paused: you can look around, but not act.")
 		return
 	var kind: String = act("interact", [player.facing.x, player.facing.y])
 	if kind == "board":
@@ -691,10 +691,10 @@ func _interact() -> void:
 func interact_hint() -> String:
 	if watch or player == null:
 		return ""
-	if sim.speed_index == 0:
-		return "Paused: look around, click anyone to inspect"
 	var action: Dictionary = player.available_action()
-	return "Enter · " + str(action["label"]) if not action.is_empty() else ""
+	if not action.is_empty():
+		return "Enter · " + str(action["label"])
+	return "Paused: click anyone to inspect" if sim.speed_index == 0 else ""
 
 
 # ---------------------------------------------------------------- right-click context menu
@@ -1054,11 +1054,11 @@ func _do_drum() -> void:
 
 
 func _order(o: Dictionary) -> void:
+	if watch:
+		return
 	if not o.get("chore", false) and _chore != "":
 		_chore_stop("")   # anything you order yourself interrupts a running chore
-	if sim.speed_index == 0:
-		_toast("Paused: you can look around, but not act.")
-		return
+	_resume_for_action()
 	_interrupt_inspection()
 	_walk_path.clear()
 	_pending = o
@@ -1628,9 +1628,7 @@ func chest_contents(owner) -> Array:
 
 
 func _can_move_items() -> bool:
-	if watch or player.gone or player.is_down() or player.fight != null or player.is_stepping():
-		return false
-	return replaying or sim.speed_index != 0
+	return not (watch or player.gone or player.is_down() or player.fight != null or player.is_stepping())
 
 
 func _put_in_own_chest(item_id: int) -> void:
@@ -1871,7 +1869,8 @@ func _check_report_closed() -> void:
 
 func _end_report() -> void:
 	if _report_speed >= 0 and (_report_menu == null or not is_instance_valid(_report_menu) or not _report_menu.visible):
-		sim.set_speed(maxi(1, _report_speed))
+		if sim.speed_index == 0:
+			sim.set_speed(_report_speed)
 		_report_speed = -1
 
 
@@ -2280,6 +2279,16 @@ var _replay_i := 0
 
 ## Do something the player chose, and write it in the journal.
 func act(c: String, a: Array = []):
+	if not watch and not replaying and sim.speed_index == 0:
+		match c:
+			"watch", "take_over", "read_board", "open_own_chest", "nudge", "chore":
+				pass
+			"interact":
+				var action: Dictionary = player.available_action()
+				if not action.is_empty() and action["kind"] != "board":
+					_resume_for_action()
+			_:
+				_resume_for_action()
 	_record(c, a)
 	return _exec(c, a)
 
@@ -2438,7 +2447,7 @@ func _exec(c: String, a: Array):
 		"poison":
 			_do_poison(_who(a[0]))
 		"inspect_bowls":
-			if not watch and (replaying or sim.speed_index != 0) and sim.kitchen.request_bowl_inspection(player, sim.event_by_id(str(a[0]))):
+			if not watch and sim.kitchen.request_bowl_inspection(player, sim.event_by_id(str(a[0]))):
 				_toast("You'll check the bowls before serving.")
 		"take_meal_tray":
 			if not watch and not sim.kitchen.take_meal_tray(player):

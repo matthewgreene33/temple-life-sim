@@ -129,9 +129,6 @@ func _show_chest(player, owner) -> void:
 
 
 func _move_item(command: String, args: Array) -> void:
-	if sim.speed_index == 0:
-		sim.mode._toast("Resume time to move the item.")
-		return
 	if sim.mode._can_move_items():
 		sim.mode.act(command, args)
 

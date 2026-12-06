@@ -47,7 +47,7 @@ static func get_world(world_seed: int) -> Dictionary:
 
 ## This Season's temple: god, weights, site, layout, Sacred Focus, precepts, calendar,
 ## starting Favour, a short history, and trait tendencies for the people who join.
-static func generate_temple(world: Dictionary, rng: RandomNumberGenerator, god_id: int = -1, size_scale: float = 1.0) -> Dictionary:
+static func generate_temple(world: Dictionary, rng: RandomNumberGenerator, god_id: int = -1, size_scale: float = 1.0, require_medicine_hall := true) -> Dictionary:
 	var pantheon: Array = world["pantheon"]
 	var god: Dictionary
 	if god_id >= 0 and god_id < pantheon.size():
@@ -62,7 +62,7 @@ static func generate_temple(world: Dictionary, rng: RandomNumberGenerator, god_i
 		god = pantheon[int(Pantheon.pick_weighted(rng, tw, 0))]
 	var weights := Pantheon.temple_weights(god)
 	var wealth := clampf(rng.randf() * 0.8 + (0.2 if god["rank"] == "Great God" else 0.0), 0.0, 1.0)
-	var lopts := {"weights": weights, "wealth": wealth, "god": god}
+	var lopts := {"weights": weights, "wealth": wealth, "god": god, "require_medicine_hall": require_medicine_hall}
 	if size_scale != 1.0:
 		lopts["size_scale"] = size_scale
 	var GS = load("res://scripts/game_setup.gd")

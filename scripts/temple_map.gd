@@ -4,6 +4,7 @@ extends Node2D
 
 ## Oblique view: the camera squashes the vertical axis by this much (a ~38 degree tilt), and
 ## anything that should stand upright (people, trees, buildings' fronts) scales back by 1/OBLIQUE_Y.
+const TempleLayout = preload("res://scripts/worldgen/temple_layout.gd")
 const OBLIQUE_Y := 0.78
 const TILE := 32
 ## The grid is a fixed canvas; the temple occupies temple_w x temple_h of it (from the
@@ -101,9 +102,11 @@ var array_nodes: Array = []
 var feng_shui := {"score": 1.0, "rooms": {}, "paths": [], "notes": []}
 
 
-func _init(generated_layout: Dictionary = {}) -> void:
+func _init(generated_layout: Dictionary = {}, require_medicine_hall := false) -> void:
 	if generated_layout.is_empty():
 		_build()
+		if require_medicine_hall:
+			_build_fallback_medicine_hall()
 	else:
 		_build_from(generated_layout)
 	_finish()
@@ -543,6 +546,8 @@ func _key_tiles() -> Array:
 		out.append(prior_bed["tile"])
 	for id in rooms.keys():
 		out.append_array(rooms[id]["doors"])
+		if rooms[id].has("medicine"):
+			out.append_array(TempleLayout.medicine_access_tiles(rooms[id]["medicine"]))
 	return out
 
 
@@ -669,6 +674,26 @@ func _build() -> void:
 		for x in range(17, 27, 2):
 			training_spots.append(Vector2i(x, y))
 	labels.append({"text": "Training Yard", "tile": Vector2i(17, 18), "size": 13, "dark": true})
+
+
+func _build_fallback_medicine_hall() -> void:
+	var r := Rect2i(Vector2i(12, 10), TempleLayout.MEDICINE_HALL_SIZE)
+	var door := Vector2i(r.end.x - 1, r.get_center().y)
+	var garden := Rect2i(14, r.end.y, 7, 1)
+	var hall := TempleLayout.medicine_room(r, door, garden)
+	rooms["medicine_hall"] = hall
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var t := Vector2i(x, y)
+			var wall := x == r.position.x or y == r.position.y or x == r.end.x - 1 or y == r.end.y - 1
+			kind[idx(t)] = WALL if wall and t != door else FLOOR
+			room_ids[idx(t)] = "medicine_hall"
+			objects.erase(t)
+	var fixtures: Dictionary = hall["medicine"]
+	for t in fixtures["cots"]:
+		objects[t] = "cot"
+	_solid("herb_cabinet", [fixtures["cabinet"]])
+	_solid("pill_furnace", [fixtures["furnace"]])
 
 
 func _solid(obj_name: String, tiles: Array) -> void:

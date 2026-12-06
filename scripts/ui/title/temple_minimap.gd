@@ -19,7 +19,7 @@ func show_temple(season_seed: int, size_scale: float, world_seed := 1) -> Dictio
 	_key = key
 	var rng := RandomNumberGenerator.new()
 	rng.seed = season_seed
-	temple = WorldGen.generate_temple(WorldGen.get_world(world_seed), rng, -1, size_scale)
+	temple = WorldGen.generate_temple(WorldGen.get_world(world_seed), rng, -1, size_scale, true)
 	_tex = null
 	if not temple.is_empty() and not temple["layout"].is_empty():
 		_tex = ImageTexture.create_from_image(render(temple["layout"]))
