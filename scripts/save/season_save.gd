@@ -29,6 +29,7 @@ static func snapshot(sim) -> Dictionary:
 		"required_medicine_hall": sim.required_medicine_hall,
 		"rescue_transport_enabled": sim.rescue_transport_enabled,
 		"drag_rules_enabled": sim.drag_rules_enabled,
+		"contested_drag_enabled": sim.contested_drag_enabled,
 		"label": label_for(sim),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"season_seed": sim.season_seed,

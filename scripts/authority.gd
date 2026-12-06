@@ -153,6 +153,87 @@ func _onlookers(actor, target, out: String) -> void:
 			o.add_memory("Saw %s and %s shouting at each other." % [actor.short_name(), target.short_name()], 0.3)
 
 
+func judge_drag_resistance(elder, disciple) -> void:
+	if not sim.elders.is_elder(elder) or rank_of(elder) <= rank_of(disciple):
+		return
+	if rng.randf() >= clampf(sim.elders.strictness(elder), 0.0, 0.95):
+		return
+	disciple.face -= 0.08
+	elder.add_grudge(disciple, 0.1, "broke free of my grip")
+	disciple.add_memory("%s called me disrespectful for breaking free." % elder.short_name(), 0.5)
+	sim.log_event("%s calls %s disrespectful for breaking away." % [sim.link(elder), sim.link(disciple)], true)
+
+
+func _can_enforce_chores(elder, target) -> bool:
+	if not sim.elders.is_elder(elder) or rank_of(elder) <= rank_of(target) or sim.elders.excused(target) \
+		or target.chores_done or target.job == "" or target.fight != null or target.rescuer != null \
+		or target.rescue_patient != null or target.goal_key == "w:care":
+		return false
+	var chores: Dictionary = sim.event_by_id("chores")
+	var minute: float = sim.minute_of_day()
+	if chores.is_empty() or minute < float(chores["start"]) or minute >= float(chores["end"]):
+		return false
+	return target.goal_key == "slack" or target.activity in ["nap", "slack"] \
+		or (target.get("controlled") == true and target.activity == "" and not target.is_stepping() \
+			and minute >= float(chores["start"]) + 15.0)
+
+
+func _send_back_to_chores(elder, target) -> void:
+	elder.say("Back to your chores. Now.")
+	sim.log_event("%s orders %s back to their chores." % [sim.link(elder), sim.link(target)], true)
+	if target.get("controlled") == true:
+		return
+	target.blocked["slack"] = sim.total_minutes + 30.0
+	target.switch_goal("chores")
+
+
+func enforce_chores(elder, target) -> bool:
+	if not _can_enforce_chores(elder, target) or elder.rescue_patient != null or elder.rescuer != null \
+		or not sim.elders.available(elder):
+		return false
+	scolded_today[elder.id] = int(scolded_today.get(elder.id, 0)) + 1
+	var strictness: float = sim.elders.strictness(elder)
+	if strictness < 0.72 or elder.tv("kindness") >= 0.6 or rng.randf() >= strictness * 0.75:
+		_send_back_to_chores(elder, target)
+		return true
+	var pickup: Vector2i = sim.outdoors.pickup_tile(elder, target)
+	if pickup.x < 0:
+		_send_back_to_chores(elder, target)
+		return true
+	elder._abort()
+	elder.goal_key = "enforce_chores"
+	elder.plan = [{"walk": pickup, "text": "Going to fetch %s for chores" % target.short_name()},
+		{"call": _grab_for_chores.bind(elder, target)}]
+	elder._next_step()
+	return true
+
+
+func _grab_for_chores(elder, target) -> void:
+	if not _can_enforce_chores(elder, target):
+		return
+	var steps: Array = target.make_plan("chores")
+	for step in steps:
+		if not step.has("walk"):
+			continue
+		var tile: Vector2i = step["walk"]
+		if elder.tile == tile or not sim.map.find_path(elder.tile, tile).is_empty():
+			if sim.outdoors.start_drag(elder, target):
+				elder.plan = [{"walk": tile, "text": "Dragging %s back to chores" % target.short_name()},
+					{"call": _finish_chore_drag.bind(elder, target, tile)}]
+				elder._next_step()
+				return
+		break
+	_send_back_to_chores(elder, target)
+
+
+func _finish_chore_drag(elder, target, tile: Vector2i) -> void:
+	if elder.rescue_patient != target:
+		return
+	elder._abort()
+	if elder.tile == tile and _can_enforce_chores(elder, target):
+		_send_back_to_chores(elder, target)
+
+
 ## Seniors who come across someone slacking tell them off. Called by main every sim minute.
 func npc_step(m: float) -> void:
 	_acc += m
@@ -166,6 +247,13 @@ func npc_step(m: float) -> void:
 			continue
 		var keen: float = 0.15 + 0.3 * d.tv("diligence") + 0.2 * d.tv("pride") + (0.2 if rank_of(d) >= 3 else 0.0)
 		if rng.randf() > keen * 0.25:
+			continue
+		if sim.contested_drag_enabled and sim.elders.is_elder(d):
+			if d.goal_key == "enforce_chores" or d.fight != null or d.rescue_patient != null or d.rescuer != null:
+				continue
+			for o in sim.cast:
+				if absi(o.tile.x - d.tile.x) + absi(o.tile.y - d.tile.y) <= 5 and enforce_chores(d, o):
+					break
 			continue
 		for o in sim.cast:
 			if o == d or o.asleep or o.dead or absi(o.tile.x - d.tile.x) + absi(o.tile.y - d.tile.y) > 5:

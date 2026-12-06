@@ -518,7 +518,7 @@ func make_plan(d, key: String) -> Array:
 		var patient = sim.by_id.get(int(key.substr(9)))
 		if not can_rescue(d, patient):
 			return []
-		var pickup: Vector2i = _rescue_pickup_tile(d, patient)
+		var pickup: Vector2i = pickup_tile(d, patient)
 		if pickup.x < 0:
 			return []
 		return [{"walk": pickup, "text": "Going to help %s" % patient.short_name()},
@@ -862,7 +862,17 @@ func _take_hold(carrier, patient, burden: String) -> void:
 func start_drag(carrier, patient) -> bool:
 	if not can_drag(carrier, patient) or _distance(carrier.tile, patient.tile) > 1:
 		return false
+	if sim.contested_drag_enabled:
+		var chance := _drag_chance(carrier, patient)
+		if patient.is_down():
+			# A downed person is dead weight and plays no part in the contest.
+			chance = clampf(0.9 + 0.08 * float(carrier.skills.get("strength", 0.0)), 0.9, 0.98)
+		if carrier.rng.randf() >= chance:
+			sim.log_event("%s tries to drag %s, but cannot get a grip." % [sim.link(carrier), sim.link(patient)], true)
+			return false
 	_take_hold(carrier, patient, "drag")
+	carrier.drag_tiles = 0
+	carrier.drag_moved_at = sim.total_minutes
 	patient.drag_resist_at = sim.total_minutes
 	patient.goal_text = "Being dragged by %s" % carrier.short_name()
 	carrier.goal_text = "Dragging %s" % patient.short_name()
@@ -870,21 +880,35 @@ func start_drag(carrier, patient) -> bool:
 	return true
 
 
-func try_break_drag(patient) -> String:
+func _drag_chance(actor, opponent) -> float:
+	var difference: float = float(actor.skills.get("strength", 0.0)) - float(opponent.skills.get("strength", 0.0))
+	return clampf(0.5 + difference * 0.6, 0.15, 0.85)
+
+
+func check_drag_step(carrier) -> void:
+	carrier.drag_moved_at = sim.total_minutes
+	carrier.drag_tiles += 1
+	if carrier.drag_tiles >= 2:
+		carrier.drag_tiles = 0
+		try_break_drag(carrier.rescue_patient, true)
+
+
+func try_break_drag(patient, on_step := false) -> String:
 	var carrier = patient.rescuer
 	if carrier == null or not carrier.is_dragging() or patient.is_down() or patient.dead or patient.gone:
 		return "unavailable"
-	if sim.total_minutes < patient.drag_resist_at:
-		return "waiting"
-	patient.drag_resist_at = sim.total_minutes + 3.0
-	var strength_gap: float = float(patient.skills.get("strength", 0.0)) - float(carrier.skills.get("strength", 0.0))
-	var chance := clampf(0.5 + strength_gap * 0.6, 0.15, 0.85)
-	if patient.rng.randf() >= chance:
+	if not on_step:
+		if sim.total_minutes < patient.drag_resist_at:
+			return "waiting"
+		patient.drag_resist_at = sim.total_minutes + 3.0
+	if patient.rng.randf() >= _drag_chance(patient, carrier):
 		return "held"
 	carrier._abort()
 	carrier.goal_text = "Standing"
 	patient.think_timer = 0.0
 	sim.log_event("%s breaks free of %s's grip." % [sim.link(patient), sim.link(carrier)], true)
+	if sim.contested_drag_enabled:
+		sim.authority.judge_drag_resistance(carrier, patient)
 	return "free"
 
 
@@ -947,7 +971,7 @@ func can_rescue(carrier, patient) -> bool:
 		and not patient.tile in cots and free_cot(patient).x >= 0
 
 
-func _rescue_pickup_tile(carrier, patient) -> Vector2i:
+func pickup_tile(carrier, patient) -> Vector2i:
 	if _distance(carrier.tile, patient.tile) <= 1:
 		return carrier.tile
 	var best := Vector2i(-1, -1)

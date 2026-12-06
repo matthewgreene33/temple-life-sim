@@ -372,6 +372,17 @@ func test_rescue_cancellation_releases_the_cot_at_the_carriers_tile() -> void:
 	H.stop(sim)
 
 
+# Control the next random draw while leaving the usual contest code in use.
+func _set_next_drag_roll(rng: RandomNumberGenerator, low: float, high: float) -> void:
+	var probe := RandomNumberGenerator.new()
+	for seed_value in 1000:
+		probe.seed = seed_value
+		var value := probe.randf()
+		if value >= low and value < high:
+			rng.seed = seed_value
+			return
+
+
 func test_drag_walk_and_click_a_medicine_hall_cot() -> void:
 	var sim = H.start(tree, 777)
 	var o = sim.outdoors
@@ -384,6 +395,7 @@ func test_drag_walk_and_click_a_medicine_hall_cot() -> void:
 	patient.take_hit("cut", 1.0)
 	sim.set_speed(2)
 	sim.toggle_pause()
+	_set_next_drag_roll(player.rng, 0.0, 0.9)
 	sim.mode.act("drag_person", [patient.id])
 	assert_eq(sim.speed_index, 2, "starting to drag resumes time")
 	assert_eq(patient.rescuer, player, "the player is dragging the downed person")
@@ -415,7 +427,9 @@ func test_drag_resistance_and_regular_beds() -> void:
 	carrier.tile = bed
 	patient.skills["strength"] = 1.0
 	carrier.skills["strength"] = 0.0
+	_set_next_drag_roll(carrier.rng, 0.0, 0.15)
 	assert_true(o.start_drag(carrier, patient), "an NPC can grab an awake player")
+	_set_next_drag_roll(patient.rng, 0.0, 0.85)
 	assert_eq(patient.available_action().get("kind"), "break_drag", "the player is offered a resistance action")
 	for i in 10:
 		sim.mode.act("interact", [patient.facing.x, patient.facing.y])
@@ -424,12 +438,80 @@ func test_drag_resistance_and_regular_beds() -> void:
 		sim.total_minutes += 3.0
 	assert_eq(patient.rescuer, null, "an awake player can break free")
 	assert_eq(carrier.rescue_patient, null, "a successful escape releases both people")
+	_set_next_drag_roll(carrier.rng, 0.0, 0.15)
 	assert_true(o.start_drag(carrier, patient), "the same action works for another drag")
 	assert_true(o.place_dragged_in_bed(carrier, bed), "dragging works with ordinary beds")
 	assert_eq(patient.activity, "nap", "the person rests in the bed")
 	assert_true(o.care_requests.is_empty(), "ordinary beds do not create Medicine Hall requests")
+	_set_next_drag_roll(patient.rng, 0.0, 0.85)
 	assert_true(o.start_drag(patient, carrier), "the player can drag another person beside a bed")
 	assert_eq(patient.available_action().get("kind"), "place_dragged", "Enter offers nearby bed placement")
 	sim.mode.act("interact", [patient.facing.x, patient.facing.y])
 	assert_eq(carrier.activity, "nap", "Enter places the person in the nearby bed")
+	H.stop(sim)
+
+
+func test_drag_contest_checks_strength_and_rerolls_every_two_tiles() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var elder = sim.elders.elders[0]
+	var target = sim.mode.player
+	elder.tile = sim.map.BOARD_FRONT
+	target.tile = elder.tile
+	target.skills["strength"] = 1.0
+	elder.skills["strength"] = 0.0
+	_set_next_drag_roll(elder.rng, 0.35, 0.65)
+	assert_false(o.start_drag(elder, target), "the weaker character fails on a middling roll")
+	elder.skills["strength"] = 1.0
+	target.skills["strength"] = 0.0
+	_set_next_drag_roll(elder.rng, 0.35, 0.65)
+	assert_true(o.start_drag(elder, target), "the stronger character succeeds on the same roll range")
+	var path: Array = sim.map.find_path(elder.tile, sim.map.WELL_SIDE)
+	assert_gte(path.size(), 2, "there are enough tiles to test the repeat check")
+	if path.size() >= 2:
+		target.skills["strength"] = 1.0
+		_set_next_drag_roll(target.rng, 0.0, 0.15)
+		_set_next_drag_roll(sim.authority.rng, 0.0, 0.1)
+		sim.elders.info[elder.id]["strictness"] = 0.9
+		var face: float = target.face
+		elder.path = path
+		elder.move_progress = 1.0
+		elder._walk(0.0)
+		assert_eq(target.rescuer, elder, "no new check after only one tile")
+		elder.move_progress = 1.0
+		elder._walk(0.0)
+		assert_eq(target.rescuer, null, "the second tile triggers the escape roll")
+		assert_true(target.face < face, "a strict Elder can regard the escape as disrespect")
+	H.stop(sim)
+
+
+func test_strict_elder_drags_slacker_but_kind_elder_gives_an_order() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var elder = sim.elders.elders[0]
+	var target = sim.by_id[o.gardener_id]
+	sim.total_minutes = float(sim.event_by_id("chores")["start"]) + 20.0
+	elder.tile = sim.map.BOARD_FRONT
+	target.tile = elder.tile
+	target.job = "water"
+	target.job_count = 0
+	target.chores_done = false
+	target.goal_key = "slack"
+	sim.elders.info[elder.id]["strictness"] = 0.95
+	elder.traits["kindness"] = 0.9
+	assert_true(sim.authority.enforce_chores(elder, target), "a kind Elder intervenes verbally")
+	assert_eq(target.goal_key, "chores", "the order sends an NPC back to work")
+	assert_eq(elder.rescue_patient, null, "the order leaves the junior free to walk")
+	target._abort()
+	target.goal_key = "slack"
+	elder.traits["kindness"] = 0.1
+	elder.skills["strength"] = 1.0
+	target.skills["strength"] = 0.0
+	_set_next_drag_roll(sim.authority.rng, 0.0, 0.1)
+	_set_next_drag_roll(elder.rng, 0.0, 0.1)
+	assert_true(sim.authority.enforce_chores(elder, target), "the particularly strict Elder goes to fetch the junior")
+	elder._next_step()
+	assert_eq(target.rescuer, elder, "the Elder uses the shared drag mechanic")
+	assert_eq(elder.path.back() if not elder.path.is_empty() else elder.tile, sim.map.WELL_SIDE,
+		"the drag follows the junior's assigned water chore")
 	H.stop(sim)

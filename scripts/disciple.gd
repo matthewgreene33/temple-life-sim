@@ -61,6 +61,8 @@ var down := false
 var rescue_patient = null
 var rescuer = null
 var drag_resist_at := 0.0
+var drag_tiles := 0
+var drag_moved_at := 0.0
 var fight = null               # the fight they're in, if any
 var stunned := 0
 ## Where on the body they are hurt (0..1 each), on top of the wound kinds above. A hurt arm hits
@@ -590,7 +592,8 @@ func tick(m: float) -> void:
 		mind.tick(m)
 	if rescuer != null:
 		if not get("controlled") and not down:
-			sim.outdoors.try_break_drag(self)
+			if not sim.contested_drag_enabled or sim.total_minutes - rescuer.drag_moved_at >= 3.0:
+				sim.outdoors.try_break_drag(self)
 		return
 	if down:
 		return
@@ -795,6 +798,8 @@ func candidates() -> Array:
 
 func reconsider() -> void:
 	if down or fight != null or gone or rescue_patient != null or rescuer != null:
+		return
+	if goal_key == "enforce_chores" and (not path.is_empty() or not plan.is_empty()):
 		return
 	if hold_until > sim.total_minutes and activity != "":
 		return   # someone asked for this person's time and they are giving it

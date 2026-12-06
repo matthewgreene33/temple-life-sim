@@ -2522,7 +2522,7 @@ func _exec(c: String, a: Array):
 				_toast("That cot is unavailable.")
 		"drag_person":
 			if not watch and not sim.outdoors.start_drag(player, _who(a[0])):
-				_toast("You need to be beside someone you can drag.")
+				_toast("You could not get a grip on them.")
 		"place_dragged_in_bed":
 			if not watch and not sim.outdoors.place_dragged_in_bed(player, Vector2i(int(a[0]), int(a[1]))):
 				_toast("That bed is unavailable.")
