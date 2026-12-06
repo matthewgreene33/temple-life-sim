@@ -349,6 +349,12 @@ func step(m: float) -> void:
 	medicine.step(m)
 	for t in cot_occ.keys():
 		var d = sim.by_id.get(cot_occ[t])
+		if d != null and sim.rescue_transport_enabled:
+			if d.dead or d.gone:
+				cot_occ.erase(t)
+				continue
+			if d.rescuer != null or (d.down and d.tile == t):
+				continue
 		if d == null or (d.tile != t and d.path.is_empty() and d.goal_key != "w:care") \
 			or (d.get("controlled") == true and d.activity != "nap"):
 			cot_occ.erase(t)
@@ -428,6 +434,11 @@ func candidates(d, night: bool, in_chores: bool) -> Array:
 	var care := wants_care(d)
 	if care > 0.0 and has_hall() and free_cot(d).x >= 0:
 		c.append({"key": "w:care", "score": care})
+	if sim.rescue_transport_enabled and has_hall():
+		for patient in sim.cast:
+			var distance: int = _distance(d.tile, patient.tile)
+			if distance <= 8 and can_rescue(d, patient):
+				c.append({"key": "w:rescue:%d" % patient.id, "score": 1.24 - 0.01 * distance})
 	if d.id == physician_id:
 		_doctor_candidates(d, c, night, in_chores)
 	if d.id == gardener_id and not night and not plot_tiles.is_empty():
@@ -476,7 +487,7 @@ func _next_patient(doc, night: bool):
 	var best = null
 	var best_score := -1.0
 	for d in sim.cast:
-		if d == doc or not medicine.needs_care(d):
+		if d == doc or d.rescuer != null or not medicine.needs_care(d):
 			continue
 		if night and not d.down:
 			continue
@@ -492,6 +503,15 @@ func _next_patient(doc, night: bool):
 
 
 func make_plan(d, key: String) -> Array:
+	if key.begins_with("w:rescue:"):
+		var patient = sim.by_id.get(int(key.substr(9)))
+		if not can_rescue(d, patient):
+			return []
+		var pickup: Vector2i = _rescue_pickup_tile(d, patient)
+		if pickup.x < 0:
+			return []
+		return [{"walk": pickup, "text": "Going to help %s" % patient.short_name()},
+			{"call": start_rescue.bind(d, patient)}]
 	if key.begins_with("w:treat:"):
 		var p = sim.by_id.get(int(key.substr(8)))
 		if p == null:
@@ -803,6 +823,86 @@ func _nearest_indoor(from: Vector2i) -> Vector2i:
 
 # ---------------------------------------------------------------- step callbacks
 
+func _distance(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+
+func can_rescue(carrier, patient) -> bool:
+	return sim.rescue_transport_enabled and patient != null and patient != carrier \
+		and not carrier.dead and not carrier.gone and not carrier.is_down() and carrier.fight == null \
+		and carrier.rescuer == null and carrier.rescue_patient == null \
+		and patient.is_down() and not patient.dead and not patient.gone and patient.fight == null \
+		and patient.rescuer == null and not patient.tile in cots and free_cot(patient).x >= 0
+
+
+func _rescue_pickup_tile(carrier, patient) -> Vector2i:
+	if _distance(carrier.tile, patient.tile) <= 1:
+		return carrier.tile
+	var best := Vector2i(-1, -1)
+	var best_distance := 1 << 30
+	for offset in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.ZERO]:
+		var tile: Vector2i = patient.tile + offset
+		var route: Array = map.find_path(carrier.tile, tile)
+		if not route.is_empty() and route.size() < best_distance:
+			best = tile
+			best_distance = route.size()
+	return best
+
+
+func start_rescue(carrier, patient) -> bool:
+	if not can_rescue(carrier, patient) or _distance(carrier.tile, patient.tile) > 1:
+		return false
+	var cot := Vector2i(-1, -1)
+	var best_distance := 1 << 30
+	for tile in cots:
+		if cot_occ.get(tile, patient.id) != patient.id or not map.walkable(tile):
+			continue
+		var route: Array = map.find_path(carrier.tile, tile)
+		if (carrier.tile == tile or not route.is_empty()) and route.size() < best_distance:
+			cot = tile
+			best_distance = route.size()
+	if cot.x < 0:
+		return false
+	carrier._abort()
+	patient._abort()
+	_rested(patient)
+	cot_occ[cot] = patient.id
+	carrier.rescue_patient = patient
+	patient.rescuer = carrier
+	patient.tile = carrier.tile
+	patient.goal_text = "Being carried to the Medicine Hall"
+	carrier.burden = "patient"
+	carrier.plan = [{"walk": cot, "text": "Carrying %s to the Medicine Hall" % patient.short_name()},
+		{"call": _finish_rescue.bind(carrier, cot)}]
+	carrier._next_step()
+	return true
+
+
+func drop_rescue_patient(carrier) -> void:
+	var patient = carrier.rescue_patient
+	carrier.rescue_patient = null
+	carrier.burden = ""
+	patient.rescuer = null
+	patient.tile = carrier.tile
+	_rested(patient)
+	patient.goal_text = "Down, groaning on the ground" if patient.down else "Resting"
+
+
+func _finish_rescue(carrier, cot: Vector2i) -> void:
+	var patient = carrier.rescue_patient
+	if patient == null:
+		return
+	drop_rescue_patient(carrier)
+	if carrier.tile != cot or not map.walkable(cot) or patient.dead or patient.gone:
+		return
+	cot_occ[cot] = patient.id
+	patient.goal_key = "w:care"
+	patient.plan = [_rest_step(patient)]
+	patient._next_step()
+	carrier.goal_text = "Standing"
+	sim.log_event("%s carries %s to a cot in the Medicine Hall." % [sim.link(carrier), sim.link(patient)], true)
+
+
 func _rest_step(d) -> Dictionary:
 	return {"act": "nap", "mins": 90.0, "text": "Lying on a cot in the Medicine Hall", "done": _rested.bind(d)}
 
@@ -819,7 +919,7 @@ func start_cot_rest(d, cot: Vector2i) -> bool:
 
 
 func can_treat(doc, patient) -> bool:
-	return doc.id == physician_id and patient != null and patient != doc and not patient.dead \
+	return doc.id == physician_id and patient != null and patient != doc and not patient.dead and patient.rescuer == null \
 		and not patient.gone and patient.fight == null and medicine.needs_care(patient)
 
 

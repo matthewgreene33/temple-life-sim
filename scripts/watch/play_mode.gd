@@ -275,6 +275,7 @@ func _begin_garden_chore(job := "", tile := Vector2i(-1, -1)) -> void:
 	_pending = {}
 	_walk_path.clear()
 	_resume_for_action()
+	_interrupt_rescue()
 	_chore = "garden" if job == "" else "garden_once"
 	_chore_queue = steps
 	_run_chore_step()
@@ -495,6 +496,7 @@ func _process(delta: float) -> void:
 	if not watch and not paused:
 		var dir := _held_direction()
 		if dir != Vector2i.ZERO:
+			_interrupt_rescue()
 			_interrupt_inspection()
 			_walk_path.clear()
 			_pending = {}
@@ -754,6 +756,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
+			if sim.outdoors.can_rescue(player, who):
+				add.call(title, "Carry to Medicine Hall", func(): _order({"kind": "call", "who": who,
+					"cmd": ["rescue_patient", who.id]}))
 			if sim.outdoors.can_treat(player, who):
 				add.call(title, "Examine and treat", func(): _order({"kind": "call", "who": who, "cmd": ["treat_patient", who.id]}))
 			var au = sim.get("authority")
@@ -1059,6 +1064,7 @@ func _order(o: Dictionary) -> void:
 	if not o.get("chore", false) and _chore != "":
 		_chore_stop("")   # anything you order yourself interrupts a running chore
 	_resume_for_action()
+	_interrupt_rescue()
 	_interrupt_inspection()
 	_walk_path.clear()
 	_pending = o
@@ -1079,6 +1085,11 @@ func _order(o: Dictionary) -> void:
 			return
 		_pending = {"kind": "pray", "tile": best}
 	_plan_path()
+
+
+func _interrupt_rescue() -> void:
+	if player.rescue_patient != null:
+		act("stop_rescue")
 
 
 func _interrupt_inspection() -> void:
@@ -2488,6 +2499,13 @@ func _exec(c: String, a: Array):
 		"rest_for_care":
 			if not watch and not sim.outdoors.start_cot_rest(player, Vector2i(int(a[0]), int(a[1]))):
 				_toast("That cot is unavailable.")
+		"rescue_patient":
+			if not watch and not sim.outdoors.start_rescue(player, _who(a[0])):
+				_toast("You need to be beside a downed person and have a reachable, empty cot.")
+		"stop_rescue":
+			if player.rescue_patient != null:
+				player._abort()
+				player.goal_text = "Standing"
 		"treat_patient":
 			if not watch and not sim.outdoors.start_treatment(player, _who(a[0])):
 				_toast("You can't treat this patient right now.")

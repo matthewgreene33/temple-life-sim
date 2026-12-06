@@ -68,7 +68,7 @@ func is_stepping() -> bool:
 ## Called every frame by the play mode with the held direction (one axis only).
 ## tiles_per_sec is real time, so walking feels the same at every sim speed.
 func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
-	if not controlled or down or fight != null:
+	if not controlled or down or fight != null or rescue_patient != null or rescuer != null:
 		return
 	if is_stepping():
 		step_progress += delta * tiles_per_sec
@@ -125,7 +125,7 @@ func _process(delta: float) -> void:
 	else:
 		_act_total = maxf(_act_total, activity_left)   # longest remaining time seen = the action's full length
 	queue_redraw()
-	if controlled:
+	if controlled and rescue_patient == null and rescuer == null:
 		# No per-person spread for the player: the spread NPCs get while idle made the player
 		# jump a few pixels at the start and end of every step.
 		position = map.tile_center(tile)
@@ -156,8 +156,10 @@ func _draw() -> void:
 ## What Interact would do right now. Returns {} when there is nothing to do here.
 ## {label, kind, ...extra}
 func available_action() -> Dictionary:
-	if not controlled or down or fight != null:
+	if not controlled or down or fight != null or rescuer != null:
 		return {}
+	if rescue_patient != null:
+		return {"label": "Set patient down", "kind": "stop"}
 	if goal_key == "elders:round" and (activity != "" or not path.is_empty() or not plan.is_empty()):
 		return {"label": "Stop your inspection round", "kind": "stop"}
 	if activity != "":

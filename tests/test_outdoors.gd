@@ -297,3 +297,76 @@ func test_npc_physician_stocks_the_shelf_during_chores() -> void:
 	H.advance(sim, 95)
 	assert_false(o.medicine.stock.is_empty(), "the physician makes remedies during chores")
 	H.stop(sim)
+
+
+func test_player_carries_a_downed_patient_from_the_context_order() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var player = sim.mode.player
+	var patient = sim.by_id[o.gardener_id]
+	var doctor = sim.by_id[o.physician_id]
+	player.tile = o.hall_door
+	patient.tile = o.doc_spot
+	patient.take_hit("cut", 1.0)
+	var route: Array = sim.map.find_path(player.tile, patient.tile)
+	assert_false(route.is_empty(), "the patient is reachable")
+	if route.is_empty():
+		H.stop(sim)
+		return
+	player.tile = route[-2] if route.size() > 1 else player.tile
+	sim.set_speed(2)
+	sim.toggle_pause()
+	sim.mode._order({"kind": "call", "who": patient, "cmd": ["rescue_patient", patient.id]})
+	sim.mode._auto_direction()
+	assert_eq(sim.speed_index, 2, "rescue resumes a paused game at its selected speed")
+	assert_eq(patient.rescuer, player, "the player picked up the patient")
+	var cot: Vector2i = o.free_cot(patient)
+	assert_eq(o.cot_occ.get(cot), patient.id, "a cot is reserved during transport")
+	assert_false(o.start_rescue(doctor, patient), "a second person cannot pick up the same patient")
+	assert_eq(patient.tile, player.tile, "the patient moves with the carrier")
+	H.advance(sim, 20)
+	assert_eq(patient.tile, cot, "the patient is delivered to the reserved cot")
+	assert_eq(patient.rescuer, null, "the carrier lets go at the cot")
+	assert_eq(patient.activity, "nap", "the patient rests on the cot")
+	assert_eq(o.cot_occ.get(cot), patient.id, "the cot remains occupied")
+	H.stop(sim)
+
+
+func test_npc_carries_a_downed_player_to_a_cot() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var patient = sim.mode.player
+	var rescuer = sim.by_id[o.gardener_id]
+	sim.total_minutes = 600.0
+	rescuer._abort()
+	patient.tile = o.hall_door
+	rescuer.tile = o.doc_spot
+	patient.take_hit("cut", 1.0)
+	rescuer.reconsider()
+	assert_eq(rescuer.goal_key, "w:rescue:%d" % patient.id, "the NPC chooses to help a downed player")
+	H.advance(sim, 30)
+	assert_true(patient.tile in o.cots, "the NPC takes the player to a Medicine Hall cot")
+	assert_eq(o.cot_occ.get(patient.tile), patient.id, "the player's cot stays reserved")
+	H.stop(sim)
+
+
+func test_rescue_cancellation_releases_the_cot_at_the_carriers_tile() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var carrier = sim.mode.player
+	var patient = sim.by_id[o.gardener_id]
+	carrier.tile = o.hall_door
+	patient.tile = o.hall_door
+	patient.take_hit("cut", 1.0)
+	for cot in o.cots:
+		o.cot_occ[cot] = o.physician_id
+	assert_false(o.start_rescue(carrier, patient), "a full hall prevents pickup")
+	o.cot_occ.clear()
+	assert_true(o.start_rescue(carrier, patient), "pickup succeeds when there is a cot")
+	carrier._walk(1.0)
+	sim.mode.act("stop_rescue")
+	assert_eq(patient.rescuer, null, "cancelling puts the patient down")
+	assert_eq(patient.tile, carrier.tile, "cancelled transport leaves the patient at the carrier")
+	assert_true(o.cot_occ.is_empty(), "cancelling frees the cot")
+	assert_true(carrier.path.is_empty(), "the carrier stops walking to the cot")
+	H.stop(sim)

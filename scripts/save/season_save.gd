@@ -27,6 +27,7 @@ static func snapshot(sim) -> Dictionary:
 		"fullplay_rules": sim.fullplay_rules,
 		"carried_poison_rules": sim.carried_poison_rules,
 		"required_medicine_hall": sim.required_medicine_hall,
+		"rescue_transport_enabled": sim.rescue_transport_enabled,
 		"label": label_for(sim),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"season_seed": sim.season_seed,

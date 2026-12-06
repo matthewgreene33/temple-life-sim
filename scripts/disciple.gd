@@ -58,6 +58,8 @@ var signature := {}            # signature move
 var blade = null               # a legendary blade, or null
 var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0, "poison": 0.0, "sick": 0.0}
 var down := false
+var rescue_patient = null
+var rescuer = null
 var fight = null               # the fight they're in, if any
 var stunned := 0
 ## Where on the body they are hurt (0..1 each), on top of the wound kinds above. A hurt arm hits
@@ -252,6 +254,8 @@ func take_hit(dmg: String, amount: float) -> float:
 	hit_flash = 0.3
 	if health() <= 0.0 and not down:
 		down = true
+		if rescue_patient != null:
+			sim.outdoors.drop_rescue_patient(self)
 		asleep = false
 		path.clear()
 		plan.clear()
@@ -579,7 +583,7 @@ func tick(m: float) -> void:
 	_heal(m)
 	if mind != null:
 		mind.tick(m)
-	if down:
+	if down or rescuer != null:
 		return
 
 	if not path.is_empty():
@@ -600,8 +604,13 @@ func _walk(m: float) -> void:
 	if burden != "" and sim.get("cultivation") != null:
 		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
 	while move_progress >= 1.0 and not path.is_empty():
+		if rescue_patient != null and not map.walkable(path[0]):
+			_abort()
+			return
 		move_progress -= 1.0
 		tile = path.pop_front()
+		if rescue_patient != null:
+			rescue_patient.tile = tile
 		_trail.append(map.tile_center(tile))
 		sim.on_step(self, tile)
 	if path.is_empty():
@@ -776,7 +785,7 @@ func candidates() -> Array:
 
 
 func reconsider() -> void:
-	if down or fight != null or gone:
+	if down or fight != null or gone or rescue_patient != null or rescuer != null:
 		return
 	if hold_until > sim.total_minutes and activity != "":
 		return   # someone asked for this person's time and they are giving it
@@ -816,6 +825,10 @@ func _block(key: String) -> void:
 
 
 func _abort() -> void:
+	if rescuer != null:
+		rescuer._abort()
+	if rescue_patient != null:
+		sim.outdoors.drop_rescue_patient(self)
 	burden = ""   # whatever you were hauling, you put down
 	path.clear()
 	move_progress = 0.0
@@ -1146,6 +1159,8 @@ func _process(delta: float) -> void:
 		p = _along(pts, clampf(float(carry), 0.0, 1.0))
 	# Spread people on the same tile a little so they don't stack perfectly.
 	position = p + Vector2((id % 3) - 1, (id % 2)) * 3.0
+	if rescuer != null:
+		position = rescuer.position + Vector2(8, -8)
 	if bark_left > 0.0:
 		bark_left -= delta
 	if hit_flash > 0.0:
