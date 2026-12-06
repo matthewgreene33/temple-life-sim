@@ -31,6 +31,8 @@ func set_controlled(on: bool) -> void:
 	if on == controlled:
 		return
 	controlled = on
+	if rescuer != null and rescuer.is_dragging():
+		return
 	_abort()
 	step_target = NO_STEP
 	step_progress = 0.0
@@ -68,7 +70,7 @@ func is_stepping() -> bool:
 ## Called every frame by the play mode with the held direction (one axis only).
 ## tiles_per_sec is real time, so walking feels the same at every sim speed.
 func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
-	if not controlled or down or fight != null or rescue_patient != null or rescuer != null:
+	if not controlled or down or fight != null or (rescue_patient != null and not is_dragging()) or rescuer != null:
 		return
 	if is_stepping():
 		step_progress += delta * tiles_per_sec
@@ -77,7 +79,7 @@ func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
 			step_target = NO_STEP
 			_carry = fmod(step_progress, 1.0)   # keep the overshoot so speed stays even
 			step_progress = 0.0
-			sim.on_step(self, tile)
+			_arrived_on_foot()
 		else:
 			return
 	if dir == Vector2i.ZERO:
@@ -93,9 +95,16 @@ func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
 		step_target = next
 		step_progress = _carry
 		_carry = 0.0
-		goal_text = "Walking"
+		if not is_dragging():
+			goal_text = "Walking"
 	else:
 		_carry = 0.0
+
+
+func _arrived_on_foot() -> void:
+	if is_dragging():
+		rescue_patient.tile = tile
+	sim.on_step(self, tile)
 
 
 ## Replays one recorded drive() result (Season loading): the same changes, in the same order.
@@ -104,13 +113,13 @@ func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool) -> vo
 		tile = t
 		step_target = NO_STEP
 		step_progress = 0.0
-		sim.on_step(self, tile)
+		_arrived_on_foot()
 	if aborted and activity != "":
 		_abort()
 		goal_text = "Walking"
 	facing = f
 	step_target = target
-	if target != NO_STEP:
+	if target != NO_STEP and not is_dragging():
 		goal_text = "Walking"
 
 
@@ -125,7 +134,7 @@ func _process(delta: float) -> void:
 	else:
 		_act_total = maxf(_act_total, activity_left)   # longest remaining time seen = the action's full length
 	queue_redraw()
-	if controlled and rescue_patient == null and rescuer == null:
+	if controlled and (rescue_patient == null or is_dragging()) and rescuer == null:
 		# No per-person spread for the player: the spread NPCs get while idle made the player
 		# jump a few pixels at the start and end of every step.
 		position = map.tile_center(tile)
@@ -156,8 +165,15 @@ func _draw() -> void:
 ## What Interact would do right now. Returns {} when there is nothing to do here.
 ## {label, kind, ...extra}
 func available_action() -> Dictionary:
-	if not controlled or down or fight != null or rescuer != null:
+	if not controlled or down or fight != null:
 		return {}
+	if rescuer != null:
+		return {"label": "Break free", "kind": "break_drag"} if rescuer.is_dragging() else {}
+	if is_dragging():
+		var bed: Vector2i = sim.outdoors.nearby_bed_for_drag(self)
+		if bed.x >= 0:
+			return {"label": "Place in bed", "kind": "place_dragged", "tile": bed}
+		return {"label": "Let go", "kind": "stop"}
 	if rescue_patient != null:
 		return {"label": "Set patient down", "kind": "stop"}
 	if goal_key == "elders:round" and (activity != "" or not path.is_empty() or not plan.is_empty()):
@@ -219,6 +235,12 @@ func interact() -> String:
 	if a.is_empty():
 		return ""
 	match a["kind"]:
+		"place_dragged":
+			sim.outdoors.place_dragged_in_bed(self, a["tile"])
+		"break_drag":
+			var result: String = sim.outdoors.try_break_drag(self)
+			if not sim.mode.replaying and result != "free":
+				sim.ui.toast("You struggle, but the grip holds." if result == "held" else "You need a moment before trying again.")
 		"stop":
 			_abort()
 			goal_text = "Standing"

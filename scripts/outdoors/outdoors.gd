@@ -30,6 +30,7 @@ var hall_rect := Rect2i()
 var hall_door := Vector2i(-1, -1)
 var cots: Array = []
 var cot_occ := {}                 # Vector2i -> disciple id
+var care_requests := {}           # disciple id -> Medicine Hall cot
 var cabinet := Vector2i(-1, -1)
 var furnace := Vector2i(-1, -1)
 var brew_spot := Vector2i(-1, -1)
@@ -359,6 +360,11 @@ func step(m: float) -> void:
 			or (d.get("controlled") == true and d.activity != "nap"):
 			cot_occ.erase(t)
 
+	for id in care_requests.keys():
+		var cot: Vector2i = care_requests[id]
+		if cot_occ.get(cot) != id or sim.by_id[id].tile != cot:
+			care_requests.erase(id)
+
 
 func _process(delta: float) -> void:
 	_redraw -= delta
@@ -456,7 +462,7 @@ func candidates(d, night: bool, in_chores: bool) -> Array:
 func _doctor_candidates(d, c: Array, night: bool, in_chores: bool) -> void:
 	var patient = _next_patient(d, night)
 	if patient != null:
-		var urgent: bool = patient.down
+		var urgent: bool = patient.down or care_requests.has(patient.id)
 		c.append({"key": "w:treat:%d" % patient.id, "score": 1.05 if urgent else (0.9 if night else 1.0)})
 	if night:
 		return
@@ -487,11 +493,16 @@ func _next_patient(doc, night: bool):
 	var best = null
 	var best_score := -1.0
 	for d in sim.cast:
-		if d == doc or d.rescuer != null or not medicine.needs_care(d):
+		if sim.drag_rules_enabled:
+			if not can_treat(doc, d):
+				continue
+		elif d == doc or d.rescuer != null or not medicine.needs_care(d):
 			continue
-		if night and not d.down:
+		if night and not d.down and not care_requests.has(d.id):
 			continue
 		var score: float = (2.0 if d.down else 0.0) + (1.0 - d.health())
+		if care_requests.has(d.id):
+			score += 1.0
 		if has_hall() and map.room_at(d.tile) == "medicine_hall":
 			score += 0.5
 		elif not d.down and d.health() > 0.4 and medicine.ill(d).is_empty():
@@ -827,12 +838,113 @@ func _distance(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
 
 
+func _can_take_hold(carrier, patient) -> bool:
+	return patient != null and patient != carrier and not carrier.dead and not carrier.gone \
+		and not carrier.is_down() and carrier.fight == null and carrier.rescuer == null \
+		and carrier.rescue_patient == null and not patient.dead and not patient.gone \
+		and patient.fight == null and patient.rescuer == null
+
+
+func can_drag(carrier, patient) -> bool:
+	return sim.drag_rules_enabled and _can_take_hold(carrier, patient)
+
+
+func _take_hold(carrier, patient, burden: String) -> void:
+	carrier._abort()
+	patient._abort()
+	_rested(patient)
+	carrier.rescue_patient = patient
+	patient.rescuer = carrier
+	patient.tile = carrier.tile
+	carrier.burden = burden
+
+
+func start_drag(carrier, patient) -> bool:
+	if not can_drag(carrier, patient) or _distance(carrier.tile, patient.tile) > 1:
+		return false
+	_take_hold(carrier, patient, "drag")
+	patient.drag_resist_at = sim.total_minutes
+	patient.goal_text = "Being dragged by %s" % carrier.short_name()
+	carrier.goal_text = "Dragging %s" % patient.short_name()
+	sim.log_event("%s starts dragging %s." % [sim.link(carrier), sim.link(patient)], true)
+	return true
+
+
+func try_break_drag(patient) -> String:
+	var carrier = patient.rescuer
+	if carrier == null or not carrier.is_dragging() or patient.is_down() or patient.dead or patient.gone:
+		return "unavailable"
+	if sim.total_minutes < patient.drag_resist_at:
+		return "waiting"
+	patient.drag_resist_at = sim.total_minutes + 3.0
+	var strength_gap: float = float(patient.skills.get("strength", 0.0)) - float(carrier.skills.get("strength", 0.0))
+	var chance := clampf(0.5 + strength_gap * 0.6, 0.15, 0.85)
+	if patient.rng.randf() >= chance:
+		return "held"
+	carrier._abort()
+	carrier.goal_text = "Standing"
+	patient.think_timer = 0.0
+	sim.log_event("%s breaks free of %s's grip." % [sim.link(patient), sim.link(carrier)], true)
+	return "free"
+
+
+func is_bed(tile: Vector2i) -> bool:
+	return tile in cots or map.objects.get(tile) == "bed"
+
+
+func _bed_available(tile: Vector2i, patient) -> bool:
+	if not is_bed(tile) or not map.walkable(tile) or cot_occ.get(tile, patient.id) != patient.id:
+		return false
+	for occupant in sim.cast:
+		if occupant != patient and occupant.tile == tile and (occupant.asleep or occupant.is_down()):
+			return false
+	return true
+
+
+func nearby_bed_for_drag(carrier) -> Vector2i:
+	for offset in [Vector2i.ZERO, carrier.facing, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		var tile: Vector2i = carrier.tile + offset
+		if _bed_available(tile, carrier.rescue_patient):
+			return tile
+	return Vector2i(-1, -1)
+
+
+func place_dragged_in_bed(carrier, tile: Vector2i) -> bool:
+	var patient = carrier.rescue_patient
+	if not carrier.is_dragging() or carrier.is_down() or carrier.fight != null \
+		or _distance(carrier.tile, tile) > 1 or not _bed_available(tile, patient):
+		return false
+	carrier._abort()
+	carrier.goal_text = "Standing"
+	_lay_in_bed(carrier, patient, tile)
+	return true
+
+
+func _lay_in_bed(carrier, patient, tile: Vector2i) -> void:
+	patient.tile = tile
+	if tile in cots:
+		cot_occ[tile] = patient.id
+		patient.goal_key = "w:care"
+		if sim.drag_rules_enabled:
+			care_requests[patient.id] = tile
+		patient.plan = [_rest_step(patient)]
+		patient._next_step()
+		if sim.drag_rules_enabled:
+			patient.goal_text = "Awaiting treatment in the Medicine Hall"
+			sim.log_event("%s lays %s on a Medicine Hall cot. %s needs treatment." % [
+				sim.link(carrier), sim.link(patient), patient.short_name()], true)
+		else:
+			sim.log_event("%s carries %s to a cot in the Medicine Hall." % [sim.link(carrier), sim.link(patient)], true)
+	else:
+		patient.goal_key = ""
+		patient.plan = [{"act": "nap", "mins": 90.0, "text": "Resting in bed"}]
+		patient._next_step()
+		sim.log_event("%s lays %s in bed." % [sim.link(carrier), sim.link(patient)], true)
+
+
 func can_rescue(carrier, patient) -> bool:
-	return sim.rescue_transport_enabled and patient != null and patient != carrier \
-		and not carrier.dead and not carrier.gone and not carrier.is_down() and carrier.fight == null \
-		and carrier.rescuer == null and carrier.rescue_patient == null \
-		and patient.is_down() and not patient.dead and not patient.gone and patient.fight == null \
-		and patient.rescuer == null and not patient.tile in cots and free_cot(patient).x >= 0
+	return sim.rescue_transport_enabled and _can_take_hold(carrier, patient) and patient.is_down() \
+		and not patient.tile in cots and free_cot(patient).x >= 0
 
 
 func _rescue_pickup_tile(carrier, patient) -> Vector2i:
@@ -863,15 +975,9 @@ func start_rescue(carrier, patient) -> bool:
 			best_distance = route.size()
 	if cot.x < 0:
 		return false
-	carrier._abort()
-	patient._abort()
-	_rested(patient)
+	_take_hold(carrier, patient, "patient")
 	cot_occ[cot] = patient.id
-	carrier.rescue_patient = patient
-	patient.rescuer = carrier
-	patient.tile = carrier.tile
-	patient.goal_text = "Being carried to the Medicine Hall"
-	carrier.burden = "patient"
+	patient.goal_text = "Being taken to the Medicine Hall"
 	carrier.plan = [{"walk": cot, "text": "Carrying %s to the Medicine Hall" % patient.short_name()},
 		{"call": _finish_rescue.bind(carrier, cot)}]
 	carrier._next_step()
@@ -895,12 +1001,10 @@ func _finish_rescue(carrier, cot: Vector2i) -> void:
 	drop_rescue_patient(carrier)
 	if carrier.tile != cot or not map.walkable(cot) or patient.dead or patient.gone:
 		return
-	cot_occ[cot] = patient.id
-	patient.goal_key = "w:care"
-	patient.plan = [_rest_step(patient)]
-	patient._next_step()
+	if sim.drag_rules_enabled and not _bed_available(cot, patient):
+		return
+	_lay_in_bed(carrier, patient, cot)
 	carrier.goal_text = "Standing"
-	sim.log_event("%s carries %s to a cot in the Medicine Hall." % [sim.link(carrier), sim.link(patient)], true)
 
 
 func _rest_step(d) -> Dictionary:
@@ -920,7 +1024,7 @@ func start_cot_rest(d, cot: Vector2i) -> bool:
 
 func can_treat(doc, patient) -> bool:
 	return doc.id == physician_id and patient != null and patient != doc and not patient.dead and patient.rescuer == null \
-		and not patient.gone and patient.fight == null and medicine.needs_care(patient)
+		and not patient.gone and patient.fight == null and (care_requests.has(patient.id) or medicine.needs_care(patient))
 
 
 func _treatment_step(doc, patient) -> Dictionary:
@@ -991,10 +1095,12 @@ func _treated(doc, p) -> void:
 		return
 	if sim.fullplay_rules and not can_treat(doc, p):
 		return
+	care_requests.erase(p.id)
 	sim.log_event(medicine.treat(doc, p), true)
 
 
 func _rested(d) -> void:
+	care_requests.erase(d.id)
 	for t in cot_occ.keys():
 		if cot_occ[t] == d.id:
 			cot_occ.erase(t)
@@ -1067,7 +1173,10 @@ func describe_tile(t: Vector2i) -> String:
 	if has_hall() and map.room_at(t) == "medicine_hall":
 		s += "\n[b]Medicine shelves:[/b] %s\n[b]Dried herbs:[/b] %s" % [medicine.stock_text(), garden.store_text()]
 		if cot_occ.has(t):
-			s += "\nOn this cot: %s" % sim.by_id[cot_occ[t]].short_name()
+			var id: int = cot_occ[t]
+			s += "\nOn this cot: %s" % sim.by_id[id].short_name()
+			if care_requests.has(id):
+				s += " · Awaiting treatment"
 		if medicine.quarantine:
 			s += "\n[color=#ff9080]Under quarantine.[/color]"
 	return s

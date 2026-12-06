@@ -253,7 +253,8 @@ func start_chore(which: String) -> void:
 func _chore_stop(msg: String) -> void:
 	_chore = ""
 	_chore_queue.clear()
-	player.burden = ""
+	if not player.is_dragging():
+		player.burden = ""
 	if msg != "":
 		_toast(msg)
 
@@ -493,10 +494,11 @@ func _process(delta: float) -> void:
 		skipping = false
 		_toast("Now: %s" % skip_reason)
 	# The player walks in real time, a bit quicker when the sim runs faster.
-	if not watch and not paused:
+	if not watch and not paused and player.rescuer == null:
 		var dir := _held_direction()
 		if dir != Vector2i.ZERO:
-			_interrupt_rescue()
+			if not player.is_dragging():
+				_interrupt_rescue()
 			_interrupt_inspection()
 			_walk_path.clear()
 			_pending = {}
@@ -595,6 +597,9 @@ func recentre() -> void:
 func _left_click_walk(world: Vector2) -> bool:
 	var map = sim.map
 	var t: Vector2i = map.world_to_tile(world)
+	if player.is_dragging() and sim.outdoors.is_bed(t):
+		_order({"kind": "call", "tile": t, "cmd": ["place_dragged_in_bed", t.x, t.y]})
+		return true
 	if not map.walkable(t) or (map.objects.has(t) and not sim.outdoors.is_garden_bed(t)):
 		return false
 	for d in sim.cast:
@@ -685,7 +690,11 @@ func _interact() -> void:
 	if watch:
 		_toast("You are watching. Press P to take control of %s." % player.short_name())
 		return
+	var dragging: bool = player.is_dragging()
 	var kind: String = act("interact", [player.facing.x, player.facing.y])
+	if dragging and (kind == "stop" or kind == "place_dragged"):
+		_pending = {}
+		_walk_path.clear()
 	if kind == "board":
 		sim.ui.open_board()
 
@@ -730,6 +739,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Watch the fight", func(): sim.combat_view.watch(who))
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
+			if not watch and player.is_dragging():
+				add.call(title, "Let go", func(): act("stop_rescue"))
 			var cj: String = chore_label()
 			if cj != "":
 				add.call(title, cj, func(): act("chore", [""]))
@@ -756,7 +767,10 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
-			if sim.outdoors.can_rescue(player, who):
+			if sim.outdoors.can_drag(player, who):
+				add.call(title, "Drag", func(): _order({"kind": "call", "who": who,
+					"cmd": ["drag_person", who.id]}))
+			elif not sim.drag_rules_enabled and sim.outdoors.can_rescue(player, who):
 				add.call(title, "Carry to Medicine Hall", func(): _order({"kind": "call", "who": who,
 					"cmd": ["rescue_patient", who.id]}))
 			if sim.outdoors.can_treat(player, who):
@@ -858,6 +872,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if t == source["tile"] or t == source["spot"]:
 				add.call("Rat bane jar", "Take one dose" if sim.kitchen.rat_bane > 0 else "The jar is empty",
 					func(): _order({"kind": "call", "tile": source["spot"], "cmd": ["take_bane"]}), sim.kitchen.rat_bane <= 0)
+		if player.is_dragging() and sim.outdoors.is_bed(t):
+			add.call("Bed", "Place in bed", func(): _order({"kind": "call", "tile": t,
+				"cmd": ["place_dragged_in_bed", t.x, t.y]}))
 		if t in sim.outdoors.cots:
 			add.call("Medicine Hall cot", "Lie down for care", func(): _order({"kind": "call", "tile": t,
 				"cmd": ["rest_for_care", t.x, t.y]}), sim.outdoors.cot_occ.get(t, player.id) != player.id)
@@ -1059,12 +1076,14 @@ func _do_drum() -> void:
 
 
 func _order(o: Dictionary) -> void:
-	if watch:
+	if watch or player.rescuer != null:
 		return
 	if not o.get("chore", false) and _chore != "":
 		_chore_stop("")   # anything you order yourself interrupts a running chore
 	_resume_for_action()
-	_interrupt_rescue()
+	var cmd: Array = o.get("cmd", [])
+	if not player.is_dragging() or (o["kind"] != "walk" and (cmd.is_empty() or cmd.front() != "place_dragged_in_bed")):
+		_interrupt_rescue()
 	_interrupt_inspection()
 	_walk_path.clear()
 	_pending = o
@@ -2290,6 +2309,8 @@ var _replay_i := 0
 
 ## Do something the player chose, and write it in the journal.
 func act(c: String, a: Array = []):
+	if player.rescuer != null and player.rescuer.is_dragging() and c not in ["interact", "watch", "take_over", "nudge"]:
+		return
 	if not watch and not replaying and sim.speed_index == 0:
 		match c:
 			"watch", "take_over", "read_board", "open_own_chest", "nudge", "chore":
@@ -2499,6 +2520,12 @@ func _exec(c: String, a: Array):
 		"rest_for_care":
 			if not watch and not sim.outdoors.start_cot_rest(player, Vector2i(int(a[0]), int(a[1]))):
 				_toast("That cot is unavailable.")
+		"drag_person":
+			if not watch and not sim.outdoors.start_drag(player, _who(a[0])):
+				_toast("You need to be beside someone you can drag.")
+		"place_dragged_in_bed":
+			if not watch and not sim.outdoors.place_dragged_in_bed(player, Vector2i(int(a[0]), int(a[1]))):
+				_toast("That bed is unavailable.")
 		"rescue_patient":
 			if not watch and not sim.outdoors.start_rescue(player, _who(a[0])):
 				_toast("You need to be beside a downed person and have a reachable, empty cot.")
@@ -2506,6 +2533,8 @@ func _exec(c: String, a: Array):
 			if player.rescue_patient != null:
 				player._abort()
 				player.goal_text = "Standing"
+				_pending = {}
+				_walk_path.clear()
 		"treat_patient":
 			if not watch and not sim.outdoors.start_treatment(player, _who(a[0])):
 				_toast("You can't treat this patient right now.")

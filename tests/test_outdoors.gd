@@ -370,3 +370,66 @@ func test_rescue_cancellation_releases_the_cot_at_the_carriers_tile() -> void:
 	assert_true(o.cot_occ.is_empty(), "cancelling frees the cot")
 	assert_true(carrier.path.is_empty(), "the carrier stops walking to the cot")
 	H.stop(sim)
+
+
+func test_drag_walk_and_click_a_medicine_hall_cot() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var player = sim.mode.player
+	var patient = sim.by_id[o.gardener_id]
+	var doctor = sim.by_id[o.physician_id]
+	var cot: Vector2i = o.cots[0]
+	player.tile = o.hall_door
+	patient.tile = player.tile
+	patient.take_hit("cut", 1.0)
+	sim.set_speed(2)
+	sim.toggle_pause()
+	sim.mode.act("drag_person", [patient.id])
+	assert_eq(sim.speed_index, 2, "starting to drag resumes time")
+	assert_eq(patient.rescuer, player, "the player is dragging the downed person")
+	assert_eq(o.try_break_drag(patient), "unavailable", "downed people cannot resist")
+	assert_true(o.cot_occ.is_empty(), "general dragging does not reserve a cot")
+	assert_true(sim.mode._left_click_walk(sim.map.tile_center(cot)), "clicking a cot issues a placement order")
+	for i in 120:
+		player.drive(sim.mode._auto_direction(), 0.05, 6.0)
+		if patient.rescuer == null:
+			break
+	assert_eq(patient.tile, cot, "the patient was placed in the clicked cot")
+	assert_eq(patient.rescuer, null, "placement releases the patient")
+	assert_eq(o.care_requests.get(patient.id), cot, "Medicine Hall placement calls for treatment")
+	assert_true(o.can_treat(doctor, patient), "the physician can take the case")
+	doctor.tile = cot
+	assert_true(o.start_treatment(doctor, patient), "the physician begins care")
+	doctor._do_activity(12.0)
+	assert_false(o.care_requests.has(patient.id), "treatment clears the request")
+	H.stop(sim)
+
+
+func test_drag_resistance_and_regular_beds() -> void:
+	var sim = H.start(tree, 777)
+	var o = sim.outdoors
+	var patient = sim.mode.player
+	var carrier = sim.by_id[o.gardener_id]
+	var bed: Vector2i = patient.bed_tile
+	patient.tile = bed
+	carrier.tile = bed
+	patient.skills["strength"] = 1.0
+	carrier.skills["strength"] = 0.0
+	assert_true(o.start_drag(carrier, patient), "an NPC can grab an awake player")
+	assert_eq(patient.available_action().get("kind"), "break_drag", "the player is offered a resistance action")
+	for i in 10:
+		sim.mode.act("interact", [patient.facing.x, patient.facing.y])
+		if patient.rescuer == null:
+			break
+		sim.total_minutes += 3.0
+	assert_eq(patient.rescuer, null, "an awake player can break free")
+	assert_eq(carrier.rescue_patient, null, "a successful escape releases both people")
+	assert_true(o.start_drag(carrier, patient), "the same action works for another drag")
+	assert_true(o.place_dragged_in_bed(carrier, bed), "dragging works with ordinary beds")
+	assert_eq(patient.activity, "nap", "the person rests in the bed")
+	assert_true(o.care_requests.is_empty(), "ordinary beds do not create Medicine Hall requests")
+	assert_true(o.start_drag(patient, carrier), "the player can drag another person beside a bed")
+	assert_eq(patient.available_action().get("kind"), "place_dragged", "Enter offers nearby bed placement")
+	sim.mode.act("interact", [patient.facing.x, patient.facing.y])
+	assert_eq(carrier.activity, "nap", "Enter places the person in the nearby bed")
+	H.stop(sim)

@@ -60,6 +60,7 @@ var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn":
 var down := false
 var rescue_patient = null
 var rescuer = null
+var drag_resist_at := 0.0
 var fight = null               # the fight they're in, if any
 var stunned := 0
 ## Where on the body they are hurt (0..1 each), on top of the wound kinds above. A hurt arm hits
@@ -164,6 +165,10 @@ var burden := ""               # "water": two full buckets; slows walking until 
 
 
 ## How fast someone walks under their load. Water halves you and worse, until strength grows.
+func is_dragging() -> bool:
+	return rescue_patient != null and burden == "drag"
+
+
 func burden_mult() -> float:
 	if burden == "":
 		return 1.0
@@ -583,7 +588,11 @@ func tick(m: float) -> void:
 	_heal(m)
 	if mind != null:
 		mind.tick(m)
-	if down or rescuer != null:
+	if rescuer != null:
+		if not get("controlled") and not down:
+			sim.outdoors.try_break_drag(self)
+		return
+	if down:
 		return
 
 	if not path.is_empty():
