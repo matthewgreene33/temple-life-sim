@@ -1644,21 +1644,60 @@ func _open_lecture_composer(ev: Dictionary) -> void:
 		_toast("Compose the lecture in the Buddha Hall once lecture time begins.")
 		return
 	var form := _elder_form("Compose a lecture", "Deliver lecture")
+	var effects: Array = progress.lecture_effects(player)
+	var effect := _choice(form, "What should listeners gain?", effects.map(func(id):
+		return progress.lecture_effect(player, id)["label"]))
+	effect.select(-1)
+
+	var draft_form := VBoxContainer.new()
+	form.add_child(draft_form)
+	var description := Label.new()
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	draft_form.add_child(description)
 	var prompts: Array = progress.lecture_images()
-	var image := _choice(form, "Opening image", prompts.map(func(i): return progress.LECTURE_IMAGES[i][0]))
-	var title := Label.new()
-	form.add_child(title)
-	var point := _choice(form, "Key point", progress.LECTURE_LESSONS.map(func(row): return row[0]))
-	var practice := _choice(form, "Close with a practice", progress.LECTURE_PRACTICES.map(func(row): return row[0]))
+	var image := _choice(draft_form, "Opening image", prompts.map(func(i): return progress.LECTURE_IMAGES[i][0]))
+	image.select(-1)
+	var point := _choice(draft_form, "Main idea", [])
+	var closing := _choice(draft_form, "Closing words", [])
+	var preview := Label.new()
+	preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	draft_form.add_child(preview)
+	preview.hide()
+	draft_form.hide()
+
 	var deliver := _elder_dialog.get_ok_button()
-	for choice in [image, point, practice]:
-		choice.select(-1)
-		choice.item_selected.connect(func(_index: int):
-			deliver.disabled = image.selected < 0 or point.selected < 0 or practice.selected < 0
-			if image.selected >= 0:
-				title.text = progress.lecture_title(prompts[image.selected]))
+	var refresh := func(_index: int):
+		deliver.disabled = true
+		preview.hide()
+		if effect.selected < 0 or image.selected < 0 or point.selected < 0 or closing.selected < 0:
+			return
+		var draft: Dictionary = progress.draft_lecture(player, effects[effect.selected],
+			prompts[image.selected], point.selected, closing.selected)
+		if draft.is_empty():
+			return
+		preview.text = "%s\n\n%s" % [draft["topic"]["title"], "\n\n".join(PackedStringArray(draft["lines"]))]
+		preview.show()
+		deliver.disabled = false
+	effect.item_selected.connect(func(index: int):
+		var data: Dictionary = progress.lecture_effect(player, effects[index])
+		description.text = data["description"]
+		point.clear()
+		closing.clear()
+		for fragment in data["points"]:
+			point.add_item(fragment[0])
+		for fragment in data["closings"]:
+			closing.add_item(fragment[0])
+		point.select(-1)
+		closing.select(-1)
+		draft_form.show()
+		refresh.call(index))
+	for choice in [image, point, closing]:
+		choice.item_selected.connect(refresh)
 	deliver.disabled = true
-	_elder_dialog.confirmed.connect(func(): act("compose_lecture", [ev["id"], prompts[image.selected], point.selected, practice.selected]))
+	_elder_dialog.confirmed.connect(func():
+		if not deliver.disabled:
+			act("compose_lecture_effect", [ev["id"], effects[effect.selected], prompts[image.selected],
+				point.selected, closing.selected]))
 	_elder_dialog.popup_centered()
 
 
@@ -2513,9 +2552,14 @@ func _exec(c: String, a: Array):
 		"post_rota":
 			if not sim.progression.post_rota(player, a[0]):
 				_toast("The rota can be posted at the notice board before chores start.")
-		"compose_lecture":
+		"compose_lecture", "compose_lecture_effect":
 			var ev: Dictionary = sim.event_by_id(str(a[0]))
-			if sim.progression.compose_lecture(player, ev, int(a[1]), int(a[2]), int(a[3])):
+			var composed: bool
+			if c == "compose_lecture_effect":
+				composed = not watch and sim.progression.compose_lecture_effect(player, ev, str(a[1]), int(a[2]), int(a[3]), int(a[4]))
+			else:
+				composed = sim.progression.compose_lecture(player, ev, int(a[1]), int(a[2]), int(a[3]))
+			if composed:
 				player._start_until("lecture", float(ev["end"]), ev["name"], Callable())
 			else:
 				_toast("The lecture is unavailable.")

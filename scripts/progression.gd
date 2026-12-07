@@ -17,6 +17,7 @@ extends RefCounted
 ## Per-person state lives on the disciple (rank_level, merit, job, ordained, hair...).
 
 const TempleMap = preload("res://scripts/temple_map.gd")
+const LectureTopics = preload("res://scripts/elders/lecture_topics.gd")
 
 const RANKS := ["Outer disciple", "Inner disciple", "Core disciple", "Elder"]
 ## Sash colours by rank (robe colours stay with the sprite system).
@@ -375,15 +376,57 @@ func compose_lecture(d, ev: Dictionary, image: int, point: int, practice: int) -
 	if not can_compose_lecture(d, ev) or not lecture_images().has(image) \
 		or point < 0 or point >= LECTURE_LESSONS.size() or practice < 0 or practice >= LECTURE_PRACTICES.size():
 		return false
+	return _deliver_composed_lecture(d, ev, {"title": lecture_title(image), "skill": LECTURE_LESSONS[point][2]},
+		[LECTURE_IMAGES[image][2], LECTURE_LESSONS[point][1], LECTURE_PRACTICES[practice][1]])
+
+
+func lecture_effects(d) -> Array:
+	return LectureTopics.options(d, sim.cultivation)
+
+
+func lecture_effect(d, effect: String) -> Dictionary:
+	return LectureTopics.definition(effect, d, sim.cultivation)
+
+
+func draft_lecture(d, effect: String, image: int, point: int, closing: int) -> Dictionary:
+	var data := lecture_effect(d, effect)
+	if data.is_empty() or not lecture_images().has(image):
+		return {}
+	var points: Array = data["points"]
+	var closings: Array = data["closings"]
+	if point < 0 or point >= points.size() or closing < 0 or closing >= closings.size():
+		return {}
+	var topic := {"title": lecture_title(image), "effect": effect, "label": data["label"]}
+	if data.has("tech"):
+		topic["tech"] = data["tech"]
+	elif effect in LECTURE_TITLES:
+		topic["skill"] = effect
+	return {"topic": topic, "lines": [
+		LECTURE_IMAGES[image][2],
+		LectureTopics.spoken_line(data, points[point]),
+		LectureTopics.spoken_line(data, closings[closing]),
+	]}
+
+
+func compose_lecture_effect(d, ev: Dictionary, effect: String, image: int, point: int, closing: int) -> bool:
+	if not can_compose_lecture(d, ev):
+		return false
+	var draft := draft_lecture(d, effect, image, point, closing)
+	if draft.is_empty():
+		return false
+	return _deliver_composed_lecture(d, ev, draft["topic"], draft["lines"])
+
+
+func _deliver_composed_lecture(d, ev: Dictionary, topic: Dictionary, lines: Array) -> bool:
 	var old = sim.by_id.get(ev["teacher"])
 	if old != null and old != d and old.goal_key == "attend:" + ev["id"]:
 		old._abort()
 		old.think_timer = 0.0
-	var title := lecture_title(image)
+	var title: String = topic["title"]
 	ev["teacher"] = d.id
-	ev["topic"] = {"title": title, "skill": LECTURE_LESSONS[point][2]}
+	ev["topic"] = topic
 	ev["name"] = "Lecture: " + title
-	ev["composed"] = {"lines": [LECTURE_IMAGES[image][2], LECTURE_LESSONS[point][1], LECTURE_PRACTICES[practice][1]], "said": 0}
+	ev["composed"] = {"lines": lines, "said": 0}
 	for n in sim.notices:
 		if n.get("kind") == "progress" and n.get("title") == "LECTURE" and int(n.get("expires", 0)) == sim.day():
 			n["by"] = d.full_title()
@@ -893,6 +936,8 @@ func _resolve_lecture(ev: Dictionary) -> void:
 	var topic: Dictionary = ev["topic"]
 	var cult = sim.cultivation
 	var listeners: Array = here.filter(func(o): return o != t)
+	if topic.has("effect"):
+		listeners = listeners.filter(func(o): return not o.asleep and map.room_at(o.tile) == ev["room"])
 	var best = null
 	var best_s := -INF
 	for s in listeners:
@@ -907,6 +952,15 @@ func _resolve_lecture(ev: Dictionary) -> void:
 		if topic.has("tech"):
 			if cult.study(s, topic["tech"], 0.55, t):
 				s.add_memory("Learned the %s at %s's lecture." % [cult.by_id[topic["tech"]]["name"], t.short_name()], 0.7)
+		match topic.get("effect", ""):
+			"morale":
+				s.mood = minf(1.0, s.mood + 0.18)
+				if s.mind != null:
+					s.mind.feel("joy", 0.30)
+			"calm":
+				if s.mind != null:
+					s.mind.feel("fear", -0.35)
+					s.mind.feel("anger", -0.35)
 		var r: Dictionary = s.rel_to(t.id)
 		r["respect"] = float(r["respect"]) + 0.03
 		var sc: float = s.tv("curiosity") + rng.randf() * 0.5

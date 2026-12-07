@@ -250,29 +250,109 @@ func test_elder_meeting_and_lecture_composer_use_scheduled_events() -> void:
 		"start": start, "end": start + 50.0, "room": "buddha_hall", "teacher": sim.elders.elders[0].id,
 		"topic": {"title": "Original title", "skill": "stance"}}
 	sim.events_today.append(lecture)
-	var images: Array = sim.progression.lecture_images()
+	var progress = sim.progression
+	var images: Array = progress.lecture_images()
 	assert_eq(images.size(), 10, "a lecture offers ten opening images")
-	assert_ne(sim.progression.lecture_title(images[0]), sim.progression.lecture_title(images[1]), "the first choice changes the title")
 	sim.mode._open_lecture_composer(lecture)
 	assert_true(sim.mode._elder_dialog != null, "the scheduled lecture opens the composer")
 	var dialog: AcceptDialog = sim.mode._elder_dialog
-	assert_true(dialog.get_ok_button().disabled, "the composer waits for the first choice and key points")
 	var form := dialog.get_children().filter(func(node): return node is VBoxContainer).front() as VBoxContainer
-	var choices := form.get_children().filter(func(node): return node is OptionButton)
-	for i in choices.size():
-		var choice: OptionButton = choices[i]
-		choice.select(i + 1)
-		choice.item_selected.emit(i + 1)
-	assert_false(dialog.get_ok_button().disabled, "selecting the three parts enables delivery")
+	var effect := form.get_children().filter(func(node): return node is OptionButton).front() as OptionButton
+	var draft_form := form.get_children().filter(func(node): return node is VBoxContainer).front() as VBoxContainer
+	assert_false(draft_form.visible, "only the listener effect is available at first")
+	assert_true(dialog.get_ok_button().disabled, "the composer requires an effect and draft")
+	var effects: Array = progress.lecture_effects(elder)
+	effect.select(effects.find("morale"))
+	effect.item_selected.emit(effect.selected)
+	assert_true(draft_form.visible, "choosing a listener effect opens the speech options")
+	var choices := draft_form.get_children().filter(func(node): return node is OptionButton)
+	assert_eq(choices[1].get_item_text(0), "Name something that went well", "the words are drawn from the chosen effect")
+	for choice in choices:
+		choice.select(1)
+		choice.item_selected.emit(1)
+	assert_false(dialog.get_ok_button().disabled, "choosing all speech fragments enables delivery")
+	var draft: Dictionary = progress.draft_lecture(elder, "morale", images[1], 1, 1)
+	var preview := draft_form.get_child(draft_form.get_child_count() - 1) as Label
+	assert_true(draft["lines"][2] in preview.text, "the preview shows the actual closing")
+	effect.select(effects.find("calm"))
+	effect.item_selected.emit(effect.selected)
+	assert_true(dialog.get_ok_button().disabled, "changing the effect clears the dependent fragments")
+	effect.select(effects.find("morale"))
+	effect.item_selected.emit(effect.selected)
+	for choice in choices:
+		choice.select(1)
+		choice.item_selected.emit(1)
 	dialog.confirmed.emit()
 	dialog.hide()
-	assert_eq(lecture["topic"]["title"], sim.progression.lecture_title(images[1]), "the event stores the generated title")
+	assert_eq(lecture["topic"]["effect"], "morale", "the journaled effect controls the outcome")
+	assert_eq(lecture["topic"]["title"], draft["topic"]["title"], "the event stores the generated title")
 	assert_eq(lecture["teacher"], elder.id, "the player takes the floor")
+	assert_eq(lecture["composed"]["lines"], draft["lines"], "the spoken lecture matches the preview")
 	assert_eq(lecture["composed"]["said"], 1, "the player says the opening line")
-	sim.progression._lecture_speaks(lecture)
+	assert_eq(sim.mode.inputs.back()["a"], [lecture["id"], "morale", images[1], 1, 1], "the journal saves the effect and words separately")
+	progress._lecture_speaks(lecture)
 	assert_eq(lecture["composed"]["said"], 2, "later lecture ticks deliver the selected points")
 	H.stop(sim)
 
+
+func _lecture_for_test(sim, teacher) -> Dictionary:
+	var start: float = sim.progression.LECTURE["start"]
+	sim.total_minutes = start
+	teacher._abort()
+	teacher.tile = sim.map.PRIOR_SPOT
+	var lecture := {"id": "test_effect_lecture", "kind": "lecture", "name": "Lecture",
+		"start": start, "end": start + 50.0, "room": "buddha_hall", "teacher": teacher.id,
+		"topic": {"title": "Original title", "skill": "stance"}}
+	sim.events_today.append(lecture)
+	return lecture
+
+
+func test_lecture_morale_changes_attentive_listeners_without_granting_skill() -> void:
+	var sim = _start_as_elder()
+	var teacher = sim.mode.player
+	var lecture := _lecture_for_test(sim, teacher)
+	var progress = sim.progression
+	var image: int = progress.lecture_images()[0]
+	var audience: Array = sim.cast.filter(func(d): return d != teacher and d.role == "outer")
+	var listener = audience[0]
+	var sleeper = audience[1]
+	for d in [listener, sleeper]:
+		d._abort()
+		d.tile = teacher.tile
+		d.goal_key = "attend:" + lecture["id"]
+		d.activity = "listen"
+		d.traits["diligence"] = 1.0
+		d.energy = 0.9
+		d.mood = -0.30
+	sleeper.asleep = true
+	var skills: Dictionary = listener.skills.duplicate()
+	assert_true(progress.compose_lecture_effect(teacher, lecture, "morale", image, 1, 1), "an Elder can compose for morale")
+	progress._lecture_speaks(lecture)
+	progress._lecture_speaks(lecture)
+	progress._resolve_lecture(lecture)
+	assert_true(listener.mood > -0.30, "the listener's mood improves")
+	assert_eq(listener.skills, skills, "a morale lecture grants no skill")
+	assert_eq(sleeper.mood, -0.30, "sleepers do not benefit")
+	H.stop(sim)
+
+
+func test_lecture_word_choices_keep_the_selected_skill_and_legacy_inputs_replay() -> void:
+	var sim = _start_as_elder()
+	var teacher = sim.mode.player
+	var lecture := _lecture_for_test(sim, teacher)
+	var progress = sim.progression
+	var images: Array = progress.lecture_images()
+	var first: Dictionary = progress.draft_lecture(teacher, "footwork", images[0], 0, 0)
+	var second: Dictionary = progress.draft_lecture(teacher, "footwork", images[1], 1, 1)
+	assert_eq(first["topic"]["skill"], second["topic"]["skill"], "word choices keep the selected skill")
+	assert_ne(first["lines"], second["lines"], "word choices change the speech")
+	assert_true(progress.draft_lecture(teacher, "technique:unknown", images[0], 0, 0).is_empty(), "unknown techniques cannot be taught")
+	sim.mode.begin_replay([{"s": sim.steps, "c": "compose_lecture", "a": [lecture["id"], images[0], 2, 1]}])
+	sim.mode.apply_inputs_through(sim.steps)
+	assert_eq(lecture["topic"]["skill"], "scripture", "older journal input still uses its original point and skill")
+	assert_eq(lecture["composed"]["lines"][1], progress.LECTURE_LESSONS[2][1], "older journal input plays its original words")
+	sim.mode.end_replay()
+	H.stop(sim)
 
 func test_controlled_elder_can_follow_up_a_delivered_report() -> void:
 	var sim = _start_as_elder()
@@ -309,4 +389,38 @@ func test_player_inspection_round_runs_the_npc_plan() -> void:
 	assert_gte(sim.elders.inspected_today, 1, "the controlled Elder physically reaches and checks a stop")
 	sim.mode.act("stop_inspection")
 	assert_true(elder.path.is_empty() and elder.plan.is_empty(), "the player can cancel the rest of the round")
+	H.stop(sim)
+
+
+func test_lecture_can_teach_a_known_technique_to_an_attentive_player() -> void:
+	var sim = H.start(tree, 33)
+	var teacher = sim.elders.elders[0]
+	var lecture := _lecture_for_test(sim, teacher)
+	var progress = sim.progression
+	var cultivation = sim.cultivation
+	var id: String = cultivation.by_id.keys()[0]
+	if id not in teacher.techniques:
+		teacher.techniques.append(id)
+	var effect := "technique:" + id
+	assert_true(effect in progress.lecture_effects(teacher), "a known technique is offered as an effect")
+	var image: int = progress.lecture_images()[0]
+	assert_true(progress.compose_lecture_effect(teacher, lecture, effect, image, 1, 0), "the Elder can explain the technique")
+	assert_true(cultivation.by_id[id]["name"] in lecture["composed"]["lines"][1], "the chosen words name the technique")
+	teacher.goal_key = "attend:" + lecture["id"]
+	teacher.activity = "lecture"
+	var player = sim.mode.player
+	player._abort()
+	player.tile = teacher.tile
+	player.energy = 0.9
+	player.traits["diligence"] = 1.0
+	player.techniques.erase(id)
+	player.tech_progress.erase(id)
+	player.realm = cultivation.by_id[id]["realm"]
+	for skill in cultivation.by_id[id]["need"]:
+		player.skills[skill] = 1.0
+	progress._lecture_speaks(lecture)
+	progress._lecture_speaks(lecture)
+	progress._resolve_lecture(lecture)
+	assert_true(float(player.tech_progress.get(id, 0.0)) > 0.0 or id in player.techniques,
+		"a player who meets the requirements makes progress toward the technique")
 	H.stop(sim)
