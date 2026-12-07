@@ -189,6 +189,7 @@ var contested_drag_enabled := true
 var emergency_rescue_enabled := true
 var drag_distress_enabled := true
 var escort_meetings_enabled := true
+var escort_encounters_enabled := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -212,6 +213,7 @@ func _ready() -> void:
 		emergency_rescue_enabled = bool(replay.get("emergency_rescue_enabled", false))
 		drag_distress_enabled = bool(replay.get("drag_distress_enabled", false))
 		escort_meetings_enabled = bool(replay.get("escort_meetings_enabled", false))
+		escort_encounters_enabled = bool(replay.get("escort_encounters_enabled", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():

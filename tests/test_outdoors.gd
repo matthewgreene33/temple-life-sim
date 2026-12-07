@@ -147,14 +147,26 @@ func test_plague_spreads_and_quarantine_follows() -> void:
 	H.advance(sim, 200)
 	med.start_outbreak()
 	assert_eq(med.plague_count(), 1, "patient zero")
-	var seen := {"max": 1}   # a dictionary, because lambdas capture plain locals by value
+	# Stage repeated indoor contact with the real transmission rule. A whole-Season seed
+	# cannot guarantee contact before patient zero dies or is separated from the cast.
+	var source = sim.by_id[med.illness.keys()[0]]
+	var contact = sim.cast.filter(func(d): return d != source and not d.is_down())[0]
+	var original_tile: Vector2i = contact.tile
+	var original_fortune: float = contact.fortune
+	contact.tile = source.tile
+	contact.fortune = 0.0
+	med.illness[source.id]["age"] = med.PLAGUE_INCUBATE * 0.5 + 1.0
+	for i in 300:
+		med._spread(5.0)
+		if med.illness.get(contact.id, {}).get("kind") == "plague":
+			break
+	contact.tile = original_tile
+	contact.fortune = original_fortune
+	assert_eq(med.illness.get(contact.id, {}).get("kind"), "plague", "the cough spreads to a close contact")
 	H.advance(sim, 4 * 1440, func(s):
-		seen["max"] = maxi(seen["max"], s.outdoors.medicine.plague_count())
 		for d in s.cast:
 			if d.health() < 0.0 or d.health() > 1.0:
 				fail("health out of range"))
-	var max_cases: int = seen["max"]
-	assert_gte(max_cases, 2, "the cough spread to someone else")
 	assert_true(med.quarantine or med.plague_count() == 0 or med.plague_count(true) < 2, "quarantine declared once two cases were known")
 	H.advance(sim, 6 * 1440)
 	# Other wounds may kill patient zero. Recovery and immunity apply to surviving patients.

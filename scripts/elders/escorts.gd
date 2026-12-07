@@ -23,6 +23,8 @@ const REVIEWS := [
 	"Hear both accounts and settle the dispute",
 ]
 const DEPARTURE := 450.0
+const ROAD_ENCOUNTERS := ["illness", "village", "shortcut", "aid", "mentor", "toll", "beast", "beast"]
+const VILLAGE_LOVES := ["a potter", "an innkeeper", "a ferry pilot", "a scribe", "a weaver"]
 const GATE_DEADLINE := 630.0
 
 var sim
@@ -32,6 +34,9 @@ var journey: Dictionary = {}
 var report: Dictionary = {}
 var recommended: Dictionary = {}
 var client_trust: Dictionary = {}
+var route_knowledge: Dictionary = {}
+var settlements: Dictionary = {}
+var beast_pursuits: Dictionary = {}
 var next_offer := 1
 var _serial := 0
 var _route_offset := 0
@@ -76,6 +81,8 @@ func request_text() -> String:
 		text += " The client remembers the last escort and offers a bonus if this one succeeds."
 	elif trust < 0:
 		text += " The client has heard about the last escort and will travel only by the safer road."
+	if route_knowledge.has(request["road"]):
+		text += " The temple knows a shortcut along this route."
 	return text
 
 
@@ -141,6 +148,8 @@ func muster_plan(d) -> Array:
 func step() -> void:
 	if sim.season.ended:
 		return
+	if sim.escort_encounters_enabled and sim.season.state == "living":
+		_process_pursuits()
 	var minute: float = sim.minute_of_day()
 	var meeting_open: bool = minute >= sim.elders.MEETING_END - 2.0 and minute < sim.elders.MEETING_END
 	if sim.season.state == "living" and agenda_id() >= 0 and meeting_open:
@@ -253,6 +262,10 @@ func _road_event() -> void:
 	var approach: int = journey["approach"]
 	var risk: float = float(route["risk"]) + 0.16 * float(journey["rain"])
 	var delay := 0.0
+	if route_knowledge.has(route["road"]):
+		risk -= 0.12
+		delay -= 150.0
+		_note("The party used the shortcut marked by a previous escort.")
 	if approach == 0:
 		risk -= 0.15
 		delay += 280.0
@@ -268,6 +281,11 @@ func _road_event() -> void:
 	else:
 		_note("On the road, %s." % route["problem"])
 		delay += _resolve_trouble(lead, partner, approach)
+	if sim.escort_encounters_enabled and rng.randf() < 0.72:
+		var events := ROAD_ENCOUNTERS.duplicate()
+		if route["road"] == "Cloud Stair" or float(journey["rain"]) > 0.4:
+			events.append("illness")
+		delay += _encounter(events[rng.randi_range(0, events.size() - 1)])
 	journey["stage"] = "return"
 	journey["due"] = sim.total_minutes + float(route["days"]) * 1440.0 - 290.0 + delay
 
@@ -330,6 +348,98 @@ func _resolve_trouble(lead, partner, approach: int) -> float:
 	return 540.0
 
 
+func _encounter(kind: String) -> float:
+	var survivors := _party().filter(func(d): return d.id != int(journey["loss"]))
+	if survivors.is_empty():
+		return 0.0
+	var d = survivors[rng.randi_range(0, survivors.size() - 1)]
+	var road: String = journey["route"]["road"]
+	match kind:
+		"illness":
+			_road_illness(d)
+			return 100.0
+		"village":
+			if survivors.size() == 2 and d.age >= 18:
+				_village_attachment(d, road)
+			return 90.0
+		"shortcut":
+			if not route_knowledge.has(road):
+				route_knowledge[road] = true
+				_note("%s marked a sheltered shortcut on a scrap of paper. Later escorts can use it." % d.short_name())
+				_shift(d.id, "curiosity", 0.07)
+			return -80.0
+		"aid":
+			if d.tv("kindness") >= 0.45:
+				journey["mercy"] = d.id
+				_shift(d.id, "kindness", 0.10)
+				_note("%s lost half a day taking an injured stranger to shelter. The client sent word of the kindness ahead." % d.short_name())
+				return 360.0
+			_note("They passed travelers whose cart was stuck in the mud. %s wondered afterward whether they should have stopped." % d.short_name())
+		"mentor":
+			journey["learned"] = {"id": d.id, "skill": "footwork" if d.tv("diligence") > 0.5 else "breathing"}
+			_note("A retired teacher shared a few lessons in %s with %s at a roadside inn." % [journey["learned"]["skill"], d.short_name()])
+			return 180.0
+		"toll":
+			if d.coins >= 2 and (int(journey["approach"]) == 2 or d.tv("greed") < 0.5):
+				journey["toll"] = d.id
+				_note("%s paid the extra toll out of their own purse when the ferryman refused to take the party across." % d.short_name())
+			else:
+				_note("The toll keeper turned them away. They waited until morning for the lower crossing.")
+				return 250.0
+		"beast":
+			_road_beast(d)
+			return 180.0
+	return 0.0
+
+
+func _road_illness(d) -> void:
+	var kind := "cold"
+	if journey["route"]["road"] == "Cloud Stair" or rng.randf() < 0.45:
+		kind = "plague" if rng.randf() < 0.34 and not sim.outdoors.medicine.immune.has(d.id) else "fever"
+	journey["illness"] = {"id": d.id, "kind": kind, "exposed": sim.total_minutes}
+	_note("%s fell quiet after a night in a crowded roadside shelter. They said they felt well enough to finish the journey." % d.short_name())
+
+
+func _village_attachment(d, road: String) -> void:
+	var person: String = VILLAGE_LOVES[rng.randi_range(0, VILLAGE_LOVES.size() - 1)]
+	var chance: float = 0.22 + d.tv("romance") * 0.55 - d.tv("loyalty") * 0.42 - d.tv("piety") * 0.15
+	if d.ordained:
+		chance -= 0.20
+	if rng.randf() < clampf(chance, 0.05, 0.55):
+		var settlement := "Stayed in the village near %s with %s" % [road, person]
+		journey["settlement"] = {"id": d.id, "text": settlement}
+		_note("%s sent a letter. They had fallen in love with %s and decided to stay in the village." % [d.short_name(), person])
+	else:
+		_shift(d.id, "romance", 0.12)
+		_note("%s fell for %s, but came home. They kept a letter tucked inside their robe." % [d.short_name(), person])
+
+
+func _road_beast(d) -> void:
+	var seed_value := rng.randi()
+	var wound: float = clampf(0.17 + d.combat_skill() * 0.35, 0.18, 0.48)
+	var name: String = sim.combat._get_encounter().road_beast(seed_value, d.id, wound)
+	journey["beast"] = {"seed": seed_value, "rival": d.id,
+		"follow": rng.randf() < 0.68, "delay": rng.randf_range(360.0, 1200.0)}
+	var existing: Dictionary = journey["injuries"].get(d.id, {})
+	_wound(d.id, "cut", maxf(0.36, float(existing.get("amount", 0.0))))
+	_shift(d.id, "courage", 0.08)
+	_note("A %s attacked. %s gashed its flank and took a wound in return. The beast fled into cover. It may have picked up their trail." % [name, d.short_name()])
+
+
+func _process_pursuits() -> void:
+	if beast_pursuits.is_empty():
+		return
+	var encounters = sim.combat._get_encounter()
+	for seed_value in beast_pursuits.keys():
+		var pursuit: Dictionary = beast_pursuits[seed_value]
+		var rival = sim.by_id.get(pursuit["rival"])
+		if rival == null or rival.dead or rival.gone or int(encounters.lore[seed_value]["visits"]) > 0:
+			beast_pursuits.erase(seed_value)
+		elif sim.total_minutes >= float(pursuit["due"]) and encounters.prepare_road_pursuit(seed_value):
+			beast_pursuits.erase(seed_value)
+			break
+
+
 func _shift(id: int, trait_name: String, amount: float) -> void:
 	var shifts: Dictionary = journey["traits"].get_or_add(id, {})
 	shifts[trait_name] = float(shifts.get(trait_name, 0.0)) + amount
@@ -347,9 +457,13 @@ func _finish() -> void:
 	var order := [0, 1]
 	order.sort_custom(func(a, b): return int(journey["indices"][a]) < int(journey["indices"][b]))
 	var returning: Array = []
+	var settlement: Dictionary = journey.get("settlement", {})
 	for i in order:
 		var d = party[i]
 		if d.dead or not d.gone:
+			continue
+		if d.id == int(settlement.get("id", -1)):
+			_settle(d, str(settlement["text"]))
 			continue
 		sim.cast.insert(mini(int(journey["indices"][i]), sim.cast.size()), d)
 		d.gone = false
@@ -380,6 +494,13 @@ func _finish() -> void:
 		else:
 			returning[0].add_grudge(returning[1], -bond, "what happened on the escort")
 			returning[1].add_grudge(returning[0], -bond, "what happened on the escort")
+	var beast: Dictionary = journey.get("beast", {})
+	if not beast.is_empty():
+		var seed_value: int = beast["seed"]
+		sim.combat._get_encounter().lore[seed_value]["fate"] = "escaped"
+		var rival = sim.by_id[beast["rival"]]
+		if bool(beast["follow"]) and not rival.dead and not rival.gone:
+			beast_pursuits[seed_value] = {"rival": beast["rival"], "due": sim.total_minutes + float(beast["delay"])}
 	var reward: int = int(journey["reward"])
 	var trust: int = client_trust.get(route["road"], 0)
 	if journey["state"] in ["success", "costly"]:
@@ -404,12 +525,37 @@ func _finish() -> void:
 	_notice("Escort report", "%s. %s The Elders can review the account at their next meeting." % [route["road"], story])
 
 
+func _settle(d, reason: String) -> void:
+	settlements[d.id] = reason
+	d.goal_text = reason
+	d.add_memory(reason + ".", 1.0)
+	sim.kin.gone[d.id] = {"d": d, "reason": reason, "day": sim.day()}
+	for friend in sim.cast:
+		if float(friend.rel_to(d.id)["affection"]) >= 0.25:
+			friend.mood = maxf(-1.0, friend.mood - 0.15)
+			friend.add_memory("%s wrote to say they are staying in the village." % d.short_name(), 0.7)
+
+
 func _apply_return(d, story: String) -> void:
 	var injury: Dictionary = journey["injuries"].get(d.id, {})
 	if not injury.is_empty():
 		d.take_hit(str(injury["kind"]), float(injury["amount"]))
 		if d.dead:
 			return
+	var sickness: Dictionary = journey.get("illness", {})
+	if d.id == int(sickness.get("id", -1)):
+		var med = sim.outdoors.medicine
+		med.catch(d, str(sickness["kind"]), "after lodging on the escort road")
+		var case: Dictionary = med.ill(d)
+		if case.get("kind") == "plague":
+			case["age"] = minf(sim.total_minutes - float(sickness["exposed"]), med.PLAGUE_INCUBATE - 1.0)
+	var lesson: Dictionary = journey.get("learned", {})
+	if d.id == int(lesson.get("id", -1)):
+		sim.cultivation.practise(d, str(lesson["skill"]), 0.10)
+	if d.id == int(journey.get("mercy", -1)):
+		d.merit += 1.0
+	if d.id == int(journey.get("toll", -1)):
+		d.coins = maxi(0, d.coins - 2)
 	var shifts: Dictionary = journey["traits"].get(d.id, {})
 	for trait_name in shifts:
 		d.traits[trait_name] = clampf(d.tv(trait_name) + float(shifts[trait_name]), 0.02, 0.98)

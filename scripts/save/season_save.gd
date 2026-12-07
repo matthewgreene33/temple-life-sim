@@ -33,6 +33,7 @@ static func snapshot(sim) -> Dictionary:
 		"emergency_rescue_enabled": sim.emergency_rescue_enabled,
 		"drag_distress_enabled": sim.drag_distress_enabled,
 		"escort_meetings_enabled": sim.escort_meetings_enabled,
+		"escort_encounters_enabled": sim.escort_encounters_enabled,
 		"label": label_for(sim),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"season_seed": sim.season_seed,
@@ -64,6 +65,8 @@ static func fingerprint(sim) -> String:
 	if sim.escort_meetings_enabled:
 		var escorts = sim.elders.escorts
 		h.append([str(escorts.rng.state), escorts.request, escorts.journey, escorts.report, escorts.recommended, escorts.client_trust])
+		if sim.escort_encounters_enabled:
+			h.append([escorts.route_knowledge, escorts.settlements, escorts.beast_pursuits])
 	return "%d:%d:%x" % [sim.steps, sim._feed_n, hash(str(h))]
 
 

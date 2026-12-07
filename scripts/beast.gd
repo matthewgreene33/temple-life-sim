@@ -80,6 +80,7 @@ var state := "hunting"      # hunting, fleeing, slain, gone, sealed, tamed, barg
 var minutes_here := 0.0
 var slain_minutes := 0.0
 var attackers := {}
+var escort_rival := -1
 var wounders := {}          # id -> damage dealt; vengeful beasts remember
 var visits := 1
 var bark_text := ""
@@ -614,6 +615,8 @@ func _choose_prey():
 				score -= company * 5.0
 			"wounder":
 				score += float(wounders.get(d.id, 0.0)) * 60.0
+		if d.id == escort_rival:
+			score += 75.0
 		if score > best_score:
 			best_score = score
 			best = d

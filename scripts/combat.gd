@@ -705,6 +705,9 @@ func _beast_round() -> void:
 
 ## Vengeful beasts go for whoever hurt them; the rest take what's in reach.
 func _pick_target(targets: Array):
+	for target in targets:
+		if target.id == beast.escort_rival:
+			return target
 	if beast.temperament == "vengeful":
 		var best = null
 		var best_w := 0.0

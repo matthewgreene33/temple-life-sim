@@ -164,6 +164,31 @@ func _ensure_lore(b) -> void:
 			"tame": 0.0, "visits": 0, "fate": "", "pact": "", "base": b.base_id}
 
 
+func road_beast(seed_value: int, rival_id: int, amount: float) -> String:
+	var b = _build({"seed": seed_value, "first": false})
+	var info: Dictionary = lore[seed_value]
+	info["fate"] = "on the road"
+	info["escort_rival"] = rival_id
+	info["escort_wound"] = amount
+	var title: String = b.beast_name
+	b.free()
+	return title
+
+
+func prepare_road_pursuit(seed_value: int) -> bool:
+	var info: Dictionary = lore.get(seed_value, {})
+	if info.is_empty() or info["fate"] != "escaped" or int(info["visits"]) > 0:
+		return false
+	if pending != null or sim.combat.beast != null or sim.beast_at >= 0.0 or sim.beasts_seen == 0:
+		return false
+	sim.beast_at = sim.total_minutes + 120.0
+	pending = {"seed": seed_value, "first": false}
+	var b = _build(pending)
+	_omens_for(b)
+	b.free()
+	return true
+
+
 ## combat.summon_beast() takes the prepared beast (or makes one on the spot, e.g. the B key).
 func take_pending_beast():
 	var spec: Dictionary = pending if pending != null else _choose_next()
@@ -173,6 +198,13 @@ func take_pending_beast():
 	var L: Dictionary = lore[b.seed_value]
 	L["visits"] = int(L["visits"]) + 1
 	b.visits = int(L["visits"])
+	b.escort_rival = int(L.get("escort_rival", -1))
+	if b.escort_rival >= 0:
+		var old_wound: float = L.get("escort_wound", 0.0)
+		b.wounders[b.escort_rival] = old_wound
+		if b.visits == 1:
+			b.wounds["cut"] = old_wound
+		b.notes.append("An old scar marks its flank.")
 	approach.clear()
 	_noted.clear()
 	seal_progress = 0.0
@@ -195,6 +227,9 @@ func arrival_text(b) -> String:
 		"sky":
 			how = "drops out of the sky into the courtyard"
 	var again := " It has come back." if b.visits > 1 else ""
+	var rival = sim.by_id.get(b.escort_rival)
+	if rival != null and not rival.dead and not rival.gone and sim.cast.has(rival):
+		again += " It sniffs the air, searching for %s." % rival.short_name()
 	return "[b]A %s %s![/b]%s %s" % [b.beast_name, how, again, b.description()]
 
 

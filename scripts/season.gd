@@ -517,6 +517,9 @@ func chronicle_data() -> Dictionary:
 		lives.append({"id": d.id, "name": d.full_title(), "rank": d.rank, "fate": fates.get(d.id, "")})
 	var escorts = sim.elders.escorts
 	if escorts != null:
+		for id in escorts.settlements:
+			var settled = sim.by_id[id]
+			lives.append({"id": id, "name": settled.full_title(), "rank": settled.rank, "fate": escorts.settlements[id]})
 		for d in escorts.away_members():
 			lives.append({"id": d.id, "name": d.full_title(), "rank": d.rank, "fate": "away on escort duty"})
 	var top: Array = moments.duplicate()

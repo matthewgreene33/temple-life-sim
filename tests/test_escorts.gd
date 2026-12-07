@@ -206,3 +206,92 @@ func test_escort_missing_muster_cancels_without_removing_anyone() -> void:
 	assert_true(escorts.journey.is_empty(), "the party cannot leave after the departure window")
 	assert_true(party.all(func(d): return sim.cast.has(d) and not d.gone), "the roster survives a cancelled departure")
 	H.stop(sim)
+
+
+func test_escort_can_bring_the_weeping_cough_home() -> void:
+	var sim = H.start(tree, 33)
+	var party := _commission(sim)
+	var escorts = sim.elders.escorts
+	_at_gate(sim, party)
+	var patient = party[0]
+	escorts._encounter("illness")
+	escorts.journey["illness"] = {"id": patient.id, "kind": "plague", "exposed": sim.total_minutes}
+	sim.total_minutes += 1440.0
+	var med = sim.outdoors.medicine
+	assert_true(med.ill(patient).is_empty(), "someone still traveling does not get counted as an active case in the temple")
+	escorts._finish()
+	assert_eq(med.ill(patient).get("kind"), "plague", "the traveler brings a case into the real illness system")
+	assert_false(bool(med.ill(patient)["known"]), "the traveler can walk through the gate before showing symptoms")
+	med._progress(patient, 1.0)
+	assert_true(float(med.ill(patient)["age"]) >= med.PLAGUE_INCUBATE, "the contracted illness progresses after the return")
+	H.stop(sim)
+
+
+func test_escort_village_romance_can_end_in_a_permanent_departure() -> void:
+	var sim = H.start(tree, 33)
+	var party := _commission(sim)
+	var escorts = sim.elders.escorts
+	var d = party[0]
+	var friend = sim.mode.player
+	friend.rel_to(d.id)["affection"] = 0.60
+	_at_gate(sim, party)
+	d.traits["romance"] = 0.98
+	d.traits["loyalty"] = 0.02
+	d.traits["piety"] = 0.02
+	for attempt in 32:
+		escorts.rng.seed = attempt
+		escorts._village_attachment(d, escorts.journey["route"]["road"])
+		if escorts.journey.has("settlement"):
+			break
+	assert_true(escorts.journey.has("settlement"), "a smitten disciple can decide to stay")
+	escorts._finish()
+	assert_true(d.gone and not d.dead and not sim.cast.has(d), "they remain alive in the village")
+	assert_true(sim.kin.gone.has(d.id), "the kin system records the permanent absence")
+	assert_true(friend.memories.any(func(m): return "staying in the village" in m["text"]), "friends remember the letter")
+	var lives: Array = sim.season.chronicle_data()["lives"]
+	assert_true(lives.any(func(life): return life["id"] == d.id and "Stayed in the village" in life["fate"]), "the chronicle says where they went")
+	H.stop(sim)
+
+
+func test_escort_beast_pursues_the_same_disciple_with_its_road_wound() -> void:
+	var sim = H.start(tree, 33)
+	var party := _commission(sim)
+	var escorts = sim.elders.escorts
+	_at_gate(sim, party)
+	var rival = party[0]
+	escorts._road_beast(rival)
+	var pursuit: Dictionary = escorts.journey["beast"]
+	var seed_value: int = pursuit["seed"]
+	var encounter = sim.combat._get_encounter()
+	var name: String = encounter.lore[seed_value]["name"]
+	assert_eq(encounter.lore[seed_value]["fate"], "on the road", "the beast is not yet part of the ordinary returning-beast pool")
+	pursuit["follow"] = true
+	pursuit["delay"] = 0.0
+	escorts._finish()
+	assert_true(rival.health() < 1.0, "the injured disciple brings the wound back")
+	sim.beasts_seen = 1
+	escorts._process_pursuits()
+	assert_eq(encounter.pending["seed"], seed_value, "the road beast is scheduled through the regular omen system")
+	sim.combat.summon_beast()
+	var beast = sim.combat.beast
+	assert_eq(beast.beast_name, name, "the same generated beast appears")
+	assert_true(float(beast.wounds["cut"]) > 0.0, "the beast still bears the road wound")
+	assert_eq(sim.combat._pick_target([party[1], rival]), rival, "the beast prioritizes the person who hurt it")
+	H.stop(sim)
+
+
+func test_escort_shortcut_and_roadside_lesson_have_later_uses() -> void:
+	var sim = H.start(tree, 33)
+	var party := _commission(sim)
+	var escorts = sim.elders.escorts
+	_at_gate(sim, party)
+	escorts._encounter("shortcut")
+	assert_true(escorts.route_knowledge.has(escorts.journey["route"]["road"]), "the temple remembers a discovered shortcut")
+	escorts._encounter("mentor")
+	var lesson: Dictionary = escorts.journey["learned"]
+	var student = sim.by_id[lesson["id"]]
+	var skill: String = lesson["skill"]
+	student.skills[skill] = 0.10
+	escorts._finish()
+	assert_true(float(student.skills[skill]) > 0.10, "the disciple brings home actual cultivation progress")
+	H.stop(sim)
