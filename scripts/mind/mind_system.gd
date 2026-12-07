@@ -585,7 +585,7 @@ func rumour_text(b: Dictionary) -> String:
 
 
 ## Beliefs pass along with distortion from the teller's honesty, imagination and grudges (§6).
-func gossip(teller, listener) -> void:
+func gossip(teller, listener) -> String:
 	var tm = teller.mind
 	var lm = listener.mind
 	var options: Array = []
@@ -602,12 +602,12 @@ func gossip(teller, listener) -> void:
 			continue   # a kept secret (unless they're the fickle sort)
 		options.append(b)
 	if options.is_empty():
-		return
+		return ""
 	options.sort_custom(func(x, y): return float(x["juicy"]) > float(y["juicy"]))
 	var b: Dictionary = options[0].duplicate()
 	var chance: float = 0.25 + 0.4 * teller.tv("sociability") + 0.3 * float(b["juicy"]) - 0.2 * teller.tv("honesty")
 	if rng.randf() > chance:
-		return
+		return ""
 	var note := ""
 	if rng.randf() < (1.0 - teller.tv("honesty")) * 0.35 + teller.tv("imagination") * 0.25:
 		b["level"] = int(b["level"]) + 1
@@ -625,12 +625,12 @@ func gossip(teller, listener) -> void:
 	sim.log_event("%s whispers to %s: \"%s\"%s" % [sim.link(teller), sim.link(listener), rumour_text(b), note], false)
 	if rng.randf() > trust:
 		listener.say(lm.voiced("Hm. I do not believe."))
-		return
+		return rumour_text(b)
 	b["source"] = "heard from " + teller.short_name()
 	lm.beliefs[b["key"]] = b
 	var about = sim.by_id.get(int(b["about"]), null)
 	if about == null:
-		return
+		return rumour_text(b)
 	if float(b["valence"]) < 0.0:
 		var rr: Dictionary = listener.rel_to(about.id)
 		rr["respect"] = float(rr["respect"]) - 0.05 * float(b["juicy"])
@@ -646,10 +646,11 @@ func gossip(teller, listener) -> void:
 			about.mind.feel("anger", 0.5)
 			about.mind.remember("Scolded by the Prior for something I did not do!", 0.8, ["humiliated"], [], [listener.id], -0.8)
 			about.say(about.mind.voiced("I did not! Who say this?!"))
+	return rumour_text(b)
 
 
 ## Strong stories get told at meals (§5, "memories become stories").
-func share_story(teller, listener) -> void:
+func share_story(teller, listener) -> String:
 	var tm = teller.mind
 	var best: Dictionary = {}
 	for mm in tm.memories:
@@ -658,14 +659,15 @@ func share_story(teller, listener) -> void:
 			best = mm
 			break
 	if best.is_empty():
-		return
+		return ""
 	best.get_or_add("told_to", {})[listener.id] = true
 	var k := "story:%d:%s" % [teller.id, str(best["text"]).md5_text().substr(0, 8)]
 	if listener.mind.beliefs.has(k):
-		return
+		return ""
 	listener.mind.beliefs[k] = {"key": k, "kind": "rumour", "about": teller.id, "partner": -1, "action": "", "level": 0,
 		"truth": true, "secret": false, "juicy": 0.4, "valence": 0.2, "source": "told by " + teller.short_name(), "day": sim.day(),
 		"text": "{who} says: \"%s\"" % best["text"]}
+	return str(best["text"])
 
 
 # ================================================================ outcomes of special actions

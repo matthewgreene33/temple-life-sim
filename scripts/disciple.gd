@@ -960,6 +960,9 @@ func make_plan(key: String) -> Array:
 			var near: Vector2i = friend.tile + Vector2i(1, 0)
 			if not map.walkable(near):
 				near = friend.tile
+			if sim.conversations_enabled:
+				return [{"walk": near, "text": "Looking for %s to talk" % friend.short_name()},
+					{"call": sim.conversations.approach.bind(self, friend)}]
 			return [{"walk": near, "text": "Looking for %s to chat" % friend.short_name()},
 				{"act": "chat", "mins": 10.0, "text": "Chatting with %s" % friend.short_name(), "face_who": friend,
 					"done": Callable(sim, "chat_finished").bind(self, friend)}]

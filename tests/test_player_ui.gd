@@ -259,6 +259,7 @@ func test_talk_follows_a_moving_target() -> void:
 		return
 	var start: Vector2i = sim.map.BOARD_FRONT + Vector2i(0, 1)
 	_place(sim, start)
+	who._abort()
 	who.tile = start + Vector2i(4, 0)
 	m._order({"kind": "talk", "who": who})
 	var moved := false
@@ -269,7 +270,70 @@ func test_talk_follows_a_moving_target() -> void:
 			moved = true
 			who.tile = start + Vector2i(4, 3)   # they wander off mid-walk
 		guard += 1
-	assert_eq(p.activity, "chat", "the player catches up and talks")
+	assert_eq(sim.conversations.partner(), who, "the player catches up to the selected person")
+	assert_not_null(m._conversation_panel, "the conversation UI opens")
+	assert_eq(p.activity, "", "there is no timed player chat")
+	assert_eq(sim.speed_index, 0, "the world pauses during the exchange")
+	if sim.conversations.partner() != who:
+		H.stop(sim)
+		return
+	who.mood = -0.5
+	var social := float(p.mind.needs["social"])
+	m._conversation_panel._choices.get_child(0).pressed.emit()
+	assert_true("hard day" in sim.conversations.active["lines"][1]["text"], "the reply reflects the person's mood")
+	m.act("conversation_choice", ["warm"])
+	m.act("conversation_choice", ["training"])
+	assert_eq(sim.conversations.active["lines"].size(), 6, "the same transcript contains a reply and another topic")
+	assert_true(float(p.mind.needs["social"]) < social, "talking satisfies the player's social need")
+	m.act("conversation_leave")
+	assert_true(sim.conversations.active.is_empty(), "leaving closes the exchange")
+	assert_eq(sim.speed_index, 1, "leaving restores the previous clock speed")
+	H.stop(sim)
+
+
+func test_npc_talk_to_player_opens_a_conversation_you_can_answer_or_leave() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var p = m.player
+	var npc = sim.cast[0]
+	p._abort()
+	npc._abort()
+	p.tile = sim.map.BOARD_FRONT
+	npc.tile = p.tile + Vector2i(0, 1)
+	var prediction: String = sim.conversations._preferred_topic(npc, p)
+	var before := float(p.rel_to(npc.id)["affection"])
+	npc.plan = [{"call": sim.conversations.approach.bind(npc, p)}]
+	npc._next_step()
+	assert_eq(sim.conversations.active.get("opener"), npc.id, "the NPC speaks first")
+	assert_eq(sim.conversations.active.get("pending"), prediction, "the opening has a context-driven topic")
+	assert_not_null(m._conversation_panel, "receiving Talk to opens the UI")
+	assert_eq(float(p.rel_to(npc.id)["affection"]), before, "being approached does not force a relationship gain")
+	m.act("conversation_choice", ["warm"])
+	assert_true(m.knowledge.knows_name(npc), "answering introduces the NPC")
+	assert_eq(sim.conversations.active["lines"].size(), 3, "the NPC answers your reply")
+	m.act("conversation_choice", ["duty" if prediction != "duty" else "training"])
+	assert_eq(sim.conversations.active["lines"].size(), 5, "you can ask a question in return")
+	m.act("conversation_leave")
+	assert_true(sim.conversations.active.is_empty(), "you can leave an incoming conversation")
+	H.stop(sim)
+
+
+func test_npc_to_npc_talk_to_uses_shared_conversation_effects() -> void:
+	var sim = _start()
+	var a = sim.cast[0]
+	var b = sim.cast[1]
+	a._abort()
+	b._abort()
+	a.tile = sim.map.BOARD_FRONT
+	b.tile = a.tile + Vector2i(0, 1)
+	a.mind.needs["social"] = 0.9
+	b.mind.needs["social"] = 0.9
+	var before := float(b.rel_to(a.id)["affection"])
+	a.plan = [{"call": sim.conversations.approach.bind(a, b)}]
+	a._next_step()
+	assert_true(float(b.mind.needs["social"]) < 0.9, "the same turn effects satisfy an NPC's social need")
+	assert_true(float(b.rel_to(a.id)["affection"]) > before, "the exchange changes their relationship")
+	assert_true(sim.conversations.active.is_empty(), "NPCs finish their exchange without opening the player UI")
 	H.stop(sim)
 
 

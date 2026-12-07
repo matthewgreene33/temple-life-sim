@@ -127,6 +127,7 @@ var env                        # fire, smoke and temperature (scripts/env/enviro
 var ui
 var combat_view     # the cinematic fight view (scripts/combat_view/combat_view.gd)
 var mode            # play/watch mode, the player character, camera and director (watch/play_mode.gd)
+var conversations
 var camera: Camera2D
 var cast: Array = []
 var by_id := {}
@@ -191,6 +192,7 @@ var drag_distress_enabled := true
 var escort_meetings_enabled := true
 var escort_encounters_enabled := true
 var player_escorts_enabled := true
+var conversations_enabled := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -216,6 +218,7 @@ func _ready() -> void:
 		escort_meetings_enabled = bool(replay.get("escort_meetings_enabled", false))
 		escort_encounters_enabled = bool(replay.get("escort_encounters_enabled", false))
 		player_escorts_enabled = bool(replay.get("player_escorts_enabled", false))
+		conversations_enabled = bool(replay.get("conversations_enabled", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():
@@ -343,6 +346,7 @@ func _ready() -> void:
 	camera.make_current()
 
 	mode = PlayMode.new()
+	conversations = preload("res://scripts/social/conversation.gd").new(self)
 	mode.sim = self
 	add_child(mode)
 	gear.setup(self)   # PlayMode adds the player character to the cast.
@@ -562,6 +566,7 @@ func _sim_step(m: float) -> void:
 		animals.step(m)
 	if authority != null:
 		authority.npc_step(m)
+	mode.check_conversation()
 
 
 func _once(key: String) -> bool:
@@ -1128,6 +1133,8 @@ func pick_chat_partner(d):
 	for o in cast:
 		if o == d or o.asleep or o.activity in ["pray", "lead_prayer", "cook", "steal", "hide"]:
 			continue
+		if conversations_enabled and not conversations.can_approach(d, o):
+			continue
 		var r: Dictionary = d.rel_to(o.id)
 		if float(r["grudge"]) > 0.3:
 			continue
@@ -1567,6 +1574,8 @@ func _finish_replay() -> void:
 	ui.hide_loading()
 	ui.rebuild_feed()
 	set_speed(0)
+	if not conversations.active.is_empty():
+		mode.show_conversation()
 	var same: bool = SeasonSave.fingerprint(self) == str(replay.get("check", ""))
 	print("Season restored in %.1f s (%d minutes replayed, %s)" % [(Time.get_ticks_msec() - _loading_t0) / 1000.0, steps, "exact" if same else "DRIFTED"])
 	if same:

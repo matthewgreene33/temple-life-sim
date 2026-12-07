@@ -92,6 +92,38 @@ func test_saved_season_replays_exactly() -> void:
 	H.stop(b)
 
 
+func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
+	var sim := H.start(tree, SEED)
+	H.advance(sim, 160)
+	if not sim.conversations.active.is_empty():
+		sim.mode.act("conversation_leave")
+	var p = sim.mode.player
+	var neighbors: Array = sim.cast.filter(func(d): return sim.conversations.can_approach(p, d))
+	assert_true(not neighbors.is_empty(), "another disciple is available to talk")
+	if neighbors.is_empty():
+		H.stop(sim)
+		return
+	var other = neighbors.front()
+	var end: Vector2i = p.NO_STEP
+	sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
+	sim.mode.act("talk_to", [other.id])
+	sim.mode.act("conversation_choice", ["check_in"])
+	sim.mode.act("conversation_choice", ["warm"])
+	assert_true(not sim.conversations.active.is_empty(), "the player has an unfinished conversation")
+	var expected: Dictionary = sim.conversations.active.duplicate(true)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SeasonSave.snapshot(sim)))
+	H.stop(sim)
+
+	MainScript._pending_load = data
+	var restored := H.start(tree, 1)
+	while restored.replaying:
+		restored._replay_chunk()
+	assert_eq(SeasonSave.fingerprint(restored), str(data["check"]), "dialogue and simulation replay exactly")
+	assert_eq(restored.conversations.active, expected, "the same transcript and pending choices are restored")
+	assert_not_null(restored.mode._conversation_panel, "the conversation is visible after loading")
+	H.stop(restored)
+
+
 func test_unreadable_save_is_kept_as_bad() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	for f in ["season.json", "season.json.bad", "world.json", "world.json.bad"]:

@@ -300,6 +300,9 @@ func _person_near(t: Vector2i):
 
 
 func _talk(o) -> void:
+	if sim.conversations_enabled:
+		sim.mode.start_conversation(o)
+		return
 	if o.asleep:
 		say("(%s is asleep. Better not.)" % o.given_name)
 		return

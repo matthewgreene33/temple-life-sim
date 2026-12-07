@@ -23,6 +23,7 @@ const MindGenerator = preload("res://scripts/mind/mind_generator.gd")
 const Knowledge = preload("res://scripts/watch/knowledge.gd")
 const Director = preload("res://scripts/watch/director.gd")
 const Shroud = preload("res://scripts/watch/shroud.gd")
+const ConversationPanel = preload("res://scripts/ui/conversation_panel.gd")
 
 const PLAY_MAX_SPEED := 3          # index into main.SPEEDS: 4x is the fastest in play mode
 const SKIP_SPEED := 240.0          # game minutes per real second while skipping
@@ -63,6 +64,8 @@ var _menu: PopupMenu
 var _menu_actions: Array = []
 var _rc_pos := Vector2.ZERO
 var _rc_dragged := false
+var _conversation_panel
+var _conversation_speed := 0
 
 
 func _ready() -> void:
@@ -467,6 +470,8 @@ func set_watch(on: bool) -> void:
 func _set_watch(on: bool, temporary := false) -> void:
 	if not on and (not escort_route.is_empty() or escort_needs_replacement):
 		return
+	if on and not sim.conversations.active.is_empty():
+		_end_conversation()
 	watch = on
 	if not temporary:
 		start_watch = on
@@ -539,7 +544,7 @@ func skip_to_next_event() -> void:
 # ---------------------------------------------------------------- per frame
 
 func _process(delta: float) -> void:
-	if replaying:
+	if replaying or not sim.conversations.active.is_empty():
 		return
 	var paused: bool = sim.speed_index == 0 and not skipping
 	if skipping and sim.total_minutes >= skip_until:
@@ -670,6 +675,10 @@ func _left_click_walk(world: Vector2) -> bool:
 func handle_input(event: InputEvent) -> bool:
 	if replaying:
 		return true   # the Season is being restored: hands off until it is done
+	if not sim.conversations.active.is_empty():
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			act("conversation_leave")
+		return true
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not watch:
 		if _left_click_walk(sim.get_global_mouse_position()):
 			return true
@@ -740,6 +749,49 @@ func toggle_director() -> void:
 func _resume_for_action() -> void:
 	if not watch and not replaying and sim.speed_index == 0:
 		sim.set_speed(sim.speed_before_pause)
+
+
+func can_open_conversation(outgoing: bool) -> bool:
+	return not watch and _elder_dialog == null and escort_route.is_empty() \
+		and not escort_needs_replacement and not player.is_stepping() \
+		and (outgoing or _chore == "") \
+		and (sim.combat_view == null or not sim.combat_view.active)
+
+
+func start_conversation(other) -> void:
+	if not sim.conversations.begin(player, other) and not replaying:
+		_toast("They’re unavailable to talk right now. Try again later.")
+
+
+func show_conversation() -> void:
+	if replaying or sim.replaying:
+		return
+	if not sim.conversations.is_current():
+		_end_conversation()
+		return
+	if _conversation_panel == null:
+		_conversation_speed = sim.speed_index
+		skipping = false
+		sim.pause_at_step()
+		_conversation_panel = ConversationPanel.new()
+		_conversation_panel.mode = self
+		sim.ui.add_child(_conversation_panel)
+	_conversation_panel.refresh()
+
+
+func _end_conversation() -> void:
+	sim.conversations.finish()
+	if _conversation_panel != null:
+		_conversation_panel.hide()
+		_conversation_panel.queue_free()
+		_conversation_panel = null
+		if not replaying and not sim.replaying:
+			sim.set_speed(_conversation_speed)
+
+
+func check_conversation() -> void:
+	if not sim.conversations.active.is_empty() and not sim.conversations.is_current():
+		_end_conversation()
 
 
 func _interact() -> void:
@@ -1142,6 +1194,8 @@ func _do_drum() -> void:
 func _order(o: Dictionary) -> void:
 	if watch or player.rescuer != null:
 		return
+	if not sim.conversations.active.is_empty():
+		act("conversation_leave")
 	if not o.get("chore", false) and _chore != "":
 		_chore_stop("")   # anything you order yourself interrupts a running chore
 	_resume_for_action()
@@ -1266,6 +1320,8 @@ func _arrive(o: Dictionary) -> void:
 				player.facing = who.tile - player.tile
 			if o["kind"] == "challenge":
 				post_challenge(who)
+			elif sim.conversations_enabled:
+				act("talk_to", [who.id])
 			else:
 				act("interact", [player.facing.x, player.facing.y])
 		"call":
@@ -2486,7 +2542,7 @@ func act(c: String, a: Array = []):
 		return
 	if not watch and not replaying and sim.speed_index == 0:
 		match c:
-			"watch", "take_over", "read_board", "open_own_chest", "nudge", "chore":
+			"watch", "take_over", "read_board", "open_own_chest", "nudge", "chore", "conversation_choice", "conversation_leave":
 				pass
 			"interact":
 				var action: Dictionary = player.available_action()
@@ -2545,6 +2601,18 @@ func _exec(c: String, a: Array):
 		"interact":
 			player.facing = Vector2i(int(a[0]), int(a[1]))
 			return player.interact()
+		"talk_to":
+			var other = _who(a[0])
+			if is_instance_valid(other) and player.tile.distance_to(other.tile) == 1.0:
+				player.facing = other.tile - player.tile
+			start_conversation(other)
+		"conversation_choice":
+			if sim.conversations.choose(str(a[0])):
+				show_conversation()
+			elif not sim.conversations.is_current():
+				_end_conversation()
+		"conversation_leave":
+			_end_conversation()
 		"watch":
 			_set_watch(bool(a[0]))
 		"pickpocket":
