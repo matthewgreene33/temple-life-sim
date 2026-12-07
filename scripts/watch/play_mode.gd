@@ -2268,6 +2268,8 @@ func on_event(entry: Dictionary) -> void:
 	else:
 		knowledge.judge(entry)
 		_note_seen(entry, ids)
+	if sim.witness_conversations_enabled and sim.get("word") != null and entry["public"] and not ids.is_empty() and sim.by_id.has(ids[0]):
+		sim.word.note_public_deed(sim.by_id[ids[0]], entry["text"])
 	if entry_visible(entry):
 		if sim.ui != null and sim.ui.alerts != null:
 			sim.ui.alerts.on_entry(entry)
@@ -2748,7 +2750,9 @@ func _exec(c: String, a: Array):
 			var ws: Array = sim.word.player_saw
 			var wi := int(a[2])
 			if wi >= 0 and wi < ws.size():
-				_tattle(_who(a[0]), _who(a[1]), ws[wi])
+				var who = _who(a[1])
+				if not sim.witness_conversations_enabled or (is_instance_valid(who) and sim.word.player_seen_of(who).has(ws[wi])):
+					_tattle(_who(a[0]), who, ws[wi])
 		"beast_bout":
 			_beast_bout(str(a[0]))
 		"engage":

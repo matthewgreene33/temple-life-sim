@@ -1,6 +1,10 @@
 extends RefCounted
 ## Both played and autonomous conversations use these topics, responses and consequences.
 
+const Word = preload("res://scripts/word.gd")
+const WitnessDialogue = preload("res://scripts/social/witness_dialogue.gd")
+const OBSERVATION_LIMIT := 8
+
 const TOPICS := {
 	"check_in": "How are you holding up?",
 	"duty": "How is your work going?",
@@ -9,6 +13,14 @@ const TOPICS := {
 	"story": "Tell me about something you remember.",
 	"relationship": "How do things stand between us?",
 }
+const EXTRA_TOPICS := {
+	"home": "Where did you grow up?",
+	"hall": "What is your place in the temple?",
+	"faith": "What do you make of the temple’s practices?",
+	"meal": "What do you think of the food here?",
+	"plans": "What are you hoping to do this Season?",
+	"rest": "When did you last get some rest?",
+}
 const FOLLOW_UPS := {
 	"check_in": ["Thank you for telling me.", "I’m here if you need to talk.", "You can tell me how it really is."],
 	"duty": ["I see how the work is going.", "I appreciate the work you do.", "Would you have chosen the same duty?"],
@@ -16,6 +28,12 @@ const FOLLOW_UPS := {
 	"news": ["I’ll keep that in mind.", "Thank you for trusting me.", "Did you see it yourself?"],
 	"story": ["I’ll remember that.", "I’m glad you shared it with me.", "Is there more to that story?"],
 	"relationship": ["I hear you.", "I’d like us to get along.", "I’d rather we were honest with each other."],
+	"home": ["That sounds far from here.", "I’m glad you told me about home.", "Would you go back if you could?"],
+	"hall": ["I was wondering how it worked.", "The temple needs people who take that seriously.", "Are you happy where you are?"],
+	"faith": ["I’ve wondered about that too.", "I respect what it means to you.", "What happens when doubt creeps in?"],
+	"meal": ["We’ll see what the kitchen has next.", "I appreciate what goes into feeding us.", "What would you cook if it were up to you?"],
+	"plans": ["I’ll be interested to see how it goes.", "I hope things go well for you.", "What’s standing in your way?"],
+	"rest": ["I hope you get the chance to sit down.", "Look after yourself today.", "Can the work wait a little?"],
 }
 const TONES := ["listen", "warm", "direct"]
 const MAX_EXCHANGES := 4
@@ -66,14 +84,24 @@ func begin(a, b) -> bool:
 		return false
 	cooldowns[_pair(a, b)] = sim.total_minutes + COOLDOWN
 	var session := _session(a, b)
+	var observation := _offered_observation(a, b)
 	if played:
 		active = session
 		if a != player:
 			next_invitation_at = sim.total_minutes + INVITATION_COOLDOWN
-			var topic := _preferred_topic(a, b)
-			_question(session, a, topic)
-			session["pending"] = topic
+			if observation.is_empty():
+				var topic := _preferred_topic(a, b)
+				_question(session, a, topic)
+				session["pending"] = topic
+			else:
+				_share_observation(session, a, b, observation)
 		sim.mode.show_conversation()
+	elif not observation.is_empty():
+		_share_observation(session, a, b, observation)
+		_respond_to_observation(session, b, a, "care" if b.tv("kindness") > 0.55 else "reserve")
+		a.say(str(session["lines"][0]["text"]))
+		var theirs: Array = session["lines"].filter(func(line): return line["speaker"] == b.id)
+		b.say(str(theirs.back()["text"]))
 	else:
 		_ask(session, a, b, _preferred_topic(a, b))
 		_respond(session, a, b, "warm" if a.tv("kindness") > 0.55 else "listen")
@@ -107,6 +135,14 @@ func choices() -> Array:
 	var out: Array = []
 	if active.is_empty() or int(active["exchanges"]) >= MAX_EXCHANGES:
 		return out
+	if active.has("witness_turn"):
+		var turn: Dictionary = active["witness_turn"]
+		return WitnessDialogue.replies(turn["record"], sim.mode.player, turn["teller"], _subject(turn["record"]))
+	if active.get("witness_menu", false):
+		for record in _shareable(active, sim.mode.player):
+			out.append(["witness_show:" + Word.observation_key(record), record["line"]])
+		out.append(["witness_back", "Back to topics"])
+		return out
 	if active["pending"] != "":
 		if active["opener"] != sim.mode.player.id and active["exchanges"] == 0:
 			return [["warm", "Answer warmly"], ["listen", "Give a simple answer"], ["direct", "Keep it private"]]
@@ -117,6 +153,14 @@ func choices() -> Array:
 	for id in TOPICS:
 		if not active["used"].has(id):
 			out.append([id, TOPICS[id]])
+	if sim.witness_conversations_enabled:
+		for id in EXTRA_TOPICS:
+			if not active["used"].has(id):
+				out.append([id, EXTRA_TOPICS[id]])
+		if not _shareable(active, sim.mode.player).is_empty():
+			out.push_front(["witness_menu", "Talk about something you saw"])
+		if not active["used"].has("ask_witness"):
+			out.push_front(["ask_witness", "What have you seen with your own eyes?"])
 	return out
 
 
@@ -125,7 +169,19 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
-	if active["pending"] != "":
+	if id.begins_with("witness_reply:"):
+		_respond_to_observation(active, player, other, id.trim_prefix("witness_reply:"))
+	elif id.begins_with("witness_show:"):
+		var record := _find_observation(active, player, id.trim_prefix("witness_show:"))
+		active.erase("witness_menu")
+		_share_observation(active, player, other, record)
+	elif id == "witness_menu":
+		active["witness_menu"] = true
+	elif id == "witness_back":
+		active.erase("witness_menu")
+	elif id == "ask_witness":
+		_ask_for_observation(active, player, other)
+	elif active["pending"] != "":
 		if active["opener"] == other.id and active["exchanges"] == 0:
 			_answer_invitation(active, player, other, id)
 		else:
@@ -139,13 +195,107 @@ func finish() -> void:
 	active = {}
 
 
+func _shareable(session: Dictionary, teller) -> Array:
+	var observations: Array = sim.word.recent_observations(teller)
+	return observations.filter(func(r): return not session["used"].has(Word.observation_key(r))).slice(0, OBSERVATION_LIMIT)
+
+
+func _find_observation(session: Dictionary, teller, key: String) -> Dictionary:
+	for record in _shareable(session, teller):
+		if Word.observation_key(record) == key:
+			return record
+	return {}
+
+
+func _subject(record: Dictionary) -> String:
+	var who = sim.by_id.get(record["who"])
+	return who.short_name() if is_instance_valid(who) else "that disciple"
+
+
+func _willing_to_share(teller, listener) -> bool:
+	var relation: Dictionary = teller.rel_to(listener.id)
+	return float(relation["grudge"]) <= 0.25 and float(relation["affection"]) >= -0.15
+
+
+func _offered_observation(teller, listener) -> Dictionary:
+	if not sim.witness_conversations_enabled or teller == sim.mode.player and not sim.mode.watch:
+		return {}
+	if teller.tv("sociability") < 0.55 or not _willing_to_share(teller, listener):
+		return {}
+	var records := _shareable({"used": {}}, teller)
+	return records[0] if not records.is_empty() else {}
+
+
+func _ask_for_observation(session: Dictionary, asker, witness) -> void:
+	session["used"]["ask_witness"] = true
+	_line(session, asker, "What have you seen with your own eyes?")
+	var records := _shareable(session, witness)
+	if not records.is_empty() and _willing_to_share(witness, asker):
+		_share_observation(session, witness, asker, records[0])
+	else:
+		_line(session, witness, "Nothing firsthand that I’m ready to talk about.")
+		_connect(session, asker, witness, 0.005)
+		_end_exchange(session)
+
+
+func _share_observation(session: Dictionary, teller, listener, record: Dictionary) -> void:
+	var key := Word.observation_key(record)
+	session["used"][key] = true
+	session["witness_turn"] = {"record": record.duplicate(), "teller": teller.id}
+	_line(session, teller, WitnessDialogue.statement(record, teller, listener))
+	if sim.mode.watch or listener != sim.mode.player:
+		var corroborated: bool = sim.word.recent_observations(listener).any(
+			func(r): return Word.observation_key(r) == key)
+		_line(session, listener, WitnessDialogue.reaction(record, listener, teller, corroborated))
+		_connect(session, teller, listener, 0.007)
+		_remember_account(listener, teller, record)
+
+
+func _remember_account(listener, teller, record: Dictionary) -> void:
+	if listener.id == record["who"]:
+		return
+	var text := "Heard %s say they saw this: %s" % [teller.short_name(), record["line"]]
+	if not listener.mind.memories.any(func(memory): return memory["text"] == text):
+		listener.mind.remember(text, 0.55, ["hearsay"], [], [teller.id, record["who"]], 0.0)
+
+
+func _respond_to_observation(session: Dictionary, speaker, other, reply: String) -> void:
+	var turn: Dictionary = session["witness_turn"]
+	var record: Dictionary = turn["record"]
+	var teller = speaker if speaker.id == turn["teller"] else other
+	var label: Array = WitnessDialogue.replies(record, speaker, teller.id, _subject(record)).filter(
+		func(choice): return choice[0] == "witness_reply:" + reply)
+	_line(session, speaker, label[0][1])
+	if reply == "details":
+		_line(session, teller, WitnessDialogue.details(record, sim))
+		if speaker == teller:
+			_line(session, other, "That helps place it. Thank you.")
+	elif reply == "care":
+		_line(session, other, "I’m glad you heard me out." if other == teller else "I’ll give it some thought.")
+	else:
+		_line(session, other, "Fair. We each know only what we saw ourselves.")
+	if speaker != teller and reply != "reserve":
+		_remember_account(speaker, teller, record)
+	_connect(session, speaker, other, 0.02 if reply == "care" else 0.005)
+	session.erase("witness_turn")
+	_end_exchange(session)
+
+
 func _preferred_topic(a, b) -> String:
 	if a.mood < -0.25 or b.mood < -0.25 or a.mind.needs.get("social", 0.0) > 0.65:
 		return "check_in"
+	if sim.witness_conversations_enabled:
+		if b.hunger > 0.65:
+			return "meal"
+		if b.energy < 0.35:
+			return "rest"
 	if not a.mind.beliefs.is_empty() and a.tv("sociability") > 0.55:
 		return "news"
 	if a.job != "" and not a.chores_done:
 		return "duty"
+	if sim.witness_conversations_enabled:
+		var topics := ["training", "story", "home", "hall", "faith", "plans"]
+		return topics[posmod(hash([a.id, b.id, sim.day()]), topics.size())]
 	return "training" if a.tv("diligence") > 0.5 else "story"
 
 
@@ -155,7 +305,7 @@ func _line(session: Dictionary, speaker, text: String) -> void:
 
 func _question(session: Dictionary, speaker, topic: String) -> void:
 	session["used"][topic] = true
-	_line(session, speaker, TOPICS[topic])
+	_line(session, speaker, TOPICS.get(topic, EXTRA_TOPICS.get(topic, "")))
 
 
 func _ask(session: Dictionary, asker, listener, topic: String) -> void:
@@ -201,7 +351,9 @@ func _follow_up(session: Dictionary, speaker, other, tone: String) -> void:
 				amount = -0.025
 				other.mind.feel("anger", 0.10)
 			else:
-				if topic == "news":
+				if sim.witness_conversations_enabled and EXTRA_TOPICS.has(topic):
+					reaction = _direct_follow_up(other, topic, reaction)
+				elif topic == "news":
 					reaction = "Take it for what it is. News travels faster than certainty here."
 	_line(session, other, reaction)
 	_connect(session, speaker, other, amount)
@@ -225,9 +377,41 @@ func _plain_follow_up(speaker, topic: String) -> String:
 			return "Funny what stays with you, isn’t it?"
 		"relationship":
 			return "We’ll see how we treat each other after today."
+		"home":
+			return "I think of it differently the longer I’m here."
+		"hall":
+			return "A title matters less when there’s work in front of you."
+		"faith":
+			return "Most days I learn more by showing up than by having an answer."
+		"meal":
+			return "Whatever’s served, it tastes better when there’s time to sit with someone."
+		"plans":
+			return "We’ll see what the Season gives us to work with."
+		"rest":
+			return "I’ll try to find a little time for myself after this."
 	if speaker.mood < -0.25:
 		return "It helps a little to say it aloud."
 	return "Thank you for stopping to ask."
+
+
+func _direct_follow_up(speaker, topic: String, fallback: String) -> String:
+	match topic:
+		"home":
+			return "I’d return for a visit, if time and the road allowed." if not str(speaker.home).is_empty() \
+				else "I don’t have a place in mind to return to."
+		"hall":
+			return "I’m still finding my place." if speaker.hall == "No hall" else "There’s more I want to learn where I am."
+		"faith":
+			return "I keep practicing. Sometimes that’s enough for the day." if speaker.tv("piety") >= 0.55 \
+				else "I ask someone who’s been here longer and see what they say."
+		"meal":
+			return "Something warm we could all share. A good pot of rice would do."
+		"plans":
+			return "Time, mostly. The day fills up quickly here."
+		"rest":
+			return "My duty still needs doing. I’ll rest after." if speaker.job != "" and not speaker.chores_done \
+				else "It probably can. I’ll try to take a moment."
+	return fallback
 
 
 func _connect(session: Dictionary, a, b, amount: float) -> void:
@@ -291,4 +475,42 @@ func _answer(speaker, listener, topic: String) -> String:
 			if affection < -0.15:
 				return "We haven’t got along well so far."
 			return "I don’t know you well yet. That can change."
+		"home":
+			if guarded or str(speaker.home).is_empty():
+				return "I don’t talk much about where I came from."
+			return _day_line(speaker, topic, ["I grew up in %s. I still think of it when things get quiet.",
+				"I’m from %s. Coming to the mountain took some getting used to."]) % speaker.home
+		"hall":
+			if speaker.hall == "No hall":
+				return "I’m a %s. I haven’t joined a hall." % str(speaker.rank).to_lower()
+			return _day_line(speaker, topic, ["I serve in %s. Most days there’s plenty to learn.",
+				"%s is where I spend most of my time here."]) % speaker.hall
+		"faith":
+			if speaker.tv("piety") < 0.35:
+				return "I follow the practices. I’m still deciding what I believe."
+			var place: String = sim.map.room_name("buddha_hall")
+			return _day_line(speaker, topic, ["I find some peace in %s before the day gets busy.",
+				"The time I spend in %s helps me think more clearly."]) % place
+		"meal":
+			if speaker.hunger > 0.65:
+				return "I’m hungry enough that I’m looking forward to whatever comes next."
+			if sim.kitchen.food_for(speaker):
+				return "There’s %s at the table. I’m glad we have a hot meal." % sim.kitchen.meal["dish"]
+			return "I’ll see what the cook serves at the next gong."
+		"plans":
+			if not guarded and float(speaker.rel_to(listener.id)["affection"]) >= 0.3:
+				var ambition: String = speaker.mind.ambition.get("name", "")
+				if not ambition.is_empty():
+					return "This Season, what I’m working toward is this: %s." % ambition.trim_suffix(".")
+			return "For now I’m keeping my plans close. There’s enough to do today."
+		"rest":
+			if speaker.energy < 0.35:
+				return "I haven’t had enough. I could use a proper rest."
+			if speaker.energy > 0.75:
+				return "I slept well enough. It makes the morning easier."
+			return "I’ve had some rest, though I wouldn’t say no to a quiet moment."
 	return "I’m not sure what to say."
+
+
+func _day_line(speaker, topic: String, lines: Array) -> String:
+	return lines[posmod(hash([speaker.id, sim.day(), topic]), lines.size())]

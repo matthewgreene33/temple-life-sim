@@ -8,6 +8,7 @@ var _portrait
 var _name: Label
 var _transcript: RichTextLabel
 var _choices: VBoxContainer
+var _choice_scroll: ScrollContainer
 var _leave: Button
 
 
@@ -50,8 +51,13 @@ func _ready() -> void:
 	_transcript.custom_minimum_size.y = clampf(viewport.y - 410.0, 106.0, 220.0)
 	_transcript.scroll_following = true
 	column.add_child(_transcript)
+	_choice_scroll = ScrollContainer.new()
+	_choice_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_choice_scroll.follow_focus = true
+	column.add_child(_choice_scroll)
 	_choices = VBoxContainer.new()
-	column.add_child(_choices)
+	_choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_choice_scroll.add_child(_choices)
 
 
 func refresh() -> void:
@@ -78,10 +84,14 @@ func refresh() -> void:
 	for choice in system.choices():
 		var response := Button.new()
 		response.text = choice[1]
+		response.tooltip_text = choice[1]
+		response.clip_text = true
 		response.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var id: String = choice[0]
 		response.pressed.connect(func(): mode.act("conversation_choice", [id]))
 		_choices.add_child(response)
+	_choice_scroll.custom_minimum_size.y = minf(_choices.get_child_count() * 36.0, 184.0)
+	_choice_scroll.scroll_vertical = 0
 	if _choices.get_child_count() == 0:
 		_leave.grab_focus()
 	else:

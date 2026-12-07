@@ -36,6 +36,7 @@ static func snapshot(sim) -> Dictionary:
 		"escort_encounters_enabled": sim.escort_encounters_enabled,
 		"player_escorts_enabled": sim.player_escorts_enabled,
 		"conversations_enabled": sim.conversations_enabled,
+		"witness_conversations_enabled": sim.witness_conversations_enabled,
 		"label": label_for(sim),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"season_seed": sim.season_seed,

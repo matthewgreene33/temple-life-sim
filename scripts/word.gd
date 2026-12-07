@@ -79,6 +79,7 @@ var reports := {}                 # witness id -> Array of incident ids they are
 var exposed := {}                 # culprit id -> {witness id: incident id} the culprit knows about
 var tried := {}                   # "culprit:witness" -> methods already tried
 var player_saw: Array = []        # what the player's own eyes saw: {who, what, offence, t, inc}
+var public_deeds_seen := {}       # observer id -> recent ordinary deeds the observer could see
 var cases: Array = []             # {inc, reporter, authority, t, tries, status}
 var stats := {"seen": 0, "set_off": 0, "kept_quiet": 0, "delivered": 0, "judged": 0, "expelled": 0,
 	"bribed": 0, "threatened": 0, "held": 0, "knocked_out": 0, "killed": 0, "refused": 0, "buried": 0, "fled": 0}
@@ -500,11 +501,16 @@ func note_player_saw(who, what: String, offence: String = "", inc_id: int = -1, 
 	if who == null or _is_player(who):
 		return
 	var now: float = sim.total_minutes
+	var observer: int = sim.mode.player.id if sim.witness_conversations_enabled else -1
 	for r in player_saw:
-		if r["who"] == who.id and r["what"] == what and now - float(r["t"]) < 30.0:
+		if r.get("observer", -1) == observer and r["who"] == who.id and r["what"] == what and now - float(r["t"]) < 30.0:
 			return
 	var label: String = line if line != "" else "%s %s" % [who.short_name(), what]
-	player_saw.append({"who": who.id, "what": what, "line": label, "offence": offence if offence != "" else classify(what), "t": now, "inc": inc_id})
+	var record := {"who": who.id, "what": what, "line": label, "offence": offence if offence != "" else classify(what), "t": now, "inc": inc_id}
+	if observer >= 0:
+		record["observer"] = observer
+		record["room"] = sim.map.room_name(sim.map.room_at(who.tile))
+	player_saw.append(record)
 	while player_saw.size() > 80:
 		player_saw.remove_at(0)
 
@@ -515,8 +521,70 @@ func player_seen_of(who) -> Array:
 	var out: Array = []
 	for i in range(player_saw.size() - 1, -1, -1):
 		var r: Dictionary = player_saw[i]
-		if r["who"] == who.id and now - float(r["t"]) <= PLAYER_MEMORY and not r.get("told", false):
+		if r["who"] == who.id and now - float(r["t"]) <= PLAYER_MEMORY and not r.get("told", false) \
+				and (not sim.witness_conversations_enabled or r.get("observer", -1) == sim.mode.player.id):
 			out.append(r)
+	return out
+
+
+static func observation_key(record: Dictionary) -> String:
+	var incident: int = record.get("inc", -1)
+	if incident >= 0:
+		return "incident:%d" % incident
+	return "seen:%d:%d:%s" % [record["who"], int(record["t"]), str(record["what"]).sha256_text().substr(0, 12)]
+
+
+## Capture visible day-to-day actions. Crimes still go through the incident witnesses above.
+func note_public_deed(actor, text: String) -> void:
+	var link: String = sim.link(actor)
+	var at := text.find(link)
+	if at < 0:
+		return
+	var what := text.substr(at + link.length()).strip_edges()
+	if not ["finishes ", "sets a tray ", "lays "].any(func(verb): return what.begins_with(verb)):
+		return
+	var plain := RegEx.new()
+	plain.compile("\\[[^\\]]*\\]")
+	what = plain.sub(what, "", true).left(140)
+	var record := {"who": actor.id, "what": what, "line": "%s %s" % [actor.short_name(), what],
+		"offence": "", "t": sim.total_minutes, "inc": -1,
+		"room": sim.map.room_name(sim.map.room_at(actor.tile))}
+	var sight := NIGHT_SIGHT if sim.is_night_for(actor) else SIGHT
+	for observer in sim.cast:
+		if observer == actor or _is_player(observer) or not _active(observer) or observer.asleep \
+				or _dist(observer.tile, actor.tile) > sight or not can_see(observer, actor):
+			continue
+		var deeds: Array = public_deeds_seen.get_or_add(observer.id, [])
+		deeds.append(record)
+		if deeds.size() > 16:
+			deeds.pop_front()
+
+
+## The same firsthand records used for reports. Talking about a deed leaves its report status alone.
+func recent_observations(observer) -> Array:
+	var out: Array = []
+	var seen := {}
+	var cutoff: float = sim.total_minutes - PLAYER_MEMORY
+	for r in player_saw:
+		if r.get("observer", -1) == observer.id and float(r["t"]) >= cutoff and not str(r["line"]).ends_with("stop to talk."):
+			out.append(r)
+			seen[observation_key(r)] = true
+	for r in public_deeds_seen.get(observer.id, []):
+		if float(r["t"]) >= cutoff and not seen.has(observation_key(r)):
+			out.append(r)
+			seen[observation_key(r)] = true
+	for i in range(incidents.size() - 1, -1, -1):
+		var inc: Dictionary = incidents[i]
+		if float(inc["t"]) < cutoff:
+			break
+		if not inc["witnesses"].has(observer.id) or seen.has("incident:%d" % inc["id"]):
+			continue
+		var subject = sim.by_id.get(inc["culprit"])
+		if subject != null:
+			out.append({"who": inc["culprit"], "what": inc["detail"],
+				"line": "%s %s" % [subject.short_name(), inc["detail"]], "offence": inc["offence"],
+				"t": inc["t"], "inc": inc["id"], "room": sim.map.room_name(sim.map.room_at(inc["tile"]))})
+	out.sort_custom(func(a, b): return float(a["t"]) > float(b["t"]))
 	return out
 
 

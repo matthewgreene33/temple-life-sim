@@ -279,7 +279,13 @@ func test_talk_follows_a_moving_target() -> void:
 		return
 	who.mood = -0.5
 	var social := float(p.mind.needs["social"])
-	m._conversation_panel._choices.get_child(0).pressed.emit()
+	var check_in: Array = m._conversation_panel._choices.get_children().filter(
+		func(button): return button.text == "How are you holding up?")
+	assert_eq(check_in.size(), 1, "the conversation offers a check-in")
+	if check_in.size() != 1:
+		H.stop(sim)
+		return
+	check_in[0].pressed.emit()
 	assert_true("hard day" in sim.conversations.active["lines"][1]["text"], "the reply reflects the person's mood")
 	m.act("conversation_choice", ["warm"])
 	m.act("conversation_choice", ["training"])
@@ -334,6 +340,51 @@ func test_npc_to_npc_talk_to_uses_shared_conversation_effects() -> void:
 	assert_true(float(b.mind.needs["social"]) < 0.9, "the same turn effects satisfy an NPC's social need")
 	assert_true(float(b.rel_to(a.id)["affection"]) > before, "the exchange changes their relationship")
 	assert_true(sim.conversations.active.is_empty(), "NPCs finish their exchange without opening the player UI")
+	H.stop(sim)
+
+
+func test_witness_conversation_reuses_reports_and_keeps_hearsay_separate() -> void:
+	var sim = _start()
+	var mode = sim.mode
+	var player = mode.player
+	var listener = sim.cast.filter(func(d): return d != player and d.role == "outer").front()
+	var actor = sim.cast.filter(func(d): return d != listener and d != player and d.role == "outer").front()
+	for person in [player, listener, actor]:
+		person._abort()
+		person.tile = sim.map.BOARD_FRONT
+	sim.word.witness(player, actor, "property_damage", "breaking a screen")
+	var incident: Dictionary = sim.word.incidents.back()
+	var key: String = "witness_show:incident:%d" % incident["id"]
+	sim.log_event("%s sets a tray of tea on the table." % sim.link(actor), true)
+	assert_true(sim.word.recent_observations(listener).any(func(r): return "tray of tea" in r["line"]),
+		"an NPC can remember an ordinary deed they personally saw")
+
+	mode.act("talk_to", [listener.id])
+	assert_true(sim.conversations.choices().size() >= 12, "the conversation has a broad set of topics")
+	mode.act("conversation_choice", ["witness_menu"])
+	assert_true(sim.conversations.choices().any(func(row): return row[0] == key and "screen" in row[1]),
+		"Talk to offers the same incident the player can report")
+	mode.act("conversation_choice", [key])
+	assert_eq(sim.conversations.choices().size(), 3, "the account has three generated replies")
+	mode.act("conversation_choice", ["witness_reply:details"])
+	assert_true(sim.conversations.active["lines"].any(func(line): return "I saw it" in line["text"]),
+		"asking about details uses the evidence timestamp and location")
+	assert_true(listener.mind.memories.any(func(memory): return "Heard" in memory["text"] and "screen" in memory["text"]),
+		"the listener remembers the source of the account")
+	assert_false(incident["witnesses"].has(listener.id), "hearing about the deed does not make the listener a witness")
+	assert_false(incident["reported"], "talk does not submit a formal report")
+	assert_true(sim.word.player_seen_of(actor).any(func(r): return r["inc"] == incident["id"]),
+		"it remains available to report")
+	mode.act("conversation_choice", ["ask_witness"])
+	assert_true(sim.conversations.active["lines"].any(
+		func(line): return line["speaker"] == listener.id and "tray of tea" in line["text"]),
+		"asking for firsthand news draws on the NPC's own observation")
+	mode.act("conversation_choice", ["witness_reply:reserve"])
+	mode.act("conversation_choice", ["home"])
+	assert_true(sim.conversations.active["lines"].any(
+		func(line): return line["speaker"] == listener.id and listener.home in line["text"]),
+		"the new topics draw on the actual character")
+	mode.act("conversation_leave")
 	H.stop(sim)
 
 

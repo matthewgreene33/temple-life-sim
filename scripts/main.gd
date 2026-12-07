@@ -193,6 +193,7 @@ var escort_meetings_enabled := true
 var escort_encounters_enabled := true
 var player_escorts_enabled := true
 var conversations_enabled := true
+var witness_conversations_enabled := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -219,6 +220,7 @@ func _ready() -> void:
 		escort_encounters_enabled = bool(replay.get("escort_encounters_enabled", false))
 		player_escorts_enabled = bool(replay.get("player_escorts_enabled", false))
 		conversations_enabled = bool(replay.get("conversations_enabled", false))
+		witness_conversations_enabled = bool(replay.get("witness_conversations_enabled", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():
