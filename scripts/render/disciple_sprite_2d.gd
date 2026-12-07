@@ -5,6 +5,7 @@ extends Node2D
 
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
+const DisciplePortrait = preload("res://scripts/render/disciple_portrait.gd")
 const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 
 const SHADER_CODE := """
@@ -24,7 +25,8 @@ static var _shader: Shader
 
 var disciple
 var look: Dictionary = {}
-var layers: Array = []     # {sprite, part}
+var layers: Array = []     # {sprite, part, palette}
+var _portraits := {}
 var facing := "down"
 var _last_pos := Vector2.ZERO
 var _t := 0.0
@@ -164,7 +166,13 @@ func _add(bank: RefCounted, dir: String, part_name: String, palette: String) -> 
 	mat.set_shader_parameter("row", bank.row(palette))
 	s.material = mat
 	add_child(s)
-	layers.append({"sprite": s, "part": part})
+	layers.append({"sprite": s, "part": part, "palette": palette})
+
+
+func get_portrait(expression: String) -> Texture2D:
+	if not _portraits.has(expression):
+		_portraits[expression] = DisciplePortrait.build(look, layers, expression)
+	return _portraits[expression]
 
 
 ## Not everyone carries a sword: rare for ordinary disciples, likelier for Elders and the Prior,

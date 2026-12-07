@@ -1140,6 +1140,10 @@ var _art = null   # the layered HD-2D sprite, when the generated art is present
 var _trail := PackedVector2Array()   # where this minute's walk started, then each tile reached
 
 
+func get_portrait(expression: String) -> Texture2D:
+	return _art.get_portrait(expression) if is_instance_valid(_art) else null
+
+
 ## Where the sim has this person right now (tile, plus part of the way to the next one).
 func _sim_pos() -> Vector2:
 	var p: Vector2 = map.tile_center(tile)

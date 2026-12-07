@@ -1,10 +1,8 @@
 extends Control
 ## The portrait slot in the inspect panel (systems-map.md §24c, disciple-sprites.md §8).
 ##
-## If the subject has a generated portrait (a Texture2D in a `portrait_texture` property, or a
-## `get_portrait(emotion)` method), it is shown. Until the portrait generator lands this draws a
-## placeholder bust from the disciple's own colours, with a face for their visible mood and
-## bruises or bandages for their wounds.
+## Shows the disciple's generated close-up and wound indicators. Unknown people
+## stay silhouetted, and a simple bust stands in when the sprite art is unavailable.
 
 var subject = null
 var silhouette := false
@@ -12,6 +10,7 @@ var silhouette := false
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(96, 96)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func set_subject(d, hide_face := false) -> void:
@@ -40,15 +39,13 @@ func _draw() -> void:
 	draw_rect(r, Color(0.55, 0.38, 0.2), false, 2.0)
 	if subject == null or not is_instance_valid(subject):
 		return
-	var tex = null
-	if subject.has_method("get_portrait"):
-		tex = subject.get_portrait(emotion_of(subject))
-	elif subject.get("portrait_texture") != null:
-		tex = subject.get("portrait_texture")
-	if tex is Texture2D:
-		draw_texture_rect(tex, r.grow(-3), false)
-		return
 	var c := size * 0.5
+	if not silhouette:
+		var tex = subject.get_portrait(emotion_of(subject)) if subject.has_method("get_portrait") else subject.get("portrait_texture")
+		if tex is Texture2D:
+			draw_texture_rect(tex, r.grow(-3), false)
+			_draw_wounds(c)
+			return
 	var robe: Color = subject.robe
 	var skin: Color = subject.skin
 	if silhouette:
@@ -67,6 +64,10 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y - 8), "?", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color(1, 1, 1, 0.6))
 		return
 	_draw_face(c + Vector2(0, -4), emotion_of(subject))
+	_draw_wounds(c)
+
+
+func _draw_wounds(c: Vector2) -> void:
 	# Visible state (disciple-sprites.md §8): bruises, cuts as bandages, frost, soot.
 	var w: Dictionary = subject.wounds
 	if float(w.get("bruise", 0.0)) > 0.05:
