@@ -45,6 +45,15 @@ func test_woodshed_has_three_broom_cabinets_and_a_tool_chest() -> void:
 		H.stop(sim)
 
 
+## A new Season can stock the chest to capacity. Leave room for the item being tested.
+func _free_chest_slot(sim, chest: Dictionary) -> void:
+	var g = sim.gear
+	if g.room_in(chest) > 0:
+		return
+	var helper = sim.cast.filter(func(d): return d != sim.mode.player and g.hand_of(d) == null).front()
+	assert_true(g.take(helper, chest["tile"], "bucket")["ok"], "a second disciple takes a bucket to free one slot")
+
+
 func test_hand_slot_holds_one_thing() -> void:
 	var sim = _start()
 	if sim == null:
@@ -53,6 +62,7 @@ func test_hand_slot_holds_one_thing() -> void:
 	var p = sim.mode.player
 	var cab: Dictionary = _of_kind(sim, "broom_cabinet")[0]
 	var chest: Dictionary = _of_kind(sim, "tool_chest")[0]
+	_free_chest_slot(sim, chest)
 	var n0: int = g.count_in(cab, "broom")
 	assert_true(g.take(p, cab["tile"], "broom")["ok"], "take a broom")
 	assert_true(p.has_tool("broom"), "the broom is in your hands")
@@ -127,10 +137,11 @@ func test_sleeves_belong_to_the_robe_and_hold_talismans() -> void:
 	assert_false(r.take_talisman(p), "sleeves and hands full: no more")
 	assert_eq(r.talisman_box, box0 - g.SLEEVE_SLOTS - 1, "the box lost exactly what you took")
 	assert_eq(robe["pockets"].size(), g.SLEEVE_SLOTS, "the pockets are the robe's")
-	# Any container: a talisman can go into a broom cabinet with room.
-	var cab: Dictionary = _of_kind(sim, "tool_chest")[0]
-	assert_true(g.put(p, cab["tile"], "sleeve:%d" % robe["pockets"][0]["uid"])["ok"], "talisman into the tool chest")
-	assert_eq(g.count_in(cab, "talisman"), 1, "it's in there")
+	# A talisman can go into any container with room.
+	var chest: Dictionary = _of_kind(sim, "tool_chest")[0]
+	_free_chest_slot(sim, chest)
+	assert_true(g.put(p, chest["tile"], "sleeve:%d" % robe["pockets"][0]["uid"])["ok"], "talisman into the tool chest")
+	assert_eq(g.count_in(chest, "talisman"), 1, "it's in there")
 	var elder = null
 	for d in sim.cast:
 		if d.role == "elder":
