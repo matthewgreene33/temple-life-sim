@@ -175,6 +175,50 @@ func test_elder_rota_updates_duties_kitchen_and_board() -> void:
 	H.stop(sim)
 
 
+func test_elder_rota_editor_assigns_the_same_chore_to_multiple_disciples() -> void:
+	var sim = _start_as_elder()
+	var elder = sim.mode.player
+	elder._abort()
+	elder.tile = sim.map.BOARD_FRONT
+	sim.total_minutes = 405.0
+	sim.kitchen.step(1.0)
+	var members: Array = sim.progression.rota_members()
+	sim.mode._open_rota_editor()
+	var dialog: AcceptDialog = sim.mode._elder_dialog
+	assert_not_null(dialog, "the Elder can edit the rota at the board")
+	if dialog == null:
+		H.stop(sim)
+		return
+	var choices := dialog.find_children("*", "OptionButton", true, false)
+	assert_eq(choices.size(), members.size(), "there is an assignment for every eligible disciple")
+	if choices.size() != members.size():
+		H.stop(sim)
+		return
+	var options: Array = sim.progression.rota_options().keys()
+	var wood := options.find("wood")
+	var sweep := options.find("sweep")
+	for i in choices.size():
+		var choice: OptionButton = choices[i]
+		var choice_index := wood if i < 2 else sweep
+		choice.select(choice_index)
+		choice.item_selected.emit(choice_index)
+	dialog.confirmed.emit()
+	assert_eq(members[0].job, "wood", "the first disciple keeps wood duty")
+	assert_eq(members[1].job, "wood", "the second disciple also gets wood duty")
+	assert_true(sim.kitchen.rota["wood"] in [members[0].id, members[1].id], "one of the wood workers covers kitchen supplies")
+	var text: String = sim.progression.rota_text()
+	assert_true("Chopping firewood: %s, %s" % [members[0].short_name(), members[1].short_name()] in text,
+		"both names appear on the same duty line")
+	for i in range(2, members.size()):
+		assert_eq(members[i].job, "sweep", "all remaining disciples have a valid duty too")
+
+	var invalid: Array = members.map(func(d): return [d.id, "sweep"])
+	invalid[-1][1] = "dust:no_such_room"
+	assert_false(sim.progression.post_rota_assignments(elder, invalid), "missing rooms are rejected")
+	assert_eq(members[0].job, "wood", "bad submissions leave all existing duties in place")
+	H.stop(sim)
+
+
 func test_stance_call_rewards_matching_uninterrupted_hold_once() -> void:
 	var sim = H.start(tree, 33)
 	var trainee = sim.mode.player

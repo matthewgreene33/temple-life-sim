@@ -1676,21 +1676,34 @@ func _open_rota_editor() -> void:
 		_toast("There are no outer disciples to assign.")
 		return
 	var form := _elder_form("Daily duty rota", "Post rota")
+	var options: Dictionary = sim.progression.rota_options()
+	var keys: Array = options.keys()
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = minf(380.0, members.size() * 40.0)
+	form.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(grid)
 	var choices: Array[OptionButton] = []
-	var ids: Array = members.map(func(d): return d.id)
-	var duties: Array = members.map(func(d): return sim.progression.duty_label(d))
-	var order := ids.duplicate()
-	for i in members.size():
-		var choice := _choice(form, members[i].short_name(), duties)
-		choice.select(i)
+	for d in members:
+		var name_label := Label.new()
+		name_label.text = d.short_name()
+		grid.add_child(name_label)
+		var choice := OptionButton.new()
+		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for key in keys:
+			choice.add_item(options[key])
+		var current := keys.find(sim.progression.duty_key(d))
+		choice.select(current if current >= 0 else keys.find("sweep"))
+		grid.add_child(choice)
 		choices.append(choice)
-		choice.item_selected.connect(func(index: int):
-			var other: int = order.find(ids[index])
-			var previous: int = ids.find(order[i])
-			order[other] = order[i]
-			order[i] = ids[index]
-			choices[other].select(previous))
-	_elder_dialog.confirmed.connect(func(): act("post_rota", [order.duplicate()]))
+	_elder_dialog.confirmed.connect(func():
+		var assignments: Array = []
+		for i in members.size():
+			assignments.append([members[i].id, keys[choices[i].selected]])
+		act("post_rota_assignments", [assignments]))
 	_elder_dialog.popup_centered()
 
 
@@ -2610,6 +2623,9 @@ func _exec(c: String, a: Array):
 		"post_rota":
 			if not sim.progression.post_rota(player, a[0]):
 				_toast("The rota can be posted at the notice board before chores start.")
+		"post_rota_assignments":
+			if not sim.progression.post_rota_assignments(player, a[0]):
+				_toast("Post a current assignment for each disciple before chores start.")
 		"compose_lecture", "compose_lecture_effect":
 			var ev: Dictionary = sim.event_by_id(str(a[0]))
 			var composed: bool

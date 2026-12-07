@@ -1065,6 +1065,57 @@ func can_post_rota(elder) -> bool:
 		and elder.tile == map.BOARD_FRONT and not chores.is_empty() and sim.minute_of_day() < float(chores["start"])
 
 
+func rota_options() -> Dictionary:
+	var options := {}
+	for room in DUST_ROOMS:
+		if map.rooms.has(room):
+			options["dust:" + room] = "Dust the " + map.room_name(room)
+	for job in OUTER_JOBS:
+		options[job] = JOBS[job]["name"]
+	if map.rooms.has("sword_hall"):
+		options["guard"] = JOBS["guard"]["name"]
+	return options
+
+
+func duty_key(d) -> String:
+	return "dust:" + d.duty_room if d.job == "dust" else d.job
+
+
+func post_rota_assignments(elder, assignments: Array) -> bool:
+	if not can_post_rota(elder):
+		return false
+	var members := rota_members()
+	if members.is_empty() or assignments.size() != members.size():
+		return false
+	var options := rota_options()
+	var member_ids: Array = members.map(func(d): return d.id)
+	var by_disciple := {}
+	for row in assignments:
+		if not (row is Array) or row.size() != 2 or not (row[0] is int or row[0] is float):
+			return false
+		var id := int(row[0])
+		if id != row[0] or not member_ids.has(id) or by_disciple.has(id) or not options.has(row[1]):
+			return false
+		by_disciple[id] = row[1]
+
+	for d in members:
+		var duty: String = by_disciple[d.id]
+		if duty == duty_key(d):
+			continue
+		d.job = duty.get_slice(":", 0)
+		d.duty_room = duty.get_slice(":", 1)
+		d.job_count = 0
+		d.chores_done = false
+	# The kitchen has one contact per supply duty. Everyone assigned the chore still does their own work.
+	for chore in ["water", "wood"]:
+		var workers: Array = members.filter(func(d): return d.job == chore)
+		if not workers.is_empty() and not workers.any(func(d): return d.id == sim.kitchen.rota.get(chore, -1)):
+			sim.kitchen.rota[chore] = workers[0].id
+	sim.post_daily_notices(elder)
+	return true
+
+
+## Replay the original swap-only orders saved by earlier builds.
 func post_rota(elder, ordered_ids: Array) -> bool:
 	if not can_post_rota(elder):
 		return false
