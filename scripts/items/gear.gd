@@ -94,7 +94,8 @@ func _equip_starting_blade(d) -> void:
 	var sw := display_item(d.blade["look"])
 	sw["name"] = str(d.blade.get("name", sw["name"]))
 	sw["legendary"] = true
-	scabbards[d.id] = {"item": sc, "sword": sw}
+	scabbards[d.id] = {"item": sc, "sword": null}
+	_seat_sword(scabbards[d.id], sw)
 
 
 ## Swords made in the sword maker (New Game screen) go where the New Game screen sent them
@@ -186,7 +187,8 @@ func arm(holder, spec: Dictionary) -> void:
 		_to_ground(holder.tile, scabbards[holder.id]["item"])
 		if scabbards[holder.id]["sword"] != null:
 			_to_ground(holder.tile, scabbards[holder.id]["sword"])
-	scabbards[holder.id] = {"item": make("scabbard"), "sword": sw}
+	scabbards[holder.id] = {"item": make("scabbard"), "sword": null}
+	_seat_sword(scabbards[holder.id], sw)
 
 
 # ---------------------------------------------------------------- things
@@ -347,6 +349,16 @@ func sword_sheathed(d) -> bool:
 	return s != null and s["sword"] != null
 
 
+## A plain scabbard takes the design of the first custom blade fitted to it.
+## The design belongs to the scabbard from then on.
+func _seat_sword(scabbard: Dictionary, sword: Dictionary) -> void:
+	var item: Dictionary = scabbard["item"]
+	var spec: Dictionary = sword.get("spec", {})
+	if item.get("spec", {}).is_empty() and not spec.is_empty():
+		item["spec"] = spec.duplicate()
+	scabbard["sword"] = sword
+
+
 func carried_legendary_swords(d) -> Array:
 	var scabbard = scabbard_of(d)
 	return [hand_of(d), scabbard["sword"] if scabbard != null else null].filter(
@@ -360,7 +372,7 @@ func receive(d, it: Dictionary) -> String:
 		scabbards[d.id] = {"item": it, "sword": null}
 		return "scabbard"
 	if KINDS.get(k, {}).get("sword", false) and scabbard_of(d) != null and scabbard_of(d)["sword"] == null:
-		scabbards[d.id]["sword"] = it
+		_seat_sword(scabbards[d.id], it)
 		return "sheath"
 	if is_small(it) and sleeve_of(d).size() < SLEEVE_SLOTS:
 		sleeve_of(d).append(it)
@@ -560,7 +572,7 @@ func sheathe(d) -> Dictionary:
 	if s == null or s["sword"] != null:
 		return {"ok": false, "text": "You have no empty scabbard."}
 	hands.erase(d.id)
-	s["sword"] = h
+	_seat_sword(s, h)
 	_changed()
 	return {"ok": true, "text": "You slide the %s back into its scabbard." % h["name"]}
 
@@ -714,6 +726,9 @@ static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, s
 			ci.draw_line(at - dir * 3.0 + Vector2(-dir.y, dir.x) * 3.0, at - dir * 3.0 - Vector2(-dir.y, dir.x) * 3.0, Color(0.7, 0.55, 0.2), 2.0)
 			ci.draw_line(at - dir * 3.0, at - dir * 7.0, Color(0.35, 0.2, 0.12), 2.0)
 		"scabbard":
+			if not spec.is_empty():
+				SwordSmith.draw_sheathed(ci, spec, at - dir * 8.0, at + dir * 8.0, 0.0, false, 0.9)
+				return
 			ci.draw_line(at - dir * 8.0, at + dir * 8.0, Color(0.30, 0.16, 0.10), 3.0)
 		"talisman":
 			ci.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(4, 8)), Color(0.95, 0.85, 0.3))

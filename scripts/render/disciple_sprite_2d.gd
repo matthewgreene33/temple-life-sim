@@ -6,6 +6,7 @@ extends Node2D
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
 const DisciplePortrait = preload("res://scripts/render/disciple_portrait.gd")
+const SwordArt = preload("res://scripts/items/sword_art.gd")
 const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 
 const SHADER_CODE := """
@@ -628,11 +629,15 @@ func _draw_back() -> void:
 			a = Vector2(-3, -31)
 			b = Vector2(-8, -4)
 	var sw = sc["sword"]
-	if sw != null and not sw.get("spec", {}).is_empty():   # a sword with its own scabbard colours and hilt
-		SwordSmith.draw_sheathed(_back, sw["spec"], a, b, _t, true, 1.3)
-		return
-	_back.draw_line(a, b, Color(0.30, 0.16, 0.10), 2.5)                       # the scabbard on its strap
-	if sw != null:
+	var sword_spec: Dictionary = sw.get("spec", {}) if sw != null else {}
+	var scabbard_spec: Dictionary = sc["item"].get("spec", sword_spec)
+	if scabbard_spec.is_empty():
+		_back.draw_line(a, b, Color(0.30, 0.16, 0.10), 2.5)
+	else:
+		SwordSmith.draw_sheathed(_back, scabbard_spec, a, b, _t, false, 1.3)
+	if not sword_spec.is_empty():
+		SwordArt.draw_sword(_back, sword_spec, a, (b - a).angle(), 1.3, _t, true)
+	elif sw != null:
 		_back.draw_line(a, a + (a - b).normalized() * 5.0, Color(0.35, 0.2, 0.12), 2.0)   # the hilt over the shoulder
 		_back.draw_circle(a, 1.5, Color(0.7, 0.55, 0.2))
 

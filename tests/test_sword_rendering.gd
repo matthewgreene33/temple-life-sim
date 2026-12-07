@@ -4,6 +4,26 @@ const H := preload("res://tests/lib/sim_harness.gd")
 const SpriteArt := preload("res://scripts/render/disciple_sprite_2d.gd")
 
 
+func test_empty_scabbard_keeps_its_design_when_moved_or_refilled() -> void:
+	var s = H.start(tree, 33)
+	var player = s.mode.player
+	var gear = s.gear
+	var spec := {"style": "dao", "length": 1.1, "lacquer": "cinnabar", "fittings": "silver"}
+	gear.arm(player, spec)
+	var scabbard: Dictionary = gear.scabbard_of(player)["item"]
+	assert_true(gear.draw_sword(player)["ok"], "draw the blade from its original scabbard")
+	assert_eq(scabbard.get("spec"), spec, "the empty scabbard retains its shape, lacquer, and fittings")
+	assert_true(gear.drop(player, "scabbard")["ok"], "set the empty scabbard on the ground")
+	assert_true(gear.ground_at(player.tile).has(scabbard), "the same scabbard is on the ground")
+	assert_true(gear.pick_up(player, player.tile, scabbard["uid"])["ok"], "pick the empty scabbard back up")
+	assert_eq(gear.scabbard_of(player)["item"].get("spec"), spec, "the picked-up scabbard retains its design")
+	assert_true(gear.drop(player, "hand")["ok"], "put the original sword down")
+	var other := {"style": "jian", "lacquer": "green", "fittings": "brass"}
+	assert_eq(gear.receive(player, gear.display_item(other)), "sheath", "another sword fits")
+	assert_eq(scabbard.get("spec"), spec, "another sword does not change the scabbard's design")
+	H.stop(s)
+
+
 func _sprite(s):
 	var player = s.mode.player
 	player.look_override = {"body": "average_m", "robe": "standard", "hair": "topknot",
