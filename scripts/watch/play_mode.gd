@@ -1527,6 +1527,11 @@ func _cultivation_hint() -> void:
 ## Today's lectures, exams, ordinations and duels the player can still go to (self menu).
 func _my_events() -> Array:
 	var out: Array = []
+	if sim.social_threads_enabled:
+		var plan: Dictionary = sim.conversations.threads.next_meeting(player)
+		if not plan.is_empty():
+			var other = sim.by_id[plan["ids"][1] if plan["ids"][0] == player.id else plan["ids"][0]]
+			out.append(["Go meet %s by the well" % other.short_name(), {"kind": "social_meeting"}])
 	var escorts = sim.elders.escorts
 	if escorts != null and escorts.assigned(player):
 		out.append([escorts.assignment_text(), {"kind": "escort_muster"}])
@@ -1563,6 +1568,9 @@ func _my_events() -> Array:
 
 
 func _go_to_event(ev: Dictionary) -> void:
+	if ev["kind"] == "social_meeting":
+		_order({"kind": "walk", "tile": sim.map.WELL_SIDE})
+		return
 	if ev["kind"] == "escort_muster":
 		_order({"kind": "walk", "tile": sim.map.GATE_INSIDE})
 		return
@@ -2321,6 +2329,9 @@ func entry_visible(entry: Dictionary) -> bool:
 ## Every event the player can read about: today's schedule plus duels set for later days.
 func upcoming_events() -> Array:
 	var out: Array = []
+	if sim.social_threads_enabled:
+		for plan in sim.conversations.threads.upcoming(player):
+			out.append(sim.conversations.threads.journal_entry(plan, player))
 	var m: float = sim.minute_of_day()
 	for ev in sim.events_today:
 		if float(ev["end"]) > m:

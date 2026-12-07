@@ -78,6 +78,43 @@ func test_escort_npcs_start_the_party_through_the_gate() -> void:
 	H.stop(sim)
 
 
+func test_conversation_threads_escort_returnee_follows_up_with_the_person_who_asked() -> void:
+	var sim = H.start(tree, 33)
+	var party := _commission(sim)
+	var escorts = sim.elders.escorts
+	var lead = party[0]
+	var p = sim.mode.player
+	p._abort()
+	lead._abort()
+	p.tile = sim.map.GATE_INSIDE
+	lead.tile = p.tile
+	sim.mode.act("talk_to", [lead.id])
+	sim.mode.act("conversation_choice", ["thread:escort"])
+	sim.mode.act("conversation_leave")
+
+	_at_gate(sim, party)
+	escorts.journey["state"] = "success"
+	escorts._note("They brought the travelers safely through.")
+	escorts._finish()
+	party[1].tile = p.tile
+	assert_eq(sim.conversations.threads.wanted_person(lead, sim.conversations), p,
+		"the survivor seeks out the person they spoke to before departure")
+	assert_true(sim.conversations.begin(lead, p), "the survivor starts the follow-up in Talk to")
+	assert_true(sim.conversations.active["lines"].any(func(line): return "safely through" in line["text"]),
+		"with another person listening they share the public outcome")
+	sim.mode.act("conversation_leave")
+	escorts.report = {}
+	for person in sim.cast:
+		if person != p and person != lead:
+			person.tile = p.tile + Vector2i(10, 0)
+	sim.total_minutes += 46.0
+	sim.mode.act("talk_to", [lead.id])
+	sim.mode.act("conversation_choice", ["thread:return"])
+	assert_true(sim.conversations.active["lines"].any(func(line): return "I’m proud" in line["text"]),
+		"a private follow-up is available even after the meeting report is cleared")
+	H.stop(sim)
+
+
 func test_escort_success_supplies_story_and_examination() -> void:
 	var sim = H.start(tree, 33)
 	var party := _commission(sim)

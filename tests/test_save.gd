@@ -111,10 +111,13 @@ func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
 	sim.mode.act("talk_to", [other.id])
 	sim.mode.act("conversation_choice", ["interests"])
 	sim.mode.act("conversation_choice", ["warm"])
+	sim.mode.act("conversation_choice", ["check_in"])
 	assert_true(not sim.conversations.active.is_empty(), "the player has an unfinished conversation")
 	var expected: Dictionary = sim.conversations.active.duplicate(true)
 	var expected_interests: Array = p.mind.interests_known_about(other_id).duplicate()
+	var expected_followups: Dictionary = sim.conversations.threads.recall.duplicate(true)
 	assert_true(not expected_interests.is_empty(), "the conversation disclosed an interest before saving")
+	assert_true(expected_followups.get(p.id, {}).get(other_id, {}).has("check_in"), "the conversation remembers a topic for later")
 	var data: Dictionary = JSON.parse_string(JSON.stringify(SeasonSave.snapshot(sim)))
 	H.stop(sim)
 
@@ -125,6 +128,7 @@ func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
 	assert_eq(SeasonSave.fingerprint(restored), str(data["check"]), "dialogue and simulation replay exactly")
 	assert_eq(restored.conversations.active, expected, "the same transcript and pending choices are restored")
 	assert_eq(restored.mode.player.mind.interests_known_about(other_id), expected_interests, "learned interests survive reload")
+	assert_eq(restored.conversations.threads.recall, expected_followups, "follow-up memories survive reload")
 	assert_not_null(restored.mode._conversation_panel, "the conversation is visible after loading")
 	H.stop(restored)
 

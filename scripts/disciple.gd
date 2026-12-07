@@ -777,7 +777,14 @@ func candidates() -> Array:
 			c.append({"key": "train", "score": (0.3 + 0.4 * tv("diligence") + _jitter("train")) * free_mult})
 			if health() > 0.75:
 				c.append({"key": "spar", "score": (0.2 + 0.25 * tv("diligence") + 0.2 * tv("temper") + _jitter("spar")) * free_mult})
-		c.append({"key": "chat", "score": (0.25 + 0.4 * tv("sociability") + _jitter("chat")) * free_mult})
+		var chat_score := (0.25 + 0.4 * tv("sociability") + _jitter("chat")) * free_mult
+		if sim.social_threads_enabled:
+			var threads = sim.conversations.threads
+			if not threads.next_meeting(self).is_empty():
+				c.append({"key": "social_meeting", "score": 0.88})
+			if not in_chores and threads.wanted_person(self, sim.conversations) != null:
+				chat_score = maxf(chat_score, 0.86)
+		c.append({"key": "chat", "score": chat_score})
 		var unread := 0.2 if notices_read < sim.notices_version else -0.1
 		c.append({"key": "board", "score": (0.15 + 0.3 * tv("curiosity") + unread + _jitter("board")) * free_mult})
 		c.append({"key": "well", "score": (0.15 + (0.2 if mood < 0.0 else 0.0) + _jitter("well")) * free_mult})
@@ -907,6 +914,8 @@ func make_plan(key: String) -> Array:
 			{"act": "cook", "until": ev["end"], "text": "Cooking and serving %s" % ev["name"].to_lower(), "bark": "cook",
 				"done": _finish_cooking.bind(key)}]
 	match key:
+		"social_meeting":
+			return sim.conversations.threads.meeting_steps(self)
 		"sleep":
 			var stow: Array = sim.gear.plan_stow(self) if sim.get("gear") != null else []
 			return stow + [{"walk": bed_tile, "text": "Going to bed"}, {"call": _arrive_bed},

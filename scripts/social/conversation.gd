@@ -3,6 +3,7 @@ extends RefCounted
 
 const Word = preload("res://scripts/word.gd")
 const WitnessDialogue = preload("res://scripts/social/witness_dialogue.gd")
+const ConversationThreads = preload("res://scripts/social/conversation_threads.gd")
 const OBSERVATION_LIMIT := 8
 const INTEREST_QUESTION := "What do you like?"
 
@@ -36,6 +37,8 @@ const FOLLOW_UPS := {
 	"plans": ["I’ll be interested to see how it goes.", "I hope things go well for you.", "What’s standing in your way?"],
 	"rest": ["I hope you get the chance to sit down.", "Look after yourself today.", "Can the work wait a little?"],
 	"interests": ["I’ll remember that.", "I’m glad you told me.", "Have you always felt that way?"],
+	"escort_return": ["Thank you for telling me what happened.", "I’m glad you came back. I’m here if you need to talk.", "Is there anything you want the Elders to hear?"],
+	"escort_before": ["I’ll ask how it went when you get back.", "Take care out there. I’ll be thinking of you.", "Do you think the party is ready?"],
 }
 const TONES := ["listen", "warm", "direct"]
 const MAX_EXCHANGES := 4
@@ -43,6 +46,7 @@ const COOLDOWN := 45.0
 const INVITATION_COOLDOWN := 75.0
 
 var sim
+var threads: ConversationThreads
 var active: Dictionary = {}
 var cooldowns := {}
 var next_invitation_at := 0.0
@@ -50,6 +54,7 @@ var next_invitation_at := 0.0
 
 func _init(temple) -> void:
 	sim = temple
+	threads = ConversationThreads.new(sim)
 
 
 func _pair(a, b) -> Vector2i:
@@ -91,13 +96,17 @@ func begin(a, b) -> bool:
 		active = session
 		if a != player:
 			next_invitation_at = sim.total_minutes + INVITATION_COOLDOWN
-			if observation.is_empty():
+			if sim.social_threads_enabled and _thread_opening(session, a, b, true):
+				pass
+			elif observation.is_empty():
 				var topic := _preferred_topic(a, b)
 				_question(session, a, topic)
 				session["pending"] = topic
 			else:
 				_share_observation(session, a, b, observation)
 		sim.mode.show_conversation()
+	elif sim.social_threads_enabled and _thread_opening(session, a, b, false):
+		a.say(str(session["lines"][0]["text"]))
 	elif not observation.is_empty():
 		_share_observation(session, a, b, observation)
 		_respond_to_observation(session, b, a, "care" if b.tv("kindness") > 0.55 else "reserve")
@@ -146,8 +155,21 @@ func choices() -> Array:
 	var out: Array = []
 	if active.is_empty() or int(active["exchanges"]) >= MAX_EXCHANGES:
 		return out
+	if active.has("plan_offer"):
+		out.append(["thread:accept_plan", "Agree to meet by the well"])
+		if not active["plan_offer"]["later"]:
+			out.append(["thread:later_plan", "Suggest tomorrow at the same time"])
+		out.append(["thread:decline_plan", "Decline the invitation"])
+		return out
+	if active.has("apology_offer"):
+		return [["thread:accept_apology", "Accept their apology"], ["thread:hold_apology", "Tell them you need time"]]
 	if active.has("witness_turn"):
 		var turn: Dictionary = active["witness_turn"]
+		if sim.social_threads_enabled and turn["teller"] == sim.mode.player.id and turn["record"]["who"] == partner().id:
+			return _dispute_choices(active)
+		if sim.social_threads_enabled and turn["record"]["who"] == sim.mode.player.id:
+			return [["thread:own_it", "Acknowledge what happened"], ["thread:context", "Explain they only saw part of it"],
+				["thread:deny", "Dispute their account"]]
 		return WitnessDialogue.replies(turn["record"], sim.mode.player, turn["teller"], _subject(turn["record"]))
 	if active.get("witness_menu", false):
 		for record in _shareable(active, sim.mode.player):
@@ -178,6 +200,8 @@ func choices() -> Array:
 			out.push_front(["witness_menu", "Talk about something you saw"])
 		if not active["used"].has("ask_witness"):
 			out.push_front(["ask_witness", "What have you seen with your own eyes?"])
+	if sim.social_threads_enabled:
+		out = threads.choices(sim.mode.player, partner()) + out
 	return out
 
 
@@ -186,7 +210,9 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
-	if id.begins_with("witness_reply:"):
+	if id.begins_with("thread:"):
+		_thread_choice(active, player, other, id)
+	elif id.begins_with("witness_reply:"):
 		_respond_to_observation(active, player, other, id.trim_prefix("witness_reply:"))
 	elif id.begins_with("witness_show:"):
 		var record := _find_observation(active, player, id.trim_prefix("witness_show:"))
@@ -212,6 +238,179 @@ func choose(id: String) -> bool:
 
 func finish() -> void:
 	active = {}
+
+
+func _thread_opening(session: Dictionary, speaker, other, interactive: bool) -> bool:
+	var callback := threads.wanted_topic(speaker, other)
+	if callback == "thread:missed":
+		_line(session, speaker, "I’m sorry I left you waiting by the well.")
+		session["apology_offer"] = speaker.id
+		if not interactive:
+			var response := "thread:accept_apology" if float(other.rel_to(speaker.id)["grudge"]) < 0.4 else "thread:hold_apology"
+			_thread_choice(session, other, speaker, response)
+		return true
+	if callback == "thread:return":
+		_line(session, speaker, "You asked how I was feeling before the escort. I wanted to tell you how it went.")
+		_return_account(session, other, speaker)
+		return true
+	if callback.begins_with("thread:check:"):
+		var topic := callback.trim_prefix("thread:check:")
+		if interactive:
+			_line(session, speaker, ConversationThreads.CHECK_INS[topic])
+			session["pending"] = topic
+		else:
+			_resume_check_in(session, speaker, other, topic)
+			_respond(session, speaker, other, "warm")
+		return true
+	if threads.can_invite(speaker, other) and speaker.tv("sociability") >= 0.55 \
+			and float(other.rel_to(speaker.id)["affection"]) >= 0.12 \
+			and posmod(hash([speaker.id, other.id, sim.day()]), 4) == 0:
+		var topics: Array = speaker.mind.shared_interests_with(other.id)
+		_offer_plan(session, speaker, other, topics.front(), interactive and other == sim.mode.player, not interactive)
+		return true
+	return false
+
+
+func _resume_check_in(session: Dictionary, asker, other, topic: String) -> void:
+	_line(session, asker, ConversationThreads.CHECK_INS[topic])
+	_line(session, other, _answer(other, asker, topic))
+	session["pending"] = topic
+	threads.note_answer(asker, other, topic)
+	_connect(session, asker, other, 0.025)
+
+
+func _return_account(session: Dictionary, listener, survivor) -> void:
+	_line(session, survivor, threads.discuss_return(listener, survivor))
+	_connect(session, listener, survivor, 0.034)
+	_end_exchange(session)
+	if session["opener"] == sim.mode.player.id or listener == sim.mode.player and not sim.mode.watch:
+		session["pending"] = "escort_return"
+
+
+func _offer_plan(session: Dictionary, speaker, other, topic: String, incoming: bool, autonomous := false) -> void:
+	var activity: String = threads.activity_text(speaker, topic).to_lower()
+	_line(session, speaker, "Would you like to %s by the well?" % activity)
+	if not threads.can_invite(speaker, other):
+		_line(session, other, "I’d rather leave that for another time.")
+		_end_exchange(session)
+		return
+	var at: float = threads.meeting_time(speaker, other)
+	var later: bool = int(at / 1440.0) > int(sim.total_minutes / 1440.0)
+	if not incoming and not later and other.job != "" and not other.chores_done and other.tv("diligence") > 0.75:
+		at = threads.meeting_time(speaker, other, true)
+		later = true
+		_line(session, other, "I want to finish my work today. Could we do %s instead?" % threads.time_label(at))
+	else:
+		_line(session, speaker if incoming else other, "How about %s?" % threads.time_label(at))
+	session["plan_offer"] = {"topic": topic, "at": at, "later": later, "proposer": speaker.id}
+	if autonomous:
+		_resolve_plan(session, other, speaker, "thread:accept_plan")
+
+
+func _resolve_plan(session: Dictionary, speaker, other, response: String) -> void:
+	var offer: Dictionary = session["plan_offer"]
+	match response:
+		"thread:later_plan":
+			_line(session, speaker, "Could we meet tomorrow instead?")
+			offer["at"] = threads.meeting_time(speaker, other, true)
+			offer["later"] = true
+			_line(session, other, "All right. How about %s?" % threads.time_label(offer["at"]))
+			return
+		"thread:accept_plan":
+			_line(session, speaker, "I’ll meet you by the well on %s." % threads.time_label(offer["at"]))
+			threads.schedule(speaker, other, offer["topic"], offer["at"])
+			_line(session, other, "It’s a plan. I’ll see you there.")
+			_connect(session, speaker, other, 0.018)
+		_:
+			_line(session, speaker, "I’ll pass this time.")
+			_line(session, other, "All right. Maybe another day.")
+	session.erase("plan_offer")
+	_end_exchange(session)
+
+
+func _dispute_choices(session: Dictionary) -> Array:
+	var out := [
+		["thread:stand_by", "Stand by what you saw"],
+		["thread:qualify", "Acknowledge you only saw part of it"],
+		["thread:apologize", "Apologize for spreading the story"],
+	]
+	if not session.get("heard_side", false):
+		out.push_front(["thread:side", "Ask for their side of the story"])
+	return out
+
+
+func _thread_choice(session: Dictionary, speaker, other, id: String) -> void:
+	if session.has("plan_offer"):
+		_resolve_plan(session, speaker, other, id)
+	elif session.has("apology_offer"):
+		if id == "thread:accept_apology":
+			_line(session, speaker, threads.apologize_for_plan(other, speaker))
+		else:
+			_line(session, speaker, "I heard you. I need a little time before we make another plan.")
+		session.erase("apology_offer")
+		_end_exchange(session)
+	elif id.begins_with("thread:plan:"):
+		_offer_plan(session, speaker, other, id.trim_prefix("thread:plan:"), false)
+	elif id.begins_with("thread:check:"):
+		_resume_check_in(session, speaker, other, id.trim_prefix("thread:check:"))
+	elif id == "thread:escort":
+		_line(session, speaker, "How do you feel about the upcoming escort?")
+		_line(session, other, threads.ask_escort(speaker, other))
+		_connect(session, speaker, other, 0.028)
+		session["pending"] = "escort_before"
+	elif id == "thread:return":
+		_line(session, speaker, "How did things go on the road?")
+		_return_account(session, speaker, other)
+	elif id == "thread:missed":
+		_line(session, speaker, "I’m sorry I left you waiting by the well.")
+		_line(session, other, threads.apologize_for_plan(speaker, other))
+		_end_exchange(session)
+	elif id == "thread:account":
+		var record: Dictionary = threads.account_about(speaker, other)
+		_line(session, speaker, "I told someone about what I saw. I wanted to talk to you about it directly.")
+		_share_observation(session, speaker, other, record)
+	elif id in ["thread:own_it", "thread:context", "thread:deny"]:
+		_answer_dispute(session, speaker, other, id)
+	else:
+		_address_dispute(session, speaker, other, id.trim_prefix("thread:"))
+
+
+func _answer_dispute(session: Dictionary, speaker, witness, response: String) -> void:
+	match response:
+		"thread:own_it":
+			_line(session, speaker, "Yes, that happened. I should have talked to you about it.")
+			_line(session, witness, threads.repair(speaker, witness, 0.07, "I appreciate you saying so directly."))
+		"thread:context":
+			_line(session, speaker, "You saw part of it. I’d like you to hear my side before you spread it.")
+			_line(session, witness, "I can listen. I’ll be clear about what I actually saw.")
+		_:
+			_line(session, speaker, "That isn’t how I remember it.")
+			_line(session, witness, "Then we disagree. I’ll stick to what I saw.")
+			witness.add_grudge(speaker, 0.03, "we disagreed about what I witnessed")
+	session.erase("witness_turn")
+	_end_exchange(session)
+
+
+func _address_dispute(session: Dictionary, speaker, other, response: String) -> void:
+	var record: Dictionary = session["witness_turn"]["record"]
+	if response == "side":
+		_line(session, speaker, "What happened from where you were standing?")
+		var deed: String = str(record["line"]).trim_suffix(".")
+		if other.tv("honesty") >= 0.6:
+			_line(session, other, "You saw me, and I won’t deny it. I’d like you to hear me before you decide what it means: %s." % deed)
+		else:
+			_line(session, other, "I remember that differently. You can tell people what you saw, but please don’t speak for me.")
+		session["heard_side"] = true
+		return
+	var reply: Dictionary = {"stand_by": "I still stand by what I saw.", "qualify": "I saw part of it. I can’t speak for the rest.",
+		"apologize": "I’m sorry I spread the story before speaking to you."}
+	if not threads.account_about(speaker, other).get("spread", false):
+		reply["apologize"] = "I’m sorry for the way I brought it up."
+	_line(session, speaker, reply[response])
+	_line(session, other, threads.settle_account(speaker, other, record, response))
+	session.erase("witness_turn")
+	session.erase("heard_side")
+	_end_exchange(session)
 
 
 func _interest_choices(session: Dictionary, asker, other) -> Array:
@@ -311,6 +510,8 @@ func _share_observation(session: Dictionary, teller, listener, record: Dictionar
 	var key := Word.observation_key(record)
 	session["used"][key] = true
 	session["witness_turn"] = {"record": record.duplicate(), "teller": teller.id}
+	if sim.social_threads_enabled:
+		threads.note_account(teller, listener, record)
 	_line(session, teller, WitnessDialogue.statement(record, teller, listener))
 	if sim.mode.watch or listener != sim.mode.player:
 		var corroborated: bool = sim.word.recent_observations(listener).any(
@@ -385,12 +586,16 @@ func _ask(session: Dictionary, asker, listener, topic: String) -> void:
 	_line(session, listener, _answer(listener, asker, topic))
 	session["pending"] = topic
 	_connect(session, asker, listener, 0.012)
+	if sim.social_threads_enabled:
+		threads.note_answer(asker, listener, topic)
 
 
 func _answer_invitation(session: Dictionary, player, other, tone: String) -> void:
 	var topic: String = session["pending"]
 	var answer := _answer(player, other, topic) if tone != "direct" else "I’d rather not get into that."
 	_line(session, player, answer)
+	if sim.social_threads_enabled and tone != "direct":
+		threads.note_answer(other, player, topic)
 	if tone == "direct":
 		_line(session, other, "All right. We can talk about something else.")
 		_connect(session, player, other, 0.0)
@@ -463,6 +668,10 @@ func _plain_follow_up(speaker, topic: String) -> String:
 			return "I’ll try to find a little time for myself after this."
 		"interests":
 			return "It’s good to have something to look forward to after work."
+		"escort_before":
+			return "Thank you. I’ll look for you when I’m back."
+		"escort_return":
+			return "I’m glad you asked. It’s easier to talk about it now that I’m home."
 	if speaker.mood < -0.25:
 		return "It helps a little to say it aloud."
 	return "Thank you for stopping to ask."

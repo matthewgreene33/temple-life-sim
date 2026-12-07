@@ -445,6 +445,109 @@ func test_npc_interests_are_learned_and_shared_in_autonomous_conversation() -> v
 	H.stop(sim)
 
 
+func test_conversation_threads_follow_up_on_an_everyday_answer() -> void:
+	var sim = _start()
+	var mode = sim.mode
+	var p = mode.player
+	var other = sim.cast.filter(func(d): return d.role == "outer" and d != p).front()
+	for d in [p, other]:
+		d._abort()
+		d.tile = sim.map.BOARD_FRONT
+	other.mood = -0.55
+	mode.act("talk_to", [other.id])
+	mode.act("conversation_choice", ["check_in"])
+	mode.act("conversation_leave")
+	sim.total_minutes += 100.0
+	other.mood = 0.65
+	assert_eq(sim.conversations.threads.wanted_topic(p, other), "thread:check:check_in", "the prior answer becomes a callback")
+	mode.act("talk_to", [other.id])
+	mode.act("conversation_choice", ["thread:check:check_in"])
+	assert_true(sim.conversations.active["lines"].any(func(line): return "Today has been kind" in line["text"]),
+		"the follow-up responds to the NPC's current mood")
+	H.stop(sim)
+
+
+func test_conversation_threads_shared_plans_can_be_kept_or_missed() -> void:
+	var sim = _start()
+	var mode = sim.mode
+	var p = mode.player
+	var other = sim.cast.filter(func(d): return d.role == "outer" and d != p).front()
+	var threads = sim.conversations.threads
+	for d in [p, other]:
+		d._abort()
+		d.tile = sim.map.WELL_SIDE
+		d.mind.affinity["poetry"] = {"kind": "love", "w": 0.8}
+	p.mind.learn_interest(other.id, "poetry")
+	mode.act("talk_to", [other.id])
+	mode.act("conversation_choice", ["thread:plan:poetry"])
+	mode.act("conversation_choice", ["thread:accept_plan"])
+	mode.act("conversation_leave")
+	assert_eq(threads.plans.size(), 1, "agreeing to meet creates an appointment")
+	if threads.plans.is_empty():
+		H.stop(sim)
+		return
+	var plan: Dictionary = threads.plans.values().front()
+	assert_true(mode.journal.has("social:%d" % plan["id"]), "the agreed time and place appear in the player's journal")
+	var before := float(other.rel_to(p.id)["affection"])
+	sim.total_minutes = float(plan["at"])
+	threads.step()
+	assert_eq(plan["status"], "kept", "both people arriving keeps the plan")
+	assert_true(float(other.rel_to(p.id)["affection"]) > before, "keeping the plan builds the relationship")
+
+	mode.act("talk_to", [other.id])
+	mode.act("conversation_choice", ["thread:plan:poetry"])
+	mode.act("conversation_choice", ["thread:accept_plan"])
+	mode.act("conversation_leave")
+	var missed: Dictionary = threads.plans.values().back()
+	assert_ne(missed["id"], plan["id"], "the pair can make new plans after keeping one")
+	p.tile = sim.map.BOARD_FRONT
+	sim.total_minutes = float(missed["at"])
+	threads.step()
+	sim.total_minutes += 41.0
+	threads.step()
+	assert_eq(missed["status"], "missed", "waiting alone ends in a missed plan")
+	var grudge := float(other.rel_to(p.id)["grudge"])
+	p.tile = other.tile
+	mode.act("talk_to", [other.id])
+	mode.act("conversation_choice", ["thread:missed"])
+	assert_true(missed["repaired"], "the pair can talk about the missed plan")
+	assert_true(float(other.rel_to(p.id)["grudge"]) < grudge, "the apology reduces the grudge")
+	H.stop(sim)
+
+
+func test_conversation_threads_dispute_repairs_trust_without_changing_the_record() -> void:
+	var sim = _start()
+	var mode = sim.mode
+	var p = mode.player
+	var people: Array = sim.cast.filter(func(d): return d.role == "outer" and d != p)
+	var actor = people[0]
+	var friend = people[1]
+	for d in [p, actor, friend]:
+		d._abort()
+		d.tile = sim.map.BOARD_FRONT
+	sim.word.witness(p, actor, "property_damage", "breaking a screen")
+	var incident: Dictionary = sim.word.incidents.back()
+	var id: String = "witness_show:incident:%d" % incident["id"]
+	mode.act("talk_to", [friend.id])
+	mode.act("conversation_choice", ["witness_menu"])
+	mode.act("conversation_choice", [id])
+	mode.act("conversation_leave")
+	actor.rel_to(p.id)["grudge"] = 0.3
+	mode.act("talk_to", [actor.id])
+	mode.act("conversation_choice", ["thread:account"])
+	mode.act("conversation_choice", ["thread:side"])
+	assert_true(sim.conversations.active.get("heard_side", false), "the person named in the story gets to give their side")
+	mode.act("conversation_choice", ["thread:apologize"])
+	assert_true(float(actor.rel_to(p.id)["grudge"]) < 0.3, "apologizing repairs some trust")
+	assert_true(sim.conversations.threads.account_about(p, actor)["settled"], "the same apology can't be farmed")
+	var repaired := float(actor.rel_to(p.id)["grudge"])
+	sim.conversations.threads.settle_account(p, actor, sim.conversations.threads.account_about(p, actor), "apologize")
+	assert_eq(float(actor.rel_to(p.id)["grudge"]), repaired, "repeating the apology applies no extra repair")
+	assert_false(incident["reported"], "a conversation does not create an Elder report")
+	assert_true(incident["witnesses"].has(p.id), "an apology does not erase what you saw")
+	H.stop(sim)
+
+
 func test_context_theft_actions() -> void:
 	var sim = _start()
 	if sim == null:

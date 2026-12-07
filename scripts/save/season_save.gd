@@ -38,6 +38,7 @@ static func snapshot(sim) -> Dictionary:
 		"conversations_enabled": sim.conversations_enabled,
 		"witness_conversations_enabled": sim.witness_conversations_enabled,
 		"interest_conversations_enabled": sim.interest_conversations_enabled,
+		"social_threads_enabled": sim.social_threads_enabled,
 		"label": label_for(sim),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"season_seed": sim.season_seed,
@@ -78,6 +79,9 @@ static func fingerprint(sim) -> String:
 		h.append([sim.conversations.active, sim.conversations.cooldowns, sim.conversations.next_invitation_at])
 	if sim.interest_conversations_enabled:
 		h.append(sim.cast.map(func(d): return [d.id, d.mind.learned_interests]))
+	if sim.social_threads_enabled:
+		var threads = sim.conversations.threads
+		h.append([threads.recall, threads.returns, threads.plans, threads.accounts, threads.serial])
 	return "%d:%d:%x" % [sim.steps, sim._feed_n, hash(str(h))]
 
 
