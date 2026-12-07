@@ -147,13 +147,15 @@ func test_attack_animation_choice() -> void:
 		H.stop(sim)
 		return
 	var r := RandomNumberGenerator.new()
+	sim.gear.hands.erase(art.disciple.id)
 	assert_eq(art.attack_for({"name": "crane kick", "verb": "kicks"}, r), "kick", "kicks kick")
 	assert_eq(art.attack_for({"name": "x", "verb": "y", "effect": "sweep"}, r), "sweep", "sweeps sweep")
 	assert_eq(art.attack_for({"name": "iron palm", "verb": "slams"}, r), "palm", "palms palm")
 	for i in 20:
 		assert_has(Sprite2DArt.UNARMED, art.attack_for({"name": "x", "verb": "hits"}, r), "unarmed by default")
-	if art.has_sword:
-		assert_has(Sprite2DArt.SWORD, art.attack_for({"name": "x", "verb": "y", "blade": true}, r), "blades use sword strikes")
+	assert_has(Sprite2DArt.UNARMED, art.attack_for({"name": "x", "verb": "y", "blade": true}, r), "a cosmetic or legendary marker cannot show a sword")
+	sim.gear.hands[art.disciple.id] = sim.gear.make("sword")
+	assert_has(Sprite2DArt.SWORD, art.attack_for({"name": "x", "verb": "y", "blade": true}, r), "a real sword uses sword strikes")
 	H.stop(sim)
 
 
