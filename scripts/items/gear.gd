@@ -77,16 +77,24 @@ func setup(s) -> void:
 			if what == "tool_chest" and sim.drag_distress_enabled:
 				c["items"].append(make("wet_rag"))
 	for d in sim.cast:
+		if d == sim.mode.player:
+			continue   # the player's robe is assigned when their sleeves are first used
 		robe_on(d)
-		if d.blade != null and d.blade.get("look", null) is Dictionary:
-			# A legendary blade rides on its owner's back in its own scabbard.
-			var sc := make("scabbard")
-			var sw := make("sword")
-			sw["spec"] = d.blade["look"]
-			sw["name"] = str(d.blade.get("name", sw["name"]))
-			sw["legendary"] = true
-			scabbards[d.id] = {"item": sc, "sword": sw}
+		_equip_starting_blade(d)
 	_rack_made_swords()
+	# A sword assigned to the player in the Sword Maker takes priority over the rolled blade.
+	if not scabbards.has(sim.mode.player.id):
+		_equip_starting_blade(sim.mode.player)
+
+
+func _equip_starting_blade(d) -> void:
+	if d.blade == null or not (d.blade.get("look", null) is Dictionary):
+		return
+	var sc := make("scabbard")
+	var sw := display_item(d.blade["look"])
+	sw["name"] = str(d.blade.get("name", sw["name"]))
+	sw["legendary"] = true
+	scabbards[d.id] = {"item": sc, "sword": sw}
 
 
 ## Swords made in the sword maker (New Game screen) go where the New Game screen sent them
@@ -97,6 +105,7 @@ func _rack_made_swords() -> void:
 	var made: Array = GameSetup.swords if GameSetup.active else []
 	var racks: Array = containers.values().filter(func(c): return c["kind"] == "weapon_rack")
 	var spare: Array = containers.values().filter(func(c): return c["kind"] == "tool_chest")
+	var storage := racks + spare
 	var stands: Array = containers.values().filter(func(c): return c["kind"] == "sword_stand")
 	for spec in made:
 		var place: String = str(spec.get("place", ""))
@@ -111,18 +120,23 @@ func _rack_made_swords() -> void:
 					holder = d
 		elif place == "" and legendary:
 			for d in sim.cast:
-				if d.blade == null and d.get("dead") != true and d.get("controlled") != true and (holder == null or d.fighting > holder.fighting):
+				if d != sim.mode.player and d.blade == null and d.get("dead") != true and (holder == null or d.fighting > holder.fighting):
 					holder = d
 		if holder != null:
 			arm(holder, spec)
 			continue
-		var it := make("sword")
-		it["spec"] = spec.duplicate()
-		it["name"] = str(spec.get("name", it["name"]))
-		for c in racks + spare:
+		var it := display_item(spec)
+		if storage.is_empty():
+			_to_ground(map.GATE_INSIDE, it)
+			continue
+		var destination: Dictionary = storage[0]
+		for c in storage:
 			if room_in(c) > 0:
-				c["items"].append(it)
+				destination = c
 				break
+		if room_in(destination) == 0:
+			destination["capacity"] += 1   # make room for the sword selected in New Game
+		destination["items"].append(it)
 	# The Hall's own famous blades.
 	if not stands.is_empty():
 		var rng := RandomNumberGenerator.new()
@@ -331,6 +345,12 @@ func scabbard_of(d) -> Variant:
 func sword_sheathed(d) -> bool:
 	var s = scabbard_of(d)
 	return s != null and s["sword"] != null
+
+
+func carried_legendary_swords(d) -> Array:
+	var scabbard = scabbard_of(d)
+	return [hand_of(d), scabbard["sword"] if scabbard != null else null].filter(
+		func(item): return item != null and item.get("legendary", false) and item.get("spec") is Dictionary)
 
 
 ## Put a thing on a person where it naturally goes. Returns where ("" = no room, nothing changed).

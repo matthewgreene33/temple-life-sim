@@ -304,7 +304,6 @@ func _ready() -> void:
 	gear = Gear.new()
 	add_child(gear)
 	move_child(gear, outdoors.get_index() + 1)   # things on the ground draw under people
-	gear.setup(self)
 
 	chronicle = Chronicle.new()
 	add_child(chronicle)
@@ -346,6 +345,7 @@ func _ready() -> void:
 	mode = PlayMode.new()
 	mode.sim = self
 	add_child(mode)
+	gear.setup(self)   # PlayMode adds the player character to the cast.
 	began_watch = mode.watch
 
 	ui = TempleUI.new()

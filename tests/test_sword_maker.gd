@@ -162,6 +162,66 @@ func test_maker_rolls_a_legendary_history_and_it_arrives_on_someones_back() -> v
 const SwordHall := preload("res://scripts/items/sword_hall.gd")
 
 
+func test_played_elder_starts_with_their_rolled_legendary_blade() -> void:
+	_check_played_elder_sword({})
+
+
+func test_played_elder_starts_with_the_legendary_sword_assigned_to_them() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var forged = BladeForge.generate(rng, 0)
+	var spec := SwordSmith.for_blade(forged.blade, rng)
+	spec["legend"] = forged.blade.to_dict()
+	spec["place"] = "char:Lin Jun"
+	_check_played_elder_sword(spec)
+
+
+func _check_played_elder_sword(spec: Dictionary) -> void:
+	GameSetup.reset()
+	GameSetup.active = true
+	var elder := GameSetup.blank_character()
+	elder.merge({"surname": "Lin", "given_name": "Jun", "role": "elder", "blade": true}, true)
+	GameSetup.characters = [elder]
+	GameSetup.play_as = 0
+	if not spec.is_empty():
+		GameSetup.swords = [spec]
+	var sim = H.start(tree, 216935)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	var p = sim.mode.player
+	assert_true(sim.gear.sword_sheathed(p), "the player starts with a sword they can draw")
+	if not sim.gear.sword_sheathed(p):
+		H.stop(sim)
+		return
+	var sword: Dictionary = sim.gear.scabbard_of(p)["sword"]
+	assert_eq(sword["name"], p.blade["name"], "the physical sword matches the player's legendary blade")
+	if not spec.is_empty():
+		assert_eq(sword["name"], spec["name"], "the assigned sword takes priority over a rolled blade")
+	var portrait_link := "sword:%d" % sword["uid"]
+	sim.select(p)
+	var inspect = sim.ui.inspect
+	inspect.tabs.current_tab = inspect.UnitSheet.TAB_NAMES.find("Items")
+	assert_true("[url=%s]" % portrait_link in inspect.body.text, "Items links to the portrait of the same sword")
+	inspect.body.meta_clicked.emit(portrait_link)
+	assert_not_null(inspect._sword_portrait, "clicking opens a portrait")
+	if inspect._sword_portrait != null:
+		assert_true(inspect._sword_portrait.visible, "the portrait is visible")
+		assert_eq(inspect._sword_portrait.title, sword["name"], "the portrait names the correct blade")
+		inspect._sword_portrait.hide()
+	var action_labels: Array = []
+	sim.mode._self_gear_menu(func(_title, label, _action): action_labels.append(label), "Gear")
+	assert_true("Draw your sword" in action_labels, "the Gear menu offers Draw")
+	p._abort()
+	p.asleep = false
+	sim.mode.act("gear", ["draw"])
+	H.advance(sim, 2)
+	assert_eq(sim.gear.hand_of(p), sword, "drawing moves the same sword into the player's hand")
+	sim.mode.act("gear", ["sheathe"])
+	assert_eq(sim.gear.scabbard_of(p)["sword"], sword, "sheathing returns it to the same scabbard")
+	H.stop(sim)
+
+
 func test_a_sword_sent_to_the_hall_raises_the_hall_with_a_guard() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11

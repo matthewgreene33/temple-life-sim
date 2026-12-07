@@ -205,6 +205,7 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	if d.blade != null:
 		it_s += "\n[b]Carries:[/b] [color=#%s]%s[/color], a legendary blade %s\n" % [d.blade["glow"].to_html(false), d.blade["name"], d.blade.get("desc", "")]
 		it_s += SwordSpirit.sheet_text(d, -1, true)
+	it_s += _sword_portrait_links(sim, d, true)
 	if d.carrying != null and all_seeing:
 		var owner_name: String = sim.by_id[d.carrying["owner"]].short_name() if sim.by_id.has(d.carrying["owner"]) else "someone"
 		it_s += "[color=#ff8080][b]In their sleeve:[/b] %s, which belongs to %s[/color]\n" % [d.carrying["name"], owner_name]
@@ -389,9 +390,21 @@ static func known_tabs(panel, d) -> Array:
 		it_s += "[color=#ff8080][b]Something in their sleeve is marked with %s. That's YOUR mark.[/b][/color]\n" % c["mark"]
 	if d.blade != null:
 		it_s += SwordSpirit.sheet_text(d, me.id, false)   # what you know about it, which may be nothing
+	if k.can_see_person(d):
+		it_s += _sword_portrait_links(sim, d, false)
 	t["Items"] = it_s if it_s != "" else "Nothing you've seen.\n"
 	t["Needs"] = "[b]Looks:[/b] %s\n\n[i]You can only guess how they really feel.[/i]\n" % panel._visible_mood(d)
 	return _ordered(t)
+
+
+static func _sword_portrait_links(sim, d, show_name: bool) -> String:
+	var links := ""
+	for sword in sim.gear.carried_legendary_swords(d):
+		var label := "View sword portrait"
+		if show_name:
+			label = "View portrait of " + str(sword["name"]).replace("[", "[lb]")
+		links += "[url=sword:%d]%s[/url]\n" % [sword["uid"], label]
+	return links
 
 
 ## Sheet as one long string (the old inspect text), for tests and anything that wants it whole.
