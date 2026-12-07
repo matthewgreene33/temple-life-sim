@@ -60,11 +60,11 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	if m != null and all_seeing:
 		n += "\n[b]Needs[/b]  [i](full = satisfied)[/i]\n"
 		var keys: Array = m.needs.keys()
-		keys.sort_custom(func(a, b): return float(m.needs[a]) < float(m.needs[b]))
+		keys.sort_custom(func(a, b): return float(m.needs[a]) > float(m.needs[b]))
 		var nr: Array = []
 		for k in keys:
-			var v: float = float(m.needs[k])
-			nr.append([String(k).capitalize(), v, _need_col(v), _need_word(v)])
+			var satisfaction := 1.0 - float(m.needs[k])
+			nr.append([String(k).capitalize(), satisfaction, _need_col(satisfaction), _need_word(satisfaction)])
 		n += _rows(nr)
 		var es: Array = []
 		for e in m.emo.keys():

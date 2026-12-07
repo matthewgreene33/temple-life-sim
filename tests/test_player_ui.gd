@@ -4,6 +4,7 @@ extends "res://tests/lib/test_case.gd"
 const H := preload("res://tests/lib/sim_harness.gd")
 const TempleMap := preload("res://scripts/temple_map.gd")
 const Director := preload("res://scripts/watch/director.gd")
+const UnitSheet := preload("res://scripts/ui/unit_sheet.gd")
 const SEED := 777
 
 
@@ -26,6 +27,25 @@ func _place(sim, t: Vector2i) -> void:
 	p._abort()
 	p.tile = t
 	p.facing = Vector2i(0, 1)
+
+
+func test_needs_tab_displays_satisfaction_and_prioritizes_high_deficits() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var player = sim.mode.player
+	player.mind.needs["spirit"] = 0.1
+	player.mind.needs["social"] = 0.9
+	var tabs := UnitSheet.tabs(sim, player, true)
+	var needs_bbcode: String = tabs[UnitSheet.TAB_NAMES.find("Needs")][1]
+	var cells := needs_bbcode.split("[cell]")
+	var spirit := cells.find("  Spirit   [/cell]")
+	var social := cells.find("  Social   [/cell]")
+	assert_true(social >= 0 and social < spirit, "the higher deficit appears first")
+	if social >= 0 and spirit >= 0:
+		assert_eq(cells[social + 2], "  [color=#ff8080]badly in need[/color][/cell]", "high social deficit displays as badly in need")
+		assert_true(cells[spirit + 2].begins_with("  content[/cell]"), "low spirit deficit displays as content")
+	H.stop(sim)
 
 
 func test_paused_play_actions_resume_at_the_selected_speed() -> void:
