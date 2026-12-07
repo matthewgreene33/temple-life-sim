@@ -388,6 +388,63 @@ func test_witness_conversation_reuses_reports_and_keeps_hearsay_separate() -> vo
 	H.stop(sim)
 
 
+func test_learned_interests_appear_in_inspect_and_shared_interests_help_both_people() -> void:
+	var sim = _start()
+	var mode = sim.mode
+	var player = mode.player
+	var other = sim.cast.filter(func(d): return d != player and d.role == "outer").front()
+	for person in [player, other]:
+		person._abort()
+		person.tile = sim.map.BOARD_FRONT
+		person.mind.needs["social"] = 0.9
+	player.mind.affinity = {"cats": {"kind": "love", "w": 0.8}}
+	other.mind.affinity = {"cats": {"kind": "love", "w": 0.9}, "music": {"kind": "love", "w": 0.7},
+		"books": {"kind": "love", "w": 0.5}, "fire": {"kind": "fear", "w": 0.8}}
+	mode.knowledge.on_chat(other)
+	sim.select(other)
+	var inspect = sim.ui.inspect
+	inspect.tabs.current_tab = UnitSheet.TAB_NAMES.find("Nature")
+	assert_false("Likes:" in inspect.body.text, "unknown interests aren't visible in the inspect panel")
+
+	mode.act("talk_to", [other.id])
+	mode.act("conversation_choice", ["interests"])
+	inspect.refresh()
+	assert_true("[b]Likes:[/b] cats, music" in inspect.body.text, "the Nature tab lists the likes they actually disclosed")
+	assert_eq(player.mind.interests_known_about(other.id), ["cats", "music"], "unspoken likes and fears stay private")
+	assert_true(sim.conversations.choices().any(func(choice): return choice == ["interest:cats", "Talk about cats together"]),
+		"the learned shared interest becomes a selectable follow-up")
+	var before_affection := float(other.rel_to(player.id)["affection"])
+	var before_social := float(player.mind.needs["social"])
+	var other_social := float(other.mind.needs["social"])
+	mode.act("conversation_choice", ["interest:cats"])
+	assert_true(float(other.rel_to(player.id)["affection"]) > before_affection + 0.03, "bonding over a shared like builds affection")
+	assert_true(float(player.mind.needs["social"]) < before_social - 0.08, "shared interest satisfies extra Social need")
+	assert_true(float(other.mind.needs["social"]) < other_social - 0.08, "the listener gets the same Social benefit")
+	assert_eq(other.mind.interests_known_about(player.id), ["cats"], "the NPC learns what the player volunteered")
+	mode.act("conversation_leave")
+	H.stop(sim)
+
+
+func test_npc_interests_are_learned_and_shared_in_autonomous_conversation() -> void:
+	var sim = _start()
+	var a = sim.cast[0]
+	var b = sim.cast[1]
+	for person in [a, b]:
+		person._abort()
+		person.tile = sim.map.BOARD_FRONT
+		person.mood = 0.0
+		person.hunger = 0.15
+		person.energy = 0.7
+		person.traits["sociability"] = 1.0
+		person.mind.needs["social"] = 0.5
+		person.mind.affinity = {"cats": {"kind": "love", "w": 0.8}}
+	assert_true(sim.conversations.begin(a, b), "NPCs are able to talk when they meet")
+	assert_eq(a.mind.interests_known_about(b.id), ["cats"], "an NPC learns the interest from the other NPC")
+	assert_eq(b.mind.interests_known_about(a.id), ["cats"], "the shared interest is reciprocated")
+	assert_true(float(a.mind.needs["social"]) < 0.35, "NPCs get the shared-interest boost too")
+	H.stop(sim)
+
+
 func test_context_theft_actions() -> void:
 	var sim = _start()
 	if sim == null:

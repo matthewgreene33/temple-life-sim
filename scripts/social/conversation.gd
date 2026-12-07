@@ -4,6 +4,7 @@ extends RefCounted
 const Word = preload("res://scripts/word.gd")
 const WitnessDialogue = preload("res://scripts/social/witness_dialogue.gd")
 const OBSERVATION_LIMIT := 8
+const INTEREST_QUESTION := "What do you like?"
 
 const TOPICS := {
 	"check_in": "How are you holding up?",
@@ -34,6 +35,7 @@ const FOLLOW_UPS := {
 	"meal": ["We’ll see what the kitchen has next.", "I appreciate what goes into feeding us.", "What would you cook if it were up to you?"],
 	"plans": ["I’ll be interested to see how it goes.", "I hope things go well for you.", "What’s standing in your way?"],
 	"rest": ["I hope you get the chance to sit down.", "Look after yourself today.", "Can the work wait a little?"],
+	"interests": ["I’ll remember that.", "I’m glad you told me.", "Have you always felt that way?"],
 }
 const TONES := ["listen", "warm", "direct"]
 const MAX_EXCHANGES := 4
@@ -103,8 +105,17 @@ func begin(a, b) -> bool:
 		var theirs: Array = session["lines"].filter(func(line): return line["speaker"] == b.id)
 		b.say(str(theirs.back()["text"]))
 	else:
-		_ask(session, a, b, _preferred_topic(a, b))
-		_respond(session, a, b, "warm" if a.tv("kindness") > 0.55 else "listen")
+		var shared: Array = a.mind.shared_interests_with(b.id) if sim.interest_conversations_enabled else []
+		if not shared.is_empty() and a.tv("sociability") >= 0.55:
+			_discuss_interest(session, a, b, shared.front())
+		else:
+			var topic := _preferred_topic(a, b)
+			_ask(session, a, b, topic)
+			shared = a.mind.shared_interests_with(b.id) if topic == "interests" else []
+			if shared.is_empty():
+				_respond(session, a, b, "warm" if a.tv("kindness") > 0.55 else "listen")
+			else:
+				_discuss_interest(session, a, b, shared.front())
 		a.say(str(session["lines"][0]["text"]))
 		b.say(str(session["lines"].back()["text"]))
 	return true
@@ -148,11 +159,17 @@ func choices() -> Array:
 			return [["warm", "Answer warmly"], ["listen", "Give a simple answer"], ["direct", "Keep it private"]]
 		for i in TONES.size():
 			out.append([TONES[i], FOLLOW_UPS[active["pending"]][i]])
+		if sim.interest_conversations_enabled and active["pending"] == "interests":
+			out.append_array(_interest_choices(active, sim.mode.player, partner()))
 		# On an approach, let the player answer or leave before changing the subject.
 		return out
 	for id in TOPICS:
 		if not active["used"].has(id):
 			out.append([id, TOPICS[id]])
+	if sim.interest_conversations_enabled:
+		if not active["used"].has("interests"):
+			out.append(["interests", INTEREST_QUESTION])
+		out.append_array(_interest_choices(active, sim.mode.player, partner()))
 	if sim.witness_conversations_enabled:
 		for id in EXTRA_TOPICS:
 			if not active["used"].has(id):
@@ -181,6 +198,8 @@ func choose(id: String) -> bool:
 		active.erase("witness_menu")
 	elif id == "ask_witness":
 		_ask_for_observation(active, player, other)
+	elif id.begins_with("interest:"):
+		_discuss_interest(active, player, other, id.trim_prefix("interest:"))
 	elif active["pending"] != "":
 		if active["opener"] == other.id and active["exchanges"] == 0:
 			_answer_invitation(active, player, other, id)
@@ -193,6 +212,56 @@ func choose(id: String) -> bool:
 
 func finish() -> void:
 	active = {}
+
+
+func _interest_choices(session: Dictionary, asker, other) -> Array:
+	var out: Array = []
+	for topic in asker.mind.interests_known_about(other.id):
+		var id := "interest:" + str(topic)
+		if not session["used"].has(id):
+			var label: String = asker.mind.topic_name(topic)
+			out.append([id, "Talk about %s%s" % [label, " together" if asker.mind.loves(topic) else ""]])
+	return out
+
+
+func _reveal_interests(speaker, listener) -> String:
+	if not _willing_to_share(speaker, listener):
+		return "I’d rather keep that to myself."
+	var liked: Array = speaker.mind.favorite_topics()
+	if liked.is_empty():
+		return "Nothing in particular comes to mind right now."
+	var known: Array = listener.mind.interests_known_about(speaker.id)
+	var new_topics := liked.filter(func(topic): return not known.has(topic)).slice(0, 2)
+	var disclosed := new_topics if not new_topics.is_empty() else liked.slice(0, 2)
+	var names: Array = []
+	for topic in disclosed:
+		listener.mind.learn_interest(speaker.id, topic)
+		names.append(speaker.mind.topic_name(topic))
+	var interests := " and ".join(PackedStringArray(names))
+	return _day_line(speaker, "interests", ["I’ve always liked %s.", "I’m rather fond of %s.", "I’ll gladly talk about %s."]) % interests
+
+
+func _discuss_interest(session: Dictionary, speaker, other, topic: String) -> void:
+	session["used"]["interest:" + topic] = true
+	var name: String = speaker.mind.topic_name(topic)
+	var shared: bool = _willing_to_share(other, speaker) and speaker.mind.loves(topic) and other.mind.loves(topic)
+	if shared:
+		_line(session, speaker, "I enjoy %s too." % name)
+		_line(session, other, _day_line(other, topic, ["Then we have something in common. Let’s talk about it again.",
+			"I’m glad to have someone to talk about it with. Not everyone here understands the appeal."]))
+		other.mind.learn_interest(speaker.id, topic)
+		speaker.mind.feel("joy", 0.1)
+		other.mind.feel("joy", 0.1)
+		_connect(session, speaker, other, 0.045, 0.12)
+	else:
+		_line(session, speaker, "What do you like about %s?" % name)
+		if other.mind.loves(topic) and _willing_to_share(other, speaker):
+			_line(session, other, "I can happily lose track of time thinking about it." if topic == other.mind.obsession \
+				else "It’s something I always enjoy coming back to.")
+			_connect(session, speaker, other, 0.015)
+		else:
+			_line(session, other, "I’d rather talk about something else right now.")
+	_end_exchange(session)
 
 
 func _shareable(session: Dictionary, teller) -> Array:
@@ -289,6 +358,9 @@ func _preferred_topic(a, b) -> String:
 			return "meal"
 		if b.energy < 0.35:
 			return "rest"
+	if sim.interest_conversations_enabled and a.tv("sociability") >= 0.70 \
+			and a.mind.interests_known_about(b.id).is_empty():
+		return "interests"
 	if not a.mind.beliefs.is_empty() and a.tv("sociability") > 0.55:
 		return "news"
 	if a.job != "" and not a.chores_done:
@@ -305,7 +377,7 @@ func _line(session: Dictionary, speaker, text: String) -> void:
 
 func _question(session: Dictionary, speaker, topic: String) -> void:
 	session["used"][topic] = true
-	_line(session, speaker, TOPICS.get(topic, EXTRA_TOPICS.get(topic, "")))
+	_line(session, speaker, INTEREST_QUESTION if topic == "interests" else TOPICS.get(topic, EXTRA_TOPICS.get(topic, "")))
 
 
 func _ask(session: Dictionary, asker, listener, topic: String) -> void:
@@ -389,6 +461,8 @@ func _plain_follow_up(speaker, topic: String) -> String:
 			return "We’ll see what the Season gives us to work with."
 		"rest":
 			return "I’ll try to find a little time for myself after this."
+		"interests":
+			return "It’s good to have something to look forward to after work."
 	if speaker.mood < -0.25:
 		return "It helps a little to say it aloud."
 	return "Thank you for stopping to ask."
@@ -414,9 +488,9 @@ func _direct_follow_up(speaker, topic: String, fallback: String) -> String:
 	return fallback
 
 
-func _connect(session: Dictionary, a, b, amount: float) -> void:
+func _connect(session: Dictionary, a, b, amount: float, social_relief := 0.055) -> void:
 	for person in [a, b]:
-		person.mind.needs["social"] = maxf(0.0, float(person.mind.needs["social"]) - 0.055)
+		person.mind.needs["social"] = maxf(0.0, float(person.mind.needs["social"]) - social_relief)
 	b.add_affection(a, amount)
 	if amount > 0.0:
 		a.add_affection(b, amount * 0.5)
@@ -432,6 +506,8 @@ func _connect(session: Dictionary, a, b, amount: float) -> void:
 func _answer(speaker, listener, topic: String) -> String:
 	var guarded: bool = float(speaker.rel_to(listener.id)["grudge"]) > 0.25
 	match topic:
+		"interests":
+			return _reveal_interests(speaker, listener)
 		"check_in":
 			if guarded:
 				return "I’m managing. I’ll leave it at that."

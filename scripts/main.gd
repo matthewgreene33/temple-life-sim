@@ -194,6 +194,7 @@ var escort_encounters_enabled := true
 var player_escorts_enabled := true
 var conversations_enabled := true
 var witness_conversations_enabled := true
+var interest_conversations_enabled := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -221,6 +222,7 @@ func _ready() -> void:
 		player_escorts_enabled = bool(replay.get("player_escorts_enabled", false))
 		conversations_enabled = bool(replay.get("conversations_enabled", false))
 		witness_conversations_enabled = bool(replay.get("witness_conversations_enabled", false))
+		interest_conversations_enabled = bool(replay.get("interest_conversations_enabled", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():
@@ -1142,6 +1144,8 @@ func pick_chat_partner(d):
 			continue
 		var dist := absi(o.tile.x - d.tile.x) + absi(o.tile.y - d.tile.y)
 		var score := float(r["affection"]) * 2.0 - float(dist) * 0.02 + rng.randf() * 0.3
+		if interest_conversations_enabled and not d.mind.shared_interests_with(o.id).is_empty():
+			score += 0.18
 		if score > best_score:
 			best_score = score
 			best = o

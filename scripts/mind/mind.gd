@@ -37,6 +37,7 @@ var memories: Array = []       # {day, t, text, tags, topics, who, valence, sali
 var topic_op := {}             # topic -> opinion grown from memories
 var action_op := {}            # action id -> how it went last times
 var beliefs := {}              # key -> belief (see mind_system.gd)
+var learned_interests := {}    # disciple id -> interests they have told me about
 var told := {}                 # key -> {id: true}: who I think knows (theory of mind, §6)
 var today := {}                # action id -> times done today
 var day_tags := {}             # growth tags collected today
@@ -236,6 +237,26 @@ func affinity_of(topic: String) -> float:
 
 func loves(topic: String) -> bool:
 	return affinity.has(topic) and affinity[topic]["kind"] in ["love", "covet"]
+
+
+func favorite_topics() -> Array:
+	var topics: Array = affinity.keys().filter(loves)
+	topics.sort_custom(func(a, b): return affinity_of(a) > affinity_of(b) if affinity_of(a) != affinity_of(b) else a < b)
+	return topics
+
+
+func learn_interest(person_id: int, topic: String) -> void:
+	var topics: Array = learned_interests.get_or_add(person_id, [])
+	if not topics.has(topic):
+		topics.append(topic)
+
+
+func interests_known_about(person_id: int) -> Array:
+	return learned_interests.get(person_id, [])
+
+
+func shared_interests_with(person_id: int) -> Array:
+	return interests_known_about(person_id).filter(loves)
 
 
 func fears(topic: String) -> bool:

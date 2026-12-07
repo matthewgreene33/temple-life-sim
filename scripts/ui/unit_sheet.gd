@@ -325,6 +325,10 @@ static func known_tabs(panel, d) -> Array:
 	na += "[b]Nature:[/b] %s\n" % nature
 	var quirks: Array = k.seen_quirks(d)
 	na += "[b]Habits you've seen:[/b] %s\n" % (", ".join(PackedStringArray(quirks)) if not quirks.is_empty() else "???")
+	var interests: Array = me.mind.interests_known_about(d.id)
+	if not interests.is_empty():
+		var names := interests.map(func(topic): return d.mind.topic_name(topic))
+		na += "[b]Likes:[/b] %s\n" % ", ".join(PackedStringArray(names))
 	if float(rec["seen"]) >= 60.0:
 		na += "[b]Feet:[/b] %s, %s\n" % [d.foot_size, d.sandal]
 	if int(rec["chats"]) > 0:
