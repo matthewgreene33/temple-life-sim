@@ -190,6 +190,7 @@ var emergency_rescue_enabled := true
 var drag_distress_enabled := true
 var escort_meetings_enabled := true
 var escort_encounters_enabled := true
+var player_escorts_enabled := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -214,6 +215,7 @@ func _ready() -> void:
 		drag_distress_enabled = bool(replay.get("drag_distress_enabled", false))
 		escort_meetings_enabled = bool(replay.get("escort_meetings_enabled", false))
 		escort_encounters_enabled = bool(replay.get("escort_encounters_enabled", false))
+		player_escorts_enabled = bool(replay.get("player_escorts_enabled", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():
@@ -456,13 +458,24 @@ func speed() -> float:
 
 
 func set_speed(i: int) -> void:
+	if mode != null and not mode.escort_route.is_empty():
+		mode.skipping = false
 	speed_index = clampi(i, 0, mode.max_speed_index() if mode != null else SPEEDS.size() - 1)
 	if speed_index > 0:
 		speed_before_pause = speed_index
 	ui.refresh()
 
 
+func pause_at_step() -> void:
+	set_speed(0)
+	# The frame loop still consumes the current game minute after returning from _sim_step.
+	_min_carry = minf(_min_carry, 1.0)
+
+
 func toggle_pause() -> void:
+	if mode != null and mode.skipping and not mode.escort_route.is_empty():
+		set_speed(0)
+		return
 	set_speed(speed_before_pause if speed_index == 0 else 0)
 
 

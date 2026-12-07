@@ -183,6 +183,10 @@ func _build_help() -> void:
 
 
 func _help_text() -> String:
+	if not sim.mode.escort_route.is_empty():
+		return "ON ESCORT   P: fast-forward or pause   WASD/right-drag: pan   N: notice board"
+	if sim.mode.escort_needs_replacement:
+		return "WATCHING   Right-click a disciple to take control   WASD/right-drag: pan   Space: pause"
 	if sim.mode.watch:
 		return "WATCHING   WASD/right-drag: pan   Wheel: zoom   Click: inspect   F: follow   G: auto-director   .: next event   Space: pause   1-6: speed   Tab: all-seeing   P: play"
 	return "PLAYING   WASD: walk   Right-click: act   E: inventory   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch"
@@ -217,9 +221,15 @@ func refresh() -> void:
 	for i in speed_buttons.size():
 		speed_buttons[i].set_pressed_no_signal(i == sim.speed_index and not sim.mode.skipping)
 		speed_buttons[i].disabled = i > cap
-	skip_button.visible = watching
+	var escort_route: String = sim.mode.escort_route
+	skip_button.visible = watching and escort_route.is_empty()
 	skip_button.set_pressed_no_signal(sim.mode.skipping)
-	mode_button.text = "Watching: press P to play as %s" % sim.mode.player.given_name if watching else "Playing as %s: press P to watch" % sim.mode.player.short_name()
+	if not escort_route.is_empty():
+		mode_button.text = "%s · %s" % [escort_route, "Pause fast-forward" if sim.mode.skipping else "Fast-forward escort"]
+	elif sim.mode.escort_needs_replacement:
+		mode_button.text = "Choose another character to play"
+	else:
+		mode_button.text = "Watching: press P to play as %s" % sim.mode.player.given_name if watching else "Playing as %s: press P to watch" % sim.mode.player.short_name()
 	seeing_button.disabled = not watching
 	seeing_button.set_pressed_no_signal(sim.all_seeing)
 	director_button.disabled = not watching

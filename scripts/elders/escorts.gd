@@ -95,9 +95,23 @@ func allowed_approaches() -> Array:
 	return [0] if int(client_trust.get(request["road"], 0)) < 0 else [0, 1, 2]
 
 
-func _eligible(d) -> bool:
-	return d != null and sim.cast.has(d) and d != sim.mode.player and not sim.elders.is_elder(d) 		and not d.dead and not d.gone and not d.is_down() and d.health() >= 0.45 and d.fight == null 		and d.rescuer == null and d.rescue_patient == null and not sim.season.hearts.held(d) 		and d.goal_key != "w:care" and not sim.outdoors.medicine.is_sick(d) and not sim.kitchen.has_tray(d)
+func assigned(d) -> bool:
+	return journey.get("stage", "") == "muster" and d.id in journey["ids"]
 
+
+func assignment_text() -> String:
+	return "Report to the Mountain Gate on Day %d at %s for %s" % [
+		journey["depart_day"], sim.fmt_time(DEPARTURE), journey["route"]["road"]]
+
+
+func _eligible(d) -> bool:
+	if d == null or not sim.cast.has(d) or sim.elders.is_elder(d):
+		return false
+	if d == sim.mode.player and not sim.player_escorts_enabled:
+		return false
+	return not d.dead and not d.gone and not d.is_down() and d.health() >= 0.45 and d.fight == null \
+		and d.rescuer == null and d.rescue_patient == null and not sim.season.hearts.held(d) \
+		and d.goal_key != "w:care" and not sim.outdoors.medicine.is_sick(d) and not sim.kitchen.has_tray(d)
 
 func candidates() -> Array:
 	return sim.cast.filter(_eligible)
@@ -130,6 +144,8 @@ func decide(elder, id: int, lead_id: int, partner_id: int, approach: int) -> boo
 	_notice("Escort approved", "%s assigns %s and %s to %s. They meet at the Mountain Gate tomorrow at %s" % [
 		elder.full_title(), lead.short_name(), partner.short_name(), journey["route"]["road"],
 		sim.fmt_time(DEPARTURE)])
+	if assigned(sim.mode.player) and not sim.mode.replaying:
+		sim.ui.toast("You've been assigned to an escort. " + assignment_text(), 12.0)
 	return true
 
 
@@ -215,10 +231,15 @@ func _check_departure(minute: float) -> void:
 	if sim.day() < depart_day or (sim.day() == depart_day and minute < DEPARTURE):
 		return
 	var party := _party()
+	var player_assigned: bool = assigned(sim.mode.player)
+	if player_assigned and minute == DEPARTURE and not sim.mode.replaying:
+		sim.ui.toast("Your escort is mustering at the Mountain Gate. The party leaves by %s" % sim.fmt_time(GATE_DEADLINE), 10.0)
 	if sim.day() > depart_day or minute >= GATE_DEADLINE:
 		_notice("Escort cancelled", "The party for %s could not muster at the gate. The client went on without them." % journey["route"]["road"])
 		journey = {}
 		next_offer = sim.day() + 2
+		if player_assigned and not sim.mode.replaying:
+			sim.ui.toast("Your escort was canceled. The party did not muster in time.", 8.0)
 		return
 	if sim.cast.size() < 5 or sim.combat.beast_active() or not party.all(_eligible):
 		return
@@ -236,6 +257,8 @@ func _check_departure(minute: float) -> void:
 		d.hide()
 		d.set_process(false)
 		sim.cast.erase(d)
+	if player_assigned:
+		sim.mode.begin_escort_travel(str(journey["route"]["road"]))
 	_notice("Escort departed", "%s and %s set out along %s. Their duties at home must wait or be covered." % [
 		party[0].short_name(), party[1].short_name(), journey["route"]["road"]])
 
@@ -523,6 +546,8 @@ func _finish() -> void:
 	journey = {}
 	next_offer = sim.day() + 2
 	_notice("Escort report", "%s. %s The Elders can review the account at their next meeting." % [route["road"], story])
+	if not sim.mode.escort_route.is_empty():
+		sim.mode.finish_escort_travel()
 
 
 func _settle(d, reason: String) -> void:

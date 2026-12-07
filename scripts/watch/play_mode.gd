@@ -47,6 +47,9 @@ var detached := false
 var skipping := false
 var skip_until := 0.0
 var skip_reason := ""
+var escort_route := ""
+var escort_was_watching := false
+var escort_needs_replacement := false
 var reminders: Array = []          # {key, name, day, start, fired}
 var journal := {}                  # key -> {name, day, start, where}
 var gatherings: Array = []         # tea parties the player hosts
@@ -382,6 +385,8 @@ func _do_cook(choice: Dictionary = {}) -> void:
 ## were carries on under their own mind. Works by turning the person into a PlayerCharacter in
 ## place (set_script keeps every reference other systems hold to them).
 func take_over(d) -> void:
+	if not escort_route.is_empty():
+		return
 	if d == null or d == player or d.get("dead") or d.get("gone"):
 		return
 	var keep := {}
@@ -406,6 +411,9 @@ func take_over(d) -> void:
 	if sim.get("law") != null:
 		sim.law.register(d)
 	d.set_controlled(not watch)
+	if escort_needs_replacement:
+		escort_needs_replacement = false
+		_set_watch(false)
 	sim.log_event("[b]You are now %s[/b] (%s, %s)." % [sim.link(d), d.rank, d.role], true)
 	sim.select(d)
 	if sim.ui != null:
@@ -419,13 +427,49 @@ func is_player(d) -> bool:
 
 # ---------------------------------------------------------------- modes and speed
 
+func begin_escort_travel(road: String) -> void:
+	escort_route = road
+	escort_was_watching = watch
+	_walk_path.clear()
+	_pending = {}
+	_chore_stop("")
+	_set_watch(true, true)
+	if not escort_was_watching and not replaying:
+		sim.pause_at_step()
+		_toast("You left for %s. Use the escort button or P to fast-forward the journey." % road)
+
+
+func finish_escort_travel() -> void:
+	escort_route = ""
+	skipping = false
+	escort_needs_replacement = player.dead or player.gone
+	if not escort_was_watching and not escort_needs_replacement:
+		_set_watch(false, true)
+	if replaying:
+		return
+	if not escort_was_watching:
+		sim.pause_at_step()
+	if escort_needs_replacement:
+		_toast("Your escort has ended. Right-click another character to take control of them.")
+	else:
+		_toast("You are back at the Mountain Gate. The escort report is on the notice board.")
+
+
 func set_watch(on: bool) -> void:
-	act("watch", [on])
+	if not escort_route.is_empty():
+		skip_to_next_event()
+	elif escort_needs_replacement:
+		_toast("Right-click another character to take control of them.")
+	else:
+		act("watch", [on])
 
 
-func _set_watch(on: bool) -> void:
+func _set_watch(on: bool, temporary := false) -> void:
+	if not on and (not escort_route.is_empty() or escort_needs_replacement):
+		return
 	watch = on
-	start_watch = on
+	if not temporary:
+		start_watch = on
 	player.set_controlled(not on)
 	skipping = false
 	if not on:
@@ -435,8 +479,9 @@ func _set_watch(on: bool) -> void:
 		if sim.speed_index > PLAY_MAX_SPEED:
 			sim.set_speed(PLAY_MAX_SPEED)
 		detached = false
-		sim.log_event("You take up your own life again: %s." % sim.link(player), true)
-	else:
+		if not temporary:
+			sim.log_event("You take up your own life again: %s." % sim.link(player), true)
+	elif not temporary:
 		sim.log_event("You step back and watch. %s carries on without you." % sim.link(player), true)
 	if sim.ui != null:
 		sim.ui.rebuild_feed()
@@ -463,6 +508,13 @@ func skip_to_next_event() -> void:
 		return
 	if skipping:
 		skipping = false
+		if not escort_route.is_empty():
+			sim.set_speed(0)
+		return
+	if not escort_route.is_empty():
+		skip_until = INF
+		skipping = true
+		_toast("Fast-forwarding the escort on %s." % escort_route)
 		return
 	var m: float = sim.minute_of_day()
 	var best := INF
@@ -772,7 +824,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					var ev: Dictionary = e[1]
 					add.call(title, e[0], func(): _go_to_event(ev))
 			continue
-		if not who.get("dead"):
+		if not who.get("dead") and escort_route.is_empty():
 			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
@@ -1419,6 +1471,9 @@ func _cultivation_hint() -> void:
 ## Today's lectures, exams, ordinations and duels the player can still go to (self menu).
 func _my_events() -> Array:
 	var out: Array = []
+	var escorts = sim.elders.escorts
+	if escorts != null and escorts.assigned(player):
+		out.append([escorts.assignment_text(), {"kind": "escort_muster"}])
 	var m: float = sim.minute_of_day()
 	for ev in sim.events_today:
 		if ev.get("resolved", false) or (ev["kind"] == "duel" and ev.get("started", false)) or player.done_events.has(ev["id"]):
@@ -1452,6 +1507,9 @@ func _my_events() -> Array:
 
 
 func _go_to_event(ev: Dictionary) -> void:
+	if ev["kind"] == "escort_muster":
+		_order({"kind": "walk", "tile": sim.map.GATE_INSIDE})
+		return
 	if ev["kind"] == "compose_lecture":
 		_order({"kind": "call", "tile": sim.map.PRIOR_SPOT, "fn": _open_lecture_composer.bind(ev["event"])})
 		return
@@ -2146,7 +2204,7 @@ func on_event(entry: Dictionary) -> void:
 			sim.ui.alerts.on_entry(entry)
 		if not replaying:
 			director.on_entry(entry)
-		if skipping and float(entry.get("interest", 0.0)) >= 0.8:
+		if skipping and escort_route.is_empty() and float(entry.get("interest", 0.0)) >= 0.8:
 			skipping = false
 			_toast("Stopped skipping: something is happening.")
 

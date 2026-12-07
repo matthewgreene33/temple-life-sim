@@ -295,3 +295,89 @@ func test_escort_shortcut_and_roadside_lesson_have_later_uses() -> void:
 	escorts._finish()
 	assert_true(float(student.skills[skill]) > 0.10, "the disciple brings home actual cultivation progress")
 	H.stop(sim)
+
+
+func _assign_played_disciple(sim) -> Array:
+	var chair = _chair(sim)
+	var escorts = sim.elders.escorts
+	var player = sim.mode.player
+	var pool: Array = escorts.candidates().filter(func(d): return d != player)
+	assert_true(escorts.candidates().has(player), "an available controlled disciple can be assigned")
+	assert_true(escorts.decide(chair, escorts.agenda_id(), player.id, pool[0].id, 0), "an NPC Elder can commission the played disciple")
+	return [player, pool[0]]
+
+
+func test_player_escort_shows_muster_and_returns_control_at_the_gate() -> void:
+	var sim = H.start(tree, 33)
+	var party := _assign_played_disciple(sim)
+	var escorts = sim.elders.escorts
+	var player = sim.mode.player
+	assert_true(sim.mode._my_events().any(func(e): return e[1]["kind"] == "escort_muster"), "the player can order a walk to the muster")
+	assert_true("Mountain Gate" in escorts.assignment_text(), "the summons names the meeting place")
+	_at_gate(sim, party)
+	assert_true(player.gone and sim.mode.watch and not player.controlled, "the played disciple leaves the map on the same trip as the NPC")
+	assert_true("Fast-forward escort" in sim.ui.mode_button.text, "the HUD shows the travel control")
+	sim.mode.set_watch(false)
+	assert_true(sim.mode.skipping, "pressing P or the mode button can fast-forward travel")
+	sim.toggle_pause()
+	assert_false(sim.mode.skipping, "the normal pause control stops escort fast-forward")
+	sim.mode.set_watch(false)
+	sim.mode.take_over(sim.elders.elders[0])
+	assert_eq(sim.mode.player, player, "temporary watch mode leaves the player's part in the escort intact")
+	escorts._note("The escort returned safely.")
+	escorts._finish()
+	assert_true(not sim.mode.watch and player.controlled and not player.gone, "control returns to the same disciple")
+	assert_eq(player.tile, sim.map.GATE_INSIDE, "the player returns at the gate")
+	assert_false(sim.mode.skipping, "fast-forward stops at the return")
+	assert_eq(sim.speed_index, 0, "the player has time to read the report")
+	H.stop(sim)
+
+
+func test_player_escort_loss_allows_a_new_character() -> void:
+	var sim = H.start(tree, 33)
+	var party := _assign_played_disciple(sim)
+	var escorts = sim.elders.escorts
+	var original = sim.mode.player
+	_at_gate(sim, party)
+	escorts.journey["loss"] = original.id
+	escorts.journey["state"] = "failed"
+	escorts._note("The convoy was lost.")
+	escorts._finish()
+	assert_true(original.dead and sim.mode.escort_needs_replacement and sim.mode.watch, "a fatal trip leaves the player in watch mode")
+	sim.mode.set_watch(false)
+	assert_true(sim.mode.watch, "play does not resume in the dead character")
+	sim.mode.take_over(party[1])
+	assert_eq(sim.mode.player, party[1], "the player can pick another disciple")
+	assert_false(sim.mode.watch, "taking over a survivor resumes play")
+	H.stop(sim)
+
+
+func test_player_escort_departure_and_return_replay_the_same_outcomes() -> void:
+	var first = H.start(tree, 33)
+	var party := _assign_played_disciple(first)
+	_at_gate(first, party)
+	var during: String = SeasonSave.fingerprint(first)
+	first.elders.escorts._road_event()
+	first.total_minutes = first.elders.escorts.journey["due"]
+	first.elders.escorts.step()
+	var after: String = SeasonSave.fingerprint(first)
+	H.stop(first)
+
+	var restored = H.start(tree, 33)
+	restored.mode.begin_replay([])
+	party = _assign_played_disciple(restored)
+	_at_gate(restored, party)
+	assert_eq(SeasonSave.fingerprint(restored), during, "the absence and temporary watch mode reproduce on replay")
+	restored.elders.escorts._road_event()
+	restored.total_minutes = restored.elders.escorts.journey["due"]
+	restored.elders.escorts.step()
+	assert_eq(SeasonSave.fingerprint(restored), after, "the return report and controls reproduce on replay")
+	restored.mode.end_replay()
+	H.stop(restored)
+
+
+func test_player_remains_ineligible_in_seasons_created_before_playable_escorts() -> void:
+	var sim = H.start(tree, 33)
+	sim.player_escorts_enabled = false
+	assert_false(sim.elders.escorts.candidates().has(sim.mode.player), "old saved Seasons retain their escort rules")
+	H.stop(sim)
