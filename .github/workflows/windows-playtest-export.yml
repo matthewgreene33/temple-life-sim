@@ -1,0 +1,134 @@
+name: Windows playtest export
+on:
+  push:
+    branches: [chatgpt/windows-export-a1ca86a]
+    paths: [.github/workflows/windows-playtest-export.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a1ca86ac13333590d21479b56c366e5a7694074a
+          persist-credentials: false
+      - name: Install the tested Godot version
+        shell: pwsh
+        run: |
+          $release = 'https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable'
+          Invoke-WebRequest "$release/Godot_v4.4.1-stable_win64.exe.zip" -OutFile "$env:RUNNER_TEMP/godot.zip"
+          Expand-Archive "$env:RUNNER_TEMP/godot.zip" "$env:RUNNER_TEMP/godot"
+          Invoke-WebRequest "$release/Godot_v4.4.1-stable_export_templates.tpz" -OutFile "$env:RUNNER_TEMP/templates.zip"
+          Expand-Archive "$env:RUNNER_TEMP/templates.zip" "$env:RUNNER_TEMP/templates"
+          $templates = "$env:APPDATA/Godot/export_templates/4.4.1.stable"
+          New-Item -ItemType Directory -Force $templates | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/templates/templates/windows_release_x86_64*.exe" $templates
+          $godot = Get-ChildItem "$env:RUNNER_TEMP/godot" -Recurse -Filter '*console.exe' | Select-Object -First 1
+          if (-not $godot) { throw 'Godot console executable is missing' }
+          "GODOT=$($godot.FullName)" >> $env:GITHUB_ENV
+      - name: Export the exact playtest commit
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne 'a1ca86ac13333590d21479b56c366e5a7694074a') { throw 'Unexpected source commit' }
+          @'
+          [preset.0]
+          name="Windows Desktop"
+          platform="Windows Desktop"
+          runnable=true
+          export_filter="all_resources"
+          include_filter="*.json,*.csv,*.txt,*.md"
+          exclude_filter="tests/*,docs/*"
+          export_path=""
+          script_export_mode=2
+
+          [preset.0.options]
+          binary_format/architecture="x86_64"
+          binary_format/embed_pck=false
+          debug/export_console_wrapper=0
+          application/modify_resources=false
+          codesign/enable=false
+          '@ | Set-Content -Encoding utf8 export_presets.cfg
+          $out = Join-Path $env:RUNNER_TEMP 'TempleLifeSim'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          & $env:GODOT --headless --path . --editor --import
+          if ($LASTEXITCODE) { throw 'Godot import failed' }
+          $filters = @(
+            'test_new_game_player_elder',
+            'test_paused_play_actions',
+            'test_salve_requires',
+            'test_npc_physician_stocks',
+            'test_player_must_fetch_and_spend',
+            'test_medicine_hall_and_garden_access',
+            'carries_a_downed',
+            'test_rescue_cancellation',
+            'test_drag_',
+            'strict_elder_drags',
+            'emergency_',
+            'hostile_drag',
+            'test_sword_rendering.gd',
+            'test_combat_view.gd',
+            'test_gear.gd',
+            'test_portraits.gd',
+            'test_escorts.gd',
+            'test_elders.gd',
+            'test_save.gd'
+          )
+          foreach ($filter in $filters) {
+            & $env:GODOT --headless --path . --script res://tests/run_tests.gd -- "--filter=$filter"
+            if ($LASTEXITCODE) { throw "Regression test failed for $filter" }
+          }
+          & $env:GODOT --headless --path . --export-release 'Windows Desktop' "$out/TempleLifeSim.exe"
+          if ($LASTEXITCODE) { throw 'Godot export failed' }
+          if (-not (Test-Path "$out/TempleLifeSim.exe") -or -not (Test-Path "$out/TempleLifeSim.pck")) { throw 'Incomplete Windows export' }
+          $animationProbe = Join-Path $env:RUNNER_TEMP 'TempleAnimationProbe.gd'
+          @'
+          extends SceneTree
+          
+          const Preview = preload("res://scripts/ui/title/preview_person.gd")
+          
+          func _initialize() -> void:
+          	var actor := Preview.new()
+          	actor.look_override = {"body": "average_m", "robe": "standard", "hair": "topknot",
+          		"hair_col": "black", "beard": "", "face": "plain", "legwear": "trousers", "shoes": "cloth"}
+          	var ok: bool = actor.build()
+          	if ok:
+          		var path := "res://assets/generated/disciples/average_m/attacks/body.png"
+          		print("Attack texture access in pack. ResourceLoader=", ResourceLoader.exists(path),
+          			", FileAccess=", FileAccess.file_exists(path))
+          		ok = actor.art._pose_attack("punch", 1, "right", false)
+          		ok = ok and actor.art._pose_attack("guard", 1, "left", false)
+          		ok = ok and actor.art.layers[0]["sprite"].visible
+          	actor.free()
+          	if not ok:
+          		push_error("The exported attack and guard did not render a visible body")
+          	quit(0 if ok else 1)
+          '@ | Set-Content -Encoding utf8 $animationProbe
+          Push-Location $out
+          try {
+            & $env:GODOT --headless --main-pack "$out/TempleLifeSim.pck" --script $animationProbe
+            if ($LASTEXITCODE) { throw 'Packed attack animation smoke test failed' }
+          } finally {
+            Pop-Location
+          }
+          Copy-Item 'docs/windows-playtest.md' "$out/PLAYTEST.md"
+          $probe = Start-Process "$out/TempleLifeSim.exe" -ArgumentList '--headless','--quit-after','180','--log-file',"`"$env:RUNNER_TEMP/windows-launch.log`"" -WorkingDirectory $out -PassThru -Wait
+          if (Test-Path "$env:RUNNER_TEMP/windows-launch.log") {
+            Get-Content "$env:RUNNER_TEMP/windows-launch.log"
+          } else { throw 'Windows launch did not produce a log' }
+          if ($probe.ExitCode -ne 0 -or (Select-String -Path "$env:RUNNER_TEMP/windows-launch.log" -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Windows launch smoke test failed' }
+          @'
+          Temple Life Sim Windows x64 playtest
+          Source commit: a1ca86ac13333590d21479b56c366e5a7694074a
+          Extract the archive and run TempleLifeSim.exe with TempleLifeSim.pck beside it.
+          '@ | Set-Content -Encoding utf8 "$out/BUILD.txt"
+          "WINDOWS_BUILD=$out" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TempleLifeSim-Windows-x64-a1ca86a
+          path: ${{ env.WINDOWS_BUILD }}
+          if-no-files-found: error
+          retention-days: 30
