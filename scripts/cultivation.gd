@@ -295,13 +295,16 @@ func on_activity(d, act: String, m: float) -> void:
 		weights = PRACTICE.get(act, {})
 	if TRAIN_HUNGER.has(act):
 		d.hunger = minf(1.0, d.hunger + float(TRAIN_HUNGER[act]) * m)
+	var practice_minutes := m
+	if act == "meditate" and d.mind != null and d.mind.comfort_limits_meditation():
+		practice_minutes *= 0.75
 	if not weights.is_empty():
-		var mult := learn_mult(d, act) * BASE_RATE * m
+		var mult := learn_mult(d, act) * BASE_RATE * practice_minutes
 		for k in weights.keys():
 			practise(d, k, float(weights[k]) * mult)
 	match act:
 		"meditate":
-			_meditate(d, m)
+			_meditate(d, practice_minutes)
 		"breathe":
 			_breathe(d, m)
 		"teach":

@@ -77,7 +77,7 @@ func open() -> void:
 	var saved: String = SeasonSave.peek_label() if sim.persist else ""
 	_load_btn.text = "Load the saved Season (%s)" % saved if saved != "" else "Load the saved Season (none yet)"
 	_load_btn.disabled = saved == ""
-	_clear_btn.visible = sim.ui.alerts != null and not sim.ui.alerts.alerts.is_empty()
+	_clear_btn.visible = sim.ui.alerts != null and sim.ui.alerts.has_alerts()
 	_map.refresh()
 	_box.visible = true
 	_options.visible = false

@@ -362,7 +362,7 @@ func close_board() -> void:
 
 # ---------------------------------------------------------------- saving and loading (scripts/save/)
 
-var _loading: PanelContainer
+var _loading_shade: ColorRect
 var _loading_label: Label
 var _loading_bar: ProgressBar
 var _continue: PanelContainer
@@ -370,35 +370,43 @@ var _continue: PanelContainer
 
 ## The "Returning to the Season..." card while a save replays.
 func show_loading(text: String, frac: float) -> void:
-	if _loading == null:
-		_loading = Style.panel(Color(0.08, 0.05, 0.04, 0.95))
-		_loading.set_anchors_preset(Control.PRESET_CENTER)
-		_loading.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		_loading.grow_vertical = Control.GROW_DIRECTION_BOTH
-		_loading.custom_minimum_size = Vector2(460, 0)
+	if _loading_shade == null:
+		_loading_shade = ColorRect.new()
+		_loading_shade.color = Color(0.05, 0.03, 0.02, 0.62)
+		_loading_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_loading_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(_loading_shade)
+		var panel := Style.panel(Color(0.08, 0.05, 0.04, 0.95))
+		_loading_shade.add_child(panel)
+		panel.set_anchors_preset(Control.PRESET_CENTER)
+		panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+		panel.custom_minimum_size = Vector2(460, 0)
 		var v := VBoxContainer.new()
-		_loading.add_child(v)
+		panel.add_child(v)
 		_loading_label = Style.label("", 17, Style.GOLD)
 		_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_loading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(_loading_label)
 		_loading_bar = ProgressBar.new()
 		_loading_bar.max_value = 1.0
-		_loading_bar.show_percentage = false
+		_loading_bar.show_percentage = true
 		_loading_bar.custom_minimum_size = Vector2(0, 14)
 		v.add_child(_loading_bar)
-		var sub := Style.label("The temple lives its days again, exactly as you left them.", 12, Color(1, 1, 1, 0.6))
+		var sub := Style.label("Replaying the Season to restore its state.", 12, Color(1, 1, 1, 0.6))
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(sub)
-		add_child(_loading)
-	_loading.visible = true
+		var cancel := Style.button("Cancel and return to title", false)
+		cancel.pressed.connect(sim.cancel_load)
+		v.add_child(cancel)
+	_loading_shade.visible = true
 	_loading_label.text = text
 	_loading_bar.value = frac
 
 
 func hide_loading() -> void:
-	if _loading != null:
-		_loading.visible = false
+	if _loading_shade != null:
+		_loading_shade.visible = false
 
 
 ## On launch, if a Season was saved: offer to carry on with it. The temple waits, paused.

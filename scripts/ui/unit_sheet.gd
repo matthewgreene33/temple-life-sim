@@ -81,6 +81,11 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 		n += "\n[b]Fortune today:[/b] +%d%%%s\n" % [int(d.fortune * 100.0), "" if d.fortune > 0.0 else " (did not pray)"]
 	elif m != null:
 		n += "\n[i]Their deeper needs and feelings show with All-seeing.[/i]\n"
+	if m != null and sim.player_needs_effects and d.get("controlled") == true:
+		if m.comfort_limits_meditation():
+			n += "\n[b]Low Comfort:[/b] Meditation gains are reduced by 25%. Rest somewhere comfortable first.\n"
+		if m.spirit_steadies_fear():
+			n += "\n[b]High Spirit:[/b] Fear fades faster. Prayer is one way to tend Spirit.\n"
 	t["Needs"] = n
 
 	# --- Health.

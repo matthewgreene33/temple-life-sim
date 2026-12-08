@@ -391,34 +391,41 @@ func _activity_word() -> String:
 var _gain_act := ""          # the activity being tracked
 var _gain_from := {}         # snapshot taken when it started
 var _gain_full := false      # trained on a full stomach at some point
+var _gain_uncomfortable := false
 
 
 func _gain_snapshot() -> Dictionary:
-	return {"skills": skills.duplicate(), "fighting": fighting, "realm": realm, "layer": layer, "qi": qi,
+	var before := {"skills": skills.duplicate(), "fighting": fighting, "realm": realm, "layer": layer, "qi": qi,
 		"techniques": techniques.duplicate()}
+	if sim != null and sim.player_needs_effects and controlled and mind != null:
+		before["needs"] = mind.needs.duplicate()
+	return before
 
 
 ## When you finish an action, the feed tells you what it did for you:
 ## "Breathing 21.4 -> 22.9", qi progress, a new layer, a technique learned.
 func tick(m: float) -> void:
+	var uncomfortable: bool = activity == "meditate" and mind != null and mind.comfort_limits_meditation()
 	super.tick(m)
 	if not controlled or dead:
 		return
 	var cu = sim.get("cultivation") if sim != null else null
 	if activity == _gain_act:
+		_gain_uncomfortable = _gain_uncomfortable or uncomfortable
 		if cu != null and cu.TRAIN_HUNGER.has(activity) and hunger < cu.FULL_STOMACH:
 			_gain_full = true
 		return
 	if _gain_act != "" and not _gain_from.is_empty():
-		var line := gain_report(_gain_from, _gain_full)
+		var line := gain_report(_gain_from, _gain_full, _gain_uncomfortable or uncomfortable)
 		if line != "":
 			sim.log_event("[color=#e0c070]You[/color] finish %s: %s" % [_act_phrase(_gain_act), line], true)
 	_gain_act = activity
 	_gain_from = _gain_snapshot() if activity != "" else {}
 	_gain_full = false
+	_gain_uncomfortable = activity == "meditate" and mind != null and mind.comfort_limits_meditation()
 
 
-func gain_report(from: Dictionary, full_stomach := false) -> String:
+func gain_report(from: Dictionary, full_stomach := false, uncomfortable := false) -> String:
 	var bits: Array = []
 	var names: Dictionary = {"stance": "Stance", "strength": "Strength", "striking": "Striking",
 		"footwork": "Footwork", "breathing": "Breathing", "scripture": "Scripture"}
@@ -437,6 +444,14 @@ func gain_report(from: Dictionary, full_stomach := false) -> String:
 			var cu2 = sim.get("cultivation")
 			var tn: String = cu2.by_id[t]["name"] if cu2 != null and cu2.by_id.has(t) else str(t)
 			bits.append("learned [b]%s[/b]" % tn)
+	if mind != null:
+		for need in from.get("needs", {}):
+			var previous := 1.0 - float(from["needs"][need])
+			var current := 1.0 - float(mind.needs.get(need, 0.0))
+			if current - previous >= 0.03:
+				bits.append("%s %d%% → %d%% satisfied" % [str(need).capitalize(), roundi(previous * 100.0), roundi(current * 100.0)])
+	if uncomfortable:
+		bits.append("low Comfort slowed meditation")
 	if bits.is_empty():
 		return ""
 	var s := ", ".join(PackedStringArray(bits))

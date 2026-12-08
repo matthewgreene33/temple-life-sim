@@ -87,6 +87,14 @@ func now() -> float:
 
 # ================================================================ ticking
 
+func comfort_limits_meditation() -> bool:
+	return sim.get("player_needs_effects") == true and d.get("controlled") == true and float(needs.get("comfort", 0.0)) >= 0.75
+
+
+func spirit_steadies_fear() -> bool:
+	return sim.get("player_needs_effects") == true and d.get("controlled") == true and float(needs.get("spirit", 1.0)) <= 0.25
+
+
 func tick(m: float) -> void:
 	var p: Dictionary = MindData.personality()
 	for n in needs.keys():
@@ -104,7 +112,8 @@ func tick(m: float) -> void:
 		if lv <= 0.0:
 			continue
 		var ed: Dictionary = p["emotions"][e]
-		emo[e] = maxf(0.0, lv - float(ed["decay"]) * m * (0.5 + lv))
+		var recovery := 1.35 if e == "fear" and spirit_steadies_fear() else 1.0
+		emo[e] = maxf(0.0, lv - float(ed["decay"]) * m * (0.5 + lv) * recovery)
 		val += float(ed["valence"]) * lv
 	d.mood = clampf(d.mood + val * 0.0015 * m, -1.0, 1.0)
 	# Quirks are seen early and often (§10).

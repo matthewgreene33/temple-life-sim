@@ -63,7 +63,7 @@ func _ready() -> void:
 		b.pressed.connect(pair[1])
 		menu.add_child(b)
 		buttons[pair[0]] = b
-	var has_save := SeasonSave.exists() or SeasonSave.exists(SeasonSave.PATH + ".prev")
+	var has_save := SeasonSave.exists() or SeasonSave.exists(SeasonSave.PATH + ".prev") or SeasonSave.exists(SeasonSave.PATH + ".dawn")
 	buttons["Load"].disabled = not has_save
 	buttons["Load"].tooltip_text = "" if has_save else "No saved Season yet."
 
@@ -181,11 +181,10 @@ func _open_load() -> void:
 ## The saves the save system keeps: the slot itself, then the backup of the save before it.
 static func save_slots() -> Array:
 	var out: Array = []
-	for pair in [[SeasonSave.PATH, "Last save"], [SeasonSave.PATH + ".prev", "The save before that (backup)"]]:
+	for pair in [[SeasonSave.PATH, "Last save"], [SeasonSave.PATH + ".prev", "Previous save (backup)"],
+		[SeasonSave.PATH + ".dawn", "Dawn recovery copy"]]:
 		var path: String = pair[0]
-		if not SeasonSave.exists(path):
-			continue
-		var data := SeasonSave.read(path)
+		var data := SeasonSave.read_exact(path)
 		if data.is_empty():
 			continue
 		if data.has("error"):
@@ -204,7 +203,7 @@ static func save_slots() -> Array:
 
 ## Rebuilds the saved Season (main.gd replays it from its seed and input journal).
 func load_save(path: String) -> void:
-	var data := SeasonSave.read(path)
+	var data := SeasonSave.read_exact(path)
 	if data.is_empty() or data.has("error"):
 		_open_load()
 		return

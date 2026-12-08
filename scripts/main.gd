@@ -197,6 +197,7 @@ var witness_conversations_enabled := true
 var interest_conversations_enabled := true
 var social_threads_enabled := true
 var temple_resilience_enabled := true
+var player_needs_effects := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -227,6 +228,7 @@ func _ready() -> void:
 		interest_conversations_enabled = bool(replay.get("interest_conversations_enabled", false))
 		social_threads_enabled = bool(replay.get("social_threads_enabled", false))
 		temple_resilience_enabled = bool(replay.get("temple_resilience_enabled", false))
+		player_needs_effects = bool(replay.get("player_needs_effects", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():
@@ -742,7 +744,7 @@ func _new_day() -> void:
 	if kin != null:
 		kin.new_day()
 	if day() > 1 and persist and not replaying:
-		call_deferred("save_season", true)   # autosave at dawn
+		call_deferred("save_season", true, true)   # autosave and recovery copy at dawn
 	if standing != null:
 		standing.new_day()
 	if authority != null:
@@ -1256,6 +1258,11 @@ func _move_camera(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if replaying:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			cancel_load()
+		get_viewport().set_input_as_handled()
+		return
 	if mode != null and mode.handle_input(event):
 		return
 	if event is InputEventMouseButton and event.pressed:
@@ -1527,10 +1534,10 @@ func open_chronicle() -> void:
 # ---------------------------------------------------------------- saving and loading a Season
 
 ## Saves the Season in progress (one slot). quiet = an autosave: no toast unless it fails.
-func save_season(quiet := false) -> bool:
+func save_season(quiet := false, dawn := false) -> bool:
 	if not persist or replaying or season == null or season.ended:
 		return false
-	var err := SeasonSave.write(self)
+	var err := SeasonSave.write(self, SeasonSave.PATH, dawn)
 	if err != OK:
 		ui.toast("[color=#ff8080]Could not save the Season (error %d).[/color]" % err, 8.0)
 		return false
@@ -1560,11 +1567,16 @@ func _start_replay() -> void:
 	ui.show_loading("Returning to %s..." % str(replay.get("label", "the Season")), 0.0)
 
 
-## Runs the saved Season forward for about a quarter second of real time per frame.
+func cancel_load() -> void:
+	if replaying:
+		get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+
+## Yield frequently enough for the progress bar and Cancel button to stay responsive.
 func _replay_chunk() -> void:
 	var target := int(replay.get("steps", 0))
 	var t0 := Time.get_ticks_msec()
-	while steps < target and not season.ended and Time.get_ticks_msec() - t0 < 250:
+	while steps < target and not season.ended and Time.get_ticks_msec() - t0 < 40:
 		_sim_step(1.0)
 	ui.show_loading("Returning to %s...  Day %d" % [str(replay.get("label", "the Season")), day()],
 		float(steps) / maxf(1.0, float(target)))
@@ -1595,7 +1607,9 @@ func _finish_replay() -> void:
 	var same: bool = SeasonSave.fingerprint(self) == str(replay.get("check", ""))
 	print("Season restored in %.1f s (%d minutes replayed, %s)" % [(Time.get_ticks_msec() - _loading_t0) / 1000.0, steps, "exact" if same else "DRIFTED"])
 	if same:
-		ui.toast("[b]Season restored:[/b] %s. Paused: pick a speed to carry on." % str(replay.get("label", "")), 8.0)
+		var source := str(replay.get("recovered_from", ""))
+		var restored := "Season restored" if source == "" else "Season recovered from " + source
+		ui.toast("[b]%s:[/b] %s. Paused: pick a speed to carry on." % [restored, str(replay.get("label", ""))], 8.0)
 	else:
 		push_warning("Season replay drifted from the save: %s vs %s" % [SeasonSave.fingerprint(self), replay.get("check", "")])
 		ui.toast("[color=#ffb060]Season restored, but it came back a little different from how you left it.[/color]", 10.0)

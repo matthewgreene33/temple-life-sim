@@ -45,6 +45,9 @@ const RULES := [
 var sim
 var alerts: Array = []      # {kind, title, text, where, who, count, t, col}
 var _room_tiles := {}
+var _issues := {}
+var _dismissed_issues := {}
+var _last_issue_step := -5
 var _strip := RegEx.new()
 var _dirty := true
 
@@ -167,18 +170,96 @@ func jump_to(a: Dictionary) -> void:
 
 
 func dismiss(a: Dictionary) -> void:
-	alerts.erase(a)
+	if a.has("key"):
+		_dismissed_issues[a["key"]] = true
+	else:
+		alerts.erase(a)
 	_dirty = true
 
 
 func clear_all() -> void:
 	alerts.clear()
+	for key in _issues:
+		_dismissed_issues[key] = true
 	_dirty = true
+
+
+func has_alerts() -> bool:
+	return not alerts.is_empty() or _issues.keys().any(func(key): return not _dismissed_issues.has(key))
+
+
+func _issue(key: String, title: String, text: String, where: Vector2i, who := -1) -> Dictionary:
+	var previous: Dictionary = _issues.get(key, {})
+	return {"key": key, "title": title, "text": text, "where": where, "who": who, "count": 1,
+		"t": previous.get("t", sim.total_minutes), "col": Color(0.95, 0.78, 0.43)}
+
+
+## Track outstanding work by its cause. A dismissal lasts until the issue actually clears.
+func refresh_issues() -> void:
+	var current := {}
+	if sim.replaying or sim.season == null or sim.season.ended:
+		return
+	var kitchen = sim.kitchen
+	var meal: Dictionary = kitchen.meal
+	if meal.has("ready_at") and sim.total_minutes - float(meal["ready_at"]) >= 5.0:
+		var waiting: int = meal["tables"].size() - meal["plated"].size()
+		if waiting > 0:
+			var key := "meal:" + str(meal["key"])
+			var target: Vector2i = kitchen.SHELF_SPOT
+			var advice := "Take a tray from the serving shelf."
+			if kitchen.has_tray(sim.mode.player):
+				advice = "Carry your tray to an unserved table."
+				for table in meal["tables"]:
+					if not meal["plated"].has(table):
+						target = table
+						break
+			elif not kitchen.tray_available():
+				advice = "The remaining trays are already being carried."
+			current[key] = _issue(key, "Meal waiting for trays",
+				"%d %s still waiting. %s" % [waiting, "table is" if waiting == 1 else "tables are", advice], target)
+	var coldest = null
+	var worst_cold := 5.0
+	var patient = null
+	var patient_urgency := 0.0
+	for d in sim.cast:
+		if d.dead or d.gone:
+			continue
+		if not d.down and (d.asleep or (sim.is_night_for(d) and d.energy < 0.4)) and sim.map.walkable(d.bed_tile):
+			var deficit: float = sim.env.comfort_range(d)[0] - sim.env.temp_at(d.bed_tile)
+			if deficit > worst_cold:
+				worst_cold = deficit
+				coldest = d
+		if d.rescuer == null and sim.outdoors.medicine.needs_care(d):
+			var urgency: float = 2.0 - d.health() + (2.0 if d.down else 0.0)
+			if urgency > patient_urgency:
+				patient = d
+				patient_urgency = urgency
+	if coldest != null:
+		var room: String = sim.map.room_at(coldest.bed_tile)
+		var key := "cold:" + room
+		current[key] = _issue(key, "%s is too cold" % sim.map.room_name(room),
+			"Rest is difficult here. Put on a padded robe or light the nearest brazier.", coldest.bed_tile)
+	if patient != null:
+		var key := "care:%d" % patient.id
+		var advice := "Examine them for treatment."
+		if patient.down and sim.outdoors.has_hall() and sim.map.room_at(patient.tile) != "medicine_hall":
+			advice = "Carry them to a cot in the Medicine Hall."
+		current[key] = _issue(key, "Disciple needs treatment", "%s needs help. %s" % [patient.short_name(), advice],
+			patient.tile, patient.id)
+	for key in _dismissed_issues.keys():
+		if not current.has(key):
+			_dismissed_issues.erase(key)
+	if _issues != current:
+		_issues = current
+		_dirty = true
 
 
 func _process(_delta: float) -> void:
 	if sim == null:
 		return
+	if sim.steps >= _last_issue_step + 5:
+		_last_issue_step = sim.steps
+		refresh_issues()
 	var now: float = sim.total_minutes
 	for a in alerts.duplicate():
 		if now - float(a["t"]) > EXPIRE_MINUTES:
@@ -192,7 +273,9 @@ func _process(_delta: float) -> void:
 func _rebuild() -> void:
 	for c in get_children():
 		c.queue_free()
-	for a in alerts:
+	var active: Array = _issues.values().filter(func(a): return not _dismissed_issues.has(a["key"]))
+	var start := maxi(0, alerts.size() - MAX_SHOWN + active.size())
+	for a in alerts.slice(start) + active:
 		add_child(_card(a))
 
 

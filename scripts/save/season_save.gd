@@ -40,6 +40,7 @@ static func snapshot(sim) -> Dictionary:
 		"interest_conversations_enabled": sim.interest_conversations_enabled,
 		"social_threads_enabled": sim.social_threads_enabled,
 		"temple_resilience_enabled": sim.temple_resilience_enabled,
+		"player_needs_effects": sim.player_needs_effects,
 		"label": label_for(sim),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"season_seed": sim.season_seed,
@@ -89,55 +90,144 @@ static func fingerprint(sim) -> String:
 	return "%d:%d:%x" % [sim.steps, sim._feed_n, hash(str(h))]
 
 
-## Writes atomically (temp file, then rename), keeping the previous save as *.prev.
-static func write(sim, path: String = PATH) -> Error:
-	return write_dict(snapshot(sim), path)
+## Keep the previous valid save and a separate recovery copy made at dawn.
+static func write(sim, path: String = PATH, dawn := false) -> Error:
+	var data := snapshot(sim)
+	var err := write_dict(data, path)
+	if err == OK and dawn:
+		return _replace_file(JSON.stringify(data), path + ".dawn")
+	return err
 
 
 static func write_dict(data: Dictionary, path: String) -> Error:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
-	var tmp := path + ".tmp"
+	var previous := _inspect(path)
+	if not previous.is_empty():
+		if previous.get("incompatible", false):
+			return ERR_FILE_UNRECOGNIZED
+		if previous.has("error"):
+			if quarantine(path) == path:
+				return ERR_CANT_CREATE
+		else:
+			var backup := _replace_file(FileAccess.get_file_as_string(path), path + ".prev")
+			if backup != OK:
+				return backup
+	var err := _replace_file(JSON.stringify(data), path)
+	if err == OK and FileAccess.file_exists(path + ".ended"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".ended"))
+	return err
+
+
+static func _replace_file(text: String, path: String) -> Error:
+	var absolute := ProjectSettings.globalize_path(path)
+	var err := DirAccess.make_dir_recursive_absolute(absolute.get_base_dir())
+	if err != OK:
+		return err
+	var tmp := absolute + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
-	f.store_string(JSON.stringify(data))
+	f.store_string(text)
+	f.flush()
+	err = f.get_error()
 	f.close()
-	var dir := DirAccess.open(path.get_base_dir())
-	if dir == null:
-		return ERR_CANT_OPEN
-	if FileAccess.file_exists(path):
-		if FileAccess.file_exists(path + ".prev"):
-			dir.remove((path + ".prev").get_file())
-		dir.rename(path.get_file(), (path + ".prev").get_file())
-	return dir.rename(tmp.get_file(), path.get_file())
+	if err != OK:
+		return err
+	return DirAccess.rename_absolute(tmp, absolute)
 
 
-## Returns the save, {} if there is none, or {"error": text} if it was unreadable
-## (the file is then renamed to .bad, never deleted).
+## Continue may recover a missing or unreadable primary save. An explicitly selected
+## backup uses read_exact() so the selected file never silently changes.
 static func read(path: String = PATH) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {}
-	var data = parse(FileAccess.get_file_as_string(path))
-	if typeof(data) != TYPE_DICTIONARY or not data.has("season_seed") or not data.has("inputs"):
+	var data := read_exact(path)
+	if not data.is_empty() and (not data.has("error") or data.get("incompatible", false)):
+		return data
+	var backup := _recovery_path(path)
+	if backup == "":
+		return data
+	var restored := _inspect(backup)
+	restored["recovered_from"] = "the dawn backup" if backup.ends_with(".dawn") else "the previous save"
+	return restored
+
+
+static func read_exact(path: String) -> Dictionary:
+	var data := _inspect(path)
+	if data.has("error") and not data.get("incompatible", false):
 		var bad := quarantine(path)
-		return {"error": "The saved Season could not be read. It was kept as %s." % bad.get_file()}
-	if int(data.get("version", 0)) > VERSION:
-		return {"error": "That save comes from a newer version of the game."}
+		if bad != path:
+			return {"error": "The saved Season could not be read. It was kept as %s." % bad.get_file()}
 	return data
 
 
 static func exists(path: String = PATH) -> bool:
-	return FileAccess.file_exists(path)
+	return FileAccess.file_exists(path) or _recovery_path(path) != ""
 
 
-## Just the label, for menus. "" when there is no readable save.
 static func peek_label(path: String = PATH) -> String:
-	if not FileAccess.file_exists(path):
+	var data := _inspect(path)
+	if data.is_empty() or (data.has("error") and not data.get("incompatible", false)):
+		var backup := _recovery_path(path)
+		if backup != "":
+			return str(_inspect(backup).get("label", "a saved Season")) + " (backup)"
+	if data.has("error"):
+		return "(unreadable or incompatible)"
+	return "" if data.is_empty() else str(data.get("label", "a saved Season"))
+
+
+static func _recovery_path(path: String) -> String:
+	if FileAccess.file_exists(path + ".ended"):
 		return ""
-	var data = parse(FileAccess.get_file_as_string(path))
-	if typeof(data) != TYPE_DICTIONARY:
-		return "(unreadable)"
-	return str(data.get("label", "a saved Season"))
+	var best := ""
+	var newest := ""
+	for suffix in [".prev", ".dawn"]:
+		var candidate: String = path + suffix
+		var data := _inspect(candidate)
+		if data.is_empty() or data.has("error"):
+			continue
+		var stamp := str(data.get("saved_at", ""))
+		if best == "" or stamp > newest:
+			best = candidate
+			newest = stamp
+	return best
+
+
+static func _inspect(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var value = parse(FileAccess.get_file_as_string(path))
+	var error := {"error": "The saved Season could not be read."}
+	if not (value is Dictionary):
+		return error
+	var version = value.get("version", 0)
+	if not _integer(version) or version < 0:
+		return error
+	if version > VERSION:
+		return {"error": "That save comes from a newer version of the game.", "incompatible": true}
+	var steps = value.get("steps", 0)
+	if not _integer(value.get("season_seed")) or not _integer(steps) or steps < 0 or not (value.get("inputs") is Array):
+		return error
+	var previous_step := 0
+	for entry in value["inputs"]:
+		if not (entry is Dictionary) or not _integer(entry.get("s")) or entry["s"] < previous_step or entry["s"] > steps:
+			return error
+		if not (entry.get("c") is String) or str(entry["c"]).is_empty() or not (entry.get("a") is Array):
+			return error
+		previous_step = int(entry["s"])
+	for key in ["world_memory", "knowledge", "game_setup"]:
+		if value.has(key) and not (value[key] is Dictionary):
+			return error
+	var knowledge: Dictionary = value.get("knowledge", {})
+	if not (knowledge.get("people", {}) is Dictionary) or not (knowledge.get("visited", {}) is Dictionary):
+		return error
+	for person in knowledge.get("people", {}).values():
+		if not (person is Dictionary):
+			return error
+	if not (value.get("camera", []) is Array):
+		return error
+	return value
+
+
+static func _integer(value) -> bool:
+	return value is int or (value is float and is_finite(value) and value == floor(value))
 
 
 ## JSON text -> value, or null. Quiet: JSON.parse_string prints an engine error on bad input.
@@ -150,7 +240,10 @@ static func parse(text: String):
 
 ## The Season is over: its save has nothing left to continue.
 static func clear(path: String = PATH) -> void:
-	if FileAccess.file_exists(path):
+	if exists(path):
+		# Keep backups selectable from the title screen without auto-continuing an ended Season.
+		if _replace_file("Season ended", path + ".ended") != OK:
+			return
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
@@ -158,8 +251,11 @@ static func clear(path: String = PATH) -> void:
 ## the new path. Shared with world_memory.gd: nothing unreadable is ever overwritten.
 static func quarantine(path: String) -> String:
 	var bad := path + ".bad"
-	if FileAccess.file_exists(bad):
-		bad = "%s.%s.bad" % [path, Time.get_datetime_string_from_system(false, false).replace(":", "-")]
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(bad))
+	var suffix := 1
+	while FileAccess.file_exists(bad):
+		bad = "%s.%d.bad" % [path, suffix]
+		suffix += 1
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(bad)) != OK:
+		return path
 	push_warning("Unreadable save %s kept as %s" % [path, bad])
 	return bad
