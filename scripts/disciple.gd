@@ -155,6 +155,7 @@ var beliefs := {}              # "theft:<item id>" -> {thief, victim, item, sour
 var suspects := {}             # item id -> suspected thief id
 var hunger := 0.2
 var energy := 0.8
+var clothing := "robe"
 var mood := 0.0
 var face := 0.0
 var fortune := 0.0             # hidden; widens the favourable range of every roll today
@@ -737,6 +738,8 @@ func candidates() -> Array:
 		var es: Dictionary = sim.env.suggest_for(self)
 		if not es.is_empty():
 			c.append({"key": es["key"], "score": es["score"]})
+		if sim.temple_resilience_enabled and sim.env.seeks_warmth(self):
+			c.append({"key": "warm_up", "score": 1.09 if night else 1.0})
 
 	# Role duties.
 	if role == "prior" and not sim.daily_posted and m >= 270.0 and m < 315.0:
@@ -750,14 +753,14 @@ func candidates() -> Array:
 	for ev in sim.events_today:
 		var kind: String = ev["kind"]
 		var ev_id: String = ev["id"]
-		if kind == "meal" and role == "cook" and m >= float(ev["start"]) - 45.0 and m < float(ev["end"]) and not done_events.has("cook:" + ev_id):
-			var score := 0.97
+		if kind == "meal" and (role == "cook" or sim.kitchen.is_deputy(self, ev)) and m >= float(ev["start"]) - 45.0 and m < float(ev["end"]) and not done_events.has("cook:" + ev_id):
+			var score := 1.08 if sim.kitchen.is_deputy(self, ev) else 0.97
 			if sim.elder_duties_enabled and not sim.combat.beast_active():
 				var route: Array = map.find_path(tile, map.COOK_SPOT)
 				var lead: float = sim.kitchen.PREP_MINUTES + sim.kitchen.STOVE_MINUTES + THINK_EVERY
 				lead += float(route.size()) / (WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")))
 				if m >= float(ev["start"]) - lead:
-					score = 1.05
+					score = maxf(score, 1.05)
 			c.append({"key": "cook:" + ev_id, "score": score})
 		if (kind == "prayer" or kind == "meal" or kind == "duel" or ev.has("spot")) and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
 			var lead := lead_minutes + _travel_minutes(ev["room"])
@@ -916,6 +919,8 @@ func make_plan(key: String) -> Array:
 	match key:
 		"social_meeting":
 			return sim.conversations.threads.meeting_steps(self)
+		"warm_up":
+			return sim.env.warming_plan(self)
 		"sleep":
 			var stow: Array = sim.gear.plan_stow(self) if sim.get("gear") != null else []
 			return stow + [{"walk": bed_tile, "text": "Going to bed"}, {"call": _arrive_bed},
@@ -1082,8 +1087,21 @@ func _finish_watch(ev: Dictionary) -> void:
 	done_events[ev["id"]] = true
 
 
+func change_robe(padded: bool) -> bool:
+	if not sim.temple_resilience_enabled or tile != bed_tile or down or dead or gone:
+		return false
+	clothing = "padded_robe" if padded else "robe"
+	return true
+
+
 func _arrive_bed() -> Array:
 	sim.check_chest(self)
+	if sim.temple_resilience_enabled:
+		var bed_temp: float = sim.env.temp_at(bed_tile)
+		if bed_temp < 6.0:
+			change_robe(true)
+		elif bed_temp >= 16.0:
+			change_robe(false)
 	return []
 
 

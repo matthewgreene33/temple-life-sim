@@ -187,6 +187,9 @@ const PREP_MINUTES := 4.0
 const STOVE_MINUTES := 12.0
 const SERVING_GRACE := 12.0
 const TRAY_TIMEOUT := 14.0
+const RATION_GRACE := 25.0
+const RATION_STORES := ["pickles", "tofu"]
+var deputies := {}                  # meal key -> disciple covering the stove
 var meal: Dictionary = {}           # the meal being eaten now
 var rota := {}                      # "water"/"wood"/"lamps" -> disciple id
 var supply_done := {}               # chore -> true when finished today
@@ -297,6 +300,8 @@ func step(m: float) -> void:
 		var key := "%d:%s" % [sim.day(), ev["id"]]
 		if mod >= float(ev["start"]) - 60.0 and mod < float(ev["end"]) and not served.has(key):
 			var c = _at_the_stove(ev)
+			if sim.temple_resilience_enabled and c == null and mod >= float(ev["start"]) - 45.0 and int(mod) % 5 == 0:
+				_assign_deputy(ev, key, mod)
 			if c != null:
 				_prepare_meal(c, key, m)
 			if mod >= float(ev["start"]):
@@ -305,6 +310,8 @@ func step(m: float) -> void:
 					_serve(ev, key)
 				elif mod >= minf(float(ev["start"]) + SERVING_GRACE, float(ev["end"]) - 1.0):
 					_cancel_service(ev, key)
+		elif sim.temple_resilience_enabled and meal.has("ready_at") and mod < float(ev["end"]) and meal.get("key", "") == key:
+			_check_meal_service(ev, mod)
 		elif mod >= float(ev["end"]) and meal.get("key", "") == key:
 			meal = {}
 	if auto_deliveries and sim.day() % 3 == 0 and mod >= 600.0 and _once("delivery"):
@@ -338,6 +345,7 @@ func _new_day() -> void:
 				rumours[id].erase(key)
 	sorted_today.clear()
 	preparation.clear()
+	deputies.clear()
 	var outers: Array = sim.cast.filter(func(d): return d.role == "outer")
 	rota.clear()
 	if outers.size() >= 3:
@@ -428,14 +436,14 @@ func take_water(qty: float) -> float:
 
 
 ## Takes one meal's worth of an ingredient, oldest batches first. Returns its freshness, or -1.
-func _use(key: String, qty: float = 1.0) -> float:
+func _use(key: String, qty: float = 1.0, min_fresh := 0.0) -> float:
 	var need := qty
 	var fresh_sum := 0.0
 	var got := 0.0
 	for b in stores:
 		if need <= 0.0:
 			break
-		if b["key"] != key or float(b["qty"]) <= 0.0:
+		if b["key"] != key or float(b["qty"]) <= 0.0 or float(b["fresh"]) < min_fresh:
 			continue
 		var take := minf(need, float(b["qty"]))
 		b["qty"] = float(b["qty"]) - take
@@ -487,6 +495,52 @@ func cook_skill(d) -> float:
 	return float(skill.get(d.id, 0.4))
 
 
+func is_deputy(d, ev: Dictionary) -> bool:
+	return sim.temple_resilience_enabled and deputies.get("%d:%s" % [sim.day(), ev["id"]], -1) == d.id
+
+
+func _can_cover(d) -> bool:
+	return d != null and not d.dead and not d.gone and not d.down and d.fight == null \
+		and d.rescuer == null and d.rescue_patient == null and not d.get("controlled")
+
+
+func _relief_worker(station: Vector2i, exclude):
+	var best = null
+	var best_cost := INF
+	for d in sim.cast:
+		if d == exclude or not _can_cover(d) or d.role in ["prior", "elder"] or has_tray(d):
+			continue
+		if sim.env.smoke_at(d.tile) >= sim.env.SMOKE_THICK:
+			continue
+		var path: Array = map.find_path(d.tile, station)
+		if d.tile != station and path.is_empty():
+			continue
+		var cost: float = float(path.size()) / (0.8 + 0.4 * d.tv("diligence")) - 6.0 * cook_skill(d)
+		if cost < best_cost:
+			best = d
+			best_cost = cost
+	return best
+
+
+func _assign_deputy(ev: Dictionary, key: String, minute: float) -> void:
+	var official = cook()
+	var current = sim.by_id.get(deputies.get(key, -1))
+	if _can_cover(current) or sim.combat.beast_active():
+		return
+	deputies.erase(key)
+	if official != null and official.get("controlled") and minute < float(ev["start"]) - 20.0:
+		return
+	if _can_cover(official) and not official.asleep:
+		if official.goal_key == "cook:" + ev["id"] and (official.tile == map.COOK_SPOT or not official.path.is_empty()):
+			return
+		if minute < float(ev["start"]) - 30.0:
+			return
+	var substitute = _relief_worker(map.COOK_SPOT, official)
+	if substitute != null:
+		deputies[key] = substitute.id
+		sim.log_event("%s is covering the stove for %s." % [sim.link(substitute), ev["name"].to_lower()], true)
+
+
 func _cooking_here(d) -> bool:
 	return d != null and not d.down and not d.gone and not d.dead and not d.asleep and d.activity == "cook" and d.tile == map.COOK_SPOT
 
@@ -507,7 +561,11 @@ func _at_the_stove(_ev: Dictionary):
 func _prepare_meal(cook_at_stove, key: String, minutes: float) -> void:
 	var batch: Dictionary = preparation.get(key, {})
 	if batch.get("cook", -1) != cook_at_stove.id:
-		batch = {"cook": cook_at_stove.id, "minutes": 0.0, "inspection_requested": false}
+		# A second cook can finish the same pot.
+		if sim.temple_resilience_enabled and not batch.is_empty():
+			batch["cook"] = cook_at_stove.id
+		else:
+			batch = {"cook": cook_at_stove.id, "minutes": 0.0, "inspection_requested": false}
 		preparation[key] = batch
 	batch["minutes"] = minf(PREP_MINUTES + STOVE_MINUTES, float(batch["minutes"]) + minutes)
 	if batch["minutes"] < PREP_MINUTES:
@@ -534,10 +592,101 @@ func _cancel_service(ev: Dictionary, key: String) -> void:
 		"available": false, "cook": -1, "extra": [], "sick": []}
 	served[key] = meal
 	preparation.erase(key)
+	deputies.erase(key)
 	if order.get("ev", "") == ev["id"]:
 		order.clear()
 	promised.clear()
 	sim.log_event("Today's %s was not served. The stove wasn't ready in time." % ev["name"].to_lower(), true)
+	if sim.temple_resilience_enabled:
+		_offer_rations(ev, sim.minute_of_day())
+
+
+func _check_meal_service(ev: Dictionary, minute: float) -> void:
+	if meal["plated"].size() >= meal["tables"].size() and not meal["tables"].is_empty():
+		return
+	if minute >= float(ev["end"]) - 12.0 and _once("late_tables:" + str(ev["id"])):
+		var waiting: int = meal["tables"].size() - meal["plated"].size()
+		if waiting > 0:
+			sim.log_event("%s was cooked, but %d tables are still waiting for a tray." % [ev["name"], waiting], true)
+		else:
+			sim.log_event("%s was cooked, but there are no usable serving tables." % ev["name"], true)
+		_offer_rations(ev, minute)
+	if not tray_available():
+		return
+	var c = sim.by_id.get(meal["cook"])
+	if c != null and not c.gone and not c.dead and not c.down and not c.asleep and c.fight == null \
+		and sim.total_minutes - float(meal["ready_at"]) < 6.0:
+		return
+	var backup = sim.by_id.get(meal.get("backup_server", -1))
+	if not _can_cover(backup) and sim.total_minutes >= float(meal.get("next_server_check", 0.0)):
+		meal["next_server_check"] = sim.total_minutes + 5.0
+		backup = _relief_worker(SHELF_SPOT, c)
+		meal["backup_server"] = backup.id if backup != null else -1
+
+
+func _offer_rations(ev: Dictionary, minute: float) -> void:
+	meal["ration_until"] = sim.total_minutes + float(ev["end"]) - minute + RATION_GRACE
+	meal["rations_taken"] = {}
+	var note := "Emergency rations are at the kitchen shelf." if _ration_ingredient() != "" \
+		else "There is no fresh food for emergency rations."
+	sim.log_event(note, true)
+
+
+func _ration_portion() -> float:
+	return 1.0 / maxf(1.0, float(sim.cast.size()))
+
+
+func _ration_ingredient() -> String:
+	for key in RATION_STORES:
+		var fresh := 0.0
+		for batch in stores:
+			if batch["key"] == key and float(batch["fresh"]) >= SPOILED:
+				fresh += float(batch["qty"])
+		if fresh >= _ration_portion() - 0.000001:
+			return key
+	return ""
+
+
+func _active_ration_meal() -> Dictionary:
+	for ev in sim.events_today:
+		if ev["kind"] != "meal":
+			continue
+		var batch: Dictionary = served.get("%d:%s" % [sim.day(), ev["id"]], {})
+		if float(batch.get("ration_until", -1.0)) >= sim.total_minutes:
+			return batch
+	return {}
+
+
+func _ration_meal(d) -> Dictionary:
+	if not sim.temple_resilience_enabled or d.dead or d.down or d.gone or d.hunger < 0.45:
+		return {}
+	var batch := _active_ration_meal()
+	if batch.is_empty() or batch["rations_taken"].has(d.id) or batch.get("diners", {}).has(d.id):
+		return {}
+	if batch.get("key") == meal.get("key") and food_for(d) and d.activity == "eat":
+		return {}
+	return batch
+
+
+func ration_available(d) -> bool:
+	return not _ration_meal(d).is_empty() and _ration_ingredient() != ""
+
+
+func take_ration(d) -> bool:
+	if d.tile != SHELF_SPOT:
+		return false
+	var batch := _ration_meal(d)
+	if batch.is_empty():
+		return false
+	var key := _ration_ingredient()
+	if key.is_empty():
+		return false
+	_use(key, _ration_portion(), SPOILED)
+	batch["rations_taken"][d.id] = true
+	d.done_events[batch["ev"]] = true
+	d.hunger = maxf(0.0, d.hunger - 0.45)
+	sim.log_event("%s takes a ration of %s from the kitchen shelf." % [sim.link(d), INGREDIENTS[key]["name"]], false)
+	return true
 
 
 func food_is_out() -> bool:
@@ -816,6 +965,7 @@ func _serve(ev: Dictionary, key: String) -> void:
 		"problems": problems, "sick": [], "intercepted": intercepted, "available": false,
 		"ready_at": sim.total_minutes, "tables": _serving_tables(), "plated": {}, "trays": {}}
 	preparation.erase(key)
+	deputies.erase(key)
 	served[key] = meal
 	var line := "Today's %s is ready in the kitchen: [b]%s[/b] (%s)." % [ev["name"].to_lower(), dish, meal["grade"]]
 	if not problems.is_empty():
@@ -847,6 +997,8 @@ static func grade_word(q: float) -> String:
 func on_eat(d, ev: Dictionary, in_kitchen := false) -> void:
 	if not food_is_out() or (not in_kitchen and not food_for(d)) or meal["ev"] != ev.get("id", ""):
 		return
+	if sim.temple_resilience_enabled:
+		meal.get_or_add("diners", {})[d.id] = true
 	var q: float = meal["quality"]
 	if meal["thin"]:
 		d.hunger = 0.45
@@ -956,8 +1108,15 @@ func candidates_for(d, night: bool, in_chores: bool) -> Array:
 		var c_at_stove = sim.by_id.get(meal["cook"])
 		var help_needed: bool = c_at_stove == null or c_at_stove.gone or c_at_stove.dead or c_at_stove.down
 		var delay: float = sim.total_minutes - float(meal["ready_at"])
-		if d == c_at_stove or (d.role == "cook" and delay >= 7.0) or ((help_needed or delay >= 12.0) and d.tv("kindness") > 0.65):
+		if sim.temple_resilience_enabled:
+			if d == c_at_stove or d.id == meal.get("backup_server", -1):
+				c.append({"key": "kitchen:serve_meal", "score": 1.18 if d == c_at_stove else 1.08})
+		elif d == c_at_stove or (d.role == "cook" and delay >= 7.0) or ((help_needed or delay >= 12.0) and d.tv("kindness") > 0.65):
 			c.append({"key": "kitchen:serve_meal", "score": 1.18 if d == c_at_stove else 1.04})
+	if sim.temple_resilience_enabled:
+		var batch := _ration_meal(d)
+		if not batch.is_empty() and d.attending.get(batch["ev"], false) and _ration_ingredient() != "":
+			c.append({"key": "kitchen:ration", "score": 1.07})
 	var m: float = sim.minute_of_day()
 	var ev: Dictionary = sim.current_event()
 	var at_meal: bool = not ev.is_empty() and ev["kind"] == "meal"
@@ -1013,6 +1172,9 @@ func make_plan(d, key: String) -> Array:
 	match key:
 		"kitchen:serve_meal":
 			return _plan_meal_service(d)
+		"kitchen:ration":
+			return [{"walk": SHELF_SPOT, "text": "Going to the kitchen for a ration"},
+				{"act": "eat_ration", "mins": 2.0, "text": "Eating a ration", "done": take_ration.bind(d)}]
 		"kitchen:water":
 			var frozen := outdoor_temperature() < -2.0
 			return [{"walk": map.WELL_SIDE, "text": "Carrying buckets to the well"},
@@ -1665,6 +1827,11 @@ func describe_tile(t: Vector2i) -> String:
 		s += "Ready in the kitchen: [b]%s[/b]. Waiting to be served.\n" % meal["dish"]
 	else:
 		s += "No meal is out right now.\n"
+	if sim.temple_resilience_enabled:
+		if meal.has("tables"):
+			s += "Tables served: %d of %d.\n" % [meal["plated"].size(), meal["tables"].size()]
+		if not _active_ration_meal().is_empty() and _ration_ingredient() != "":
+			s += "Emergency rations are available at the serving shelf.\n"
 	for batch in preparation.values():
 		var c = sim.by_id.get(batch["cook"])
 		if _cooking_here(c):

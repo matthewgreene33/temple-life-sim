@@ -963,6 +963,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if sim.kitchen.tray_available() and not sim.kitchen.has_tray(player):
 				add.call("Serving shelf", "Take a meal tray", func():
 					_order({"kind": "call", "tile": sim.kitchen.SHELF_SPOT, "cmd": ["take_meal_tray"]}))
+			if sim.kitchen.ration_available(player):
+				add.call("Serving shelf", "Take an emergency ration", func():
+					_order({"kind": "call", "tile": sim.kitchen.SHELF_SPOT, "cmd": ["take_ration"]}))
 		if obj == "stove":
 			var next_meal: Dictionary = _next_meal()
 			if next_meal.is_empty():
@@ -1004,8 +1007,19 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if not label.is_empty():
 				var station: Vector2i = sim.outdoors.brew_spot if job == "brew" else sim.outdoors.furnace_spot
 				add.call("Medicine Hall", label, func(): _order({"kind": "call", "tile": station, "cmd": ["medicine_job", job]}))
+		if sim.temple_resilience_enabled:
+			var brazier: Dictionary = sim.env.source_near(t, "brazier", 0)
+			if not brazier.is_empty() and not brazier["lit"]:
+				var stand: Vector2i = sim.env.stand_tile_for(t)
+				if stand.x >= 0:
+					add.call("Brazier", "Light with split firewood", func():
+						_order({"kind": "call", "tile": stand, "cmd": ["light_brazier", t.x, t.y]}))
 		if t == player.bed_tile:
 			add.call("Your bed", "Lie down and sleep", func(): _order({"kind": "sleep", "tile": t}))
+			if sim.temple_resilience_enabled:
+				var padded: bool = player.clothing != "padded_robe"
+				add.call("Your chest", "Put on a padded robe" if padded else "Change into a lighter robe", func():
+					_order({"kind": "call", "tile": t, "cmd": ["change_robe", padded]}))
 		for owner in sim.cast:
 			if owner.bed_tile != t:
 				continue
@@ -2754,6 +2768,16 @@ func _exec(c: String, a: Array):
 		"take_meal_tray":
 			if not watch and not sim.kitchen.take_meal_tray(player):
 				_toast("There's no tray you can take here.")
+		"take_ration":
+			if not watch and not sim.kitchen.take_ration(player):
+				_toast("No ration is available for you here.")
+		"change_robe":
+			if not watch and player.change_robe(bool(a[0])):
+				_toast("You put on a padded robe." if bool(a[0]) else "You change into a lighter robe.")
+		"light_brazier":
+			var t := Vector2i(int(a[0]), int(a[1]))
+			if not watch and not sim.env.tend_brazier(player, sim.env.source_near(t, "brazier", 0)):
+				_toast("The brazier needs split firewood and clear air.")
 		"serve_meal_tray":
 			if not watch and not sim.kitchen.serve_meal_table(player, Vector2i(int(a[0]), int(a[1]))):
 				_toast("You need a tray and a table that's still waiting.")

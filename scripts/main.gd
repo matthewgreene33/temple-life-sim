@@ -196,6 +196,7 @@ var conversations_enabled := true
 var witness_conversations_enabled := true
 var interest_conversations_enabled := true
 var social_threads_enabled := true
+var temple_resilience_enabled := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -225,6 +226,7 @@ func _ready() -> void:
 		witness_conversations_enabled = bool(replay.get("witness_conversations_enabled", false))
 		interest_conversations_enabled = bool(replay.get("interest_conversations_enabled", false))
 		social_threads_enabled = bool(replay.get("social_threads_enabled", false))
+		temple_resilience_enabled = bool(replay.get("temple_resilience_enabled", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():

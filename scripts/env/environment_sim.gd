@@ -978,7 +978,7 @@ func _tend_sources(m: float, people: Array) -> void:
 			if night and cold and not s["lit"]:
 				set_lit(s, true)
 				_emit("brazier_lit", {"tile": t, "room": _room_label(t)}, "brazier:%d" % s["id"])
-			elif not night and s["lit"]:
+			elif not night and s["lit"] and (not bool(_prop(sim, "temple_resilience_enabled", false)) or float(s["lit_until"]) < 0.0):
 				set_lit(s, false)
 		if s["lit"] and float(s["lit_until"]) >= 0.0 and total_minutes > float(s["lit_until"]):
 			s["lit"] = false
@@ -1445,7 +1445,10 @@ func apply_to_people(people: Array, m: float) -> void:
 		if stage > 0:
 			_mood(p, -0.00012 * stage * m)
 			if stage >= 2:
-				_tire(p, 0.002 * stage * m)
+				# Ordinary cold slows recovery in bed. Dangerous exposure can still overwhelm it.
+				var sheltered_sleep: bool = bool(_prop(sim, "temple_resilience_enabled", false)) \
+					and st["cold"] and stage == 2 and bool(_prop(p, "asleep", false)) and roof[map.idx(t)] != 0
+				_tire(p, (0.002 if sheltered_sleep else 0.002 * stage) * m)
 			if st["cold"]:
 				var chill: float = [0.0, 0.0, 0.0004, 0.002, 0.008][stage]   # robed monks shiver for days before they drop
 				_hurt(p, "chill", chill * m, "cold")
@@ -1474,6 +1477,85 @@ func _tire(p, amount: float) -> void:
 		p.stamina = maxf(0.0, float(p.stamina) - amount)
 	elif "energy" in p:
 		p.energy = maxf(0.0, float(p.energy) - amount)
+
+
+func seeks_warmth(p) -> bool:
+	if sim.combat.beast_active():
+		return false
+	if p.goal_key == "warm_up" and _safe_rest_tile(p.tile):
+		if p.activity == "nap":
+			return p.energy < 0.6
+		if p.activity != "" or not p.path.is_empty() or not p.plan.is_empty():
+			return true
+	var cold: float = float(comfort_range(p)[0]) - temp_at(p.tile)
+	if cold <= 5.0 or (p.energy > 0.25 and cold <= 12.0):
+		return false
+	if p.clothing == "robe" and map.walkable(p.bed_tile) and _safe_rest_tile(p.bed_tile):
+		return true
+	for src in sources:
+		if _warming_source(p, src):
+			return true
+	return false
+
+
+func _safe_rest_tile(t: Vector2i) -> bool:
+	return smoke_at(t) < SMOKE_HAZE and not _fire_within(t, 2)
+
+
+func _warming_source(p, src: Dictionary) -> bool:
+	var t: Vector2i = src["tile"]
+	if not _safe_rest_tile(t):
+		return false
+	if src["lit"]:
+		return src["heat"] > 0.0 and temp_at(t) >= temp_at(p.tile) + 3.0
+	return src["type"] == "brazier" and map.room_at(t) == p.dorm \
+		and sim.kitchen.split_wood >= 1.0 and temp_at(t) < float(comfort_range(p)[0])
+
+
+func warming_plan(p) -> Array:
+	if p.clothing == "robe" and map.walkable(p.bed_tile) and _safe_rest_tile(p.bed_tile):
+		if p.tile == p.bed_tile or not map.find_path(p.tile, p.bed_tile).is_empty():
+			return [{"walk": p.bed_tile, "text": "Fetching a padded robe"},
+				{"act": "change_robe", "mins": 2.0, "text": "Putting on a padded robe", "done": p.change_robe.bind(true)}]
+	var nearest := 10000
+	var best := {}
+	var stand := Vector2i(-1, -1)
+	for src in sources:
+		if not _warming_source(p, src):
+			continue
+		var t: Vector2i = stand_tile_for(src["tile"])
+		if t.x < 0 or not _safe_rest_tile(t):
+			continue
+		if src["lit"] and temp_at(t) < temp_at(p.tile) + 3.0:
+			continue
+		var route: Array = map.find_path(p.tile, t)
+		if (p.tile != t and route.is_empty()) or route.size() >= nearest:
+			continue
+		nearest = route.size()
+		best = src
+		stand = t
+	if best.is_empty():
+		return []
+	var plan: Array = [{"walk": stand, "text": "Looking for a warmer spot"}]
+	if not best["lit"]:
+		plan.append({"act": "tend_brazier", "mins": 2.0, "text": "Lighting the dormitory brazier",
+			"done": tend_brazier.bind(p, best)})
+	plan.append({"act": "nap", "mins": 30.0, "text": "Resting near the heat"})
+	return plan
+
+
+func tend_brazier(p, src: Dictionary) -> bool:
+	if not bool(_prop(sim, "temple_resilience_enabled", false)) or src.is_empty() or src["type"] != "brazier" or src["lit"]:
+		return false
+	var t: Vector2i = src["tile"]
+	if (p.tile - t).length_squared() > 4 or not _safe_rest_tile(p.tile) or not _safe_rest_tile(t):
+		return false
+	if sim.kitchen.split_wood < 1.0:
+		return false
+	sim.kitchen.take_firewood(1.0)
+	set_lit(src, true, 90.0)
+	sim.log_event("%s lights the brazier in the %s." % [sim.link(p), _room_label(t)], true)
+	return true
 
 
 func status_text(p) -> String:
