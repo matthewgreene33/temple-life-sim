@@ -416,7 +416,8 @@ func test_controlled_elder_can_follow_up_a_delivered_report() -> void:
 		return
 	sim.mode.act("report_confrontation", [reports[0]["id"]])
 	assert_eq(elder.activity, "court", "the player uses the NPC confrontation action")
-	elder._do_activity(4.0)
+	# A charge is now spoken face to face; the accused answers within a few minutes.
+	H.advance(sim, 6)
 	assert_true(incident["judged"], "the existing ruling logic resolves the report")
 	assert_true(sim.word.reported_cases(elder).is_empty(), "the resolved case leaves the list")
 	H.stop(sim)

@@ -12,7 +12,7 @@ func _start():
 
 
 func test_everyone_has_a_family_and_a_feud_exists() -> void:
-	var sim = H.start(tree, 779)   # a seed known to bring a feud (777 grew a Hall of Swords and lost it)
+	var sim = H.start(tree, 1)   # a seed known to bring a feud (worldgen changes move which seeds do)
 	if sim == null:
 		fail("main scene did not start")
 		return
@@ -33,7 +33,7 @@ func test_week_of_letters_runs_clean() -> void:
 	assert_gte(delivered.size(), 3, "letters were delivered by the porter")
 	var joined := "\n".join(H.plain_feed(sim))
 	assert_true("porter" in joined or "letter" in joined, "the feed mentions letters")
-	assert_eq(sim.cast.size() + sim.kin.away.size() + sim.kin.gone.size() + sim.kin.dead.size(), 13, "everyone is here, away, gone or dead")
+	assert_eq(sim.cast.size() + H.on_escort(sim).size() + sim.kin.away.size() + sim.kin.gone.size() + sim.kin.dead.size(), 13, "everyone is here, away (escorts too), gone or dead")
 	H.stop(sim)
 
 

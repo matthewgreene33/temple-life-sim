@@ -52,6 +52,11 @@ func test_founders_day_runs_and_hosts_remember() -> void:
 		if ev["name"] == "Founder's Day":
 			fd = ev
 	assert_false(fd.is_empty(), "Founder's Day exists")
+	# Keep Ghost Month off this evening: on this seed it lands on the same night, and the
+	# superstitious rightly stay in (that is tested on its own). This test is about the feast.
+	if sim.rituals.ghost_start <= int(fd["day"]) and int(fd["day"]) <= sim.rituals.ghost_end:
+		sim.rituals.ghost_start = 99
+		sim.rituals.ghost_end = 99
 	var posted := false
 	for n in sim.notices:
 		if n.get("event", "") == fd["id"]:
@@ -149,8 +154,13 @@ func test_morning_drum_and_sleeping_through_it() -> void:
 	var ringer = r.ringer
 	ringer.wake_minute = 400.0
 	var before: int = int(r.faults.get(ringer.id, 0))
-	H.advance(sim, int(1440 + 305 - sim.total_minutes))
-	assert_eq(r.drum_result, "silent", "nobody struck the drum")
+	H.advance(sim, int(1440 + 320 - sim.total_minutes))
+	if sim.elder_duties_enabled:
+		# Elders keep the bell now: another Elder covers, but the sleeper is still marked.
+		assert_ne(r.ringer, ringer, "another Elder took over the bell")
+		assert_ne(r.drum_result, "silent", "the backup Elder struck the drum")
+	else:
+		assert_eq(r.drum_result, "silent", "nobody struck the drum")
 	assert_eq(int(r.faults.get(ringer.id, 0)), before + 1, "the sleeper gets a fault mark")
 	H.stop(sim)
 

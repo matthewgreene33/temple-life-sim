@@ -34,6 +34,18 @@ static func advance(sim: Node, minutes: int, on_minute := Callable()) -> void:
 			on_minute.call(sim)
 
 
+## People off the map on an Elders' escort: not in sim.cast, but still alive and in the Season.
+static func on_escort(sim: Node) -> Array:
+	var escorts = sim.elders.escorts if sim.elders != null else null
+	return [] if escorts == null else escorts.away_members()
+
+
+## Chronicle lives that come from escorts: those still away, and those who settled in a village.
+static func escort_lives(sim: Node) -> int:
+	var escorts = sim.elders.escorts if sim.elders != null else null
+	return 0 if escorts == null else escorts.away_members().size() + escorts.settlements.size()
+
+
 static func stop(sim: Node) -> void:
 	GameSetup.reset()   # a test that set up a New Game must not change the next test's Season
 	if is_instance_valid(sim):

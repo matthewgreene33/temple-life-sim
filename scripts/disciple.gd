@@ -665,7 +665,7 @@ func _walk(m: float) -> void:
 
 func _do_activity(m: float) -> void:
 	if activity == "eat" and not sim.kitchen.food_for(self):
-		if sim.current_event().get("kind", "") == "meal" and sim.kitchen.meal.get("grade", "") != "missed":
+		if _meal_due() and sim.kitchen.meal.get("grade", "") != "missed":
 			return   # The eating timer starts when a server reaches this table.
 		activity_left = 0.0
 	activity_left -= m
@@ -1148,6 +1148,16 @@ func _finish_prayer(ev: Dictionary) -> void:
 	_release_spots()
 	if role != "prior":
 		sim.grant_fortune(self, prayed_minutes)
+
+
+## A meal is on now, or its gong is close: someone who sat down early waits for the food
+## instead of giving up and missing the meal.
+func _meal_due() -> bool:
+	var m: float = sim.minute_of_day()
+	for ev in sim.events_today:
+		if ev["kind"] == "meal" and m >= float(ev["start"]) - 30.0 and m < float(ev["end"]):
+			return true
+	return false
 
 
 func _finish_meal(ev: Dictionary) -> void:

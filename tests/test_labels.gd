@@ -69,13 +69,15 @@ func test_tall_props_are_hit_by_their_picture() -> void:
 			if tp.prop != "lantern_post" and tp.prop != "lantern_string":
 				continue
 			# A point high on the picture, well above its base tile.
-			var r: Array = VectoraithTiles.prop_rect(tp.prop, Vector2(0, -sim.map.TILE), float(sim.map.TILE))
+			# Lanterns are drawn as one span now, so ask the prop for its own picture.
+			var rect: Rect2 = tp._picture_bounds()
+			if rect.size == Vector2.ZERO:
+				continue
 			var found := false
-			var rect: Rect2 = r[1]
 			for i in 40:
 				var lp := rect.position + Vector2(rect.size.x * (0.1 + 0.02 * i), rect.size.y * 0.25)
-				if VectoraithTiles.hits(r, lp):
-					var world: Vector2 = tp.to_global(lp)
+				var world: Vector2 = tp.to_global(lp)
+				if tp.hit(world):
 					if sim.map.world_to_tile(world) == tp.tile:
 						continue
 					if sim.person_at(world) != null or sim.creature_at(world) != null:

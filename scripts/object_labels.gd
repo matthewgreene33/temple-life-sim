@@ -94,6 +94,11 @@ const LABELS := {
 	"logs": ["Logs", "A pile of logs."],
 	"branches": ["Branches", "A bundle of branches for kindling."],
 	"bench_half": ["Bench", "A short wooden bench."],
+	"notice_board": ["Notice board", "Duty rotas, lectures and lost-item notices are pinned here."],
+	"herb_bed": ["Herb bed", "Rows of medicinal herbs."],
+	"cabbage_head": ["Cabbage bed", "Broad-leaved greens for the kitchen."],
+	"altar_shrine": ["Altar shrine", "A tall shrine with an altar for offerings."],
+	"lantern_anchor": ["Lantern post", "A tall wooden post with a paper lantern at the top."],
 	# Filler tiles that belong to a wider prop next to them (the far post of a lantern string,
 	# the sides of a pagoda). main.gd resolves these to the prop they belong to.
 	"none": ["", ""],

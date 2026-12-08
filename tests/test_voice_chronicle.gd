@@ -126,7 +126,7 @@ func test_season_records_moments_and_compiles_scroll() -> void:
 	assert_between(data["panels"].size(), 3, sim.chronicle.MAX_PANELS, "panel count")
 	assert_eq(data["panels"][0]["kind"], "season_start", "scroll opens on the arrival")
 	assert_true(data["panels"].any(func(p): return p["kind"] == "raid"), "external moment painted")
-	var people: int = sim.cast.size()
+	var people: int = sim.cast.size() + H.escort_lives(sim)   # escorts away still get a life
 	for id in sim.kin.dead.keys():
 		if not sim.cast.any(func(c): return c.id == id):
 			people += 1   # the dead get a life on the scroll too

@@ -1254,6 +1254,10 @@ func _cover_morning_bell() -> void:
 			shortest = path.size()
 			best = elder
 	if best != null and best != ringer:
+		if ringer != null and ringer.asleep and not ringer.is_down():
+			# Covering for them doesn't excuse sleeping through it (§30b).
+			add_fault(ringer, "slept through the morning drum")
+			ringer.face -= 0.15
 		ringer = best
 		ringer.think_timer = 0.0
 		sim.log_event("%s takes over the morning bell duty." % sim.link(ringer), false)
