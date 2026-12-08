@@ -115,6 +115,33 @@ CHALLENGE to a duel, or free text.
 
 To replay a Season, select the `Main` node in `scenes/main.tscn` and set **Season Seed** in the Inspector.
 
+### Instruments and music
+
+Fifteen Chinese instruments live in the temple: flutes (dizi, xiao), fiddle (erhu), lutes (pipa, ruan),
+the suona horn, the sheng mouth organ, the bangu drum and the wooden fish, which you **hold**; and the
+guqin, guzheng, yangqin, bianzhong bells, hall drum and gong, which are too big to carry, so you
+**drag** them (right-click it, **Drag it**; walk, and it follows behind you; **Let go** from your own
+menu) and play them where they stand.
+
+- **Play a MIDI song.** Right-click yourself while holding an instrument (or right-click a big one)
+  and choose **Play a MIDI song...**: a Windows Explorer file picker opens; pick any `.mid` file and
+  it plays through that instrument's sound font, heard from where you stand.
+- **Join in.** Anyone else with an instrument nearby can **Join** the music. The song's parts are
+  shared out: drums take the percussion, low instruments the low parts, and one player alone plays
+  every part at once.
+- **Sound fonts.** Every instrument has a voice built in code (nothing to download). To use a real
+  one, put a SoundFont named after the instrument in `user://soundfonts/` (on Windows,
+  `%APPDATA%\Godot\app_userdata\Temple Life Sim\soundfonts\`), for example `pipa.sf2` or
+  `guzheng.sf2`. Its first preset is used.
+- **NPCs** have no MIDI files, so they play **generated Chinese music**: pentatonic modes, four-phrase
+  tunes, ornaments in each instrument's style, and heterophony when several play together. The tune's
+  mood follows theirs. Some compose pieces of their own and play them again later.
+- **What it does:** listeners enjoy it (or don't), remember it and warm to the players; playing
+  together builds friendships; practice improves your playing (beginners hit wrong notes); loud music
+  at night wakes the dormitory and earns grudges.
+
+The code is in `scripts/music/` (see `music_system.gd` for the overview).
+
 ### What to watch for
 
 At 8x or 16x speed, with All-seeing on, a Season usually shows its first theft within two or three
@@ -144,6 +171,7 @@ scripts/ui.gd          Wires the UI together: watch bar, feed, toasts, hint line
 scripts/ui/            Clock dial, inspect panel + portrait slot, notice board/journal, pause filter
 scripts/player/        The player character (a Disciple the player drives)
 scripts/watch/         Play/watch mode, camera, auto-director, what the player knows, the shroud
+scripts/music/         Instruments, MIDI and SoundFont reading, built-in voices, generated music, playing together
 docs/                  Design documents
 ```
 

@@ -1,0 +1,80 @@
+[
+ {
+  "id": "play_instrument",
+  "name": "Play an instrument",
+  "cat": "social",
+  "tags": [
+   "creative",
+   "showy"
+  ],
+  "topics": [
+   "music"
+  ],
+  "where": "here",
+  "when": "free",
+  "mins": 30,
+  "needs": {
+   "fun": 0.25,
+   "comfort": 0.1,
+   "esteem": 0.05
+  },
+  "emo": {
+   "joy": 0.12,
+   "grief": -0.08
+  },
+  "gathering": {
+   "max": 5,
+   "watch_text": "Listening to the music",
+   "join_tags": [
+    "creative"
+   ],
+   "join_emo": {
+    "joy": 0.1,
+    "awe": 0.05
+   },
+   "join_needs": {
+    "fun": 0.1,
+    "comfort": 0.1
+   }
+  },
+  "text": "Playing music",
+  "cover": "Playing music",
+  "lines": [
+   "(tunes the strings, frowning)",
+   "This one my teacher taught me.",
+   "Listen, listen. Here is the good part."
+  ],
+  "log": "{who} plays music and people drift over to listen.",
+  "base": 0.22
+ },
+ {
+  "id": "practise_instrument",
+  "name": "Practise an instrument",
+  "cat": "creative",
+  "tags": [
+   "creative",
+   "diligent"
+  ],
+  "topics": [
+   "music"
+  ],
+  "where": "here",
+  "when": "free",
+  "mins": 25,
+  "needs": {
+   "fun": 0.1,
+   "esteem": 0.1
+  },
+  "emo": {
+   "pride": 0.05
+  },
+  "text": "Practising scales, over and over",
+  "cover": "Practising music",
+  "lines": [
+   "Again. From the top.",
+   "Why does this note always squeak?",
+   "Gong, shang, jue, zhi, yu..."
+  ],
+  "base": 0.15
+ }
+]
