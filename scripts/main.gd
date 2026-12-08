@@ -198,6 +198,7 @@ var interest_conversations_enabled := true
 var social_threads_enabled := true
 var temple_resilience_enabled := true
 var player_needs_effects := true
+var live_confrontations := true
 var _min_carry := 0.0          # part of a game minute owed to the clock
 var _loading_t0 := 0
 
@@ -229,6 +230,7 @@ func _ready() -> void:
 		social_threads_enabled = bool(replay.get("social_threads_enabled", false))
 		temple_resilience_enabled = bool(replay.get("temple_resilience_enabled", false))
 		player_needs_effects = bool(replay.get("player_needs_effects", false))
+		live_confrontations = bool(replay.get("live_confrontations", false))
 		_pending_load = {}
 		# The New Game choices the Season was made with (temple size, cast, history, hand-made people).
 		if replay.get("game_setup") is Dictionary and not replay["game_setup"].is_empty():
@@ -578,6 +580,8 @@ func _sim_step(m: float) -> void:
 		authority.npc_step(m)
 	if social_threads_enabled:
 		conversations.threads.step()
+	if live_confrontations:
+		word.step_confrontations()
 	mode.check_conversation()
 
 

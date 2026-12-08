@@ -619,11 +619,30 @@ func tick(m: float) -> void:
 		reconsider()
 
 
+var approach_target
+var approach_destination := Vector2i(-1, -1)
+var approach_case: Dictionary = {}
+
+
+func _approach_in_range() -> bool:
+	if not is_instance_valid(approach_target) or approach_target.dead or approach_target.gone:
+		return false
+	var delta: Vector2i = approach_target.tile - tile
+	return absi(delta.x) + absi(delta.y) <= 2 and map.in_view(tile, approach_target.tile)
+
+
 func _walk(m: float) -> void:
-	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult()
+	var pursuing: bool = is_instance_valid(approach_target) and not approach_target.dead and not approach_target.gone
+	if pursuing and map.in_view(tile, approach_target.tile) and approach_target.tile != approach_destination:
+		approach_destination = approach_target.tile
+		if not approach_case.is_empty():
+			approach_case["last_seen"] = approach_destination
+		path = map.find_path(tile, approach_destination)
+	var hurry := 1.35 if pursuing and not approach_case.is_empty() and map.in_view(tile, approach_target.tile) else 1.0
+	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry
 	if burden != "" and sim.get("cultivation") != null:
 		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
-	while move_progress >= 1.0 and not path.is_empty():
+	while move_progress >= 1.0 and not path.is_empty() and not _approach_in_range():
 		if rescue_patient != null and goal_key.begins_with("w:evacuate:") and not sim.outdoors.evacuation_passable(path[0]):
 			sim.outdoors.route_evacuation(self)
 			return
@@ -636,6 +655,10 @@ func _walk(m: float) -> void:
 			rescue_patient.tile = tile
 		_trail.append(map.tile_center(tile))
 		sim.on_step(self, tile)
+	if _approach_in_range():
+		path.clear()
+		if not plan.is_empty():
+			_next_step()
 	if path.is_empty():
 		move_progress = 0.0
 
@@ -671,7 +694,10 @@ var held_stance := "horse"
 
 func _next_step() -> void:
 	var step: Dictionary = plan.pop_front()
+	approach_target = step.get("approach")
+	approach_case = step.get("case", {})
 	if step.has("walk"):
+		approach_destination = step["walk"]
 		face_tile = Vector2i(-1, -1)
 		face_who = null
 		path = map.find_path(tile, step["walk"])
@@ -819,6 +845,8 @@ func candidates() -> Array:
 func reconsider() -> void:
 	if down or fight != null or gone or rescue_patient != null or rescuer != null:
 		return
+	if sim.live_confrontations and sim.law.serving_sentence(self):
+		return
 	if goal_key == "enforce_chores" and (not path.is_empty() or not plan.is_empty()):
 		return
 	if hold_until > sim.total_minutes and activity != "":
@@ -864,6 +892,8 @@ func _abort() -> void:
 	if rescue_patient != null:
 		sim.outdoors.drop_rescue_patient(self)
 	burden = ""   # whatever you were hauling, you put down
+	approach_target = null
+	approach_case = {}
 	path.clear()
 	move_progress = 0.0
 	plan.clear()
@@ -975,7 +1005,10 @@ func make_plan(key: String) -> Array:
 			if not map.walkable(near):
 				near = friend.tile
 			if sim.conversations_enabled:
-				return [{"walk": near, "text": "Looking for %s to talk" % friend.short_name()},
+				var step := {"walk": near, "text": "Looking for %s to talk" % friend.short_name()}
+				if sim.live_confrontations:
+					step["approach"] = friend
+				return [step,
 					{"call": sim.conversations.approach.bind(self, friend)}]
 			return [{"walk": near, "text": "Looking for %s to chat" % friend.short_name()},
 				{"act": "chat", "mins": 10.0, "text": "Chatting with %s" % friend.short_name(), "face_who": friend,

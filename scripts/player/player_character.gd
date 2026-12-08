@@ -60,7 +60,7 @@ func _abort() -> void:
 
 
 func is_busy() -> bool:
-	return down or fight != null or activity != ""
+	return down or fight != null or activity != "" or (sim != null and sim.law != null and sim.law.serving_sentence(self))
 
 
 func is_stepping() -> bool:
@@ -71,6 +71,8 @@ func is_stepping() -> bool:
 ## tiles_per_sec is real time, so walking feels the same at every sim speed.
 func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
 	if not controlled or down or fight != null or (rescue_patient != null and not is_dragging()) or rescuer != null:
+		return
+	if sim.mode._discipline_holds_player():
 		return
 	if is_stepping():
 		step_progress += delta * tiles_per_sec

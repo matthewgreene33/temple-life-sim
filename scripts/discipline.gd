@@ -256,6 +256,11 @@ func step(_m: float) -> void:
 func _minute() -> void:
 	var now: float = sim.total_minutes
 	var mod: float = sim.minute_of_day()
+	if sim.live_confrontations:
+		for id in sentences:
+			var d = sim.by_id.get(id)
+			if d != null and serving_sentence(d) and d.path.is_empty() and d.plan.is_empty() and d.activity == "":
+				start_sentence(d)
 	# Release from the Reflection Cave.
 	for id in confined.keys():
 		if now >= float(confined[id]):
@@ -352,21 +357,28 @@ func punish_offence(d, tier: String, why: String, expel := false) -> bool:
 			out = true
 	_update_ledger_notice()
 	if d.get("controlled") == true:
-		_player_serve(d)
+		start_sentence(d)
 	return out
 
 
-## The player keeps their own feet, so a sentence starts as soon as it is given.
-func _player_serve(d) -> void:
+func serving_sentence(d) -> bool:
+	return sim.live_confrontations and d.goal_key == "law_serve" and not d.down and not d.gone and not d.dead \
+		and d.fight == null and d.rescuer == null and not sentences.get(d.id, []).is_empty()
+
+
+## Start the sentence after the ruling, including for a controlled disciple.
+func start_sentence(d) -> void:
 	if not sentences.has(d.id) or sentences[d.id].is_empty():
 		return
 	var steps := _plan_serve(d)
 	if steps.is_empty():
 		return
 	d._abort()
+	if sim.live_confrontations:
+		d.goal_key = "law_serve"
 	d.plan = steps
 	d._next_step()
-	if sim.ui != null:
+	if sim.ui != null and d.get("controlled") == true:
 		sim.ui.toast("Your sentence: %s." % sentences[d.id][0]["text"], 7.0)
 
 

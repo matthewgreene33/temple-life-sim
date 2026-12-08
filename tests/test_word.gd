@@ -75,6 +75,13 @@ func test_killing_the_witness_stops_the_report_but_a_bystander_carries_the_murde
 	# The bystander was standing right there and may or may not have seen it: make sure they did.
 	sim.word.witness(bystander, culprit, "murder", "killing %s" % w.short_name(), w)
 	assert_true(sim.word.carrying_report(bystander) or sim.word.cases.size() > 0, "the bystander runs too")
+	# Keep this the case where the second witness got away. A second murder is a different outcome.
+	var elder = sim.word.nearest_authority(bystander, [culprit.id])
+	assert_not_null(elder, "the bystander has an Elder they can reach")
+	if elder != null:
+		bystander._abort()
+		bystander.tile = elder.tile
+		bystander.think_timer = 0.0
 	H.advance(sim, 300)
 	assert_gte(sim.word.stats["judged"], 1, "the murderer is disciplined")
 	assert_true(culprit.gone or sim.law.sentences.get(culprit.id, []).any(func(p): return p["kind"] == "expel"), "murder means expulsion")

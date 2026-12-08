@@ -85,6 +85,8 @@ func _session(a, b) -> Dictionary:
 func begin(a, b) -> bool:
 	if not available(a) or not can_approach(a, b) or _distance(a, b) > 2:
 		return false
+	if sim.live_confrontations and not sim.map.in_view(a.tile, b.tile):
+		return false
 	var player = sim.mode.player
 	var played: bool = not sim.mode.watch and (a == player or b == player)
 	if played and (not active.is_empty() or not sim.mode.can_open_conversation(a == player)):
@@ -146,7 +148,26 @@ func partner():
 	return sim.by_id.get(id)
 
 
+func discipline_session(a, accused, case_id: int, offence: String) -> Dictionary:
+	var session := _session(a, accused)
+	session["discipline_case"] = case_id
+	_line(session, a, "%s, stand a moment. I have a charge to put to you: %s." % [accused.given_name, offence])
+	return session
+
+
+func discipline_ruling(session: Dictionary, a, accused, answer: String, verdict: String) -> void:
+	_line(session, accused, "I hear you, Elder." if answer == "acknowledge" else "(Listens in silence.)")
+	_line(session, a, "The sentence is %s. The Hall will enter it in the Ledger." % verdict)
+	session["discipline_answered"] = true
+
+
+func is_discipline() -> bool:
+	return active.has("discipline_case")
+
+
 func is_current() -> bool:
+	if is_discipline():
+		return active.get("discipline_answered", false) or sim.word.confrontations.has(active["discipline_case"])
 	var other = partner()
 	return available(sim.mode.player) and available(other, true) and _distance(sim.mode.player, other) <= 2
 
@@ -155,6 +176,9 @@ func choices() -> Array:
 	var out: Array = []
 	if active.is_empty() or int(active["exchanges"]) >= MAX_EXCHANGES:
 		return out
+	if is_discipline():
+		return [] if active.get("discipline_answered", false) else [
+			["discipline:acknowledge", "Acknowledge the charge"], ["discipline:listen", "Hear the ruling in silence"]]
 	if active.has("plan_offer"):
 		out.append(["thread:accept_plan", "Agree to meet by the well"])
 		if not active["plan_offer"]["later"]:
@@ -210,6 +234,8 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
+	if id.begins_with("discipline:"):
+		return sim.word.resolve_confrontation(active["discipline_case"], id.trim_prefix("discipline:"))
 	if id.begins_with("thread:"):
 		_thread_choice(active, player, other, id)
 	elif id.begins_with("witness_reply:"):

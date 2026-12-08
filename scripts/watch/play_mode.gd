@@ -753,7 +753,7 @@ func _resume_for_action() -> void:
 
 func can_open_conversation(outgoing: bool) -> bool:
 	return not watch and _elder_dialog == null and escort_route.is_empty() \
-		and not escort_needs_replacement and not player.is_stepping() \
+		and not escort_needs_replacement and (not player.is_stepping() or (sim.live_confrontations and not outgoing)) \
 		and (outgoing or _chore == "") \
 		and (sim.combat_view == null or not sim.combat_view.active)
 
@@ -761,6 +761,14 @@ func can_open_conversation(outgoing: bool) -> bool:
 func start_conversation(other) -> void:
 	if not sim.conversations.begin(player, other) and not replaying:
 		_toast("They’re unavailable to talk right now. Try again later.")
+
+
+func open_discipline_conversation(session: Dictionary) -> void:
+	_chore_stop("")
+	_walk_path.clear()
+	_pending = {}
+	sim.conversations.active = session
+	show_conversation()
 
 
 func show_conversation() -> void:
@@ -1206,7 +1214,7 @@ func _do_drum() -> void:
 
 
 func _order(o: Dictionary) -> void:
-	if watch or player.rescuer != null:
+	if watch or player.rescuer != null or _discipline_holds_player():
 		return
 	if not sim.conversations.active.is_empty():
 		act("conversation_leave")
@@ -2563,8 +2571,24 @@ var replaying := false
 var _replay_i := 0
 
 
+func _discipline_holds_player() -> bool:
+	return sim.live_confrontations and sim.word != null and (sim.conversations.is_discipline() \
+		or sim.word.confronting(player) or sim.law.serving_sentence(player))
+
+
+func _can_act_during_discipline(command: String) -> bool:
+	if not _discipline_holds_player():
+		return true
+	if not sim.conversations.is_discipline():
+		return false
+	return command == "conversation_choice" \
+		or (command == "conversation_leave" and sim.conversations.active.get("discipline_answered", false))
+
+
 ## Do something the player chose, and write it in the journal.
 func act(c: String, a: Array = []):
+	if not _can_act_during_discipline(c):
+		return
 	if player.rescuer != null and player.rescuer.is_dragging() and c not in ["interact", "watch", "take_over", "nudge", "call_during_drag"]:
 		return
 	if not watch and not replaying and sim.speed_index == 0:
@@ -2622,6 +2646,8 @@ func _who(id) :
 
 
 func _exec(c: String, a: Array):
+	if not _can_act_during_discipline(c):
+		return
 	match c:
 		"mv":
 			player.apply_move(Vector2i(int(a[0]), int(a[1])), Vector2i(int(a[2]), int(a[3])), Vector2i(int(a[4]), int(a[5])), bool(a[6]))

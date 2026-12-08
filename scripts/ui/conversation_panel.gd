@@ -65,7 +65,10 @@ func refresh() -> void:
 	var other = system.partner()
 	if other == null:
 		return
+	var discipline: bool = system.is_discipline()
 	_name.text = other.full_title()
+	_leave.text = "Continue" if discipline else "Leave conversation"
+	_leave.visible = not discipline or system.active.get("discipline_answered", false)
 	_portrait.set_subject(other)
 	_transcript.clear()
 	if system.active["lines"].is_empty():

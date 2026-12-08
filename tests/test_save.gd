@@ -87,7 +87,14 @@ func test_saved_season_replays_exactly() -> void:
 		fail("feeds diverge at line %d:\n          saved:    %s\n          replayed: %s" % [first_diff, feed_a[first_diff], feed_b[first_diff]])
 	assert_eq(feed_b.size(), feed_a.size(), "same feed length")
 	# And the restored Season carries on recording.
-	b.mode.act("broom", [true])
+	if b.conversations.is_discipline():
+		var replies: Array = b.conversations.choices()
+		if replies.is_empty():
+			b.mode.act("conversation_leave")
+		else:
+			b.mode.act("conversation_choice", [replies.front()[0]])
+	else:
+		b.mode.act("broom", [true])
 	assert_eq(b.mode.inputs.size(), int(data["inputs"].size()) + 1, "journal keeps growing after a load")
 	H.stop(b)
 

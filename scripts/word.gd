@@ -51,6 +51,7 @@ const TIER_WEIGHT := {"minor": 0.0, "serious": 0.2, "grave": 0.45}
 const SIGHT := 7
 const NIGHT_SIGHT := 3
 const SEEK_TRIES := 14            # re-aims while chasing a moving Elder or culprit
+const SEARCH_MINUTES := 90.0     # repeated interruptions do not reset the search
 const REPEAT_WINDOW := 45.0       # the same deed by the same hands within this is one incident
 
 const LINES := {
@@ -81,6 +82,7 @@ var tried := {}                   # "culprit:witness" -> methods already tried
 var player_saw: Array = []        # what the player's own eyes saw: {who, what, offence, t, inc}
 var public_deeds_seen := {}       # observer id -> recent ordinary deeds the observer could see
 var cases: Array = []             # {inc, reporter, authority, t, tries, status}
+var confrontations := {}          # case id -> a spoken charge awaiting a response
 var stats := {"seen": 0, "set_off": 0, "kept_quiet": 0, "delivered": 0, "judged": 0, "expelled": 0,
 	"bribed": 0, "threatened": 0, "held": 0, "knocked_out": 0, "killed": 0, "refused": 0, "buried": 0, "fled": 0}
 var _inc_id := 0
@@ -357,8 +359,14 @@ func candidates(d, night: bool) -> Array:
 	if carrying_report(d):
 		c.append({"key": "word_report", "score": 1.25})
 	# An Elder who has been told comes for the culprit.
-	if not _cases_for(d).is_empty():
-		c.append({"key": "word_discipline", "score": 0.99 if not night else 0.9})   # when not busy
+	var open := _cases_for(d)
+	if not open.is_empty():
+		var score := 0.99 if not night else 0.9
+		if sim.live_confrontations:
+			var incident := incident_by_id(open[0]["inc"])
+			var tier := tier_of(incident.get("offence", ""))
+			score = maxf(score, {"minor": 0.0, "serious": 1.04, "grave": 1.14}[tier])
+		c.append({"key": "word_discipline", "score": score})
 	# A culprit who knows they were seen may try to stop the witness.
 	var w = _silence_target(d)
 	if w != null:
@@ -420,7 +428,10 @@ func _seek_authority(d, tries: int) -> Array:
 		return [{"act": "report", "mins": 3.0, "text": "Telling %s what they saw" % a.short_name(), "done": _deliver.bind(d, a)}]
 	if tries >= SEEK_TRIES:
 		return []
-	return [{"walk": _near_tile(a.tile), "text": "Hurrying to tell %s something" % a.short_name(), "cover": "Hurrying somewhere"},
+	var approach := {"walk": _near_tile(a.tile), "text": "Hurrying to tell %s something" % a.short_name(), "cover": "Hurrying somewhere"}
+	if sim.live_confrontations and _is_player(a):
+		approach["approach"] = a
+	return [approach,
 		{"call": _seek_authority.bind(d, tries + 1)}]
 
 
@@ -667,11 +678,94 @@ func start_report_confrontation(a, case_id: int) -> bool:
 	for item in reported_cases(a):
 		var target = item["target"]
 		if item["id"] == case_id and _dist(a.tile, target.tile) <= 2:
+			if sim.live_confrontations:
+				return _begin_confrontation(a, case_id, target)
 			a._abort()
 			a.plan = [_confrontation_step(a, case_id, target)]
 			a._next_step()
 			return true
 	return false
+
+
+func _can_confront(a, target) -> bool:
+	return _active(a) and _active(target) and a.fight == null and target.fight == null \
+		and a.rescuer == null and target.rescuer == null and a.rescue_patient == null and target.rescue_patient == null \
+		and _dist(a.tile, target.tile) <= 2 and can_see(a, target)
+
+
+func confronting(d) -> bool:
+	return confrontations.values().any(func(session): return d.id in [session["opener"], session["other"]])
+
+
+func _begin_confrontation(a, case_id: int, target) -> bool:
+	if not _can_confront(a, target) or confronting(a) or confronting(target):
+		return false
+	var cs := _case(case_id)
+	var inc := incident_by_id(cs.get("inc", -1))
+	if cs.get("status") != "open" or inc.is_empty() or inc["judged"]:
+		return false
+	var session: Dictionary = sim.conversations.discipline_session(a, target, case_id, name_of(inc["offence"]))
+	session["due"] = sim.total_minutes + 4.0
+	confrontations[case_id] = session
+	for d in [a, target]:
+		d._abort()
+		d.activity = "court"
+		d.activity_left = 5.0
+		d.hold_until = session["due"] + 1.0
+	a.face_who = target
+	target.face_who = a
+	a.goal_text = "Bringing a charge against %s" % target.short_name()
+	target.goal_text = "Hearing %s's charge" % a.short_name()
+	a.say("Stand a moment. We need to speak.")
+	if _is_player(target):
+		sim.mode.open_discipline_conversation(session)
+	return true
+
+
+func _release_confrontation(case_id: int) -> Dictionary:
+	var session: Dictionary = confrontations.get(case_id, {})
+	confrontations.erase(case_id)
+	if session.is_empty():
+		return session
+	for id in [session["opener"], session["other"]]:
+		var d = sim.by_id.get(id)
+		if _alive(d) and d.activity == "court":
+			d._abort()
+			d.hold_until = 0.0
+			d.think_timer = 0.0
+	return session
+
+
+func resolve_confrontation(case_id: int, answer: String) -> bool:
+	var session: Dictionary = confrontations.get(case_id, {})
+	if session.is_empty():
+		return false
+	var a = sim.by_id.get(session["opener"])
+	var target = sim.by_id.get(session["other"])
+	var present := _can_confront(a, target)
+	_release_confrontation(case_id)
+	if not present:
+		return false
+	var verdict := _judge(a, case_id, false, true)
+	if verdict.is_empty():
+		return false
+	sim.conversations.discipline_ruling(session, a, target, answer, verdict)
+	if not _is_player(target):
+		target.say(session["lines"][-2]["text"])
+		a.say(session["lines"][-1]["text"])
+		sim.law.start_sentence(target)
+	return true
+
+
+func step_confrontations() -> void:
+	for id in confrontations.keys():
+		var session: Dictionary = confrontations[id]
+		var a = sim.by_id.get(session["opener"])
+		var target = sim.by_id.get(session["other"])
+		if not _can_confront(a, target):
+			_release_confrontation(id)
+		elif not _is_player(target) and sim.total_minutes >= float(session["due"]):
+			resolve_confrontation(id, "listen" if target.tv("pride") >= 0.7 else "acknowledge")
 
 
 func _confrontation_step(a, case_id: int, target) -> Dictionary:
@@ -700,7 +794,23 @@ func _seek_culprit(a, case_id: int, tries: int) -> Array:
 	if not _alive(c) or inc["judged"]:
 		cs["status"] = "closed"
 		return []
-	if _dist(a.tile, c.tile) <= 2:
+	if sim.live_confrontations:
+		if _begin_confrontation(a, case_id, c):
+			return []
+		if confronting(a) or confronting(c):
+			return []
+		var started: float = cs.get_or_add("search_started", sim.total_minutes)
+		if tries < SEEK_TRIES and sim.total_minutes - started < SEARCH_MINUTES:
+			if can_see(a, c):
+				cs["last_seen"] = c.tile
+			var spot: Vector2i = cs.get("last_seen", inc["tile"])
+			if (spot == a.tile or not sim.map.walkable(spot)) and not can_see(a, c):
+				var search := [sim.map.BOARD_FRONT, sim.map.REFECTORY_ENTRY, sim.map.GATE_INSIDE]
+				spot = search[tries % search.size()]
+			return [{"walk": spot, "approach": c, "case": cs, "text": "Looking for %s" % c.short_name()},
+				{"call": _seek_culprit.bind(a, case_id, tries + 1)}]
+		tries = SEEK_TRIES
+	if not sim.live_confrontations and _dist(a.tile, c.tile) <= 2:
 		if sim.fullplay_rules:
 			return [_confrontation_step(a, case_id, c)]
 		return [{"act": "court", "mins": 4.0, "text": "Confronting %s" % c.short_name(), "done": _judge.bind(a, case_id, false)}]
@@ -713,17 +823,17 @@ func _seek_culprit(a, case_id: int, tries: int) -> Array:
 		{"call": _seek_culprit.bind(a, case_id, tries + 1)}]
 
 
-func _judge(a, case_id: int, absent: bool) -> void:
+func _judge(a, case_id: int, absent: bool, spoken := false) -> String:
 	var cs := _case(case_id)
 	if cs.is_empty() or cs["status"] != "open":
-		return
+		return ""
 	cs["status"] = "closed"
 	var inc := incident_by_id(cs["inc"])
 	if inc.is_empty() or inc["judged"]:
-		return
+		return ""
 	var c = sim.by_id[inc["culprit"]]
 	if not _alive(c):
-		return
+		return ""
 	inc["judged"] = true
 	stats["judged"] += 1
 	# Every other open report against them for the same deed is settled with this one.
@@ -735,7 +845,7 @@ func _judge(a, case_id: int, absent: bool) -> void:
 	var tier: String = o["tier"]
 	if absent and tier == "minor":
 		tier = "serious"
-	if not absent:
+	if not absent and not spoken:
 		var line: String = _pick("elder_arrive")
 		a.say(line % c.given_name if line.contains("%s") else line)
 	sim.log_event("[b]%s disciplines %s[/b] for %s%s." % [sim.link(a), sim.link(c), o["name"], " (they kept out of the Elder's way)" if absent else ""], true)
@@ -751,11 +861,17 @@ func _judge(a, case_id: int, absent: bool) -> void:
 				rec["resolved"] = true
 		c.scheme = {}
 	var expel: bool = bool(o.get("expel", false))
-	if sim.law.punish_offence(c, tier, o["name"], expel):
+	var earlier: int = sim.law.sentences.get(c.id, []).size()
+	var expelled: bool = sim.law.punish_offence(c, tier, o["name"], expel)
+	if expelled:
 		stats["expelled"] += 1
 	c.add_grudge(sim.by_id[cs["reporter"]], 0.3, "ran to the Elder about me")
 	if exposed.has(c.id):
 		exposed.erase(c.id)
+	var sentence: Array = sim.law.sentences.get(c.id, [])
+	if not sentence.is_empty() and (expelled or sentence.size() > earlier):
+		return sentence.back()["text"]
+	return "a formal reprimand"
 
 
 # ---------------------------------------------------------------- silencing a witness
