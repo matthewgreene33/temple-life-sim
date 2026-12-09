@@ -13,12 +13,13 @@ const SHADER_CODE := """
 shader_type canvas_item;
 uniform sampler2D palette : filter_nearest;
 uniform int row = 0;
+uniform float flash = 0.0;
 void fragment() {
 	vec4 t = texture(TEXTURE, UV);
 	if (t.a < 0.5) { discard; }
 	int slot = int(floor(t.r * 255.0 / 16.0 + 0.01));
 	vec4 c = texelFetch(palette, ivec2(slot, row), 0);
-	COLOR = vec4(c.rgb, 1.0);
+	COLOR = vec4(mix(c.rgb, vec3(1.0, 0.96, 0.9), flash), 1.0);
 }
 """
 
@@ -39,6 +40,18 @@ var extras: Dictionary = {}     # what the look picked beyond the base parts (fo
 const UNARMED := ["punch", "palm", "kick", "sweep", "rising"]
 const SWORD := ["slash", "thrust", "rising_cut"]
 const ATTACK_FPS := 12.0
+## How long each of the 5 attack frames is held: a quick wind-up, the blow lands on frame 3 and
+## hangs there a beat (the hit-stop that sells it), then the recovery. Impact at 0.22 s.
+const ATTACK_TIMES := [0.07, 0.07, 0.08, 0.2, 0.14]
+## Training-yard stances drawn on the shared skeleton (build_attacks.py --training): held poses
+## with a slow drill in them, facing down, left/right and up. FIST_GUARD is the bare-hand guard.
+const TRAINING := ["horse", "bow", "empty"]
+const FIST_GUARD := "fist_guard"
+const DRILL_FPS := 2.2
+var attack_target = null        # who the playing attack is aimed at (the attacker steps in to reach them)
+var _recoil := Vector2.ZERO     # knockback from a blow, easing back to zero
+var _flash := 0.0               # white hit flash, 0..1
+var _sheet_pose := false        # the current pose is drawn from sheet frames, not squashed
 const ATTACK_PIVOT := Vector2(22, 60)
 var attack := ""                # the attack playing now, or ""
 var _sword_frame := {}          # {anim, frame, facing} while a made sword is drawn in an attack or stance frame
@@ -231,7 +244,13 @@ func _process(delta: float) -> void:
 		pose = "bed_sleep"
 	elif disciple.fight != null and _moving_for <= 0.0:
 		pose = "fight"
+	_sheet_pose = pose.begins_with("stance_") and has_attacks(_dir) and _attack_part("body").get("layout", {}).get("anims", {}).has(pose.substr(7))
 	_apply_pose()
+	_recoil = _recoil.lerp(Vector2.ZERO, minf(1.0, delta * 7.0))
+	_flash = maxf(0.0, _flash - delta * 5.0)
+	position += _recoil
+	for layer in layers:
+		(layer["sprite"].material as ShaderMaterial).set_shader_parameter("flash", _flash)
 	var anim := "walk" if _moving_for > 0.0 and not in_bed else "idle"
 	visible = not disciple.down
 	var fade: float = 0.82 if in_bed else (0.55 if disciple.asleep else 1.0)
@@ -244,6 +263,15 @@ func _process(delta: float) -> void:
 		var sf := facing if facing in ["left", "right"] else ("left" if facing == "up" else "right")
 		if _pose_attack(STANCE, int(_t * 2.5) % 5, sf, true):
 			return
+	if pose == "fight" and _weapon_in_hand().is_empty() and has_attacks(_dir):
+		# Bare hands: up on the toes in a fighting guard, facing the opponent.
+		if _pose_attack(FIST_GUARD, int(_t * 4.0) % 5, _side_to_foe(), false):
+			return
+	if _sheet_pose:
+		var stance := pose.substr(7)
+		var ph := int(_t * DRILL_FPS + float(disciple.id) * 0.7) % 5
+		if _pose_attack(stance, ph, facing, false):
+			return
 	# Also the fallback when a combat frame is unavailable. Restore the regular art
 	# and keep the action's transform and props.
 	for layer in layers:
@@ -253,6 +281,29 @@ func _process(delta: float) -> void:
 		sprite.visible = not cell.is_empty()
 		if sprite.visible:
 			_set_frame(sprite, part, cell, Vector2(-16, -34))
+
+
+## Left or right, whichever way the opponent is (fight frames are drawn side-on).
+func _side_to_foe() -> String:
+	if facing in ["left", "right"]:
+		return facing
+	var fp = disciple.face_point() if disciple.has_method("face_point") else null
+	if fp != null and absf(fp.x - disciple.position.x) > 0.5:
+		return "right" if fp.x > disciple.position.x else "left"
+	return "right"
+
+
+## A blow landed on this person: knocked back away from the attacker, a white flash.
+func react_hit(from_x: float, strength: float) -> void:
+	var away := 1.0 if disciple.position.x >= from_x else -1.0
+	_recoil = Vector2(away * lerpf(3.0, 9.0, clampf(strength, 0.0, 1.0)), 0)
+	_flash = 1.0
+
+
+## A blow missed: a quick hop back (dodge) or a small shove (block, parry).
+func react_miss(from_x: float, how: String) -> void:
+	var away := 1.0 if disciple.position.x >= from_x else -1.0
+	_recoil = Vector2(away * (6.0 if how == "dodge" else 2.5), -3.0 if how == "dodge" else 0.0)
 
 
 static func has_attacks(body_dir: String) -> bool:
@@ -289,6 +340,7 @@ func play_attack(target, move: Dictionary, r: RandomNumberGenerator) -> String:
 		return ""
 	attack = attack_for(move, r)
 	attack_t = 0.0
+	attack_target = target
 	var tx: float = target.position.x if target != null and is_instance_valid(target) else disciple.position.x + 1.0
 	attack_facing = "right" if tx >= disciple.position.x else "left"
 	facing = attack_facing
@@ -304,12 +356,39 @@ func _attack_part(part_name: String) -> Dictionary:
 
 func _draw_attack(delta: float) -> bool:
 	attack_t += delta
-	var frame := int(attack_t * ATTACK_FPS)
+	var frame := 0
+	var acc := 0.0
+	while frame < ATTACK_TIMES.size() and attack_t >= acc + float(ATTACK_TIMES[frame]):
+		acc += float(ATTACK_TIMES[frame])
+		frame += 1
 	if frame < 5 and _pose_attack(attack, frame, attack_facing, attack in SWORD):
+		position += Vector2(_step_in(attack_t), 0)
 		return true
 	attack = ""
 	_sword_frame = {}
 	return false
+
+
+## How far the attacker has stepped toward the target this far into the strike: in fast,
+## held while the blow lands, back out on the recovery. Closes most of the gap, never all of it.
+func _step_in(t: float) -> float:
+	if attack_target == null or not is_instance_valid(attack_target):
+		return 0.0
+	var gap: float = absf(attack_target.position.x - disciple.position.x)
+	var reach := 36.0 if attack in SWORD else 27.0   # the lunge pose itself reaches ~10 px past the feet
+	var d := maxf(0.0, gap - reach)
+	var total := 0.0
+	for x in ATTACK_TIMES:
+		total += float(x)
+	var hit_at := float(ATTACK_TIMES[0] + ATTACK_TIMES[1] + ATTACK_TIMES[2])
+	var k := 0.0
+	if t < hit_at:
+		k = ease(t / hit_at, 0.5)
+	elif t < total - float(ATTACK_TIMES[4]) * 0.5:
+		k = 1.0
+	else:
+		k = clampf((total - t) / (float(ATTACK_TIMES[4]) * 0.5), 0.0, 1.0)
+	return d * k * (1.0 if attack_facing == "right" else -1.0)
 
 
 ## Check the body and robe before changing the sprite. A missing sheet or row
@@ -492,6 +571,8 @@ func _apply_pose() -> void:
 			off.y = -absf(sin(ph * 5.0)) * 1.0 if fposmod(ph, 3.0) < 1.2 else 0.0
 		"look":
 			rot = sin(ph * 0.8) * 0.04
+		"stance_horse", "stance_bow", "stance_empty" when _sheet_pose:
+			pass   # drawn from the stance sheet
 		"stance_horse":
 			sc = Vector2(1.28, 0.77)
 			off.y = 5.0

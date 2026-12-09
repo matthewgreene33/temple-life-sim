@@ -62,6 +62,66 @@
    "facing": "right",
    "frames": 5,
    "fps": 12
+  },
+  {
+   "anim": "horse",
+   "facing": "down",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "horse",
+   "facing": "right",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "horse",
+   "facing": "up",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "bow",
+   "facing": "down",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "bow",
+   "facing": "right",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "bow",
+   "facing": "up",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "empty",
+   "facing": "down",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "empty",
+   "facing": "right",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "empty",
+   "facing": "up",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "fist_guard",
+   "facing": "right",
+   "frames": 5,
+   "fps": 12
   }
  ],
  "layers": [
@@ -142,5 +202,11 @@
  ],
  "stances": [
   "guard"
+ ],
+ "training": [
+  "horse",
+  "bow",
+  "empty",
+  "fist_guard"
  ]
 }

@@ -25,7 +25,7 @@ func _frames(n: int) -> void:
 func _fighters() -> Array:
 	var pool: Array = sim.cast.filter(func(d): return not d.is_down() and d.fight == null and d != sim.mode.player)
 	# Sword carriers first, so the sword strikes show.
-	pool.sort_custom(func(a, b): return int(a._art != null and a._art.has_sword) > int(b._art != null and b._art.has_sword))
+	pool.sort_custom(func(a, b): return int(sim.gear.holds_sword(a)) > int(sim.gear.holds_sword(b)))
 	return pool.slice(0, 2)
 
 

@@ -25,12 +25,16 @@ W, H, PIVOT, PITCH = 64, 64, (22, 60), BD.PITCH
 for _m in (BD, BX):
     _m.W, _m.H, _m.PIVOT = W, H, PIVOT
 ATTACKS = D.UNARMED_ATTACKS + D.SWORD_ATTACKS + D.STANCES
+# (anim, facing) per sheet row: attacks face right only (mirrored for left); the training
+# stances and the bare-hand guard are also drawn from the front and the back.
+ROWS = [(a, 'right') for a in ATTACKS] + [(a, fc) for a in D.TRAINING
+                                          for fc in (('right',) if a == 'fist_guard' else ('down', 'right', 'up'))]
 NF = 5
-BD.ANIMS.update({a: NF for a in ATTACKS})   # shared with build_extras
+BD.ANIMS.update({a: NF for a in ATTACKS + D.TRAINING})   # shared with build_extras
 FACING = 'right'
 
 
-def render_frame(b, anim, f):
+def render_frame(b, anim, f, FACING=FACING):
     """Returns {sheet_key: (idx, n)} for one attack frame."""
     out = {}
     npass = max(len(v) for v in BD.VARIANTS.values())
@@ -70,16 +74,16 @@ def build_body(name, verbose=True):
     cols = NF
     cells = {}
     t0 = time.time()
-    for r, anim in enumerate(ATTACKS):
+    for r, (anim, fc) in enumerate(ROWS):
         for f in range(NF):
-            for key, (idx, n) in render_frame(b, anim, f).items():
+            for key, (idx, n) in render_frame(b, anim, f, fc).items():
                 cells[(key, r, f)] = (idx, n)
         if verbose:
-            print(f'  {name} {anim} {time.time() - t0:.0f}s', flush=True)
+            print(f'  {name} {anim} {fc} {time.time() - t0:.0f}s', flush=True)
     for key in sorted(keys):
-        si = np.zeros((len(ATTACKS) * H, cols * W), np.uint8)
-        sn = np.zeros((len(ATTACKS) * H, cols * W, 3))
-        for r in range(len(ATTACKS)):
+        si = np.zeros((len(ROWS) * H, cols * W), np.uint8)
+        sn = np.zeros((len(ROWS) * H, cols * W, 3))
+        for r in range(len(ROWS)):
             for f in range(NF):
                 c = cells.get((key, r, f))
                 if c is None:
@@ -89,9 +93,52 @@ def build_body(name, verbose=True):
         Image.fromarray(index_to_grey(si)).save(os.path.join(out, key + '.png'))
         Image.fromarray(normal_to_rgb(sn, si > 0)).save(os.path.join(out, key + '_n.png'))
     ameta = dict(cell=[W, H], pivot=list(PIVOT), cols=cols,
-                 rows=[dict(anim=a, facing=FACING, frames=NF, fps=12) for a in ATTACKS],
-                 layers=sorted(keys), unarmed=D.UNARMED_ATTACKS, sword=D.SWORD_ATTACKS, stances=D.STANCES)
+                 rows=[dict(anim=a, facing=fc, frames=NF, fps=12) for a, fc in ROWS],
+                 layers=sorted(keys), unarmed=D.UNARMED_ATTACKS, sword=D.SWORD_ATTACKS, stances=D.STANCES,
+                 training=D.TRAINING)
     json.dump(ameta, open(os.path.join(out, 'sheet.json'), 'w'), indent=1)
+    return out
+
+
+def append_training(name, verbose=True):
+    """Render only the training rows and append them under an existing attack sheet, so the
+    attack rows already drawn stay byte-for-byte the same (a full rebuild takes hours)."""
+    shape, build = name.rsplit('_', 1)
+    b = D.body_shape(shape, build)
+    out = os.path.join(BD.OUT, b['name'], 'attacks')
+    meta = json.load(open(os.path.join(out, 'sheet.json')))
+    have = [(r['anim'], r['facing']) for r in meta['rows']]
+    new = [rf for rf in ROWS if rf not in have]
+    if not new:
+        return out
+    cells = {}
+    t0 = time.time()
+    for r, (anim, fc) in enumerate(new):
+        for f in range(NF):
+            for key, (idx, n) in render_frame(b, anim, f, fc).items():
+                cells[(key, r, f)] = (idx, n)
+        if verbose:
+            print(f'  {name} {anim} {fc} {time.time() - t0:.0f}s', flush=True)
+    for key in meta['layers']:
+        old_i = np.array(Image.open(os.path.join(out, key + '.png')))
+        old_n = np.array(Image.open(os.path.join(out, key + '_n.png')).convert('RGBA'))
+        si = np.zeros((len(new) * H, NF * W), np.uint8)
+        sn = np.zeros((len(new) * H, NF * W, 3))
+        for r in range(len(new)):
+            for f in range(NF):
+                c = cells.get((key, r, f))
+                if c is None:
+                    continue
+                si[r * H:(r + 1) * H, f * W:(f + 1) * W] = c[0]
+                sn[r * H:(r + 1) * H, f * W:(f + 1) * W] = c[1]
+        gi = index_to_grey(si)
+        if old_i.ndim == 3 and gi.ndim == 2:
+            gi = np.repeat(gi[..., None], old_i.shape[2], 2)
+        Image.fromarray(np.concatenate([np.array(Image.open(os.path.join(out, key + '.png')).convert('RGBA')), gi], 0)).save(os.path.join(out, key + '.png'))
+        Image.fromarray(np.concatenate([old_n, normal_to_rgb(sn, si > 0)], 0)).save(os.path.join(out, key + '_n.png'))
+    meta['rows'] += [dict(anim=a, facing=fc, frames=NF, fps=12) for a, fc in new]
+    meta['training'] = D.TRAINING
+    json.dump(meta, open(os.path.join(out, 'sheet.json'), 'w'), indent=1)
     return out
 
 
@@ -128,6 +175,11 @@ if __name__ == '__main__':
     args = sys.argv[1:]
     if args and args[0] == '--preview':
         preview(args[1] if len(args) > 1 else 'average_m', args[2] if len(args) > 2 else '/tmp/attacks_preview.png')
+    elif args and args[0] == '--training':
+        names = args[1:] or [f'{s}_{g}' for s in D.BASE_SHAPES for g in 'mf']
+        from multiprocessing import Pool
+        with Pool(4) as pool:
+            pool.map(append_training, names)
     elif args:
         for s in args:
             build_body(s)
