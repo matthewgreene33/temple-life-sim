@@ -656,6 +656,8 @@ var practice_merit := {}            # disciple id -> merit from practice today
 
 ## Merit for practice: the Prior notices who trains in their free time (capped per day).
 func on_practice(d) -> void:
+	if sim.get("elders") != null and sim.elders.drill_active():
+		return   # a called drill has its own reward
 	var got: float = float(practice_merit.get(d.id, 0.0))
 	if got >= PRACTICE_MERIT_DAY:
 		return

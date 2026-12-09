@@ -130,6 +130,9 @@ func test_season_records_moments_and_compiles_scroll() -> void:
 	for id in sim.kin.dead.keys():
 		if not sim.cast.any(func(c): return c.id == id):
 			people += 1   # the dead get a life on the scroll too
+	for a in sim.kin.away:
+		if not sim.cast.has(a["d"]) and not sim.kin.dead.has(a["d"].id):
+			people += 1   # so do those gone home on leave
 	assert_eq(data["lives"].size(), people, "one life per person, the dead included")
 	assert_eq(data["lives"].filter(func(l): return l["id"] == sim.cast[0].id)[0]["fate"], "banished", "given fate used")
 	assert_eq(data["hearts"][0]["result"], "exposed", "heart result")
