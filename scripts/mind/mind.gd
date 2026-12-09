@@ -555,6 +555,9 @@ func _begin(id: String, pid: int) -> Array:
 		partner.plan = [{"act": "chat", "mins": float(a["mins"]), "text": "Spending time with %s" % d.given_name, "face_who": d}]
 	if not a["gathering"].is_empty():
 		sim.minds.open_gathering(d, a)
+	# Music pastimes play real music (scripts/music): may first walk to fetch an instrument.
+	if sim.get("music") != null:
+		return sim.music.npc_begin(d, id, float(a["mins"]))
 	return []
 
 

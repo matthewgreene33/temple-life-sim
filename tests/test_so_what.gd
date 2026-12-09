@@ -295,6 +295,10 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 	sim.gear.hands[p.id] = sim.gear.make("broom")
 	p.blade = null
 	p.carrying = null
+	# Whoever else happens to be near the beast must not offer a blade either.
+	for d in sim.cast:
+		if d != p and absi(d.tile.x - b.tile.x) + absi(d.tile.y - b.tile.y) <= 3:
+			d.blade = null
 	var kinds := {}
 	for i in 30:
 		var v: Dictionary = enc.seal_into_vessel(b, p)

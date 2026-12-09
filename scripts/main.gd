@@ -30,6 +30,7 @@ const ClanAdapter = preload("res://scripts/kin/clan_adapter.gd")
 const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
 const Gear = preload("res://scripts/items/gear.gd")
+const MusicSystem = preload("res://scripts/music/music_system.gd")
 const SwordHall = preload("res://scripts/items/sword_hall.gd")
 const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
 const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
@@ -141,6 +142,7 @@ var annals: Array = []         # years of history before the Season (history_sim
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
+var music                      # instruments, playing, listening (scripts/music/music_system.gd)
 var authority                  # who can scold or punish whom (scripts/authority.gd)
 var _to_bury: Array = []       # the newly dead, taken out of the cast at the start of the next step
 
@@ -399,6 +401,9 @@ func _ready() -> void:
 	animals = Animals.new()
 	add_child(animals)
 	animals.setup(self, season_seed * 37 + 11)
+	music = MusicSystem.new()
+	add_child(music)
+	music.setup(self, season_seed * 43 + 7)
 	word = Word.new()
 	word.setup(self)
 	_new_day()
@@ -576,6 +581,8 @@ func _sim_step(m: float) -> void:
 	structures.step(m)
 	if animals != null:
 		animals.step(m)
+	if music != null:
+		music.step(m)
 	if authority != null:
 		authority.npc_step(m)
 	if social_threads_enabled:
@@ -895,6 +902,8 @@ func on_step(d, t: Vector2i) -> void:
 		env.on_step(d, t)
 	if contested_drag_enabled and d.is_dragging():
 		outdoors.check_drag_step(d)
+	if music != null:
+		music.on_step(d, t)
 
 
 # ---------------------------------------------------------------- notice board

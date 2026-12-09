@@ -1066,6 +1066,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		for it in sim.gear.ground_at(t):
 			var gi_t: String = "%s (on the ground)" % str(it["name"]).capitalize()
 			var uid: int = it["uid"]
+			if it.get("heavy", false) and sim.get("music") != null:
+				_big_instrument_menu(add, t, it)
+				continue
 			add.call(gi_t, "Pick it up", func(): _order({"kind": "call", "tile": t, "cmd": ["pick_up", t.x, t.y, uid]}))
 		if obj == "log":
 			if player.carrying != null:
@@ -1461,6 +1464,44 @@ func _self_gear_menu(add: Callable, title: String) -> void:
 		if h == null:
 			add.call(title, "Take the %s out of your sleeve" % it["name"], func(): act("gear", ["from_sleeve", uid]))
 		add.call(title, "Drop the %s from your sleeve" % it["name"], func(): act("gear", ["drop", "sleeve:%d" % uid]))
+	_music_menu(add, title)
+
+
+## Instruments (scripts/music/music_system.gd): play a MIDI file or a tune by ear on what you hold,
+## join music nearby, let go of something you were dragging.
+func _music_menu(add: Callable, title: String) -> void:
+	var mu = sim.get("music")
+	if mu == null:
+		return
+	var h = sim.gear.hand_of(player)
+	if mu.is_playing(player):
+		add.call(title, "Stop playing", func(): act("music", ["stop"]))
+	if mu.is_instrument(h):
+		add.call(title, "Play a MIDI song on the %s..." % h["name"], func(): mu.pick_midi([]))
+		add.call(title, "Play a tune by ear on the %s" % h["name"], func(): act("music", ["tune", ""]))
+		for e in mu.joinable(player):
+			var eid: int = e["id"]
+			add.call(title, "Join %s's music on the %s" % [e["leader"].short_name(), h["name"]], func(): act("music", ["join", eid]))
+	var dr = mu.dragging(player)
+	if dr != null:
+		add.call(title, "Let go of the %s" % dr["name"], func(): act("music", ["let_go"]))
+
+
+## A big instrument (zither, bells, hall drum, gong): too heavy to pick up, so drag it or play it here.
+func _big_instrument_menu(add: Callable, t: Vector2i, it: Dictionary) -> void:
+	var mu = sim.music
+	var title: String = "%s (%s)" % [str(it["name"]).capitalize(), mu.Instruments.info(it["inst"])["han"]]
+	var uid: int = it["uid"]
+	if mu.dragging(player) == it:
+		add.call(title, "Let go of it", func(): act("music", ["let_go"]))
+	else:
+		add.call(title, "Drag it", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["music", "drag", t.x, t.y, uid]}))
+	add.call(title, "Play a MIDI song on it...", func(): _order({"kind": "call", "tile": t, "near": true, "fn": func(): mu.pick_midi([t.x, t.y, uid])}))
+	add.call(title, "Play a tune by ear on it", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["music", "tune", "", t.x, t.y, uid]}))
+	for e in mu.ensembles:
+		if Vector2(e["leader"].tile - t).length() <= mu.JOIN_RANGE and not e["members"].has(player.id):
+			var eid: int = e["id"]
+			add.call(title, "Join %s's music on it" % e["leader"].short_name(), func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["music", "join", eid, t.x, t.y, uid]}))
 
 
 ## Drawing takes a moment.
@@ -2896,6 +2937,12 @@ func _exec(c: String, a: Array):
 			_do_paint_talisman()
 		"smash":
 			sim.structures.player_smash(player, Vector2i(int(a[0]), int(a[1])))
+		"music":
+			if sim.get("music") != null:
+				var msg: String = sim.music.player_cmd(player, a)
+				if msg != "":
+					_toast(msg)
+				return msg
 		"unseal":
 			var vs: Array = sim.combat._get_encounter().vessels
 			var vi := int(a[0])

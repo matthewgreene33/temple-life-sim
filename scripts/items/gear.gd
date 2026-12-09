@@ -30,6 +30,7 @@ const KINDS := {
 	"wet_rag": {"name": "wet rag", "small": true},
 	"letter": {"name": "letter", "small": true},
 	"robe": {"name": "robe", "small": false},
+	"instrument": {"name": "instrument", "small": false},   # scripts/music: the item says which, and if it fits a sleeve
 }
 
 ## Containers: which map objects hold things, and how many. Capacity counts items; tune freely.
@@ -47,6 +48,7 @@ const STOCK := {
 	"weapon_rack": ["sword", "sword", "scabbard", "scabbard"],
 }
 const SwordSmith = preload("res://scripts/items/sword_smith.gd")
+const MusicInstruments = preload("res://scripts/music/instruments.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
 ## Where a thing goes back to when an NPC tidies up (else any container with room).
 const HOME := {"broom": "broom_cabinet", "talisman": "talisman_box", "sword": "weapon_rack", "scabbard": "weapon_rack"}
@@ -202,7 +204,7 @@ func make(kind: String) -> Dictionary:
 
 
 static func is_small(it: Dictionary) -> bool:
-	return bool(KINDS.get(it["kind"], {}).get("small", false))
+	return bool(it.get("small", KINDS.get(it["kind"], {}).get("small", false)))
 
 
 static func a_name(it: Dictionary) -> String:
@@ -435,6 +437,9 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 		d.carrying = item
 		_changed()
 		return {"ok": true, "text": "You put the %s in your sleeve." % item["name"]}
+	if it.get("heavy", false):   # big instruments are dragged, not carried (music_system.gd)
+		list.append(it)
+		return {"ok": false, "text": "The %s is far too big to carry. Drag it instead." % it["name"]}
 	var where := receive(d, it)
 	if where == "":
 		list.append(it)
@@ -732,5 +737,7 @@ static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, s
 			ci.draw_line(at - dir * 8.0, at + dir * 8.0, Color(0.30, 0.16, 0.10), 3.0)
 		"talisman":
 			ci.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(4, 8)), Color(0.95, 0.85, 0.3))
+		"instrument":
+			MusicInstruments.draw(ci, str(spec.get("inst", "dizi")), at, angle)
 		_:
 			ci.draw_rect(Rect2(at + Vector2(-3, -3), Vector2(6, 6)), Color(0.85, 0.82, 0.75))
