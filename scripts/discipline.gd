@@ -536,6 +536,21 @@ func file_case(accuser, accused, charge: String, it, evidence: Array, false_clai
 		"this evening" if dnum == sim.day() else "tomorrow evening"], true)
 	if dnum == sim.day():
 		_add_hearing_event(c)
+	_ask_player_plea(c, accused)
+
+
+## The player's character is accused: how they plead is the player's choice, not a roll.
+func _ask_player_plea(c: Dictionary, accused) -> void:
+	if sim.get("mode") == null or not sim.mode.has_method("offer_decision"):
+		return
+	var at: float = float(int(c["day"]) - 1) * 1440.0 + HEARING_START
+	var mercy: String = " The Precepts show mercy to those who confess." if rules["mercy"] else ""
+	var lying: String = " Lying to the Hall is a fault of its own." if has_precept("lying") else ""
+	if sim.mode.offer_decision(accused, "plea:%d" % int(c["id"]), "You are accused",
+			"%s accuses you of %s. The Hall sits at 6:30 p.m. %s.%s%s How will you plead?" % [
+				sim.by_id[c["accuser"]].short_name(), c["charge_text"], "today" if int(c["day"]) == sim.day() else "tomorrow", mercy, lying],
+			[["Confess at the hearing", func(): c["plea"] = "confess"], ["Deny the charge", func(): c["plea"] = "deny"]], at, 1):
+		c["plea"] = "deny"   # until you decide
 
 
 ## A false accusation (the ladder's ugliest rung): report someone for a fault they never did.
@@ -730,7 +745,13 @@ func _hold_hearing(cs: Dictionary) -> void:
 			sim.log_event("  %s testifies: %s (%s)." % [sim.link(o), "I saw %s at the chest" % accused.given_name, b["source"]], true)
 	# The accused speaks: guilty people may confess; the framed protest.
 	var confessed := false
-	if truly_guilty:
+	var plea: String = str(cs.get("plea", ""))
+	if plea != "":
+		confessed = plea == "confess"   # the player chose
+		if confessed:
+			accused.say(pick("confess"))
+			sim.log_event("  %s confesses." % sim.link(accused), true)
+	elif truly_guilty:
 		var c: float = accused.tv("honesty") * 0.5 + (0.3 if score >= 2.5 else 0.0) + accused.tv("piety") * 0.2 - accused.tv("pride") * 0.2
 		if rng.randf() < c:
 			confessed = true

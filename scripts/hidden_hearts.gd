@@ -95,9 +95,14 @@ func _is_done(h: Dictionary, id: String) -> bool:
 
 
 func setup() -> void:
+	# Never the player's own character: a secret role the game plays for you, and never tells you about,
+	# is not a role at all.
+	var you = sim.mode.player if sim.get("mode") != null else null
 	var outers: Array = sim.cast.filter(func(d): return d.role == "outer")
 	Seeded.shuffle(outers, rng)
 	var taken := {}
+	if you != null:
+		taken[you.id] = true
 	var pick := func(pred: Callable):
 		for d in outers:
 			if not taken.has(d.id) and pred.call(d):

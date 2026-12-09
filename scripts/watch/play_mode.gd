@@ -65,6 +65,10 @@ var _menu_actions: Array = []
 var _rc_pos := Vector2.ZERO
 var _rc_dragged := false
 var _conversation_panel
+## Choices the game puts to you instead of rolling dice for your character (a plea at your hearing,
+## a letter asking you to come home...). key -> {title, text, options: [[label, Callable]], until, default}
+var decisions := {}
+var _decision_dialog: AcceptDialog
 var _conversation_speed := 0
 
 
@@ -883,6 +887,12 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				for e in _my_events():
 					var ev: Dictionary = e[1]
 					add.call(title, e[0], func(): _go_to_event(ev))
+				for key in decisions:
+					var k: String = key
+					var dd: Dictionary = decisions[k]
+					for i in dd["options"].size():
+						var ii: int = i
+						add.call("Decide: " + str(dd["title"]), str(dd["options"][i][0]), func(): act("decide", [k, ii]))
 			continue
 		if not who.get("dead") and escort_route.is_empty():
 			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
@@ -1363,6 +1373,9 @@ func _arrive(o: Dictionary) -> void:
 			else:
 				_toast("You can't do that here right now.")
 		_:
+			if o["kind"] == "dust" and player.can_dust_here():
+				act("dust_here")
+				return
 			var a: Dictionary = player.available_action()
 			var want := {"eat": ["eat"], "pray": ["pray"], "sit": ["sit", "eat"], "dust": ["dust"], "sleep": ["sleep"], "board": ["board"]}
 			if not a.is_empty() and a["kind"] in want.get(o["kind"], []):
@@ -1585,6 +1598,72 @@ func _cultivation_hint() -> void:
 	if cult.teacher_near(player) != null:
 		tip += " An Elder nearby makes it go faster."
 	_toast(tip)
+
+
+# ---------------------------------------------------------------- decisions put to the player
+
+## A system asks the player to choose instead of deciding for their character.
+## Returns false in watch mode (or for anyone but the player): the caller then decides as it would
+## for anyone else. options: [[label, Callable]]. default: index taken if time runs out (until, in
+## sim.total_minutes), or -1 for "nothing happens".
+func offer_decision(who, key: String, title: String, text: String, options: Array, until: float, default := -1) -> bool:
+	if watch or who == null or who != player or options.is_empty():
+		return false
+	decisions[key] = {"title": title, "text": text, "options": options, "until": until, "default": default}
+	sim.log_event("[color=#e0c070][b]Your choice:[/b][/color] %s %s [i](Right-click yourself to decide.)[/i]" % [title, text], true)
+	if not replaying:
+		_show_decision(key)
+	return true
+
+
+func has_decision(key: String) -> bool:
+	return decisions.has(key)
+
+
+func _decide(key: String, i: int) -> void:
+	var d: Dictionary = decisions.get(key, {})
+	if d.is_empty() or i < 0 or i >= d["options"].size():
+		return
+	decisions.erase(key)
+	var fn: Callable = d["options"][i][1]
+	if fn.is_valid():
+		fn.call()
+
+
+func _expire_decisions() -> void:
+	for key in decisions.keys():
+		var d: Dictionary = decisions[key]
+		if sim.total_minutes >= float(d["until"]):
+			decisions.erase(key)
+			var i: int = int(d["default"])
+			if i >= 0 and i < d["options"].size() and Callable(d["options"][i][1]).is_valid():
+				Callable(d["options"][i][1]).call()
+
+
+func _show_decision(key: String) -> void:
+	if sim.ui == null or _decision_dialog != null or not decisions.has(key):
+		return
+	var d: Dictionary = decisions[key]
+	_decision_dialog = AcceptDialog.new()
+	_decision_dialog.title = d["title"]
+	_decision_dialog.dialog_text = d["text"]
+	_decision_dialog.dialog_autowrap = true
+	_decision_dialog.min_size = Vector2i(460, 0)
+	_decision_dialog.ok_button_text = "Decide later"
+	for i in d["options"].size():
+		_decision_dialog.add_button(str(d["options"][i][0]), true, str(i))
+	var speed: int = sim.speed_index
+	sim.set_speed(0)
+	_decision_dialog.custom_action.connect(func(action: StringName):
+		act("decide", [key, int(str(action))])
+		_decision_dialog.hide())
+	_decision_dialog.visibility_changed.connect(func():
+		if _decision_dialog != null and not _decision_dialog.visible:
+			sim.set_speed(speed)
+			_decision_dialog.queue_free()
+			_decision_dialog = null)
+	sim.ui.add_child(_decision_dialog)
+	_decision_dialog.popup_centered()
 
 
 ## Today's lectures, exams, ordinations and duels the player can still go to (self menu).
@@ -2618,7 +2697,7 @@ func _discipline_holds_player() -> bool:
 
 
 func _can_act_during_discipline(command: String) -> bool:
-	if not _discipline_holds_player():
+	if command == "decide" or not _discipline_holds_player():
 		return true
 	if not sim.conversations.is_discipline():
 		return false
@@ -2634,7 +2713,7 @@ func act(c: String, a: Array = []):
 		return
 	if not watch and not replaying and sim.speed_index == 0:
 		match c:
-			"watch", "take_over", "read_board", "open_own_chest", "nudge", "chore", "conversation_choice", "conversation_leave":
+			"watch", "take_over", "read_board", "open_own_chest", "nudge", "chore", "conversation_choice", "conversation_leave", "decide":
 				pass
 			"interact":
 				var action: Dictionary = player.available_action()
@@ -2659,6 +2738,7 @@ func before_step(step: int) -> void:
 		_last_day = sim.day()
 		gatherings = gatherings.filter(func(g): return int(g["day"]) == sim.day())
 	_run_gatherings()
+	_expire_decisions()
 
 
 ## Replays the journal's entries up to (and including) the given step.
@@ -2707,6 +2787,10 @@ func _exec(c: String, a: Array):
 				_end_conversation()
 		"conversation_leave":
 			_end_conversation()
+		"decide":
+			_decide(str(a[0]), int(a[1]))
+		"dust_here":
+			player.dust_here()
 		"watch":
 			_set_watch(bool(a[0]))
 		"pickpocket":
