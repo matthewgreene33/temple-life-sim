@@ -265,7 +265,18 @@ func learn_mult(d, act: String) -> float:
 		mult *= 1.5
 	if sim.focus.get("blessing", "") == "combat" and (act == "train" or act == "fight"):
 		mult *= 1.3
+	if act == "train" and training_partner(d) != null:
+		mult *= 1.25   # someone to match your stance against: training together sticks better
 	return mult
+
+
+## A friend (or at least not an enemy) training within a few steps: training together.
+func training_partner(d):
+	for o in sim.cast:
+		if o != d and o.activity == "train" and not o.get("dead") and o.tile.distance_to(d.tile) <= 3.0 \
+				and float(d.rel_to(o.id)["grudge"]) < 0.3:
+			return o
+	return null
 
 
 ## A full stomach makes training stick; an empty one makes it a struggle.
@@ -302,6 +313,11 @@ func on_activity(d, act: String, m: float) -> void:
 		var mult := learn_mult(d, act) * BASE_RATE * practice_minutes
 		for k in weights.keys():
 			practise(d, k, float(weights[k]) * mult)
+	if act == "train":
+		var mate = training_partner(d)
+		if mate != null:
+			var r: Dictionary = mate.rel_to(d.id)
+			r["affection"] = minf(1.0, float(r["affection"]) + 0.0015 * m)   # sweat shared is a bond
 	match act:
 		"meditate":
 			_meditate(d, practice_minutes)

@@ -680,6 +680,8 @@ func _do_activity(m: float) -> void:
 	if activity != "":
 		sim.cultivation.on_activity(self, activity, m)
 	if activity_left <= 0.0:
+		if activity in ["train", "breathe", "meditate"] and sim.get("progression") != null:
+			sim.progression.on_practice(self)
 		var cb := activity_done
 		activity = ""
 		asleep = false

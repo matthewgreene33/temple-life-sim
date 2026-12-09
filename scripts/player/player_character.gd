@@ -426,19 +426,59 @@ func tick(m: float) -> void:
 	if not controlled or dead:
 		return
 	var cu = sim.get("cultivation") if sim != null else null
+	if _sum_act != "" and activity != _sum_act and _gain_act == activity and sim.total_minutes - _sum_last > SUMMARY_GAP:
+		_flush_gain()   # the session is over: report it
 	if activity == _gain_act:
 		_gain_uncomfortable = _gain_uncomfortable or uncomfortable
 		if cu != null and cu.TRAIN_HUNGER.has(activity) and hunger < cu.FULL_STOMACH:
 			_gain_full = true
 		return
 	if _gain_act != "" and not _gain_from.is_empty():
-		var line := gain_report(_gain_from, _gain_full, _gain_uncomfortable or uncomfortable)
-		if line != "":
-			sim.log_event("[color=#e0c070]You[/color] finish %s: %s" % [_act_phrase(_gain_act), line], true)
+		_queue_gain(_gain_act, _gain_from, _gain_full, _gain_uncomfortable or uncomfortable)
 	_gain_act = activity
 	_gain_from = _gain_snapshot() if activity != "" else {}
 	_gain_full = false
 	_gain_uncomfortable = activity == "meditate" and mind != null and mind.comfort_limits_meditation()
+
+
+# One line per session, not per repetition: twelve logs chopped are one "chop (12 times)" line.
+const SUMMARY_GAP := 6.0
+const REPEATED := ["chop", "job", "dust", "sweep", "draw_water", "garden", "carry", "work"]
+var _sum_act := ""
+var _sum_from := {}
+var _sum_n := 0
+var _sum_full := false
+var _sum_unc := false
+var _sum_last := 0.0
+
+
+func _queue_gain(act: String, from: Dictionary, full: bool, unc: bool) -> void:
+	if act == _sum_act and sim.total_minutes - _sum_last <= SUMMARY_GAP:
+		_sum_n += 1
+		_sum_full = _sum_full or full
+		_sum_unc = _sum_unc or unc
+		_sum_last = sim.total_minutes
+		return
+	_flush_gain()
+	_sum_act = act
+	_sum_from = from
+	_sum_n = 1
+	_sum_full = full
+	_sum_unc = unc
+	_sum_last = sim.total_minutes
+	if not act in REPEATED:
+		_flush_gain()   # one-off sessions report at once
+
+
+func _flush_gain() -> void:
+	if _sum_act == "":
+		return
+	var line := gain_report(_sum_from, _sum_full, _sum_unc)
+	if line != "":
+		var times := " (%d times)" % _sum_n if _sum_n > 1 else ""
+		sim.log_event("[color=#e0c070]You[/color] finish %s%s: %s" % [_act_phrase(_sum_act), times, line], true)
+	_sum_act = ""
+	_sum_from = {}
 
 
 func gain_report(from: Dictionary, full_stomach := false, uncomfortable := false) -> String:
@@ -468,6 +508,9 @@ func gain_report(from: Dictionary, full_stomach := false, uncomfortable := false
 				bits.append("%s %d%% → %d%% satisfied" % [str(need).capitalize(), roundi(previous * 100.0), roundi(current * 100.0)])
 	if uncomfortable:
 		bits.append("low Comfort slowed meditation")
+	var cu3 = sim.get("cultivation")
+	if _gain_act == "train" and cu3 != null and cu3.training_partner(self) != null:
+		bits.append("trained beside %s (+25%%)" % cu3.training_partner(self).short_name())
 	if bits.is_empty():
 		return ""
 	var s := ", ".join(PackedStringArray(bits))
@@ -478,5 +521,49 @@ func gain_report(from: Dictionary, full_stomach := false, uncomfortable := false
 
 func _act_phrase(act: String) -> String:
 	var p := {"train": "training", "fight": "the fight", "meditate": "meditating", "breathe": "breathing practice",
-		"pray": "praying", "listen": "the lecture", "dust": "dusting", "job": "your work", "read": "reading"}
+		"pray": "praying", "listen": "the lecture", "dust": "dusting", "job": "your work", "read": "reading",
+		"chop": "chopping wood", "eat": "your meal", "chat": "chatting", "sweep": "sweeping", "draw_water": "drawing water"}
 	return p.get(act, act)
+
+
+
+# ---------------------------------------------------------------- why you feel the way you do
+
+const NEED_FIX := {
+	"comfort": "sleep in your bed, sit by the well, or put on a padded robe in the cold",
+	"social": "talk with someone, or eat beside friends",
+	"spirit": "pray at a cushion or meditate",
+	"esteem": "train, finish your chore, or keep a favour",
+	"fun": "fly a kite, spar, or join what the others are up to",
+	"novelty": "try something new: a lecture, a fortune stick, the garden",
+}
+const EMOTION_WORD := {"fear": "afraid", "anger": "angry", "shame": "ashamed", "envy": "envious",
+	"disgust": "disgusted", "grief": "grieving", "suspicion": "suspicious"}
+
+
+## The biggest reasons your mood is low, each with something you can do about it.
+func mood_reasons(limit := 3) -> Array:
+	var out: Array = []   # [weight, text]
+	if hunger > 0.7:
+		out.append([hunger, "Hungry: eat at the next meal, or take an emergency ration from the kitchen shelf"])
+	if energy < 0.2:
+		out.append([1.0 - energy, "Exhausted: sleep in your bed"])
+	if health() < 0.7:
+		out.append([1.0 - health(), "Hurt or sick: lie on a Medicine Hall cot for care"])
+	if mind != null:
+		for e in mind.emo:
+			if EMOTION_WORD.has(e) and float(mind.emo[e]) > 0.25:
+				var why := ""
+				for i in range(memories.size() - 1, maxi(-1, memories.size() - 6), -1):
+					why = str(memories[i].get("text", ""))
+					if why != "":
+						break
+				out.append([float(mind.emo[e]), "Feeling %s%s (it fades with time)" % [EMOTION_WORD[e], (": " + why) if why != "" else ""]])
+		for n in mind.needs:
+			if float(mind.needs[n]) > 0.7 and NEED_FIX.has(n):
+				out.append([float(mind.needs[n]) * 0.9, "%s is low: %s" % [str(n).capitalize(), NEED_FIX[n]]])
+	out.sort_custom(func(a, b): return a[0] > b[0])
+	var texts: Array = []
+	for o in out.slice(0, limit):
+		texts.append(o[1])
+	return texts

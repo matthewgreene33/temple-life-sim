@@ -81,3 +81,53 @@ func test_dusting_chore_works_on_a_cushion() -> void:
 	sim.mode._arrive({"kind": "dust", "tile": c})
 	assert_eq(you.activity, "dust", "but a dusting order dusts")
 	H.stop(sim)
+
+
+func test_the_clock_shows_your_path_to_the_next_rank() -> void:
+	var sim = H.start(tree, 5)
+	var you = sim.mode.player
+	var line: String = sim.progression.path_line(you)
+	assert_true(line.begins_with("Next: Inner disciple"), "the goal line names the next rank: " + line)
+	assert_true(line.contains("Merit"), "and the merit it needs")
+	var before: float = you.merit
+	for i in 6:
+		sim.progression.on_practice(you)
+	assert_between(you.merit - before, 0.59, 0.61, "practice earns merit, capped per day")
+	H.stop(sim)
+
+
+func test_a_kept_favour_earns_merit_and_thanks() -> void:
+	var sim = H.start(tree, 5)
+	var you = sim.mode.player
+	H.advance(sim, int(790 - sim.minute_of_day()) + 2)   # after the midday meal someone asks
+	var keys: Array = sim.mode.decisions.keys().filter(func(k): return str(k).begins_with("favour:"))
+	assert_false(keys.is_empty(), "someone asks you a favour")
+	if keys.is_empty():
+		H.stop(sim)
+		return
+	sim.mode.act("decide", [keys[0], 0])
+	assert_eq(sim.mode.favours.active.size(), 1, "agreeing makes it a promise")
+	var f: Dictionary = sim.mode.favours.active[0]
+	var who = sim.by_id[f["who"]]
+	var merit: float = you.merit
+	sim.mode.favours._kept(f, who)
+	assert_gte(you.merit - merit, 0.5, "a kept favour earns merit")
+	assert_true(sim.mode.favours.active.is_empty(), "kept favours are done")
+	H.stop(sim)
+
+
+func test_repeated_chore_steps_report_as_one_line() -> void:
+	var sim = H.start(tree, 5)
+	var you = sim.mode.player
+	you._abort()
+	you.asleep = false
+	H.advance(sim, int(14 * 60 - sim.minute_of_day()))
+	var n0: int = H.plain_feed(sim).filter(func(l): return l.contains("You finish")).size()
+	for i in 4:
+		you._start("dust", 3.0, "Dusting", Callable())
+		H.advance(sim, 4)
+	H.advance(sim, 10)
+	var lines: Array = H.plain_feed(sim).filter(func(l): return l.contains("You finish"))
+	assert_eq(lines.size() - n0, 1, "four dustings, one line")
+	assert_true(lines.back().contains("4 times"), "that says how many: " + str(lines.back()))
+	H.stop(sim)

@@ -10,6 +10,7 @@ var dial: Control
 var big: Label
 var small: Label
 var now_label: Label
+var path_label: Label   # play mode: what the next rank asks of you
 
 
 func _ready() -> void:
@@ -30,6 +31,10 @@ func _ready() -> void:
 	now_label = Label.new()
 	now_label.add_theme_font_size_override("font_size", 13)
 	v.add_child(now_label)
+	path_label = Label.new()
+	path_label.add_theme_font_size_override("font_size", 13)
+	path_label.add_theme_color_override("font_color", Color(1, 0.84, 0.45))
+	v.add_child(path_label)
 
 
 ## Which half of the double-hour we're in: "early" (the first hour) or "late".
@@ -54,6 +59,20 @@ func refresh() -> void:
 			best = s
 			nxt = "%s at %s (in %s)" % [e["name"], sim.fmt_time(s), _span(s - m)]
 	now_label.text = "Now: %s%s" % [now, "     Next: " + nxt if nxt != "" else ""]
+	var mode = sim.get("mode")
+	var line := ""
+	if mode != null and not mode.watch and mode.player != null and sim.get("progression") != null:
+		line = sim.progression.path_line(mode.player)
+		if mode.has_method("favour_line"):
+			var fl: String = mode.favour_line()
+			if fl != "":
+				line = (line + "\n" if line != "" else "") + fl
+		if mode.player.mood < -0.3 and mode.player.has_method("mood_reasons"):
+			var why: Array = mode.player.mood_reasons(2)
+			if not why.is_empty():
+				line = (line + "\n" if line != "" else "") + "Low spirits. " + " · ".join(PackedStringArray(why))
+	path_label.text = line
+	path_label.visible = line != ""
 	dial.queue_redraw()
 
 
