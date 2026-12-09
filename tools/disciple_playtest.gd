@@ -160,6 +160,9 @@ func _handle_conversation() -> void:
 		mode.act("conversation_leave")
 		return
 	var pick = ch[randi() % ch.size()]
+	for c0 in ch:
+		if c0[0] == ("favour:accept" if persona == "diligent" else "favour:decline"):
+			pick = c0
 	mode.act("conversation_choice", [pick[0]])
 	if int(c.active.get("exchanges", 0)) >= 3:
 		mode.act("conversation_leave")

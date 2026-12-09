@@ -96,21 +96,31 @@ func test_the_clock_shows_your_path_to_the_next_rank() -> void:
 	H.stop(sim)
 
 
-func test_a_kept_favour_earns_merit_and_thanks() -> void:
+func test_a_favour_is_asked_in_person_and_kept_for_merit() -> void:
 	var sim = H.start(tree, 5)
 	var you = sim.mode.player
 	H.advance(sim, int(790 - sim.minute_of_day()) + 2)   # after the midday meal someone asks
-	var keys: Array = sim.mode.decisions.keys().filter(func(k): return str(k).begins_with("favour:"))
-	assert_false(keys.is_empty(), "someone asks you a favour")
-	if keys.is_empty():
+	assert_eq(sim.mode.favours.asking.size(), 1, "someone sets out to ask you a favour")
+	var asked := false
+	for i in 90:
+		H.advance(sim, 1)
+		if sim.conversations.active.has("favour"):
+			asked = true
+			break
+	assert_true(asked, "they walk up and ask in the conversation window")
+	if not asked:
 		H.stop(sim)
 		return
-	sim.mode.act("decide", [keys[0], 0])
+	var who = sim.conversations.partner()
+	assert_true(absi(who.tile.x - you.tile.x) + absi(who.tile.y - you.tile.y) <= 2, "face to face")
+	var ids: Array = sim.conversations.choices().map(func(c): return c[0])
+	assert_has(ids, "favour:accept", "you can agree")
+	assert_has(ids, "favour:decline", "or decline")
+	sim.mode.act("conversation_choice", ["favour:accept"])
 	assert_eq(sim.mode.favours.active.size(), 1, "agreeing makes it a promise")
 	var f: Dictionary = sim.mode.favours.active[0]
-	var who = sim.by_id[f["who"]]
 	var merit: float = you.merit
-	sim.mode.favours._kept(f, who)
+	sim.mode.favours._kept(f, sim.by_id[f["who"]])
 	assert_gte(you.merit - merit, 0.5, "a kept favour earns merit")
 	assert_true(sim.mode.favours.active.is_empty(), "kept favours are done")
 	H.stop(sim)

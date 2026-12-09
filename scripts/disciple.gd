@@ -849,8 +849,8 @@ func reconsider() -> void:
 		return
 	if sim.live_confrontations and sim.law.serving_sentence(self):
 		return
-	if goal_key == "enforce_chores" and (not path.is_empty() or not plan.is_empty()):
-		return
+	if goal_key in ["enforce_chores", "favour:ask"] and (not path.is_empty() or not plan.is_empty()):
+		return   # on their way to someone (an Elder's round, asking the player a favour)
 	if hold_until > sim.total_minutes and activity != "":
 		return   # someone asked for this person's time and they are giving it
 	var cands := candidates()

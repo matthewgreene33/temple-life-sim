@@ -8,7 +8,7 @@ func wants_spar(who) -> bool:
 
 ## Twice a day someone with a reason asks: an Elder wants incense lit, a filthy hall dusted or a
 ## talisman painted; a peer wants a sparring partner, company at supper or a practice buddy.
-## You accept or decline (a decision, play_mode.offer_decision). Each favour is checked against
+## The asker walks up to you and asks in the conversation window; you agree or decline there. Each favour is checked against
 ## what really happens in the sim, every minute. Keeping it earns merit, affection and respect;
 ## breaking a promise costs respect. Nothing here runs in watch mode.
 
@@ -18,6 +18,7 @@ var sim
 var mode
 var rng := RandomNumberGenerator.new()
 var active: Array = []      # {key, kind, who, text, until, room?, progress}
+var asking: Array = []      # favours whose asker is still walking over: {f, since}
 var _offered := {}          # "day:slot" -> true
 var _n := 0
 var kept := 0
@@ -39,6 +40,16 @@ func step() -> void:
 		if m >= OFFER_TIMES[i] and m < OFFER_TIMES[i] + 60.0 and not _offered.has(slot):
 			_offered[slot] = true
 			_offer(i)
+	# A request left unanswered while time runs on (the window is normally paused) lapses.
+	var c = sim.conversations
+	if c.active.has("favour"):
+		if not c.active.has("opened_at"):
+			c.active["opened_at"] = sim.total_minutes
+		elif sim.total_minutes - float(c.active["opened_at"]) > 20.0:
+			_decline(c.active["favour"])
+			mode._end_conversation()
+	for a in asking.duplicate():
+		_deliver(a)
 	for f in active.duplicate():
 		_check(f)
 
@@ -98,24 +109,63 @@ func _offer(slot: int) -> void:
 		"incense":
 			f["text"] = "%s asks you to light fresh incense at the altar before noon." % nm
 			f["short"] = "light incense for %s" % nm
+			f["ask"] = "Could you light fresh incense at the altar before noon? The god notices such things."
 		"dust":
 			f["text"] = "%s says the %s is a disgrace and asks you to dust it before supper. (Fetch a broom from a cabinet first.)" % [nm, sim.map.room_name(f["room"])]
 			f["short"] = "dust the %s for %s" % [sim.map.room_name(f["room"]), nm]
+			f["ask"] = "The %s is a disgrace. Would you dust it before supper? Take a broom from a cabinet." % sim.map.room_name(f["room"])
 		"talisman":
 			f["text"] = "%s says the talisman box by the altar is nearly empty and asks you to paint one before lights out." % nm
 			f["short"] = "paint a talisman for %s" % nm
+			f["ask"] = "The talisman box by the altar is nearly empty. Would you paint one before lights out?"
 		"spar":
 			f["text"] = "%s wants a sparring partner this afternoon. Find them training in the yard and spar (right-click them)." % nm
 			f["short"] = "spar with %s" % nm
+			f["ask"] = "I need a sparring partner this afternoon. Will you spar with me? Come find me."
 		"supper":
 			f["text"] = "%s asks you to sit with them at the evening meal." % nm
 			f["short"] = "sit with %s at supper" % nm
+			f["ask"] = "Will you sit with me at the evening meal?"
 		"practice":
 			f["text"] = "%s asks you to come and train in the yard this afternoon: half an hour of practice before supper (beside them counts double)." % nm
 			f["short"] = "train in the yard, as %s asked" % nm
-	var asked: Dictionary = f
-	mode.offer_decision(p, f["key"], "%s asks a favour" % nm, "",
-		[["Agree", func(): _accept(asked)], ["Politely decline", func(): _decline(asked)]], sim.total_minutes + 45.0, 1)
+			f["ask"] = "Come and train in the yard this afternoon? Half an hour before supper. Beside me counts double."
+	asking.append({"f": f, "since": sim.total_minutes, "next_plan": 0.0})
+
+
+## The asker walks over and asks in person. Re-plans while you move; gives up after 90 minutes.
+func _deliver(a: Dictionary) -> void:
+	var f: Dictionary = a["f"]
+	var p = mode.player
+	var who = sim.by_id.get(f["who"])
+	if who == null or not _able(who) or sim.total_minutes - float(a["since"]) > 90.0 or sim.total_minutes >= float(f["until"]):
+		asking.erase(a)
+		if who != null and who.goal_key == "favour:ask":
+			who.goal_key = ""
+			who._abort()
+		return
+	var dist: int = absi(who.tile.x - p.tile.x) + absi(who.tile.y - p.tile.y)
+	if dist <= 2 and sim.conversations.begin_favour(who, p, f):
+		asking.erase(a)
+		who.goal_key = ""
+		who._abort()
+		who.plan = [{"act": "conversation", "mins": 4.0, "text": "Asking %s a favour" % p.short_name(), "face_who": p}]
+		who._next_step()
+		return
+	if dist > 2 and sim.total_minutes >= float(a["next_plan"]) and who.fight == null and who.activity in ["", "look", "sit", "read", "wander", "train", "chat"]:
+		a["next_plan"] = sim.total_minutes + 10.0
+		var near: Vector2i = p.tile
+		for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if sim.map.walkable(p.tile + dv):
+				near = p.tile + dv
+				break
+		who._abort()
+		who.goal_key = "favour:ask"
+		var step := {"walk": near, "text": "Looking for %s" % p.short_name()}
+		if sim.live_confrontations:
+			step["approach"] = p
+		who.plan = [step]
+		who._next_step()
 
 
 func _able(d) -> bool:
