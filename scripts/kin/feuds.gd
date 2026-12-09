@@ -200,6 +200,8 @@ func _act_all(slot: String) -> void:
 		for i in 2:
 			for d in sides[i]:
 				var t = sides[1 - i][rng.randi_range(0, sides[1 - i].size() - 1)]
+				if _played(d):
+					continue   # the player keeps (or ends) their family's feud themselves
 				match stance(d, f):
 					"pursue":
 						if rng.randf() < 0.05 + 0.25 * float(f["intensity"]):
@@ -210,6 +212,11 @@ func _act_all(slot: String) -> void:
 					_:
 						if rng.randf() < 0.1:
 							kin.feed("%s keeps to the far side of the courtyard from %s." % [kin.link(d), kin.link(t)], false)
+
+
+## The player's own character: feud acts are theirs to choose, not rolled for them.
+func _played(d) -> bool:
+	return sim.get("mode") != null and not sim.mode.watch and d == sim.mode.player
 
 
 func _raise(f: Dictionary, amount: float) -> void:

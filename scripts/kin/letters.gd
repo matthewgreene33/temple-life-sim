@@ -279,7 +279,13 @@ func _effects(l: Dictionary, d) -> void:
 			kin.mood(d, -0.3)
 			d.say("Mother...")
 			kin.feed("%s reads a letter from home: %s is sick. They go pale." % [who, l["from"]], true)
-			if rng.randf() < 0.25 + 0.3 * kin.tv(d, "kindness"):
+			var pill_goal := func():
+				ks["goal"] = "find a healing pill to send home"
+				ks["goal_until"] = sim.day() + 4
+			if _offer_leave(d, l, "a sick parent", rng.randi_range(2, 4), "%s is sick at home." % l["from"],
+					"Stay, and look for a healing pill to send home", pill_goal):
+				pass
+			elif rng.randf() < 0.25 + 0.3 * kin.tv(d, "kindness"):
 				kin.feed("%s asks the Prior for leave to go home and nurse %s." % [who, l["from"]], true)
 				kin.depart(d, "a sick parent", rng.randi_range(2, 4))
 			else:
@@ -302,7 +308,21 @@ func _effects(l: Dictionary, d) -> void:
 		"marriage":
 			_marriage(l, d)
 		"money":
-			if int(d.coins) >= int(l["amount"]) and kin.tv(d, "kindness") + rng.randf() * 0.5 > 0.5:
+			if int(d.coins) >= int(l["amount"]) and _player_choice(d, "money:%d" % int(l["id"]), "A letter asking for silver",
+					"The family needs %d silver for the roof. You have %d." % [l["amount"], d.coins],
+					[["Send %d silver home" % l["amount"], func():
+						if int(d.coins) < int(l["amount"]):
+							kin.feed("%s no longer has the silver to send." % who, true)
+							return
+						d.coins = int(d.coins) - int(l["amount"])
+						kin.mood(d, 0.1)
+						_write(d, "Here is %d silver for the roof. Do not tell uncle." % l["amount"], "money_sent")
+						kin.feed("%s wraps %d silver in a reply for the roof at home." % [who, l["amount"]], true)],
+					["Keep it", func():
+						kin.mood(d, -0.15)
+						kin.feed("%s folds the letter away and keeps their silver." % who, true)]], 1):
+				pass
+			elif int(d.coins) >= int(l["amount"]) and kin.tv(d, "kindness") + rng.randf() * 0.5 > 0.5:
 				d.coins = int(d.coins) - int(l["amount"])
 				_write(d, "Here is %d silver for the roof. Do not tell uncle." % l["amount"], "money_sent")
 				kin.feed("%s wraps %d silver in a reply for the roof at home." % [who, l["amount"]], true)
@@ -311,8 +331,14 @@ func _effects(l: Dictionary, d) -> void:
 				kin.feed("%s reads a request for silver and has none to spare. They feel terrible." % who, true)
 		"funeral":
 			kin.mood(d, -0.4)
-			kin.feed("[b]%s's grandfather has died.[/b] They are called home for the funeral." % who, true)
-			kin.depart(d, "a funeral at home", 3)
+			if _offer_leave(d, l, "a funeral at home", 3, "Your grandfather has died. The family calls you home for the funeral.",
+					"Stay, and burn incense for him here", func():
+						kin.memo(d, "Did not go home for grandfather's funeral.", 0.8)
+						kin.feed("%s burns incense for their grandfather at the altar instead of going home." % who, true)):
+				kin.feed("[b]%s's grandfather has died.[/b]" % who, true)
+			else:
+				kin.feed("[b]%s's grandfather has died.[/b] They are called home for the funeral." % who, true)
+				kin.depart(d, "a funeral at home", 3)
 		"pressure":
 			kin.mood(d, -0.1)
 			var rival = null
@@ -348,6 +374,20 @@ func _marriage(l: Dictionary, d) -> void:
 		if o != null and kin.able(o) and float(d.rel[oid]["affection"]) >= 0.65 and float(o.rel_to(d.id)["affection"]) >= 0.6:
 			love = o
 	kin.feed("%s reads that the family has arranged a marriage for them." % who, true)
+	if _player_choice(d, "marriage:%d" % int(l["id"]), "An arranged marriage", "Your family has arranged a match for you.",
+			[["Refuse: you have given your life to the Way", func():
+				ks["wedding"] = "refused"
+				kin.mood(d, -0.2)
+				_write(d, "I will not marry. I have given my life to the Way. Please apologise to the Pei family.", "refusal")
+				kin.feed("%s writes back at once, pressing hard with the brush: they will not marry." % who, true)],
+			["Agree, but ask them to wait until the Season ends", func():
+				ks["wedding"] = "after the Season"
+				kin.mood(d, 0.1)
+				_write(d, "I agree. Please let me finish this Season at the temple first.", "reply")
+				kin.feed("%s writes home agreeing to the match, after the Season." % who, true)]], -1):
+		return
+	if love != null and sim.get("mode") != null and love == sim.mode.player:
+		love = null   # the player decides their own elopements
 	if love != null and kin.tv(d, "courage") + kin.tv(love, "courage") > 1.2 and kin.tv(d, "piety") < 0.6:
 		ks["elope_with"] = love.id
 		kin.memo(d, "Will not marry a stranger. Will run away with %s." % love.short_name(), 1.0)
@@ -375,6 +415,11 @@ func _read_forgery(l: Dictionary, d) -> void:
 		kin.mood(d, -0.2)
 		if forger != null and kin.present(forger) and rng.randf() < 0.5:
 			_expose_forger(forger, d)
+		return
+	if _offer_leave(d, l, "an urgent letter from home", 4, "The letter says %s is dying and you must come home at once." % l["from"],
+			"Stay: something about the brush strokes feels wrong", func():
+				kin.memo(d, "Did not trust the urgent letter.", 0.6)):
+		kin.st(d)["forged_trip"] = l["id"]
 		return
 	kin.feed("%s reads that %s is dying and must come home at once. They run for the gate in tears." % [kin.link(d), l["from"]], true)
 	kin.st(d)["forged_trip"] = l["id"]
@@ -603,3 +648,26 @@ func describe(d) -> String:
 	if ks["writing"] != null:
 		s += "  Writing a letter home, waiting for the porter.\n"
 	return s
+
+
+# ---------------------------------------------------------------- the player decides for themselves
+
+## Asks the player instead of rolling for their character. False for anyone else (or in watch mode).
+func _player_choice(d, key: String, title: String, text: String, options: Array, default: int) -> bool:
+	if sim.get("mode") == null or not sim.mode.has_method("offer_decision"):
+		return false
+	return sim.mode.offer_decision(d, key, title, text, options, sim.total_minutes + 720.0, default)
+
+
+## Going home: the player chooses; leave is granted as it would be for anyone. Staying is the default.
+func _offer_leave(d, l: Dictionary, reason: String, days: int, text: String, stay_label: String, on_stay: Callable) -> bool:
+	var go := func():
+		kin.feed("%s asks the Prior for leave to go home (%s)." % [kin.link(d), reason], true)
+		kin.depart(d, reason, days)
+		if sim.get("mode") != null and d == sim.mode.player and not kin.present(d):
+			# Days at home pass quickly: the temple runs on while you are away.
+			sim.mode.skipping = true
+			sim.mode.skip_until = sim.total_minutes + 1440.0 * days
+			sim.mode.skip_reason = "you are home from %s" % reason
+	return _player_choice(d, "leave:%d" % int(l["id"]), "A letter from home", "%s Go home for %d days, or stay?" % [text, days],
+		[["Ask for leave: go home for %d days" % days, go], [stay_label, on_stay]], 1)

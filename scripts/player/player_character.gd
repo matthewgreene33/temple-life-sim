@@ -268,9 +268,23 @@ func interact() -> String:
 		"garden":
 			sim.outdoors.start_player_garden_work(self, a["job"], tile)
 		"dust":
-			var t := tile
-			_start("dust", 6.0 - 3.0 * tv("diligence"), "Dusting the %s" % map.room_name(map.room_at(t)), _player_dusted.bind(t))
+			dust_here()
 	return a["kind"]
+
+
+## Dust the tile you stand on. Used by Interact and by the dusting chore, which must not be
+## sidetracked by a cushion, a bench or a person in front of you on a dusty tile.
+func can_dust_here() -> bool:
+	return controlled and not down and fight == null and activity == "" and map.is_indoor_floor(tile) \
+		and map.dust[map.idx(tile)] > 0.12 and has_tool("broom")
+
+
+func dust_here() -> bool:
+	if not can_dust_here():
+		return false
+	var t := tile
+	_start("dust", 6.0 - 3.0 * tv("diligence"), "Dusting the %s" % map.room_name(map.room_at(t)), _player_dusted.bind(t))
+	return true
 
 
 func practise_stance(stance: String) -> void:
