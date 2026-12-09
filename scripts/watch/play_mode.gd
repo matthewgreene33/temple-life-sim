@@ -24,6 +24,7 @@ const Knowledge = preload("res://scripts/watch/knowledge.gd")
 const Director = preload("res://scripts/watch/director.gd")
 const Shroud = preload("res://scripts/watch/shroud.gd")
 const ConversationPanel = preload("res://scripts/ui/conversation_panel.gd")
+const Favours = preload("res://scripts/player/favours.gd")
 
 const PLAY_MAX_SPEED := 3          # index into main.SPEEDS: 4x is the fastest in play mode
 const SKIP_SPEED := 240.0          # game minutes per real second while skipping
@@ -70,6 +71,7 @@ var _conversation_panel
 var decisions := {}
 var _decision_dialog: AcceptDialog
 var _conversation_speed := 0
+var favours   # scripts/player/favours.gd: people ask you for things
 
 
 func _ready() -> void:
@@ -79,6 +81,7 @@ func _ready() -> void:
 	director = Director.new()
 	director.sim = sim
 	_spawn_player()
+	favours = Favours.new(self)
 	shroud = Shroud.new()
 	shroud.sim = sim
 	shroud.z_index = 20
@@ -887,6 +890,10 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				for e in _my_events():
 					var ev: Dictionary = e[1]
 					add.call(title, e[0], func(): _go_to_event(ev))
+				if favours != null:
+					for f in favours.active:
+						var fd: Dictionary = f
+						add.call("Your favours", "Go: " + str(fd["short"]), func(): _go_to_favour(fd))
 				for key in decisions:
 					var k: String = key
 					var dd: Dictionary = decisions[k]
@@ -919,7 +926,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Challenge to a duel", func(): _order({"kind": "challenge", "who": who}))
 			add.call(title, "Pickpocket", func(): _order({"kind": "call", "who": who, "cmd": ["pickpocket", who.id]}))
 			_add_misdeeds(add, title, who)
-			if who.activity == "train":
+			if who.activity == "train" or (favours != null and favours.wants_spar(who)):
 				add.call(title, "Spar", func(): _order({"kind": "call", "who": who, "cmd": ["spar", who.id]}))
 			if sim.cultivation.is_teacher(who) and not _lessons_from(who).is_empty():
 				add.call(title, "Ask for a lesson", func(): _order({"kind": "call", "who": who, "cmd": ["lesson", who.id]}))
@@ -1509,6 +1516,11 @@ func _do_pickpocket(who) -> void:
 
 
 func _do_spar(who) -> void:
+	if favours != null and favours.wants_spar(who) and who.fight == null and not who.is_down() and player.fight == null \
+			and who.activity in ["", "train", "look", "sit", "wander", "read"]:
+		who._abort()
+		sim.combat.start_fight("spar", player, who, {})
+		return
 	if not sim.combat.start_spar(player, who):
 		_toast("%s isn't up for sparring right now." % who.short_name())
 
@@ -1568,11 +1580,51 @@ func _cultivation_hint() -> void:
 func offer_decision(who, key: String, title: String, text: String, options: Array, until: float, default := -1) -> bool:
 	if watch or who == null or who != player or options.is_empty():
 		return false
+	if text == "":
+		text = title
 	decisions[key] = {"title": title, "text": text, "options": options, "until": until, "default": default}
-	sim.log_event("[color=#e0c070][b]Your choice:[/b][/color] %s %s [i](Right-click yourself to decide.)[/i]" % [title, text], true)
+	sim.log_event("[color=#e0c070][b]Your choice:[/b][/color] %s [i](Right-click yourself to decide.)[/i]" % text, true)
 	if not replaying:
 		_show_decision(key)
 	return true
+
+
+func _go_to_favour(f: Dictionary) -> void:
+	var who = sim.by_id.get(f["who"])
+	match f["kind"]:
+		"incense":
+			_order({"kind": "act", "tile": sim.map.INCENSE_SPOT, "want": ["incense"]})
+		"talisman":
+			_order({"kind": "call", "tile": sim.rituals.TALISMAN_SPOT, "cmd": ["paint_talisman"]})
+		"dust":
+			var t: Vector2i = sim.map.dustiest_tile(f["room"], player.id)
+			if t.x >= 0:
+				_order({"kind": "dust", "tile": t})
+		"supper":
+			var best := Vector2i(-1, -1)
+			if who != null:
+				for t in sim.map.objects:
+					if sim.map.objects[t] == "seat" and not sim.seat_occ.has(t) \
+							and (best.x < 0 or t.distance_to(who.tile) < best.distance_to(who.tile)):
+						best = t
+			if best.x >= 0:
+				_order({"kind": "eat", "tile": best})
+		"spar":
+			if who != null:
+				_order({"kind": "call", "who": who, "cmd": ["spar", who.id]})
+		"practice":
+			var spots: Array = sim.map.training_spots.filter(func(t): return not sim.cast.any(func(o): return o.tile == t))
+			if who != null:
+				spots.sort_custom(func(a, b): return a.distance_to(who.tile) < b.distance_to(who.tile))
+			if not spots.is_empty():
+				_order({"kind": "act", "tile": spots[0], "want": ["train"]})
+		_:
+			if who != null:
+				_order({"kind": "walk", "tile": who.tile})
+
+
+func favour_line() -> String:
+	return favours.line() if favours != null else ""
 
 
 func has_decision(key: String) -> bool:
@@ -2698,6 +2750,8 @@ func before_step(step: int) -> void:
 		gatherings = gatherings.filter(func(g): return int(g["day"]) == sim.day())
 	_run_gatherings()
 	_expire_decisions()
+	if favours != null:
+		favours.step()
 
 
 ## Replays the journal's entries up to (and including) the given step.

@@ -67,6 +67,8 @@ func _init() -> void:
 			hourly.append("D%d %s  %-28s %-14s %s" % [sim.day(), sim.fmt_time(sim.minute_of_day()), str(p.goal_text).substr(0, 28), p.activity, sim.map.room_at(p.tile)])
 		if int(sim.minute_of_day()) == 0:
 			out.append("---- end of day %d: %s" % [sim.day() - 1, JSON.stringify(diff(start_snap, snap()))])
+			out.append("     mood %.2f because: %s" % [p.mood, p.mood_reasons(3)])
+			out.append("     HUD: %s" % sim.progression.path_line(p) + " | " + mode.favour_line())
 	_collect_feed()
 	out.append("")
 	out.append("== HOURLY")
@@ -78,6 +80,7 @@ func _init() -> void:
 	out.append("== TIME USE (minutes): idle %d, walking %d" % [idle_minutes, walking_minutes])
 	out.append(JSON.stringify(act_minutes))
 	out.append("Times the game paused itself: %d" % pauses)
+	out.append("Favours kept %d, broken %d" % [mode.favours.kept, mode.favours.broken])
 	out.append("NPCs who came up to talk: %d; conversations: %d" % [npc_approaches, conversations])
 	out.append("== FINAL DELTA " + JSON.stringify(diff(start_snap, snap())))
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -192,6 +195,10 @@ func _decide() -> void:
 				mode._order({"kind": "pray_focus"})
 				return
 		"meal":
+			if not p.done_events.has(ev["id"]) and mode.favours.active.any(func(f): return f["kind"] == "supper") and ev["id"] == "supper":
+				var fs = mode.favours.active.filter(func(f): return f["kind"] == "supper")[0]
+				mode._go_to_favour(fs)
+				return
 			if not p.done_events.has(ev["id"]):
 				for s in sim.map.objects:
 					if sim.map.objects[s] == "seat" and not sim.seat_occ.has(s):
@@ -223,6 +230,13 @@ func _get_broom() -> void:
 
 func _free_time() -> void:
 	free_cycle += 1
+	if persona == "diligent" and not mode.favours.active.is_empty():
+		var f: Dictionary = mode.favours.active[0]
+		if f["kind"] == "dust" and not p.has_tool("broom"):
+			_get_broom()
+		elif f["kind"] != "supper":
+			mode._go_to_favour(f)
+		return
 	var others: Array = sim.cast.filter(func(o): return o != p and not o.dead and not o.gone and not o.asleep and not o.is_down())
 	if persona == "rogue" and free_cycle % 2 == 0:
 		for o in others:

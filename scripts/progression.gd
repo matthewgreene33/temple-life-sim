@@ -207,6 +207,7 @@ func assign_duties() -> void:
 
 ## After every disciple's own new_day(): put today's ceremonies on the schedule and decide lectures.
 func new_day() -> void:
+	practice_merit.clear()
 	var today: int = sim.day()
 	sim.notices = sim.notices.filter(func(n): return n.get("kind", "") != "progress" or int(n.get("expires", 0)) >= today)
 	var keep: Array = []
@@ -645,6 +646,66 @@ func ready_for_exam(d) -> bool:
 		2:
 			return d.merit >= 15.0 and avg >= 0.55 and d.realm >= 2
 	return false
+
+
+const RANK_NAMES := ["Outer disciple", "Inner disciple", "Core disciple", "Elder"]
+const PRACTICE_MERIT := 0.15        # a finished training, breathing or meditation session
+const PRACTICE_MERIT_DAY := 0.6     # at most this much a day from practice
+var practice_merit := {}            # disciple id -> merit from practice today
+
+
+## Merit for practice: the Prior notices who trains in their free time (capped per day).
+func on_practice(d) -> void:
+	var got: float = float(practice_merit.get(d.id, 0.0))
+	if got >= PRACTICE_MERIT_DAY:
+		return
+	practice_merit[d.id] = got + PRACTICE_MERIT
+	d.merit += PRACTICE_MERIT
+
+
+## What the next rank asks of you, for the player's goal line and sheet.
+## {next, rows: [{label, have, need, done}], ready, waiting}
+func path_status(d) -> Dictionary:
+	if d.role != "outer" or d.rank_level >= 3:
+		return {}
+	var lvl: int = d.rank_level
+	var need_merit: float = [5.0, 9.0, 15.0][lvl]
+	var need_skill: float = [0.27, 0.4, 0.55][lvl]
+	var keys: Array = exam_skills(lvl)
+	var cult = sim.cultivation
+	var names: Array = []
+	for k in keys:
+		names.append(cult.SKILL_NAMES[k])
+	var rows: Array = [
+		{"label": "Merit", "have": d.merit, "need": need_merit, "done": d.merit >= need_merit},
+		{"label": "/".join(PackedStringArray(names)), "have": _avg(d, keys) * 100.0, "need": need_skill * 100.0, "done": _avg(d, keys) >= need_skill},
+		{"label": "Days at this rank", "have": float(sim.day() - d.rank_since), "need": 2.0, "done": sim.day() - d.rank_since >= 2},
+	]
+	if lvl == 1:
+		var deep: bool = d.realm >= 2 or (d.realm == 1 and d.layer >= 4)
+		rows.append({"label": "Qi Condensation layer 4", "have": float(d.layer if d.realm == 1 else (9 if d.realm >= 2 else 0)), "need": 4.0, "done": deep})
+		rows.append({"label": "A technique", "have": float(d.techniques.size()), "need": 1.0, "done": not d.techniques.is_empty()})
+	elif lvl == 2:
+		rows.append({"label": "Foundation realm", "have": float(d.realm), "need": 2.0, "done": d.realm >= 2})
+	return {"next": RANK_NAMES[lvl + 1], "rows": rows, "ready": ready_for_exam(d), "waiting": _scheduled_for(d.id)}
+
+
+## One line for the HUD: "Next: Inner disciple · Merit 3.2/5 · Stance/Strength/Striking 21/27 ..."
+func path_line(d) -> String:
+	var ps: Dictionary = path_status(d)
+	if ps.is_empty():
+		return ""
+	if ps["waiting"]:
+		return "Next: %s · your examination is posted on the board" % ps["next"]
+	var bits: Array = []
+	for r in ps["rows"]:
+		if r["label"] == "Days at this rank" and r["done"]:
+			continue
+		var mark := "✓ " if r["done"] else ""
+		var fmt := "%s%s %.1f/%d" if r["label"] == "Merit" else "%s%s %d/%d"
+		bits.append(fmt % [mark, r["label"], r["have"], int(r["need"])])
+	var tail := "  (ready: the Prior will post your exam)" if ps["ready"] else ""
+	return "Next: %s · %s%s" % [ps["next"], " · ".join(PackedStringArray(bits)), tail]
 
 
 func ready_for_ordination(d) -> bool:
@@ -1213,6 +1274,13 @@ func describe(d, all_seeing: bool) -> String:
 	s += "[b]Skills:[/b] %s\n" % ", ".join(PackedStringArray(skills))
 	var techs: Array = cult.tech_names(d)
 	s += "[b]Techniques:[/b] %s\n" % (", ".join(PackedStringArray(techs)) if not techs.is_empty() else "none yet")
+	if sim.get("mode") != null and d == sim.mode.player and not path_status(d).is_empty():
+		var ps: Dictionary = path_status(d)
+		s += "[b]Your path to %s:[/b]\n" % ps["next"]
+		for r in ps["rows"]:
+			s += "   %s %s: %s / %s\n" % ["[color=#90d090]✓[/color]" if r["done"] else "·", r["label"],
+				("%.1f" % r["have"]) if r["label"] == "Merit" else str(int(r["have"])), str(int(r["need"]))]
+		s += "   [i]Merit comes from morning prayer, finished chores, practice, lectures, praise and favours.[/i]\n"
 	if all_seeing:
 		var nxt := "ready, waiting for the Prior" if ready_for_exam(d) else "not yet"
 		s += "[b]Merit:[/b] %.1f   [b]Next exam:[/b] %s   [b]Vocation:[/b] %s\n" % [d.merit, nxt, "yes" if d.vocation else "no"]

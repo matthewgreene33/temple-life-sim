@@ -57,6 +57,12 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	var n := _rows([["[b]Mood[/b]", 0.5 + d.mood * 0.5, _mood_col(d.mood), _mood_word(d.mood)],
 		["[b]Fed[/b]", 1.0 - d.hunger, _need_col(1.0 - d.hunger), "%d%%" % int((1.0 - d.hunger) * 100)],
 		["[b]Rested[/b]", d.energy, _need_col(d.energy), "%d%%" % int(d.energy * 100)]])
+	if d.has_method("mood_reasons") and d.get("controlled") == true:
+		var why: Array = d.mood_reasons(4)
+		if not why.is_empty():
+			n += "\n[b]Why you feel this way[/b]\n"
+			for w in why:
+				n += "  · %s\n" % w
 	if m != null and all_seeing:
 		n += "\n[b]Needs[/b]  [i](full = satisfied)[/i]\n"
 		var keys: Array = m.needs.keys()
