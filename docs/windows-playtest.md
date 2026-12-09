@@ -1,0 +1,27 @@
+# Temple Life Sim Windows playtest
+
+Extract the entire ZIP and run `TempleLifeSim.exe` with `TempleLifeSim.pck` beside it. Check `BUILD.txt` for the source commit. Use **A New Season** for the new escort rules. Older Seasons retain the rules they started with.
+
+## Swords and animation
+
+- [ ] Start as an ordinary disciple. Inspect the weapon rack or the Woodshed tool chest. Take a scabbard, then a sword. Check that the scabbard sits across the back and the sword appears in the inventory.
+- [ ] Right-click your disciple to **Draw your sword**, then **Sheathe your sword**. The blade moves between hand and scabbard. Drop the scabbard with the sword inside, pick it up again, and confirm the gear and sprite agree. An unequipped disciple should have no cosmetic sword.
+- [ ] Spar with a disciple who is training. Watch an unarmed exchange and a fight with a drawn sword. Check that the body and robe stay visible through the swing, guard, and return to idle. Try viewing from both sides and confirm a custom sword keeps its shape and colors.
+- [ ] Try a Training Yard stance and an ordinary action such as dusting, gardening, eating, or meditation. Check that the action plays, the sprite stays visible, and walking resumes normally. A downed disciple should still switch to their downed appearance.
+
+## Portraits, lectures, and escorts
+
+- [ ] Create a disciple with distinctive hair, robes, or facial hair. Compare their map sprite with the inspect portrait. Check another disciple and compare expressions when someone is happy, hurt, or asleep.
+- [ ] Start a Season as an Elder. At lecture time in the Buddha Hall, choose **Compose a lecture**. Pick what listeners should gain first, then the opening image, main idea, and closing words. Change one fragment and verify the preview changes. Deliver a skill or morale lecture and check the listener result.
+- [ ] Attend the Elders’ meeting and right-click your Elder to open the escort agenda. Assign two disciples, choose a travel approach, and check the notice board for the departure and return report. Review the report at a later meeting.
+- [ ] To test a played escort, take control of one of the named disciples before muster. Right-click your disciple for the Mountain Gate action. When both members arrive, try fast-forwarding the trip and pausing it. If your disciple returns, control should resume at the gate with the game paused.
+- [ ] In a longer Season, watch for injuries, illness, a village attachment, or a beast that follows a survivor home. Check that the consequence persists after the return report.
+
+## Quick regressions
+
+- [ ] Check that the Elder’s rota, yard drills, morning bell coverage, and meeting still work.
+- [ ] In a Small Season, find the Medicine Hall, use a garden tool, and watch the physician prepare remedies. Serve a table from a kitchen tray.
+- [ ] Drag an awake character and check struggle, the call for help, and witness reactions with and without a wet rag. Place a downed character on a Medicine Hall cot and check that treatment is queued.
+- [ ] Set the clock to **4×**, pause, and issue **Walk here**. Walking should resume at **4×**. Save and reload a Season with an escort underway if you have one.
+
+If something fails, include the source commit in `BUILD.txt`, the Season seed, your role, the action and location, and whether you were using a new or loaded Season.

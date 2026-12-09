@@ -1,0 +1,415 @@
+{
+ "sprite_layers_draw_order": [
+  "body",
+  "legwear",
+  "shoes",
+  "robe",
+  "trim",
+  "sash",
+  "gear",
+  "neck",
+  "face",
+  "mark",
+  "beard",
+  "hair",
+  "headwear",
+  "ornament",
+  "earring",
+  "blade",
+  "hilt",
+  "tassel"
+ ],
+ "extras": {
+  "blades": [
+   "jian",
+   "dao",
+   "liuye",
+   "dadao",
+   "dagger"
+  ],
+  "hilts": [
+   "disc",
+   "wing",
+   "cloud",
+   "ring"
+  ],
+  "tassels": [
+   "short",
+   "long",
+   "bead"
+  ],
+  "headwear": [
+   "headband",
+   "scholar_cap",
+   "guan",
+   "douli"
+  ],
+  "ornaments": [
+   "hairpin",
+   "flower",
+   "dangle",
+   "bow"
+  ],
+  "earrings": [
+   "stud",
+   "drop",
+   "long"
+  ],
+  "neckwear": [
+   "mala",
+   "mala_long",
+   "scarf"
+  ],
+  "gear": [
+   "gourd",
+   "satchel",
+   "scroll_case"
+  ],
+  "marks": [
+   "scar",
+   "eyepatch",
+   "plaster",
+   "dot",
+   "stripes"
+  ],
+  "trim": [
+   "work_tunic",
+   "standard",
+   "formal"
+  ]
+ },
+ "palette_extras": {
+  "blade": [
+   "steel",
+   "bright_steel",
+   "dark_iron",
+   "bronze",
+   "jade_blade",
+   "black_iron"
+  ],
+  "hilt_metal": [
+   "brass",
+   "iron",
+   "bronze",
+   "silver",
+   "jade"
+  ],
+  "hilt_wrap": [
+   "red_cord",
+   "black_cord",
+   "white_cord",
+   "blue_cord",
+   "leather"
+  ],
+  "gem": [
+   "ruby",
+   "jade",
+   "sapphire",
+   "amber",
+   "pearl"
+  ],
+  "silk": [
+   "red",
+   "white",
+   "black",
+   "blue",
+   "jade",
+   "gold",
+   "purple"
+  ],
+  "beads": [
+   "sandalwood",
+   "rosewood",
+   "jade_beads",
+   "bone",
+   "amber_beads",
+   "black_wood"
+  ],
+  "caps": [
+   "black_cap",
+   "indigo_cap",
+   "straw_hat",
+   "white_cap",
+   "brown_cap"
+  ],
+  "gear": [
+   "brown",
+   "tan",
+   "black",
+   "green_cloth",
+   "blue_cloth"
+  ],
+  "mark": [
+   "scar_pink",
+   "war_red",
+   "ink_blue",
+   "soot",
+   "white_paint"
+  ],
+  "hair_common": [
+   "black",
+   "black",
+   "black",
+   "black",
+   "black",
+   "blue_black",
+   "blue_black",
+   "dark_brown",
+   "dark_brown",
+   "brown",
+   "chestnut"
+  ],
+  "hair_rare": [
+   "auburn",
+   "ginger",
+   "copper",
+   "dirty_blond",
+   "golden",
+   "ash_blond"
+  ],
+  "hair_dyed": [
+   "indigo_dye",
+   "crimson_dye",
+   "jade_dye",
+   "plum_dye",
+   "sky_dye",
+   "rose_dye"
+  ],
+  "hair_old": [
+   "grey",
+   "white",
+   "salt_pepper",
+   "silver"
+  ]
+ },
+ "bodies": [
+  "child_m",
+  "child_f",
+  "slim_m",
+  "slim_f",
+  "average_m",
+  "average_f",
+  "broad_m",
+  "broad_f",
+  "heavy_m",
+  "heavy_f",
+  "elder_m",
+  "elder_f"
+ ],
+ "robes": [
+  "work_tunic",
+  "standard",
+  "formal"
+ ],
+ "hairstyles": [
+  "topknot",
+  "ponytail",
+  "long",
+  "twin_buns",
+  "braid",
+  "cropped",
+  "shaved"
+ ],
+ "beards": [
+  "moustache",
+  "goatee",
+  "full",
+  "long"
+ ],
+ "sprite_faces": [
+  "plain",
+  "bright",
+  "narrow",
+  "stern",
+  "soft"
+ ],
+ "legwear": [
+  "trousers",
+  "wrapped"
+ ],
+ "shoes": [
+  "cloth",
+  "sandals"
+ ],
+ "sashes": [
+  "knot"
+ ],
+ "portrait": {
+  "marks": [
+   "scar",
+   "eyepatch",
+   "plaster",
+   "dot",
+   "stripes"
+  ],
+  "head_shapes": [
+   "oval",
+   "round",
+   "square",
+   "long",
+   "heart"
+  ],
+  "eyes": [
+   "almond",
+   "round",
+   "narrow",
+   "droopy",
+   "sharp"
+  ],
+  "brows": [
+   "thin",
+   "thick",
+   "straight",
+   "arched"
+  ],
+  "noses": [
+   "button",
+   "straight",
+   "broad",
+   "hooked"
+  ],
+  "extras": [
+   "blush",
+   "freckles",
+   "wrinkles",
+   "mole",
+   "scar"
+  ],
+  "emotions": [
+   "neutral",
+   "happy",
+   "sad",
+   "angry",
+   "scared",
+   "smug",
+   "shocked",
+   "sleepy",
+   "sick"
+  ],
+  "draw_order": [
+   "body",
+   "robe",
+   "nose",
+   "extra",
+   "mouth",
+   "eyes",
+   "brows",
+   "beard",
+   "hair"
+  ]
+ },
+ "palette_families": {
+  "skin": [
+   "porcelain",
+   "ivory",
+   "warm",
+   "honey",
+   "olive",
+   "tan",
+   "bronze",
+   "umber"
+  ],
+  "hair": [
+   "black",
+   "blue_black",
+   "dark_brown",
+   "brown",
+   "salt_pepper",
+   "grey",
+   "white",
+   "chestnut",
+   "auburn",
+   "ginger",
+   "copper",
+   "dirty_blond",
+   "golden",
+   "ash_blond",
+   "silver",
+   "indigo_dye",
+   "crimson_dye",
+   "jade_dye",
+   "plum_dye",
+   "sky_dye",
+   "rose_dye"
+  ],
+  "cloth": [
+   "outer_grey",
+   "inner_ochre",
+   "core_saffron",
+   "elder_red",
+   "abbot_gold",
+   "novice_brown",
+   "hall_indigo",
+   "hall_jade",
+   "hall_crimson",
+   "hall_plum",
+   "hall_sky",
+   "hall_umber",
+   "lay_blue",
+   "lay_green",
+   "lay_rose",
+   "undyed",
+   "dark_cloth"
+  ],
+  "shoes": [
+   "black_cloth",
+   "straw",
+   "brown_leather",
+   "white_sock"
+  ],
+  "ties": [
+   "red",
+   "white",
+   "black",
+   "blue",
+   "jade"
+  ],
+  "pins": [
+   "wood",
+   "jade",
+   "silver",
+   "gold"
+  ],
+  "eyes": [
+   "dark",
+   "brown",
+   "amber",
+   "grey"
+  ]
+ },
+ "ranks": {
+  "outer": {
+   "robe": "work_tunic",
+   "cloth": "outer_grey",
+   "ordained": false
+  },
+  "inner": {
+   "robe": "standard",
+   "cloth": "inner_ochre",
+   "ordained": false
+  },
+  "core": {
+   "robe": "standard",
+   "cloth": "core_saffron",
+   "ordained": true
+  },
+  "elder": {
+   "robe": "formal",
+   "cloth": "elder_red",
+   "ordained": true
+  },
+  "abbot": {
+   "robe": "formal",
+   "cloth": "abbot_gold",
+   "ordained": true
+  }
+ },
+ "halls": [
+  "hall_indigo",
+  "hall_jade",
+  "hall_crimson",
+  "hall_plum",
+  "hall_sky",
+  "hall_umber"
+ ]
+}

@@ -1,0 +1,117 @@
+{
+  "_about": "Interface text. Strings are fixed labels; arrays pick at random (toasts, tips, empty states). Voice.ui(\"menu.new_season\").",
+
+  "menu": {
+    "title": "TEMPLE LIFE: A SEASON ON THE MOUNTAIN",
+    "new_season": "Begin New Season (Climb Mountain)",
+    "continue": "Continue to Live",
+    "watch": "Only Watch (Be Like Cloud)",
+    "arrive": "Arrive at the Gate",
+    "archive": "Chronicle Archive (Old Scrolls)",
+    "settings": "Adjust the Feelings (Settings)",
+    "quit": "Descend Mountain Forever (Quit)",
+    "quit_confirm": "Really descend? The congee will miss you."
+  },
+
+  "buttons": {
+    "ok": "Is Understand",
+    "cancel": "Not This",
+    "close": "Close (Respectfully)",
+    "back": "Go Backward",
+    "save": "Keep Forever",
+    "export": "Make Picture of Scroll",
+    "archive": "Old Scrolls",
+    "next": "Next Thing",
+    "pause": "Hold Breath",
+    "resume": "Breathe Again",
+    "all_seeing": "All-seeing Eye (Like Buddha)",
+    "follow": "Follow Like Shadow",
+    "board": "Read the Board",
+    "end_season": "Ring the Great Bell"
+  },
+
+  "toast": {
+    "saved": ["Is saved. Even if mountain fall, this remain.", "Keep forever. Or until computer is angry."],
+    "exported": ["Scroll is become picture: {path}", "Picture is paint! Look in: {path}"],
+    "export_failed": ["Brush is break. Picture is not make. ({reason})"],
+    "paused": ["Time is hold its breath.", "Everybody freeze. Very good, very still."],
+    "resumed": ["Time is breathe again.", "Life is continue. Congee is cool down meanwhile."],
+    "speed_up": ["Faster! Monks is walk like rumour.", "Days is fly like startled crane."],
+    "fortune_up": ["Buddha is look at you specially today. Fortune is wide."],
+    "friendship_up": ["{name} is eat congee next to you. Friendship is +little.", "{name} is like you a bit more. A bit."],
+    "friendship_down": ["{name} is very angry at your face.", "{name} is remember this. {name} has good memory."],
+    "robbed": ["Your {item} is robbery while you are sleep. Who could have thinking this?"],
+    "confined": ["You are confine to Reflection Cave. Please reflect."],
+    "breakthrough_fail": ["Breakthrough is failure. Your qi is go to wrong place."],
+    "breakthrough_ok": ["Breakthrough! Your qi is go to correct place! First time!"],
+    "fire": ["Fire! Fire is happening in {place}! Please to bring water with hurry."],
+    "season_end": ["The Great Bell is ring. Season is close. Please to descend mountain before incense is finish."],
+    "chronicle_ready": ["The Chronicle is paint. Unroll it with care.", "Scroll is ready. Ink is still wet. Do not lick."]
+  },
+
+  "empty": {
+    "board": ["(The board is empty. The Prior has not been yet.)", "(Nothing pin. Even gossip is take day off.)"],
+    "feed": ["(Nothing happen yet. Very peaceful. Suspicious.)"],
+    "archive": ["No old scrolls yet. Live a Season first, then it will be remember.", "The archive is empty like a novice head."],
+    "inventory": ["Your pockets is full of nothing. Very Zen."],
+    "memories": ["(Mind is clean like swept floor.)"]
+  },
+
+  "pulse": {
+    "fine": ["Pulse is say: healthy like ox.", "Pulse is strong and boring. Good."],
+    "tired": ["Pulse is say: maybe tired, maybe dying.", "Pulse is yawn."],
+    "hurt": ["Pulse is complain about {wound}.", "Pulse is jump like frog. Something is wrong in the {body_part|liver}."],
+    "deviation": ["Pulse is go backward. Qi is very confuse.", "Qi is walk in wrong river. Please to sit down."]
+  },
+
+  "mood": {
+    "joyful": "Happy like dog with two bones",
+    "content": "Calm like pond",
+    "fine": "Is fine",
+    "low": "A bit grey",
+    "miserable": "Heart is wet laundry"
+  },
+
+  "rank": {
+    "outer": "Outer Disciple (Sweep Many Floor)",
+    "inner": "Inner Disciple (Sweep Fewer Floor)",
+    "core": "Core Disciple (Watch Others Sweep)",
+    "elder": "Elder (Has Eyebrows)",
+    "abbot": "Abbot (Very Important Hat)"
+  },
+
+  "clock": {
+    "format": "{period} · {time}",
+    "day": "Day {day} of the Season",
+    "night": "Night is deep. Owls is in charge."
+  },
+
+  "chronicle_screen": {
+    "title": "THE CHRONICLE",
+    "subtitle": "of the {season}",
+    "hint": "Wheel or drag to unroll · Esc to close · E to make picture · A for old scrolls",
+    "lives_heading": "THE LIVES OF THIS SEASON",
+    "moments_heading": "WHAT HAPPEN",
+    "hearts_heading": "HIDDEN HEARTS",
+    "archive_title": "THE ARCHIVE OF OLD SCROLLS",
+    "archive_row": "{title}  ·  {days} days  ·  {when}"
+  },
+
+  "tips": [
+    "Pray at dawn. Buddha is morning person.",
+    "Who sit next to the Elder must eat with very good posture.",
+    "Footprints in dust is better witness than most monks.",
+    "Lock your chest. Trust is beautiful, chest is practical.",
+    "A disciple who sweep well is praise. A disciple who sweep loudly is also praise, sometimes.",
+    "Do not sit in the empty front seats during Ghost Month. They is reserve.",
+    "Spirits travel in straight line. Be like spirit wall: be in the way.",
+    "If you shake the fortune cup twice, the god is see. The god is roll eyes.",
+    "Extra dumpling from the cook is friendship. Extra dumpling for everybody except you is message.",
+    "Smear honey on the Hearth Spirit and it say only sweet thing. Get caught and you say only sorry thing.",
+    "The beast is not evil. The beast is just very hungry and have many teeth.",
+    "Every Season end. Pack your bowl early.",
+    "A legendary blade choose its master. It is very picky, like cat.",
+    "Gossip travel faster than qi.",
+    "Some people is not who they seem. Watch the reflection in the pond."
+  ]
+}

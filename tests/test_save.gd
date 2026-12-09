@@ -1,0 +1,188 @@
+## Saving and loading a Season: a replayed save must come back exactly as it was left,
+## and an unreadable file must be kept (renamed .bad), never overwritten.
+extends "res://tests/lib/test_case.gd"
+
+const H := preload("res://tests/lib/sim_harness.gd")
+const MainScript := preload("res://scripts/main.gd")
+const SeasonSave := preload("res://scripts/save/season_save.gd")
+const WorldMemory := preload("res://scripts/items/world_memory.gd")
+const SEED := 2024
+const DIR := "user://test_saves"
+
+
+## Plays like a person would: real frames of uneven length, walking by right-click orders,
+## talking, a broom from the shed, a letter from home nudged in, switching to watch mode and back.
+func _play(sim, rng: RandomNumberGenerator, frames: int) -> void:
+	var m = sim.mode
+	for f in frames:
+		if f % 90 == 0:
+			var p = m.player
+			var choice := rng.randi_range(0, 5)
+			if choice == 0:
+				var t := Vector2i(p.tile.x + rng.randi_range(-6, 6), p.tile.y + rng.randi_range(-6, 6))
+				if sim.map.walkable(t):
+					m._order({"kind": "walk", "tile": t})
+			elif choice == 1:
+				var who = sim.cast[rng.randi_range(0, sim.cast.size() - 2)]
+				if who != p:
+					m._order({"kind": "talk", "who": who})
+			elif choice == 2:
+				m.act("broom", [rng.randf() < 0.5])
+			elif choice == 3:
+				m._order({"kind": "walk", "tile": sim.map.BOARD_FRONT})
+			elif choice == 4:
+				var mark = sim.cast[rng.randi_range(0, sim.cast.size() - 2)]
+				if mark != p:
+					m._order({"kind": "call", "who": mark, "cmd": ["pickpocket", mark.id]})
+			else:
+				var owner = sim.cast[rng.randi_range(0, sim.cast.size() - 2)]
+				if owner != p:
+					m._order({"kind": "call", "tile": owner.bed_tile, "cmd": ["search_chest", owner.id]})
+		if f == 700:
+			m.act("nudge", ["kin:letter"])
+		if f == 1500:
+			m.set_watch(true)
+		if f == 2300:
+			m.set_watch(false)
+		var dt := rng.randf_range(0.008, 0.05)
+		sim._process(dt)
+		m._process(dt)
+
+
+func test_saved_season_replays_exactly() -> void:
+	var a := H.start(tree, SEED)
+	assert_not_null(a, "main scene loads")
+	if a == null:
+		return
+	a.set_speed(4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	_play(a, rng, 4000)
+	H.advance(a, 900)   # and a stretch with nobody touching anything
+	assert_false(a.season.ended, "the Season is still running (a replay stops where a Season ends)")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SeasonSave.snapshot(a)))   # through JSON, as on disk
+	var feed_a := H.plain_feed(a)
+	assert_true(a.mode.inputs.size() > 20, "the journal recorded the player's choices (%d)" % a.mode.inputs.size())
+	print("    %d minutes, %d journal entries, %d bytes" % [a.steps, a.mode.inputs.size(), JSON.stringify(data).length()])
+	H.stop(a)
+
+	MainScript._pending_load = data
+	var b := H.start(tree, 1)   # the seed is taken from the save
+	var guard := 0
+	while b.replaying and guard < 100000:
+		b._replay_chunk()
+		guard += 1
+	assert_false(b.replaying, "the replay finished")
+	if b.season.ended:
+		print("    replay: season ended early: ", b.season.ending)
+	assert_eq(b.steps, int(data["steps"]), "replayed to the same minute")
+	assert_eq(SeasonSave.fingerprint(b), str(data["check"]), "fingerprint matches the save")
+	var feed_b := H.plain_feed(b)
+	var first_diff := -1
+	for i in mini(feed_a.size(), feed_b.size()):
+		if feed_a[i] != feed_b[i]:
+			first_diff = i
+			break
+	if first_diff >= 0:
+		fail("feeds diverge at line %d:\n          saved:    %s\n          replayed: %s" % [first_diff, feed_a[first_diff], feed_b[first_diff]])
+	assert_eq(feed_b.size(), feed_a.size(), "same feed length")
+	# And the restored Season carries on recording.
+	if b.conversations.is_discipline():
+		var replies: Array = b.conversations.choices()
+		if replies.is_empty():
+			b.mode.act("conversation_leave")
+		else:
+			b.mode.act("conversation_choice", [replies.front()[0]])
+	else:
+		b.mode.act("broom", [true])
+	assert_eq(b.mode.inputs.size(), int(data["inputs"].size()) + 1, "journal keeps growing after a load")
+	H.stop(b)
+
+
+func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
+	var sim := H.start(tree, SEED)
+	H.advance(sim, 160)
+	if not sim.conversations.active.is_empty():
+		sim.mode.act("conversation_leave")
+	var p = sim.mode.player
+	var neighbors: Array = sim.cast.filter(func(d): return sim.conversations.can_approach(p, d) \
+		and sim.conversations._willing_to_share(d, p) and not d.mind.favorite_topics().is_empty())
+	assert_true(not neighbors.is_empty(), "another disciple is available to talk")
+	if neighbors.is_empty():
+		H.stop(sim)
+		return
+	var other = neighbors.front()
+	var other_id: int = other.id
+	var end: Vector2i = p.NO_STEP
+	sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
+	sim.mode.act("talk_to", [other.id])
+	sim.mode.act("conversation_choice", ["interests"])
+	sim.mode.act("conversation_choice", ["warm"])
+	sim.mode.act("conversation_choice", ["check_in"])
+	assert_true(not sim.conversations.active.is_empty(), "the player has an unfinished conversation")
+	var expected: Dictionary = sim.conversations.active.duplicate(true)
+	var expected_interests: Array = p.mind.interests_known_about(other_id).duplicate()
+	var expected_followups: Dictionary = sim.conversations.threads.recall.duplicate(true)
+	assert_true(not expected_interests.is_empty(), "the conversation disclosed an interest before saving")
+	assert_true(expected_followups.get(p.id, {}).get(other_id, {}).has("check_in"), "the conversation remembers a topic for later")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SeasonSave.snapshot(sim)))
+	H.stop(sim)
+
+	MainScript._pending_load = data
+	var restored := H.start(tree, 1)
+	while restored.replaying:
+		restored._replay_chunk()
+	assert_eq(SeasonSave.fingerprint(restored), str(data["check"]), "dialogue and simulation replay exactly")
+	assert_eq(restored.conversations.active, expected, "the same transcript and pending choices are restored")
+	assert_eq(restored.mode.player.mind.interests_known_about(other_id), expected_interests, "learned interests survive reload")
+	assert_eq(restored.conversations.threads.recall, expected_followups, "follow-up memories survive reload")
+	assert_not_null(restored.mode._conversation_panel, "the conversation is visible after loading")
+	H.stop(restored)
+
+
+func test_unreadable_save_is_kept_as_bad() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	for f in ["season.json", "season.json.bad", "world.json", "world.json.bad"]:
+		if FileAccess.file_exists(DIR + "/" + f):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(DIR + "/" + f))
+	var path := DIR + "/season.json"
+	var fa := FileAccess.open(path, FileAccess.WRITE)
+	fa.store_string("{ this is not json")
+	fa.close()
+	var got := SeasonSave.read(path)
+	assert_true(got.has("error"), "a corrupt save reports an error")
+	assert_false(FileAccess.file_exists(path), "the corrupt file is moved aside")
+	assert_true(FileAccess.file_exists(path + ".bad"), "... and kept as .bad")
+	assert_eq(FileAccess.get_file_as_string(path + ".bad"), "{ this is not json", "with its contents untouched")
+
+	var wpath := DIR + "/world.json"
+	var fw := FileAccess.open(wpath, FileAccess.WRITE)
+	fw.store_string("seasons: lots")
+	fw.close()
+	var mem = WorldMemory.load_from(wpath)
+	assert_true(mem.recovered_from != "", "unreadable world memory is noticed")
+	assert_true(FileAccess.file_exists(wpath + ".bad"), "unreadable world memory is kept as .bad")
+	mem.seasons_played = 3
+	assert_eq(mem.save_to(wpath), OK, "a fresh world saves")
+	assert_eq(FileAccess.get_file_as_string(wpath + ".bad"), "seasons: lots", "saving did not touch the .bad file")
+	assert_eq(WorldMemory.load_from(wpath).seasons_played, 3, "and the new world loads back")
+
+
+func test_world_memory_carries_across_seasons() -> void:
+	var sim := H.start(tree, SEED)
+	if sim == null:
+		return
+	var path := DIR + "/carry.json"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# End this Season into a world file, then begin the next Season from it.
+	var mem = WorldMemory.load_from(path)
+	mem.end_season(sim.item_world, "Test Temple")
+	assert_eq(mem.save_to(path), OK, "world memory saves")
+	var again = WorldMemory.load_from(path)
+	assert_eq(again.seasons_played, 1, "one Season remembered")
+	assert_eq(again.season_names.size(), 1, "its name remembered")
+	var r := RandomNumberGenerator.new()
+	var start: Dictionary = again.begin_season(r, "Next")
+	assert_eq(int(start["season"]), 2, "the next Season is Season 2")
+	H.stop(sim)

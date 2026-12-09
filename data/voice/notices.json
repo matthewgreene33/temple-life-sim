@@ -1,0 +1,196 @@
+{
+  "_about": "Notice board paper. Each kind has title/text (and optional by/footer) tables. Voice.notice(rng, kind, subs) builds {kind,title,by,text}.",
+
+  "generic": {
+    "title": ["NOTICE", "ATTENTION PLEASE", "PLEASE TO READ"],
+    "by": ["the Prior", "the Discipline Hall", "somebody (no name)"],
+    "text": ["{text}"]
+  },
+
+  "daily_footer": {
+    "text": [
+      "Please not to be late. The congee is wait for nobody.",
+      "Who is late will eat the burnt bottom.",
+      "Bell will ring once. Not twice. The bell is busy.",
+      "Please arrive with clean face and empty excuse.",
+      "Lateness is a small theft of everybody time. Also of congee.",
+      "The schedule is like a river. You are the fish. Please swim correctly."
+    ]
+  },
+
+  "rota_footer": {
+    "text": [
+      "Dust is the enemy of the Way. Also of the nose.",
+      "Who sweep well will be praise. Who sweep badly will be sweep again.",
+      "Brooms is in the woodshed. Excuses is not accept.",
+      "A clean hall is a happy {focus|Buddha}.",
+      "Please to sweep also under. Under is where dust is hide its family."
+    ]
+  },
+
+  "lost": {
+    "title": ["LOST", "LOST!!", "PLEASE HELP: LOST"],
+    "text": [
+      "LOST: {item}, marked with {mark}. Is very precious to {owner}. If you find, please return. Reward: {reward} coin and big thank.",
+      "Somebody is borrow my {item} without asking. Mark is {mark}. Please to put back in my chest and we will both forget. Reward {reward} coin.",
+      "My {item} ({mark}) is go missing from my chest. It is not a brave {item}. It is probably scared. Please bring home. Reward: {reward} coin.",
+      "LOST {item.upper}. Mark: {mark}. If you are the one who take it: the gods is watch, and also me."
+    ],
+    "footer": ["Who take it, {focus|Heaven} is watching you.", "Heaven know. Soon I also know.", "I am not angry. I am very angry."]
+  },
+
+  "found": {
+    "title": ["FOUND", "IS THIS YOURS?"],
+    "text": [
+      "FOUND: {item}, marked with {mark}, in the {place}. Owner please come to {finder}. Bring proof. Also bring snack.",
+      "Somebody's {item} was sleeping in the {place}. It is now with {finder}. Very well behave {item}."
+    ]
+  },
+
+  "warning_beast": {
+    "title": ["WARNING", "WARNING!!!", "DANGER. NOT DRILL"],
+    "by": ["the Gatekeeper"],
+    "text": [
+      "WARNING. {beast} is in the temple. Very big. Is not a pilgrim. Brave ones, take staff. Others, please to hide.",
+      "WARNING. A {beast} come through the Mountain Gate. It is not pay entrance incense. Please do not feed it. Please do not be its food.",
+      "ATTENTION. {beast} is walk in the courtyard. If you see it: do not argue with it. Run polite but fast."
+    ]
+  },
+
+  "heroes": {
+    "title": ["HEROES", "THANK YOU, HEROES"],
+    "by": ["the Prior"],
+    "text": [
+      "HEROES. The {beast} is defeat. Thank you to {heroes}. Tonight everybody get extra pickle.",
+      "The {beast} is no more. {heroes} fight it with big courage and medium technique. Tonight, extra pickle for all.",
+      "Big thank to {heroes}. The {beast} is very dead. Please not to poke it. Hall of Works will clean."
+    ]
+  },
+
+  "challenge": {
+    "title": ["CHALLENGE", "DUEL!"],
+    "text": [
+      "CHALLENGE. {challenger} challenge {target} to a duel in the Training Yard, Hour of the Monkey (4:00 p.m.), {when}. All are invite to witness. Please not to stand too close, blood is hard to wash.",
+      "{challenger} say: {target}, your face is insult my honour. Training Yard, Hour of the Monkey, {when}. Come or be known as #insult#.",
+      "DUEL. {challenger} versus {target}. {when.cap}, Hour of the Monkey. Bring your own bandage."
+    ]
+  },
+
+  "ceremony": {
+    "title": ["CEREMONY", "ALL ARE INVITE"],
+    "text": [
+      "NOTICE. {name} will be shave head and become true monk. {time}, {place}. All are invite to witness. Please not to be late, the razor is wait for nobody.",
+      "{name} will take the precepts at {time}, {place}. Come and be happy for {name}. Tears is allowed. Laughing at the hair is not."
+    ]
+  },
+
+  "lecture": {
+    "title": ["LECTURE", "TEACHING"],
+    "text": [
+      "{teacher} will teach '{topic}' at {time}, {place}. Bring cushion. Do not bring snoring.",
+      "Lecture: {topic}. By {teacher}. Who sleep in the front row will be use as example."
+    ]
+  },
+
+  "visitor": {
+    "title": ["VISITOR", "GUEST COMING"],
+    "text": [
+      "A {visitor} is arrive {when}. Please to be polite and not to ask about their money.",
+      "{when.cap}, a {visitor} come to our gate. Sweep the stairs. Hide the #food#."
+    ]
+  },
+
+  "market": {
+    "title": ["MARKET DAY"],
+    "text": ["Market day at the village {when}. Who want to go, ask Prior. Who want to buy wine, do not ask Prior.", "The village market is {when}. Please to bring back salt. Only salt. We see you, {name|Brother Pang}."]
+  },
+
+  "rule": {
+    "title": ["PRECEPT", "REMINDER", "RULE"],
+    "by": ["the Discipline Hall"],
+    "text": [
+      "Reminder: running in the Hall of the Great Buddha is not allow. Also flying.",
+      "Reminder: the incense is for the gods. It is not for light your pipe.",
+      "Disciples is not to keep animals in dormitory. This include the frog. We know about the frog.",
+      "Precept {number|seven}: Do not take what is not give. Even pickle.",
+      "Please not to practise Iron Head Technique on the pillars. Pillars is old.",
+      "Whispering during meditation is forbid. Thinking loudly also.",
+      "Who take extra dumpling at night, the Hearth Spirit is see and will report.",
+      "Swords is not allow in the Refectory. Chopsticks is enough weapon."
+    ]
+  },
+
+  "warning": {
+    "title": ["WARNING", "CAREFUL"],
+    "text": [
+      "The back cliff path is broken. Do not use. If you already use, please come back.",
+      "The well is low. Please to wash only important parts.",
+      "Roof tile is loose over the {place}. Walk under it with fast feet.",
+      "Ice on the east stairs. Monks is slide like dumpling.",
+      "Wasps is live in the drum tower now. They are not disciples. Do not invite."
+    ]
+  },
+
+  "weather": {
+    "title": ["WEATHER", "SKY NEWS"],
+    "text": [
+      "Heaven say: {weather} today. Please to wear correct robe and correct face.",
+      "Big {weather} is coming over the mountain. Close the shutters. Open the heart.",
+      "Today is very {weather}. Outdoor chores will be do anyway. Is character building."
+    ]
+  },
+
+  "fire": {
+    "title": ["FIRE!!", "FIRE"],
+    "text": ["Fire! Fire is happening in {place}! Please to bring water with hurry.", "FIRE in {place}. Buckets! Buckets! Do not bring incense."]
+  },
+
+  "apology": {
+    "title": ["APOLOGY", "SORRY"],
+    "text": [
+      "I, {name}, apologise to {target} for {deed}. Face is very red. Please forgive.",
+      "Big sorry to everybody for {deed}. It will not happen again. Maybe once more. Then never."
+    ]
+  },
+
+  "invitation": {
+    "title": ["INVITATION"],
+    "text": [
+      "{name} invite everybody to share #food# under the {place|plum tree} after chores. Bring own bowl.",
+      "Tea at the {place|lotus pond}, Hour of the Rooster. {name} is pay. {name} is regret already."
+    ]
+  },
+
+  "divination": {
+    "title": ["TODAY'S STICK", "STICK OF THE DAY"],
+    "by": ["the Incense Keeper"],
+    "text": ["{drawer} shake the bamboo cup. Stick number {number} fall out: {rating}.\n{poem}\n(The keeper say: {reading})"]
+  },
+
+  "season_end": {
+    "title": ["THE GREAT BELL", "SEASON IS CLOSE"],
+    "by": ["the Abbot"],
+    "text": [
+      "The Great Bell is ring. Season is close. Please to descend mountain before incense is finish.",
+      "Hear the Great Bell! The {season} is end. Pack your bowl. Leave your grudges. (You may take small grudge.)"
+    ]
+  },
+
+  "ghost_month": {
+    "title": ["GHOST MONTH"],
+    "text": [
+      "The gates below is open. Please to leave offering at the crossroads. Do NOT sit in the front row at opera. Those seats is taken.",
+      "Ghost Month begin. Do not whistle at night. Do not swim. Do not answer if somebody call your name from the well."
+    ]
+  },
+
+  "menu": {
+    "title": ["TODAY'S MENU", "REFECTORY"],
+    "by": ["the Cook"],
+    "text": [
+      "Morning: congee. Noon: #food# with #food#. Evening: congee again, but with feeling.",
+      "Today special: #food_adj# #food#. Is not poison. Is flavour.",
+      "Menu is congee. Please not to ask what is in congee. Congee is a mystery of the Way."
+    ]
+  }
+}

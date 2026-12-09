@@ -1,0 +1,14 @@
+{
+ "effect": "impacts/crit-hit",
+ "fps": 20,
+ "frames": 19,
+ "size": [
+  216,
+  136
+ ],
+ "pivot": [
+  84,
+  106
+ ],
+ "columns": 4
+}

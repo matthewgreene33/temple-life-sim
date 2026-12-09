@@ -1,0 +1,165 @@
+{
+  "_about": "Text for the end-of-Season Chronicle scroll (systems-map.md §1). Moment captions are keyed by moment kind; the scroll paints a picture for the same kind. Subs: {a} {b} {winner} {loser} {thief} {victim} {item} {beast} {heroes} {place} {text} {number} {rating} {day}.",
+
+  "title": ["CHRONICLE OF THE {season.upper}", "THE {season.upper}: A CHRONICLE", "RECORD OF THE {season.upper}"],
+
+  "epigraph": {
+    "descent": [
+      "Many things happen. Most people survive. This is a good Season.",
+      "The mountain is still here. The temple is still here. The congee is still congee.",
+      "Season come, Season go. The dust remember everything.",
+      "Written with ink, tea and a little gossip."
+    ],
+    "ruin": [
+      "Here is written how the temple was lose. Read slowly. Learn fast.",
+      "Smoke rise where the bell once ring.",
+      "The mountain is still here. Temple is not. Mountain is not comment."
+    ],
+    "watch": [
+      "Here is what the clouds see this Season.",
+      "Nobody ask the brush to remember. The brush remember anyway."
+    ]
+  },
+
+  "ending": {
+    "descent": [
+      "The Great Bell is ring on day {day}. Everybody descend the mountain with their bowls and most of their dignity.",
+      "On day {day} the Bell sound across the valley. The Season close like a good book, or a door with a squeak.",
+      "Day {day}: the Bell. The stairs. The goodbye. The mountain is wave (it does not wave)."
+    ],
+    "ruin": [
+      "On day {day} the temple fall. Cause: {cause}. Who is blame: {blame}.",
+      "Day {day}. {cause.cap}. After this, there is no more temple to sweep. Heaven point at {blame}.",
+      "The Season end in ruin on day {day}. {cause.cap}. The Chronicle is write {blame} in very dark ink."
+    ],
+    "unfinished": [
+      "The Season is not finish yet, but the brush is impatient. Here is what happen until day {day}.",
+      "Day {day}. Story is still walking. This is a scroll of the middle."
+    ]
+  },
+
+  "moment": {
+    "season_start": [
+      "A new Season begin at the mountain temple. Twelve souls, one {focus}, many sandals.",
+      "The gate open. {focus} is watch from the Hall. Everybody pretend to be holy.",
+      "First day. Nobody hate anybody yet. This is the most peaceful the temple will ever be."
+    ],
+    "theft": [
+      "{thief} is open the chest of {victim} and take the {item}. Only the dust is see.",
+      "Night. {thief} walk soft like rumour, and the {item} of {victim} walk with them.",
+      "{victim}'s {item} is robbery. {thief} is the one. Heaven write it down, so we also write it."
+    ],
+    "theft_found": [
+      "{victim} open the chest: no {item}. The heart of {victim} is fall into the empty space.",
+      "{victim} discover the {item} is go. The whole dormitory hear about it. Twice.",
+      "The {item} is missing! {victim} look at every sandal in the temple with new eyes."
+    ],
+    "duel": [
+      "{winner} defeat {loser} in the Training Yard. Face is transfer, like coin.",
+      "Hour of the Monkey: {winner} and {loser} fight before everybody. {winner} stand. {loser} study the ground.",
+      "{loser} challenge fate and {winner} answer. The yard is have new stain."
+    ],
+    "duel_draw": [
+      "{a} and {b} fight until both are too tired to be angry. A draw. Both are very proud of this.",
+      "Nobody win between {a} and {b}. The spectators is ask for refund."
+    ],
+    "duel_refused": [
+      "{a} challenge {b}. {b} say no. The temple remember this longer than any duel."
+    ],
+    "beast_arrives": [
+      "A {beast} come through the Mountain Gate. It is not here to pray.",
+      "The {beast} arrive. Disciples is discover new speeds of running.",
+      "Through the gate: {beast}. Bells, shouting, one dropped bowl."
+    ],
+    "beast_slain": [
+      "The {beast} is slain by {heroes}. Tonight, extra pickle for everybody.",
+      "{heroes} stand over the {beast}. It is very dead. They are very surprise.",
+      "With staff and broom and big courage, {heroes} defeat the {beast}."
+    ],
+    "beast_fled": [
+      "The {beast} is flee back to the mountain. It will tell its friends about us. Bad review.",
+      "Wounded, the {beast} go back through the gate. Nobody follow. Nobody is that brave."
+    ],
+    "spill": [
+      "{a} spill congee all down the robe. {b|Somebody} laugh. A grudge is born, small and sticky.",
+      "Breakfast: {a} and the congee part ways. Everybody see."
+    ],
+    "praise": [
+      "The Prior praise {a}: 'Dust like a storm.' Some are happy. Some are sharpen grudge.",
+      "{a} sweep so well the Prior is notice. Face +big."
+    ],
+    "divination": [
+      "{a} draw stick number {number}: {rating}. '{line}'",
+      "The fortune stick say to {a}: '{line}' ({rating})."
+    ],
+    "fight_beast_hero": [
+      "{a} fight the {beast} with only {weapon|a broom}. The broom is now legend."
+    ],
+    "death": [
+      "{a} die {how|in the Season}. The bell is ring once, very slow.",
+      "Here {a} is fall. The incense for {a} burn all night."
+    ],
+    "fire": [
+      "Fire in the {place}! Buckets, shouting, much smoke. {text}",
+      "The {place} burn. {text}"
+    ],
+    "raid": ["{text}", "The {sect|Black Banner} come over the wall. {text}"],
+    "exposure": ["{text}", "The mask fall. {text}"],
+    "bell": ["{text}", "The Great Bell ring. {text}"],
+    "ruin": ["{text}"],
+    "festival": ["{text}", "Lanterns, music, too much food. {text}"],
+    "ghost": ["{text}", "Something cold walk the halls. {text}"],
+    "letter": ["{text}"],
+    "confession": ["{text}"],
+    "generic": ["{text}"]
+  },
+
+  "fate": {
+    "descended": ["descend the mountain", "walk down the stairs, alive and complaining", "go home with clean bowl"],
+    "left behind": ["is left behind on the mountain", "miss the Bell, stay with the ghosts and the cook"],
+    "down": ["is carry down the mountain on a door", "lie in the Hall of Rest when the Bell ring"],
+    "dead": ["is now an ancestor", "rest under the pines forever"],
+    "confined": ["is still in the Reflection Cave, reflecting", "remain confine. Reflection is not finish."],
+    "banished": ["is throw out of the gate with one sandal", "is banish. The gate close behind like a mouth."],
+    "fled": ["flee into the mountains", "run away in the night with somebody's good tea"],
+    "stayed": ["stay on the mountain", "is still here, sweeping"]
+  },
+
+  "verdict": {
+    "hero": ["Very brave.", "Fight a beast. Win. Will not stop talking about it.", "A hero, slightly bruised."],
+    "thief": ["Has quick hands and slow conscience.", "Take what is not give. Heaven take notes.", "Thief. Very good at quiet."],
+    "victim": ["Lose {item}. Still looking.", "Is robbery. Trust is now on a short rope.", "Chest is lighter, heart is heavier."],
+    "duel_win": ["Win a duel. Face is big now.", "Defeat a rival in public. Will remember this when old."],
+    "duel_loss": ["Lose a duel. Learn about floor.", "Is defeat in the yard, but stand up after. Mostly."],
+    "praised": ["Praise by the Prior. Broom is proud.", "The best sweeper of the Season."],
+    "spiller": ["Spill congee. Everybody remember. Forever.", "Robe is wear breakfast more than once."],
+    "coward": ["Hide while others fight. Is alive, at least.", "Very good at hiding. Bench is grateful."],
+    "quiet": ["Live quietly. Sweep, eat, sleep. This is also the Way.", "Nothing special happen to this one. This is the dream.", "Peaceful Season. Very lucky. Very boring."],
+    "beloved": ["Has many friends. Never eat alone.", "Everybody share pickle with this one."],
+    "grudge": ["Carry grudge like heavy bucket.", "Is still angry at {target|somebody}. Very still."],
+    "lucky": ["Heaven smile on this one all Season."],
+    "unlucky": ["Unlucky like a cat under ladder under rain."]
+  },
+
+  "heart": {
+    "success": ["{who} was {title}, and succeed. Nobody notice until too late.", "Hidden heart of {who} ({title}): success. Very sneaky."],
+    "fail": ["{who} was {title}, but fail. The plan is crumble like old mantou.", "{who} ({title}) try, but Heaven say no."],
+    "exposed": ["{who} is expose as {title}! Everybody gasp, then gossip.", "The secret of {who} is out: {title}."]
+  },
+
+  "tally": [
+    "Thefts: {thefts}. Duels: {duels}. Beasts: {beasts}. Bowls of congee: too many to count.",
+    "In this Season: {thefts} thing is steal, {duels} duel is fight, {beasts} beast is visit. Dust: infinite."
+  ],
+
+  "closing": [
+    "Here end the Chronicle. Please to roll up gently.",
+    "The brush is rest. The mountain is wait for next Season.",
+    "Who read this, remember. Who forget, read again.",
+    "Written by the Temple Brush, who see everything and judge only a little."
+  ],
+
+  "seal": ["TEMPLE BRUSH", "SEEN BY HEAVEN", "TRUE RECORD", "MOUNTAIN SEAL"],
+
+  "panel_label": ["Day {day}, {time}", "Day {day}", "{time}, day {day}"]
+}

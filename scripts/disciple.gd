@@ -11,6 +11,12 @@ extends Node2D
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Cultivation = preload("res://scripts/cultivation.gd")
+const Progression = preload("res://scripts/progression.gd")
+const DiscipleSprite2D = preload("res://scripts/render/disciple_sprite_2d.gd")
+var _art_tried := false
+const EnvReactions = preload("res://scripts/env/env_reactions.gd")
+const MartialArts = preload("res://scripts/martial_arts.gd")
 
 const WALK_TILES_PER_MIN := 3.0
 const THINK_EVERY := 5.0
@@ -26,7 +32,7 @@ var id := 0
 var surname := ""
 var given_name := ""
 var honorific := "Brother"
-var role := "outer"            # outer, prior, cook, incense
+var role := "outer"            # outer, prior, elder, cook, incense
 var rank := "Outer disciple"
 var hall := "No hall"
 var age := 16
@@ -50,14 +56,97 @@ var fighting := 0.2            # skill, 0..1
 var style := {}                # fighting style (combat.gd STYLES)
 var signature := {}            # signature move
 var blade = null               # a legendary blade, or null
-var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0}
+var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0, "poison": 0.0, "sick": 0.0}
 var down := false
+var rescue_patient = null
+var rescuer = null
+var drag_resist_at := 0.0
+var drag_tiles := 0
+var drag_moved_at := 0.0
+var hostile_drag := false
+var muffled_drag := false
+var drag_wake_at := 0.0
+var drag_sleep_tiles := 0
+var drag_call_at := 0.0
 var fight = null               # the fight they're in, if any
 var stunned := 0
+## Where on the body they are hurt (0..1 each), on top of the wound kinds above. A hurt arm hits
+## weaker, a hurt leg dodges worse, a gouged eye aims worse, a battered head makes them dizzy.
+var limbs := {"head": 0.0, "eyes": 0.0, "torso": 0.0, "arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
+var held_by = null             # who has them in a grip, mid-fight (combat.gd wrestling)
+const LIMB_NAMES := {"head": "head", "eyes": "eyes", "torso": "ribs", "arm_l": "left arm", "arm_r": "right arm",
+	"leg_l": "left leg", "leg_r": "right leg"}
+
+
+func limb(part: String) -> float:
+	return float(limbs.get(part, 0.0))
+
+
+func worst_arm() -> float:
+	return maxf(limb("arm_l"), limb("arm_r"))
+
+
+func worst_leg() -> float:
+	return maxf(limb("leg_l"), limb("leg_r"))
+
+
+## Hurt one part. Returns the line to tell when it crosses a threshold (limp, broken), or "".
+func hurt_limb(part: String, amount: float) -> String:
+	if not limbs.has(part):
+		return ""
+	var before: float = limb(part)
+	var after: float = minf(1.0, before + amount)
+	limbs[part] = after
+	var nm: String = LIMB_NAMES[part]
+	if before < 0.8 and after >= 0.8:
+		match part:
+			"head":
+				return "%s's skull cracks: their eyes roll" % short_name()
+			"eyes":
+				return "%s is half-blinded, clawing at their face" % short_name()
+			"torso":
+				return "ribs break with a wet crack"
+			_:
+				return "%s's %s breaks" % [short_name(), nm]
+	if before < 0.45 and after >= 0.45:
+		match part:
+			"head":
+				return "%s is dazed, their eyes swimming" % short_name()
+			"eyes":
+				return "%s's eye swells shut" % short_name()
+			"torso":
+				return "%s is winded, wheezing" % short_name()
+			_:
+				return "%s's %s goes weak and clumsy" % [short_name(), nm]
+	return ""
 var evasion := 0.0
 var fame := 0.0
 var challenged := {}           # ids they've already challenged
 var hit_flash := 0.0
+
+# ---- rank, jobs and cultivation (progression.gd, cultivation.gd)
+var rank_level := 0            # 0 Outer, 1 Inner, 2 Core, 3 Elder
+var rank_since := 1            # day of their last promotion
+var merit := 0.0
+var sister := false
+var job := ""                  # today's chore or hall job (progression.gd JOBS)
+var job_count := 0
+var hall_job := ""             # the job their hall gives them once Inner
+var ordained := false
+var vocation := false          # wants to be ordained one day
+var dharma_name := ""
+var hair := "topknot"          # lay disciples keep their own hair until ordination
+var hair_color := Color(0.08, 0.07, 0.06)
+var skills := {}               # skill -> 0..1, improves with practice
+var realm := 0                 # cultivation realm (cultivation.gd REALMS)
+var layer := 1
+var qi := 0.0                  # progress through the current layer, 0..1
+var meridians := 1.0           # second health bar for cultivation (systems-map.md §6)
+var techniques: Array = []     # technique ids
+var tech_progress := {}        # technique id -> 0..1 (half-learned)
+var deviation := {}            # {kind: "wild"/"rampage", left: minutes}
+var teach_acc := 0.0
+var treated_day := 0
 
 # ---- inner state
 var rel := {}                  # other id -> {affection, respect, grudge}
@@ -66,6 +155,7 @@ var beliefs := {}              # "theft:<item id>" -> {thief, victim, item, sour
 var suspects := {}             # item id -> suspected thief id
 var hunger := 0.2
 var energy := 0.8
+var clothing := "robe"
 var mood := 0.0
 var face := 0.0
 var fortune := 0.0             # hidden; widens the favourable range of every roll today
@@ -76,10 +166,34 @@ var chores_done := false
 var wake_minute := 300.0
 var lead_minutes := 10.0
 var duty_room := ""
-var scheme := {}               # {type: "steal", target, stage}
+var scheme := {}               # crime.gd: {type, target, owner, stage, method, ...}
+var gone := false              # away from the temple (Reflection Cave, or expelled)
 var carrying = null
+var burden := ""               # "water": two full buckets; slows walking until strength catches up
+
+
+## How fast someone walks under their load. Water halves you and worse, until strength grows.
+func is_dragging() -> bool:
+	return rescue_patient != null and burden == "drag"
+
+
+func burden_mult() -> float:
+	if burden == "":
+		return 1.0
+	var st: float = float(skills.get("strength", 0.0))
+	return lerpf(0.3, 1.0, clampf(st / 0.7, 0.0, 1.0))
+var coins := 3
 var pending_notice = null
 var notices_read := -1
+var custom := {}               # the hand-made character this person was built from (game_setup.gd), if any
+var look_override := {}        # sprite parts chosen in the character maker (disciple_sprite_2d.gd)
+var mind = null                # scripts/mind/mind.gd: personality, emotions, beliefs, ambitions
+var face_tile := Vector2i(-1, -1)   # what they look at while doing the current activity
+var face_who = null                  # or whom (a duel opponent, a chat partner)
+var dead := false              # see die(): anyone can die
+var death_cause := ""
+var killer = null
+var died_day := 0
 
 # ---- what they're doing
 var tile := Vector2i.ZERO
@@ -119,20 +233,33 @@ func label() -> String:
 
 
 func combat_skill() -> float:
-	return fighting + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0)
+	var sword: float = 0.06 if sim != null and sim.get("gear") != null and sim.gear.holds_sword(self) else 0.0
+	return fighting + sword + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0) \
+		- 0.3 * limb("eyes") - 0.08 * worst_arm() - 0.08 * worst_leg()
+
+
+## What is in their hands (scripts/items/gear.gd): a broom gates dusting with a broom.
+func has_tool(t: String) -> bool:
+	return sim != null and sim.get("gear") != null and sim.gear.holding(self, t)
 
 
 func pick_move(r: RandomNumberGenerator) -> Dictionary:
+	var tech: Dictionary = sim.cultivation.pick_technique(self, r)
+	if not tech.is_empty():
+		return tech
 	if r.randf() < 0.2:
 		var sig: Dictionary = signature.duplicate()
 		sig["signature"] = true
 		if blade != null:
 			sig["dmg"] = blade["dmg"]
-			sig["effect"] = blade["effect"]
+			sig["blade"] = true
+			if blade["effect"] != "":
+				sig["effect"] = blade["effect"]
 		return sig
-	if blade != null:
-		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.5, "effect": blade["effect"]}
-	return {"name": style["move"], "verb": style["verb"], "dmg": style["dmg"], "power": 1.0}
+	if blade != null and r.randf() < 0.6:
+		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.9 if blade.has("sealed_beast") else 1.5, "effect": blade["effect"], "blade": true,
+			"aim": "any", "element": style.get("element", "")}
+	return MartialArts.pick_style_move(r, style)
 
 
 func take_hit(dmg: String, amount: float) -> float:
@@ -140,6 +267,8 @@ func take_hit(dmg: String, amount: float) -> float:
 	hit_flash = 0.3
 	if health() <= 0.0 and not down:
 		down = true
+		if rescue_patient != null:
+			sim.outdoors.drop_rescue_patient(self)
 		asleep = false
 		path.clear()
 		plan.clear()
@@ -147,11 +276,151 @@ func take_hit(dmg: String, amount: float) -> float:
 		activity_done = Callable()
 		_release_spots()
 		goal_text = "Down, groaning on the ground"
+	if raw_wounds() >= DEATH_AT:
+		die(_cause_for(dmg))
 	return amount
 
 
+## Wounds past this (health hits 0 at 1.0) kill outright. Between 1.0 and this, a Down person
+## bleeds: their worst wounds stop healing and they may die before anyone treats them.
+const DEATH_AT := 1.5
+
+func raw_wounds() -> float:
+	return wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9 + wounds["poison"] * 1.0 + float(wounds.get("sick", 0.0))
+
+
+func _cause_for(dmg: String) -> String:
+	match dmg:
+		"burn":
+			return "fire"
+		"poison":
+			return "poison"
+		"sick":
+			return "illness"
+		"chill":
+			return "cold"
+	return "wounds"
+
+
+func _worst_wound() -> String:
+	var best := "cut"
+	for k in wounds.keys():
+		if float(wounds[k]) > float(wounds[best]):
+			best = k
+	return best
+
+
+## Death (anyone: disciples, Elders, the Prior). The body lies where it fell until the next dawn,
+## the temple grieves, a funeral is posted, families and ghosts hear of it (kin.report_death).
+func die(cause: String, by = null) -> void:
+	if dead:
+		return
+	dead = true
+	death_cause = cause
+	killer = by
+	died_day = sim.day()
+	_abort()
+	down = true   # (not "gone": the body stays on the map until dawn; sim.bury takes them out of the cast)
+	asleep = false
+	path.clear()
+	plan.clear()
+	carrying = null
+	if sim.get("gear") != null:
+		sim.gear.on_death(self)
+	goal_text = "Dead"
+	bark_left = 0.0
+	if _art != null:
+		_art.visible = false
+	var how := {"wounds": "of their wounds", "beast": "in the jaws of the beast", "fire": "in the fire", "poison": "of poison",
+		"illness": "of the sickness", "cold": "of the cold", "old age": "peacefully, of old age", "murder": "murdered",
+		"qi": "when their qi turned on them", "escort": "while on escort duty"}
+	var by_txt := ""
+	if by != null and by.has_method("short_name"):
+		by_txt = " at the hands of %s" % by.short_name()
+	sim.log_event("[color=#ff8080][b]%s has died[/b][/color] %s%s." % [sim.link(self), how.get(cause, "(" + cause + ")"), by_txt], true)
+	var witnesses: Array = []
+	for o in sim.cast:
+		if o == self or o.dead:
+			continue
+		var aff: float = float(o.rel_to(id)["affection"])
+		var near: bool = cause != "escort" and not o.asleep and absi(o.tile.x - tile.x) + absi(o.tile.y - tile.y) <= 8
+		if near:
+			witnesses.append(o)
+		var hit: float = 0.1 + maxf(0.0, aff) * 0.6 + (0.1 if near else 0.0)
+		o.mood = maxf(-1.0, o.mood - hit)
+		if aff > 0.2 or near:
+			o.add_memory("%s died%s." % [short_name(), " in front of me" if near else ""], 0.7 + 0.3 * maxf(0.0, aff))
+		if by != null and o != by and by.get("rel") != null and near:
+			o.add_grudge(by, 0.4 + maxf(0.0, aff), "killed %s" % short_name())
+	if sim.get("season") != null:
+		sim.season.add_moment("%s died %s." % [short_name(), how.get(cause, "")], 0.95, "death", [id])
+	if sim.get("rituals") != null:
+		sim.rituals.on_death(self)
+	if sim.get("kin") != null:
+		sim.kin.report_death(self, cause, by, witnesses)
+	if sim.get("animals") != null:
+		sim.animals.on_owner_died(self)
+	if sim.get("elders") != null:
+		sim.elders.on_death(self)
+		if by != null and by.get("rel") != null and not by.dead and not witnesses.is_empty():
+			if sim.get("word") != null:   # whoever saw it has to carry the news to an Elder (word.gd)
+				sim.word.saw_deed(by, "murder", "killing %s" % short_name(), self, {}, -1, [self])
+			else:
+				sim.elders.summon(by, "killed %s" % short_name(), 0.8)
+	sim.bury(self)
+	queue_redraw()
+
+
+## Where to look while doing an activity: the holy focus for prayer, the table for a meal, the
+## thing being worked on for chores. Returns (-1, -1) when it doesn't matter.
+const FACE_FOCUS := ["pray", "incense", "meditate", "kneel", "listen", "lecture", "breathe", "ordain"]
+const FACE_WORK := ["dust", "sweep", "repair", "cook", "job", "inspect", "douse", "vent", "sweep_chimney", "fetch_water",
+	"copy", "smash", "chop", "garden", "brew", "tend", "study", "read"]
+
+func _auto_face(act: String) -> Vector2i:
+	if act in FACE_FOCUS:
+		var best := Vector2i(-1, -1)
+		var bd := 14
+		for t in map.objects.keys():
+			if map.objects[t] in ["statue", "altar"]:
+				var dd: int = absi(t.x - tile.x) + absi(t.y - tile.y)
+				if dd < bd:
+					bd = dd
+					best = t
+		return best
+	if act == "eat":
+		return _adjacent_object(["table"], 2)
+	if act in FACE_WORK:
+		return _adjacent_object([], 1)
+	return Vector2i(-1, -1)
+
+
+func _adjacent_object(kinds: Array, r: int) -> Vector2i:
+	for rr in range(1, r + 1):
+		for dv in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+			var t: Vector2i = tile + dv * rr
+			if not map.objects.has(t):
+				continue
+			if kinds.is_empty() or map.objects[t] in kinds:
+				return t
+	if kinds.is_empty():
+		for dv in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
+			if not map.walkable(tile + dv):
+				return tile + dv   # a wall will do
+	return Vector2i(-1, -1)
+
+
+## The point they should be facing, or null.
+func face_point():
+	if face_who != null and is_instance_valid(face_who) and face_who != self:
+		return face_who.position
+	if face_tile.x >= 0:
+		return map.tile_center(face_tile)
+	return null
+
+
 func health() -> float:
-	var w: float = wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9
+	var w: float = wounds["bruise"] * 0.6 + wounds["cut"] * 1.0 + wounds["internal"] * 1.2 + wounds["chill"] * 0.7 + wounds["burn"] * 0.9 + wounds["poison"] * 1.0 + float(wounds.get("sick", 0.0))
 	return clampf(1.0 - w, 0.0, 1.0)
 
 
@@ -173,6 +442,9 @@ func on_downed(by) -> void:
 
 func enter_fight(f: Dictionary, opponent) -> void:
 	_abort()
+	if sim.get("gear") != null:
+		sim.gear.ready_for_fight(self)
+	face_who = opponent
 	fight = f
 	activity = "fight"
 	activity_left = 9999.0
@@ -181,15 +453,29 @@ func enter_fight(f: Dictionary, opponent) -> void:
 
 func leave_fight() -> void:
 	fight = null
+	held_by = null
+	face_who = null
 	if activity == "fight":
 		activity_left = 0.0
 
 
 func _heal(m: float) -> void:
+	var raw := raw_wounds()
+	if raw >= DEATH_AT:
+		die(_cause_for(_worst_wound()))
+		return
+	var bleeding: bool = down and raw > 1.0
+	if bleeding and rng.randf() < 0.0012 * m:
+		die(_cause_for(_worst_wound()))
+		return
 	var mult := 3.0 if (asleep or down) else 1.0
-	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004}
+	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004, "poison": 0.0004}
 	for k in rates.keys():
+		if bleeding and k in ["cut", "internal", "burn", "poison"]:
+			continue   # bleeding out: only a healer can turn this around
 		wounds[k] = maxf(0.0, float(wounds[k]) - float(rates[k]) * m * mult)
+	for part in limbs.keys():
+		limbs[part] = maxf(0.0, float(limbs[part]) - 0.00025 * m * mult)   # a broken arm takes days
 	if down and health() > 0.35:
 		down = false
 		goal_text = "Getting up, slowly"
@@ -211,6 +497,8 @@ func add_memory(text: String, salience: float) -> void:
 	memories.append({"day": dnum, "time": t, "text": text, "salience": salience})
 	if memories.size() > 30:
 		memories.remove_at(0)
+	if mind != null:
+		mind.on_memory(text, salience)
 
 
 func add_affection(other, amount: float) -> void:
@@ -231,25 +519,10 @@ func add_grudge(other, amount: float, reason: String) -> void:
 	_consider_scheme(other)
 
 
-## Grudges climb a ladder (systems-map.md §13). In this slice the top rung is theft.
+## Grudges climb a ladder (systems-map.md §13): crime.gd picks the rung.
 func _consider_scheme(other) -> void:
-	var g: float = rel_to(other.id)["grudge"]
-	var hot_headed := tv("pride") > 0.55 and (tv("temper") > 0.6 or tv("courage") > 0.7)
-	if hot_headed and g >= 0.4 and not challenged.has(other.id) and other.role != "prior" and not down:
-		sim.combat.issue_challenge(self, other)
-		return
-	if not scheme.is_empty():
-		return
-	if g < THEFT_GRUDGE:
-		return
-	var pettiness := tv("pride") * 0.4 + tv("greed") * 0.3 + (1.0 - tv("honesty")) * 0.3
-	if pettiness < 0.55:
-		sim.log_event("%s is giving %s the cold shoulder." % [sim.link(self), sim.link(other)], true)
-		return
-	scheme = {"type": "steal", "target": other.id, "stage": "waiting"}
-	add_memory("Decided %s must lose something precious." % other.short_name(), 0.9)
-	sim.log_event("%s decides %s must lose something precious. (Waiting for an empty dormitory.)" % [sim.link(self), sim.link(other)], false)
-	say("(thinking dark thoughts about %s)" % other.given_name)
+	if sim.crime != null:
+		sim.crime.consider_grudge(self, other)
 
 
 func say(text: String) -> void:
@@ -258,21 +531,27 @@ func say(text: String) -> void:
 
 
 func bark(kind: String, subs: Dictionary = {}) -> void:
-	if rng.randf() < 0.15:
-		say(catchphrase)
-	else:
+	# Pick the line first even when hushed, so a lecture does not shift everyone's random rolls.
+	var line: String = catchphrase
+	if rng.randf() >= 0.15:
 		var all_subs := subs.duplicate()
 		all_subs["focus"] = sim.focus["short"]
-		say(Lines.pick(rng, kind, all_subs))
+		line = Lines.pick(rng, kind, all_subs)
+	if sim.progression != null and sim.progression.lecture_hush(self):
+		return   # quiet during a lecture
+	say(line)
 
 
 func new_day() -> void:
+	if age >= 68 and rng.randf() < float(age - 64) * 0.0015:
+		die("old age")
+		return
 	fortune = 0.0
 	prayed_minutes = 0.0
 	done_events.clear()
 	chores_done = false
 	blocked.clear()
-	var pious := role == "prior" or role == "incense" or rng.randf() < 0.25 + 0.75 * tv("piety")
+	var pious := role == "prior" or role == "incense" or ordained or rng.randf() < 0.25 + 0.75 * tv("piety")
 	attending = {"prayer": pious, "breakfast": role != "cook", "lunch": role != "cook", "supper": role != "cook"}
 	if pious or role == "cook":
 		wake_minute = 285.0
@@ -286,12 +565,27 @@ func new_day() -> void:
 			add_grudge(sim.by_id[k], 0.08, "still think about it every night")
 		else:
 			rel[k]["grudge"] = maxf(0.0, g - 0.03)
+	if mind != null:
+		mind.new_day()
 
 
 # ---------------------------------------------------------------- simulation tick
 
+var hold_until := 0.0   # busy with a joint action until this sim time
+
+
 func tick(m: float) -> void:
-	hunger = minf(1.0, hunger + 0.0011 * m)
+	if gone or dead:
+		return
+	# Where this minute's walk starts, for drawing it smoothly (see _process).
+	_trail = PackedVector2Array([_sim_pos()])
+	if activity == "eat" and sim.kitchen.food_for(self):
+		hunger = maxf(0.0, hunger - 0.045 * m)   # a bowl actually fills you, minute by minute
+		goal_text = "Eating " + sim.kitchen.meal["dish"]
+	else:
+		hunger = minf(1.0, hunger + 0.0011 * m)
+		if activity == "eat":
+			goal_text = "Waiting for food"
 	if asleep:
 		energy = minf(1.0, energy + m / 400.0)
 	else:
@@ -300,6 +594,15 @@ func tick(m: float) -> void:
 	if hunger > 0.7:
 		mood = maxf(-1.0, mood - m * 0.0005)
 	_heal(m)
+	if mind != null:
+		mind.tick(m)
+	if rescuer != null:
+		if hostile_drag:
+			sim.outdoors.update_drag_distress(self)
+		if not get("controlled") and not down:
+			if not sim.contested_drag_enabled or sim.total_minutes - rescuer.drag_moved_at >= 3.0:
+				sim.outdoors.try_break_drag(self)
+		return
 	if down:
 		return
 
@@ -316,17 +619,55 @@ func tick(m: float) -> void:
 		reconsider()
 
 
+var approach_target
+var approach_destination := Vector2i(-1, -1)
+var approach_case: Dictionary = {}
+
+
+func _approach_in_range() -> bool:
+	if not is_instance_valid(approach_target) or approach_target.dead or approach_target.gone:
+		return false
+	var delta: Vector2i = approach_target.tile - tile
+	return absi(delta.x) + absi(delta.y) <= 2 and map.in_view(tile, approach_target.tile)
+
+
 func _walk(m: float) -> void:
-	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence"))
-	while move_progress >= 1.0 and not path.is_empty():
+	var pursuing: bool = is_instance_valid(approach_target) and not approach_target.dead and not approach_target.gone
+	if pursuing and map.in_view(tile, approach_target.tile) and approach_target.tile != approach_destination:
+		approach_destination = approach_target.tile
+		if not approach_case.is_empty():
+			approach_case["last_seen"] = approach_destination
+		path = map.find_path(tile, approach_destination)
+	var hurry := 1.35 if pursuing and not approach_case.is_empty() and map.in_view(tile, approach_target.tile) else 1.0
+	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry
+	if burden != "" and sim.get("cultivation") != null:
+		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
+	while move_progress >= 1.0 and not path.is_empty() and not _approach_in_range():
+		if rescue_patient != null and goal_key.begins_with("w:evacuate:") and not sim.outdoors.evacuation_passable(path[0]):
+			sim.outdoors.route_evacuation(self)
+			return
+		if rescue_patient != null and not map.walkable(path[0]):
+			_abort()
+			return
 		move_progress -= 1.0
 		tile = path.pop_front()
+		if rescue_patient != null:
+			rescue_patient.tile = tile
+		_trail.append(map.tile_center(tile))
 		sim.on_step(self, tile)
+	if _approach_in_range():
+		path.clear()
+		if not plan.is_empty():
+			_next_step()
 	if path.is_empty():
 		move_progress = 0.0
 
 
 func _do_activity(m: float) -> void:
+	if activity == "eat" and not sim.kitchen.food_for(self):
+		if _meal_due() and sim.kitchen.meal.get("grade", "") != "missed":
+			return   # The eating timer starts when a server reaches this table.
+		activity_left = 0.0
 	activity_left -= m
 	if activity == "pray":
 		prayed_minutes += m
@@ -336,7 +677,11 @@ func _do_activity(m: float) -> void:
 		activity_left = 0.0
 	elif activity == "train":
 		fighting = minf(1.0, fighting + m * 0.0002 * (2.0 if sim.focus["blessing"] == "combat" else 1.0))
+	if activity != "":
+		sim.cultivation.on_activity(self, activity, m)
 	if activity_left <= 0.0:
+		if activity in ["train", "breathe", "meditate"] and sim.get("progression") != null:
+			sim.progression.on_practice(self)
 		var cb := activity_done
 		activity = ""
 		asleep = false
@@ -346,14 +691,24 @@ func _do_activity(m: float) -> void:
 			cb.call()
 
 
+var held_stance := "horse"
+
+
 func _next_step() -> void:
 	var step: Dictionary = plan.pop_front()
+	approach_target = step.get("approach")
+	approach_case = step.get("case", {})
 	if step.has("walk"):
+		approach_destination = step["walk"]
+		face_tile = Vector2i(-1, -1)
+		face_who = null
 		path = map.find_path(tile, step["walk"])
 		if step.has("text"):
 			goal_text = step["text"]
 	elif step.has("act"):
 		activity = step["act"]
+		if activity == "train":
+			held_stance = str(step.get("stance", "horse"))
 		var mins: float = step.get("mins", 0.0)
 		if step.has("until"):
 			mins = float(step["until"]) - sim.minute_of_day()
@@ -363,6 +718,8 @@ func _next_step() -> void:
 		cover_text = step.get("cover", "")
 		activity_done = step.get("done", Callable())
 		asleep = activity == "sleep" or activity == "nap"
+		face_who = step.get("face_who", null)
+		face_tile = step.get("face", _auto_face(activity))
 		if step.has("bark"):
 			if rng.randf() < 0.5:
 				bark(step["bark"])
@@ -390,12 +747,11 @@ func candidates() -> Array:
 	elif energy < 0.1:
 		c.append({"key": "sleep", "score": 0.9})
 
-	# The plot. A waiting thief watches for an empty dormitory; a carrying thief hides the loot.
-	if not scheme.is_empty() and not night:
-		if scheme["stage"] == "waiting" and sim.theft_window(self, sim.by_id[scheme["target"]]):
-			c.append({"key": "steal", "score": 1.2})
-		elif scheme["stage"] == "carrying":
-			c.append({"key": "hide_loot", "score": 1.2})
+	# Schemes, thefts and answering them (crime.gd); investigations, hearings, punishments (discipline.gd).
+	c.append_array(sim.crime.candidates(self, night))
+	c.append_array(sim.law.candidates(self, night))
+	if sim.get("word") != null:
+		c.append_array(sim.word.candidates(self, night))   # witnesses run to Elders, Elders come for culprits (word.gd)
 
 	# A beast in the temple: the brave fight it, everyone else hides (npc-minds.md §4).
 	if sim.combat.beast_active():
@@ -404,6 +760,14 @@ func candidates() -> Array:
 			c.append({"key": "fight_beast", "score": 1.1})
 		else:
 			c.append({"key": "hide", "score": 1.1})
+
+	# Fire, smoke, chimneys (environment_sim.gd): the brave fight fire, everyone flees smoke.
+	if sim.get("env") != null:
+		var es: Dictionary = sim.env.suggest_for(self)
+		if not es.is_empty():
+			c.append({"key": es["key"], "score": es["score"]})
+		if sim.temple_resilience_enabled and sim.env.seeks_warmth(self):
+			c.append({"key": "warm_up", "score": 1.09 if night else 1.0})
 
 	# Role duties.
 	if role == "prior" and not sim.daily_posted and m >= 270.0 and m < 315.0:
@@ -417,16 +781,23 @@ func candidates() -> Array:
 	for ev in sim.events_today:
 		var kind: String = ev["kind"]
 		var ev_id: String = ev["id"]
-		if kind == "meal" and role == "cook" and m >= float(ev["start"]) - 45.0 and m < float(ev["end"]) and not done_events.has("cook:" + ev_id):
-			c.append({"key": "cook:" + ev_id, "score": 0.97})
-		if (kind == "prayer" or kind == "meal" or kind == "duel") and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
+		if kind == "meal" and (role == "cook" or sim.kitchen.is_deputy(self, ev)) and m >= float(ev["start"]) - 45.0 and m < float(ev["end"]) and not done_events.has("cook:" + ev_id):
+			var score := 1.08 if sim.kitchen.is_deputy(self, ev) else 0.97
+			if sim.elder_duties_enabled and not sim.combat.beast_active():
+				var route: Array = map.find_path(tile, map.COOK_SPOT)
+				var lead: float = sim.kitchen.PREP_MINUTES + sim.kitchen.STOVE_MINUTES + THINK_EVERY
+				lead += float(route.size()) / (WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")))
+				if m >= float(ev["start"]) - lead:
+					score = maxf(score, 1.05)
+			c.append({"key": "cook:" + ev_id, "score": score})
+		if (kind == "prayer" or kind == "meal" or kind == "duel" or ev.has("spot")) and attending.get(ev_id, false) and not done_events.has(ev_id) and not ev.get("resolved", false):
 			var lead := lead_minutes + _travel_minutes(ev["room"])
 			if m >= float(ev["start"]) - lead and m < float(ev["end"]) - 5.0:
 				var fighter: bool = kind == "duel" and (ev["a"] == id or ev["b"] == id)
 				c.append({"key": "attend:" + ev_id, "score": 1.05 if fighter else 0.95})
 		if kind == "chores" and m >= float(ev["start"]) and m < float(ev["end"]):
 			in_chores = true
-			if (role == "outer" or role == "incense") and not chores_done and duty_room != "":
+			if not chores_done and job != "":
 				c.append({"key": "chores", "score": 0.45 + 0.45 * tv("diligence")})
 				c.append({"key": "slack", "score": (1.0 - tv("diligence")) * 0.75 + (0.1 if mood < -0.2 else 0.0) + _jitter("slack")})
 
@@ -437,19 +808,51 @@ func candidates() -> Array:
 			c.append({"key": "train", "score": (0.3 + 0.4 * tv("diligence") + _jitter("train")) * free_mult})
 			if health() > 0.75:
 				c.append({"key": "spar", "score": (0.2 + 0.25 * tv("diligence") + 0.2 * tv("temper") + _jitter("spar")) * free_mult})
-		c.append({"key": "chat", "score": (0.25 + 0.4 * tv("sociability") + _jitter("chat")) * free_mult})
+		var chat_score := (0.25 + 0.4 * tv("sociability") + _jitter("chat")) * free_mult
+		if sim.social_threads_enabled:
+			var threads = sim.conversations.threads
+			if not threads.next_meeting(self).is_empty():
+				c.append({"key": "social_meeting", "score": 0.88})
+			if not in_chores and threads.wanted_person(self, sim.conversations) != null:
+				chat_score = maxf(chat_score, 0.86)
+		c.append({"key": "chat", "score": chat_score})
 		var unread := 0.2 if notices_read < sim.notices_version else -0.1
 		c.append({"key": "board", "score": (0.15 + 0.3 * tv("curiosity") + unread + _jitter("board")) * free_mult})
 		c.append({"key": "well", "score": (0.15 + (0.2 if mood < 0.0 else 0.0) + _jitter("well")) * free_mult})
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
+	c.append_array(sim.progression.candidates(self, m))
+	c.append_array(sim.cultivation.candidates(self, m, night, in_chores))
+
+	if mind != null:
+		c.append_array(mind.candidates(night, in_chores))
+
+	# The Season's own goals: the Great Bell, fire buckets, raids and hidden hearts (season.gd).
+	c.append_array(sim.season.extra_candidates(self))
+
+	c.append_array(sim.kitchen.candidates_for(self, night, in_chores))
+	if sim.elders != null:
+		c.append_array(sim.elders.candidates_for(self, m, night))
+	if sim.outdoors != null:
+		c.append_array(sim.outdoors.candidates(self, night, in_chores))
+
+	c.append_array(sim.rituals.candidates_for(self, m, night))   # rites, drum, sticks, Ghost Month (rituals.gd)
+	# Breakage, rubble and the Guardian Array (structures.gd).
+	if sim.structures != null:
+		c.append_array(sim.structures.candidates_for(self))
 
 	var now: float = sim.total_minutes
 	return c.filter(func(x): return float(blocked.get(x["key"], -1.0)) < now)
 
 
 func reconsider() -> void:
-	if down or fight != null:
+	if down or fight != null or gone or rescue_patient != null or rescuer != null:
 		return
+	if sim.live_confrontations and sim.law.serving_sentence(self):
+		return
+	if goal_key in ["enforce_chores", "favour:ask"] and (not path.is_empty() or not plan.is_empty()):
+		return   # on their way to someone (an Elder's round, asking the player a favour)
+	if hold_until > sim.total_minutes and activity != "":
+		return   # someone asked for this person's time and they are giving it
 	var cands := candidates()
 	var best = null
 	var best_score := -1.0
@@ -472,7 +875,7 @@ func switch_goal(key: String) -> void:
 	var was_attending := goal_key.begins_with("attend:") and activity != ""
 	_abort()
 	goal_key = key
-	if key == "steal" and was_attending:
+	if key == "crime_steal" and was_attending:
 		bark("excuse")
 	plan = make_plan(key)
 	if plan.is_empty():
@@ -486,6 +889,13 @@ func _block(key: String) -> void:
 
 
 func _abort() -> void:
+	if rescuer != null:
+		rescuer._abort()
+	if rescue_patient != null:
+		sim.outdoors.drop_rescue_patient(self)
+	burden = ""   # whatever you were hauling, you put down
+	approach_target = null
+	approach_case = {}
 	path.clear()
 	move_progress = 0.0
 	plan.clear()
@@ -504,7 +914,7 @@ func _release_spots() -> void:
 
 
 func _travel_minutes(room_id: String) -> float:
-	var target := TempleMap.BOARD_FRONT
+	var target: Vector2i = map.BOARD_FRONT
 	if map.rooms.has(room_id):
 		var r: Rect2i = map.rooms[room_id]["rect"]
 		target = r.get_center()
@@ -515,44 +925,58 @@ func _travel_minutes(room_id: String) -> float:
 # ---------------------------------------------------------------- plans
 
 func make_plan(key: String) -> Array:
+	if key.begins_with("season:"):
+		return sim.season.plan_for(self, key)
+	if key.begins_with("env"):
+		return EnvReactions.plan_for(self, key)
 	if key.begins_with("attend:"):
 		return _plan_event(sim.event_by_id(key.substr(7)))
+	if key.begins_with("mind:"):
+		return mind.make_plan(key.substr(5)) if mind != null else []
+	if key.begins_with("elders:"):
+		return sim.elders.make_plan(self, key)
+	if key.begins_with("kitchen:"):
+		return sim.kitchen.make_plan(self, key)
+	if key.begins_with("w:"):
+		return sim.outdoors.make_plan(self, key)
+	if key.begins_with("rite:"):
+		return sim.rituals.make_plan(self, key.substr(5))
+	if key.begins_with("works:"):
+		return sim.structures.make_plan(self, key)
 	if key.begins_with("cook:"):
 		var ev: Dictionary = sim.event_by_id(key.substr(5))
-		return [{"walk": TempleMap.COOK_SPOT, "text": "Hurrying to the stove"},
+		return [{"walk": map.COOK_SPOT, "text": "Hurrying to the stove"},
 			{"act": "cook", "until": ev["end"], "text": "Cooking and serving %s" % ev["name"].to_lower(), "bark": "cook",
 				"done": _finish_cooking.bind(key)}]
 	match key:
+		"social_meeting":
+			return sim.conversations.threads.meeting_steps(self)
+		"warm_up":
+			return sim.env.warming_plan(self)
 		"sleep":
-			return [{"walk": bed_tile, "text": "Going to bed"}, {"call": _arrive_bed},
+			var stow: Array = sim.gear.plan_stow(self) if sim.get("gear") != null else []
+			return stow + [{"walk": bed_tile, "text": "Going to bed"}, {"call": _arrive_bed},
 				{"act": "sleep", "mins": 600.0, "text": "Sleeping", "done": _on_wake}]
 		"chores":
-			return _plan_dust()
+			if job == "dust":
+				return _plan_dust()
+			return sim.progression.plan_job(self)
 		"slack":
-			var spot: Vector2i = TempleMap.NAP_SPOT if rng.randf() < 0.6 else map.random_courtyard_tile(rng)
+			var spot: Vector2i = map.NAP_SPOT if rng.randf() < 0.6 else map.random_courtyard_tile(rng)
 			return [{"walk": spot, "text": "Wandering away from chores"},
 				{"act": "nap", "mins": 40.0, "text": "Napping instead of dusting", "bark": "slack", "done": _slacked}]
 		"post_notices":
-			return [{"walk": TempleMap.BOARD_FRONT, "text": "Carrying today's notices"},
+			return [{"walk": map.BOARD_FRONT, "text": "Carrying today's notices"},
 				{"act": "post", "mins": 5.0, "text": "Pinning today's notices", "bark": "post",
 					"done": Callable(sim, "post_daily_notices").bind(self)}]
 		"light_incense":
-			return [{"walk": TempleMap.INCENSE_SPOT, "text": "Fetching fresh incense"},
+			return [{"walk": map.INCENSE_SPOT, "text": "Fetching fresh incense"},
 				{"act": "incense", "mins": 4.0, "text": "Lighting incense at the altar", "bark": "incense",
 					"done": Callable(sim, "light_incense").bind(self)}]
 		"post_lost":
-			return [{"walk": TempleMap.BOARD_FRONT, "text": "Taking a notice to the board"},
+			return [{"walk": map.BOARD_FRONT, "text": "Taking a notice to the board"},
 				{"act": "post", "mins": 4.0, "text": "Pinning up a LOST notice",
 					"done": Callable(sim, "post_lost_notice").bind(self)}]
-		"steal":
-			var victim = sim.by_id[scheme["target"]]
-			return [{"walk": victim.bed_tile, "text": "Sneaking to %s's chest" % victim.short_name()},
-				{"act": "steal", "mins": 3.0, "text": "Opening %s's chest" % victim.short_name(), "cover": "Rummaging near a bed",
-					"done": Callable(sim, "do_theft").bind(self, victim)}]
-		"hide_loot":
-			return [{"walk": TempleMap.HIDE_SPOT, "text": "Carrying something hidden in a sleeve"},
-				{"act": "hide", "mins": 2.0, "text": "Hiding the loot in a hollow log", "cover": "Poking around the woodshed",
-					"done": Callable(sim, "hide_loot").bind(self)}]
 		"fight_beast":
 			return [{"call": _approach_beast}]
 		"hide":
@@ -582,31 +1006,45 @@ func make_plan(key: String) -> Array:
 			var near: Vector2i = friend.tile + Vector2i(1, 0)
 			if not map.walkable(near):
 				near = friend.tile
+			if sim.conversations_enabled:
+				var step := {"walk": near, "text": "Looking for %s to talk" % friend.short_name()}
+				if sim.live_confrontations:
+					step["approach"] = friend
+				return [step,
+					{"call": sim.conversations.approach.bind(self, friend)}]
 			return [{"walk": near, "text": "Looking for %s to chat" % friend.short_name()},
-				{"act": "chat", "mins": 10.0, "text": "Chatting with %s" % friend.short_name(),
+				{"act": "chat", "mins": 10.0, "text": "Chatting with %s" % friend.short_name(), "face_who": friend,
 					"done": Callable(sim, "chat_finished").bind(self, friend)}]
 		"board":
-			var spot: Vector2i = TempleMap.BOARD_FRONT + Vector2i(rng.randi_range(-2, 2), rng.randi_range(0, 1))
+			var spot: Vector2i = map.BOARD_FRONT + Vector2i(rng.randi_range(-2, 2), rng.randi_range(0, 1))
 			if not map.walkable(spot):
-				spot = TempleMap.BOARD_FRONT
+				spot = map.BOARD_FRONT
 			return [{"walk": spot, "text": "Going to read the notice board"},
 				{"act": "read", "mins": 5.0, "text": "Reading the notice board", "bark": "board",
 					"done": Callable(sim, "read_board").bind(self)}]
 		"well":
-			return [{"walk": TempleMap.WELL_SIDE, "text": "Walking to the well"},
+			return [{"walk": map.WELL_SIDE, "text": "Walking to the well"},
 				{"act": "sit", "mins": 20.0, "text": "Sitting by the well", "bark": "well", "done": _rested}]
 		"wander":
 			return [{"walk": map.random_courtyard_tile(rng), "text": "Strolling the courtyard"},
 				{"act": "look", "mins": 5.0, "text": "Looking at the clouds"}]
-	return []
+	if key.begins_with("word_"):
+		return sim.word.make_plan(self, key)
+	if key.begins_with("crime_"):
+		return sim.crime.make_plan(self, key)
+	if key.begins_with("law_"):
+		return sim.law.make_plan(self, key)
+	return sim.cultivation.make_plan(self, key)
 
 
 func _plan_event(ev: Dictionary) -> Array:
 	if ev.is_empty():
 		return []
+	if Progression.MY_KINDS.has(ev["kind"]):
+		return sim.progression.plan_event(self, ev)
 	if ev["kind"] == "duel":
 		if ev["a"] == id or ev["b"] == id:
-			var spot: Vector2i = Combat.DUEL_SPOT_A if ev["a"] == id else Combat.DUEL_SPOT_B
+			var spot: Vector2i = map.DUEL_SPOT_A if ev["a"] == id else map.DUEL_SPOT_B
 			return [{"walk": spot, "text": "Walking out to the duel"},
 				{"act": "await_duel", "until": ev["end"], "text": "Waiting for the duel, cracking knuckles"}]
 		var ring: Vector2i = sim.duel_watch_spot(self)
@@ -614,7 +1052,7 @@ func _plan_event(ev: Dictionary) -> Array:
 			{"act": "watch", "until": ev["end"], "text": "Watching the duel", "done": _finish_watch.bind(ev)}]
 	if ev["kind"] == "prayer":
 		if role == "prior":
-			return [{"walk": TempleMap.PRIOR_SPOT, "text": "Walking to lead prayer"},
+			return [{"walk": map.PRIOR_SPOT, "text": "Walking to lead prayer"},
 				{"act": "lead_prayer", "until": ev["end"], "text": "Leading morning prayer", "done": _finish_prayer.bind(ev)}]
 		var c: Vector2i = sim.claim_cushion(self)
 		if c.x < 0:
@@ -623,7 +1061,7 @@ func _plan_event(ev: Dictionary) -> Array:
 		return [{"walk": c, "text": "Walking to morning prayer"},
 			{"act": "pray", "until": ev["end"], "text": "Praying at dawn", "bark": "pray", "done": _finish_prayer.bind(ev)}]
 	# Meals: walk to the door, then pick a seat based on who is already sitting where.
-	return [{"walk": TempleMap.REFECTORY_ENTRY, "text": "Walking to %s" % ev["name"].to_lower()},
+	return [{"walk": map.REFECTORY_ENTRY, "text": "Walking to %s" % ev["name"].to_lower()},
 		{"call": _choose_seat.bind(ev)}]
 
 
@@ -645,9 +1083,16 @@ func _plan_dust() -> Array:
 	var t: Vector2i = map.dustiest_tile(duty_room, id)
 	if t.x < 0:
 		return []
-	return [{"walk": t, "text": "Off to dust the %s" % map.room_name(duty_room)},
-		{"act": "dust", "mins": 6.0 - 3.0 * tv("diligence"), "text": "Dusting the %s" % map.room_name(duty_room),
-			"bark": "dust", "done": _dusted.bind(t)}]
+	var mins: float = 6.0 - 3.0 * tv("diligence")
+	var how := "Dusting the %s" % map.room_name(duty_room)
+	var fetch: Array = []
+	if not has_tool("broom") and sim.get("gear") != null:
+		fetch = sim.gear.plan_fetch(self, "broom")
+		if fetch.is_empty():   # every broom is out: a rag and twice the time
+			mins *= 1.8
+			how = "Dusting the %s by hand (no broom left in the woodshed)" % map.room_name(duty_room)
+	return fetch + [{"walk": t, "text": "Off to dust the %s" % map.room_name(duty_room)},
+		{"act": "dust", "mins": mins, "text": how, "bark": "dust", "done": _dusted.bind(t)}]
 
 
 # ---------------------------------------------------------------- step callbacks
@@ -677,8 +1122,21 @@ func _finish_watch(ev: Dictionary) -> void:
 	done_events[ev["id"]] = true
 
 
+func change_robe(padded: bool) -> bool:
+	if not sim.temple_resilience_enabled or tile != bed_tile or down or dead or gone:
+		return false
+	clothing = "padded_robe" if padded else "robe"
+	return true
+
+
 func _arrive_bed() -> Array:
 	sim.check_chest(self)
+	if sim.temple_resilience_enabled:
+		var bed_temp: float = sim.env.temp_at(bed_tile)
+		if bed_temp < 6.0:
+			change_robe(true)
+		elif bed_temp >= 16.0:
+			change_robe(false)
 	return []
 
 
@@ -694,17 +1152,31 @@ func _finish_prayer(ev: Dictionary) -> void:
 		sim.grant_fortune(self, prayed_minutes)
 
 
+## A meal is on now, or its gong is close: someone who sat down early waits for the food
+## instead of giving up and missing the meal.
+func _meal_due() -> bool:
+	var m: float = sim.minute_of_day()
+	for ev in sim.events_today:
+		if ev["kind"] == "meal" and m >= float(ev["start"]) - 30.0 and m < float(ev["end"]):
+			return true
+	return false
+
+
 func _finish_meal(ev: Dictionary) -> void:
 	done_events[ev["id"]] = true
+	if not sim.kitchen.food_for(self):
+		_release_spots()
+		return
 	hunger = 0.0
 	mood = minf(1.0, mood + 0.05)
+	sim.kitchen.on_eat(self, ev)
 	sim.meal_finished(self)
 	_release_spots()
 
 
 func _finish_cooking(key: String) -> void:
 	done_events[key] = true
-	hunger = 0.0
+	sim.kitchen.on_cook_done(self, key.substr(5))
 
 
 func _dusted(t: Vector2i) -> void:
@@ -720,6 +1192,15 @@ func _slacked() -> void:
 
 
 func _trained() -> void:
+	if mind != null and mind.pending.has("sabotaged"):
+		var by_id_: int = int(mind.pending["sabotaged"])
+		mind.pending.erase("sabotaged")
+		take_hit("bruise", 0.12)
+		sim.log_event("The head of %s's staff flies off mid-swing and hits them in the face." % sim.link(self), true)
+		mind.feel("shame", 0.3)
+		mind.feel("suspicion", 0.4)
+		if sim.by_id.has(by_id_):
+			mind.remember("My staff was loosened. I think %s did it." % sim.by_id[by_id_].short_name(), 0.6, [], [], [], -0.3)
 	energy = maxf(0.0, energy - 0.05)
 	mood = minf(1.0, mood + 0.05)
 
@@ -730,12 +1211,59 @@ func _rested() -> void:
 
 # ---------------------------------------------------------------- drawing (placeholder art)
 
-func _process(delta: float) -> void:
+var _art = null   # the layered HD-2D sprite, when the generated art is present
+var _trail := PackedVector2Array()   # where this minute's walk started, then each tile reached
+
+
+func get_portrait(expression: String) -> Texture2D:
+	return _art.get_portrait(expression) if is_instance_valid(_art) else null
+
+
+## Where the sim has this person right now (tile, plus part of the way to the next one).
+func _sim_pos() -> Vector2:
 	var p: Vector2 = map.tile_center(tile)
 	if not path.is_empty():
 		p = p.lerp(map.tile_center(path[0]), clampf(move_progress, 0.0, 1.0))
+	return p
+
+
+## The point a fraction t of the way along a polyline (by length).
+static func _along(pts: PackedVector2Array, t: float) -> Vector2:
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i - 1].distance_to(pts[i])
+	if total <= 0.001 or total > 32.0 * 12.0:   # standing still, or moved by something other than walking
+		return pts[pts.size() - 1]
+	var want := total * t
+	for i in range(1, pts.size()):
+		var seg := pts[i - 1].distance_to(pts[i])
+		if want <= seg:
+			return pts[i - 1].lerp(pts[i], want / maxf(seg, 0.001))
+		want -= seg
+	return pts[pts.size() - 1]
+
+
+func _process(delta: float) -> void:
+	if _art == null and sim != null and DiscipleSprite2D.available() and not _art_tried:
+		_art_tried = true
+		_art = DiscipleSprite2D.new()
+		add_child(_art)
+		_art.setup(self)
+		queue_redraw()
+	# The sim moves in whole game minutes (so saved Seasons replay exactly), and someone can walk
+	# several tiles in one minute. Drawing them where the sim left them would make them hop a few
+	# tiles at a time, so they are drawn along the tiles they walked this minute, as far through
+	# it as the clock is through the next one.
+	var p: Vector2 = _sim_pos()
+	var carry = sim.get("_min_carry") if sim != null else null
+	if carry != null and _trail.size() > 0:
+		var pts := _trail.duplicate()
+		pts.append(p)
+		p = _along(pts, clampf(float(carry), 0.0, 1.0))
 	# Spread people on the same tile a little so they don't stack perfectly.
 	position = p + Vector2((id % 3) - 1, (id % 2)) * 3.0
+	if rescuer != null:
+		position = rescuer.position + Vector2(8, -8)
 	if bark_left > 0.0:
 		bark_left -= delta
 	if hit_flash > 0.0:
@@ -747,32 +1275,42 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	if selected:
 		draw_arc(Vector2.ZERO, 16, 0, TAU, 24, Color(1, 0.9, 0.2), 2.5)
+	if dead:
+		draw_rect(Rect2(Vector2(-18, -3), Vector2(34, 12)), Color(0.92, 0.90, 0.84))   # a white cloth over the body
+		draw_rect(Rect2(Vector2(-18, -3), Vector2(34, 12)), Color(0.5, 0.48, 0.44), false, 1.0)
+		draw_rect(Rect2(Vector2(-3, -8), Vector2(2, 9)), Color(0.85, 0.75, 0.4))      # an incense stick by the head
+		draw_circle(Vector2(-2, -9), 1.5, Color(1.0, 0.5, 0.2))
+		draw_string(font, Vector2(-30, 26), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(0.8, 0.8, 0.8, 0.9))
+		return
 	if down:
 		draw_rect(Rect2(Vector2(-14, -2), Vector2(26, 10)), robe)
 		draw_circle(Vector2(-16, 3), 6, skin)
 		draw_string(font, Vector2(-22, -6), "x_x", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.4, 0.4))
 		draw_string(font, Vector2(-30, 26), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.9))
 		return
-	if blade != null:
-		var glow: Color = blade["glow"]
-		draw_line(Vector2(8, 8), Vector2(18, -14), Color(glow, 0.35), 5.0)
-		draw_line(Vector2(8, 8), Vector2(18, -14), glow.lightened(0.3), 2.0)
-	draw_circle(Vector2(0, 4), 10, robe)
-	draw_circle(Vector2(0, -8), 6.5, skin)
-	if hit_flash > 0.0:
+	if _art == null:
+		draw_circle(Vector2(0, 4), 10, robe)
+		draw_circle(Vector2(0, -8), 6.5, skin)
+	# In the cinematic fight view the sprite flashes and the plates carry names and health.
+	var filmed: bool = _art != null and sim != null and sim.get("combat_view") != null and sim.combat_view.active
+	if hit_flash > 0.0 and not filmed:
 		draw_arc(Vector2.ZERO, 14, 0, TAU, 20, Color(1, 0.2, 0.2, 0.9), 3.0)
-	if health() < 0.7:
-		draw_rect(Rect2(Vector2(-12, -22), Vector2(24, 3)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(Vector2(-12, -22), Vector2(24 * health(), 3)), Color(0.9, 0.25, 0.2))
-	if role == "prior":
-		draw_circle(Vector2(0, -14), 3, Color(0.4, 0.2, 0.1))
+	if health() < 0.7 and not filmed:
+		draw_rect(Rect2(Vector2(-12, -56), Vector2(24, 3)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(Vector2(-12, -56), Vector2(24 * health(), 3)), Color(0.9, 0.25, 0.2))
+	if _art == null:
+		Progression.draw_overlays(self)   # the old hair, sash and crown shapes; the layered art draws its own
+	Cultivation.draw_overlays(self)
 	if asleep:
-		draw_string(font, Vector2(8, -14), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.9, 1))
+		draw_string(font, Vector2(24, -40), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.9, 1))
 	if carrying != null and sim.all_seeing:
 		draw_circle(Vector2(9, 6), 3, Color(0.3, 1, 0.5))
-	draw_string(font, Vector2(-30, 26), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.9))
+	if not filmed:
+		draw_string(font, Vector2(-30, -38), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.95))   # just above the head
+	if mind != null:
+		mind.draw_over(self, font)
 	if bark_left > 0.0 and bark_text != "":
 		var w := font.get_string_size(bark_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
-		var r := Rect2(Vector2(-w * 0.5, -40), Vector2(w, 18))
+		var r := Rect2(Vector2(-w * 0.5, -84), Vector2(w, 18))
 		draw_rect(r, Color(1, 0.98, 0.92, 0.92))
 		draw_string(font, r.position + Vector2(5, 13), bark_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.1, 0.08, 0.06))

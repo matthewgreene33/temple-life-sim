@@ -1,0 +1,61 @@
+{
+  "_about": "Generated names. Voice.make_name(rng, kind) picks from patterns.<kind>. Parts are plain tables you can reference as #names.part#.",
+
+  "blade_adj": ["Weeping", "Laughing", "Hungry", "Sleepless", "Polite", "Jealous", "Thirsty", "Lonely", "Furious", "Shy", "Honest", "Very Sharp", "Unforgiving", "Patient", "Singing", "Bitter"],
+  "blade_noun": ["Sword", "Blade", "Edge", "Needle", "Fang", "Moon", "Tooth", "Whisper", "Sorrow", "Answer"],
+  "title_person": ["Abbot", "Elder", "Cook", "Gatekeeper", "Widow", "Bandit King", "Emperor's Nephew", "Ferryman", "Butcher", "Blind Monk", "Grandmother", "Scholar Who Fail Exam"],
+  "verb_s": ["Bite", "Weep", "Sing", "Forgive Nobody", "Remember", "Wait", "Count Your Sins", "Dislike Rain", "Hum at Night", "Want More"],
+  "beast_adj": ["Many-Eyed", "Weeping", "Iron-Scaled", "Hungry", "Boneless", "Ash-Breathing", "Frost-Skinned", "Thousand-Legged", "Upside-Down", "Smiling", "Bald", "Sour", "Unwelcome", "Rude"],
+  "beast_noun": ["Serpent", "Toad", "Centipede", "Ox", "Carp", "Ape", "Crane", "Turtle", "Worm", "Moth", "Hound", "Spider"],
+  "season_noun": ["Ashes", "Plum Rain", "Burnt Congee", "the Long Sweep", "Falling Tiles", "Quiet Bells", "the Lost Bowl", "Many Grudges", "Thin Soup", "the Laughing Crane", "Wet Sandals", "Small Fires", "the Missing Pickle", "Heavy Snow", "Red Lanterns", "the Second Moon", "Cold Tea", "Loud Frogs", "the Borrowed Broom", "Iron Rain"],
+  "technique_verb": ["Steals", "Embraces", "Forgets", "Kicks", "Apologises to", "Swallows", "Ignores", "Sweeps", "Splits", "Waters", "Bows to"],
+  "technique_thing": ["the Moon", "the Mountain", "the River", "the Bowl", "the Sky", "the Pickle Jar", "the Lantern", "Nine Clouds", "the Elder's Eyebrow", "the Bell", "Its Own Tail"],
+  "technique_form": ["Palm", "Fist", "Kick", "Sword Form", "Stance", "Step", "Breathing Method", "Finger", "Elbow (Secret)"],
+  "dharma_a": ["Clear", "Still", "Bright", "Humble", "Patient", "Empty", "Gentle", "True", "Quiet", "Pure", "Wide", "Slow"],
+  "dharma_b": ["Lotus", "Cloud", "Stone", "Pine", "Water", "Mirror", "Lamp", "Bell", "Moon", "Bamboo", "Path", "Bowl"],
+  "sect_a": ["Black Banner", "Nine Poison", "Laughing Wolf", "Iron Lotus", "Silent Crow", "Red Lantern", "Seven Knife", "Drunken Moon", "Hungry Ghost", "Golden Abacus", "White Bone"],
+  "sect_b": ["Sect", "Society", "Gang", "Brotherhood", "Hall", "Valley", "Fist School", "Trading Company (Is Not Trading)"],
+  "pill_a": ["Nine Turn", "Heaven Return", "Jade Marrow", "Thunder Gall", "Small Comfort", "Bone Mending", "Clear Heart", "Ten Thousand Year", "Slightly Better"],
+  "pill_b": ["Pill", "Elixir", "Pellet", "Bolus", "Pill (Do Not Chew)"],
+  "manual_a": ["Secret", "Lost", "Forbidden", "Half-Burnt", "True", "Incomplete", "Upside-Down", "Water-Damaged", "Borrowed"],
+  "manual_b": ["Scripture", "Manual", "Classic", "Record", "Notes", "Diary"],
+  "place_a": ["Weeping", "Cloud", "Crane", "Jade", "Thunder", "Bamboo", "Mist", "Old Woman", "Broken", "Golden", "Hungry"],
+  "place_b": ["Peak", "Valley", "Gorge", "Spring", "Ridge", "Cave", "Pass", "Pond", "Hill", "Waterfall"],
+  "epithet": ["the Very Brave", "Who Sweep Too Much", "the Sleepy", "of the Burnt Bottom", "Who Is Always Hungry", "the Slightly Honest", "Who Fear Frogs", "the Unwashed", "of Many Grudges", "Who Fall Up Stairs", "the Quiet Storm", "Who Is Late", "the Pickle Thief", "Who Talk to the Well", "of the Iron Elbow", "the Second-Best", "Who Laugh at Wrong Time", "the Loyal Broom", "Who Was There", "the Unlucky"],
+  "relic_a": ["Bowl", "Bell", "Broom", "Sandal", "Ladle", "Lamp", "Rosary", "Gourd", "Fan", "Comb", "Teacup"],
+  "cat_a": ["Dumpling", "Abbot", "Small Tiger", "Pickle", "Elder Whiskers", "Fortune", "Mantou", "Trouble", "Ink", "Snow Pea"],
+
+  "patterns": {
+    "blade": [
+      "#names.blade_adj# #element# #names.blade_noun# of the #ordinal# #names.title_person#",
+      "Little #element# Who #names.verb_s#",
+      "#names.blade_adj# #names.blade_noun#",
+      "The #names.blade_noun# That #names.verb_s#",
+      "#element#-#element# #names.blade_noun#",
+      {"t": "#number_word# #element# #names.blade_noun#", "w": 0.6}
+    ],
+    "beast": [
+      "#names.beast_adj# #element# #names.beast_noun#",
+      "#names.beast_adj# #names.beast_noun#",
+      "#names.beast_noun# of the #names.place_a# #names.place_b#",
+      "#element# #names.beast_noun# Who #names.verb_s#",
+      "Great #names.beast_adj# #names.beast_noun#"
+    ],
+    "season": ["Season of #names.season_noun#", "#element# Season", "Season of the #animal_adj.title# #animal.title#"],
+    "technique": [
+      "#number_word# #animal.title#s #names.technique_verb# #names.technique_thing# #names.technique_form#",
+      "#animal_adj.title# #animal.title# #names.technique_form#",
+      "#element# #names.technique_form# of the #ordinal# Patriarch",
+      "#names.blade_adj# #names.technique_form#"
+    ],
+    "dharma": ["#names.dharma_a# #names.dharma_b#", "#names.dharma_b# of #names.dharma_a# Heart"],
+    "sect": ["#names.sect_a# #names.sect_b#", "#names.place_a# #names.place_b# #names.sect_b#"],
+    "pill": ["#names.pill_a# #names.pill_b#", "#element# #names.pill_b# of #number_word# Flavours"],
+    "manual": ["#names.manual_a# #element# #names.manual_b#", "#names.manual_a# #names.manual_b# of the #animal_adj.title# #animal.title#", "#number_word# Breaths #names.manual_b# (#names.manual_a#)"],
+    "place": ["#names.place_a# #names.place_b#", "#names.place_a# #animal.title# #names.place_b#"],
+    "epithet": ["#names.epithet#"],
+    "relic": ["#element# #names.relic_a# of the #ordinal# #names.title_person#", "The #names.blade_adj# #names.relic_a#", "#names.relic_a# That Was There When It Happen"],
+    "cat": ["#names.cat_a#", "Little #names.cat_a#", "Venerable #names.cat_a#"],
+    "horse": ["#colour.title# #element#", "Old #names.blade_adj#", "#number_word# Hooves"]
+  }
+}
