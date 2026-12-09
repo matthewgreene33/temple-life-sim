@@ -119,6 +119,8 @@ static func font(id: String):
 				break
 	if f == null:
 		f = Synth.font_for(id, info(id)["voice"])
+	elif is_perc(id):
+		f.pitch_range = Vector2(0.7, 1.5)   # a drum or block from a SoundFont: low and high strokes, not a melody
 	_fonts[id] = f
 	return f
 

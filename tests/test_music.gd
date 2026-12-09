@@ -57,6 +57,19 @@ func test_midi_running_status_and_tempo() -> void:
 
 # ---------------------------------------------------------------- sound fonts
 
+func test_bundled_soundfonts_load() -> void:
+	var bundled := 0
+	for id in Instruments.LIST.keys():
+		if FileAccess.file_exists("res://assets/soundfonts/%s.sf2" % id):
+			bundled += 1
+			var f = SoundFont.from_sf2("res://assets/soundfonts/%s.sf2" % id)
+			assert_not_null(f, "%s.sf2 loads" % id)
+			if f != null:
+				assert_true(f.zones.size() > 0, "%s.sf2 has playable zones" % id)
+	assert_gte(bundled, 12, "most instruments ship with a SoundFont")
+	assert_true(FileAccess.file_exists("res://assets/soundfonts/GeneralUser-GS-LICENSE.txt"), "the fonts' license ships with them")
+
+
 func test_builtin_fonts_for_every_instrument() -> void:
 	for id in Instruments.LIST.keys():
 		var f = Instruments.font(id)
@@ -65,7 +78,10 @@ func test_builtin_fonts_for_every_instrument() -> void:
 		var mid := int(Instruments.centre(id))
 		var z: Dictionary = f.pick(mid, 100)
 		assert_true(z["stream"] is AudioStreamWAV and z["stream"].data.size() > 1000, "%s has a real sample" % id)
-		assert_between(float(z["pitch"]), 0.5, 2.0, "%s plays mid-range notes near the sample's pitch" % id)
+		if f.source == "built-in":
+			assert_between(float(z["pitch"]), 0.5, 2.0, "%s plays mid-range notes near the sample's pitch" % id)
+		else:
+			assert_between(float(z["pitch"]), 0.25, 4.0, "%s's SoundFont covers its middle range" % id)
 		if not bool(info.get("perc", false)):
 			assert_between(Instruments.fold(id, 20), int(info["lo"]), int(info["hi"]), "%s folds low notes into range" % id)
 			assert_between(Instruments.fold(id, 120), int(info["lo"]), int(info["hi"]), "%s folds high notes into range" % id)
