@@ -132,6 +132,43 @@ func begin(a, b) -> bool:
 	return true
 
 
+## Someone walked up to the player to ask a favour (scripts/player/favours.gd). Opens the
+## conversation window with their request and Agree / Decline. Returns false if it can't open yet.
+func begin_favour(a, player, f: Dictionary) -> bool:
+	if not active.is_empty() or sim.mode.watch or not available(a) or _distance(a, player) > 2:
+		return false
+	if player.asleep or player.is_down() or player.fight != null or player.rescuer != null \
+			or player.activity in ["pray", "eat", "listen", "exam", "hearing", "sleep", "witness", "kneel"]:
+		return false   # wait until they are free
+	if sim.live_confrontations and not sim.map.in_view(a.tile, player.tile):
+		return false
+	if player.activity != "":
+		player._abort()
+	sim.mode._walk_path.clear()
+	sim.mode._pending = {}
+	var session := _session(a, player)
+	session["favour"] = f
+	cooldowns[_pair(a, player)] = sim.total_minutes + COOLDOWN
+	active = session
+	_line(session, a, str(f["ask"]))
+	sim.mode.show_conversation()
+	return true
+
+
+func _answer_favour(session: Dictionary, player, other, agree: bool) -> void:
+	var f: Dictionary = session["favour"]
+	session.erase("favour")
+	if agree:
+		_line(session, player, "Of course. Leave it to me.")
+		_line(session, other, "Thank you! I won't forget it.")
+		sim.mode.favours._accept(f)
+	else:
+		_line(session, player, "I'm sorry, I can't today.")
+		_line(session, other, "Ah. Another time, then.")
+		sim.mode.favours._decline(f)
+	session["exchanges"] = int(session["exchanges"]) + 1
+
+
 ## An NPC has arrived at the person they set out to speak to.
 func approach(a, b) -> Array:
 	if not begin(a, b):
@@ -176,6 +213,8 @@ func choices() -> Array:
 	var out: Array = []
 	if active.is_empty() or int(active["exchanges"]) >= MAX_EXCHANGES:
 		return out
+	if active.has("favour"):
+		return [["favour:accept", "Agree"], ["favour:decline", "Politely decline"]]
 	if is_discipline():
 		return [] if active.get("discipline_answered", false) else [
 			["discipline:acknowledge", "Acknowledge the charge"], ["discipline:listen", "Hear the ruling in silence"]]
@@ -234,6 +273,9 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
+	if id.begins_with("favour:"):
+		_answer_favour(active, player, other, id == "favour:accept")
+		return true
 	if id.begins_with("discipline:"):
 		return sim.word.resolve_confrontation(active["discipline_case"], id.trim_prefix("discipline:"))
 	if id.begins_with("thread:"):

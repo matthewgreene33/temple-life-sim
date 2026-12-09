@@ -53,7 +53,7 @@ func test_cast_is_distinct() -> void:
 
 
 func test_minds_live_three_days() -> void:
-	var sim := H.start(tree, 4243)   # gossip varies by seed; this one is a talkative Season
+	var sim := H.start(tree, 12)   # gossip varies by seed (the player's favours shift it too); this one is a talkative Season
 	assert_not_null(sim, "sim starts")
 	var bad := {}
 	var check := func(s):
