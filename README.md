@@ -142,6 +142,13 @@ menu) and play them where they stand.
 
 The code is in `scripts/music/` (see `music_system.gd` for the overview).
 
+### Debug testing menu
+
+Press **F1** (or the **`** key) during a Season to open the debug menu on the left. It spawns any of
+the fifteen instruments beside you (tick **Put them straight in my hands** to get the small ones in your
+hands), spawns all fifteen at once, or removes whatever it spawned. The game keeps running while it is
+open. To add more buttons, see `add_section()` in `scripts/ui/debug_menu.gd`.
+
 ### What to watch for
 
 At 8x or 16x speed, with All-seeing on, a Season usually shows its first theft within two or three
