@@ -3,6 +3,7 @@ extends RefCounted
 ## recording of a tune (a scroll of music to give someone, one day).
 
 const Instruments = preload("res://scripts/music/instruments.gd")
+const SoundFont = preload("res://scripts/music/sound_font.gd")
 const Perf = preload("res://scripts/music/performance.gd")
 
 const RATE := 22050
@@ -37,6 +38,7 @@ static func render(score, players: Array, max_secs := 120.0) -> PackedFloat32Arr
 			var le := float(w.loop_end)
 			var pos := 0.0
 			var i := 0
+			var adsr := 1.0
 			while start + i < n:
 				if pos >= src.size() - 1:
 					if not looped:
@@ -47,10 +49,15 @@ static func render(score, players: Array, max_secs := 120.0) -> PackedFloat32Arr
 				var fr := pos - k
 				var v := src[k] * (1.0 - fr) + src[mini(k + 1, src.size() - 1)] * fr
 				var env := 1.0
+				if i % 64 == 0:
+					adsr = db_to_linear(SoundFont.env_db(z, float(mini(i, dur)) / RATE))
+					if adsr < 0.00003:
+						break
 				if i > dur:
 					env = 1.0 - float(i - dur) / rel
 					if env <= 0.0:
 						break
+				env *= adsr
 				out[start + i] += v * amp * env
 				pos += step
 				i += 1

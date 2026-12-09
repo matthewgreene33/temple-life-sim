@@ -9,19 +9,23 @@ extends RefCounted
 ##     `user://soundfonts/` or `res://assets/soundfonts/` and that instrument uses it instead.
 ##
 ## The .sf2 reader understands what nearly every free SoundFont uses: presets, instruments, key and
-## velocity ranges, root key overrides, coarse and fine tuning, attenuation, loops and release time.
-## Modulators, filters and LFOs are ignored.
+## velocity ranges, root key overrides, coarse and fine tuning, attenuation, loops and the volume
+## envelope (attack, hold, decay, sustain, release). Modulators, filters and LFOs are ignored.
 
 var name := ""
 var source := "built-in"   # or the .sf2 path
-var zones: Array = []      # {lo, hi, vlo, vhi, stream: AudioStreamWAV, root: float, gain_db, release, loop, fixed}
+var zones: Array = []      # {lo, hi, vlo, vhi, stream: AudioStreamWAV, root: float, gain_db, release, loop, fixed,
+                           #  attack, hold, decay (seconds), sustain_db}
+var pitch_range := Vector2(0.05, 16.0)   # percussion fonts keep near their own pitch
 
 
 func add_zone(lo: int, hi: int, stream: AudioStreamWAV, root: float, opts: Dictionary = {}) -> Dictionary:
 	var z := {"lo": lo, "hi": hi, "vlo": int(opts.get("vlo", 0)), "vhi": int(opts.get("vhi", 127)),
 		"stream": stream, "root": root, "gain_db": float(opts.get("gain_db", 0.0)),
 		"release": float(opts.get("release", 0.2)), "loop": stream.loop_mode != AudioStreamWAV.LOOP_DISABLED,
-		"fixed": bool(opts.get("fixed", false))}
+		"fixed": bool(opts.get("fixed", false)), "attack": float(opts.get("attack", 0.0)),
+		"hold": float(opts.get("hold", 0.0)), "decay": float(opts.get("decay", 0.0)),
+		"sustain_db": float(opts.get("sustain_db", 0.0))}
 	zones.append(z)
 	return z
 
@@ -46,8 +50,22 @@ func pick(note: int, vel: int = 100) -> Dictionary:
 			if d == 0:
 				break
 	var pitch := 1.0 if best["fixed"] else pow(2.0, (float(note) - float(best["root"])) / 12.0)
-	return {"stream": best["stream"], "pitch": clampf(pitch, 0.05, 16.0), "gain_db": best["gain_db"],
-		"release": best["release"], "loop": best["loop"]}
+	return {"stream": best["stream"], "pitch": clampf(pitch, pitch_range.x, pitch_range.y), "gain_db": best["gain_db"],
+		"release": best["release"], "loop": best["loop"], "attack": best["attack"], "hold": best["hold"],
+		"decay": best["decay"], "sustain_db": best["sustain_db"]}
+
+
+## The volume envelope at `age` seconds into a note (before note-off), in dB (0 = full).
+## SoundFont decay falls linearly in dB, reaching -100 dB after `decay` seconds, and stops at sustain.
+static func env_db(z: Dictionary, age: float) -> float:
+	var a: float = z.get("attack", 0.0)
+	if age < a:
+		return linear_to_db(maxf(0.001, age / a))
+	var h: float = z.get("hold", 0.0)
+	var d: float = z.get("decay", 0.0)
+	if d <= 0.0 or age < a + h:
+		return 0.0
+	return maxf(-float(z.get("sustain_db", 0.0)), -100.0 * (age - a - h) / d)
 
 
 # ---------------------------------------------------------------- PCM helpers
@@ -84,6 +102,10 @@ const G_START_COARSE := 4
 const G_END_COARSE := 12
 const G_LOOP_START_COARSE := 45
 const G_LOOP_END_COARSE := 50
+const G_ATTACK := 34
+const G_HOLD := 35
+const G_DECAY := 36
+const G_SUSTAIN := 37
 const G_RELEASE := 38
 const G_INSTRUMENT := 41
 const G_KEY_RANGE := 43
@@ -182,6 +204,9 @@ static func parse_sf2(b: PackedByteArray, preset := -1):
 			var tune: float = _sum(g, pglobal, p, G_COARSE_TUNE) + (_sum(g, pglobal, p, G_FINE_TUNE) + corr) / 100.0
 			var atten: float = _sum(g, pglobal, p, G_ATTENUATION) / 10.0
 			var rel_tc: float = float(g.get(G_RELEASE, -12000)) + float(pglobal.get(G_RELEASE, 0)) + float(p.get(G_RELEASE, 0))
+			var tc := func(oper: int) -> float:   # timecents (instrument, plus the preset's offset) to seconds
+				return pow(2.0, (float(g.get(oper, -12000)) + float(pglobal.get(oper, 0)) + float(p.get(oper, 0))) / 1200.0)
+			var sustain_cb: float = clampf(_sum(g, pglobal, p, G_SUSTAIN), 0.0, 1440.0)
 			var key := "%d:%d:%d:%d:%s" % [s_start, s_end, l_start, l_end, looped]
 			if not cache.has(key):
 				var a: int = smpl[0] + s_start * 2
@@ -192,7 +217,10 @@ static func parse_sf2(b: PackedByteArray, preset := -1):
 				cache[key] = wav_from_bytes(data, rate, l_start - s_start if looped else -1, l_end - s_start if looped else -1)
 			font.add_zone(krange[0], krange[1], cache[key], float(root) - tune,
 				{"vlo": vrange[0], "vhi": vrange[1], "gain_db": -atten * 0.4,
-				"release": clampf(pow(2.0, rel_tc / 1200.0), 0.03, 3.0)})
+				"release": clampf(pow(2.0, rel_tc / 1200.0), 0.03, 3.0),
+				"attack": clampf(tc.call(G_ATTACK), 0.0, 2.0), "hold": clampf(tc.call(G_HOLD), 0.0, 2.0),
+				"decay": clampf(tc.call(G_DECAY), 0.0, 20.0) if g.has(G_DECAY) or pglobal.has(G_DECAY) or p.has(G_DECAY) else 0.0,
+				"sustain_db": sustain_cb / 10.0})
 	if font.zones.is_empty():
 		push_warning("SoundFont preset %s has no playable samples." % font.name)
 		return null

@@ -8,6 +8,7 @@ extends Node2D
 signal finished
 
 const Instruments = preload("res://scripts/music/instruments.gd")
+const SoundFont = preload("res://scripts/music/sound_font.gd")
 
 const MAX_VOICES := 12
 const TILE_PX := 32.0
@@ -182,7 +183,7 @@ func _trigger(m: Dictionary, n: Dictionary) -> void:
 	p.volume_db = base_db
 	p.play()
 	m["active"].append({"p": p, "age": 0.0, "dur": float(n["dur"]), "pitch": pitch, "bend": bend,
-		"db": base_db, "release": float(z["release"]), "loop": bool(z["loop"]), "off": -1.0,
+		"db": base_db, "release": float(z["release"]), "loop": bool(z["loop"]), "off": -1.0, "z": z, "off_db": 0.0,
 		"vib": float(Instruments.info(m["inst"]).get("vibrato", 0.0))})
 
 
@@ -202,14 +203,21 @@ func _update_voices(m: Dictionary, delta: float) -> void:
 		# Note off: looped voices (winds, bow) fade at once; strings, bells and drums ring on a little.
 		if float(a["off"]) < 0.0 and age >= float(a["dur"]):
 			a["off"] = age
+			a["off_db"] = SoundFont.env_db(a["z"], age)
 		if float(a["off"]) >= 0.0:
 			var rel: float = maxf(0.03, float(a["release"]))
 			var k := (age - float(a["off"])) / rel
 			if k >= 1.0 or not p.playing:
 				p.stop()
 				continue
-			p.volume_db = float(a["db"]) + linear_to_db(maxf(0.001, 1.0 - k))
+			p.volume_db = float(a["db"]) + float(a["off_db"]) + linear_to_db(maxf(0.001, 1.0 - k))
 		elif not p.playing:
 			continue
+		else:
+			var e := SoundFont.env_db(a["z"], age)
+			if e <= -90.0:
+				p.stop()
+				continue
+			p.volume_db = float(a["db"]) + e
 		keep.append(a)
 	m["active"] = keep

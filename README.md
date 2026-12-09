@@ -129,8 +129,9 @@ menu) and play them where they stand.
 - **Join in.** Anyone else with an instrument nearby can **Join** the music. The song's parts are
   shared out: drums take the percussion, low instruments the low parts, and one player alone plays
   every part at once.
-- **Sound fonts.** Every instrument has a voice built in code (nothing to download). To use a real
-  one, put a SoundFont named after the instrument in `user://soundfonts/` (on Windows,
+- **Sound fonts.** Twelve instruments ship with a real SoundFont in `assets/soundfonts/` (the nearest
+  instruments from GeneralUser GS, see the README there); the guqin, bangu and gong use voices built
+  in code. To use your own, put a SoundFont named after the instrument in `user://soundfonts/` (on Windows,
   `%APPDATA%\Godot\app_userdata\Temple Life Sim\soundfonts\`), for example `pipa.sf2` or
   `guzheng.sf2`. Its first preset is used.
 - **NPCs** have no MIDI files, so they play **generated Chinese music**: pentatonic modes, four-phrase
