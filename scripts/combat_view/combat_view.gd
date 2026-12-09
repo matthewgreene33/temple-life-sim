@@ -47,6 +47,7 @@ var _title: Label
 var _plates: Array = []         # [{name: Label, bar: ProgressBar, style: Label}] x2
 var _log: RichTextLabel
 var _bars: Array = []
+var _hidden_layers: Array = []  # the HUD layers (season panel, status line...) hidden while watching
 
 
 func _ready() -> void:
@@ -192,6 +193,11 @@ func _start(key) -> void:
 		_say("[i]%s[/i]" % b.title)
 	_root.visible = true
 	sim.ui.visible = false   # the cinematic view takes the whole screen
+	_hidden_layers.clear()
+	for n in sim.find_children("*", "CanvasLayer", true, false):
+		if n != self and n.visible and n.layer < layer:
+			n.visible = false
+			_hidden_layers.append(n)
 
 
 func _stop() -> void:
@@ -200,6 +206,10 @@ func _stop() -> void:
 	_root.visible = false
 	if sim.ui != null:
 		sim.ui.visible = true
+	for n in _hidden_layers:
+		if is_instance_valid(n):
+			n.visible = true
+	_hidden_layers.clear()
 	sim.camera.zoom = _saved_zoom
 	queue.clear()
 	_pending.clear()
@@ -319,6 +329,12 @@ func _impact(beat: Dictionary, _late: bool) -> void:
 	var wound := ""
 	for w in words_for(beat, sim.combat):
 		_float_word(def if not w[2] else att, w[0], w[1])
+	var def_art = def.get("_art")
+	if def_art != null and def_art.has_method("react_hit") and not beat.has("skip"):
+		if beat["hit"]:
+			def_art.react_hit(att.position.x, float(beat.get("dealt", 0.0)) * 8.0)
+		else:
+			def_art.react_miss(att.position.x, str(beat.get("how", "dodge")))
 	if beat["hit"] and not beat.has("skip"):
 		wound = sim.combat.wound_word(float(beat.get("dealt", 0.0)), str(beat.get("dmg", "")))
 	if beat.get("told", false):
@@ -512,6 +528,20 @@ func _build_ui() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	var vig := ColorRect.new()   # darken the edges so the eye goes to the fighters
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+void fragment() {
+	vec2 q = (UV - vec2(0.5, 0.47)) * vec2(1.25, 1.6);
+	float v = smoothstep(0.32, 0.85, length(q));
+	COLOR = vec4(0.03, 0.02, 0.02, v * 0.78);
+}"""
+	var vm := ShaderMaterial.new()
+	vm.shader = sh
+	vig.material = vm
+	_root.add_child(vig)
 	for top in [true, false]:   # letterbox bars
 		var bar := ColorRect.new()
 		bar.color = Color(0, 0, 0, 0.85)

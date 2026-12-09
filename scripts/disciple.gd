@@ -1289,9 +1289,11 @@ func _draw() -> void:
 	if _art == null:
 		draw_circle(Vector2(0, 4), 10, robe)
 		draw_circle(Vector2(0, -8), 6.5, skin)
-	if hit_flash > 0.0:
+	# In the cinematic fight view the sprite flashes and the plates carry names and health.
+	var filmed: bool = _art != null and sim != null and sim.get("combat_view") != null and sim.combat_view.active
+	if hit_flash > 0.0 and not filmed:
 		draw_arc(Vector2.ZERO, 14, 0, TAU, 20, Color(1, 0.2, 0.2, 0.9), 3.0)
-	if health() < 0.7:
+	if health() < 0.7 and not filmed:
 		draw_rect(Rect2(Vector2(-12, -56), Vector2(24, 3)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(Vector2(-12, -56), Vector2(24 * health(), 3)), Color(0.9, 0.25, 0.2))
 	if _art == null:
@@ -1301,7 +1303,8 @@ func _draw() -> void:
 		draw_string(font, Vector2(24, -40), "z z", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.9, 0.9, 1))
 	if carrying != null and sim.all_seeing:
 		draw_circle(Vector2(9, 6), 3, Color(0.3, 1, 0.5))
-	draw_string(font, Vector2(-30, -38), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.95))   # just above the head
+	if not filmed:
+		draw_string(font, Vector2(-30, -38), given_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(1, 1, 1, 0.95))   # just above the head
 	if mind != null:
 		mind.draw_over(self, font)
 	if bark_left > 0.0 and bark_text != "":

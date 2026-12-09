@@ -89,11 +89,44 @@ ATTACKS = {
 # ready stance with a sword: one leg back, both hands on the hilt, blade tilted up (a slow breath)
 ATTACKS['guard'] = [dict(L=(44, 58), R=(-38, 4), aL=(50, 58), aR=(50, 58), blade=b, lean=l)
                     for b, l in [(42, 7), (43, 7.5), (44, 8), (43, 7.5), (42, 7)]]
+# Training-yard stances (the Elders' drills) and the unarmed fighting guard. Each is a held
+# pose with a small drill in it, 5 frames; rendered facing down, right and up.
+_HORSE = dict(L=(80, 88), R=(80, 88), sL=(14, 6), turn=58, lean=4)
+_BOW = dict(L=(66, 72), R=(-52, 0), sL=(8, 0), sR=(8, 0), lean=10)
+_EMPTY = dict(L=(55, 15), R=(40, 96), sL=(2, 0), sR=(10, 4), turn=0, lean=-2)
+ATTACKS['horse'] = [dict(_HORSE, aL=_GC, aR=_GC), dict(_HORSE, aL=_GC, aR=(88, 0)),
+                    dict(_HORSE, aL=_GC, aR=_GC), dict(_HORSE, aL=(88, 0), aR=_GC),
+                    dict(_HORSE, aL=_GC, aR=_GC)]
+ATTACKS['bow'] = [dict(_BOW, aL=(70, 40), aR=_GC), dict(_BOW, aL=_GC, aR=(90, 0), lean=12),
+                  dict(_BOW, aL=_GC, aR=(90, 0), lean=12), dict(_BOW, aL=(70, 40), aR=_GC),
+                  dict(_BOW, aL=(85, 10), aR=_GC, lean=10)]
+ATTACKS['empty'] = [dict(_EMPTY, aL=(62, 40), aR=(30, 100)), dict(_EMPTY, aL=(66, 34), aR=(32, 98)),
+                    dict(_EMPTY, aL=(70, 30), aR=(34, 96), lean=3), dict(_EMPTY, aL=(66, 34), aR=(32, 98)),
+                    dict(_EMPTY, aL=(62, 40), aR=(30, 100))]
+# bare-handed guard between blows: lead hand out, rear fist by the chin, a light bounce
+ATTACKS['fist_guard'] = [dict(L=(30, 40), R=(-28, 12), aL=(72, 48), aR=(46, 108), lean=6 + d)
+                         for d in (0, 0.8, 1.5, 0.8, 0)]
 UNARMED_ATTACKS = ['punch', 'palm', 'kick', 'sweep', 'rising']
 SWORD_ATTACKS = ['slash', 'thrust', 'rising_cut']
 STANCES = ['guard']
+TRAINING = ['horse', 'bow', 'empty', 'fist_guard']   # rendered for down, right and up
 
 # ------------------------------------------------------------------- skeleton
+
+def _turn(d, sx, deg):
+    """Turn a leg direction out about the vertical axis (knees out over the toes)."""
+    if not deg:
+        return d
+    r = math.radians(deg)
+    return V(d[0] * math.cos(r) + sx * d[2] * math.sin(r), d[1], d[2] * math.cos(r) - sx * d[0] * math.sin(r))
+
+
+def _abduct(d, sx, deg):
+    """Swing a leg direction out to its own side by deg (rotation about the forward axis)."""
+    if not deg:
+        return d
+    r = math.radians(deg)
+    return V(d[0] * math.cos(r) + sx * (-d[1]) * math.sin(r), d[1] * math.cos(r), d[2])
 
 def pose(body, anim, frame, nframes):
     """Returns joints dict (model space, y up, facing +z)."""
@@ -118,11 +151,16 @@ def pose(body, anim, frame, nframes):
     elif anim in ATTACKS:
         k = ATTACKS[anim][frame % len(ATTACKS[anim])]
         legs = {'L': k['L'], 'R': k['R']}
+        spread = {'L': k.get('sL', (0, 0)), 'R': k.get('sR', k.get('sL', (0, 0)))}
+        turn = k.get('turn', 0)
         arms = {'L': k['aL'], 'R': k['aR']}
         sway = 0.0
     else:
         raise ValueError(anim)
 
+    if anim not in ATTACKS:
+        spread = {'L': (0, 0), 'R': (0, 0)}
+        turn = 0
     J = {'anim': anim, 'phase': p, 'sway': sway, 'breathe': breathe}
     lean = 0.0
     if anim in ATTACKS:
@@ -135,11 +173,12 @@ def pose(body, anim, frame, nframes):
     # legs (hip -> knee -> ankle), angle +forward (toward +z)
     for side, sx in (('L', 1), ('R', -1)):
         ga, ka = legs[side]
+        st, ss = spread[side]     # sideways spread of thigh and shin (deg): a horse stance from the front
         hp = V(sx * body['hip'], hipY, 0)
         a = math.radians(ga)
-        kn = hp + V(0, -math.cos(a), math.sin(a)) * thigh
+        kn = hp + _turn(_abduct(V(0, -math.cos(a), math.sin(a)), sx, st), sx, turn) * thigh
         b = math.radians(ga - ka)
-        an = kn + V(0, -math.cos(b), math.sin(b)) * shin
+        an = kn + _turn(_abduct(V(0, -math.cos(b), math.sin(b)), sx, ss), sx, turn) * shin
         J['hip' + side], J['knee' + side], J['ankle' + side] = hp, kn, an
     # plant the lowest foot on the ground, snap bob to whole pixels
     low = min(J['ankleL'][1], J['ankleR'][1])
@@ -296,8 +335,12 @@ def part_robe(b, J, kind='standard'):
     az = (J['ankleL'][2] + J['ankleR'][2]) * 0.3
     spread = abs(J['ankleL'][2] - J['ankleR'][2])
     hem_y = R['hem'] * (0.75 + 0.25 * hs) + (J['pelvis'][1] - (1.9 + 15 * hs + 1))
+    drop = (1.9 + 15 * hs + 1) - J['pelvis'][1]
+    if drop > 4.0:   # a deep stance: the skirt is hitched up and gathered, knees show below it
+        hem_y = max(hem_y, J['pelvis'][1] - 5.0 * hs - 0.5 * R['hem'] * hs)
     top = J['waist']
-    hem_r = 5.0 * g + b['belly'] * 0.6 + R['skirt_flare'] + spread * 0.12
+    wide = max(0.0, abs(J['kneeL'][0] - J['kneeR'][0]) - 2 * b['hip'])   # knees pushed out (horse stance)
+    hem_r = 5.0 * g + b['belly'] * 0.6 + R['skirt_flare'] + spread * 0.12 + wide * 0.2
     hem_c = V(J['sway'] * 0.5, hem_y, kz * 0.5 + az * 0.5 + b['stoop'] * 0.05)
     prims.append(K(L, top, hem_c, 5.1 * g + b['belly'], hem_r, rr=0.8, zscale=1.25,
                    blend=1.0, shade=_folds(top, start=2.0)))
