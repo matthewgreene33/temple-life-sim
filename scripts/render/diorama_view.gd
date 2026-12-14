@@ -214,9 +214,12 @@ func _sync_roofs(delta: float) -> void:
 	var hovered: String = halls.roof_id(m.room_at(m.world_to_tile(screen_to_world(get_viewport().get_mouse_position()))))
 	if hovered != "":
 		open[hovered] = true
+	var st = sim.get("structures")
 	for id in halls.roofs.keys():
 		var a: float = halls.roofs[id]["alpha"]
 		var target := 0.0 if open.has(id) else 1.0
+		if st != null and st.roofs.has(id) and st.roofs[id]["broken"]:
+			target = 0.0   # fallen in: open to the sky until someone re-tiles it
 		halls.set_alpha(id, move_toward(a, target, delta * ROOF_FADE_SPEED))
 
 

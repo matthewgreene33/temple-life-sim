@@ -62,6 +62,7 @@ const BUILDINGS := {
 	"drum_tower": {"name": "Drum Tower", "floor": Color(0.40, 0.33, 0.30), "centre": "great_drum", "pair": "bell_tower", "small": true},
 	"works_yard": {"name": "Hall of Works", "floor": Color(0.42, 0.36, 0.28), "wall": ["lumber", "tool_rack"]},
 	"river_shrine": {"name": "Water Shrine", "floor": Color(0.36, 0.42, 0.42), "centre": "small_altar", "small": true},
+	"library_tower": {"name": "Library Tower", "floor": Color(0.40, 0.33, 0.29), "wall": ["shelf"], "centre": "desk", "small": true, "high": true},
 	"herb_garden": {"name": "Herb Terraces", "outdoor": true, "floor_props": ["herb"]},
 	"vegetable_terraces": {"name": "Vegetable Terraces", "outdoor": true, "floor_props": ["cabbage"]},
 	"cemetery": {"name": "Temple Cemetery", "outdoor": true, "solid_props": ["grave"]},
@@ -74,11 +75,15 @@ const FEATURES := ["pond", "big_training_yard", "watch_post"]
 const BASELINE := {"discipline_hall": 0.7, "healing_hall": 0.7, "scripture_pavilion": 0.6, "guest_house": 0.3,
 	"herb_garden": 0.35, "grove": 0.3, "granary": 0.2, "meditation_cells": 0.2}
 
+const TempleTraits = preload("res://scripts/worldgen/temple_traits.gd")
+
 const SITES := {
 	"peak": {"name": "a misty peak", "ground": Color(0.55, 0.55, 0.52), "rock": Color(0.30, 0.31, 0.33), "water": "a well cut deep into the rock"},
 	"cliff": {"name": "a cliffside ledge", "ground": Color(0.53, 0.50, 0.45), "rock": Color(0.27, 0.25, 0.24), "water": "a spring dripping from the cliff"},
 	"valley": {"name": "a green valley floor", "ground": Color(0.52, 0.55, 0.44), "rock": Color(0.24, 0.32, 0.22), "water": "a well"},
 	"riverside": {"name": "a riverbank under the mountain", "ground": Color(0.54, 0.53, 0.46), "rock": Color(0.22, 0.30, 0.34), "water": "a stream channelled through the grounds"},
+	"forest": {"name": "a clearing in an old forest", "ground": Color(0.47, 0.50, 0.38), "rock": Color(0.20, 0.27, 0.19), "water": "a spring among the roots"},
+	"lakeside": {"name": "the shore of a mountain lake", "ground": Color(0.56, 0.55, 0.49), "rock": Color(0.26, 0.31, 0.32), "water": "the lake itself"},
 }
 const PALETTES := {
 	"red": Color(0.48, 0.14, 0.11), "gold": Color(0.50, 0.38, 0.12), "black": Color(0.14, 0.12, 0.12),
@@ -225,14 +230,29 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 	for k in weights.get("build", {}).keys():
 		build_w[k] = float(build_w.get(k, 0.0)) + float(weights["build"][k]) * 1.5
 
-	var site: String = _pick(rng, weights.get("site", {}), ["peak", "cliff", "valley", "riverside"][rng.randi_range(0, 3)])
+	# The god leans the temple toward its kind of land, but any land can come up.
+	var site_w: Dictionary = weights.get("site", {}).duplicate()
+	for k in TempleTraits.TERRAINS:
+		site_w[k] = float(site_w.get(k, 0.0)) + 0.45
+	var site: String = _pick(rng, site_w, "valley")
+	if opts.has("site"):
+		site = opts["site"]
+	# The temple's own character, rolled apart from everything else (temple_traits.gd).
+	var traits: Dictionary = TempleTraits.roll(rng.seed, site, wealth, opts.get("traits", {}))
+	match traits["character"]:
+		"gilded":
+			wealth = maxf(wealth, 0.8)
+		"ruined":
+			wealth = minf(wealth, 0.3)
+		"humble":
+			wealth = minf(wealth, 0.55)
 	var colour: String = _pick(rng, weights.get("colour", {}), "red")
 	var plan_id := _pick_plan(rng, god, site, opts.get("plan", ""))
 	var plan: Dictionary = PLANS[plan_id].duplicate(true)
 	if site == "peak" or site == "cliff":
 		plan["max_w"] = maxi(6, int(plan["max_w"]) - 2)
 		plan["up"] = float(plan["up"]) + 0.6
-	elif site == "riverside":
+	elif site == "riverside" or site == "lakeside":
 		plan["max_h"] = mini(int(plan["max_h"]), 7)
 		plan["max_w"] = NC
 		plan["side"] = float(plan["side"]) + 0.6
@@ -252,6 +272,10 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		fill_limit = 0.95
 	target = mini(target, int(float(plan["max_w"] * plan["max_h"]) * fill_limit))
 	var sym := rng.randf() < float(plan["sym"])
+	if traits["order"] == "strict":
+		sym = true
+	elif traits["order"] == "loose":
+		sym = false
 
 	# ---- 1. the footprint
 	var fp := _footprint(rng, plan, target, sym)
@@ -279,13 +303,14 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 	var thresholds := protect >= 0.6
 	var door_guardians := protect >= 0.72
 	var side_gate := protect < 0.3 and rng.randf() < 0.6
+	var specials: Array = traits["specials"]
 	var big_yard: bool = float(weights.get("build", {}).get("big_training_yard", 0.0)) > 0.0
 	var watch_posts: bool = float(weights.get("build", {}).get("watch_post", 0.0)) > 0.0
 
 	var L := {
 		"w": w, "h": h, "cx": cx,
 		"site": site, "site_name": SITES[site]["name"], "water_source": SITES[site]["water"],
-		"wealth": wealth, "protection": protect, "plan": plan_id, "symmetric": sym,
+		"wealth": wealth, "protection": protect, "plan": plan_id, "symmetric": sym, "traits": traits, "danger": [],
 		"pieces": [], "kind": PackedInt32Array(), "room_ids": [], "objects": {},
 		"rooms": {}, "areas": [], "labels": [], "require_medicine_hall": require_medicine,
 		"beds": [], "seats": [], "seat_across": {}, "head_seats": [], "cushions": [], "training_spots": [],
@@ -463,11 +488,21 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 	hall_rng.seed = hash([rng.seed, "sword_hall"])
 	if bool(opts.get("sword_hall", false)) or hall_rng.randf() < 0.3:
 		extras.push_front("sword_hall")
-	var ruined := ""
-	if wealth < 0.35:
-		var indoor: Array = extras.filter(func(b): return not BUILDINGS[b].get("outdoor", false) and b != "sword_hall")
-		if not indoor.is_empty():
-			ruined = indoor[rng.randi_range(0, indoor.size() - 1)]
+	if specials.has("library_tower") and not extras.has("library_tower"):
+		extras.push_front("library_tower")
+	# Fallen-in halls: one on a poor temple, two or three when the temple is half in ruins.
+	var ruined_set := {}
+	var n_ruined := 0
+	if traits["character"] == "ruined":
+		n_ruined = 2 + (1 if rng.randf() < 0.5 else 0)
+	elif wealth < 0.35 or (traits["character"] == "worn" and rng.randf() < 0.4):
+		n_ruined = 1
+	var indoor: Array = extras.filter(func(b): return not BUILDINGS[b].get("outdoor", false) and b != "sword_hall")
+	while n_ruined > 0 and not indoor.is_empty():
+		var pick_b: String = indoor[rng.randi_range(0, indoor.size() - 1)]
+		ruined_set[pick_b] = true
+		indoor.erase(pick_b)
+		n_ruined -= 1
 	var outdoor: Array = []
 	for b in extras:
 		var def: Dictionary = BUILDINGS[b]
@@ -490,14 +525,33 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 			if pc.x > -99:
 				s -= float((r.get_center() - pc).length()) / (8.0 if sym else 20.0)
 			return s
-		if not _place(L, rng, b, size, ["S", "E", "W", "N"], extra_score, b == ruined) and not def.get("small", false):
-			_place(L, rng, b, Vector2i(8, 7), ["S", "E", "W", "N"], extra_score, b == ruined)   # a smaller one squeezed in
+		if not _place(L, rng, b, size, ["S", "E", "W", "N"], extra_score, ruined_set.has(b)) and not def.get("small", false):
+			_place(L, rng, b, Vector2i(8, 7), ["S", "E", "W", "N"], extra_score, ruined_set.has(b))   # a smaller one squeezed in
 
 	# ---- a pond (on the gate's axis if there is room), then gardens, groves and graves.
 	if has_pond:
 		_place_pond(L, rng, zigzag, ax0, ax1)
 	for b in outdoor:
 		_place_area(L, rng, b)
+	# A temple half in ruins has at least two fallen-in halls among whatever got built.
+	if traits["character"] == "ruined":
+		var have := 0
+		var spare: Array = []
+		for id in L["rooms"].keys():
+			if L["rooms"][id].get("ruined", false):
+				have += 1
+			elif BUILDINGS.has(id) and id not in ["prior_quarters", "elders_court", "sword_hall"] and not BUILDINGS[id].get("outdoor", false):
+				spare.append(id)
+		spare.sort()
+		while have < 2 and not spare.is_empty():
+			var id: String = spare.pop_at(rng.randi_range(0, spare.size() - 1))
+			L["rooms"][id]["ruined"] = true
+			L["rooms"][id]["name"] = str(L["rooms"][id]["name"]) + " (ruined wing)"
+			have += 1
+	# The temple's rare places (temple_traits.gd), each where it belongs.
+	for sp in specials:
+		if sp != "library_tower":
+			_place_special(L, rng, sp, traits)
 
 	# ---- the spirit wall, side gate and watch posts.
 	if has_spirit_wall:
@@ -510,6 +564,8 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		L["spirit_wall"] = sw
 	if side_gate:
 		_side_gate(L, rng)
+	elif traits["back_path"]:
+		_side_gate(L, rng, "Back Path Gate")
 	if watch_posts:
 		for t in [Vector2i(cx - 6, h - 2), Vector2i(cx + 5, h - 2)]:
 			if _kind(L, t) == GROUND and not L["objects"].has(t):
@@ -528,6 +584,8 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 	L.erase("_depth")
 	L.erase("_needs")
 	L["feng_shui"] = analyse_feng_shui(L)
+	_story_spots(L)
+	L["notes"].append(TempleTraits.describe(traits))
 	return L
 
 
@@ -546,9 +604,12 @@ static func _pick_plan(rng: RandomNumberGenerator, god: Dictionary, site: String
 	match site:
 		"peak", "cliff":
 			pw["climb"] += 1.5
-		"riverside":
+		"riverside", "lakeside":
 			pw["sprawl"] += 1.0
 			pw["wings"] += 1.0
+		"forest":
+			pw["sprawl"] += 1.0
+			pw["cluster"] += 1.0
 		"valley":
 			pw["axial"] += 0.5
 			pw["sprawl"] += 0.5
@@ -1083,7 +1144,7 @@ static func _reach_ok(L: Dictionary) -> bool:
 
 
 ## A woodcutters' gate knocked through the east or west wall, straight onto open ground.
-static func _side_gate(L: Dictionary, rng: RandomNumberGenerator) -> void:
+static func _side_gate(L: Dictionary, rng: RandomNumberGenerator, gate_name := "Woodcutters' Gate") -> void:
 	var w: int = L["w"]
 	var h: int = L["h"]
 	var cands: Array = []
@@ -1102,8 +1163,11 @@ static func _side_gate(L: Dictionary, rng: RandomNumberGenerator) -> void:
 		return
 	var c: Array = cands[rng.randi_range(0, cands.size() - 1)]
 	var west: bool = c[1].x > 0
-	L["gates"].append({"name": "Woodcutters' Gate", "tiles": [c[0]], "dir": c[1], "main": false})
-	L["notes"].append("A woodcutters' gate was knocked through the %s wall in a hurry." % ("west" if west else "east"))
+	L["gates"].append({"name": gate_name, "tiles": [c[0]], "dir": c[1], "main": false})
+	if gate_name == "Woodcutters' Gate":
+		L["notes"].append("A woodcutters' gate was knocked through the %s wall in a hurry." % ("west" if west else "east"))
+	else:
+		L["notes"].append("A narrow gate in the %s wall lets onto a back path few people use." % ("west" if west else "east"))
 
 
 ## A few trees and rocks in big empty stretches of the grounds.
@@ -1571,3 +1635,215 @@ static func _pick(rng: RandomNumberGenerator, weights: Dictionary, fallback):
 		if r <= 0.0:
 			return k
 	return weights.keys()[0]
+
+
+# ---------------------------------------------------------------- rare places (temple_traits.gd)
+
+## How many tiles of r's side `side` sit against the grounds' outer wall with bare rock (or the
+## map's edge) beyond: a place that backs onto the mountain or hangs over the drop.
+static func _edge_touch(L: Dictionary, r: Rect2i, side: String) -> int:
+	var n := 0
+	var w: int = L["w"]
+	var h: int = L["h"]
+	var outer := func(wall_t: Vector2i, beyond: Vector2i) -> bool:
+		if wall_t.x < 0 or wall_t.y < 0 or wall_t.x >= w or wall_t.y >= h or _kind(L, wall_t) != WALL:
+			return false
+		return beyond.x < 0 or beyond.y < 0 or beyond.x >= w or beyond.y >= h or _kind(L, beyond) == ROCK
+	match side:
+		"W":
+			for y in range(r.position.y, r.end.y):
+				if outer.call(Vector2i(r.position.x - 1, y), Vector2i(r.position.x - 2, y)):
+					n += 1
+		"E":
+			for y in range(r.position.y, r.end.y):
+				if outer.call(Vector2i(r.end.x, y), Vector2i(r.end.x + 1, y)):
+					n += 1
+		"N":
+			for x in range(r.position.x, r.end.x):
+				if outer.call(Vector2i(x, r.position.y - 1), Vector2i(x, r.position.y - 2)):
+					n += 1
+	return n
+
+
+## A hot spring, a relic pagoda, a cave shrine, a waterfall ledge or a cliff lookout, placed
+## where it makes sense (against the rock, over the drop, deep in the grounds) if there is room.
+static func _place_special(L: Dictionary, rng: RandomNumberGenerator, sp: String, traits: Dictionary) -> void:
+	var drop: String = traits.get("drop_side", "")
+	var size := Vector2i(7, 6)
+	var sides: Array = ["N", "E", "W"]
+	match sp:
+		"hot_spring":
+			size = Vector2i(rng.randi_range(7, 8), 6)
+		"pagoda":
+			size = Vector2i(7, 7)
+		"cave_shrine":
+			size = Vector2i(6, 5)
+		"waterfall_ledge":
+			size = Vector2i(5, rng.randi_range(5, 7))
+		"cliff_lookout":
+			size = Vector2i(4, 5)
+	var sat := _sat_pair(L)
+	var score := func(r: Rect2i, _s: String) -> float:
+		var edge := 0
+		for sd in sides:
+			edge = maxi(edge, _edge_touch(L, r, sd))
+		var s := rng.randf() * 0.5
+		match sp:
+			"hot_spring":
+				s += 1.2 * _d(L, r.get_center()) + 0.15 * float(edge)
+			"pagoda":
+				s += 1.5 * _d(L, r.get_center())
+			"cave_shrine":
+				s += 0.6 * float(edge) + 2.0 * _d(L, r.get_center())
+			_:
+				s += 0.8 * float(edge) + 0.5 * _d(L, r.get_center())
+				for sd in ["E", "W"]:
+					if sd == drop and _edge_touch(L, r, sd) >= 2:
+						s += 3.0   # over the drop, if it can be
+		return s
+	var pick := _best_rect(L, sat, size, [""], score, rng, Callable(), false)
+	if pick.is_empty():
+		return
+	var r: Rect2i = pick["rect"]
+	var touch := 0
+	var touch_side := ""
+	for sd in sides:
+		var tt := _edge_touch(L, r, sd)
+		if tt > touch:
+			touch = tt
+			touch_side = sd
+	if (sp == "cave_shrine" or sp == "waterfall_ledge" or sp == "cliff_lookout") and touch < 2:
+		return   # these need the rock or the drop at their back
+	if sp == "cliff_lookout" and touch_side == "N":
+		return   # a lookout hangs over the drop at the side, not into the mountain behind
+	var snap := _snapshot(L)
+	var n_areas: int = L["areas"].size()
+	var n_labels: int = L["labels"].size()
+	var n_cush: int = L["cushions"].size()
+	var n_danger: int = L["danger"].size()
+	var name: String = TempleTraits.SPECIALS[sp]["name"]
+	L["areas"].append({"id": sp, "name": name, "rect": r, "side": touch_side})
+	L["labels"].append({"text": name, "tile": r.position, "size": 12, "dark": true})
+	var inner := Rect2i(r.position + Vector2i(1, 1), r.size - Vector2i(2, 2))
+	# "back" is the side against the rock or the drop; "front" faces into the grounds.
+	var back_tiles: Array = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var t := Vector2i(x, y)
+			if (touch_side == "W" and x == r.position.x) or (touch_side == "E" and x == r.end.x - 1) or (touch_side == "N" and y == r.position.y):
+				back_tiles.append(t)
+	match sp:
+		"hot_spring":
+			var pool := Rect2i(inner.position + Vector2i(0, 1), Vector2i(inner.size.x, inner.size.y - 1))
+			for y in range(pool.position.y, pool.end.y):
+				for x in range(pool.position.x, pool.end.x):
+					var t := Vector2i(x, y)
+					var corner := (x == pool.position.x or x == pool.end.x - 1) and (y == pool.position.y or y == pool.end.y - 1)
+					if not corner:
+						_put(L, t, WATER)
+			for x in range(inner.position.x, inner.end.x):
+				var t := Vector2i(x, inner.position.y)
+				if (x - inner.position.x) % 2 == 0:
+					L["objects"][t] = "paving"
+			_solid(L, "rock", [Vector2i(pool.position.x, pool.position.y), Vector2i(pool.end.x - 1, pool.end.y - 1)])
+		"pagoda":
+			var c := inner.get_center()
+			var foot: Array = []
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					foot.append(c + Vector2i(dx, dy))
+			_solid(L, "relic_pagoda", foot)
+			for d in [Vector2i(-3, -2), Vector2i(3, -2), Vector2i(-3, 2), Vector2i(3, 2)]:
+				var lt: Vector2i = c + d
+				if r.has_point(lt) and _kind(L, lt) == GROUND:
+					_solid(L, "lantern", [lt])
+			for x in range(r.position.x + 1, r.end.x - 1):
+				if not L["objects"].has(Vector2i(x, c.y + 2)):
+					L["objects"][Vector2i(x, c.y + 2)] = "paving"
+		"cave_shrine":
+			for t in back_tiles:
+				_solid(L, "cave_rock", [t])
+			var mouth: Vector2i = back_tiles[back_tiles.size() / 2]
+			L["objects"][mouth] = "cave_mouth"
+			var altar := mouth + (Vector2i(1, 0) if touch_side == "W" else (Vector2i(-1, 0) if touch_side == "E" else Vector2i(0, 1)))
+			_solid(L, "small_altar", [altar])
+			for t in [altar + Vector2i(-1, 1), altar + Vector2i(1, 1)]:
+				if r.has_point(t) and _kind(L, t) == GROUND and rng.randf() < 0.7:
+					_solid(L, "rock", [t])
+		"waterfall_ledge":
+			for t in back_tiles:
+				_solid(L, "waterfall", [t])
+			for y in range(inner.position.y, inner.end.y, 2):
+				var cx_ := r.position.x + (1 if touch_side == "W" else r.size.x - 2)
+				var cu := Vector2i(cx_, y)
+				if _kind(L, cu) == GROUND and not L["objects"].has(cu):
+					L["objects"][cu] = "cushion"
+					L["cushions"].append(cu)
+			L["danger"].append({"id": sp, "kind": "waterfall", "name": name, "rect": r})
+		"cliff_lookout":
+			for t in back_tiles:
+				if (t.y + t.x) % 2 == 0:
+					_solid(L, "railing", [t])
+			var seat := r.get_center()
+			if _kind(L, seat) == GROUND:
+				L["objects"][seat] = "cushion"
+				L["cushions"].append(seat)
+			L["danger"].append({"id": sp, "kind": "cliff", "name": name, "rect": r})
+			traits["drop_side"] = touch_side   # the land falls away where the lookout is
+	if not _reach_ok(L):
+		_restore(L, snap)
+		L["areas"] = L["areas"].slice(0, n_areas)
+		L["labels"] = L["labels"].slice(0, n_labels)
+		L["cushions"] = L["cushions"].slice(0, n_cush)
+		L["danger"] = L["danger"].slice(0, n_danger)
+		return
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			_reserve(L, Vector2i(x, y), 2)
+
+
+## Where the temple's stories happen: the loneliest place in the grounds becomes the hiding
+## spot (secret meetings, a thief's cache, a body dragged out of sight), and the nap spot moves
+## to the hot spring or the cliff lookout if the temple has one.
+static func _story_spots(L: Dictionary) -> void:
+	var seen := _flood(L, L["spots"]["GATE_INSIDE"])
+	var dorms: Array = []
+	for id in ["west_dorm", "east_dorm", "buddha_hall"]:
+		if L["rooms"].has(id):
+			dorms.append((L["rooms"][id]["rect"] as Rect2i).get_center())
+	var walk_in := func(r: Rect2i) -> Vector2i:
+		var best := Vector2i(-1, -1)
+		var bd := -1.0
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var t := Vector2i(x, y)
+				if not seen.has(t) or _kind(L, t) != GROUND or L["objects"].has(t):
+					continue
+				var dd := 999.0
+				for c in dorms:
+					dd = minf(dd, float((t - c).length()))
+				if dd > bd:
+					bd = dd
+					best = t
+		return best
+	var lonely_order := ["cave_shrine", "waterfall_ledge", "grove", "cemetery", "pagoda", "cliff_lookout", "herb_garden"]
+	var best_area := {}
+	for want in lonely_order:
+		for a in L["areas"]:
+			if a["id"] == want:
+				best_area = a
+				break
+		if not best_area.is_empty():
+			break
+	if not best_area.is_empty():
+		var t: Vector2i = walk_in.call(best_area["rect"])
+		if t.x >= 0:
+			L["spots"]["HIDE_SPOT"] = t
+			L["secret_place"] = best_area["name"]
+	for want in ["hot_spring", "cliff_lookout"]:
+		for a in L["areas"]:
+			if a["id"] == want:
+				var t: Vector2i = walk_in.call(a["rect"])
+				if t.x >= 0:
+					L["spots"]["NAP_SPOT"] = t
+					return

@@ -8,6 +8,7 @@ extends Node3D
 
 const TempleMap = preload("res://scripts/temple_map.gd")
 const TempleProps = preload("res://scripts/render/temple_props.gd")
+const TempleTraits = preload("res://scripts/worldgen/temple_traits.gd")
 const FlameLight = preload("res://scripts/render/flame_light.gd")
 const NormalMapGen = preload("res://scripts/render/normal_map_gen.gd")
 
@@ -54,6 +55,9 @@ func _build_ground() -> void:
 			if k == TempleMap.WATER:
 				col = TempleMap.WATER_COLOR
 				gy = -0.12
+				if map.area_at(t) == "hot_spring":
+					col = Color(0.50, 0.74, 0.72)   # milky, mineral water
+					gy = -0.08
 			elif indoor:
 				var fc = map.rooms[rid].get("floor", Color(0.55, 0.42, 0.30))
 				col = (fc as Color).lightened(0.1) if fc is Color else Color(0.55, 0.42, 0.30)
@@ -157,7 +161,7 @@ func _build_walls() -> void:
 	# tile inside the gate.
 	var g: Vector2i = map.GATE_INSIDE
 	for gx in [g.x - 0.35, g.x + 1.05]:
-		_box(st, Vector3(gx, 0, g.y + 1.3), Vector3(0.3, 2.4, 0.4), Color(0.72, 0.14, 0.10))
+		_box(st, Vector3(gx, 0, g.y + 1.3), Vector3(0.3, 2.4, 0.4), _theme_colour("pillar", Color(0.72, 0.14, 0.10)))
 	_box(st, Vector3(g.x - 0.65, 2.4, g.y + 1.2), Vector3(2.3, 0.3, 0.6), WALL_TOP)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -189,6 +193,11 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 	# Posts: wood-brown on red walls, red lacquer on pale ones.
 	var red_wall := col.r > col.g * 2.0
 	var post_col := Color(0.32, 0.18, 0.10) if red_wall else Color(0.62, 0.14, 0.10)
+	var style := _style_at(t)
+	if style.has("pillar"):
+		post_col = style["pillar"]
+	else:
+		post_col = _theme_colour("pillar_alt", post_col)
 	var straight := along_x or along_z
 	var post := h > 0.6 and (not straight or (t.x + t.y) % 3 == 0)
 	if post:
@@ -202,7 +211,7 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 		var rr: Rect2i = map.rooms[rid]["rect"]
 		if (t.x - rr.position.x) % 2 == 0 or t.x == rr.end.x - 1:
 			_box(st, Vector3(x + 0.36, h, y + 0.36), Vector3(0.28, 0.12, 0.28), Color(0.45, 0.44, 0.42))
-			_box(st, Vector3(x + 0.39, h, y + 0.39), Vector3(0.22, WALL_H - h, 0.22), Color(0.62, 0.14, 0.10))
+			_box(st, Vector3(x + 0.39, h, y + 0.39), Vector3(0.22, WALL_H - h, 0.22), style.get("pillar", Color(0.62, 0.14, 0.10)))
 		_front_beam(st, x, y)
 	# Coping: dark tiles overhanging both faces, with a ridge along the run.
 	_box(st, Vector3(x - 0.1, h, y - 0.1), Vector3(1.2, 0.1, 1.2), WALL_TOP)
@@ -214,8 +223,30 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 
 ## The beam along a hall's open front, just under the eaves.
 func _front_beam(st: SurfaceTool, x: float, y: float) -> void:
-	_box(st, Vector3(x, WALL_H - 0.22, y + 0.34), Vector3(1.0, 0.3, 0.32), Color(0.48, 0.10, 0.08))
-	_box(st, Vector3(x, WALL_H - 0.36, y + 0.4), Vector3(1.0, 0.1, 0.2), Color(0.30, 0.42, 0.40))   # painted band
+	var style := _style_at(Vector2i(int(x), int(y)))
+	var beam: Color = Color(style["pillar"]).darkened(0.2) if style.has("pillar") else Color(0.48, 0.10, 0.08)
+	_box(st, Vector3(x, WALL_H - 0.22, y + 0.34), Vector3(1.0, 0.3, 0.32), beam)
+	_box(st, Vector3(x, WALL_H - 0.36, y + 0.4), Vector3(1.0, 0.1, 0.2), style.get("band", Color(0.30, 0.42, 0.40)))   # painted band
+
+
+## The building style (temple colours) of the room a tile belongs to, or {} for the outer wall.
+func _style_at(t: Vector2i) -> Dictionary:
+	if not map.in_bounds(t):
+		return {}
+	var rid: String = map.room_ids[map.idx(t)]
+	rid = str(map.rooms.get(rid, {}).get("shared_roof", rid))
+	var styles = map.get("building_styles")
+	if styles is Dictionary and styles.has(rid):
+		return styles[rid]
+	return {}
+
+
+## A colour from the temple's theme (temple_traits.gd), or the fallback for a hand-made map.
+func _theme_colour(key: String, fallback: Color) -> Color:
+	var tr = map.get("traits")
+	if not (tr is Dictionary) or not TempleTraits.THEMES.has(tr.get("theme", "")):
+		return fallback
+	return TempleTraits.THEMES[tr["theme"]].get(key, fallback)
 
 
 ## A wooden lattice window through the wall, seen from both sides.
@@ -247,7 +278,7 @@ func _wall_col_at(t: Vector2i) -> Color:
 	rid = str(map.rooms.get(rid, {}).get("shared_roof", rid))    # a kitchen under the refectory's roof
 	var styles = map.get("building_styles")
 	if not (styles is Dictionary) or not styles.has(rid):
-		return WALL_COL
+		return _theme_colour("outer", WALL_COL)
 	var style: Dictionary = styles[rid]
 	var tint: Color = style.get("tint", Color.WHITE)
 	if str(style.get("wall", "")) == "wall_red":

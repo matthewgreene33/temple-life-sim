@@ -102,7 +102,11 @@ static func add(st: SurfaceTool, what: String, t: Vector2i, map) -> bool:
 			_box(st, o + Vector3(0.26, 2.12, 0.26), Vector3(0.48, 0.12, 0.48), GOLD.darkened(0.15))
 		"prop:guardian":
 			_guardian_lion(st, o)
-		"prop:lantern_post":
+		"paving":
+			for k in 4:
+				var q := Vector3(0.04 + (k % 2) * 0.47, 0, 0.04 + (k / 2) * 0.47)
+				_box(st, o + q, Vector3(0.45, 0.03, 0.45), STONE.darkened(0.04 * ((k + v) % 3)))
+		"prop:lantern_post", "lantern":
 			_stone_lantern(st, o)
 		"woodpile", "lumber":
 			for j in 3:
@@ -171,6 +175,19 @@ static func add(st: SurfaceTool, what: String, t: Vector2i, map) -> bool:
 			_box(st, o + Vector3(0.36, 0.56, 0.75), Vector3(0.28, 0.3, 0.01), Color(0.10, 0.06, 0.05))
 			_cyl(st, o + Vector3(0.5, 0.56, 0.7), 0.05, 0.12, GOLD, 6)
 			_hip_roof(st, o + Vector3(0.5, 0.95, 0.52), 0.5, 0.42, 0.3, ROOF)
+		"relic_pagoda":
+			# Three tiles square: drawn once, from its north-west tile.
+			if map.objects.get(t + Vector2i(-1, 0), "") != "relic_pagoda" and map.objects.get(t + Vector2i(0, -1), "") != "relic_pagoda":
+				_relic_pagoda(st, o, map)
+		"cave_rock", "cave_mouth":
+			_cave_rock(st, o, t, map, what == "cave_mouth")
+		"waterfall":
+			_waterfall(st, o, t, map)
+		"railing":
+			_box(st, o + Vector3(0.38, 0, 0.0), Vector3(0.24, 0.12, 1.0), STONE_DARK)
+			_box(st, o + Vector3(0.42, 0.12, 0.1), Vector3(0.16, 0.5, 0.16), STONE)
+			_box(st, o + Vector3(0.42, 0.12, 0.74), Vector3(0.16, 0.5, 0.16), STONE)
+			_box(st, o + Vector3(0.40, 0.56, -0.02), Vector3(0.2, 0.1, 1.04), STONE)
 		"prop:pagoda":
 			for i in 4:
 				var w := 0.46 - i * 0.08
@@ -328,6 +345,96 @@ static func _ding(st: SurfaceTool, c: Vector3, r: float) -> void:
 
 
 ## A four-sided roof, centred at c (its eave level).
+## Which way a place at the grounds' edge faces: into the grounds, away from the rock.
+static func _inward(t: Vector2i, map) -> Vector2i:
+	for a in map.areas:
+		if (a["rect"] as Rect2i).has_point(t):
+			match str(a.get("side", "")):
+				"W":
+					return Vector2i(1, 0)
+				"E":
+					return Vector2i(-1, 0)
+				"N":
+					return Vector2i(0, 1)
+	return Vector2i(1, 0) if t.x < int(map.temple_w) / 2 else Vector2i(-1, 0)
+
+
+## A colour from the temple's colour theme, if it has one.
+static func _theme(map, key: String, fallback: Color) -> Color:
+	var tr = map.get("traits")
+	if tr is Dictionary and tr.has("theme"):
+		var th: Dictionary = preload("res://scripts/worldgen/temple_traits.gd").THEMES.get(tr["theme"], {})
+		return th.get(key, fallback)
+	return fallback
+
+
+## The relic pagoda: seven storeys on a stone base, three tiles square, in the temple's colours.
+static func _relic_pagoda(st: SurfaceTool, o: Vector3, map) -> void:
+	var c := o + Vector3(1.5, 0, 1.5)
+	var roof := _theme(map, "roof", ROOF)
+	var pillar := _theme(map, "pillar", LACQUER)
+	var wall := _theme(map, "wall", PAPER)
+	_box(st, c + Vector3(-1.45, 0, -1.45), Vector3(2.9, 0.3, 2.9), STONE_DARK)
+	_box(st, c + Vector3(-1.3, 0.3, -1.3), Vector3(2.6, 0.12, 2.6), STONE)
+	var y := 0.42
+	for i in 7:
+		var hw := 1.0 - i * 0.1
+		var sh := 0.78 - i * 0.05
+		_box(st, c + Vector3(-hw, y, -hw), Vector3(hw * 2.0, sh, hw * 2.0), wall)
+		for cx in [-hw, hw - 0.12]:
+			for cz in [-hw, hw - 0.12]:
+				_box(st, c + Vector3(cx - 0.02, y, cz - 0.02), Vector3(0.16, sh, 0.16), pillar)
+		_box(st, c + Vector3(-0.16, y + 0.12, hw - 0.01), Vector3(0.32, sh * 0.6, 0.03), WOOD_DARK)   # a little door on each storey
+		y += sh
+		_box(st, c + Vector3(-hw - 0.05, y, -hw - 0.05), Vector3(hw * 2.0 + 0.1, 0.08, hw * 2.0 + 0.1), pillar.darkened(0.3))
+		_hip_roof(st, c + Vector3(0, y + 0.08, 0), hw + 0.38, hw + 0.38, 0.26, roof)
+		y += 0.3
+	_cyl(st, c + Vector3(0, y, 0), 0.05, 0.9, GOLD, 8)
+	for k in 3:
+		_cyl(st, c + Vector3(0, y + 0.2 + k * 0.2, 0), 0.14 - k * 0.03, 0.05, GOLD, 8)
+
+
+## Bare rock where the grounds run into the mountain; the mouth tile has a dark cleft with a
+## lamp, the cave shrine's way in.
+static func _cave_rock(st: SurfaceTool, o: Vector3, t: Vector2i, map, mouth: bool) -> void:
+	var v := absi(hash(t)) % 5
+	var h := 2.4 + float(v) * 0.25
+	var moss := Color(0.30, 0.36, 0.26)
+	_box(st, o + Vector3(-0.05, 0, -0.05), Vector3(1.1, h, 1.1), Color(0.22, 0.21, 0.20).darkened(0.04 * v))
+	_box(st, o + Vector3(0.1, h, 0.1), Vector3(0.8, 0.35, 0.8), Color(0.27, 0.26, 0.24))
+	_box(st, o + Vector3(-0.08, h - 0.15, -0.08), Vector3(1.16, 0.2, 1.16), moss)
+	if mouth:
+		var d := _inward(t, map)
+		var f := o + Vector3(0.5, 0, 0.5) + Vector3(d.x, 0, d.y) * 0.56
+		var across := Vector3(absf(float(d.y)), 0, absf(float(d.x)))
+		_box(st, f - across * 0.32 + Vector3(0, 0, 0) - Vector3(d.x, 0, d.y) * 0.02, across * 0.64 + Vector3(0, 1.5, 0) + Vector3(absf(d.x), 0, absf(d.y)) * 0.04, Color(0.05, 0.04, 0.04))
+		_box(st, f - across * 0.42 + Vector3(0, 1.5, 0), across * 0.84 + Vector3(0, 0.12, 0) + Vector3(absf(d.x), 0, absf(d.y)) * 0.08, LACQUER)   # a red lintel
+		_cyl(st, f + Vector3(d.x, 0, d.y) * 0.18 + Vector3(0, 1.62, 0), 0.07, 0.14, Color(1.0, 0.75, 0.35), 6)
+
+
+## A waterfall down the rock at the grounds' edge: a sheer face, water in front, foam below.
+static func _waterfall(st: SurfaceTool, o: Vector3, t: Vector2i, map) -> void:
+	var d := _inward(t, map)
+	var v := absi(hash(t)) % 3
+	_box(st, o + Vector3(-0.05, 0, -0.05), Vector3(1.1, 4.2 + v * 0.3, 1.1), Color(0.33, 0.34, 0.33))
+	_box(st, o + Vector3(-0.08, 4.0 + v * 0.3, -0.08), Vector3(1.16, 0.25, 1.16), Color(0.30, 0.38, 0.26))
+	var f := o + Vector3(0.5, 0, 0.5) + Vector3(d.x, 0, d.y) * 0.56
+	var across := Vector3(absf(float(d.y)), 0, absf(float(d.x)))
+	var thick := Vector3(absf(float(d.x)), 0, absf(float(d.y))) * 0.08
+	var water := Color(0.72, 0.86, 0.92)
+	_box(st, f - across * 0.5, across * 1.0 + thick + Vector3(0, 4.1 + v * 0.3, 0), water)
+	_box(st, f - across * 0.52 + Vector3(d.x, 0, d.y) * 0.05, across * 1.04 + thick * 3.0 + Vector3(0, 0.18, 0), Color(0.93, 0.96, 0.97))   # foam
+
+
+## For other builders (the village in temple_surroundings.gd).
+static func add_box(st: SurfaceTool, origin: Vector3, size: Vector3, col: Color) -> void:
+	_box(st, origin, size, col)
+
+
+static func add_hip_roof(st: SurfaceTool, c: Vector3, hx: float, hz: float, rise: float, col: Color) -> void:
+	_hip_roof(st, c, hx, hz, rise, col)
+
+
 static func _hip_roof(st: SurfaceTool, c: Vector3, hx: float, hz: float, rise: float, col: Color) -> void:
 	var top := c + Vector3(0, rise, 0)
 	var e := [c + Vector3(-hx, 0.04, -hz), c + Vector3(hx, 0.04, -hz), c + Vector3(hx, 0.04, hz), c + Vector3(-hx, 0.04, hz)]

@@ -469,6 +469,8 @@ func _heal(m: float) -> void:
 		die(_cause_for(_worst_wound()))
 		return
 	var mult := 3.0 if (asleep or down) else 1.0
+	if map != null and map.area_at(tile) == "hot_spring":
+		mult *= 2.0   # a soak in the hot spring
 	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004, "poison": 0.0004}
 	for k in rates.keys():
 		if bleeding and k in ["cut", "internal", "burn", "poison"]:

@@ -39,6 +39,12 @@ const LABELS := {
 	"armillary": ["Armillary sphere", "Bronze rings for reading the stars and the calendar."],
 	"watch_post": ["Watch post", "A raised platform for keeping an eye on the road."],
 	"lantern": ["Lantern", "A stone lantern on a post."],
+	# The rare places some temples have (temple_traits.gd)
+	"relic_pagoda": ["Relic pagoda", "Seven storeys of brick and tile over a casket of relics."],
+	"cave_rock": ["Cave mouth", "Bare rock where the grounds run into the mountain."],
+	"cave_mouth": ["Cave shrine", "A dark cleft in the rock, smoke-stained from old incense."],
+	"waterfall": ["Waterfall", "Cold water spilling down the rock. The ledge below is always wet."],
+	"railing": ["Railing", "A low stone railing. Beyond it, a long way down."],
 	# Kitchen, woodshed and stores
 	"stove": ["Stove", "A brick stove with two iron pots."],
 	"woodpile": ["Woodpile", "Split firewood stacked to dry."],
