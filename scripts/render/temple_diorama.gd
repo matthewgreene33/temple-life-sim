@@ -11,7 +11,7 @@ const TempleProps = preload("res://scripts/render/temple_props.gd")
 const FlameLight = preload("res://scripts/render/flame_light.gd")
 const NormalMapGen = preload("res://scripts/render/normal_map_gen.gd")
 
-const WALL_H := 1.6
+const WALL_H := 2.3            # tall enough that the halls' roofs sit on walls, not on the ground
 const CUTAWAY_H := 0.35
 const OUTER_H := 1.1
 const WALL_COL := Color(0.58, 0.16, 0.12)
@@ -143,6 +143,16 @@ func _build_walls() -> void:
 			if k != TempleMap.WALL:
 				continue
 			_wall_tile(st, t, _wall_height(t))
+	# The beam carries on over the doors in a hall's open front.
+	for id in map.rooms.keys():
+		var def: Dictionary = map.rooms[id]
+		if id == "courtyard" or not def.has("rect") or not def.has("doors"):
+			continue
+		var rect: Rect2i = def["rect"]
+		for dr in def["doors"]:
+			var dt := Vector2i(dr)
+			if dt.y == rect.end.y - 1:
+				_front_beam(st, float(dt.x), float(dt.y))
 	# The mountain gate: two red pillars and a lintel over the wall's gap, just south of the
 	# tile inside the gate.
 	var g: Vector2i = map.GATE_INSIDE
@@ -185,12 +195,27 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 		_box(st, Vector3(x - 0.03, plinth, y - 0.03), Vector3(1.06, h - plinth, 1.06), post_col)
 	elif tall and straight and (t.x + t.y) % 3 == 1 and map.rooms.has(map.room_ids[map.idx(t)]):
 		_window(st, x, y, along_x)
+	# The open front of a hall (its low south wall, so the camera sees in): lacquered columns
+	# every other tile and a beam under the eaves, so the roof stands on something.
+	var rid: String = map.room_ids[map.idx(t)]
+	if h <= CUTAWAY_H + 0.01 and rid != "courtyard" and map.rooms.has(rid) and map.rooms[rid].has("rect"):
+		var rr: Rect2i = map.rooms[rid]["rect"]
+		if (t.x - rr.position.x) % 2 == 0 or t.x == rr.end.x - 1:
+			_box(st, Vector3(x + 0.36, h, y + 0.36), Vector3(0.28, 0.12, 0.28), Color(0.45, 0.44, 0.42))
+			_box(st, Vector3(x + 0.39, h, y + 0.39), Vector3(0.22, WALL_H - h, 0.22), Color(0.62, 0.14, 0.10))
+		_front_beam(st, x, y)
 	# Coping: dark tiles overhanging both faces, with a ridge along the run.
 	_box(st, Vector3(x - 0.1, h, y - 0.1), Vector3(1.2, 0.1, 1.2), WALL_TOP)
 	if along_z:
 		_box(st, Vector3(x + 0.38, h + 0.1, y), Vector3(0.24, 0.07, 1.0), WALL_TOP.darkened(0.25))
 	else:
 		_box(st, Vector3(x, h + 0.1, y + 0.38), Vector3(1.0, 0.07, 0.24), WALL_TOP.darkened(0.25))
+
+
+## The beam along a hall's open front, just under the eaves.
+func _front_beam(st: SurfaceTool, x: float, y: float) -> void:
+	_box(st, Vector3(x, WALL_H - 0.22, y + 0.34), Vector3(1.0, 0.3, 0.32), Color(0.48, 0.10, 0.08))
+	_box(st, Vector3(x, WALL_H - 0.36, y + 0.4), Vector3(1.0, 0.1, 0.2), Color(0.30, 0.42, 0.40))   # painted band
 
 
 ## A wooden lattice window through the wall, seen from both sides.
@@ -203,12 +228,12 @@ func _window(st: SurfaceTool, x: float, y: float, along_x: bool) -> void:
 			_box(st, Vector3(x + a, h0, y + b), Vector3(sa, sh, sb), c)
 		else:
 			_box(st, Vector3(x + b, h0, y + a), Vector3(sb, sh, sa), c)
-	put.call(0.16, 0.62, -0.03, 0.68, 0.62, 1.06, frame)
-	put.call(0.22, 0.68, -0.04, 0.56, 0.50, 1.08, paper)
+	put.call(0.16, 0.92, -0.03, 0.68, 0.72, 1.06, frame)
+	put.call(0.22, 0.98, -0.04, 0.56, 0.60, 1.08, paper)
 	for i in 4:
-		put.call(0.30 + i * 0.12, 0.68, -0.05, 0.03, 0.50, 1.10, frame)
+		put.call(0.30 + i * 0.12, 0.98, -0.05, 0.03, 0.60, 1.10, frame)
 	for j in 2:
-		put.call(0.22, 0.82 + j * 0.17, -0.05, 0.56, 0.03, 1.10, frame)
+		put.call(0.22, 1.16 + j * 0.2, -0.05, 0.56, 0.03, 1.10, frame)
 
 
 func _is_wall(t: Vector2i) -> bool:

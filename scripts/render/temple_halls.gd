@@ -12,7 +12,7 @@ extends Node3D
 ## changes here.
 
 
-const EAVE_Y := 1.74            # just over the caps of the tall walls (TempleDiorama.WALL_H 1.6 + 0.12 cap)
+const EAVE_Y := 2.48            # just over the caps of the tall walls (TempleDiorama.WALL_H 2.3 + coping and ridge)
 const OVERHANG := 0.45
 const ACROSS := 8               # rows of quads from eave to ridge, per slope
 const SLATE := Color(0.36, 0.38, 0.42)
