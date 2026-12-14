@@ -46,25 +46,27 @@ func build(temple_map) -> void:
 			var t := Vector2i(x, y)
 			var k: int = map.kind[map.idx(t)]
 			var rid: String = map.room_ids[map.idx(t)]
-			if k == TempleMap.ROCK:
-				# Tufts on top of the mountain rocks (same heights as TempleDiorama's rock steps).
-				if _rng.randf() < 0.22:
-					var rh := 0.35 + float((x * 7 + y * 13) % 5) * 0.12
-					_plant("tuft", _spot(t), rh)
+			if blocked.has(t):
 				continue
-			if k != TempleMap.GROUND or blocked.has(t):
+			if k == TempleMap.ROCK:
+				# The mountainside around the temple: planted on top of TempleDiorama's uneven
+				# rock steps (same heights as there).
+				_plant_hillside(t, 0.35 + float((x * 7 + y * 13) % 5) * 0.12)
+				continue
+			if k != TempleMap.GROUND:
 				continue
 			if rid == "outside":
-				_plant_hillside(t)
+				_plant_hillside(t, 0.0)
 			elif rid == "courtyard":
 				_plant_courtyard(t, theme)
 
-	# Leafy crowns on the temple's own trees, around TempleDiorama's trunk and boxy crown.
+	# Leafy crowns on the temple's own trees, over TempleDiorama's trunks.
 	for t in map.objects.keys():
 		if str(map.objects[t]) == "tree":
 			var c := Vector3(t.x + 0.5, 0.0, t.y + 0.5)
-			_plant("crown", c, 1.05, 0.0)
-			_plant("crown", c + Vector3(0.1, 0, 0.05), 1.55, 0.6, 0.75)
+			_plant("crown", c, 1.0, 0.0, 1.15)
+			_plant("crown", c + Vector3(0.15, 0, -0.1), 1.55, 0.4, 0.95)
+			_plant("crown", c + Vector3(-0.1, 0, 0.1), 2.1, 0.8, 0.7)
 
 	for kind in _tools.keys():
 		var st: SurfaceTool = _tools[kind]
@@ -78,22 +80,22 @@ func build(temple_map) -> void:
 
 # ---------------------------------------------------------------- where things grow
 
-func _plant_hillside(t: Vector2i) -> void:
+func _plant_hillside(t: Vector2i, lift: float) -> void:
 	# Groves: bamboo and pines gather where a coarse hash says so, rather than scattering evenly.
 	var grove := absi(hash(Vector2i(t.x / 4, t.y / 4)) + 31) % 10
 	var r := _rng.randf()
 	if grove < 2 and r < 0.45:
-		_plant("bamboo", _spot(t))
+		_plant("bamboo", _spot(t), lift)
 		return
 	if grove >= 8 and r < 0.18:
-		_plant("pine", _spot(t))
+		_plant("pine", _spot(t), lift)
 		return
 	if r < 0.14:
-		_plant("bush", _spot(t))
+		_plant("bush", _spot(t), lift)
 	for i in 2 + _rng.randi() % 2:
-		_plant("tuft", _spot(t))
+		_plant("tuft", _spot(t), lift)
 	if _rng.randf() < 0.12:
-		_plant("flower", _spot(t))
+		_plant("flower", _spot(t), lift)
 
 
 func _plant_courtyard(t: Vector2i, theme: String) -> void:

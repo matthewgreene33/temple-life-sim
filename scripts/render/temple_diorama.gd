@@ -47,7 +47,7 @@ func _build_ground() -> void:
 			if k == TempleMap.ROCK:
 				continue    # the mountain is built as raised rock in _build_walls()
 			var rid: String = map.room_ids[i]
-			var indoor := map.rooms.has(rid) and k != TempleMap.WATER
+			var indoor: bool = map.rooms.has(rid) and k != TempleMap.WATER
 			var gy := 0.0
 			var col: Color
 			if k == TempleMap.WATER:
@@ -69,11 +69,11 @@ func _build_ground() -> void:
 			var uvs := [Vector2(u0, 0), Vector2(u0 + 0.5, 0), Vector2(u0 + 0.5, 1), Vector2(u0, 1)]
 			if flip and not indoor:
 				uvs = [uvs[1], uvs[0], uvs[3], uvs[2]]
-			for k in [0, 1, 2, 0, 2, 3]:
+			for vi in [0, 1, 2, 0, 2, 3]:
 				st.set_color(col)
 				st.set_normal(Vector3.UP)
-				st.set_uv(uvs[k])
-				st.add_vertex(corners[k])
+				st.set_uv(uvs[vi])
+				st.add_vertex(corners[vi])
 	st.generate_tangents()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -137,7 +137,7 @@ func _build_walls() -> void:
 			if k == TempleMap.ROCK:
 				# The mountain outside the walls: mossy rock in uneven steps.
 				var rh := 0.35 + float((x * 7 + y * 13) % 5) * 0.12
-				_box(st, Vector3(x, 0, y), Vector3(1, rh, 1), Color(0.40, 0.42, 0.36).darkened(float((x + y * 3) % 4) * 0.04))
+				_box(st, Vector3(x, 0, y), Vector3(1, rh, 1), Color(0.36, 0.42, 0.30).darkened(float((x + y * 3) % 4) * 0.04))
 				continue
 			if k != TempleMap.WALL:
 				continue
@@ -261,10 +261,8 @@ func _build_props() -> void:
 				_box(st, o + Vector3(0.8, 0, 0.2), Vector3(0.15, 0.5, 0.6), Color(0.5, 0.5, 0.52))
 				_box(st, o + Vector3(0.2, 0.02, 0.2), Vector3(0.6, 0.3, 0.6), Color(0.15, 0.28, 0.40))
 			"tree":
-				_box(st, o + Vector3(0.4, 0, 0.4), Vector3(0.2, 1.4, 0.2), Color(0.35, 0.24, 0.16))
-				_box(st, o + Vector3(-0.3, 1.2, -0.3), Vector3(1.6, 0.8, 1.6), Color(0.24, 0.42, 0.22))
-				_box(st, o + Vector3(-0.05, 1.95, -0.05), Vector3(1.1, 0.6, 1.1), Color(0.30, 0.50, 0.27))
-				_box(st, o + Vector3(0.2, 2.5, 0.2), Vector3(0.6, 0.4, 0.6), Color(0.36, 0.56, 0.30))
+				# The trunk; temple_foliage.gd gives it a leafy crown.
+				_box(st, o + Vector3(0.4, 0, 0.4), Vector3(0.2, 1.6, 0.2), Color(0.35, 0.24, 0.16))
 			_:
 				# Everything else (chests, urns, cots, desks, racks...) as a small block for now,
 				# tinted by its name so the same kind of thing looks the same.

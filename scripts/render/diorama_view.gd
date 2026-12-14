@@ -19,7 +19,7 @@ const VIGNETTE := preload("res://shaders/hd2d/vignette.gdshader")
 
 const TILE := 32.0
 ## Camera distance (world units) at the flat map's zoom of 1.0. Zooming in on the map brings it closer.
-const DIST_AT_ZOOM_1 := 14.0
+const DIST_AT_ZOOM_1 := 30.0   # at the flat map's usual zoom (0.85) this shows about the same width of temple
 const ROOF_FADE_SPEED := 4.0   # same feel as the flat map's roofs (roof_layer.gd)
 
 var sim
@@ -62,7 +62,9 @@ func _build() -> void:
 	vp = SubViewport.new()
 	vp.own_world_3d = true
 	vp.handle_input_locally = false
-	vp.msaa_3d = Viewport.MSAA_2X
+	# No MSAA: with it on, the depth of field blurred the whole view (seen in a test run), and the
+	# pixel-art look doesn't need it.
+	vp.msaa_3d = Viewport.MSAA_DISABLED
 	container.add_child(vp)
 
 	var env_node := WorldEnvironment.new()
@@ -103,8 +105,16 @@ func _build() -> void:
 
 	rig = HD2DCamera.new()
 	rig.controls_enabled = false
+	rig.max_distance = 80.0
 	vp.add_child(rig)
 	rig.make_current()
+	# A gentle tilt-shift: soften only what's far away. Blurring the near side as well made the
+	# whole temple look out of focus at this camera height.
+	# The rig sets its own focus each frame; it runs first so _sync_camera can adjust that.
+	rig.process_priority = -10
+	if rig.attributes != null:
+		rig.attributes.dof_blur_near_enabled = false
+		rig.attributes.dof_blur_amount = 0.05
 	_sync_camera(true)
 
 	var vig := ColorRect.new()
@@ -134,6 +144,10 @@ func _sync_camera(snap: bool) -> void:
 	rig._dist_target = d
 	if snap:
 		rig.distance = d
+	# Blur only the far edge of the view, well past where the camera looks.
+	if rig.attributes != null:
+		rig.attributes.dof_blur_far_distance = rig.distance * 1.5
+		rig.attributes.dof_blur_far_transition = rig.distance * 0.8
 
 
 func _sync_people(_delta: float) -> void:
