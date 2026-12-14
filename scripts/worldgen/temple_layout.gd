@@ -570,6 +570,8 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 		for t in [Vector2i(cx - 6, h - 2), Vector2i(cx + 5, h - 2)]:
 			if _kind(L, t) == GROUND and not L["objects"].has(t):
 				_solid(L, "watch_post", [t])
+	_annexes(L, rng, traits)
+	_garden_pavilions(L, rng, traits)
 	_scatter_trees(L, rng)
 
 	# ---- terraces climbing the slope, worn paths, the Guardian Array.
@@ -1847,3 +1849,165 @@ static func _story_spots(L: Dictionary) -> void:
 				if t.x >= 0:
 					L["spots"]["NAP_SPOT"] = t
 					return
+
+
+## Side wings on some buildings, so not every footprint is a plain rectangle: an annex against
+## one wall, at an end (an L) or the middle (a T), open to the main room inside. Part of the same
+## room, so it takes the same roof colours and fades with it. Strict temples add fewer.
+static func _annexes(L: Dictionary, rng: RandomNumberGenerator, traits: Dictionary) -> void:
+	var w: int = L["w"]
+	var h: int = L["h"]
+	var chance := 0.65
+	match str(traits.get("order", "")):
+		"strict":
+			chance = 0.35
+		"loose":
+			chance = 0.85
+	var ids: Array = L["rooms"].keys()
+	ids.sort()
+	for id in ids:
+		if id == "courtyard":
+			continue
+		var def: Dictionary = L["rooms"][id]
+		var r: Rect2i = def["rect"]
+		if r.size.x < 5 or r.size.y < 5 or def.has("shared_roof") or rng.randf() > chance:
+			continue
+		var b: String = def.get("building", "")
+		if b != "" and BUILDINGS.has(b) and BUILDINGS[b].get("small", false):
+			continue
+		var sides := ["N", "S", "E", "W"]
+		for i in sides.size():
+			var j := rng.randi_range(i, sides.size() - 1)
+			var tmp: String = sides[i]
+			sides[i] = sides[j]
+			sides[j] = tmp
+		for side in sides:
+			var horiz: bool = side == "N" or side == "S"
+			var span: int = r.size.x if horiz else r.size.y
+			var width := rng.randi_range(4, mini(6, span - 1))
+			var depth := rng.randi_range(4, 5)
+			var at_end := rng.randf() < 0.6
+			var off := 0 if at_end else (span - width) / 2
+			if at_end and rng.randf() < 0.5:
+				off = span - width
+			var a: Rect2i
+			match side:
+				"N":
+					a = Rect2i(r.position.x + off, r.position.y - depth + 1, width, depth)
+				"S":
+					a = Rect2i(r.position.x + off, r.end.y - 1, width, depth)
+				"W":
+					a = Rect2i(r.position.x - depth + 1, r.position.y + off, depth, width)
+				_:
+					a = Rect2i(r.end.x - 1, r.position.y + off, depth, width)
+			if _annex_fits(L, r, a, def["doors"], w, h):
+				if _add_annex(L, rng, id, r, a, side):
+					break
+
+
+static func _annex_fits(L: Dictionary, r: Rect2i, a: Rect2i, doors: Array, w: int, h: int) -> bool:
+	if a.position.x < 2 or a.position.y < 2 or a.end.x > w - 2 or a.end.y > h - 4:
+		return false
+	for area in L["areas"]:
+		if (area["rect"] as Rect2i).grow(1).intersects(a):
+			return false
+	for d in doors:
+		if a.grow(1).has_point(d):
+			return false
+	# The annex and a ring around it stay clear: open ground only, nothing reserved or built.
+	for y in range(a.position.y - 1, a.end.y + 1):
+		for x in range(a.position.x - 1, a.end.x + 1):
+			var t := Vector2i(x, y)
+			if r.has_point(t):
+				continue
+			var i := _i(t)
+			if _kind(L, t) != GROUND or L["room_ids"][i] != "courtyard" or L["objects"].has(t) or L["res"][i] == 2:
+				return false
+	return true
+
+
+static func _add_annex(L: Dictionary, rng: RandomNumberGenerator, id: String, r: Rect2i, a: Rect2i, side: String) -> bool:
+	var snap := _snapshot(L)
+	var changed: Array = []
+	for y in range(a.position.y, a.end.y):
+		for x in range(a.position.x, a.end.x):
+			var t := Vector2i(x, y)
+			if r.has_point(t):
+				# the shared wall opens up between the main room and the annex, corners kept
+				var inside_a := x > a.position.x and x < a.end.x - 1 and y > a.position.y and y < a.end.y - 1
+				var along_x := side == "N" or side == "S"
+				var mid := (x > a.position.x and x < a.end.x - 1) if along_x else (y > a.position.y and y < a.end.y - 1)
+				if mid and not inside_a and _kind(L, t) == WALL:
+					_put(L, t, FLOOR)
+				continue
+			var edge := x == a.position.x or y == a.position.y or x == a.end.x - 1 or y == a.end.y - 1
+			_put(L, t, WALL if edge else FLOOR)
+			changed.append([_i(t), L["room_ids"][_i(t)]])
+			L["room_ids"][_i(t)] = id
+	if not _reach_ok(L):
+		_restore(L, snap)
+		for c in changed:
+			L["room_ids"][c[0]] = c[1]
+		return false
+	if not L["rooms"][id].has("annexes"):
+		L["rooms"][id]["annexes"] = []
+	L["rooms"][id]["annexes"].append(a)
+	# a chest or a shelf in the far corner of the wing
+	var inner := a.grow(-1)
+	var far := Vector2i(inner.position.x if side == "W" else inner.end.x - 1, inner.position.y if side == "N" else inner.end.y - 1)
+	if not r.has_point(far) and rng.randf() < 0.7:
+		_solid(L, "chest" if rng.randf() < 0.5 else "shelf", [far])
+		if not _reach_ok(L):
+			_put(L, far, FLOOR)
+			L["objects"].erase(far)
+	return true
+
+
+## Open round-roofed pavilions out in the grounds: a stone table under an eight-sided roof on posts,
+## somewhere to sit out of the rain. Richer temples have more of them.
+static func _garden_pavilions(L: Dictionary, rng: RandomNumberGenerator, traits: Dictionary) -> void:
+	var want := 0
+	var ch := str(traits.get("character", ""))
+	var p := 0.35 if ch == "ruined" or ch == "humble" else 0.7
+	if rng.randf() < p:
+		want += 1
+		if ch == "gilded" and rng.randf() < 0.6:
+			want += 1
+	if want == 0:
+		return
+	var w: int = L["w"]
+	var h: int = L["h"]
+	var cands: Array = []
+	for y in range(4, h - 6):
+		for x in range(3, w - 3):
+			var ok := true
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					var t := Vector2i(x + dx, y + dy)
+					var i := _i(t)
+					if _kind(L, t) != GROUND or L["room_ids"][i] != "courtyard" or L["objects"].has(t) or L["res"][i] == 2:
+						ok = false
+						break
+				if not ok:
+					break
+			if ok:
+				cands.append(Vector2i(x, y))
+	var placed: Array = []
+	for n in want:
+		for tries in 30:
+			if cands.is_empty():
+				return
+			var c: Vector2i = cands[rng.randi_range(0, cands.size() - 1)]
+			var near := false
+			for q in placed:
+				if (q - c).length() < 10.0:
+					near = true
+			if near:
+				continue
+			_solid(L, "garden_pavilion", [c])
+			if _reach_ok(L):
+				placed.append(c)
+				L["labels"].append({"text": "Pavilion", "tile": c + Vector2i(-1, -2), "size": 10, "dark": true})
+				break
+			_put(L, c, GROUND)
+			L["objects"].erase(c)

@@ -1157,7 +1157,7 @@ const PROP_COLOURS := {
 	"small_altar": [Color(0.55, 0.12, 0.10), "a"], "grave": [Color(0.55, 0.55, 0.55), "+"], "armillary": [Color(0.70, 0.55, 0.25), "*"],
 	"watch_post": [Color(0.35, 0.22, 0.14), "^"], "lantern": [Color(0.85, 0.35, 0.15), "l"], "rock": [Color(0.42, 0.42, 0.40), ""],
 	"cot": [Color(0.80, 0.78, 0.70), ""], "chest": [Color(0.42, 0.24, 0.12), ""], "screen": [Color(0.75, 0.68, 0.55), ""],
-	"paving": [Color(0.62, 0.60, 0.56), ""], "stage": [Color(0.55, 0.30, 0.20), ""], "herb": [Color(0.35, 0.55, 0.28), ""],
+	"paving": [Color(0.62, 0.60, 0.56), ""], "garden_pavilion": [Color(0.55, 0.20, 0.16), "p"], "stage": [Color(0.55, 0.30, 0.20), ""], "herb": [Color(0.35, 0.55, 0.28), ""],
 	"cabbage": [Color(0.45, 0.62, 0.35), ""], "broom_cabinet": [Color(0.40, 0.26, 0.14), "B"],
 	"tool_chest": [Color(0.42, 0.24, 0.12), "T"],
 	"cave_rock": [Color(0.24, 0.23, 0.22), ""], "cave_mouth": [Color(0.08, 0.07, 0.07), "a"],

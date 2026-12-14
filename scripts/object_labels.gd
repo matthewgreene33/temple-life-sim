@@ -34,6 +34,7 @@ const LABELS := {
 	"herb": ["Herb bed", "Rows of medicinal herbs."],
 	"cabbage": ["Cabbage bed", "Cabbages, radishes and a few stubborn weeds."],
 	"grave": ["Grave", "A low mound and a stone with a name cut into it."],
+	"garden_pavilion": ["Pavilion", "An open eight-sided pavilion with a stone table, out of the rain."],
 	"paving": ["Paving stones", "Smooth flagstones for watching the sky."],
 	"stage": ["Stage", "A raised wooden platform for performances and debates."],
 	"armillary": ["Armillary sphere", "Bronze rings for reading the stars and the calendar."],

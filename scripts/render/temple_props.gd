@@ -102,6 +102,8 @@ static func add(st: SurfaceTool, what: String, t: Vector2i, map) -> bool:
 			_box(st, o + Vector3(0.26, 2.12, 0.26), Vector3(0.48, 0.12, 0.48), GOLD.darkened(0.15))
 		"prop:guardian":
 			_guardian_lion(st, o)
+		"garden_pavilion":
+			_garden_pavilion(st, o, map)
 		"paving":
 			for k in 4:
 				var q := Vector3(0.04 + (k % 2) * 0.47, 0, 0.04 + (k / 2) * 0.47)
@@ -520,3 +522,52 @@ static func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector
 		st.set_color(col)
 		st.set_normal(n)
 		st.add_vertex(p)
+
+
+## An open eight-sided pavilion over a stone table: eight posts, a rail at knee height and a
+## tiled roof sweeping up to a gilded finial. Stands on its own tile and the ring around it.
+static func _garden_pavilion(st: SurfaceTool, o: Vector3, map) -> void:
+	var c := o + Vector3(0.5, 0, 0.5)
+	var roof: Color = _theme(map, "roof", ROOF)
+	var post: Color = _theme(map, "pillar", LACQUER)
+	var tr = map.get("traits")
+	var gold: Color = GOLD if not (tr is Dictionary) or str(tr.get("character", "")) != "ruined" else BRONZE_GREEN
+	var rad := 1.45
+	# a raised stone base
+	_cyl(st, c, rad + 0.25, 0.18, STONE, 8)
+	for k in 8:
+		var a := TAU * (k + 0.5) / 8.0
+		var p := c + Vector3(cos(a), 0, sin(a)) * rad
+		_cyl(st, p + Vector3(0, 0.18, 0), 0.08, 2.0, post, 6)
+	# the table and two stools
+	_cyl(st, c + Vector3(0, 0.18, 0), 0.32, 0.55, STONE_DARK, 8)
+	_cyl(st, c + Vector3(0, 0.73, 0), 0.5, 0.08, STONE, 10)
+	for dx in [-0.75, 0.75]:
+		_cyl(st, c + Vector3(dx, 0.18, 0.1), 0.16, 0.35, STONE, 6)
+	# the roof: rings of tiles curving up from the eave to a point
+	var eave := 2.15
+	var rings := 6
+	for i in rings:
+		var u0 := float(i) / rings
+		var u1 := float(i + 1) / rings
+		var r0 := (rad + 0.65) * (1.0 - u0)
+		var r1 := (rad + 0.65) * (1.0 - u1)
+		var y0 := eave + 1.25 * pow(u0, 1.7) + 0.22 * pow(1.0 - u0, 3.0)
+		var y1 := eave + 1.25 * pow(u1, 1.7) + 0.22 * pow(1.0 - u1, 3.0)
+		var col := roof.darkened(0.06 * (i % 2))
+		for k in 8:
+			var a0 := TAU * k / 8.0
+			var a1 := TAU * (k + 1) / 8.0
+			var p00 := c + Vector3(cos(a0) * r0, y0, sin(a0) * r0)
+			var p01 := c + Vector3(cos(a1) * r0, y0, sin(a1) * r0)
+			var p10 := c + Vector3(cos(a0) * r1, y1, sin(a0) * r1)
+			var p11 := c + Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+			var n := (p01 - p00).cross(p10 - p00).normalized()
+			if n.y < 0:
+				n = -n
+			for q in [p00, p01, p11, p00, p11, p10]:
+				st.set_color(col)
+				st.set_normal(n)
+				st.add_vertex(q)
+	_cyl(st, c + Vector3(0, eave + 1.2, 0), 0.12, 0.35, gold, 6)
+	_cyl(st, c + Vector3(0, eave + 1.55, 0), 0.06, 0.3, gold, 6)
