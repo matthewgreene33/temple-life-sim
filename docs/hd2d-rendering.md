@@ -12,7 +12,12 @@ which fade while someone is inside or the mouse points in, like the flat map's r
 (`temple_foliage.gd`) are crossed pixel-art cards: grass, wildflowers, bushes, bamboo groves and
 pines on the hillside, weeds between the courtyard stones (more on a grass-themed temple), and
 leafy crowns on the trees. Both are built from the map alone and load separately, so a mistake in
-one only loses that layer. Not yet in 3D: animals, items on the ground, fire and smoke, emotes and barks.
+one only loses that layer. Walls have a stone plinth, lacquered posts, tiled copings and lattice windows. Furniture and
+props come from `temple_props.gd` (beds with quilts, tables, cabinets, a bronze ding, stone
+lanterns, guardian lions, a lotus-throne statue and about fifty more). `temple_surroundings.gd`
+adds the mountain past the map's edge: slopes with pines and bamboo, a drop in front of the
+ledge, and distant ridges in the haze. Not yet in 3D: animals, items on the ground, smoke,
+emotes and barks.
 
 **Try it:** open `scenes/hd2d_demo.tscn` and press **F6**. Without `assets/generated/` it uses
 code-drawn placeholder parts, so it always runs.

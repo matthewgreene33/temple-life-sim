@@ -89,6 +89,13 @@ func _build() -> void:
 		halls.build(sim.map)
 	else:
 		push_warning("Diorama: temple_halls.gd failed to load, showing no roofs.")
+	var land_script = load("res://scripts/render/temple_surroundings.gd")
+	if land_script != null and land_script.can_instantiate():
+		var land = land_script.new()
+		vp.add_child(land)
+		land.build(sim.map)
+	else:
+		push_warning("Diorama: temple_surroundings.gd failed to load, showing no land past the map.")
 	var plants_script = load("res://scripts/render/temple_foliage.gd")
 	if plants_script != null and plants_script.can_instantiate():
 		var plants = plants_script.new()

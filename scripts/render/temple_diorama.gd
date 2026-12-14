@@ -7,6 +7,7 @@ extends Node3D
 ## One map tile = one world unit = 32 sprite pixels. Tile (x, y) sits at (x + 0.5, 0, y + 0.5).
 
 const TempleMap = preload("res://scripts/temple_map.gd")
+const TempleProps = preload("res://scripts/render/temple_props.gd")
 const FlameLight = preload("res://scripts/render/flame_light.gd")
 const NormalMapGen = preload("res://scripts/render/normal_map_gen.gd")
 
@@ -14,7 +15,7 @@ const WALL_H := 1.6
 const CUTAWAY_H := 0.35
 const OUTER_H := 1.1
 const WALL_COL := Color(0.58, 0.16, 0.12)
-const WALL_TOP := Color(0.28, 0.30, 0.33)
+const WALL_TOP := Color(0.20, 0.21, 0.24)
 
 var map
 var lights: Array = []
@@ -141,9 +142,7 @@ func _build_walls() -> void:
 				continue
 			if k != TempleMap.WALL:
 				continue
-			var h := _wall_height(t)
-			_box(st, Vector3(x, 0, y), Vector3(1, h, 1), _wall_col_at(t).darkened(0.08 if (x + y) % 2 == 0 else 0.0))
-			_box(st, Vector3(x - 0.04, h, y - 0.04), Vector3(1.08, 0.12, 1.08), WALL_TOP)
+			_wall_tile(st, t, _wall_height(t))
 	# The mountain gate: two red pillars and a lintel over the wall's gap, just south of the
 	# tile inside the gate.
 	var g: Vector2i = map.GATE_INSIDE
@@ -158,6 +157,62 @@ func _build_walls() -> void:
 	mi.material_override = m
 	mi.name = "Walls"
 	add_child(mi)
+
+
+## One tile of wall: a stone plinth, the wall in its building's colour, a tiled coping with a
+## ridge along the wall's run, lacquered posts at corners, ends and every few tiles, and lattice
+## windows along the straight runs of the tall walls.
+func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
+	var x := float(t.x)
+	var y := float(t.y)
+	var col := _wall_col_at(t)
+	var l := _is_wall(t + Vector2i(-1, 0))
+	var r := _is_wall(t + Vector2i(1, 0))
+	var u := _is_wall(t + Vector2i(0, -1))
+	var d := _is_wall(t + Vector2i(0, 1))
+	var along_x := (l or r) and not (u or d)
+	var along_z := (u or d) and not (l or r)
+	var tall := h >= WALL_H - 0.01
+	var plinth := minf(0.22, h * 0.6)
+	_box(st, Vector3(x, 0, y), Vector3(1, plinth, 1), Color(0.40, 0.39, 0.37).darkened(0.05 if (t.x + t.y) % 2 == 0 else 0.0))
+	_box(st, Vector3(x, plinth, y), Vector3(1, h - plinth, 1), col)
+	# Posts: wood-brown on red walls, red lacquer on pale ones.
+	var red_wall := col.r > col.g * 2.0
+	var post_col := Color(0.32, 0.18, 0.10) if red_wall else Color(0.62, 0.14, 0.10)
+	var straight := along_x or along_z
+	var post := h > 0.6 and (not straight or (t.x + t.y) % 3 == 0)
+	if post:
+		_box(st, Vector3(x - 0.03, plinth, y - 0.03), Vector3(1.06, h - plinth, 1.06), post_col)
+	elif tall and straight and (t.x + t.y) % 3 == 1 and map.rooms.has(map.room_ids[map.idx(t)]):
+		_window(st, x, y, along_x)
+	# Coping: dark tiles overhanging both faces, with a ridge along the run.
+	_box(st, Vector3(x - 0.1, h, y - 0.1), Vector3(1.2, 0.1, 1.2), WALL_TOP)
+	if along_z:
+		_box(st, Vector3(x + 0.38, h + 0.1, y), Vector3(0.24, 0.07, 1.0), WALL_TOP.darkened(0.25))
+	else:
+		_box(st, Vector3(x, h + 0.1, y + 0.38), Vector3(1.0, 0.07, 0.24), WALL_TOP.darkened(0.25))
+
+
+## A wooden lattice window through the wall, seen from both sides.
+func _window(st: SurfaceTool, x: float, y: float, along_x: bool) -> void:
+	var frame := Color(0.30, 0.18, 0.10)
+	var paper := Color(0.86, 0.80, 0.64)
+	# Work in (a, b): a along the wall, b through it.
+	var put := func(a: float, h0: float, b: float, sa: float, sh: float, sb: float, c: Color) -> void:
+		if along_x:
+			_box(st, Vector3(x + a, h0, y + b), Vector3(sa, sh, sb), c)
+		else:
+			_box(st, Vector3(x + b, h0, y + a), Vector3(sb, sh, sa), c)
+	put.call(0.16, 0.62, -0.03, 0.68, 0.62, 1.06, frame)
+	put.call(0.22, 0.68, -0.04, 0.56, 0.50, 1.08, paper)
+	for i in 4:
+		put.call(0.30 + i * 0.12, 0.68, -0.05, 0.03, 0.50, 1.10, frame)
+	for j in 2:
+		put.call(0.22, 0.82 + j * 0.17, -0.05, 0.56, 0.03, 1.10, frame)
+
+
+func _is_wall(t: Vector2i) -> bool:
+	return map.in_bounds(t) and map.kind[map.idx(t)] == TempleMap.WALL
 
 
 ## A building's walls in the style the temple generator gave it (red lacquer, whitewash,
@@ -220,6 +275,8 @@ func _build_props() -> void:
 	for t in map.objects.keys():
 		var what: String = map.objects[t]
 		var o := Vector3(t.x, 0, t.y)
+		if TempleProps.add(st, what, t, map):
+			continue
 		match what:
 			"statue":
 				if map.objects.get(t + Vector2i(-1, 0), "") != "statue":

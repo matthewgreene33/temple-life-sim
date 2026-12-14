@@ -68,6 +68,17 @@ func build(temple_map) -> void:
 			_plant("crown", c + Vector3(0.15, 0, -0.1), 1.55, 0.4, 0.95)
 			_plant("crown", c + Vector3(-0.1, 0, 0.1), 2.1, 0.8, 0.7)
 
+	finish()
+
+
+## Plants one card pair outside the map's own planting (temple_surroundings.gd uses this for
+## the slopes beyond the map). Call finish() once after the last one.
+func plant(kind: String, at: Vector3, lift := 0.0, size_mul := 1.0) -> void:
+	_plant(kind, at, lift, -1.0, size_mul)
+
+
+## Turns everything planted so far into one mesh per kind of plant.
+func finish() -> void:
 	for kind in _tools.keys():
 		var st: SurfaceTool = _tools[kind]
 		var mi := MeshInstance3D.new()
@@ -76,6 +87,7 @@ func build(temple_map) -> void:
 		mi.material_override = _material(kind)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if KINDS[kind]["shadow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+	_tools.clear()
 
 
 # ---------------------------------------------------------------- where things grow
