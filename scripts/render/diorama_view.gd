@@ -20,12 +20,14 @@ const VIGNETTE := preload("res://shaders/hd2d/vignette.gdshader")
 const TILE := 32.0
 ## Camera distance (world units) at the flat map's zoom of 1.0. Zooming in on the map brings it closer.
 const DIST_AT_ZOOM_1 := 14.0
+const ROOF_FADE_SPEED := 4.0   # same feel as the flat map's roofs (roof_layer.gd)
 
 var sim
 var container: SubViewportContainer
 var vp: SubViewport
 var rig
 var diorama
+var halls                 # TempleHalls: the curved roofs, or null if that script failed to load
 var cycle
 var sun: DirectionalLight3D
 var people := {}          # disciple id -> {sprite, last: Vector3, look_hash}
@@ -77,6 +79,22 @@ func _build() -> void:
 	vp.add_child(diorama)
 	diorama.build(sim.map)
 
+	# Roofs come from their own script, loaded here so a mistake in it only loses the roofs.
+	var halls_script = load("res://scripts/render/temple_halls.gd")
+	if halls_script != null and halls_script.can_instantiate():
+		halls = halls_script.new()
+		vp.add_child(halls)
+		halls.build(sim.map)
+	else:
+		push_warning("Diorama: temple_halls.gd failed to load, showing no roofs.")
+	var plants_script = load("res://scripts/render/temple_foliage.gd")
+	if plants_script != null and plants_script.can_instantiate():
+		var plants = plants_script.new()
+		vp.add_child(plants)
+		plants.build(sim.map)
+	else:
+		push_warning("Diorama: temple_foliage.gd failed to load, showing no plants.")
+
 	cycle = DayNightCycle.new()
 	cycle.sun = sun
 	cycle.world_environment = env_node
@@ -103,6 +121,7 @@ func _process(delta: float) -> void:
 		return
 	_sync_camera(false)
 	_sync_people(delta)
+	_sync_roofs(delta)
 
 
 ## The 3D camera looks where the flat map's camera looks, at a distance set by its zoom.
@@ -154,6 +173,30 @@ func _sync_people(_delta: float) -> void:
 		if not seen.has(id):
 			people[id]["sprite"].queue_free()
 			people.erase(id)
+
+
+## A roof fades away while someone is inside its building or the mouse points into it, the
+## same rule the flat map's roofs follow, so you can always see who is in there.
+func _sync_roofs(delta: float) -> void:
+	if halls == null:
+		return
+	var m = sim.map
+	var open := {}
+	for d in sim.cast:
+		if not is_instance_valid(d) or not d.is_visible_in_tree():
+			continue
+		if d.get("gone") == true:
+			continue
+		var rid: String = halls.roof_id(m.room_at(m.world_to_tile(d.global_position)))
+		if rid != "":
+			open[rid] = true
+	var hovered: String = halls.roof_id(m.room_at(m.world_to_tile(screen_to_world(get_viewport().get_mouse_position()))))
+	if hovered != "":
+		open[hovered] = true
+	for id in halls.roofs.keys():
+		var a: float = halls.roofs[id]["alpha"]
+		var target := 0.0 if open.has(id) else 1.0
+		halls.set_alpha(id, move_toward(a, target, delta * ROOF_FADE_SPEED))
 
 
 ## Same look as the flat map's sprite, so a person looks like themselves in both views.

@@ -142,7 +142,7 @@ func _build_walls() -> void:
 			if k != TempleMap.WALL:
 				continue
 			var h := _wall_height(t)
-			_box(st, Vector3(x, 0, y), Vector3(1, h, 1), WALL_COL.darkened(0.08 if (x + y) % 2 == 0 else 0.0))
+			_box(st, Vector3(x, 0, y), Vector3(1, h, 1), _wall_col_at(t).darkened(0.08 if (x + y) % 2 == 0 else 0.0))
 			_box(st, Vector3(x - 0.04, h, y - 0.04), Vector3(1.08, 0.12, 1.08), WALL_TOP)
 	# The mountain gate: two red pillars and a lintel over the wall's gap, just south of the
 	# tile inside the gate.
@@ -158,6 +158,21 @@ func _build_walls() -> void:
 	mi.material_override = m
 	mi.name = "Walls"
 	add_child(mi)
+
+
+## A building's walls in the style the temple generator gave it (red lacquer, whitewash,
+## timber, grey stone...); the outer wall and anything unstyled stay temple red.
+func _wall_col_at(t: Vector2i) -> Color:
+	var rid: String = map.room_ids[map.idx(t)]
+	rid = str(map.rooms.get(rid, {}).get("shared_roof", rid))    # a kitchen under the refectory's roof
+	var styles = map.get("building_styles")
+	if not (styles is Dictionary) or not styles.has(rid):
+		return WALL_COL
+	var style: Dictionary = styles[rid]
+	var tint: Color = style.get("tint", Color.WHITE)
+	if str(style.get("wall", "")) == "wall_red":
+		return Color(0.62, 0.16, 0.12) * tint
+	return Color(0.86, 0.83, 0.76) * tint
 
 
 func _wall_height(t: Vector2i) -> float:

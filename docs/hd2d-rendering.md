@@ -7,7 +7,12 @@ Runtime side of [disciple-sprites.md](disciple-sprites.md) §2 and §11. The art
 the live temple built by `temple_diorama.gd` from this Season's generated layout, every person as a
 layered sprite with the same look as on the flat map, the day/night cycle on the temple clock.
 The flat map keeps running underneath, so the camera, clicks, follow and the UI all still work.
-Not yet in 3D: animals, items on the ground, fire and smoke, roofs, emotes and barks.
+Buildings get curved tiled roofs (`temple_halls.gd`) in their generated wall and roof styles,
+which fade while someone is inside or the mouse points in, like the flat map's roofs. Plants
+(`temple_foliage.gd`) are crossed pixel-art cards: grass, wildflowers, bushes, bamboo groves and
+pines on the hillside, weeds between the courtyard stones (more on a grass-themed temple), and
+leafy crowns on the trees. Both are built from the map alone and load separately, so a mistake in
+one only loses that layer. Not yet in 3D: animals, items on the ground, fire and smoke, emotes and barks.
 
 **Try it:** open `scenes/hd2d_demo.tscn` and press **F6**. Without `assets/generated/` it uses
 code-drawn placeholder parts, so it always runs.

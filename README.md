@@ -188,5 +188,5 @@ docs/                  Design documents
 
 - Room temperature (§4b), now in the design.
 - The diorama view (**O** in a Season) shows the live temple and its people in the HD-2D lit
-  scene (`scripts/render/diorama_view.gd`, see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)). Next:
-  a temple kit of real 3D halls and roofs, layered foliage, then animals, items, fire and emotes in 3D.
+  scene (`scripts/render/diorama_view.gd`, see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)). It has
+  curved roofs that fade to show inside and layered foliage. Next: animals, items, fire and emotes in 3D.
