@@ -43,18 +43,29 @@ func _build_ground() -> void:
 		for x in TempleMap.W:
 			var t := Vector2i(x, y)
 			var i: int = map.idx(t)
+			var k: int = map.kind[i]
+			if k == TempleMap.ROCK:
+				continue    # the mountain is built as raised rock in _build_walls()
 			var rid: String = map.room_ids[i]
-			var indoor := rid != "courtyard"
+			var indoor := map.rooms.has(rid) and k != TempleMap.WATER
+			var gy := 0.0
 			var col: Color
-			if indoor:
-				col = map.rooms[rid]["floor"].lightened(0.1)
+			if k == TempleMap.WATER:
+				col = TempleMap.WATER_COLOR
+				gy = -0.12
+			elif indoor:
+				var fc = map.rooms[rid].get("floor", Color(0.55, 0.42, 0.30))
+				col = (fc as Color).lightened(0.1) if fc is Color else Color(0.55, 0.42, 0.30)
+			elif rid == "courtyard":
+				# Worn stone paths in the courtyard's own ground colour from the layout's palette.
+				col = Color(0.62, 0.60, 0.56) if map.paths.has(t) else map.COURTYARD_A
 			else:
-				col = Color(0.62, 0.60, 0.56)
+				col = Color(0.34, 0.44, 0.27)   # outside the walls: mountain grass
 			col = col.darkened(rng.randf_range(0.0, 0.08))
 			# The UV picks the left half (stone) or right half (wood planks) of the atlas.
 			var u0 := 0.5 if indoor else 0.0
 			var flip := rng.randi() % 2 == 0
-			var corners := [Vector3(x, 0, y), Vector3(x + 1, 0, y), Vector3(x + 1, 0, y + 1), Vector3(x, 0, y + 1)]
+			var corners := [Vector3(x, gy, y), Vector3(x + 1, gy, y), Vector3(x + 1, gy, y + 1), Vector3(x, gy, y + 1)]
 			var uvs := [Vector2(u0, 0), Vector2(u0 + 0.5, 0), Vector2(u0 + 0.5, 1), Vector2(u0, 1)]
 			if flip and not indoor:
 				uvs = [uvs[1], uvs[0], uvs[3], uvs[2]]
@@ -122,15 +133,23 @@ func _build_walls() -> void:
 	for y in TempleMap.H:
 		for x in TempleMap.W:
 			var t := Vector2i(x, y)
-			if map.kind[map.idx(t)] != TempleMap.WALL:
+			var k: int = map.kind[map.idx(t)]
+			if k == TempleMap.ROCK:
+				# The mountain outside the walls: mossy rock in uneven steps.
+				var rh := 0.35 + float((x * 7 + y * 13) % 5) * 0.12
+				_box(st, Vector3(x, 0, y), Vector3(1, rh, 1), Color(0.40, 0.42, 0.36).darkened(float((x + y * 3) % 4) * 0.04))
+				continue
+			if k != TempleMap.WALL:
 				continue
 			var h := _wall_height(t)
 			_box(st, Vector3(x, 0, y), Vector3(1, h, 1), WALL_COL.darkened(0.08 if (x + y) % 2 == 0 else 0.0))
 			_box(st, Vector3(x - 0.04, h, y - 0.04), Vector3(1.08, 0.12, 1.08), WALL_TOP)
-	# The mountain gate: two red pillars and a lintel over the south wall's gap.
-	for gx in [20.7, 23.0]:
-		_box(st, Vector3(gx, 0, TempleMap.H - 1 + 0.3), Vector3(0.3, 2.4, 0.4), Color(0.72, 0.14, 0.10))
-	_box(st, Vector3(20.4, 2.4, TempleMap.H - 1 + 0.2), Vector3(3.2, 0.3, 0.6), WALL_TOP)
+	# The mountain gate: two red pillars and a lintel over the wall's gap, just south of the
+	# tile inside the gate.
+	var g: Vector2i = map.GATE_INSIDE
+	for gx in [g.x - 0.35, g.x + 1.05]:
+		_box(st, Vector3(gx, 0, g.y + 1.3), Vector3(0.3, 2.4, 0.4), Color(0.72, 0.14, 0.10))
+	_box(st, Vector3(g.x - 0.65, 2.4, g.y + 1.2), Vector3(2.3, 0.3, 0.6), WALL_TOP)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
@@ -143,9 +162,12 @@ func _build_walls() -> void:
 
 func _wall_height(t: Vector2i) -> float:
 	var rid: String = map.room_ids[map.idx(t)]
-	if rid == "courtyard":
-		# The temple's outer wall: low along the south so the camera sees over it.
-		return CUTAWAY_H if t.y == TempleMap.H - 1 else OUTER_H
+	if not map.rooms.has(rid) or not map.rooms[rid].has("rect"):
+		# The temple's outer wall: low along the south (the courtyard to its north) so the
+		# camera sees over it.
+		var n := t + Vector2i(0, -1)
+		var inside_north: bool = map.in_bounds(n) and map.room_ids[map.idx(n)] == "courtyard"
+		return CUTAWAY_H if t.y == TempleMap.H - 1 or inside_north else OUTER_H
 	var r: Rect2i = map.rooms[rid]["rect"]
 	return CUTAWAY_H if t.y == r.end.y - 1 else WALL_H
 
@@ -185,7 +207,7 @@ func _build_props() -> void:
 		var o := Vector3(t.x, 0, t.y)
 		match what:
 			"statue":
-				if t.x == 21:
+				if map.objects.get(t + Vector2i(-1, 0), "") != "statue":
 					_box(st, o + Vector3(0.2, 0, 0.1), Vector3(1.6, 0.5, 0.8), Color(0.45, 0.3, 0.2))
 					_box(st, o + Vector3(0.5, 0.5, 0.2), Vector3(1.0, 1.1, 0.6), Color(0.85, 0.66, 0.22))
 					_box(st, o + Vector3(0.7, 1.6, 0.3), Vector3(0.6, 0.55, 0.45), Color(0.9, 0.72, 0.28))
@@ -228,6 +250,13 @@ func _build_props() -> void:
 				_box(st, o + Vector3(-0.3, 1.2, -0.3), Vector3(1.6, 0.8, 1.6), Color(0.24, 0.42, 0.22))
 				_box(st, o + Vector3(-0.05, 1.95, -0.05), Vector3(1.1, 0.6, 1.1), Color(0.30, 0.50, 0.27))
 				_box(st, o + Vector3(0.2, 2.5, 0.2), Vector3(0.6, 0.4, 0.6), Color(0.36, 0.56, 0.30))
+			_:
+				# Everything else (chests, urns, cots, desks, racks...) as a small block for now,
+				# tinted by its name so the same kind of thing looks the same.
+				# Lantern strings are lights instead, see _build_lights().
+				if not what.begins_with("prop:lantern"):
+					var hcol := Color.from_hsv(float(absi(what.hash()) % 360) / 360.0, 0.35, 0.55)
+					_box(st, o + Vector3(0.2, 0, 0.2), Vector3(0.6, 0.45, 0.6), hcol)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
@@ -244,6 +273,8 @@ func _build_lights() -> void:
 	# A lantern on the courtyard side of every door.
 	for id in map.rooms.keys():
 		var def: Dictionary = map.rooms[id]
+		if not def.has("rect") or not def.has("doors"):
+			continue
 		var r: Rect2i = def["rect"]
 		for d in def["doors"]:
 			var out := Vector2i(d)
@@ -252,17 +283,21 @@ func _build_lights() -> void:
 			elif d.x == r.end.x - 1: out.x += 1
 			else: out.x -= 1
 			_add_light("lantern", tile_pos(out) + Vector3(0.35, 0, 0.0))
-	# Lanterns flanking the mountain gate and the path to the hall.
-	for p in [Vector2i(20, 27), Vector2i(23, 27), Vector2i(20, 17), Vector2i(23, 17), Vector2i(20, 11), Vector2i(23, 11)]:
+	# Lanterns flanking the mountain gate, and on the temple's lantern strings.
+	var g: Vector2i = map.GATE_INSIDE
+	for p in [g + Vector2i(-1, 0), g + Vector2i(1, 0)]:
 		_add_light("lantern", tile_pos(p))
-	# Braziers at the corners of the training yard.
-	for p in [Vector2i(16, 18), Vector2i(27, 18), Vector2i(16, 24), Vector2i(27, 24)]:
+	for t in map.objects.keys():
+		if str(map.objects[t]) == "prop:lantern_anchor":
+			_add_light("lantern", tile_pos(t))
+	# Braziers either side of the duel ground in the training yard.
+	for p in [map.DUEL_SPOT_A + Vector2i(-2, 0), map.DUEL_SPOT_B + Vector2i(2, 0)]:
 		_add_light("brazier", tile_pos(p))
 	# Altar candles burn day and night; the incense burner glows; the stove has its fire.
-	for p in [Vector3(21.25, 0, 3.6), Vector3(22.75, 0, 3.6)]:
-		_add_light("candle", p, false)
+	for p in [map.INCENSE_SPOT, map.PRIOR_SPOT]:
+		_add_light("candle", tile_pos(p) + Vector3(0, 0, -0.4), false)
 	_add_light("hearth", tile_pos(map.BURNER) + Vector3(0, -0.1, 0), false, false)
-	_add_light("hearth", Vector3(12.0, 0, 27.4), false, false)
+	_add_light("hearth", tile_pos(map.COOK_SPOT) + Vector3(0, 0, -0.6), false, false)
 
 
 func _add_light(kind: String, pos: Vector3, auto_night := true, with_prop := true) -> Node3D:

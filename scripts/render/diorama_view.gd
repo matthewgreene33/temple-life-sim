@@ -1,0 +1,179 @@
+extends CanvasLayer
+## The live Season seen as the lit HD-2D diorama (docs/hd2d-rendering.md): the temple built in
+## 3D by TempleDiorama, the same layered monk sprites standing in it, the day/night cycle on the
+## temple clock, bloom, fog and tilt-shift depth of field.
+##
+## Press O in a Season to switch between this view and the flat map (main.gd toggle_diorama()).
+## The flat map still runs underneath: the camera, panning, zoom, follow and clicks all go
+## through it, so everything else in the game keeps working.
+##
+## First step only: people, the temple and its lights are shown. Animals, items on the ground,
+## fire and smoke, roofs and emotes are still flat-map only.
+
+const TempleDiorama = preload("res://scripts/render/temple_diorama.gd")
+const DayNightCycle = preload("res://scripts/render/day_night_cycle.gd")
+const HD2DEnvironment = preload("res://scripts/render/hd2d_environment.gd")
+const HD2DCamera = preload("res://scripts/render/hd2d_camera.gd")
+const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
+const VIGNETTE := preload("res://shaders/hd2d/vignette.gdshader")
+
+const TILE := 32.0
+## Camera distance (world units) at the flat map's zoom of 1.0. Zooming in on the map brings it closer.
+const DIST_AT_ZOOM_1 := 14.0
+
+var sim
+var container: SubViewportContainer
+var vp: SubViewport
+var rig
+var diorama
+var cycle
+var sun: DirectionalLight3D
+var people := {}          # disciple id -> {sprite, last: Vector3, look_hash}
+var _built := false
+
+
+func setup(p_sim) -> void:
+	sim = p_sim
+	layer = 1             # over the flat world, under the UI (layer 2) and the menus
+	visible = false
+
+
+func toggle() -> void:
+	show_view(not visible)
+
+
+func show_view(on: bool) -> void:
+	if on and not _built:
+		_build()
+	visible = on
+	if vp:
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+
+
+func _build() -> void:
+	_built = true
+	container = SubViewportContainer.new()
+	container.stretch = true
+	container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(container)
+	vp = SubViewport.new()
+	vp.own_world_3d = true
+	vp.handle_input_locally = false
+	vp.msaa_3d = Viewport.MSAA_2X
+	container.add_child(vp)
+
+	var env_node := WorldEnvironment.new()
+	env_node.environment = HD2DEnvironment.make_environment()
+	vp.add_child(env_node)
+
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 60.0
+	sun.shadow_blur = 1.5
+	vp.add_child(sun)
+
+	diorama = TempleDiorama.new()
+	vp.add_child(diorama)
+	diorama.build(sim.map)
+
+	cycle = DayNightCycle.new()
+	cycle.sun = sun
+	cycle.world_environment = env_node
+	cycle.clock_node = sim
+	vp.add_child(cycle)
+
+	rig = HD2DCamera.new()
+	rig.controls_enabled = false
+	vp.add_child(rig)
+	rig.make_current()
+	_sync_camera(true)
+
+	var vig := ColorRect.new()
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vm := ShaderMaterial.new()
+	vm.shader = VIGNETTE
+	vig.material = vm
+	add_child(vig)
+
+
+func _process(delta: float) -> void:
+	if not visible or sim == null or not _built:
+		return
+	_sync_camera(false)
+	_sync_people(delta)
+
+
+## The 3D camera looks where the flat map's camera looks, at a distance set by its zoom.
+func _sync_camera(snap: bool) -> void:
+	var cam: Camera2D = sim.camera
+	if cam == null or rig == null:
+		return
+	rig.position = Vector3(cam.position.x / TILE, 0.0, cam.position.y / TILE)
+	var d := clampf(DIST_AT_ZOOM_1 / maxf(cam.zoom.x, 0.05), rig.min_distance, rig.max_distance)
+	rig._dist_target = d
+	if snap:
+		rig.distance = d
+
+
+func _sync_people(_delta: float) -> void:
+	var seen := {}
+	for d in sim.cast:
+		if not is_instance_valid(d):
+			continue
+		var id: int = int(d.id)
+		seen[id] = true
+		var e: Dictionary = people.get(id, {})
+		var look := _look_of(d)
+		var h := look.hash()
+		if e.is_empty():
+			var made = DiscipleLook.make_sprite(look)
+			vp.add_child(made)
+			e = {"sprite": made, "last": Vector3.INF, "look_hash": h}
+			people[id] = e
+		elif e["look_hash"] != h:
+			DiscipleLook.apply(e["sprite"], look)
+			e["look_hash"] = h
+		var s = e["sprite"]     # LayeredSprite3D
+		var gone: bool = bool(d.get("gone")) if d.get("gone") != null else false
+		s.visible = d.is_visible_in_tree() and not gone
+		if not s.visible:
+			continue
+		var p: Vector2 = d.global_position
+		var pos := Vector3(p.x / TILE, 0.0, p.y / TILE)
+		var last: Vector3 = e["last"]
+		if last != Vector3.INF and pos.distance_to(last) > 0.002:
+			s.face_towards(pos - last)
+			s.play("walk")
+		else:
+			s.play("idle")
+		s.position = pos
+		e["last"] = pos
+	for id in people.keys():
+		if not seen.has(id):
+			people[id]["sprite"].queue_free()
+			people.erase(id)
+
+
+## Same look as the flat map's sprite, so a person looks like themselves in both views.
+func _look_of(d) -> Dictionary:
+	var art = d.get("_art")
+	if art != null and is_instance_valid(art) and art.look is Dictionary and not art.look.is_empty():
+		return art.look
+	return DiscipleLook.random_look(int(d.id) * 7919 + int(sim.season_seed))
+
+
+## The flat-map position (pixels) under a screen point, found by casting the 3D camera's ray
+## onto the ground. Clicks, Walk here and the right-click menu use this while the view is on.
+func screen_to_world(screen_pos: Vector2) -> Vector2:
+	if rig == null or rig.camera == null:
+		return sim.get_global_mouse_position()
+	var cam: Camera3D = rig.camera
+	var from := cam.project_ray_origin(screen_pos)
+	var dir := cam.project_ray_normal(screen_pos)
+	if absf(dir.y) < 0.0001:
+		return sim.get_global_mouse_position()
+	var t := -from.y / dir.y
+	var hit := from + dir * t
+	return Vector2(hit.x * TILE, hit.z * TILE)

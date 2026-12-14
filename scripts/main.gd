@@ -141,6 +141,8 @@ var gear                       # hands, scabbards, sleeves, containers, things o
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
+static var diorama_on := false  # the diorama view was on last Season
+var diorama_view               # O: the lit HD-2D diorama view of the Season (scripts/render/diorama_view.gd)
 var debug_menu                 # F1: spawn instruments and other things for testing (scripts/ui/debug_menu.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
@@ -420,6 +422,8 @@ func _ready() -> void:
 	debug_menu = DebugMenu.new()
 	debug_menu.sim = self
 	add_child(debug_menu)
+	if diorama_on:
+		toggle_diorama()
 	if replay.is_empty() and (GameSetup.active or Settings.loaded):
 		set_speed(Settings.start_speed)
 	ui.refresh()
@@ -1286,7 +1290,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
-				_click(get_global_mouse_position())
+				_click(mouse_world())
 			MOUSE_BUTTON_WHEEL_UP:
 				if _mouse_over_panel():
 					return
@@ -1342,12 +1346,38 @@ func _unhandled_input(event: InputEvent) -> void:
 				open_chronicle()
 			KEY_Z:
 				chronicle.open_archive()
+			KEY_O:
+				toggle_diorama()
 			KEY_ESCAPE:
 				if selected == null and info.is_empty() and not ui.board.visible:
 					game_menu.open()
 					return
 				select(null)
 				ui.close_board()
+
+
+## O: switch between the flat map and the lit HD-2D diorama (scripts/render/diorama_view.gd).
+## The view's script is loaded only when it is first wanted, so a problem in it can't stop the
+## rest of the game from starting. The choice is remembered for the next Season.
+func toggle_diorama() -> void:
+	if diorama_view == null:
+		var script = load("res://scripts/render/diorama_view.gd")
+		if script == null or not script.can_instantiate():
+			log_event("The diorama view could not be loaded.", true)
+			return
+		diorama_view = script.new()
+		add_child(diorama_view)
+		diorama_view.setup(self)
+	diorama_view.show_view(not diorama_view.visible)
+	diorama_on = diorama_view.visible
+
+
+## Where the mouse points in the flat world, in pixels. In the diorama view the 3D camera's ray
+## is cast onto the ground, so clicks land on what you see.
+func mouse_world() -> Vector2:
+	if diorama_view != null and diorama_view.visible:
+		return diorama_view.screen_to_world(get_viewport().get_mouse_position())
+	return get_global_mouse_position()
 
 
 ## True when the cursor is over a side panel (inspect, feed, board...), so the wheel scrolls

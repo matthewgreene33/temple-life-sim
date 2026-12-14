@@ -3,6 +3,12 @@
 Runtime side of [disciple-sprites.md](disciple-sprites.md) §2 and §11. The art itself comes from
 `assets/generated/` (see `assets/README.md`); this code draws it in a lit 3D world.
 
+**In the game:** press **O** during a Season for the diorama view (`scripts/render/diorama_view.gd`):
+the live temple built by `temple_diorama.gd` from this Season's generated layout, every person as a
+layered sprite with the same look as on the flat map, the day/night cycle on the temple clock.
+The flat map keeps running underneath, so the camera, clicks, follow and the UI all still work.
+Not yet in 3D: animals, items on the ground, fire and smoke, roofs, emotes and barks.
+
 **Try it:** open `scenes/hd2d_demo.tscn` and press **F6**. Without `assets/generated/` it uses
 code-drawn placeholder parts, so it always runs.
 

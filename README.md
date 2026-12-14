@@ -80,6 +80,7 @@ when you start a new Season.
 | **.** | | Skip to the next scheduled event (stops early if something big happens) |
 | **G** | | Auto-director: the camera cuts between highlights, with "meanwhile" shots between |
 | **Tab** | | All-seeing (traits, schemes, secret feed lines) |
+| **O** | Diorama view: the lit HD-2D temple | Diorama view |
 | **C** | Camera back to you | |
 | Click a person | Inspect (only what you know) | Inspect (fair view, or everything with All-seeing) |
 | **F** | Follow the selected person | Follow |
@@ -186,5 +187,6 @@ docs/                  Design documents
 ## Next steps (from systems-map.md §21)
 
 - Room temperature (§4b), now in the design.
-- Swap the circles for the layered disciple sprites in the HD-2D lit scene: the pipeline is in
-  `scripts/render/` with a demo at `scenes/hd2d_demo.tscn` (see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)).
+- The diorama view (**O** in a Season) shows the live temple and its people in the HD-2D lit
+  scene (`scripts/render/diorama_view.gd`, see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)). Next:
+  a temple kit of real 3D halls and roofs, layered foliage, then animals, items, fire and emotes in 3D.

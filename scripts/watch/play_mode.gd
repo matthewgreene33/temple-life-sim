@@ -687,14 +687,14 @@ func handle_input(event: InputEvent) -> bool:
 			act("conversation_leave")
 		return true
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not watch:
-		if _left_click_walk(sim.get_global_mouse_position()):
+		if _left_click_walk(sim.mouse_world()):
 			return true
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed:
 			_rc_pos = event.position
 			_rc_dragged = false
 		elif not _rc_dragged:
-			_open_context_menu(sim.get_global_mouse_position(), event.position)
+			_open_context_menu(sim.mouse_world(), event.position)
 			return true
 	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and event.position.distance_to(_rc_pos) > 6.0:
 		_rc_dragged = true
