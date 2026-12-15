@@ -1,0 +1,43 @@
+{
+ "cell": [
+  128,
+  128
+ ],
+ "pivot": [
+  64,
+  102
+ ],
+ "cols": 1,
+ "layers": [
+  "body"
+ ],
+ "palette_layer": {
+  "body": "body"
+ },
+ "rows": [
+  {
+   "anim": "idle",
+   "facing": "down",
+   "frames": 1,
+   "fps": 5
+  },
+  {
+   "anim": "idle",
+   "facing": "left",
+   "frames": 1,
+   "fps": 5
+  },
+  {
+   "anim": "idle",
+   "facing": "right",
+   "frames": 1,
+   "fps": 5
+  },
+  {
+   "anim": "idle",
+   "facing": "up",
+   "frames": 1,
+   "fps": 5
+  }
+ ]
+}
