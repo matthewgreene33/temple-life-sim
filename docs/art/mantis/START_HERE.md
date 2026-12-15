@@ -1,3 +1,5 @@
+> **Repository preservation update:** All 14 available Python review scripts and their requirements are archived in [`source/`](source/), and 36 original review boards in [`reference_boards/`](reference_boards/). The Git blob hashes match the originals. The notes below predate this archive. Earlier missing anatomy generators still need recovery or recreation; the reference boards are not playable sprite sheets. No production assets or gameplay rules were changed.
+
 # Temple Life Sim — Mantis art handoff
 **Updated 2026-12-15. Read this first in the next thread.**
 This replaces the need to carry the entire old conversation. User is Matthew/Grongy, the art director and final approver. This thread is about Great Beast art, specifically Mantis. Keep the Cat work separate.
