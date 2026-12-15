@@ -690,8 +690,8 @@ func _process(delta: float) -> void:
 			add_child(_art)
 			_art.setup(self)
 	if _art != null:
-		# The Mantis already lunges around planted feet in the sheet.
-		_art.position = Vector2.ZERO if base_id == "mantis" else _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
+		# The Mantis and the cat already lunge around planted feet in their sheets.
+		_art.position = Vector2.ZERO if base_id in ["mantis", "cat"] else _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
 	if hit_flash > 0.0:
 		hit_flash -= delta
 	if attack_left > 0.0:
@@ -777,6 +777,9 @@ func traits_text() -> String:
 		var ws: String = look_now.get("wing_style", "")
 		if ws != "":
 			lines.append("Wings: " + str(BeastLook.WING_STYLE_WORDS.get(ws, ws)))
+		var tl: String = str(look_now.get("tail", "")).trim_prefix("tail_")
+		if tl != "":
+			lines.append("Tail: " + str(BeastLook.TAIL_STYLE_WORDS.get(tl, tl)))
 		var ss: String = look_now.get("spine_style", "")
 		if ss != "":
 			lines.append("Spines: " + str(BeastLook.SPINE_STYLE_WORDS.get(ss, ss)))
