@@ -1,8 +1,3 @@
-"""Regenerate the scythe color-only refinement from archived reference boards.
-Run after the volume and surface-shade builders. Requires scikit-learn.
-Run with OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 for deterministic fitting.
-The reference images are only used offline. Runtime reads fitted coefficients.
-"""
 from mantis_scythe_color import *
 from concurrent.futures import ProcessPoolExecutor
 from sklearn.cluster import KMeans

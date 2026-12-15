@@ -1,6 +1,6 @@
 """Offline reconstruction of wrist-local SDF corrections from archived boards.
-Output is scythe_volumes/*.json. Original boards and analytic control paths
-are complete inputs. At render time only actual 3D volume data is sampled.
+Run from any directory; output is scythe_volumes/*.json, never a screen mask.
+Original reference boards and analytic control paths are the complete inputs.
 """
 import json,base64,zlib
 from pathlib import Path
@@ -12,7 +12,7 @@ from threadpoolctl import threadpool_limits
 from beast_mantis import model,render_part,W,H
 from sdf3d import Camera,layer_sdf
 import mantis_scythe_fit as F
-from mantis_scythe_volume import CACHE
+from mantis_scythe_volume import CACHE,field_from_occ
 R=Path(__file__).resolve().parent.parent/'reference_boards'
 Y=(0,90,-90,180)
 ARMS=np.array([(47,37,16),(76,97,47),(101,120,60),(128,143,75),(153,166,90),(176,188,105)])

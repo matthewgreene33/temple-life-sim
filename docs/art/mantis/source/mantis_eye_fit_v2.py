@@ -1,37 +1,14 @@
-"""Four focused eye-pattern refinements. Existing geometry and other styles unchanged.
-Reference pixel fitting is offline; model-space surface rules are evaluated at render time.
-Candidate: Bloodshot, Spiral, Star Pupil, Ringed. The other 20 styles delegate to V1.
-"""
-import json,base64,zlib
+"""Four focused eye-pattern refinements. Existing geometry and other styles unchanged."""
+from pathlib import Path
+import json
 import numpy as np
 from beast_mantis import render_part,W,H,PIVOT,SCALE
 from sdf3d import Camera,LIGHT,layer_sdf
 import mantis_eye_fit as V1
-REFINEMENTS=json.loads(zlib.decompress(base64.b64decode("eNplV1tuHDkMvIu/FUN8SCRzFSNYeGFjN0AQG4nzFeTuW6RaPW0vMEFm1C0+i8Xy77sfX7//8/x09/n33evjt+e3t+e7zw8PNJtEE/vSHlSbU7OJr6TcmKxROH6x4JtHC8ofYzRW/Ovy5Uu7+/7y9PwzDXG0fj+7MJs0apIXJ45GHy5sDQZHWcZZRLiYNYGlPIv2qd93DdNJTRulH3jHi3PQQFyjUT9fVPZBFm22wFm+NlkNLqyl0wry+j+Vx84zolHmlYcjDy1mhkaII80zpXlTD8cRIqWMOCNkbnQvZGqC09nItgP8vCcRCyXUCAU7bmzvUc7VQuAZH/kYneMFUZchszE+aYBnRTcm0mpZO7/eqiLgUXeXJr0JHU8Et1gURcQ5N5Edfc8g51RB35CA7LSqGe46eAAGc8Hg9FOR0eShkRjRLFHf0XEfgmY3pK18PAAg/rS7n69ffzx++wAz7029WZUtUCnx5uWMs5jZlwp0dBQJzZ58Ii17o/9HGpGY4hu1ereQZqNTIW3loVkn59mJEmoL13mGrmfDgLRxRF755qPB3YbQASU+r2jvFigSHOoqQdp2CXE0HfXNWmfBaA7nQApIki/Wq+9WnevAEdICBHmHjnh0zkz8gGemiAZPnkBeTt9hpvxS7+wdFmLhdts/bw7ySQpbiY/VykSpMTJHSQGphYoMxoanHQQzr2aqnjN69sAXKvWoCKxWEXUGJgbFEt2R9ZDAGJ/o64fJzBEJKiYF6APULs9qQpidNVmjqWwkA7GMLiX0qhGcNQmaDoJR4ImOmGTHXeOLuQC1AJXob0ZdWbJMwX3AX+fOosYowBuRbxvweTzRc2yBEucGUI5YBcMNHmgxsDyojf12FQQwRldGG9KG7lFJ7x4yLR/g40dyRB0cA9uzDTusXIvlOhGyttnb3ON9GiQF8mw2NDNqjAv9MsGzuJEsfvAieMz69AZkme/J7THRVxzCgG2EJhFQNzO3hgu26QTuo9mOrO9cFWyK4jTQk23IVMlEzdBE0zXrawF0IGU2G8duOQz1/ZyBGqQAc77Pb0XtknVtaIOPGlLUptscACHYz/WCgTWUIYitz+b4xJkF0nK/DnsaouiGCW7RW+zCS8RgYAckFXwdiJ2hM2EntRrxftgXdkXzG7KkPk7uZGVDJTAPmNjDPohuUL6KT1wbWwFh3nWAYzrYo+utQG7pr4MLulzQcrYORU+Wpp4B7KZWEKo+Ihm3J0/FtQTF1n9/e3l5+vnvy9sHwsagYrhr7imHQxdOuSJLLzVDScCZnunJ18ng/T1fJ2YHYICW0FrkXot2DokknnaZ4LWqFRXWWu+bzyxFyFisXMhgUrzIUAFnvpfkrvuAjhW1GMoJnGolBGTt3zTWo/ehpxLI4RmeDm46oOim4gZVCcYidcANYZul3y13MIbcdzBSYKiynldI1YSCz9Q1Sbn4bEkQCByfyd8HK+t2jYphmY1TE9BZNAxFTJzGItciXCgeFK4kgizbybSjdkfS9jWYejixzazbqRHk6hsFYgO7oA96zq4A4ikPHDT9YVr0VCSGDQPylUWx7xRPsrQtPfYpT3kahObmabmYopr8AX+4FSDlM7bclLlR+eTkda/EyNvjj79ef71+/ShIEEVeKJKKnEaSJRDQVEeBa3knEXC2WU58j5Rx7/VI1XqYg4BT+O7yEyQzTgHvEgc1jXNANcFzOwtBNrGBkVLBuAiaQBqjp+i9rsmTgAKTDgjE0hc1H9hikRq9H9J5E+LemiABGr2gXGJRspjiUBFJK+OQFyWA2OA+biJ30/5SQZicCbSmYEjjKaKnBygGyOtLumz8L3MBLSozZ+2Q+rWRLyr7CvEKa4LvCTufbWmXUiK1IeRUInxVI0vmhQeNm/DgvfkBaazLd4jmXWiBWB5Y/ihd/bkihzvRiWGap+jlE8mEfXHTvBvhImB/0HYifIdVf5aAKByer7ID0Pnz5z8oABC8")))
+from mantis_eye_patterns_v2 import extra
+REFINEMENTS=json.loads(Path(__file__).with_name('eye_refinements.json').read_text())
 BG=V1.BG;OUT=V1.OUT
 parts=V1.parts;base_render=V1.base_render
-
-def extra(X,style):
-    # All coordinates are normalized 3D eye-local surface positions. Camera
-    # normals are used only for lighting, never screen position.
-    x,y,z=X[:,:3].T
-    q=X[:,:3];q=q/np.maximum(np.linalg.norm(q,axis=1,keepdims=True),1e-8);xn,yn,zn=q.T
-    cols=[X,xn[:,None],yn[:,None],zn[:,None]]
-    if style=='bloodshot':
-        t=np.radians(50);u=x*np.cos(t)-z*np.sin(t)+.3;v=y;r=np.hypot(u,v);a=np.arctan2(v,u)
-        cols += [r[:,None], (x*np.sin(t)+z*np.cos(t))[:,None],np.cos(a*5+r*3)[:,None],np.cos(a*7+r*3)[:,None]]
-    elif style=='spiral':
-        for angle,dy,dx,rate,phase in [(10,.3,0,-10,3.64),(30,.15,-.15,9,1.04),(0,-.15,.15,8,2.08),(40,.15,-.3,8,.52)]:
-            t=np.radians(angle);u=x*np.cos(t)-z*np.sin(t)-dx;v=y-dy;r=np.hypot(u,v);a=np.arctan2(v,u)
-            cols += [np.cos(a-r*rate+phase)[:,None],np.sin(a-r*rate+phase)[:,None],r[:,None]]
-    elif style=='ringed':
-        for angle,dy,dx in [(90,-.15,.3),(90,-.3,.3),(90,-.15,.15),(45,0,0),(25,0,0)]:
-            t=np.radians(angle);u=x*np.cos(t)-z*np.sin(t)-dx;v=y-dy;cols += [np.hypot(u,v)[:,None],(x*np.sin(t)+z*np.cos(t))[:,None]]
-    elif style=='star_pupil':
-        for angle,dy,dx,phase in [(10,.3,.15,.63),(10,.3,.3,0),(20,.3,.15,.42),(45,0,0,0)]:
-            t=np.radians(angle);u=x*np.cos(t)-z*np.sin(t)-dx;v=y-dy;r=np.hypot(u,v);a=np.arctan2(v,u)
-            cols += [(r-.1*np.cos(5*(a+phase)))[:,None],np.cos(5*(a+phase))[:,None],r[:,None]]
-    return np.column_stack(cols)
 
 def eye_layer(prims,yaw,style):
     """Return indexed pixels, camera normals, depth and exact RGB palette."""
@@ -59,8 +36,6 @@ def eye_layer(prims,yaw,style):
     idx[yy,xx]=result
     return idx,n,d,np.array([(0,0,0),OUT,*rule['palette']],np.uint8)
 
-
 def render(style,yaw,base=None,head='classic',anim='idle',frame=0):
     if base is None:base=base_render(head,anim,frame,yaw)
     eyes,rgb,dep=base;rgb=rgb.copy();idx,n,d,pal=eye_layer(eyes,yaw,style);m=(idx>0)&(d<dep);rgb[m]=pal[idx[m]];return rgb,m
-

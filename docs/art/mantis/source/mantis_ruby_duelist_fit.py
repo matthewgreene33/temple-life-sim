@@ -83,18 +83,3 @@ def render(yaw,anim='idle',frame=0):
         if len(pal)==8 and k!="antennae":pix=np.where((idx==6)&(n[:,:,2]>.82),7,pix)
         rgb[m]=pal[pix[m]];dep[m]=d[m]
     return rgb
-
-if __name__ == '__main__':
-    import argparse
-    from pathlib import Path
-    from PIL import Image
-    from threadpoolctl import threadpool_limits
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output',default='ruby_duelist_review')
-    parser.add_argument('--anim',choices=['idle','move','scythe','praying'],default='idle')
-    parser.add_argument('--frame',type=int,choices=range(6),default=0)
-    args=parser.parse_args()
-    dest=Path(args.output);dest.mkdir(parents=True,exist_ok=True)
-    with threadpool_limits(limits=1):
-        for label,yaw in [('front',0),('right',90),('left',-90),('rear',180)]:
-            Image.fromarray(render(yaw,args.anim,args.frame)).save(dest/(label+'.png'))

@@ -5,7 +5,7 @@ All bones are actual raymarched geometry. No screen-space edits.
 import numpy as np
 import mantis_material_gallery as G
 
-def skeletal_model(parts,anim,frame,style='open'):
+def skeletal_model(parts,anim,frame,style='open',form='classic'):
     result={k:list(v) for k,v in parts.items()}
     shift,pitch,yaw,flick=G.pose(anim,frame)
     tail=G.rot_y(-yaw*.45)@G.rot_x(pitch*.36)
@@ -28,27 +28,37 @@ def skeletal_model(parts,anim,frame,style='open'):
     for i in range(6):
         c,r=abdomen[i].args;z,rz=abdomen[i+1].args
         rod(b,'body',c,z,1.45 if i<4 else 1.15,1.35 if i<4 else .75)
-        oval(b,'body',c,(2.15 if i<4 else 1.65,1.95 if i<4 else 1.45,1.25),tail)
-    # Fewer, thicker ribs, deliberately separated by air.
-    for i in (0,2,4):
+        oval(b,'body',c,(2.15 if i<4 else 1.65,1.95 if i<4 else 1.45,1.25),abdomen[i].xform if abdomen[i].xform is not None else tail)
+    # Shape-specific ribs retain the original open skeletal construction.
+    indices = {'broad': (0,1,3,5), 'tapered': (0,1,2,3,4,5),
+               'leaf': (0,2,3,5)}.get(form,(0,2,4))
+    for i in indices:
         c,r=abdomen[i].args
+        orient=abdomen[i].xform if abdomen[i].xform is not None else tail
+        width,height,sweep,thick,arc = 1.,1.,.9,1.03 if i<4 else .86,2.44
+        if form=='broad':
+            width,height,sweep,thick,arc=1.25,1.25,1.1,1.32 if i<4 else 1.05,2.72
+        elif form=='tapered':
+            width,height,sweep,thick,arc=1.13,1.12,1.2,1.12 if i<4 else .9,2.48
+        elif form=='leaf':
+            width,height,sweep,thick,arc=1.23,1.12,-2.4,1.22 if i<4 else .97,2.25
         for s in (-1,1):
-            path=[c+tail@G.v(s*r[0]*np.sin(t),r[1]*np.cos(t),.9*np.sin(t))
-                  for t in np.linspace(0,2.44,9)]
-            for a,z in zip(path,path[1:]):rod(b,'body',a,z,1.03 if i<4 else .86)
-            joint(b,'body',path[-1],.82)
+            path=[c+orient@G.v(s*r[0]*width*np.sin(t),r[1]*height*np.cos(t),sweep*np.sin(t))
+                  for t in np.linspace(0,arc,9)]
+            for a,z in zip(path,path[1:]):rod(b,'body',a,z,thick)
+            joint(b,'body',path[-1],thick*.85)
     # A tapered sternum and neck, linked by substantial joint ends.
     a,z,ra,rb=parts['body'][7].args
-    longbone(b,'body',a,z,2.8)
+    longbone(b,'body',a,z,2.8*ra/4.6)
     a,z,ra,rb=parts['body'][8].args
-    longbone(b,'body',a,z,2.55)
+    longbone(b,'body',a,z,2.55*ra/4.6)
     # Four walking legs. Preserve all existing foot targets and knee bends.
     for i in range(9,len(parts['body']),3):
         upper,lower,foot=parts['body'][i:i+3]
         a,z,ra,rb=upper.args
-        longbone(b,'body',a,z,1.95)
+        longbone(b,'body',a,z,2.45*ra/2.6)
         a,z,ra,rb=lower.args
-        longbone(b,'body',a,z,1.28)
+        longbone(b,'body',a,z,1.85*ra/1.55)
         b.append(foot)
     result['body']=b
     for name in ('arm_left','arm_right'):

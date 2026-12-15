@@ -1,6 +1,6 @@
 """Wrist-local SDF volumes reconstructed offline. Not screen-space overlays.
 The generated cache stores 3D occupancy corrections to the editable blade paths.
-Run build_mantis_scythe_volumes.py to regenerate it from archived boards.
+Run the reconstruction build script to regenerate it from the archived boards.
 """
 import json,base64,zlib
 from pathlib import Path
@@ -16,6 +16,7 @@ class Volume(Prim):
         self.field=field;self.low=low;self.step=step;self.w=w;self.R=R;self.s=s
         self.high=low+(np.array(field.shape)-1)*step
         c=(low+self.high)/2;c[0]*=-s;center=w+R@c;rad=(self.high-low)/2
+        # Bounding sphere radius accounts for rotations in all poses.
         bound=np.linalg.norm(rad)
         super().__init__('ellipsoid',k,center,(bound,bound,bound))
     def sdf(self,p):
