@@ -28,7 +28,7 @@ var base_id := "serpent"
 var element_id := "fire"
 var aspect_ids: Array = []
 var extra_ids: Array = []
-var size_id := "large"
+var size_id := "huge"
 var temperament := "hungry"
 var intelligence := "dumb"
 var want := "food"
@@ -53,7 +53,8 @@ var skill := 0.5
 var armor := 0.0
 var evasion := 0.0
 var toughness := 3.0
-var scale_f := 1.0
+var scale_f := 1.35
+var might := 1.0
 var seal_frac := 0.0      # how far a sealing has got (0..1): talismans stuck to its hide weaken it
 
 
@@ -123,9 +124,10 @@ func generate_from(seed_in: int, first: bool) -> void:
 	base_moves = base["moves"].duplicate(true)
 	notes.append(base["feel"])
 	# Size.
-	size_id = "large" if first else _weighted(g, D.SIZES, "weight")
+	size_id = D.SIZES.keys()[0] if first else _weighted(g, D.SIZES, "weight")
 	var sz: Dictionary = D.SIZES[size_id]
 	scale_f = sz["scale"]
+	might = sz["might"]
 	toughness = sz["toughness"]
 	# Parts: the base's own, then 0-3 stacked extras (one per slot).
 	for k in base["parts"]:
@@ -207,7 +209,7 @@ func generate_from(seed_in: int, first: bool) -> void:
 
 func _add_part(kind: String) -> void:
 	var pk: Dictionary = D.PART_KINDS[kind]
-	var hp: float = float(pk["hp"]) * scale_f
+	var hp: float = float(pk["hp"]) * might
 	parts.append({"kind": kind, "name": pk["name"], "hp": hp, "max": hp, "broken": false, "by": -1})
 
 
@@ -246,7 +248,7 @@ func _build_names(g: RandomNumberGenerator) -> void:
 	var el_word: String = D.ELEMENTS[element_id]["name"]
 	if not words.has(el_word):
 		words.append(el_word)
-	var size_word: String = "" if size_id == "large" else D.SIZES[size_id]["name"] + " "
+	var size_word: String = "" if size_id == D.SIZES.keys()[0] else D.SIZES[size_id]["name"] + " "
 	beast_name = size_word + " ".join(PackedStringArray(words + [base["name"]]))
 	# Legend title (§2g): place + feature + mood, in house broken-translation style.
 	var place: String = D.PLACES[g.randi_range(0, D.PLACES.size() - 1)]

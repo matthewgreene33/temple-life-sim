@@ -949,7 +949,7 @@ const TROPHY_VALUE := {"horn": 60, "tail": 25, "head": 50, "tusk": 45, "wing": 3
 
 func give_trophy(d, b, kind: String) -> Dictionary:
 	_trophy_id += 1
-	var value := int(float(TROPHY_VALUE.get(kind, 20)) * b.value * b.scale_f)
+	var value := int(float(TROPHY_VALUE.get(kind, 20)) * b.value * b.might)
 	var it := {"id": _trophy_id, "name": "%s of the %s" % [TROPHY_WORDS.get(kind, kind), b.beast_name], "value": value,
 		"owner": d.id, "mark": "beast blood", "location": "chest", "missed": false, "trophy": true, "kind": kind}
 	d.items.append(it)

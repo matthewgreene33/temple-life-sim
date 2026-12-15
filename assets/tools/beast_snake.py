@@ -23,8 +23,8 @@ from sdf3d import Camera, render_layers, index_to_grey, normal_to_rgb, C, E, S, 
 V = lambda *a: np.array(a, float)
 
 # Frames are wide so a serpent moving sideways can stretch out to its full length.
-W, H = 176, 96
-PIVOT = (88, 88)
+W, H = 176, 112
+PIVOT = (88, 92)   # room below the feet for coils that come towards the camera
 SCALE = 1.4
 OUT = os.path.join(os.path.dirname(__file__), '..', 'generated', 'beasts', 'serpent')
 FACINGS = {'down': 0, 'left': -90, 'right': 90, 'up': 180}
@@ -186,8 +186,10 @@ def spine(anim, frame, facing='down'):
     r0 = 19.0
     for i in range(TAIL_N):
         t = i / TAIL_N
-        a = a0 - 1.7 * (1 - t)
-        r = r0 + 1.5 + 7.0 * (1 - t) ** 2.4
+        # the tail finishes the bottom coil: it wraps on round the outside of it and
+        # tapers to a tip, so the bottom ring reads as whole from every side
+        a = a0 - 3.4 * (1 - t)
+        r = r0 + 1.5 + 2.2 * (1 - t) ** 1.5
         curl = 0.0
         rad = 0.6 + 2.9 * t ** 1.2
         pts.append((V((r + curl) * math.cos(a), rad * 0.85, (r + curl) * math.sin(a) * 0.8 - 2), rad))

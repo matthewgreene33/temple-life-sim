@@ -265,10 +265,13 @@ const COMMON_WEAKNESSES := ["firecrackers", "bell", "red", "peach_wood", "mirror
 
 # ---------------------------------------------------------------- 2d. size
 
+## The first size is the smallest and the default, and its word is left out of the name.
+## "scale" is how big the beast is drawn; "might" scales its part health and trophies, and
+## "toughness" how hard it is to wear down, so a bigger look doesn't by itself make fights harder.
 const SIZES := {
-	"large": {"name": "Large", "scale": 1.0, "toughness": 3.0, "weight": 70},
-	"huge": {"name": "Huge", "scale": 1.35, "toughness": 4.5, "weight": 25},
-	"colossal": {"name": "Colossal", "scale": 1.8, "toughness": 7.0, "weight": 5},
+	"huge": {"name": "Huge", "scale": 1.35, "might": 1.0, "toughness": 3.0, "weight": 70},
+	"colossal": {"name": "Colossal", "scale": 1.8, "might": 1.35, "toughness": 4.5, "weight": 25},
+	"giant": {"name": "Giant", "scale": 2.4, "might": 1.8, "toughness": 7.0, "weight": 5},
 }
 
 # ---------------------------------------------------------------- 2e. mind
