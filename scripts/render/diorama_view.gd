@@ -15,6 +15,7 @@ const DayNightCycle = preload("res://scripts/render/day_night_cycle.gd")
 const HD2DEnvironment = preload("res://scripts/render/hd2d_environment.gd")
 const HD2DCamera = preload("res://scripts/render/hd2d_camera.gd")
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
+const BeastLook = preload("res://scripts/render/beast_look.gd")
 const VIGNETTE := preload("res://shaders/hd2d/vignette.gdshader")
 
 const TILE := 32.0
@@ -31,6 +32,7 @@ var halls                 # TempleHalls: the curved roofs, or null if that scrip
 var cycle
 var sun: DirectionalLight3D
 var people := {}          # disciple id -> {sprite, last: Vector3, look_hash}
+var beast_view := {}      # the Great Beast in the temple, if any: {beast, sprite, look_hash}
 var _built := false
 
 
@@ -138,6 +140,7 @@ func _process(delta: float) -> void:
 		return
 	_sync_camera(false)
 	_sync_people(delta)
+	_sync_beast()
 	_sync_roofs(delta)
 
 
@@ -194,6 +197,38 @@ func _sync_people(_delta: float) -> void:
 		if not seen.has(id):
 			people[id]["sprite"].queue_free()
 			people.erase(id)
+
+
+## The Great Beast, as the same layered sprite the flat map shows (beast_look.gd). Bodies
+## without art yet don't appear here.
+func _sync_beast() -> void:
+	var b = null
+	var combat = sim.get("combat")
+	if combat != null and is_instance_valid(combat.beast) and BeastLook.has_art(combat.beast.base_id):
+		b = combat.beast
+	if beast_view.get("beast") != b and beast_view.has("sprite"):
+		beast_view["sprite"].queue_free()
+		beast_view = {}
+	if b == null or b.state == "gone":
+		return
+	var look := BeastLook.look_of(b)
+	var h := look.hash()
+	if beast_view.is_empty():
+		var s = BeastLook.make_sprite(look)
+		vp.add_child(s)
+		beast_view = {"beast": b, "sprite": s, "look_hash": h}
+	elif beast_view["look_hash"] != h:
+		BeastLook.apply(beast_view["sprite"], look)
+		beast_view["look_hash"] = h
+	var spr = beast_view["sprite"]
+	spr.visible = b.is_visible_in_tree()
+	var p: Vector2 = b.global_position
+	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
+	spr.facing = "right" if b.face >= 0.0 else "left"
+	spr.playing = b.state != "slain"
+	var tint := Color(0.45, 0.45, 0.45) if b.state == "slain" else Color(1, 1, 1, 0.6 if look["translucent"] else 1.0)
+	if spr.tint != tint:
+		spr.tint = tint
 
 
 ## A roof fades away while someone is inside its building or the mouse points into it, the

@@ -223,32 +223,48 @@ def tiles_sheet():
     return save(sheet, 'tiles.png', 3)
 
 
-def serpent_frame(aspect, facing_row=0, col=0, with_horns=True, with_stripes=True):
+def serpent_frame(aspect, facing_row=0, col=0, with_horns=True, with_stripes=True, extra=()):
     d = os.path.join(GEN, 'beasts', 'serpent')
+    sheet = json.load(open(os.path.join(d, 'sheet.json')))
     rows = P.beast_rows(aspect)
     out = np.zeros((96, 96, 4), np.uint8)
     nrm = np.zeros((96, 96, 3)); nrm[..., 2] = 1
     glow = np.zeros((96, 96))
-    for L in ['body', 'belly', 'stripes', 'horns', 'organics']:
-        if (L == 'horns' and not with_horns) or (L == 'stripes' and not with_stripes):
+    want = {'body', 'belly', 'mouth', 'eyes_2'} | set(extra)
+    if with_horns:
+        want.add('horns')
+    if with_stripes:
+        want.add('stripes')
+    if 'eyes_1' in want or 'eyes_3' in want or 'eyes_6' in want:
+        want.discard('eyes_2')
+    for L in sheet['layers']:
+        if L not in want:
             continue
         idx = Cm.load(os.path.join(d, L + '.png'))[facing_row * 96:(facing_row + 1) * 96, col * 96:(col + 1) * 96]
         n = Cm.load_n(os.path.join(d, L + '_n.png'))[facing_row * 96:(facing_row + 1) * 96, col * 96:(col + 1) * 96]
-        r, g = rows[L]
+        r, g = rows[sheet['palette_layer'][L]]
         out = Cm.over(out, Cm.colourise(idx, r))
         nrm = np.where(idx[..., None] > 0, n, nrm)
         glow = np.where(idx > 0, np.array(g)[idx] / 255.0, glow)
     return out, nrm, glow
 
 
+SERPENT_SHOWCASE = [   # (material, extra layers) -- one per column
+    ('natural', ('horns', 'stripes')), ('natural_black', ('stripes',)), ('natural_red', ('spots', 'spines')),
+    ('golden', ('spots', 'horn')), ('jade', ('eyes_3',)), ('burning', ('spines', 'horns')),
+    ('darkness', ('eyes_6', 'horn')), ('frost', ('spines', 'stripes')), ('bone', ('eyes_1',)), ('ghost', ('horns',)),
+    ('ink', ('spots',)), ('thunder', ('stripes', 'horn')),
+]
+
+
 def serpent_sheet():
-    aspects = list(P.BEAST_ASPECTS)
-    sheet = bgfill(2 * 98 + 2, len(aspects) * 98 + 2, (50, 56, 50))
-    night = bgfill(98, len(aspects) * 98 + 2, (12, 14, 24))
-    for i, a in enumerate(aspects):
-        im, n, g = serpent_frame(a, 0, 0, with_horns=(i % 2 == 1), with_stripes=(a != 'golden'))
+    cols = SERPENT_SHOWCASE
+    sheet = bgfill(2 * 98 + 2, len(cols) * 98 + 2, (50, 56, 50))
+    night = bgfill(98, len(cols) * 98 + 2, (12, 14, 24))
+    for i, (a, extra) in enumerate(cols):
+        im, n, g = serpent_frame(a, 0, 0, with_horns=False, with_stripes=False, extra=extra)
         paste(sheet, im, 2 + i * 98, 2)
-        im2, _, _ = serpent_frame(a, 1, 1, with_horns=(i % 2 == 1))
+        im2, _, _ = serpent_frame(a, 1, 1, with_horns=False, with_stripes=False, extra=extra)
         paste(sheet, im2, 2 + i * 98, 100)
         lit = Cm.light(im, n, [((-0.3, 0.5, 0.8), (0.25, 0.3, 0.55), 0.8, False)], ambient=(0.05, 0.06, 0.1),
                        emission=(im[..., :3] / 255.0) * g[..., None] * 1.3)
@@ -256,8 +272,6 @@ def serpent_sheet():
     out = np.concatenate([sheet, night], 0)
     return save(out, 'serpent_aspects.png', 3)
 
-
-# ---------------------------------------------------------------- diorama
 
 def diorama(path='hd2d_courtyard_night.png', day=False):
     """A small courtyard composited in 2D with normal-mapped lighting, bloom,

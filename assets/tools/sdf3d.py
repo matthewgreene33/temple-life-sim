@@ -267,9 +267,12 @@ SPECIAL = 7
 
 
 def render_layers(prims, cam, layer_order, decals=None, thresh=None,
-                  outline=True, ramp_bias=None):
+                  outline=True, ramp_bias=None, cut_by=None):
     """Render every layer in `layer_order` (back to front). Returns dict
-    layer -> (index uint8 HxW, normal HxWx3 float, depth HxW)."""
+    layer -> (index uint8 HxW, normal HxWx3 float, depth HxW).
+    `cut_by` optionally names, per layer, which earlier layers may hide it
+    (default: all of them). Use it for optional parts that are alternatives
+    to each other (one eye, two eyes, six eyes), so they never cut each other."""
     org, dirn = cam.rays()
     s2 = cam.ss * cam.ss
     H, W = cam.h, cam.w
@@ -350,7 +353,8 @@ def render_layers(prims, cam, layer_order, decals=None, thresh=None,
         cov = o['cov'].copy()
         full = cov.copy()
         # cut where a lower layer is in front of this one
-        for K in order[:i]:
+        hiders = order[:i] if not cut_by or L not in cut_by else [K for K in order[:i] if K in cut_by[L]]
+        for K in hiders:
             cov &= ~(out[K]['cov'] & (out[K]['depth'] < o['depth'] - 0.6))
         b = 0.0 if ramp_bias is None else ramp_bias.get(L, 0.0)
         shade = np.clip(np.floor((o['light'] + b) * N_SHADES), 0, N_SHADES - 1).astype(int) + 2

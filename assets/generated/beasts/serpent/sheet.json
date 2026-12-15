@@ -34,10 +34,41 @@
   "body",
   "belly",
   "stripes",
+  "spots",
+  "spines",
+  "horn",
   "horns",
-  "organics"
+  "mouth",
+  "eyes_1",
+  "eyes_2",
+  "eyes_3",
+  "eyes_6"
  ],
- "emission": "organics_e.png",
+ "decorations": [
+  "belly",
+  "stripes",
+  "spots"
+ ],
+ "eyes": [
+  "eyes_1",
+  "eyes_2",
+  "eyes_3",
+  "eyes_6"
+ ],
+ "palette_layer": {
+  "body": "body",
+  "belly": "belly",
+  "stripes": "stripes",
+  "spots": "stripes",
+  "spines": "horns",
+  "horn": "horns",
+  "horns": "horns",
+  "mouth": "organics",
+  "eyes_1": "organics",
+  "eyes_2": "organics",
+  "eyes_3": "organics",
+  "eyes_6": "organics"
+ },
  "organics_slots": {
   "8": "eye",
   "9": "pupil slit",

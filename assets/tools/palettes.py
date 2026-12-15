@@ -213,6 +213,22 @@ BEAST_ASPECTS = {   # body, belly, stripes, horns, organics(eye, slit, tongue, f
     'jade':     ('#5fae86', '#c9ead2', '#2f7a5a', '#e6f2d8', ('#e8fff0', '#2f7a5a', '#5fae86', '#e6f2d8'), 40, 160),
     'golden':   ('#d6a63a', '#f2dc8a', '#9a6a1a', '#fff0b0', ('#3a2a10', '#000000', '#b0303a', '#fffbe8'), 0, 60),
     'burning':  (None, '#ffd060', '#7a1a0a', '#2a1a14', ('#fffbe0', '#ff8020', '#ffd060', '#fff0c0'), 200, 255),
+    # more natural hides, so ordinary beasts aren't all green
+    'natural_brown': ('#7a5a36', '#d8c08a', '#3e2a18', '#d9cdb0', ('#e8c23a', '#1a1208', '#b0303a', '#f4efe0'), 0, 120),
+    'natural_black': ('#2c2c30', '#8a8a86', '#e8e4d8', '#c8c2b0', ('#d8d0a0', '#1a1208', '#b0303a', '#f4efe0'), 0, 120),
+    'natural_red':   ('#a8402a', '#e8c090', '#2a1a14', '#d9cdb0', ('#f0e050', '#1a1208', '#7a1020', '#f4efe0'), 0, 120),
+    'natural_slate': ('#4a5a6a', '#c0c8c0', '#22303a', '#d0d4d0', ('#e8a03a', '#1a1208', '#b0303a', '#f4efe0'), 0, 120),
+    # materials from elements, aspects and coverings (great-beasts.md: one material wins)
+    'frost':    ('#a9cfe6', '#e8f6ff', '#6e9fc4', '#f0faff', ('#e8ffff', '#2a6a9a', '#4a6a8a', '#ffffff'), 30, 200),
+    'bronze':   ('#9a6a32', '#c9a060', '#5e3c1a', '#e0c080', ('#f0d070', '#2a1a08', '#7a2a2a', '#f4e8c8'), 0, 120),
+    'stone':    ('#8a857a', '#b5ae9e', '#5a564e', '#c8c2b2', ('#d8c890', '#2a2620', '#6a3a3a', '#e8e2d2'), 0, 80),
+    'thicket':  ('#4f6a2e', '#a3a060', '#2e3f1a', '#8a6a3a', ('#f0e050', '#1a1a08', '#8a3a2a', '#e8e0c0'), 0, 120),
+    'plague':   ('#7f8a3e', '#c2b86a', '#4a3f1e', '#d2c8a0', ('#f0f050', '#3a2a08', '#7a5a20', '#d8d0a0'), 0, 150),
+    'mist':     ('#b8bcc4', '#e4e6ea', '#8a90a0', '#f0f0f4', ('#e8f0ff', '#6a7a9a', '#8a7a8a', '#ffffff'), 40, 180),
+    'thunder':  ('#e8e8f0', '#fff8d0', '#6a6aa0', '#fff0a0', ('#fffbb0', '#ffffff', '#a06aa0', '#ffffff'), 30, 255),
+    'ink':      ('#141418', '#3a3a42', '#000000', '#2a2a30', ('#e8e8e8', '#000000', '#5a1a2a', '#e8e8e8'), 0, 200),
+    'bone':     ('#d8d0b8', '#ece4cc', '#a89a7a', '#f4eee0', ('#3a2a18', '#000000', '#7a3030', '#fff8e8'), 0, 60),
+    'ghost':    ('#b8d0f0', '#e0ecff', '#8aa8d8', '#f0f6ff', ('#ffffff', '#8ab0ff', '#a0b8e0', '#ffffff'), 120, 255),
 }
 
 

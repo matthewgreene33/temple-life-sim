@@ -13,6 +13,8 @@ extends Node2D
 const D = preload("res://scripts/beast_data.gd")
 const MA = preload("res://scripts/martial_arts.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
+const BeastLook = preload("res://scripts/render/beast_look.gd")
+const BeastSprite2D = preload("res://scripts/render/beast_sprite_2d.gd")
 
 const GATE := Vector2i(21, 28)
 
@@ -92,6 +94,10 @@ var _t := 0.0
 const ATTACK_TIME := 0.6
 var attack_left := 0.0
 var face := 1.0               # 1 = head to the right, -1 = mirrored toward a target on the left
+## The layered sprite (render/beast_sprite_2d.gd), for bodies whose art exists. Bodies without
+## art yet still use the hand-drawn shapes in _draw().
+var _art: Node2D = null
+var _art_tried := false
 
 
 # ================================================================ generation
@@ -446,6 +452,8 @@ func _choose_part(aim: String):
 
 
 func _on_part_broken(p: Dictionary) -> void:
+	if _art != null:
+		_art.rebuild()   # a broken horn or the last eye drops its layer
 	match p["kind"]:
 		"eye":
 			if is_blind():
@@ -639,6 +647,14 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	position = position.lerp(map.tile_center(tile), minf(1.0, delta * 4.0))
+	if not _art_tried:
+		_art_tried = true
+		if BeastLook.has_art(base_id):
+			_art = BeastSprite2D.new()
+			add_child(_art)
+			_art.setup(self)
+	if _art != null:
+		_art.position = _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
 	if hit_flash > 0.0:
 		hit_flash -= delta
 	if attack_left > 0.0:
@@ -696,7 +712,7 @@ func _attack_pose(a: Dictionary, s: float) -> void:
 			arr.append(p + d)
 		a[key] = arr
 	match base_id:
-		"serpent", "dragon":
+		"dragon":
 			mv.call("head", Vector2(34.0 * s, -6.0 * s))
 		"centipede":
 			mv.call("head", Vector2(20.0 * s, 4.0 * s))
@@ -733,6 +749,9 @@ func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
 func _draw() -> void:
 	var dead := state == "slain"
 	var alive := not dead
+	if _art != null:
+		_draw_overlays(alive)
+		return
 	var body := color if alive else color.darkened(0.5)
 	if look.get("translucent", false):
 		body.a = 0.55
@@ -847,6 +866,12 @@ func _draw() -> void:
 		var c: Vector2 = a["center"] + Vector2(-18 + (i * 7) % 36, -8 + (i * 5) % 16)
 		draw_line(c, c + Vector2(6, 4), Color(0.55, 0.05, 0.05), 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_overlays(alive)
+
+
+## What sits on top of the beast whatever draws its body: hit and seal rings, talismans,
+## the health bar, its name and what it says.
+func _draw_overlays(alive: bool) -> void:
 	if hit_flash > 0.0:
 		draw_arc(Vector2.ZERO, 44 * scale_f, 0, TAU, 24, Color(1, 0.2, 0.2, 0.8), 3.0)
 	if state == "sealed":
@@ -864,7 +889,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Health bar, name and speech.
 	var font := ThemeDB.fallback_font
-	var top := -58.0 * scale_f
+	var top := (-80.0 if _art != null else -58.0) * scale_f
 	draw_rect(Rect2(Vector2(-40, top), Vector2(80, 6)), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(Vector2(-40, top), Vector2(80 * health(), 6)), Color(0.85, 0.2, 0.2))
 	draw_string(font, Vector2(-140, top - 6), beast_name, HORIZONTAL_ALIGNMENT_CENTER, 280, 13, Color(1, 0.85, 0.8))
@@ -877,12 +902,6 @@ func _body_anchors(tt: float) -> Dictionary:
 	var a := {"center": Vector2.ZERO, "head": Vector2(30, -6), "head_r": 12.0, "tail": Vector2(-30, 0), "back": Vector2(0, -12),
 		"legs": [Vector2(-16, 14), Vector2(16, 14), Vector2(-8, 16), Vector2(8, 16)], "arms": [Vector2(14, -2), Vector2(18, 2)]}
 	match base_id:
-		"serpent":
-			a["head"] = Vector2(48, sin(tt * 4.0) * 8.0)
-			a["head_r"] = 15.0
-			a["tail"] = Vector2(-62, sin(tt * 4.0 + 7.7) * 8.0)
-			a["legs"] = [Vector2(20, 10), Vector2(0, 10), Vector2(-20, 10), Vector2(-40, 10)]
-			a["back"] = Vector2(-10, -8)
 		"cat":
 			a["head"] = Vector2(34, -14)
 			a["head_r"] = 13.0
@@ -943,18 +962,17 @@ func _body_anchors(tt: float) -> Dictionary:
 
 func _draw_body(a: Dictionary, body: Color, bel: Color, dark: Color, tt: float) -> void:
 	match base_id:
-		"serpent", "dragon":
-			var n := 12 if base_id == "serpent" else 14
-			var freq := 4.0 if base_id == "serpent" else 3.0
-			var amp := 8.0 if base_id == "serpent" else 10.0
+		"dragon":
+			var n := 14
+			var freq := 3.0
+			var amp := 10.0
 			for i in range(n - 1, -1, -1):
-				var p := Vector2(40.0 - i * 9.0 + (8.0 if base_id == "dragon" else 0.0), sin(tt * freq + i * 0.7) * amp)
+				var p := Vector2(48.0 - i * 9.0, sin(tt * freq + i * 0.7) * amp)
 				var r := 13.0 - i * 0.6
 				draw_circle(p, r, body)
 				draw_circle(p + Vector2(0, r * 0.4), r * 0.5, bel)
-			if base_id == "dragon" or look.get("mane", false):
-				for i in 6:
-					draw_line(Vector2(36 - i * 9, sin(tt * freq + i * 0.7) * amp - 10), Vector2(30 - i * 9, sin(tt * freq + i * 0.7) * amp - 18), Color(0.9, 0.7, 0.3), 2.0)
+			for i in 6:
+				draw_line(Vector2(36 - i * 9, sin(tt * freq + i * 0.7) * amp - 10), Vector2(30 - i * 9, sin(tt * freq + i * 0.7) * amp - 18), Color(0.9, 0.7, 0.3), 2.0)
 		"cat":
 			_ellipse(Vector2.ZERO, 32, 16, body)
 			_ellipse(Vector2(0, 6), 22, 8, bel)
