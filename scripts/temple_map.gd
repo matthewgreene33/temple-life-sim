@@ -9,8 +9,8 @@ const OBLIQUE_Y := 0.78
 const TILE := 32
 ## The grid is a fixed canvas; the temple occupies temple_w x temple_h of it (from the
 ## generated layout), and the rest is the mountain around the walls.
-const W := 60
-const H := 60
+const W := 72
+const H := 72
 
 const GROUND := 0   # outdoor courtyard
 const FLOOR := 1    # indoor floor (gathers dust)

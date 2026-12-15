@@ -651,6 +651,13 @@ func _walk(m: float) -> void:
 		if rescue_patient != null and not map.walkable(path[0]):
 			_abort()
 			return
+		if not map.walkable(path[0]):
+			# The way shut while we walked (a gap in a wall rebuilt, say): find another or stop.
+			path = map.find_path(tile, path[-1])
+			if path.is_empty() or not map.walkable(path[0]):
+				path.clear()
+				_abort()
+				return
 		move_progress -= 1.0
 		tile = path.pop_front()
 		if rescue_patient != null:
@@ -855,6 +862,8 @@ func reconsider() -> void:
 		return   # on their way to someone (an Elder's round, asking the player a favour)
 	if hold_until > sim.total_minutes and activity != "":
 		return   # someone asked for this person's time and they are giving it
+	if activity == "brew" and activity_left > 0.0:
+		return   # a remedy left half-brewed is wasted; even a broken roof can wait for it
 	var cands := candidates()
 	var best = null
 	var best_score := -1.0

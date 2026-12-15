@@ -34,8 +34,8 @@ const SOLID := 3
 const WATER := 4
 const ROCK := 5   # the mountain outside the walls
 
-const GRID_W := 60
-const GRID_H := 60
+const GRID_W := 72
+const GRID_H := 72
 const MEDICINE_HALL_SIZE := Vector2i(9, 7)
 
 ## Extra buildings the god's domains can ask for. "outdoor" ones are areas without walls.
@@ -171,7 +171,7 @@ static func validate(L: Dictionary) -> Array:
 const CELL := 6
 static var _attempt := 0
 static var last_fail := ""   # why the last attempt gave up (for tools/layout_stats.gd)
-const NC := 10   # GRID_W / CELL: blocks across and down
+const NC := 12   # GRID_W / CELL: blocks across and down
 
 const PIECES := {
 	"I": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
@@ -191,19 +191,19 @@ const PIECES := {
 ## up = pull to grow north (up the mountain); side = pull to grow away from the axis (negative:
 ## hug it); compact = pull to fill in against existing blocks rather than reach out.
 const PLANS := {
-	"axial": {"sym": 0.85, "max_w": 10, "max_h": 10, "up": 1.4, "side": -0.3, "compact": 1.2,
+	"axial": {"sym": 0.85, "max_w": 12, "max_h": 12, "up": 1.4, "side": -0.3, "compact": 1.2,
 		"pieces": {"O": 3, "T": 3, "I": 2, "B": 3, "L": 1, "J": 1, "X": 1},
 		"note": "It was laid out by rule: courts climb a straight axis from the gate, mirrored on either side."},
-	"sprawl": {"sym": 0.0, "max_w": 10, "max_h": 10, "up": 0.3, "side": 1.0, "compact": 0.3,
+	"sprawl": {"sym": 0.0, "max_w": 12, "max_h": 12, "up": 0.3, "side": 1.0, "compact": 0.3,
 		"pieces": {"S": 3, "Z": 3, "L": 2, "J": 2, "I": 2, "U": 2, "T": 1},
 		"note": "The grounds wander wherever the land allowed, court after court added with no master plan."},
-	"cluster": {"sym": 0.15, "max_w": 8, "max_h": 9, "up": 0.6, "side": -0.6, "compact": 2.6,
+	"cluster": {"sym": 0.15, "max_w": 10, "max_h": 11, "up": 0.6, "side": -0.6, "compact": 2.6,
 		"pieces": {"O": 3, "P": 3, "X": 2, "T": 2, "U": 1, "B": 2},
 		"note": "A tight, inward-looking compound of courts within courts, hard to see into from the gate."},
-	"climb": {"sym": 0.35, "max_w": 8, "max_h": 10, "up": 2.4, "side": 0.0, "compact": 0.8,
+	"climb": {"sym": 0.35, "max_w": 10, "max_h": 12, "up": 2.4, "side": 0.0, "compact": 0.8,
 		"pieces": {"I": 3, "L": 2, "J": 2, "O": 1, "T": 1, "P": 1},
 		"note": "The temple climbs the slope in a long ladder of courts, each higher than the last."},
-	"wings": {"sym": 0.7, "max_w": 10, "max_h": 9, "up": 0.4, "side": 1.8, "compact": 0.6,
+	"wings": {"sym": 0.7, "max_w": 12, "max_h": 11, "up": 0.4, "side": 1.8, "compact": 0.6,
 		"pieces": {"I": 3, "T": 3, "L": 2, "J": 2, "O": 1, "B": 1},
 		"note": "Long wings reach out east and west from the central court like a pair of arms."},
 }
@@ -260,7 +260,8 @@ static func _try_generate(rng: RandomNumberGenerator, opts: Dictionary) -> Dicti
 	if require_medicine and _attempt >= 6:
 		plan["max_w"] = NC
 		plan["max_h"] = NC
-	var target := int(54 + wealth * 26.0 + rng.randi_range(-3, 3))
+	# Larger than the buildings alone need, so there is open ground between them.
+	var target := int((54 + wealth * 26.0 + rng.randi_range(-3, 3)) * 1.6)
 	# Temple size from the New Game screen (game_setup.gd): 1.0 is the ordinary temple.
 	var size_scale: float = float(opts.get("size_scale", 1.0))
 	if size_scale != 1.0:
@@ -789,7 +790,7 @@ static func _side_pref(side: String) -> float:
 ## can't sit right next to one (another building, rock, water, a solid thing).
 static func _sat_pair(L: Dictionary) -> Dictionary:
 	var inner := PackedInt32Array()
-	var ring := PackedInt32Array()
+	var ring := PackedInt32Array()   # what a building wants clear space from (not the mountain beyond the wall)
 	var W1 := GRID_W + 1
 	inner.resize(W1 * (GRID_H + 1))
 	ring.resize(W1 * (GRID_H + 1))
@@ -801,7 +802,7 @@ static func _sat_pair(L: Dictionary) -> Dictionary:
 			var k: int = L["kind"][i]
 			var rs: int = L["res"][i]
 			ra += 1 if (k != GROUND or rs != 0) else 0
-			rb += 1 if (k == ROCK or k == SOLID or k == WATER or rs == 1 or (k == FLOOR) or (k == WALL and L["room_ids"][i] != "courtyard")) else 0
+			rb += 1 if (k == SOLID or k == WATER or rs == 1 or (k == FLOOR) or (k == WALL and L["room_ids"][i] != "courtyard")) else 0
 			inner[(y + 1) * W1 + x + 1] = inner[y * W1 + x + 1] + ra
 			ring[(y + 1) * W1 + x + 1] = ring[y * W1 + x + 1] + rb
 	return {"inner": inner, "ring": ring}
@@ -825,7 +826,7 @@ static func _rect_free(sat: PackedInt32Array, r: Rect2i) -> bool:
 ## Best spot for a rect: free inside, nothing walled-in right around it (unless `ring` is false),
 ## a clear tile outside each door, and every door already placed still reachable from the gate.
 ## Returns {rect, side, doors} or {}.
-static func _best_rect(L: Dictionary, sat: Dictionary, size: Vector2i, sides: Array, scorer: Callable, rng: RandomNumberGenerator, door_fn: Callable, ring := true) -> Dictionary:
+static func _best_rect(L: Dictionary, sat: Dictionary, size: Vector2i, sides: Array, scorer: Callable, rng: RandomNumberGenerator, door_fn: Callable, ring := true, gap := 3) -> Dictionary:
 	var w: int = L["w"]
 	var h: int = L["h"]
 	var cands: Array = []
@@ -834,7 +835,7 @@ static func _best_rect(L: Dictionary, sat: Dictionary, size: Vector2i, sides: Ar
 			var r := Rect2i(x, y, size.x, size.y)
 			if not _rect_free(sat["inner"], r):
 				continue
-			if ring and _sat_sum(sat["ring"], r.grow(1)) != 0:
+			if ring and _sat_sum(sat["ring"], r.grow(gap)) != 0:
 				continue
 			for side in sides:
 				var doors: Array = door_fn.call(r, side) if door_fn.is_valid() else []
@@ -847,7 +848,10 @@ static func _best_rect(L: Dictionary, sat: Dictionary, size: Vector2i, sides: Ar
 				if ok:
 					cands.append([scorer.call(r, side), r, side, doors])
 	if cands.is_empty() and ring:
-		# Nowhere with space all round: let it stand wall to wall with a neighbour instead.
+		# Nowhere with that much space all round: ask for less, and at the last let it stand
+		# wall to wall with a neighbour.
+		if gap > 1:
+			return _best_rect(L, sat, size, sides, scorer, rng, door_fn, true, gap - 1)
 		return _best_rect(L, sat, size, sides, scorer, rng, door_fn, false)
 	cands.sort_custom(func(a, b): return a[0] > b[0])
 	for k in mini(cands.size(), 10):
