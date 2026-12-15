@@ -723,6 +723,9 @@ func traits_text() -> String:
 			if not marks.has(ow):
 				marks.append(ow)
 		lines.append("Markings: " + ", ".join(PackedStringArray(marks)))
+		if look_now.get("eyes", "") != "" or look_now.get("overlays", []).any(func(om): return str(om[0]).begins_with("ovl_eyes")):
+			var st: String = look_now.get("eye_style", "slit")
+			lines.append("Eyes: " + str(BeastLook.EYE_STYLE_WORDS.get(st, st)))
 	return "\n".join(PackedStringArray(lines))
 
 

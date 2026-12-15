@@ -50,10 +50,10 @@ HEAD_PARTS = ('horn', 'horns', 'mouth') + EYE_COUNTS
 # cracks. A new material is one entry here and one in palettes.py; a new surface or overlay
 # is one function in model() and its name below.
 SURFACES = ('stone', 'bark', 'metal', 'ice', 'bone', 'jade', 'rot')
-BODY_OVERLAYS = ('ovl_frost', 'ovl_moss', 'ovl_gilt', 'ovl_inlay', 'ovl_veins')       # painted on
+BODY_OVERLAYS = ('ovl_frost', 'ovl_moss', 'ovl_gilt', 'ovl_inlay', 'ovl_veins', 'ovl_eyes', 'ovl_eyes_few')   # painted on
 SOLID_OVERLAYS = ('ovl_rocks', 'ovl_ribs', 'ovl_boils', 'ovl_icicles')               # stuck on
 AIR_OVERLAYS = ('ovl_smoke', 'ovl_sparks')                                          # around it
-HEAD_OVERLAYS = ('ovl_frost', 'ovl_moss', 'ovl_gilt', 'ovl_veins')
+HEAD_OVERLAYS = ('ovl_frost', 'ovl_moss', 'ovl_gilt', 'ovl_veins', 'ovl_eyes', 'ovl_eyes_few')
 MATERIALS = {
     # material: surface it makes as a hide, overlays it adds, and whether it fills cracks
     'stone':    dict(surface='stone', overlays=['ovl_rocks'], fills=False),
@@ -71,6 +71,9 @@ MATERIALS = {
     'thunder':  dict(surface='', overlays=['ovl_sparks'], fills=True),
     'vampire':  dict(surface='', overlays=['ovl_veins'], fills=True),
     'ghost':    dict(surface='', overlays=[], fills=True),     # shows by being see-through
+    # eyes all over as the hide; as a mark on another hide, a few eyes open among its scales.
+    # The eyes use the beast's own eye style.
+    'thousand_eye': dict(surface='', overlays=['ovl_eyes'], mark_overlays=['ovl_eyes_few'], fills=False),
 }
 
 BODY_SURF = tuple(f'surf_{x}' for x in SURFACES)
@@ -401,14 +404,35 @@ def model(anim, frame, facing='down'):
                 prims[ML].append(C(ML, swing(c0, R_lo), swing(c0 - dn * gape * 1.4, R_lo), 0.34, 0.12, fixed=11))
         # eyes in four counts (slot 8 iris, 9 pupil slit)
         ex, ey, ez, er = sp['eye']
+        er *= 1.35   # big enough that an eye style reads at sprite size
+        look_fwd = at(0, ey, ez + 1.0) - at(0, ey, ez)
+        look_fwd = look_fwd / (np.linalg.norm(look_fwd) + 1e-6)
 
-        def eye_shade(p, n, li, ec=None):
+        # One eye drawing serves every eye style: slot 8 iris, 9 the slit, 12 a round pupil
+        # around it, 13 facets and 14 a shine. A style's palette row decides which of them
+        # show (a round pupil colours 12 dark, a compound eye lights 13, a socket is all dark).
+        def eye_shade(p, n, li, ec=None, er=1.0):
             rel = p - ec
-            return np.where(np.abs(rel[:, 2] - 0.3) < 0.35, 19.0, 18.0)
+            o = ec - hc
+            o = o / (np.linalg.norm(o) + 1e-6)
+            o = o + 0.9 * look_fwd      # the pupil looks ahead, the way the head points
+            o = o / (np.linalg.norm(o) + 1e-6)
+            front = ec + o * er
+            d = np.linalg.norm(p - front, axis=1) / er
+            sh_at = ec + (o + V(0, 1.4, 0.0)) / np.linalg.norm(o + V(0, 1.4, 0.0)) * er
+            shine = np.linalg.norm(p - sh_at, axis=1) / er < 0.3
+            side = np.cross(V(0, 1, 0), o)
+            side = side / (np.linalg.norm(side) + 1e-6)
+            slit = (np.abs((p - front) @ side) < 0.26 * er) & (d < 1.0)
+            facet = ((np.floor(p[:, 0] * 2.2) + np.floor(p[:, 1] * 2.2) + np.floor(p[:, 2] * 2.2)) % 2) == 0
+            out = np.where(facet, 23.0, 18.0)
+            out = np.where(d < 0.62, 22.0, out)
+            out = np.where(slit, 19.0, out)
+            return np.where(shine, 24.0, out)
 
         def add_eyes(L, spots_):
             for c, r in spots_:
-                prims[L].append(S(L, c, r, shade=lambda p, n, li, ec=c: eye_shade(p, n, li, ec)))
+                prims[L].append(S(L, c, r, shade=lambda p, n, li, ec=c, er=r: eye_shade(p, n, li, ec, er)))
 
         pair = [(at(ex, ey, ez), er), (at(-ex, ey, ez), er)]
         add_eyes('eyes_2__' + h, pair)
@@ -600,7 +624,28 @@ def model(anim, frame, facing='down'):
         a = np.sin(X[:, 0] * 0.5 + 2.5 * np.sin(X[:, 1] * 0.7)) * np.cos(X[:, 1] * 0.55 + X[:, 2] * 0.4 + X[:, 0] * 0.07)
         return np.where(np.abs(a) < 0.07, 13.0, -1.0)
 
-    OVL_FN = dict(ovl_frost=o_frost, ovl_moss=o_moss, ovl_gilt=o_gilt, ovl_inlay=o_inlay, ovl_veins=o_veins)
+    def eye_cells(cell, keep, flat):
+        # an eye in some cells of a cell pattern: pupil, pupil ring, iris (faceted where a
+        # compound style shows it) and a dark lid round it, in the eye slots of the eye style
+        def fn(X, flat_, n, li):
+            f1, f2, hid = vor(X, cell, flat)
+            r = cell * 0.34
+            facet = ((np.floor(X[:, 0] * 1.6) + np.floor(X[:, 1] * 1.6) + np.floor(X[:, 2] * 1.6)) % 2) == 0
+            out = np.where(f1 < r * 1.32, 13.0, -1.0)
+            out = np.where(f1 < r, np.where(facet, 23.0, 18.0), out)
+            out = np.where(f1 < r * 0.66, 22.0, out)
+            out = np.where(f1 < r * 0.45, 19.0, out)
+            return np.where(hid < keep, out, -1.0)
+        return fn
+
+    def o_eyes(X, flat, n, li):
+        return eye_cells(5.4 if flat else 3.9, 1.0, flat)(X, flat, n, li)
+
+    def o_eyes_few(X, flat, n, li):
+        return eye_cells(6.2 if flat else 4.4, 0.3, flat)(X, flat, n, li)
+
+    OVL_FN = dict(ovl_frost=o_frost, ovl_moss=o_moss, ovl_gilt=o_gilt, ovl_inlay=o_inlay, ovl_veins=o_veins,
+                  ovl_eyes=o_eyes, ovl_eyes_few=o_eyes_few)
 
     def ovl_layer(fn, uv, flat):
         def run(p, n, li):
@@ -707,7 +752,7 @@ def build(verbose=True, facings=None, frames=None):
     rows = [(a, fc) for a in ANIMS for fc in FACINGS]
     sheets = {L: (np.zeros((len(rows) * H, NF * W), np.uint8),
                   None if L in PAINTED else np.zeros((len(rows) * H, NF * W, 3), np.float32)) for L in ORDER}
-    emis = {e: np.zeros((len(rows) * H, NF * W), np.uint8) for e in EYES}
+    emis = {}   # eyes glow by their style's palette now, so a socket or ink eye can stay dark
     jobs = [(r, anim, facing, f) for r, (anim, facing) in enumerate(rows) for f in range(NF)
             if (not facings or facing in facings) and (frames is None or f in frames)]
     from multiprocessing import Pool
@@ -730,7 +775,7 @@ def build(verbose=True, facings=None, frames=None):
         Image.fromarray(m).save(os.path.join(OUT, f'{e}_e.png'))
     # drop sheets from earlier layouts (one head, one pattern each)
     # painted layers have no normal map, so an old one left over would not match the sheet
-    keep = {f'{L}{x}.png' for L in ORDER for x in ('', '_e')} | {f'{L}_n.png' for L in ORDER if L not in PAINTED} | {'sheet.json'}
+    keep = {f'{L}.png' for L in ORDER} | {f'{L}_n.png' for L in ORDER if L not in PAINTED} | {'sheet.json'}
     for old in os.listdir(OUT):
         if old not in keep and not old.endswith('.import') and old.endswith('.png'):
             os.remove(os.path.join(OUT, old))
@@ -739,6 +784,8 @@ def build(verbose=True, facings=None, frames=None):
 
     def pal(L):
         base = L.split('__')[0]
+        if base.startswith('eyes_') or base.startswith('ovl_eyes'):
+            return 'eyes'   # the game picks eyes_<style> from the beast's eye style
         if base.startswith('cracks_'):
             return 'fill'
         if base == 'ovl_sparks':
@@ -760,7 +807,8 @@ def build(verbose=True, facings=None, frames=None):
                    patterns={k: list(v) for k, v in PATTERN_SETS.items()}, eyes=list(EYE_COUNTS),
                    palette_layer={L: pal(L) for L in ORDER},
                    surfaces=list(SURFACES), head_looks=list(HEAD_LOOKS), materials=MATERIALS,
-                   organics_slots={'8': 'eye', '9': 'pupil slit', '10': 'tongue', '11': 'fang'}),
+                   organics_slots={'8': 'eye', '9': 'pupil slit', '10': 'tongue', '11': 'fang'},
+                   eye_slots={'3': 'lid', '8': 'iris', '9': 'slit', '12': 'round pupil', '13': 'facets', '14': 'shine'}),
               open(os.path.join(OUT, 'sheet.json'), 'w'), indent=1)
 
 

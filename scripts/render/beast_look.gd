@@ -28,7 +28,7 @@ const ART_DIR := "res://assets/generated/beasts"
 
 ## Aspects that make the beast OF something, strongest first.
 const ASPECT_MATERIAL := [
-	["golden", "golden"], ["jade", "jade"], ["ghost", "ghost"], ["bone", "bone"], ["burning", "burning"],
+	["thousand_eye", "thousand_eye"], ["golden", "golden"], ["jade", "jade"], ["ghost", "ghost"], ["bone", "bone"], ["burning", "burning"],
 	["darkness", "darkness"], ["vampire", "vampire"], ["frost", "frost"], ["plague", "plague"],
 ]
 const COVER_MATERIAL := {"cover_stone": "stone", "cover_bark": "thicket", "cover_bones": "bone"}
@@ -63,6 +63,21 @@ const OVERLAY_WORDS := {
 	"ovl_moss": "moss", "ovl_gilt": "veins of gold", "ovl_inlay": "jade inlays", "ovl_veins": "red veins",
 	"ovl_ribs": "ribs outside its body", "ovl_boils": "boils", "ovl_smoke": "smoke rising off it",
 	"ovl_sparks": "sparks", "flames": "flames",
+	"ovl_eyes": "eyes all over its hide", "ovl_eyes_few": "eyes opening among its scales",
+}
+
+## Eye styles: plain ones any beast can roll, and elemental ones that lean toward the
+## beast's own element but can turn up on any beast.
+const NATURAL_EYES := ["slit", "round", "compound", "socket", "glow"]
+const ELEMENT_EYES := ["fire", "frost", "thunder", "mist", "jade", "ink", "plague"]
+const ELEMENT_EYE := {"fire": "fire", "water": "frost", "thunder": "thunder", "mist": "mist",
+	"jade": "jade", "ink": "ink", "plague": "plague"}
+const EYE_STYLE_WORDS := {
+	"slit": "slit-pupilled eyes", "round": "round-pupilled eyes", "compound": "faceted insect eyes",
+	"socket": "empty dark sockets for eyes", "glow": "eyes that are only glowing light",
+	"fire": "burning eyes", "frost": "ice-white frozen eyes", "thunder": "crackling storm eyes",
+	"mist": "clouded misty eyes", "jade": "green jade eyes", "ink": "pitch-black ink eyes",
+	"plague": "sickly yellow plague eyes",
 }
 
 static var _parts := {}
@@ -120,7 +135,8 @@ static func look_of(b) -> Dictionary:
 			break
 	var overlays: Array = []
 	for m in mats:
-		for o in info.call(m).get("overlays", []):
+		var key := "overlays" if m == mat else "mark_overlays"
+		for o in info.call(m).get(key, info.call(m).get("overlays", [])):
 			overlays.append([o, m])
 	var flames: bool = mats.has("burning")
 	# A losing material with nothing of its own to show colours a pattern instead.
@@ -156,6 +172,16 @@ static func look_of(b) -> Dictionary:
 	var n_eyes: int = b.total("eye")
 	if n_eyes > 0 and b.intact("eye") > 0:
 		eyes = "eyes_1" if n_eyes == 1 else ("eyes_2" if n_eyes == 2 else ("eyes_3" if n_eyes < 6 else "eyes_6"))
+	# Eye style, rolled last so earlier rolls keep their old results. The beast's element
+	# makes its own eye style five times as likely.
+	var eg := RandomNumberGenerator.new()
+	eg.seed = int(b.seed_value) * 104729 + 3
+	var styles: Array = NATURAL_EYES + ELEMENT_EYES
+	var weights: Array = []
+	var own: String = ELEMENT_EYE.get(b.element_id, "")
+	for st in styles:
+		weights.append(3.0 if NATURAL_EYES.has(st) else (5.0 if st == own else 1.0))
+	var eye_style: String = styles[eg.rand_weighted(PackedFloat32Array(weights))]
 	var missing: Array = []
 	var drawn: Array = DRAWN.get(base_id, [])
 	for k in b.extra_ids + b.aspect_ids:
@@ -164,7 +190,7 @@ static func look_of(b) -> Dictionary:
 	return {
 		"body": base_id, "material": mat, "marks": marks, "flames": flames, "head": head,
 		"surface": surface, "filler": filler, "overlays": overlays,
-		"decor": patterns.keys(), "patterns": patterns, "parts": parts, "eyes": eyes,
+		"decor": patterns.keys(), "patterns": patterns, "parts": parts, "eyes": eyes, "eye_style": eye_style,
 		"mouth": not b.look.get("no_organics", false),
 		"translucent": b.look.get("translucent", false) or mats.has("ghost"),
 		"scale": float(b.scale_f), "missing": missing,
@@ -211,6 +237,8 @@ static func layers_of(look: Dictionary) -> Array:
 		if not want.has(L):
 			continue
 		var row: String = sh["palette_layer"].get(L, L)
+		if row == "eyes":
+			row = "eyes_" + look.get("eye_style", "slit")
 		var pal := "beast/%s/%s" % [want[L], row]
 		if not bank.has(pal):
 			pal = "beast/natural/%s" % row

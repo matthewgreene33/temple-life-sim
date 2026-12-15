@@ -72,6 +72,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_face_camera()
 	if not playing or layers.is_empty():
 		return
 	var info := _cell_info()
@@ -89,6 +90,26 @@ func _process(delta: float) -> void:
 			frame = 0
 			animation_looped.emit(anim)
 		_refresh_frames()
+
+
+## Turns the sprite upright towards the camera. This is done on the node, not in the shader,
+## so the shadow pass sees the same quad as the camera: a shader billboard turns towards the
+## light while shadows are drawn, and that quad then shades half of the sprite down its middle.
+func _face_camera() -> void:
+	if not is_inside_tree() or lean > 0.0:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var back := cam.global_transform.basis.z
+	if Vector2(back.x, back.z).length_squared() < 0.0001:
+		return
+	var yaw := atan2(back.x, back.z)
+	var parent_yaw := 0.0
+	var p := get_parent() as Node3D
+	if p != null:
+		parent_yaw = p.global_rotation.y
+	rotation.y = yaw - parent_yaw
 
 
 ## Starts an animation ("idle", "walk", ...). Unknown names fall back to idle.
@@ -308,6 +329,9 @@ func _make_mesh(layer: Dictionary) -> MeshInstance3D:
 		var q := QuadMesh.new()
 		q.size = Vector2(cell) / PIXELS_PER_UNIT
 		q.center_offset = Vector3((cell.x * 0.5 - pivot.x) / PIXELS_PER_UNIT, (pivot.y - cell.y * 0.5) / PIXELS_PER_UNIT, 0.0)
+		# one row of vertices per pixel, so there is one exactly at the feet; the shader lays the
+		# rows below the feet flat on the floor instead of letting them sink into it
+		q.subdivide_depth = cell.y - 1
 		_meshes[cell] = q
 	var mi := MeshInstance3D.new()
 	mi.mesh = _meshes[cell]
@@ -389,3 +413,5 @@ func _refresh_materials() -> void:
 		var e: float = l["emission_energy"]
 		m.set_shader_parameter("emission_energy", e if e >= 0.0 else emission_energy)
 		m.set_shader_parameter("lean", lean)
+		m.set_shader_parameter("billboard_y", lean > 0.0)   # lean 0: the node faces the camera itself
+		m.set_shader_parameter("fold_floor", true)

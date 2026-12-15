@@ -126,6 +126,39 @@ func test_stone_frost_mixes_by_the_one_rule() -> void:
 		assert_false(BeastLook.part("serpent", L).is_empty(), "layer %s has art" % L)
 
 
+func test_eye_styles_and_a_hide_of_eyes() -> void:
+	var bank: RefCounted = DiscipleLook.palettes()
+	var look := {
+		"body": "serpent", "material": "thousand_eye", "marks": [], "surface": "", "filler": "thousand_eye",
+		"overlays": [["ovl_eyes", "thousand_eye"]], "head": "cobra", "patterns": {}, "parts": [],
+		"eyes": "eyes_2", "eye_style": "fire", "mouth": true, "flames": false,
+		"translucent": false, "scale": 1.0, "missing": [],
+	}
+	var got := {}
+	for lp in BeastLook.layers_of(look):
+		got[lp[0]] = lp[1]
+	assert_eq(got.get("eyes_2__cobra", ""), "beast/thousand_eye/eyes_fire", "the head's eyes use its eye style")
+	assert_eq(got.get("ovl_eyes", ""), "beast/thousand_eye/eyes_fire", "the hide of eyes uses it too")
+	assert_has(got, "ovl_eyes__cobra", "eyes on the head as well")
+	for st in BeastLook.NATURAL_EYES + BeastLook.ELEMENT_EYES:
+		assert_true(bank.has("beast/stone/eyes_" + st), "stone has %s eyes" % st)
+		assert_has(BeastLook.EYE_STYLE_WORDS, st, "%s eyes have words" % st)
+	var sim := H.start(tree, 91)
+	var seen := {}
+	for b in _serpents(sim, 60, 7000):
+		var lk := BeastLook.look_of(b)
+		seen[lk["eye_style"]] = true
+		assert_eq(lk["eye_style"], BeastLook.look_of(b)["eye_style"], "a beast keeps its eye style")
+		if b.aspect_ids.has("thousand_eye"):
+			var all_ovl: Array = lk["overlays"].map(func(om): return om[0])
+			assert_true(all_ovl.has("ovl_eyes") or all_ovl.has("ovl_eyes_few"), "a Thousand-Eye beast shows eyes on its body")
+		if lk["eyes"] != "":
+			assert_true(b.traits_text().contains("Eyes: "), "the examine panel names its eyes")
+		b.free()
+	assert_true(seen.size() >= 6, "many eye styles turn up (%d)" % seen.size())
+	H.stop(sim)
+
+
 func test_broken_parts_drop_their_layers() -> void:
 	var sim := H.start(tree, 83)
 	if sim == null:
