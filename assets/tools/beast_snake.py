@@ -12,7 +12,8 @@ game stacks whichever of these the beast has; each is recoloured by its own pale
   horn        part: one horn                       ("Horned")
   horns       part: a pair of swept-back horns     (two horns: antlers, until they have art)
   mouth       organics: tongue and fangs (slots 10, 11), so stone and gold beasts look alive
-  eyes_1/2/3/6  organics: the eyes, one layer per count (slots 8, 9); *_e.png glow masks
+  eyes_1/2/3/6  one layer per head and count, shared by all eye palettes.
+Run with --eyes-only to refresh all eye sheets and their normals after adjusting the eyes.
 Optional parts are only hidden by the body, never by each other.
 Idle (4 frames: neck sway + tongue flick) in 4 facings, plus normal maps.
 """
@@ -340,7 +341,7 @@ def model(anim, frame, facing='down'):
         'whip': dict(shapes=[(at(0, 0, 0.5), (4.0, 3.2, 7.0)), (fz(0, -0.4, 7.2), (2.6, 2.0, 5.6))],
                      eye=(3.0, 1.5, 2.8, 1.15), horn=(0, 3.0, 0.0), horns=(2.0, 2.4, -1.0), tip=12.6, fang=(1.2, 10.2)),
     }
-    eyes_out = []
+    eye_specs = {}
     def rx(t):
         c, s_ = math.cos(t), math.sin(t)
         return np.array([[1, 0, 0], [0, c, -s_], [0, s_, c]])
@@ -402,46 +403,7 @@ def model(anim, frame, facing='down'):
             if gape > 0.2:
                 c0 = jaw_c + V(sx * fx_ * 0.8, snout_r[1] * 0.3, snout_r[2] * 0.6)
                 prims[ML].append(C(ML, swing(c0, R_lo), swing(c0 - dn * gape * 1.4, R_lo), 0.34, 0.12, fixed=11))
-        # eyes in four counts (slot 8 iris, 9 pupil slit)
-        ex, ey, ez, er = sp['eye']
-        er *= 1.35   # big enough that an eye style reads at sprite size
-        look_fwd = at(0, ey, ez + 1.0) - at(0, ey, ez)
-        look_fwd = look_fwd / (np.linalg.norm(look_fwd) + 1e-6)
-
-        # One eye drawing serves every eye style: slot 8 iris, 9 the slit, 12 a round pupil
-        # around it, 13 facets and 14 a shine. A style's palette row decides which of them
-        # show (a round pupil colours 12 dark, a compound eye lights 13, a socket is all dark).
-        def eye_shade(p, n, li, ec=None, er=1.0):
-            rel = p - ec
-            o = ec - hc
-            o = o / (np.linalg.norm(o) + 1e-6)
-            o = o + 0.9 * look_fwd      # the pupil looks ahead, the way the head points
-            o = o / (np.linalg.norm(o) + 1e-6)
-            front = ec + o * er
-            d = np.linalg.norm(p - front, axis=1) / er
-            sh_at = ec + (o + V(0, 1.4, 0.0)) / np.linalg.norm(o + V(0, 1.4, 0.0)) * er
-            shine = np.linalg.norm(p - sh_at, axis=1) / er < 0.3
-            side = np.cross(V(0, 1, 0), o)
-            side = side / (np.linalg.norm(side) + 1e-6)
-            slit = (np.abs((p - front) @ side) < 0.26 * er) & (d < 1.0)
-            facet = ((np.floor(p[:, 0] * 2.2) + np.floor(p[:, 1] * 2.2) + np.floor(p[:, 2] * 2.2)) % 2) == 0
-            out = np.where(facet, 23.0, 18.0)
-            out = np.where(d < 0.62, 22.0, out)
-            out = np.where(slit, 19.0, out)
-            return np.where(shine, 24.0, out)
-
-        def add_eyes(L, spots_):
-            for c, r in spots_:
-                prims[L].append(S(L, c, r, shade=lambda p, n, li, ec=c, er=r: eye_shade(p, n, li, ec, er)))
-
-        pair = [(at(ex, ey, ez), er), (at(-ex, ey, ez), er)]
-        add_eyes('eyes_2__' + h, pair)
-        add_eyes('eyes_1__' + h, [(at(0, ey + 0.7, ez + 1.2), er * 1.45)])
-        add_eyes('eyes_3__' + h, pair + [(at(0, ey + 1.9, ez - 0.2), er * 0.75)])
-        add_eyes('eyes_6__' + h, pair + [(at(sx * (ex - 0.4), ey + 1.2, ez - 2.0), er * 0.8) for sx in (1, -1)]
-                 + [(at(sx * (ex - 1.0), ey + 1.8, ez - 4.1), er * 0.7) for sx in (1, -1)])
-        if h == 'blunt':
-            eyes_out = [c for c, r in pair]
+        eye_specs[h] = sp['eye']
 
     # spines (optional part): a crest down the back of the neck and the top coil
     for i in range(TAIL_N + COIL_N - 10, len(pts) - 1, 2):
@@ -729,35 +691,98 @@ def model(anim, frame, facing='down'):
             prims['ovl_sparks'].append(C('ovl_sparks', p0, p1, 0.6, 0.45, fixed=6))
             p0 = p1
 
-    return prims, derive, eyes_out
+    return prims, derive, (hc, eye_specs)
 
 
-def render_frame(facing, f, ss=2, anim='idle'):
+def eye_layers(cam, facing, skull, specs):
+    """Project each eye as a tiny sphere with a pixel-locked iris and pupil.
+
+    Snap the skull once, then project offsets relative to it. Independent
+    subpixel sampling of 3-5 px eyes made the two sides wobble and lose
+    their pupils. Palette slots must survive even on the smallest eyes.
+    """
+    sx, sy, sz = cam.to_cam(skull)
+    origin = np.floor(cam.pivot + V(sx, -sy) * cam.scale).astype(int)
+    profile = {'left': -1, 'right': 1}.get(facing, 0)
+    for head, (ex, ey, ez, radius) in specs.items():
+        for kind in EYE_COUNTS:
+            idx = np.zeros((H, W), np.uint8)
+            normals = np.zeros((H, W, 3), np.float32)
+            depth = np.full((H, W), np.inf)
+
+            def eye(offset, r):
+                x, y, z = cam.to_cam(offset)
+                cx, cy = origin + np.rint(V(x, -y) * cam.scale).astype(int)
+                # Integer coordinates local to this eye, +y down the image.
+                size = max(1, round(r * cam.scale))
+                dy, dx = np.mgrid[-size:size+1, -size:size+1]
+                rr = (size + 0.4)**2
+                d2 = dx*dx + dy*dy
+                mask = d2 <= rr
+                dx, dy = dx[mask], dy[mask]
+                px, py = cx + dx, cy + dy
+                nz = np.sqrt(rr - d2[mask])
+                normals[py, px] = np.stack([dx, -dy, nz], 1) / np.sqrt(rr)
+                depth[py, px] = 400 - sz - z - nz / cam.scale
+                # Keep the facets and catchlight attached to the eye. Give
+                # the slit priority over the round pupil and the highlight.
+                pupil = profile if size >= 2 else 0
+                slots = np.where((dx + dy) % 2, 13, 8)
+                slots[(dy == -size) & (size >= 2)] = 3  # lid
+                slots[(dx == (1 if profile < 0 else -1)) & (dy == 1-size)] = 14
+                slots[(abs(dx-pupil) == 1) & (dy == 0) & (size > 1)] = 12
+                slots[(dx == pupil) & (abs(dy) < size)] = 9
+                idx[py, px] = slots
+
+            # A front-facing eye is hidden behind the skull in the rear
+            # view. In profile only the near row and crown are visible.
+            if facing != 'up':
+                if kind == 'eyes_1':
+                    eye(V(0, ey - 0.25, ez + 0.6), radius * 1.8)
+                else:
+                    if kind == 'eyes_3':
+                        eye(V(0, ey + 0.65, ez - 3.8), radius * 0.75)
+                    for sign in ([profile] if profile else [-1, 1]):
+                        if kind == 'eyes_6':
+                            eye(V(sign * 1.1, ey - 0.45, ez - 6.5), radius * 0.75)
+                            eye(V(sign * (ex + 0.4), ey + 0.12, ez - 3.25), radius * 0.75)
+                            eye(V(sign * (ex - 0.45), ey - 1.15, ez), radius * 1.25)
+                        else:
+                            eye(V(sign * (ex - 0.5), ey - 0.15, ez), radius * 1.25)
+            yield kind + '__' + head, (idx, normals, depth)
+
+
+def render_frame(facing, f, ss=2, anim='idle', eyes_only=False):
     prims, derive, eyes = model(anim, f, facing)
     cam = Camera(W, H, PIVOT, yaw=FACINGS[facing], pitch=24, scale=SCALE, ss=ss)
-    allp = sum((prims[L] for L in ORDER), [])
-    th = {L: 2 for L in ORDER[1:]}
-    th.update({L: 1 for L in ORDER if L.startswith('mouth') or L.startswith('eyes')})
-    return render_layers(allp, cam, ORDER, thresh=th, decals={L: 1 for L in PAINTED}, cut_by=CUT_BY, derive=derive)
+    result = dict(eye_layers(cam, facing, *eyes))
+    if eyes_only:
+        return result
+    order = [L for L in ORDER if L not in EYES]
+    allp = sum((prims[L] for L in order), [])
+    th = {L: 2 for L in order[1:]}
+    th.update({L: 1 for L in order if L.startswith('mouth')})
+    result.update(render_layers(allp, cam, order, thresh=th, decals={L: 1 for L in PAINTED}, cut_by=CUT_BY, derive=derive))
+    return result
 
 
 def _render_job(job):
-    r, anim, facing, f = job
-    res = render_frame(facing, f, anim=anim)
+    r, anim, facing, f, eyes_only = job
+    res = render_frame(facing, f, anim=anim, eyes_only=eyes_only)
     return {L: (idx, None if L in PAINTED else n.astype(np.float32), None) for L, (idx, n, d) in res.items()}
 
 
-def build(verbose=True, facings=None, frames=None):
+def build(verbose=True, facings=None, frames=None, eyes_only=False):
     os.makedirs(OUT, exist_ok=True)
     rows = [(a, fc) for a in ANIMS for fc in FACINGS]
     sheets = {L: (np.zeros((len(rows) * H, NF * W), np.uint8),
-                  None if L in PAINTED else np.zeros((len(rows) * H, NF * W, 3), np.float32)) for L in ORDER}
+                  None if L in PAINTED else np.zeros((len(rows) * H, NF * W, 3), np.float32)) for L in (EYES if eyes_only else ORDER)}
     emis = {}   # eyes glow by their style's palette now, so a socket or ink eye can stay dark
-    jobs = [(r, anim, facing, f) for r, (anim, facing) in enumerate(rows) for f in range(NF)
+    jobs = [(r, anim, facing, f, eyes_only) for r, (anim, facing) in enumerate(rows) for f in range(NF)
             if (not facings or facing in facings) and (frames is None or f in frames)]
     from multiprocessing import Pool
     with Pool(min(4, os.cpu_count() or 1)) as pool:
-        for (r, anim, facing, f), res in zip(jobs, pool.imap(_render_job, jobs)):
+        for (r, anim, facing, f, _), res in zip(jobs, pool.imap(_render_job, jobs)):
             for L, (idx, n, d) in res.items():
                 si, sn = sheets[L]
                 si[r * H:(r + 1) * H, f * W:(f + 1) * W] = idx
@@ -771,6 +796,8 @@ def build(verbose=True, facings=None, frames=None):
         Image.fromarray(index_to_grey(si)).save(os.path.join(OUT, f'{L}.png'))
         if sn is not None:   # painted layers share their base's shape; the game makes theirs
             Image.fromarray(normal_to_rgb(sn, si > 0)).save(os.path.join(OUT, f'{L}_n.png'))
+    if eyes_only:
+        return
     for e, m in emis.items():
         Image.fromarray(m).save(os.path.join(OUT, f'{e}_e.png'))
     # drop sheets from earlier layouts (one head, one pattern each)
@@ -837,5 +864,5 @@ if __name__ == '__main__':
     if 'quick' in sys.argv:
         print(quick(layers=[a for a in sys.argv[2:]] or None))
     else:
-        build()
+        build(eyes_only='--eyes-only' in sys.argv)
     print(time.time() - t)
