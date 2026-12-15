@@ -727,7 +727,8 @@ def build(verbose=True, facings=None, frames=None):
     for e, m in emis.items():
         Image.fromarray(m).save(os.path.join(OUT, f'{e}_e.png'))
     # drop sheets from earlier layouts (one head, one pattern each)
-    keep = {f'{L}{x}.png' for L in ORDER for x in ('', '_n', '_e')} | {'sheet.json'}
+    # painted layers have no normal map, so an old one left over would not match the sheet
+    keep = {f'{L}{x}.png' for L in ORDER for x in ('', '_e')} | {f'{L}_n.png' for L in ORDER if L not in PAINTED} | {'sheet.json'}
     for old in os.listdir(OUT):
         if old not in keep and not old.endswith('.import') and old.endswith('.png'):
             os.remove(os.path.join(OUT, old))
