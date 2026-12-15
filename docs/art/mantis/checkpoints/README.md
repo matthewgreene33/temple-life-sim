@@ -20,3 +20,9 @@ with zipfile.ZipFile('mantis_complete_checkpoint.zip') as z:
 ```
 
 Art-only checkpoint. No gameplay modifications or new runtime integration. Latest accepted scythes: Sawtooth, Long Sickle, Heavy Cleaver. Other review candidates are preserved without implying approval.
+
+## Final session checkpoint — 2026-12-15 (supersedes earlier review status)
+
+The four binary parts `mantis_final_delta.zip.part01` through `part04` contain the 39 new or changed files since the full 355-file checkpoint. Together, the two archives reproduce the latest procedural workspace, including final antenna geometry, Twin Blade changes, review renders, fitted data, celebration renders, the final handoff, and the SHA-256 manifest. No diffusion output is included. Read [the latest handoff](../MANTIS_HANDOFF_2026-12-15.md) before proceeding.
+
+The delta archive is 777,447 bytes; SHA-256 `856650ebc9ad0aec412fd4daff3e0c33601934e1f57da7d62d3ea022377533fe`. The original full archive is unchanged. Run `python restore_latest.py` from this directory to reconstruct and verify all files. The restored layout is that of the final portable checkpoint, with source in `mantis_work/source/`.

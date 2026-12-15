@@ -1,3 +1,5 @@
+> **Latest handoff:** Read [MANTIS_HANDOFF_2026-12-15.md](MANTIS_HANDOFF_2026-12-15.md) first; restore the complete final checkpoint using [checkpoints/README.md](checkpoints/README.md). This older document is historical where it conflicts.
+
 > **Repository preservation update:** All 14 available Python review scripts and their requirements are archived in [`source/`](source/), and 36 original review boards in [`reference_boards/`](reference_boards/). The Git blob hashes match the originals. The notes below predate this archive. Earlier missing anatomy generators still need recovery or recreation; the reference boards are not playable sprite sheets. No production assets or gameplay rules were changed.
 
 # Temple Life Sim — Mantis art handoff
