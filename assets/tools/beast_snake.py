@@ -694,61 +694,92 @@ def model(anim, frame, facing='down'):
     return prims, derive, (hc, eye_specs)
 
 
-def eye_layers(cam, facing, skull, specs):
-    """Project each eye as a tiny sphere with a pixel-locked iris and pupil.
+# Where each eye sits, in whole pixels from the snapped skull, as
+# (right, down, size). Size 2 is a 5-pixel eye and size 3 a 7-pixel one;
+# nothing smaller, since a 3-pixel eye reads as a gem. Eyes may share a rim
+# pixel but never overlap inside. Pairs are written once with a positive
+# x and mirrored. 'front' is the down view; 'side' is the left view, with
+# the snout to the left, and is mirrored for the right view.
+_SIDE = {'eyes_1': [(-5, -1, 3)],
+         'eyes_2': [(-5, 0, 2)],
+         'eyes_3': [(-5, 1, 2), (-1, -2, 2)],
+         'eyes_6': [(-6, 1, 2), (-2, -1, 2), (2, -2, 2)]}
+EYE_LAYOUTS = {
+    # Six eyes: an inner pair high on the brow, an outer pair at the
+    # temples and a pair below, like a jumping spider's face.
+    'blunt': {'front': {'eyes_1': [(0, 0, 3)],
+                        'eyes_2': [(5, 1, 2)],
+                        'eyes_3': [(5, 2, 2), (0, -2, 2)],
+                        'eyes_6': [(2, -2, 2), (6, 1, 2), (3, 5, 2)]},
+              'side': _SIDE},
+    'viper': {'front': {'eyes_1': [(0, 0, 3)],
+                        'eyes_2': [(6, 0, 2)],
+                        'eyes_3': [(6, 1, 2), (0, -2, 2)],
+                        'eyes_6': [(2, -2, 2), (6, 0, 2), (3, 4, 2)]},
+              'side': _SIDE},
+    'cobra': {'front': {'eyes_1': [(0, 0, 3)],
+                        'eyes_2': [(6, 1, 2)],
+                        'eyes_3': [(6, 2, 2), (0, -2, 2)],
+                        'eyes_6': [(2, -3, 2), (7, 0, 2), (4, 4, 2)]},
+              'side': _SIDE},
+    # The whip head is too narrow for the spider face, so its six eyes
+    # zigzag down the face.
+    'whip':  {'front': {'eyes_1': [(0, 0, 3)],
+                        'eyes_2': [(3, 1, 2)],
+                        'eyes_3': [(3, 2, 2), (0, -3, 2)],
+                        'eyes_6': [(2, -3, 2), (4, 1, 2), (2, 5, 2)]},
+              'side': _SIDE},
+}
 
-    Snap the skull once, then project offsets relative to it. Independent
-    subpixel sampling of 3-5 px eyes made the two sides wobble and lose
-    their pupils. Palette slots must survive even on the smallest eyes.
+
+def eye_layers(cam, facing, skull, specs):
+    """Stamp each eye as a pixel-locked disc: dark rim, bright iris, slit
+    pupil and a one-pixel shine.
+
+    Snap the skull once and place every eye a fixed number of whole pixels
+    from it, so the eyes never wobble between frames. Upper eyes are drawn
+    first, so lower and nearer ones sit over them.
     """
     sx, sy, sz = cam.to_cam(skull)
     origin = np.floor(cam.pivot + V(sx, -sy) * cam.scale).astype(int)
     profile = {'left': -1, 'right': 1}.get(facing, 0)
-    for head, (ex, ey, ez, radius) in specs.items():
+    for head in specs:
         for kind in EYE_COUNTS:
             idx = np.zeros((H, W), np.uint8)
             normals = np.zeros((H, W, 3), np.float32)
             depth = np.full((H, W), np.inf)
-
-            def eye(offset, r):
-                x, y, z = cam.to_cam(offset)
-                cx, cy = origin + np.rint(V(x, -y) * cam.scale).astype(int)
-                # Integer coordinates local to this eye, +y down the image.
-                size = max(1, round(r * cam.scale))
+            eyes = []
+            # A front-facing eye is hidden behind the skull in the rear view.
+            if facing != 'up':
+                if profile:
+                    for x, y, size in EYE_LAYOUTS[head]['side'][kind]:
+                        eyes.append((-x * profile, y, size))
+                else:
+                    for x, y, size in EYE_LAYOUTS[head]['front'][kind]:
+                        eyes += [(x, y, size)] + ([(-x, y, size)] if x else [])
+            for ox, oy, size in sorted(eyes, key=lambda e: e[1]):
+                cx, cy = origin[0] + ox, origin[1] + oy
                 dy, dx = np.mgrid[-size:size+1, -size:size+1]
                 rr = (size + 0.4)**2
                 d2 = dx*dx + dy*dy
                 mask = d2 <= rr
-                dx, dy = dx[mask], dy[mask]
+                dx, dy, d2 = dx[mask], dy[mask], d2[mask]
                 px, py = cx + dx, cy + dy
-                nz = np.sqrt(rr - d2[mask])
+                nz = np.sqrt(rr - d2)
                 normals[py, px] = np.stack([dx, -dy, nz], 1) / np.sqrt(rr)
-                depth[py, px] = 400 - sz - z - nz / cam.scale
-                # Keep the facets and catchlight attached to the eye. Give
-                # the slit priority over the round pupil and the highlight.
-                pupil = profile if size >= 2 else 0
-                slots = np.where((dx + dy) % 2, 13, 8)
-                slots[(dy == -size) & (size >= 2)] = 3  # lid
-                slots[(dx == (1 if profile < 0 else -1)) & (dy == 1-size)] = 14
-                slots[(abs(dx-pupil) == 1) & (dy == 0) & (size > 1)] = 12
-                slots[(dx == pupil) & (abs(dy) < size)] = 9
+                depth[py, px] = 400 - sz - nz / cam.scale
+                inner = size - 1
+                # In profile the slit sits toward the snout.
+                pupil = profile if inner >= 1 else 0
+                slots = np.full(dx.shape, 8)
+                slots[d2 > (inner + 0.5)**2] = 3                        # rim
+                slots[(abs(dx - pupil) == 1) & (abs(dy) <= inner // 2) & (slots == 8) & (inner >= 2)] = 12
+                slots[(dx == pupil) & (abs(dy) <= inner)] = 9             # slit
+                # Catchlight: the top-left iris pixel, where the light falls.
+                cand = slots == 8
+                cand &= dy == dy[cand].min()
+                slots[cand & (dx == dx[cand].min())] = 14
                 idx[py, px] = slots
-
-            # A front-facing eye is hidden behind the skull in the rear
-            # view. In profile only the near row and crown are visible.
-            if facing != 'up':
-                if kind == 'eyes_1':
-                    eye(V(0, ey - 0.25, ez + 0.6), radius * 1.8)
-                else:
-                    if kind == 'eyes_3':
-                        eye(V(0, ey + 0.65, ez - 3.8), radius * 0.75)
-                    for sign in ([profile] if profile else [-1, 1]):
-                        if kind == 'eyes_6':
-                            eye(V(sign * 1.1, ey - 0.45, ez - 6.5), radius * 0.75)
-                            eye(V(sign * (ex + 0.4), ey + 0.12, ez - 3.25), radius * 0.75)
-                            eye(V(sign * (ex - 0.45), ey - 1.15, ez), radius * 1.25)
-                        else:
-                            eye(V(sign * (ex - 0.5), ey - 0.15, ez), radius * 1.25)
             yield kind + '__' + head, (idx, normals, depth)
 
 

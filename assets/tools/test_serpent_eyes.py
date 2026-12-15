@@ -41,7 +41,8 @@ class SerpentEyes(unittest.TestCase):
                     starts = pupils & ~np.roll(pupils, 1, axis=0)
                     expected = count if facing == 'down' else (count + 1) // 2
                     self.assertEqual(int(starts.sum()), expected)
-                    self.assertTrue({8, 9, 12, 13, 14}.issubset(np.unique(slots)))
+                    # Every eye has a dark rim, an iris, a slit and a shine.
+                    self.assertTrue({3, 8, 9, 14}.issubset(np.unique(slots)))
                     v, u = np.nonzero(slots)
                     local = list(zip(u - anchor[0], v - anchor[1], slots[v, u]))
                     self.assertEqual(local, reference.setdefault(facing, local))
