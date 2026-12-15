@@ -399,6 +399,10 @@ def render_layers(prims, cam, layer_order, decals=None, thresh=None,
                 dj |= (dp[sl] - o['depth']) > 3.0
             ol = cov & (edge | dj) & (fx < 0)
             idx = np.where(ol, OUTLINE, idx).astype(np.uint8)
+        if derive and L in derive and derive[L][0] in result:
+            # a layer painted onto another keeps that layer's outline showing
+            idx = np.where(result[derive[L][0]][0] == OUTLINE, 0, idx).astype(np.uint8)
+            cov = cov & (idx > 0)
         nn = np.where(cov[..., None], o['n'], 0)
         result[L] = (idx, nn, np.where(cov, o['depth'], np.inf))
     return result

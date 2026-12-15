@@ -710,8 +710,16 @@ func traits_text() -> String:
 			var pm: Array = look_now["patterns"][kind]
 			var words: String = BeastLook.PATTERN_WORDS.get(pm[0], str(pm[0]))
 			marks.append("%s in %s" % [words, str(pm[1]).replace("natural_", "").replace("natural", "green")])
-		if look_now.get("flames", false):
-			marks.append("flames")
+		var surface: String = look_now.get("surface", "")
+		if surface != "":
+			var sw: String = BeastLook.SURFACE_WORDS.get(surface, surface)
+			if look_now.get("filler", "") != look_now["material"]:
+				sw += " with %s in its cracks" % str(look_now["filler"]).replace("burning", "fire")
+			marks.append(sw)
+		for om in look_now.get("overlays", []):
+			var ow: String = BeastLook.OVERLAY_WORDS.get(om[0], str(om[0]))
+			if not marks.has(ow):
+				marks.append(ow)
 		lines.append("Markings: " + ", ".join(PackedStringArray(marks)))
 	return "\n".join(PackedStringArray(lines))
 

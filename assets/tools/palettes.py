@@ -232,6 +232,14 @@ BEAST_ASPECTS = {   # body, belly, stripes, horns, organics(eye, slit, tongue, f
 }
 
 
+BEAST_FILL = {   # colour and glow a material has when it fills cracks
+    'frost': ('#d8f4ff', 70), 'burning': ('fire', 255), 'golden': ('#ffcc44', 60), 'bronze': ('#d89a4a', 30),
+    'jade': ('#7fe0b0', 60), 'thicket': ('#5f8a2a', 0), 'plague': ('#b8d040', 150), 'thunder': ('#eef2ff', 255),
+    'ghost': ('#c8e0ff', 160), 'mist': ('#e4e6ea', 40), 'darkness': ('#121016', 0), 'ink': ('#050506', 0),
+    'vampire': ('#b01828', 120),
+}
+
+
 def beast_rows(aspect):
     body, belly, stripes, horns, org, gbody, geye = BEAST_ASPECTS[aspect]
     out = {}
@@ -245,6 +253,16 @@ def beast_rows(aspect):
     r, g = glow_row(ramp('#000000'), 0, {8: org[0], 9: org[1], 10: org[2], 11: org[3]})
     g[8] = geye; g[9] = geye // 2
     out['organics'] = (r, g)
+    # how this material looks filling another hide's cracks (ice, lava, moss, gold...);
+    # a material that doesn't fill uses its own darkest shades for its cracks
+    fc, fg = BEAST_FILL.get(aspect, (None, 0))
+    if fc is None:
+        dark = _hex(body) if isinstance(body, str) else (0.3, 0.2, 0.2)
+        out['fill'] = glow_row(ramp(tuple(c * 0.42 for c in dark), spread=0.5), 0)
+    elif fc == 'fire':
+        out['fill'] = glow_row(fire_ramp(), fg)
+    else:
+        out['fill'] = glow_row(ramp(fc, spread=0.45), fg)
     return out
 
 

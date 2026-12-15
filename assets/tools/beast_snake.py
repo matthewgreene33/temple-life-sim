@@ -38,9 +38,50 @@ PATTERN_SETS = {
 DECALS = tuple(L for v in PATTERN_SETS.values() for L in v)
 EYE_COUNTS = ('eyes_1', 'eyes_2', 'eyes_3', 'eyes_6')
 HEAD_PARTS = ('horn', 'horns', 'mouth') + EYE_COUNTS
-# back to front: body and its patterns, flames, spines, then each head and its own parts
-ORDER = ['body', *DECALS, 'flames', 'spines'] + ['head_' + h for h in HEADS] + \
-        [f'{part}__{h}' for h in HEADS for part in HEAD_PARTS]
+
+# ---- materials you can see -------------------------------------------------------------
+# A material shows in two ways. Its SURFACE is what a hide made of it is built from (rock
+# slabs, bark, plates of metal); each surface also has CRACKS, which the hide's own dark
+# shades fill, or another material's colours when that one "fills" (ice in the cracks of a
+# stone serpent, lava, moss, gold). Its OVERLAYS are how it shows on any hide it isn't the
+# hide of: frost crusts the top and hangs icicles, smoke rises, sparks jump. So any mix works
+# from one rule: the hide's surface + every material's overlays + the best filler in the
+# cracks. A new material is one entry here and one in palettes.py; a new surface or overlay
+# is one function in model() and its name below.
+SURFACES = ('stone', 'bark', 'metal', 'ice', 'bone', 'jade', 'rot')
+BODY_OVERLAYS = ('ovl_frost', 'ovl_moss', 'ovl_gilt', 'ovl_inlay', 'ovl_veins')       # painted on
+SOLID_OVERLAYS = ('ovl_rocks', 'ovl_ribs', 'ovl_boils', 'ovl_icicles')               # stuck on
+AIR_OVERLAYS = ('ovl_smoke', 'ovl_sparks')                                          # around it
+HEAD_OVERLAYS = ('ovl_frost', 'ovl_moss', 'ovl_gilt', 'ovl_veins')
+MATERIALS = {
+    # material: surface it makes as a hide, overlays it adds, and whether it fills cracks
+    'stone':    dict(surface='stone', overlays=['ovl_rocks'], fills=False),
+    'thicket':  dict(surface='bark', overlays=['ovl_moss'], fills=True),
+    'golden':   dict(surface='metal', overlays=['ovl_gilt'], fills=True),
+    'bronze':   dict(surface='metal', overlays=['ovl_gilt'], fills=True),
+    'frost':    dict(surface='ice', overlays=['ovl_frost', 'ovl_icicles'], fills=True),
+    'bone':     dict(surface='bone', overlays=['ovl_ribs'], fills=False),
+    'jade':     dict(surface='jade', overlays=['ovl_inlay'], fills=True),
+    'plague':   dict(surface='rot', overlays=['ovl_boils'], fills=True),
+    'burning':  dict(surface='', overlays=['flames'], fills=True),
+    'darkness': dict(surface='', overlays=['ovl_smoke'], fills=True),
+    'ink':      dict(surface='', overlays=['ovl_smoke'], fills=True),
+    'mist':     dict(surface='', overlays=['ovl_smoke'], fills=True),
+    'thunder':  dict(surface='', overlays=['ovl_sparks'], fills=True),
+    'vampire':  dict(surface='', overlays=['ovl_veins'], fills=True),
+    'ghost':    dict(surface='', overlays=[], fills=True),     # shows by being see-through
+}
+
+BODY_SURF = tuple(f'surf_{x}' for x in SURFACES)
+BODY_CRACKS = tuple(f'cracks_{x}' for x in SURFACES)
+HEAD_LOOKS = tuple(f'surf_{x}' for x in SURFACES) + tuple(f'cracks_{x}' for x in SURFACES) + HEAD_OVERLAYS
+# back to front: body, its surface, patterns, cracks and overlays, flames, spines, the air
+# around it, then each head with its own surface, cracks, overlays and parts
+ORDER = (['body', *BODY_SURF, *DECALS, *BODY_CRACKS, *BODY_OVERLAYS, *SOLID_OVERLAYS, 'flames', 'spines',
+          *AIR_OVERLAYS] + ['head_' + h for h in HEADS] + [f'{x}__{h}' for h in HEADS for x in HEAD_LOOKS]
+         + [f'{part}__{h}' for h in HEADS for part in HEAD_PARTS])
+PAINTED = set(BODY_SURF) | set(DECALS) | set(BODY_CRACKS) | set(BODY_OVERLAYS) | {'ovl_smoke'} | \
+    {f'{x}__{h}' for h in HEADS for x in HEAD_LOOKS}
 EYES = tuple(f'{e}__{h}' for h in HEADS for e in EYE_COUNTS)
 # optional parts are alternatives: each is hidden only by the body, and a head's parts by that head
 CUT_BY = {L: ['body'] for L in ORDER[1:]}
@@ -74,7 +115,7 @@ def pose(anim, f):
         P['sway'] = (0.0, 0.0, 0.2, 0.0, -0.2, 0.0)[f]
         P['head'] = (V(0, 5, -4), V(0, 11, -7), V(0, 4, 5), V(0, -12, 12), V(0, -8, 9), V(0, 0, 1))[f]
         P['tilt'] = (-0.1, -0.35, 0.3, 0.9, 0.6, 0.1)[f]
-        P['gape'] = (0.0, 0.2, 0.6, 0.3, 0.1, 0.0)[f]
+        P['gape'] = (0.0, 0.15, 0.45, 0.35, 0.15, 0.0)[f]
         P['breath'] = (0.12, 0.25, 0.0, -0.22, -0.12, 0.03)[f]
         P['coil_shift'] = (0.0, -2.0, 1.5, 4.5, 3.0, 0.8)[f]
         P['surge'] = (0.0, -3.0, 3.0, 8.0, 5.0, 1.0)[f]
@@ -83,38 +124,47 @@ def pose(anim, f):
         P['sway'] = (0.0, -0.3, -0.2, 0.0, 0.2, 0.1)[f]
         P['head'] = (V(0, 2.5, -5), V(0, 4.0, -8), V(0, -2, 6), V(0, -7, 15), V(0, -3, 7), V(0, 1, -2))[f]
         P['tilt'] = (-0.15, -0.3, 0.25, 0.55, 0.3, 0.0)[f]
-        P['gape'] = (0.2, 0.6, 1.0, 1.0, 0.4, 0.0)[f]
+        P['gape'] = (0.1, 0.45, 0.85, 1.0, 0.55, 0.15)[f]
         P['breath'] = (0.06, 0.09, 0.0, -0.03, 0.0, 0.03)[f]
         P['coil_shift'] = (0.0, -0.6, 0.6, 1.4, 0.8, 0.2)[f]
     return P
 
 
 def slither(P, p):
-    """The moving body: same number of spine points as the coiled one, laid out as an
-    S-curve along the ground with a travelling wave, then the same raised neck."""
-    pts = []
+    """The moving body: the same spine points as the coiled one, laid out evenly along a wide
+    S-curve on the ground that is about as long as the coils, so the serpent keeps its
+    length when it moves. A wave travels down it, then the same raised neck."""
     n = TAIL_N + COIL_N
-    L = 34.0
+    Z0, Z1 = -33.0, 8.0
+    lam = 22.0
+    zs = np.linspace(Z0, Z1, 1200)
+    t = (zs - Z0) / (Z1 - Z0)
+    # wide in the middle, narrowing to the tail and to where the neck lifts
+    amp = 22.0 * np.clip(t * 3.0, 0.3, 1.0) * np.clip((1 - t) * 3.5, 0.35, 1.0)
+    w = (zs - Z0) / lam * 2 * math.pi - p
+    xs = amp * np.sin(w)
+    curve = np.stack([xs, np.zeros_like(xs), zs], 1)
+    arc = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(curve, axis=0), axis=1))])
+    pts = []
     for i in range(n):
-        t = i / (n - 1)
-        z = -L + L * t + 2
-        amp = 6.5 * (0.35 + 0.65 * (1 - t) ** 0.7) * min(1.0, t * 6 + 0.2)
-        w = t * 2.6 * math.pi - p
-        x = amp * math.sin(w)
+        u = i / (n - 1)
+        a_ = u * arc[-1]
+        j = min(np.searchsorted(arc, a_), len(zs) - 1)
+        x, z = xs[j], zs[j]
         # the body lifts in low humps where it pushes off, so the wave reads from the side too
-        hump = 2.6 * max(0.0, math.sin(w + math.pi / 2)) ** 2 * min(1.0, t * 4)
-        rad = 0.6 + 2.9 * min(1.0, t / 0.2) ** 1.2 if t < 0.2 else 3.5 + 1.7 * min(1.0, (t - 0.2) * 2.5)
+        hump = 1.8 * max(0.0, math.sin(w[j] + math.pi / 2)) ** 2 * min(1.0, u * 4)
+        rad = 0.6 + 2.9 * min(1.0, u / 0.2) ** 1.2 if u < 0.2 else 3.5 + 1.7 * min(1.0, (u - 0.2) * 2.5)
         pts.append((V(x, rad * 0.85 + hump, z), rad))
     p0 = pts[-1][0]
     p1 = p0 + V(0, 0, 6)
-    p2 = V(p0[0] * 0.5, 9, p0[2] + 9)
-    p3 = V(0, 17 + P['bob'], p0[2] + 14)
+    p2 = V(p0[0] * 0.5, 9, p0[2] + 8)
+    p3 = V(0, 17 + P['bob'], p0[2] + 13)
     n2 = 20
     for i in range(1, n2 + 1):
-        t = i / n2
-        q = ((1 - t) ** 3) * p0 + 3 * ((1 - t) ** 2) * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3
-        q = q + V(P['sway'] * 2.0 * t * t, 0, 0)
-        pts.append((q, 5.4 - 1.6 * t))
+        t_ = i / n2
+        q = ((1 - t_) ** 3) * p0 + 3 * ((1 - t_) ** 2) * t_ * p1 + 3 * (1 - t_) * t_ * t_ * p2 + t_ ** 3 * p3
+        q = q + V(P['sway'] * 2.0 * t_ * t_, 0, 0)
+        pts.append((q, 5.4 - 1.6 * t_))
     return pts
 
 
@@ -281,14 +331,33 @@ def model(anim, frame):
                      eye=(3.0, 1.5, 2.8, 1.15), horn=(0, 3.0, 0.0), horns=(2.0, 2.4, -1.0), tip=12.6, fang=(1.2, 10.2)),
     }
     eyes_out = []
+    def rx(t):
+        c, s_ = math.cos(t), math.sin(t)
+        return np.array([[1, 0, 0], [0, c, -s_], [0, s_, c]])
+
+    # The mouth opens like a real one: the upper jaw tips up a little and the lower jaw
+    # swings down a lot, both turning on a hinge at the back of the skull. A positive
+    # angle tips a shape's front downward.
+    up_a, lo_a = -gape * 0.28, gape * 0.85
+    R_up, R_lo, R_mid = rx(up_a), rx(lo_a), rx((up_a + lo_a) * 0.5)
+
     for h, sp in HEADSPEC.items():
         HL = 'head_' + h
-        for c, r in sp['shapes']:
-            prims[HL].append(E(HL, c, V(*r), blend=1.6, shade=scales))
-        # the jaw drops when it opens
-        jz = sp['tip'] * 0.36
-        prims[HL].append(E(HL, fz(0, -2.9 - gape * 3.2, jz + gape * 1.2), V(sp['shapes'][1][1][0] * 0.95, 1.4, sp['tip'] * 0.55),
-                           shade=lighter))
+        hinge = hc - fwd * 1.2 + V(0, -1.6, 0)
+
+        def swing(pt, R, hinge=hinge):
+            return hinge + R @ (pt - hinge)
+
+        for k, (c, r) in enumerate(sp['shapes']):
+            if k == 1:   # the snout is the upper jaw
+                prims[HL].append(E(HL, c, V(*r), blend=1.6, shade=scales, xform=R_up, center=hinge))
+            else:
+                prims[HL].append(E(HL, c, V(*r), blend=1.6, shade=scales))
+        snout_c, snout_r = sp['shapes'][1]
+        # the lower jaw: a flatter copy of the snout tucked under it, pale underneath
+        jaw_c = snout_c + V(0, -snout_r[1] * 0.75, -0.6)
+        prims[HL].append(E(HL, jaw_c, V(snout_r[0] * 0.92, snout_r[1] * 0.6, snout_r[2] * 1.05),
+                           blend=1.0, shade=lighter, xform=R_lo, center=hinge))
         # horns: one in the middle, or a pair swept back
         hx, hy, hz = sp['horn']
         b0 = at(hx, hy, hz); m0 = b0 + V(0, 3.6, -1.8); t0 = m0 + V(0, 1.6, -3.6)
@@ -297,21 +366,32 @@ def model(anim, frame):
         for sx in (1, -1):
             b1 = at(sx * px, py, pz); m1 = b1 + V(sx * 1.6, 3.2, -3.2); t1 = m1 + V(sx * 0.6, 1.4, -4.0)
             prims['horns__' + h] += [C('horns__' + h, b1, m1, 1.3, 0.9), C('horns__' + h, m1, t1, 0.9, 0.25)]
-        # mouth: the red inside when open, the tongue when it flicks, and fangs
+        # mouth: a red inside that sits between the jaws, hidden while they're shut and
+        # showing more as they part, so it never pops in; the tongue; and fangs
         ML = 'mouth__' + h
-        if gape > 0.3:
-            prims[ML].append(E(ML, fz(0, -2.6 - gape * 1.6, sp['tip'] * 0.53), V(3.0, 1.2 + gape * 1.3, 3.8), fixed=10))
+        if gape > 0.02:
+            prims[ML].append(E(ML, snout_c + V(0, -snout_r[1] * 0.45, -0.4),
+                               V(snout_r[0] * 0.78, snout_r[1] * 0.55, snout_r[2] * 0.9),
+                               fixed=10, xform=R_mid, center=hinge))
         tl = 4.5 * P['flick']
-        tip = fz(0, -1.4, sp['tip'])
+        tip = swing(fz(0, -1.6, sp['tip'] - 0.6), rx((up_a + lo_a) * 0.5))
+        tdir = R_mid @ fwd
         if tl > 0.5:
-            fork = tip + fwd * tl
+            fork = tip + tdir * tl
             prims[ML] += [C(ML, tip, fork, 0.45, 0.35, fixed=10),
                           C(ML, fork, fork + V(0.9, -0.3, 1.6), 0.3, 0.2, fixed=10),
                           C(ML, fork, fork + V(-0.9, -0.3, 1.6), 0.3, 0.2, fixed=10)]
+        # fangs ride the jaws: upper ones hang from the snout, lower ones rise from the chin,
+        # both tucked inside when shut
         fx_, fang_z = sp['fang']
+        dn = V(0, -1, 0)
         for sx in (1, -1):
-            f0 = fz(sx * fx_, -2.4, fang_z)
-            prims[ML].append(C(ML, f0, f0 + V(0, -1.4 - gape * 1.6, 0.2 + gape * 0.6), 0.4 + gape * 0.15, 0.15, fixed=11))
+            f0 = fz(sx * fx_, -snout_r[1] * 0.55, fang_z)
+            prims[ML].append(C(ML, swing(f0, R_up), swing(f0 + dn * (0.9 + gape * 1.6), R_up),
+                               0.45 + gape * 0.1, 0.14, fixed=11))
+            if gape > 0.2:
+                c0 = jaw_c + V(sx * fx_ * 0.8, snout_r[1] * 0.3, snout_r[2] * 0.6)
+                prims[ML].append(C(ML, swing(c0, R_lo), swing(c0 - dn * gape * 1.4, R_lo), 0.34, 0.12, fixed=11))
         # eyes in four counts (slot 8 iris, 9 pupil slit)
         ex, ey, ez, er = sp['eye']
 
@@ -338,27 +418,265 @@ def model(anim, frame):
         d = -ventral[i]
         prims['spines'].append(C('spines', q + d * (r * 0.6), q + d * (r + 4.6), 1.45, 0.2))
 
-    # flames (a material mark): tongues of fire licking up off the back, flickering per frame,
-    # brightest at the tips. Drawn in a fire palette over whatever the hide is made of.
-    def flame_shade(p, n, li, base=None, h=1.0):
-        u = np.clip(np.linalg.norm(p - base, axis=1) / h, 0, 1)
-        return 14.0 + np.clip(np.floor(u * 3.6), 0, 3) + 0.0 * li
+    # flames (a material mark): tongues of fire that sway and flicker as a loop, hot pale
+    # yellow at the root fading through orange to deep red at the tips, with wisps that break
+    # off and rise. Drawn in a fire palette over whatever the hide is made of.
+    def dither(p):
+        q = np.floor(p * 0.9)
+        return np.modf(np.sin(q @ V(12.9898, 78.233, 37.719)) * 43758.5453)[0] % 1.0
+
+    def flame_shade(p, n, li, base=None, up=None, h=1.0):
+        u = np.clip(((p - base) @ up) / h, 0, 1)
+        u = u + (dither(p) - 0.5) * 0.12
+        band = np.digitize(u, (0.16, 0.36, 0.58, 0.8))
+        return 12.0 + band + 0.0 * li          # slots 2 (pale core) .. 6 (deep red)
     ph = 2 * math.pi * frame / NF
-    for j, i in enumerate(range(TAIL_N + 4, len(pts) - 2, 3)):
+    for j, i in enumerate(range(TAIL_N + 3, len(pts) - 3, 2)):
         q, r = pts[i]
         d = -ventral[i]
-        up = d * 0.55 + V(0, 0.45, 0)
+        up = d * 0.45 + V(0, 0.55, 0)
         up /= np.linalg.norm(up)
-        base = q + d * (r * 0.55)
-        h = 8.0 + 3.5 * (0.5 + 0.5 * math.sin(j * 1.9 + ph * 2))
-        wv = math.sin(j * 2.3 + ph)
-        lean = V(wv * 1.4, 0, -1.6)
-        m1 = base + up * (h * 0.38) + lean * 0.35 + V(-wv * 0.8, 0, 0)
-        m2 = m1 + up * (h * 0.34) + lean * 0.4 + V(wv * 1.2, 0, 0)
-        tip = m2 + up * (h * 0.28) + lean * 0.5
-        sh = lambda p, n, li, b=base, hh=h: flame_shade(p, n, li, b, hh)
-        prims['flames'] += [C('flames', base, m1, 2.4, 1.8, shade=sh), C('flames', m1, m2, 1.8, 0.9, shade=sh),
-                            C('flames', m2, tip, 0.9, 0.1, shade=sh)]
+        tang = pts[i + 1][0] - pts[i - 1][0]
+        side = np.cross(up, tang)
+        side /= max(np.linalg.norm(side), 1e-6)
+        big = j % 2 == 0
+        h = (14.0 if big else 9.0) * (0.7 + 0.3 * math.sin(2 * ph + j * 2.4))
+        base = q + d * (r * 0.75)
+        sh = lambda p, n, li, b=base, u_=up, hh=h: flame_shade(p, n, li, b, u_, hh)
+        prev, r0 = base, (3.2 if big else 2.3)
+        for k in range(1, 6):
+            t = k / 5
+            wave = math.sin(ph + j * 1.3 - t * 3.6) * (2.4 if big else 1.6) * t
+            pt = base + up * (h * t) + side * wave + V(0, 0, -0.9 * t * t)
+            prims['flames'].append(C('flames', prev, pt, r0 * (1.08 - (k - 1) / 5), r0 * (1.08 - k / 5) + 0.08,
+                                     blend=0.8, shade=sh))
+            prev = pt
+        # a wisp that breaks off the tip, rises and shrinks away through the loop
+        rise = (frame / NF + j * 0.37) % 1.0
+        wr = (0.95 if big else 0.7) * (1.0 - rise)
+        if wr > 0.3:
+            wp = prev + up * (1.2 + rise * 5.5) + side * math.sin(ph + j) * 1.0
+            prims['flames'].append(S('flames', wp, wr, fixed=4 if rise < 0.5 else 5))
+    # ---- surfaces, cracks and overlays (see MATERIALS) ------------------------------
+    radii = np.array([r for q, r in pts])
+    arc = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(centres, axis=0), axis=1))])
+
+    def body_uv(p):
+        """Smooth body coordinates in world units: along the body, around it, 0."""
+        k, s_, th = frame_at(p)
+        u = arc[k] + ((p - centres[k]) * tangents[k]).sum(1)
+        return np.stack([u, th * radii[k], np.zeros_like(u)], 1), th
+
+    def head_uv(p):
+        q = p - hc
+        return q, np.zeros(len(p))
+
+    def h3(c):
+        return np.modf(np.abs(np.sin(c @ V(12.9898, 78.233, 37.719)) * 43758.5453))[0]
+
+    def vor(X, cell, flat=False):
+        """Cell noise: distance to the nearest and second-nearest seed, and the nearest
+        seed's own random value (one per slab, facet or plate)."""
+        g = np.floor(X / cell)
+        f1 = np.full(len(X), 1e9); f2 = np.full(len(X), 1e9); hid = np.zeros(len(X))
+        offs = [(a, b, c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in ((0,) if flat else (-1, 0, 1))]
+        for o in offs:
+            cc = g + V(*o)
+            seed = (cc + np.stack([h3(cc), h3(cc + 17.3), h3(cc + 41.7) * (0 if flat else 1)], 1)) * cell
+            d = np.linalg.norm(X - seed, axis=1)
+            closer = d < f1
+            f2 = np.where(closer, f1, np.minimum(f2, d))
+            hid = np.where(closer, h3(cc + 3.1), hid)
+            f1 = np.where(closer, d, f1)
+        return f1, f2, hid
+
+    def fine(X, k=1.0):
+        return h3(np.floor(X * k))
+
+    # Each surface returns (light or forced slot, crack strength 0..1). Light keeps the
+    # hide's own shading; a value >= 10 forces palette slot (value - 10).
+    def s_stone(X, flat, n, li):
+        f1, f2, hid = vor(X, 4.8, flat)
+        e = f2 - f1
+        v = li * (0.8 + 0.32 * hid) * np.where(e < 1.4, 0.8 + 0.2 * e / 1.4, 1.0)
+        v = np.where(fine(X, 1.1) > 0.95, v * 0.78, v)
+        return v, np.clip(1.0 - e / 0.5, 0, 1)
+
+    def s_bark(X, flat, n, li):
+        u, w = X[:, 0], X[:, 1] + X[:, 2]
+        w2 = w + 0.8 * np.sin(u * 0.31) + 0.5 * np.sin(u * 0.83 + w)
+        g = np.abs(np.modf(np.abs(w2) / 1.7)[0] - 0.5)
+        f1, f2, hid = vor(X, 7.0, flat)
+        knot = (f1 < 1.1) & (hid > 0.55)
+        v = li * (0.9 + 0.12 * np.sin(w2 * 3.7)) * np.where(knot, 0.8, 1.0)
+        return v, np.clip(1.0 - g / 0.13, 0, 1) * np.where(knot, 0.0, 1.0)
+
+    def s_metal(X, flat, n, li):
+        u = X[:, 0] + X[:, 2] * 0.5
+        seam = np.abs(np.modf(np.abs(u) / 5.2)[0] - 0.5)
+        v = np.clip((li - 0.5) * 1.45 + 0.52, 0, 0.999)
+        v = np.where((li > 0.8) & (fine(X, 0.7) > 0.25), 17.0, v)
+        rivet = (seam > 0.4) & (np.abs(np.modf(np.abs(X[:, 1]) / 2.6)[0] - 0.5) < 0.13)
+        v = np.where(rivet, 17.0, v)
+        return v, np.clip((seam - 0.44) / 0.06, 0, 1)
+
+    def s_ice(X, flat, n, li):
+        f1, f2, hid = vor(X, 4.4, flat)
+        e = f2 - f1
+        v = np.clip(li * 0.45 + 0.25 + 0.42 * hid, 0, 0.999)
+        v = np.where(e < 0.28, 17.0, v)
+        g1, g2, _ = vor(X + 11.0, 8.5, flat)
+        return v, np.clip(1.0 - (g2 - g1) / 0.22, 0, 1)
+
+    def s_bone(X, flat, n, li):
+        u = X[:, 0] + X[:, 2]
+        seg = np.abs(np.modf(np.abs(u) / 3.4)[0] - 0.5)
+        v = li * (0.93 + 0.1 * np.cos(seg * 6.28)) * np.where(fine(X, 1.6) > 0.9, 0.82, 1.0)
+        f1, f2, _ = vor(X + 5.0, 6.0, flat)
+        fis = np.clip(1.0 - (f2 - f1) / 0.2, 0, 1) * (h3(np.floor(X / 6.0)) > 0.6)
+        return v, np.maximum(np.clip((seg - 0.43) / 0.07, 0, 1), fis)
+
+    def s_jade(X, flat, n, li):
+        v = np.clip(np.clip(li, 0, 1) ** 0.8, 0, 0.999)
+        v = np.where((li > 0.86) & (fine(X, 0.6) > 0.3), 17.0, v)
+        a = np.sin(X[:, 0] * 0.27 + 2.2 * np.sin(X[:, 1] * 0.45 + X[:, 2] * 0.3)) + 0.6 * np.sin(X[:, 1] * 0.9 + X[:, 0] * 0.11)
+        return v, np.clip(1.0 - np.abs(a) / 0.12, 0, 1)
+
+    def s_rot(X, flat, n, li):
+        f1, f2, hid = vor(X, 5.0, flat)
+        v = li * (0.74 + 0.32 * hid)
+        g1, g2, gh = vor(X + 3.3, 4.0, flat)
+        sore = (g1 < 1.05) & (gh > 0.62)
+        return v, np.where(sore, np.clip(1.0 - g1 / 1.05, 0.5, 1), 0.0)
+
+    SURF_FN = dict(stone=s_stone, bark=s_bark, metal=s_metal, ice=s_ice, bone=s_bone, jade=s_jade, rot=s_rot)
+
+    def surf_layer(fn, uv, flat):
+        def run(p, n, li):
+            X, _ = uv(p)
+            v, c = fn(X, flat, n, li)
+            return np.where(c > 0.5, li * 0.55, v)
+        return run
+
+    def crack_layer(fn, uv, flat):
+        # cracks drawn in the filler's 'fill' row: slot 4 in the core, 3 at the rim
+        def run(p, n, li):
+            X, _ = uv(p)
+            v, c = fn(X, flat, n, li)
+            return np.where(c > 0.75, 14.0, np.where(c > 0.5, 13.0, -1.0))
+        return run
+
+    # painted overlays: frost crust on top, moss, gold veins, jade inlay, red veins
+    def o_frost(X, flat, n, li):
+        f1, f2, hid = vor(X + 2.0, 3.0, flat)
+        top = n[:, 1] + 0.35 * (hid - 0.5) + 0.12 * np.sin(X[:, 0] * 0.4)
+        v = np.clip(li * 0.6 + 0.42, 0, 0.999)
+        v = np.where((top > 0.66) & (top < 0.72), 17.0, v)
+        return np.where(top > 0.66, v, -1.0)
+
+    def o_moss(X, flat, n, li):
+        f1, f2, hid = vor(X, 3.2, flat)
+        patch = (n[:, 1] > 0.15 - 0.5 * hid) & (hid > 0.35) & (fine(X, 1.4) > 0.18)
+        return np.where(patch, li * 0.95, -1.0)
+
+    def o_gilt(X, flat, n, li):
+        f1, f2, hid = vor(X + 7.7, 5.5, flat)
+        line = ((f2 - f1) < 0.32) & (h3(np.floor((X + 7.7) / 5.5)) > 0.35)
+        return np.where(line, np.where(li > 0.62, 17.0, 16.0), -1.0)
+
+    def o_inlay(X, flat, n, li):
+        u = X[:, 0]
+        d = np.abs(np.modf(np.abs(u) / 7.0)[0] - 0.5) * 2 + np.abs(X[:, 1]) / 2.4
+        return np.where((d < 0.55) & (np.abs(X[:, 1]) < 2.6), 15.0, np.where((d < 0.72) & (np.abs(X[:, 1]) < 3.4), 13.0, -1.0))
+
+    def o_veins(X, flat, n, li):
+        a = np.sin(X[:, 0] * 0.5 + 2.5 * np.sin(X[:, 1] * 0.7)) * np.cos(X[:, 1] * 0.55 + X[:, 2] * 0.4 + X[:, 0] * 0.07)
+        return np.where(np.abs(a) < 0.07, 13.0, -1.0)
+
+    OVL_FN = dict(ovl_frost=o_frost, ovl_moss=o_moss, ovl_gilt=o_gilt, ovl_inlay=o_inlay, ovl_veins=o_veins)
+
+    def ovl_layer(fn, uv, flat):
+        def run(p, n, li):
+            X, _ = uv(p)
+            return fn(X, flat, n, li)
+        return run
+
+    for x, fn in SURF_FN.items():
+        derive[f'surf_{x}'] = ('body', surf_layer(fn, body_uv, True))
+        derive[f'cracks_{x}'] = ('body', crack_layer(fn, body_uv, True))
+    for o in BODY_OVERLAYS:
+        derive[o] = ('body', ovl_layer(OVL_FN[o], body_uv, True))
+    for h in HEADS:
+        for x, fn in SURF_FN.items():
+            derive[f'surf_{x}__{h}'] = ('head_' + h, surf_layer(fn, head_uv, False))
+            derive[f'cracks_{x}__{h}'] = ('head_' + h, crack_layer(fn, head_uv, False))
+        for o in HEAD_OVERLAYS:
+            derive[f'{o}__{h}'] = ('head_' + h, ovl_layer(OVL_FN[o], head_uv, False))
+
+    # solid overlays, stuck on the body; spots are hashed by spine index so they hold still
+    def hi(i, salt):
+        return (math.sin(i * 12.9898 + salt * 78.233) * 43758.5453) % 1.0
+
+    coil_mid = centres[TAIL_N:TAIL_N + COIL_N].mean(0)
+    for i in range(TAIL_N, len(pts) - 2):
+        q, r = pts[i]
+        d = -ventral[i]
+        tang = tangents[i]
+        side = np.cross(tang, d)
+        side /= max(np.linalg.norm(side), 1e-6)
+        out = q - coil_mid; out[1] = 0
+        out = out / max(np.linalg.norm(out), 1e-6)
+        if i % 3 == 0:   # rocks: craggy chunks fused onto the back and flanks
+            a = (hi(i, 1) - 0.5) * 2.2
+            c = q + (d * math.cos(a) + side * math.sin(a)) * (r * 0.85)
+            rr = 1.4 + 1.3 * hi(i, 2)
+            prims['ovl_rocks'].append(E('ovl_rocks', c, V(rr * 1.2, rr * 0.8, rr), blend=0.5))
+            prims['ovl_rocks'].append(E('ovl_rocks', c + tang * rr * 0.9 + d * 0.4, V(rr * 0.7, rr * 0.6, rr * 0.8), blend=0.5))
+        if i % 4 == 1:   # ribs: half hoops of bone over the back
+            arcs = [-1.7, -0.9, 0.0, 0.9, 1.7]
+            ring = [q + (d * math.cos(a) + side * math.sin(a)) * (r + 0.5) for a in arcs]
+            for a0, a1 in zip(ring, ring[1:]):
+                prims['ovl_ribs'].append(C('ovl_ribs', a0, a1, 0.6, 0.6, blend=0.3))
+        if i % 3 == 2 and hi(i, 3) > 0.35:   # boils: swollen blisters on the flanks
+            a = (hi(i, 4) - 0.5) * 3.6
+            c = q + (d * math.cos(a) + side * math.sin(a)) * (r * 0.92)
+            prims['ovl_boils'].append(S('ovl_boils', c, 0.8 + 0.7 * hi(i, 5)))
+        if i % 2 == 0 and i < TAIL_N + COIL_N and hi(i, 6) > 0.25:   # icicles off the outside of the coils
+            top = q + out * (r * 0.92) + V(0, -r * 0.1, 0)
+            ln = 3.5 + 4.0 * hi(i, 7)
+            prims['ovl_icicles'].append(C('ovl_icicles', top, top + V(0, -ln, 0) + out * 1.0, 1.15, 0.15))
+
+    # air overlays: smoke that rises off the back and sparks that jump, both looping per frame
+    ph = 2 * math.pi * frame / NF
+    def smoke_shade(p, n, li, c0=None, rise=0.0):
+        # soft and broken up, thinning as it rises, so it reads as smoke and not a rock
+        h = h3(np.floor(p * 1.1))
+        keep = h > 0.15 + 0.55 * rise + 0.25 * np.clip((p - c0)[:, 1] / 3.0, 0, 1)
+        return np.where(keep, np.clip(li * 0.5 + 0.35 - 0.2 * rise, 0, 0.999), -1.0)
+
+    for j, i in enumerate(range(TAIL_N + 4, len(pts) - 3, 4)):
+        q, r = pts[i]
+        d = -ventral[i]
+        for w in range(2):
+            rise = (frame / NF + j * 0.29 + w * 0.5) % 1.0
+            c = q + d * (r + 0.8) + V(0, 1.5 + rise * 10.0, 0) + V(math.sin(ph + j + w) * 1.8, 0, math.cos(ph + j * 1.7))
+            sh = lambda p, n, li, c0=c, rr=rise: smoke_shade(p, n, li, c0, rr)
+            prims['ovl_smoke'] += [S('ovl_smoke', c, 1.6 + 1.8 * rise, blend=0.8, shade=sh),
+                                   S('ovl_smoke', c + V(1.4, 1.2 + rise, 0.5), 1.0 + 1.4 * rise, blend=0.8, shade=sh),
+                                   S('ovl_smoke', c + V(-1.2, 2.2 + rise, -0.3), 0.8 + 1.0 * rise, blend=0.8, shade=sh)]
+    for j, i in enumerate(range(TAIL_N + 3, len(pts) - 3, 6)):
+        if hi(i + frame * 5, 8) < 0.4:
+            continue
+        q, r = pts[i]
+        d = -ventral[i]
+        tang = tangents[i]
+        p0 = q + d * (r * 0.9)
+        for k in range(4):
+            jitter = V(hi(i, 9 + k + frame) - 0.5, 0.7, hi(i, 13 + k + frame) - 0.5) * 4.2
+            p1 = p0 + jitter + tang * (1.6 if k % 2 else -1.6)
+            prims['ovl_sparks'].append(C('ovl_sparks', p0, p1, 0.6, 0.45, fixed=6))
+            p0 = p1
+
     return prims, derive, eyes_out
 
 
@@ -368,18 +686,20 @@ def render_frame(facing, f, ss=2, anim='idle'):
     allp = sum((prims[L] for L in ORDER), [])
     th = {L: 2 for L in ORDER[1:]}
     th.update({L: 1 for L in ORDER if L.startswith('mouth') or L.startswith('eyes')})
-    return render_layers(allp, cam, ORDER, thresh=th, decals={L: 1 for L in DECALS}, cut_by=CUT_BY, derive=derive)
+    return render_layers(allp, cam, ORDER, thresh=th, decals={L: 1 for L in PAINTED}, cut_by=CUT_BY, derive=derive)
 
 
 def _render_job(job):
     r, anim, facing, f = job
-    return render_frame(facing, f, anim=anim)
+    res = render_frame(facing, f, anim=anim)
+    return {L: (idx, None if L in PAINTED else n.astype(np.float32), None) for L, (idx, n, d) in res.items()}
 
 
 def build(verbose=True, facings=None, frames=None):
     os.makedirs(OUT, exist_ok=True)
     rows = [(a, fc) for a in ANIMS for fc in FACINGS]
-    sheets = {L: (np.zeros((len(rows) * H, NF * W), np.uint8), np.zeros((len(rows) * H, NF * W, 3))) for L in ORDER}
+    sheets = {L: (np.zeros((len(rows) * H, NF * W), np.uint8),
+                  None if L in PAINTED else np.zeros((len(rows) * H, NF * W, 3), np.float32)) for L in ORDER}
     emis = {e: np.zeros((len(rows) * H, NF * W), np.uint8) for e in EYES}
     jobs = [(r, anim, facing, f) for r, (anim, facing) in enumerate(rows) for f in range(NF)
             if (not facings or facing in facings) and (frames is None or f in frames)]
@@ -389,14 +709,16 @@ def build(verbose=True, facings=None, frames=None):
             for L, (idx, n, d) in res.items():
                 si, sn = sheets[L]
                 si[r * H:(r + 1) * H, f * W:(f + 1) * W] = idx
-                sn[r * H:(r + 1) * H, f * W:(f + 1) * W] = n
+                if sn is not None:
+                    sn[r * H:(r + 1) * H, f * W:(f + 1) * W] = n
                 if L in emis:
                     emis[L][r * H:(r + 1) * H, f * W:(f + 1) * W] = np.where((idx == 8) | (idx == 9), 255, 0)
             if verbose:
                 print('serpent', anim, facing, f, flush=True)
     for L, (si, sn) in sheets.items():
         Image.fromarray(index_to_grey(si)).save(os.path.join(OUT, f'{L}.png'))
-        Image.fromarray(normal_to_rgb(sn, si > 0)).save(os.path.join(OUT, f'{L}_n.png'))
+        if sn is not None:   # painted layers share their base's shape; the game makes theirs
+            Image.fromarray(normal_to_rgb(sn, si > 0)).save(os.path.join(OUT, f'{L}_n.png'))
     for e, m in emis.items():
         Image.fromarray(m).save(os.path.join(OUT, f'{e}_e.png'))
     # drop sheets from earlier layouts (one head, one pattern each)
@@ -409,7 +731,13 @@ def build(verbose=True, facings=None, frames=None):
 
     def pal(L):
         base = L.split('__')[0]
-        if base.startswith('head_') or base in ('body', 'flames'):
+        if base.startswith('cracks_'):
+            return 'fill'
+        if base == 'ovl_sparks':
+            return 'belly'
+        if base == 'ovl_veins':
+            return 'stripes'
+        if base.startswith('head_') or base.startswith('surf_') or base.startswith('ovl_') or base in ('body', 'flames'):
             return 'body'
         if base.startswith('belly'):
             return 'belly'
@@ -423,6 +751,7 @@ def build(verbose=True, facings=None, frames=None):
                    layers=ORDER, heads=list(HEADS), head_parts=list(HEAD_PARTS),
                    patterns={k: list(v) for k, v in PATTERN_SETS.items()}, eyes=list(EYE_COUNTS),
                    palette_layer={L: pal(L) for L in ORDER},
+                   surfaces=list(SURFACES), head_looks=list(HEAD_LOOKS), materials=MATERIALS,
                    organics_slots={'8': 'eye', '9': 'pupil slit', '10': 'tongue', '11': 'fang'}),
               open(os.path.join(OUT, 'sheet.json'), 'w'), indent=1)
 

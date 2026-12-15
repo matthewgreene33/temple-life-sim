@@ -84,17 +84,46 @@ func test_one_material_wins_and_every_word_shows() -> void:
 			assert_false(look["mouth"], "carved jade has no living mouth")
 		if b.has_aspect("burning") or b.element_id == "fire":
 			assert_true(look["flames"], "a Burning or Fire beast has flames, whatever its hide")
-		var shown := {}
+		# every other material word shows: as an overlay, filling the cracks, or as a pattern
+		var shown := {look["filler"]: true}
 		for kind in look["patterns"]:
 			shown[look["patterns"][kind][1]] = true
-		var tinted: Array = look["marks"].filter(func(m): return m != "burning" and m != "ghost")
-		for i in mini(3, tinted.size()):
-			assert_has(shown, tinted[i], "%s shows as a pattern on %s" % [tinted[i], b.beast_name])
+		for om in look["overlays"]:
+			shown[om[1]] = true
+		for m in look["marks"]:
+			if m != "ghost":
+				assert_has(shown, m, "%s shows on %s" % [m, b.beast_name])
 		var layer_names: Array = BeastLook.layers_of(look).map(func(lp): return lp[0])
+		if look["surface"] != "":
+			assert_has(layer_names, "surf_" + look["surface"], "%s's hide has its surface" % b.beast_name)
 		if look["flames"]:
 			assert_has(layer_names, "flames", "the flames layer is drawn")
 		b.free()
 	H.stop(sim)
+
+
+func test_stone_frost_mixes_by_the_one_rule() -> void:
+	var look := {
+		"body": "serpent", "material": "stone", "marks": ["frost"], "surface": "stone", "filler": "frost",
+		"overlays": [["ovl_rocks", "stone"], ["ovl_frost", "frost"], ["ovl_icicles", "frost"]],
+		"head": "viper", "patterns": {}, "parts": [], "eyes": "eyes_2", "mouth": true, "flames": false,
+		"translucent": false, "scale": 1.0, "missing": [],
+	}
+	var got := {}
+	for lp in BeastLook.layers_of(look):
+		got[lp[0]] = lp[1]
+	assert_eq(got.get("surf_stone", ""), "beast/stone/body", "rock slabs in stone")
+	assert_eq(got.get("surf_stone__viper", ""), "beast/stone/body", "the head is rock too")
+	assert_eq(got.get("cracks_stone", ""), "beast/frost/fill", "ice fills the cracks")
+	assert_eq(got.get("cracks_stone__viper", ""), "beast/frost/fill", "and the head's cracks")
+	assert_eq(got.get("ovl_frost", ""), "beast/frost/body", "a crust of frost on top")
+	assert_eq(got.get("ovl_frost__viper", ""), "beast/frost/body", "frost on the head too")
+	assert_has(got, "ovl_icicles", "icicles hang off it")
+	assert_has(got, "ovl_rocks", "rocks fused to it")
+	var names: Array = got.keys()
+	assert_true(names.find("surf_stone") < names.find("cracks_stone"), "cracks draw over the slabs")
+	for L in got:
+		assert_false(BeastLook.part("serpent", L).is_empty(), "layer %s has art" % L)
 
 
 func test_broken_parts_drop_their_layers() -> void:

@@ -12,8 +12,12 @@ extends RefCounted
 ## old hand-drawn shapes until their sheets are made (assets/tools/beast_<body>.py).
 ##
 ## One material is the hide, so stacked aspects never blend into mud: an aspect that says what
-## the beast is MADE of beats its covering, which beats its element. Every other material word
-## still shows: fire as flames, a ghost as see-through, the rest as coloured stripes or spots.
+## the beast is MADE of beats its covering, which beats its element. Every material then shows by
+## one rule, read from the sheet's "materials" table (assets/tools/beast_snake.py MATERIALS):
+##   the hide's SURFACE (rock slabs, bark, metal plates, ice facets...),
+##   every material's OVERLAYS (frost crust and icicles, flames, smoke, sparks, moss...),
+##   and the hide's CRACKS, filled by the first other material that fills (ice, lava, gold...).
+## A material with no overlay of its own still colours a pattern, so no word goes unseen.
 ## Each serpent also rolls a head shape and a shape for each pattern from its own seed.
 
 const LayeredSprite3D = preload("res://scripts/render/layered_sprite_3d.gd")
@@ -46,6 +50,19 @@ const PATTERN_WORDS := {
 	"belly_checker": "checkered belly", "stripes_bands": "bands", "stripes_dorsal": "a back stripe",
 	"stripes_diamond": "diamonds", "stripes_rings": "rings", "stripes_zigzag": "a zigzag",
 	"spots_blotch": "blotches", "spots_dots": "dots", "spots_rosette": "rosettes", "spots_speckle": "speckles",
+}
+
+## How surfaces, crack fillers and overlays read in the examine panel.
+const SURFACE_WORDS := {
+	"stone": "a hide of rock slabs", "bark": "a hide of bark", "metal": "a hide of metal plates",
+	"ice": "a hide of ice facets", "bone": "a hide of bone plates", "jade": "a polished jade hide",
+	"rot": "a rotting hide",
+}
+const OVERLAY_WORDS := {
+	"ovl_frost": "a crust of frost", "ovl_icicles": "icicles", "ovl_rocks": "rocks fused to it",
+	"ovl_moss": "moss", "ovl_gilt": "veins of gold", "ovl_inlay": "jade inlays", "ovl_veins": "red veins",
+	"ovl_ribs": "ribs outside its body", "ovl_boils": "boils", "ovl_smoke": "smoke rising off it",
+	"ovl_sparks": "sparks", "flames": "flames",
 }
 
 static var _parts := {}
@@ -92,10 +109,22 @@ static func look_of(b) -> Dictionary:
 		mats.append("natural")
 	var mat: String = mats[0]
 	var marks: Array = mats.slice(1)
-	# Fire (a Burning aspect or the Fire element) shows as flames on any hide; Ghost shows by
-	# being see-through. Each other losing material colours a pattern: stripes, then spots.
+	var table: Dictionary = sh.get("materials", {})
+	var info := func(m: String) -> Dictionary:
+		return table.get(m, {})
+	var surface: String = info.call(mat).get("surface", "")
+	var filler := mat
+	for m in marks:
+		if info.call(m).get("fills", false):
+			filler = m
+			break
+	var overlays: Array = []
+	for m in mats:
+		for o in info.call(m).get("overlays", []):
+			overlays.append([o, m])
 	var flames: bool = mats.has("burning")
-	var tinted: Array = marks.filter(func(m): return m != "burning" and m != "ghost")
+	# A losing material with nothing of its own to show colours a pattern instead.
+	var tinted: Array = marks.filter(func(m): return m != "ghost" and info.call(m).get("overlays", []).is_empty())
 	# Patterns: which shape of each, rolled from the beast's own seed so a returning beast keeps
 	# its markings. A pattern that carries a losing material is always there (stripes first,
 	# then spots, then the belly).
@@ -134,6 +163,7 @@ static func look_of(b) -> Dictionary:
 			missing.append(k)
 	return {
 		"body": base_id, "material": mat, "marks": marks, "flames": flames, "head": head,
+		"surface": surface, "filler": filler, "overlays": overlays,
 		"decor": patterns.keys(), "patterns": patterns, "parts": parts, "eyes": eyes,
 		"mouth": not b.look.get("no_organics", false),
 		"translucent": b.look.get("translucent", false) or mats.has("ghost"),
@@ -156,6 +186,17 @@ static func layers_of(look: Dictionary) -> Array:
 	for kind in look.get("patterns", {}):
 		var pm: Array = look["patterns"][kind]
 		want[pm[0]] = pm[1]
+	var head_looks: Array = sh.get("head_looks", [])
+	var on_both := func(layer: String, m: String) -> void:
+		want[layer] = m
+		if head != "" and head_looks.has(layer):
+			want[layer + "__" + head] = m
+	var surface: String = look.get("surface", "")
+	if surface != "":
+		on_both.call("surf_" + surface, mat)
+		on_both.call("cracks_" + surface, look.get("filler", mat))
+	for om in look.get("overlays", []):
+		on_both.call(om[0], om[1])
 	if look.get("flames", false):
 		want["flames"] = "burning"
 	for p in look["parts"]:
