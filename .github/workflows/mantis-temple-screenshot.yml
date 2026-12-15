@@ -1,0 +1,125 @@
+name: Mantis temple screenshot
+on:
+  push:
+    branches: [codex/mantis-layers]
+    paths:
+      - '.github/workflows/mantis-temple-screenshot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.3 and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri
+          curl --fail --location --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
+          echo "/tmp/godot" >> "$GITHUB_PATH"
+      - name: Import project
+        run: Godot_v4.3-stable_linux.x86_64 --headless --editor --import --path . --quit
+      - name: Capture actual temple diorama
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          mkdir -p art-review
+          cat > art-review/capture.gd <<'GDSCRIPT'
+          extends SceneTree
+          
+          const Harness = preload("res://tests/lib/sim_harness.gd")
+          const Beast = preload("res://scripts/beast.gd")
+          const BeastLook = preload("res://scripts/render/beast_look.gd")
+          
+          func _initialize() -> void:
+          	call_deferred("_capture")
+          
+          func _capture() -> void:
+          	var sim = Harness.start(self, 81)
+          	if sim == null or not BeastLook.has_art("mantis"):
+          		push_error("Temple or Mantis motion sheet unavailable")
+          		quit(1)
+          		return
+          	sim.set_process(false)
+          	var b = null
+          	for i in range(500):
+          		var candidate = Beast.new()
+          		candidate.sim = sim
+          		candidate.map = sim.map
+          		candidate.rng = sim.rng
+          		candidate.generate_from(5000 + i, false)
+          		if candidate.base_id == "mantis":
+          			b = candidate
+          			break
+          		candidate.free()
+          	if b == null:
+          		quit(2)
+          		return
+          	var courtyard: Array = sim.map.reachable_courtyard()
+          	if courtyard.is_empty() or sim.cast.size() < 2:
+          		b.free()
+          		quit(3)
+          		return
+          	var tile: Vector2i = courtyard[courtyard.size() / 2]
+          	var neighbors: Array = []
+          	for t in courtyard:
+          		var diff: Vector2i = t - tile
+          		if diff.length() >= 3.0 and diff.length() <= 5.0:
+          			neighbors.append(t)
+          	if neighbors.size() < 2:
+          		b.free()
+          		quit(4)
+          		return
+          	b.tile = tile
+          	b.scale_f = 1.35
+          	b.facing4 = "right"
+          	b.glow = Color.TRANSPARENT
+          	b.aura = Color.TRANSPARENT
+          	b.beast_name = "Mantis motion preview"
+          	for p in b.parts:
+          		p["broken"] = false
+          	sim.combat.beast = b
+          	sim.add_child(b)
+          	for i in range(2):
+          		var person = sim.cast[i]
+          		person.tile = neighbors[i]
+          		person.position = sim.map.tile_center(neighbors[i])
+          		person.set_process(false)
+          	sim.camera.position = sim.map.tile_center(tile)
+          	sim.camera.zoom = Vector2(2.5, 2.0)
+          	if sim.diorama_view == null or not sim.diorama_view.visible:
+          		sim.toggle_diorama()
+          	for i in range(12):
+          		await process_frame
+          	var view = sim.diorama_view
+          	if view == null or view.beast_view.is_empty():
+          		push_error("Diorama failed to create Mantis sprite")
+          		quit(5)
+          		return
+          	for dir in ["right", "down"]:
+          		b.facing4 = dir
+          		for i in range(4):
+          			await process_frame
+          		await RenderingServer.frame_post_draw
+          		var img = view.vp.get_texture().get_image()
+          		var err = img.save_png("res://art-review/mantis-" + dir + ".png")
+          		if err != OK:
+          			push_error("Failed to save image: " + str(err))
+          			quit(6)
+          			return
+          	quit(0)
+          GDSCRIPT
+          timeout 300 xvfb-run -a -s '-screen 0 1600x900x24' Godot_v4.3-stable_linux.x86_64 --path . --resolution 1600x900 --rendering-method gl_compatibility --script res://art-review/capture.gd -- --mantis-motion 2>&1 | tee art-review/godot.log
+          test -s art-review/mantis-right.png
+          test -s art-review/mantis-down.png
+      - name: Upload screenshot and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mantis-temple-review
+          path: art-review/
+          if-no-files-found: warn
