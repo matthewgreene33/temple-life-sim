@@ -85,8 +85,8 @@ const BASES := {
 	"mantis": {"name": "Mantis", "skill": 0.75, "speed": 3, "arrive": "gate", "shape": "mantis",
 		"color": Color(0.45, 0.65, 0.25), "belly": Color(0.75, 0.85, 0.45), "covering": "plates",
 		"parts": ["head", "body", "arm", "arm", "leg"],
-		"moves": [{"name": "scythe arms", "verb": "scythes", "dmg": "cut", "power": 1.6, "needs": "arm"},
-			{"name": "praying strike", "verb": "strikes", "dmg": "cut", "power": 1.2, "needs": "arm", "effect": "combo"}],
+		"moves": [{"name": "scythe arms", "anim": "scythe", "verb": "scythes", "dmg": "cut", "power": 1.6, "needs": "arm"},
+			{"name": "praying strike", "anim": "praying", "verb": "strikes", "dmg": "cut", "power": 1.2, "needs": "arm", "effect": "combo"}],
 		"feel": "It holds its blades together as if it were praying. It is not praying."},
 }
 
