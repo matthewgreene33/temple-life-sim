@@ -22,8 +22,9 @@ from PIL import Image
 from sdf3d import Camera, render_layers, index_to_grey, normal_to_rgb, C, E, S, K
 V = lambda *a: np.array(a, float)
 
-W = H = 96
-PIVOT = (48, 88)
+# Frames are wide so a serpent moving sideways can stretch out to its full length.
+W, H = 176, 96
+PIVOT = (88, 88)
 SCALE = 1.4
 OUT = os.path.join(os.path.dirname(__file__), '..', 'generated', 'beasts', 'serpent')
 FACINGS = {'down': 0, 'left': -90, 'right': 90, 'up': 180}
@@ -130,17 +131,21 @@ def pose(anim, f):
     return P
 
 
-def slither(P, p):
+def slither(P, p, side=False):
     """The moving body: the same spine points as the coiled one, laid out evenly along a wide
     S-curve on the ground that is about as long as the coils, so the serpent keeps its
     length when it moves. A wave travels down it, then the same raised neck."""
     n = TAIL_N + COIL_N
-    Z0, Z1 = -33.0, 8.0
-    lam = 22.0
+    if side:
+        # seen from the side the S-curve's width points at the camera, so the serpent
+        # stretches out long along the ground instead and the wave shows as low humps
+        Z0, Z1, lam, wide, humps = -52.0, 30.0, 30.0, 7.0, 2.6
+    else:
+        Z0, Z1, lam, wide, humps = -33.0, 8.0, 22.0, 22.0, 1.8
     zs = np.linspace(Z0, Z1, 1200)
     t = (zs - Z0) / (Z1 - Z0)
     # wide in the middle, narrowing to the tail and to where the neck lifts
-    amp = 22.0 * np.clip(t * 3.0, 0.3, 1.0) * np.clip((1 - t) * 3.5, 0.35, 1.0)
+    amp = wide * np.clip(t * 3.0, 0.3, 1.0) * np.clip((1 - t) * 3.5, 0.35, 1.0)
     w = (zs - Z0) / lam * 2 * math.pi - p
     xs = amp * np.sin(w)
     curve = np.stack([xs, np.zeros_like(xs), zs], 1)
@@ -152,7 +157,7 @@ def slither(P, p):
         j = min(np.searchsorted(arc, a_), len(zs) - 1)
         x, z = xs[j], zs[j]
         # the body lifts in low humps where it pushes off, so the wave reads from the side too
-        hump = 1.8 * max(0.0, math.sin(w[j] + math.pi / 2)) ** 2 * min(1.0, u * 4)
+        hump = humps * max(0.0, math.sin(w[j] + math.pi / 2)) ** 2 * min(1.0, u * 4)
         rad = 0.6 + 2.9 * min(1.0, u / 0.2) ** 1.2 if u < 0.2 else 3.5 + 1.7 * min(1.0, (u - 0.2) * 2.5)
         pts.append((V(x, rad * 0.85 + hump, z), rad))
     p0 = pts[-1][0]
@@ -168,12 +173,12 @@ def slither(P, p):
     return pts
 
 
-def spine(anim, frame):
+def spine(anim, frame, facing='down'):
     P = pose(anim, frame)
     sway = P['sway']
     p = 2 * math.pi * frame / NF
     if anim == 'move':
-        return slither(P, p), P
+        return slither(P, p, side=facing in ('left', 'right')), P
     pts = []
     # The tail tip trails out of the bottom coil towards the front right, then the body
     # winds 2.6 times inward and upward, each coil resting on the one below.
@@ -207,8 +212,8 @@ def spine(anim, frame):
     return pts, P
 
 
-def model(anim, frame):
-    pts, P = spine(anim, frame)
+def model(anim, frame, facing='down'):
+    pts, P = spine(anim, frame, facing)
     sway = P['sway']
     centres = np.array([q for q, r in pts])
     s_param = np.linspace(0, 1, len(pts))
@@ -681,7 +686,7 @@ def model(anim, frame):
 
 
 def render_frame(facing, f, ss=2, anim='idle'):
-    prims, derive, eyes = model(anim, f)
+    prims, derive, eyes = model(anim, f, facing)
     cam = Camera(W, H, PIVOT, yaw=FACINGS[facing], pitch=24, scale=SCALE, ss=ss)
     allp = sum((prims[L] for L in ORDER), [])
     th = {L: 2 for L in ORDER[1:]}
