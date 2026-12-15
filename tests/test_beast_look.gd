@@ -7,6 +7,7 @@ const H := preload("res://tests/lib/sim_harness.gd")
 const Beast := preload("res://scripts/beast.gd")
 const BeastLook := preload("res://scripts/render/beast_look.gd")
 const DiscipleLook := preload("res://scripts/render/disciple_look.gd")
+const SpriteSheet := preload("res://scripts/render/sprite_sheet.gd")
 
 
 func _make(sim, seed_in: int, first := false):
@@ -44,11 +45,15 @@ func test_every_serpent_builds_from_known_layers_and_palettes() -> void:
 	var bank: RefCounted = DiscipleLook.palettes()
 	var mats := {}
 	var decor := {}
+	var shapes := {}
+	var heads := {}
 	for b in _serpents(sim, 60, 5000):
 		var look := BeastLook.look_of(b)
 		mats[look["material"]] = true
+		heads[look["head"]] = true
 		for d in look["decor"]:
 			decor[d] = true
+			shapes[look["patterns"][d][0]] = true
 		var layers := BeastLook.layers_of(look)
 		assert_true(layers.size() >= 2, "a body and at least its eyes or mouth")
 		assert_eq(layers[0][0], "body", "the body is drawn first")
@@ -59,10 +64,12 @@ func test_every_serpent_builds_from_known_layers_and_palettes() -> void:
 		b.free()
 	assert_gte(mats.size(), 6, "materials vary: %s" % [mats.keys()])
 	assert_eq(decor.size(), 3, "belly, stripes and spots all appear")
+	assert_gte(heads.size(), 3, "head shapes vary: %s" % [heads.keys()])
+	assert_gte(shapes.size(), 8, "pattern shapes vary: %s" % [shapes.keys()])
 	H.stop(sim)
 
 
-func test_one_material_wins() -> void:
+func test_one_material_wins_and_every_word_shows() -> void:
 	var sim := H.start(tree, 82)
 	if sim == null:
 		fail("sim did not start")
@@ -71,11 +78,21 @@ func test_one_material_wins() -> void:
 		var look := BeastLook.look_of(b)
 		if b.has_aspect("golden"):
 			assert_eq(look["material"], "golden", "a Golden beast is gold, whatever else it is")
-		if b.has_aspect("ghost") and not b.has_aspect("golden") and not b.has_aspect("jade"):
-			assert_eq(look["material"], "ghost", "a Ghost beast is ghostly")
-			assert_true(look["translucent"], "and see-through")
+		if b.has_aspect("ghost"):
+			assert_true(look["translucent"], "a Ghost beast is see-through")
 		if b.has_aspect("jade"):
 			assert_false(look["mouth"], "carved jade has no living mouth")
+		if b.has_aspect("burning") or b.element_id == "fire":
+			assert_true(look["flames"], "a Burning or Fire beast has flames, whatever its hide")
+		var shown := {}
+		for kind in look["patterns"]:
+			shown[look["patterns"][kind][1]] = true
+		var tinted: Array = look["marks"].filter(func(m): return m != "burning" and m != "ghost")
+		for i in mini(3, tinted.size()):
+			assert_has(shown, tinted[i], "%s shows as a pattern on %s" % [tinted[i], b.beast_name])
+		var layer_names: Array = BeastLook.layers_of(look).map(func(lp): return lp[0])
+		if look["flames"]:
+			assert_has(layer_names, "flames", "the flames layer is drawn")
 		b.free()
 	H.stop(sim)
 
@@ -128,4 +145,38 @@ func test_sprites_build_in_2d_and_3d() -> void:
 	if b._art != null:
 		assert_eq(b._art.layers.size(), BeastLook.layers_of(look).size(), "every layer is on the 2D sprite")
 	b.queue_free()
+	H.stop(sim)
+
+
+func test_every_serpent_shares_the_animations() -> void:
+	var sheet: Dictionary = BeastLook.sheet("serpent")
+	var anims := {}
+	for r in sheet["rows"]:
+		anims[r["anim"]] = int(r["frames"])
+	for a in ["idle", "move", "bite", "crush"]:
+		assert_has(anims, a, "the serpent sheet has a %s animation" % a)
+	var sim := H.start(tree, 85)
+	if sim == null:
+		fail("sim did not start")
+		return
+	var b = _serpents(sim, 1, 4100)[0]
+	b.position = sim.map.tile_center(b.tile)
+	assert_eq(b.anim_frame(), ["idle", -1], "a resting serpent idles")
+	b.play_attack(null, {"needs": "head"})
+	assert_eq(b.anim_frame()[0], "bite", "fangs bite")
+	assert_eq(b.anim_frame()[1], 0, "a strike starts drawn back")
+	b.attack_left = b.ATTACK_TIME * 0.45
+	assert_eq(b.anim_frame()[1], 3, "the lunge frame lands at full reach")
+	b.play_attack(null, {"needs": "body"})
+	assert_eq(b.anim_frame()[0], "crush", "crushing coils throws the body")
+	b.attack_left = 0.0
+	b.position += Vector2(10, 0)
+	assert_eq(b.anim_frame()[0], "move", "a serpent between tiles slithers")
+	assert_eq(Beast.dir4(Vector2(0, 5)), "down", "moving toward the viewer faces down")
+	assert_eq(Beast.dir4(Vector2(0, -5)), "up", "moving away faces up")
+	assert_eq(Beast.dir4(Vector2(-5, 1)), "left", "and left")
+	for f in ["down", "up", "left", "right"]:
+		for a in ["idle", "move", "bite", "crush"]:
+			assert_false(SpriteSheet.cell_for(BeastLook.part("serpent", "body"), a, f, 0).is_empty(), "%s %s exists" % [a, f])
+	b.free()
 	H.stop(sim)

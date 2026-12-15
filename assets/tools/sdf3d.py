@@ -267,17 +267,43 @@ SPECIAL = 7
 
 
 def render_layers(prims, cam, layer_order, decals=None, thresh=None,
-                  outline=True, ramp_bias=None, cut_by=None):
+                  outline=True, ramp_bias=None, cut_by=None, derive=None):
     """Render every layer in `layer_order` (back to front). Returns dict
     layer -> (index uint8 HxW, normal HxWx3 float, depth HxW).
     `cut_by` optionally names, per layer, which earlier layers may hide it
     (default: all of them). Use it for optional parts that are alternatives
-    to each other (one eye, two eyes, six eyes), so they never cut each other."""
+    to each other (one eye, two eyes, six eyes), so they never cut each other.
+    `derive` maps a pattern layer to (base layer, fn): it reuses the base layer's
+    surface instead of marching again, keeping the pixels where fn(p, n, light)
+    returns >= -0.5 (>= 10 forces a palette slot), so many patterns cost little."""
     org, dirn = cam.rays()
     s2 = cam.ss * cam.ss
     H, W = cam.h, cam.w
     raw = {}
+    surf = {}
     for L in layer_order:
+        if derive and L in derive:
+            base, fn = derive[L]
+            if base not in surf:
+                continue
+            bhit, bt, bhp, bn, bnc, bli = surf[base]
+            hit = bhit.copy()
+            light = np.zeros(len(org)); nrm = np.zeros((len(org), 3)); fixed = np.full(len(org), -1)
+            if hit.any():
+                v = fn(bhp, bn, bli.copy())
+                drop = v < -0.5
+                fxm = (v >= 9.5) & ~drop
+                fx = np.full(len(bhp), -1)
+                fx[fxm] = np.round(v[fxm] - 10).astype(int)
+                li = np.where(drop | fxm, bli, v)
+                fixed[hit] = fx
+                light[hit] = li
+                nrm[hit] = bnc
+                hit[np.nonzero(hit)[0][drop]] = False
+            raw[L] = (hit.reshape(H, W, s2), bt.reshape(H, W, s2),
+                      light.reshape(H, W, s2), nrm.reshape(H, W, s2, 3),
+                      fixed.reshape(H, W, s2))
+            continue
         prs = [p for p in prims if p.layer == L]
         if not prs:
             continue
@@ -321,6 +347,7 @@ def render_layers(prims, cam, layer_order, decals=None, thresh=None,
                     fixed[hit] = fx
             light[hit] = li
             nrm[hit] = nc
+            surf[L] = (hit.copy(), t, hp, n, nc, li.copy())
             if dropped.any():
                 hit[np.nonzero(hit)[0][dropped]] = False
         raw[L] = (hit.reshape(H, W, s2), t.reshape(H, W, s2),

@@ -11,9 +11,10 @@ extends RefCounted
 ## beast. A body only uses this once its art exists (has_art); the rest still use beast.gd's
 ## old hand-drawn shapes until their sheets are made (assets/tools/beast_<body>.py).
 ##
-## One material wins, so stacked aspects never blend into mud: an aspect that says what the
-## beast is MADE of beats its covering, which beats its element. Otherwise the element's
-## material is used about half the time, and a natural hide the rest.
+## One material is the hide, so stacked aspects never blend into mud: an aspect that says what
+## the beast is MADE of beats its covering, which beats its element. Every other material word
+## still shows: fire as flames, a ghost as see-through, the rest as coloured stripes or spots.
+## Each serpent also rolls a head shape and a shape for each pattern from its own seed.
 
 const LayeredSprite3D = preload("res://scripts/render/layered_sprite_3d.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
@@ -39,6 +40,14 @@ const DRAWN := {
 	"serpent": ["horn", "antlers", "spines", "one_eye", "three_eyes", "six_eyes", "mother", "stone_plates", "bark", "bones"],
 }
 
+## How each pattern shape reads in the examine panel.
+const PATTERN_WORDS := {
+	"belly_plates": "plated belly", "belly_plain": "plain belly", "belly_wide": "wide pale belly",
+	"belly_checker": "checkered belly", "stripes_bands": "bands", "stripes_dorsal": "a back stripe",
+	"stripes_diamond": "diamonds", "stripes_rings": "rings", "stripes_zigzag": "a zigzag",
+	"spots_blotch": "blotches", "spots_dots": "dots", "spots_rosette": "rosettes", "spots_speckle": "speckles",
+}
+
 static var _parts := {}
 static var _sheets := {}
 
@@ -60,31 +69,53 @@ static func sheet(base_id: String) -> Dictionary:
 
 static func look_of(b) -> Dictionary:
 	var base_id: String = b.base_id
+	var sh := sheet(base_id)
 	var g := RandomNumberGenerator.new()
 	g.seed = int(b.seed_value) * 7919 + 17
-	# Material: made-of aspect > covering > element (about half the time) > natural hide.
-	var mat := ""
+	# Every material word the beast has, strongest first: made-of aspects, its covering, then
+	# its element. The first is the hide; every other one still leaves a mark on it.
+	var mats: Array = []
 	for am in ASPECT_MATERIAL:
-		if b.aspect_ids.has(am[0]):
-			mat = am[1]
-			break
-	if mat == "":
-		for k in COVER_MATERIAL:
-			if b.look.get(k, false):
-				mat = COVER_MATERIAL[k]
-				break
+		if b.aspect_ids.has(am[0]) and not mats.has(am[1]):
+			mats.append(am[1])
+	for k in COVER_MATERIAL:
+		if b.look.get(k, false) and not mats.has(COVER_MATERIAL[k]):
+			mats.append(COVER_MATERIAL[k])
 	var natural: String = NATURAL[g.randi() % NATURAL.size()]
 	var use_element := g.randf() < 0.55
-	if mat == "":
-		mat = ELEMENT_MATERIAL.get(b.element_id, "natural") if use_element else natural
-	# Decorations: rolled from the beast's own seed, so a returning beast keeps its markings.
-	var decor: Array = []
-	if g.randf() < 0.7 or b.look.get("belly", false):
-		decor.append("belly")
-	if g.randf() < 0.45:
-		decor.append("stripes")
-	if g.randf() < 0.3:
-		decor.append("spots")
+	var el_mat: String = ELEMENT_MATERIAL.get(b.element_id, "")
+	if mats.is_empty() and not use_element:
+		mats.append(natural)
+	if el_mat != "" and not mats.has(el_mat):
+		mats.append(el_mat)
+	if mats.is_empty():
+		mats.append("natural")
+	var mat: String = mats[0]
+	var marks: Array = mats.slice(1)
+	# Fire (a Burning aspect or the Fire element) shows as flames on any hide; Ghost shows by
+	# being see-through. Each other losing material colours a pattern: stripes, then spots.
+	var flames: bool = mats.has("burning")
+	var tinted: Array = marks.filter(func(m): return m != "burning" and m != "ghost")
+	# Patterns: which shape of each, rolled from the beast's own seed so a returning beast keeps
+	# its markings. A pattern that carries a losing material is always there (stripes first,
+	# then spots, then the belly).
+	var sets: Dictionary = sh.get("patterns", {})
+	var patterns := {}
+	var roll := {"belly": 0.7, "stripes": 0.45, "spots": 0.3}
+	for kind in ["stripes", "spots", "belly"]:
+		var shapes: Array = sets.get(kind, [kind])
+		var shape: String = shapes[g.randi() % shapes.size()]
+		var on := g.randf() < float(roll[kind])
+		if kind == "belly" and b.look.get("belly", false):
+			on = true
+		var m: String = mat
+		if not tinted.is_empty():
+			m = tinted.pop_front()
+			on = true
+		if on:
+			patterns[kind] = [shape, m]
+	var heads: Array = sh.get("heads", [])
+	var head: String = heads[g.randi() % heads.size()] if not heads.is_empty() else ""
 	# Parts: shown while at least one of their kind is unbroken.
 	var parts: Array = []
 	var horns: int = b.total("horn")
@@ -102,8 +133,10 @@ static func look_of(b) -> Dictionary:
 		if not drawn.has(k) and not ASPECT_MATERIAL.any(func(am): return am[0] == k):
 			missing.append(k)
 	return {
-		"body": base_id, "material": mat, "decor": decor, "parts": parts, "eyes": eyes,
-		"mouth": not b.look.get("no_organics", false), "translucent": b.look.get("translucent", false),
+		"body": base_id, "material": mat, "marks": marks, "flames": flames, "head": head,
+		"decor": patterns.keys(), "patterns": patterns, "parts": parts, "eyes": eyes,
+		"mouth": not b.look.get("no_organics", false),
+		"translucent": b.look.get("translucent", false) or mats.has("ghost"),
 		"scale": float(b.scale_f), "missing": missing,
 	}
 
@@ -113,23 +146,33 @@ static func layers_of(look: Dictionary) -> Array:
 	var sh := sheet(look["body"])
 	if sh.is_empty():
 		return []
-	var want := {"body": true}
-	for d in look["decor"]:
-		want[d] = true
+	var mat: String = look["material"]
+	var head: String = look.get("head", "")
+	var on_head := func(part_name: String) -> String:
+		return part_name + "__" + head if head != "" else part_name
+	var want := {"body": mat}
+	if head != "":
+		want["head_" + head] = mat
+	for kind in look.get("patterns", {}):
+		var pm: Array = look["patterns"][kind]
+		want[pm[0]] = pm[1]
+	if look.get("flames", false):
+		want["flames"] = "burning"
 	for p in look["parts"]:
-		want[p] = true
+		want[p if p == "spines" else on_head.call(p)] = mat
 	if look["mouth"]:
-		want["mouth"] = true
+		want[on_head.call("mouth")] = mat
 	if look["eyes"] != "":
-		want[look["eyes"]] = true
+		want[on_head.call(look["eyes"])] = mat
 	var out: Array = []
 	var bank: RefCounted = DiscipleLook.palettes()
 	for L in sh["layers"]:
 		if not want.has(L):
 			continue
-		var pal := "beast/%s/%s" % [look["material"], sh["palette_layer"].get(L, L)]
+		var row: String = sh["palette_layer"].get(L, L)
+		var pal := "beast/%s/%s" % [want[L], row]
 		if not bank.has(pal):
-			pal = "beast/natural/%s" % sh["palette_layer"].get(L, L)
+			pal = "beast/natural/%s" % row
 		out.append([L, pal])
 	return out
 

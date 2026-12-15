@@ -101,6 +101,16 @@ func play(anim_name: String, restart := false) -> void:
 	_refresh_frames()
 
 
+## Holds one frame of an animation (for moments the game times itself, like a strike).
+func show_frame(anim_name: String, n: int) -> void:
+	playing = false
+	if anim_name == anim and n == frame:
+		return
+	anim = anim_name
+	frame = n
+	_refresh_frames()
+
+
 ## Faces the direction of a world-space movement vector (x/z plane).
 func face_towards(dir: Vector3) -> void:
 	if dir.length_squared() < 0.0001:

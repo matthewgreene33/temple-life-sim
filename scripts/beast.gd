@@ -39,6 +39,8 @@ var false_lore := ""        # a weakness the villagers swear by, which is wrong
 var weaknesses: Array = []  # ids in D.WEAKNESSES
 var abilities := {}         # tag -> true
 var notes: Array = []
+var attack_anim := "bite"    # sprite animation for the current strike ("bite" or "crush")
+var facing4 := "down"        # which of the sprite's four directions it faces: down, up, left, right
 
 # ---- body
 var parts: Array = []       # [{kind, name, hp, max, broken, by}]
@@ -229,16 +231,21 @@ func _apply_layer(layer: Dictionary) -> void:
 
 func _build_names(g: RandomNumberGenerator) -> void:
 	var base: Dictionary = D.BASES[base_id]
-	# Display name: part words, then aspect words, then the base ("Horned Darkness Vampire Serpent").
+	# Display name: every part word, every aspect word, the element, then the base
+	# ("Horned Three-Eyed Darkness Vampire Fire Serpent"). Long names are fine; nothing it
+	# rolled is left out.
 	var words: Array = []
 	for k in extra_ids:
 		var w: String = D.EXTRAS[k]["word"]
-		if not words.has(w) and words.size() < 2:
+		if not words.has(w):
 			words.append(w)
 	for k in aspect_ids:
-		words.append(D.ASPECTS[k]["word"])
-	if aspect_ids.size() < 2:
-		words.append(D.ELEMENTS[element_id]["name"])
+		var w: String = D.ASPECTS[k]["word"]
+		if not words.has(w):
+			words.append(w)
+	var el_word: String = D.ELEMENTS[element_id]["name"]
+	if not words.has(el_word):
+		words.append(el_word)
 	var size_word: String = "" if size_id == "large" else D.SIZES[size_id]["name"] + " "
 	beast_name = size_word + " ".join(PackedStringArray(words + [base["name"]]))
 	# Legend title (§2g): place + feature + mood, in house broken-translation style.
@@ -646,6 +653,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	var to: Vector2 = map.tile_center(tile) - position
+	if to.length() > 1.5:
+		facing4 = dir4(to)
 	position = position.lerp(map.tile_center(tile), minf(1.0, delta * 4.0))
 	if not _art_tried:
 		_art_tried = true
@@ -667,8 +677,66 @@ func _process(delta: float) -> void:
 ## Start the body type's attack toward a target (anything with a position).
 func play_attack(target = null, _move: Dictionary = {}) -> void:
 	attack_left = ATTACK_TIME
+	# Which sprite animation plays: a head move bites, anything else throws the body.
+	attack_anim = "bite" if str(_move.get("needs", "head")) in ["head", "mouth"] else "crush"
 	if target != null and is_instance_valid(target) and absf(target.position.x - position.x) > 4.0:
 		face = 1.0 if target.position.x > position.x else -1.0
+	if target != null and is_instance_valid(target) and target.position.distance_to(position) > 1.0:
+		facing4 = dir4(target.position - position)
+
+
+## The nearest of the four sprite directions to a flat-map vector (+y is toward the viewer).
+static func dir4(v: Vector2) -> String:
+	if absf(v.x) > absf(v.y):
+		return "right" if v.x > 0.0 else "left"
+	return "down" if v.y > 0.0 else "up"
+
+
+## Everything this beast rolled, for the examine panel, so nothing hides behind the name.
+func traits_text() -> String:
+	var lines: Array = []
+	lines.append("Body: %s %s" % [D.SIZES[size_id]["name"], D.BASES[base_id]["name"]])
+	lines.append("Element: " + str(D.ELEMENTS[element_id]["name"]))
+	if not aspect_ids.is_empty():
+		lines.append("Aspects: " + ", ".join(PackedStringArray(aspect_ids.map(func(k): return str(D.ASPECTS[k]["word"])))))
+	if not extra_ids.is_empty():
+		lines.append("Body parts: " + ", ".join(PackedStringArray(extra_ids.map(func(k): return str(D.EXTRAS[k]["word"])))))
+	var look_now: Dictionary = BeastLook.look_of(self) if BeastLook.has_art(base_id) else {}
+	if not look_now.is_empty():
+		var marks: Array = []
+		if look_now.get("head", "") != "":
+			marks.append("a %s head" % look_now["head"])
+		for kind in look_now["patterns"]:
+			var pm: Array = look_now["patterns"][kind]
+			var words: String = BeastLook.PATTERN_WORDS.get(pm[0], str(pm[0]))
+			marks.append("%s in %s" % [words, str(pm[1]).replace("natural_", "").replace("natural", "green")])
+		if look_now.get("flames", false):
+			marks.append("flames")
+		lines.append("Markings: " + ", ".join(PackedStringArray(marks)))
+	return "\n".join(PackedStringArray(lines))
+
+
+## Which animation the layered sprite should show, and the frame if the moment picks it:
+## [anim, frame], frame -1 meaning "play it on its own clock". Attacks follow the strike's
+## timing exactly so the lunge frame lands on the hit.
+func anim_frame() -> Array:
+	if state == "slain":
+		return ["idle", 0]
+	if attack_left > 0.0:
+		var k := 1.0 - attack_left / ATTACK_TIME
+		var f := 0
+		if k < 0.35:
+			f = 0 if k < 0.18 else 1
+		elif k < 0.5:
+			f = 2
+		elif k < 0.62:
+			f = 3
+		else:
+			f = 4 if k < 0.82 else 5
+		return [attack_anim, f]
+	if map != null and position.distance_to(map.tile_center(tile)) > 1.5:
+		return ["move", -1]
+	return ["idle", -1]
 
 
 ## How far into the strike: below 0 is the wind-up, 1 is full reach, then back to rest.
@@ -691,7 +759,9 @@ func _attack_offset(s: float) -> Vector2:
 			return Vector2(22.0 * s, -12.0 * up)
 		"ox":
 			return Vector2(16.0 * s, 0.0)
-		"serpent", "dragon":
+		"serpent":
+			return Vector2(2.0 * s, 0.0)   # the sprite's own lunge does the rest
+		"dragon":
 			return Vector2(6.0 * s, 0.0)
 		"centipede", "carp":
 			return Vector2(10.0 * s, -4.0 * up)

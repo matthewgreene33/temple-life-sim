@@ -224,8 +224,13 @@ func _sync_beast() -> void:
 	spr.visible = b.is_visible_in_tree()
 	var p: Vector2 = b.global_position
 	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
-	spr.facing = "right" if b.face >= 0.0 else "left"
-	spr.playing = b.state != "slain"
+	spr.facing = b.facing4
+	var af: Array = b.anim_frame()
+	if int(af[1]) >= 0:
+		spr.show_frame(af[0], int(af[1]))
+	else:
+		spr.playing = true
+		spr.play(af[0])
 	var tint := Color(0.45, 0.45, 0.45) if b.state == "slain" else Color(1, 1, 1, 0.6 if look["translucent"] else 1.0)
 	if spr.tint != tint:
 		spr.tint = tint

@@ -1480,6 +1480,8 @@ func creature_info(n) -> Dictionary:
 	if n.has_method("combat_skill") and n.get("beast_name") != null:   # a Great Beast
 		var b = n
 		var body: String = str(b.legend) if str(b.legend) != "" else "Nobody knows where it came from."
+		if b.has_method("traits_text"):
+			body += "\n\n" + b.traits_text()
 		return {"title": b.title if str(b.title) != "" else "The " + b.beast_name, "sub": "Great Beast: " + b.beast_name, "body": body}
 	if n.get("display_name") != null:   # someone from outside the walls
 		var state: String = {"down": "Down and not getting up.", "fleeing": "Running for the gate.", "gone": "Gone."}.get(n.state, "Here to fight.")

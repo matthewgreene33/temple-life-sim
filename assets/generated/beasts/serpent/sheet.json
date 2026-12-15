@@ -7,35 +7,162 @@
   48,
   88
  ],
- "cols": 4,
+ "cols": 6,
  "rows": [
   {
    "anim": "idle",
    "facing": "down",
-   "frames": 4
+   "frames": 6,
+   "fps": 5
   },
   {
    "anim": "idle",
    "facing": "left",
-   "frames": 4
+   "frames": 6,
+   "fps": 5
   },
   {
    "anim": "idle",
    "facing": "right",
-   "frames": 4
+   "frames": 6,
+   "fps": 5
   },
   {
    "anim": "idle",
    "facing": "up",
-   "frames": 4
+   "frames": 6,
+   "fps": 5
+  },
+  {
+   "anim": "move",
+   "facing": "down",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "move",
+   "facing": "left",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "move",
+   "facing": "right",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "move",
+   "facing": "up",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "bite",
+   "facing": "down",
+   "frames": 6,
+   "fps": 12
+  },
+  {
+   "anim": "bite",
+   "facing": "left",
+   "frames": 6,
+   "fps": 12
+  },
+  {
+   "anim": "bite",
+   "facing": "right",
+   "frames": 6,
+   "fps": 12
+  },
+  {
+   "anim": "bite",
+   "facing": "up",
+   "frames": 6,
+   "fps": 12
+  },
+  {
+   "anim": "crush",
+   "facing": "down",
+   "frames": 6,
+   "fps": 12
+  },
+  {
+   "anim": "crush",
+   "facing": "left",
+   "frames": 6,
+   "fps": 12
+  },
+  {
+   "anim": "crush",
+   "facing": "right",
+   "frames": 6,
+   "fps": 12
+  },
+  {
+   "anim": "crush",
+   "facing": "up",
+   "frames": 6,
+   "fps": 12
   }
  ],
  "layers": [
   "body",
-  "belly",
-  "stripes",
-  "spots",
+  "belly_plates",
+  "belly_plain",
+  "belly_wide",
+  "belly_checker",
+  "stripes_bands",
+  "stripes_dorsal",
+  "stripes_diamond",
+  "stripes_rings",
+  "stripes_zigzag",
+  "spots_blotch",
+  "spots_dots",
+  "spots_rosette",
+  "spots_speckle",
+  "flames",
   "spines",
+  "head_blunt",
+  "head_viper",
+  "head_cobra",
+  "head_whip",
+  "horn__blunt",
+  "horns__blunt",
+  "mouth__blunt",
+  "eyes_1__blunt",
+  "eyes_2__blunt",
+  "eyes_3__blunt",
+  "eyes_6__blunt",
+  "horn__viper",
+  "horns__viper",
+  "mouth__viper",
+  "eyes_1__viper",
+  "eyes_2__viper",
+  "eyes_3__viper",
+  "eyes_6__viper",
+  "horn__cobra",
+  "horns__cobra",
+  "mouth__cobra",
+  "eyes_1__cobra",
+  "eyes_2__cobra",
+  "eyes_3__cobra",
+  "eyes_6__cobra",
+  "horn__whip",
+  "horns__whip",
+  "mouth__whip",
+  "eyes_1__whip",
+  "eyes_2__whip",
+  "eyes_3__whip",
+  "eyes_6__whip"
+ ],
+ "heads": [
+  "blunt",
+  "viper",
+  "cobra",
+  "whip"
+ ],
+ "head_parts": [
   "horn",
   "horns",
   "mouth",
@@ -44,11 +171,27 @@
   "eyes_3",
   "eyes_6"
  ],
- "decorations": [
-  "belly",
-  "stripes",
-  "spots"
- ],
+ "patterns": {
+  "belly": [
+   "belly_plates",
+   "belly_plain",
+   "belly_wide",
+   "belly_checker"
+  ],
+  "stripes": [
+   "stripes_bands",
+   "stripes_dorsal",
+   "stripes_diamond",
+   "stripes_rings",
+   "stripes_zigzag"
+  ],
+  "spots": [
+   "spots_blotch",
+   "spots_dots",
+   "spots_rosette",
+   "spots_speckle"
+  ]
+ },
  "eyes": [
   "eyes_1",
   "eyes_2",
@@ -57,17 +200,53 @@
  ],
  "palette_layer": {
   "body": "body",
-  "belly": "belly",
-  "stripes": "stripes",
-  "spots": "stripes",
+  "belly_plates": "belly",
+  "belly_plain": "belly",
+  "belly_wide": "belly",
+  "belly_checker": "belly",
+  "stripes_bands": "stripes",
+  "stripes_dorsal": "stripes",
+  "stripes_diamond": "stripes",
+  "stripes_rings": "stripes",
+  "stripes_zigzag": "stripes",
+  "spots_blotch": "stripes",
+  "spots_dots": "stripes",
+  "spots_rosette": "stripes",
+  "spots_speckle": "stripes",
+  "flames": "body",
   "spines": "horns",
-  "horn": "horns",
-  "horns": "horns",
-  "mouth": "organics",
-  "eyes_1": "organics",
-  "eyes_2": "organics",
-  "eyes_3": "organics",
-  "eyes_6": "organics"
+  "head_blunt": "body",
+  "head_viper": "body",
+  "head_cobra": "body",
+  "head_whip": "body",
+  "horn__blunt": "horns",
+  "horns__blunt": "horns",
+  "mouth__blunt": "organics",
+  "eyes_1__blunt": "organics",
+  "eyes_2__blunt": "organics",
+  "eyes_3__blunt": "organics",
+  "eyes_6__blunt": "organics",
+  "horn__viper": "horns",
+  "horns__viper": "horns",
+  "mouth__viper": "organics",
+  "eyes_1__viper": "organics",
+  "eyes_2__viper": "organics",
+  "eyes_3__viper": "organics",
+  "eyes_6__viper": "organics",
+  "horn__cobra": "horns",
+  "horns__cobra": "horns",
+  "mouth__cobra": "organics",
+  "eyes_1__cobra": "organics",
+  "eyes_2__cobra": "organics",
+  "eyes_3__cobra": "organics",
+  "eyes_6__cobra": "organics",
+  "horn__whip": "horns",
+  "horns__whip": "horns",
+  "mouth__whip": "organics",
+  "eyes_1__whip": "organics",
+  "eyes_2__whip": "organics",
+  "eyes_3__whip": "organics",
+  "eyes_6__whip": "organics"
  },
  "organics_slots": {
   "8": "eye",

@@ -37,6 +37,7 @@ var look: Dictionary = {}
 var layers: Array = []     # {sprite: Sprite2D, part: Dictionary}
 var facing := "right"
 var frame := 0
+var anim := "idle"
 var _clock := 0.0
 
 
@@ -76,11 +77,17 @@ func rebuild() -> void:
 func _process(delta: float) -> void:
 	if layers.is_empty() or beast == null:
 		return
-	var want := "right" if beast.face >= 0.0 else "left"
-	var info := SpriteSheet.cell_for(layers[0]["part"], "idle", want, frame)
-	var fps: float = info.get("fps", 3.0)
-	var dead: bool = beast.state == "slain"
-	if not dead:
+	var want: String = beast.facing4
+	var af: Array = beast.anim_frame()
+	if af[0] != anim:
+		anim = af[0]
+		frame = 0
+		_clock = 0.0
+	if int(af[1]) >= 0:
+		frame = int(af[1])
+	else:
+		var info := SpriteSheet.cell_for(layers[0]["part"], anim, want, frame)
+		var fps: float = info.get("fps", 3.0)
 		_clock += delta
 		if fps > 0.0 and _clock >= 1.0 / fps:
 			_clock = 0.0
@@ -97,7 +104,7 @@ func _refresh() -> void:
 	var flash: float = clampf(float(beast.hit_flash) * 4.0, 0.0, 0.8) if beast != null else 0.0
 	for l in layers:
 		var part: Dictionary = l["part"]
-		var cell := SpriteSheet.cell_for(part, "idle", facing, frame)
+		var cell := SpriteSheet.cell_for(part, anim, facing, frame)
 		if cell.is_empty():
 			continue
 		var sp: Sprite2D = l["sprite"]
