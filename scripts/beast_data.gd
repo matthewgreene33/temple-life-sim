@@ -8,6 +8,18 @@ extends RefCounted
 
 # ---------------------------------------------------------------- 2a. base bodies
 
+# Travel width and standing height in unscaled sprite pixels, before size rolls.
+# Mantis spans the walking feet (antennae bend). Serpents uncoil to pass through
+# a gap. For legacy side drawings use the torso cross-section and standing pose
+# in Beast._draw_body/_body_anchors, with wings folded and tails trailing.
+const BODY_CLEARANCE := {
+	"serpent": Vector2(20, 31), "cat": Vector2(32, 45),
+	"ox": Vector2(40, 44), "bird": Vector2(36, 56),
+	"ape": Vector2(40, 71), "toad": Vector2(68, 62),
+	"centipede": Vector2(28, 22), "carp": Vector2(36, 48),
+	"dragon": Vector2(28, 45), "mantis": Vector2(82, 72),
+}
+
 ## shape: which drawing routine to use. speed: tiles per game minute. arrive: where it enters.
 ## parts: the parts every beast of this base has before extras are stacked on.
 const BASES := {

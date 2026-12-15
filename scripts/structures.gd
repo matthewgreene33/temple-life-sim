@@ -22,6 +22,7 @@ extends Node2D
 ## closes, sim.weather.storm_strength() for storms. The fire system calls burn_tile itself.
 
 signal structure_changed(tile: Vector2i, broken: bool, cause: String)
+signal roof_changed
 
 const TempleMap = preload("res://scripts/temple_map.gd")
 const GuardianArray = preload("res://scripts/guardian_array.gd")
@@ -294,6 +295,7 @@ func damage_roof(room_id: String, amount: float, cause: String = "weather") -> v
 			add_debris(spot, 0.3, "tile")
 	if r["hp"] <= 0.0:
 		r["broken"] = true
+		roof_changed.emit()
 		sim.log_event("[b]Half the roof of the %s comes down![/b] The room is open to the sky." % map.room_name(room_id), true)
 		_mood_hit_room(room_id, 0.15, "Saw the roof of the %s come down." % map.room_name(room_id))
 	elif before >= 0.6 and after < 0.6:
@@ -568,6 +570,39 @@ func _combat_damage() -> void:
 			if who.blade != null:
 				power *= 1.4
 			damage_tile(t, power * rng.randf_range(0.6, 1.3), "blow", who)
+
+
+## Find the narrowest breach needed along the line across a step. An even
+## width can straddle either edge of the path tile. Prefer the clearer side.
+func _blocking_parts(at: Vector2i, across: Vector2i, width: int, start: int) -> Array[Vector2i]:
+	var blocked: Array[Vector2i] = []
+	for offset in range(start, start + width):
+		var t := at + across * offset
+		# Only physical, destructible obstacles can hold up a step. Never
+		# wait for an off-map tile, mountain or a decorative floor object.
+		if parts.has(t) and not parts[t]["broken"] and parts[t]["orig_kind"] in [TempleMap.WALL, TempleMap.SOLID]:
+			blocked.append(t)
+	return blocked
+
+
+func clear_for_beast(beast, at: Vector2i, across: Vector2i, size: Vector2, room: String) -> bool:
+	var width := maxi(1, ceili(size.x))
+	var start := -floori(width * 0.5)
+	var blocked := _blocking_parts(at, across, width, start)
+	if width % 2 == 0:
+		var other := _blocking_parts(at, across, width, start + 1)
+		# On a tie, widen both jambs of a double door evenly.
+		var toward_open: bool = map.walkable(at + across) and not map.walkable(at - across)
+		if other.size() < blocked.size() or (other.size() == blocked.size() and toward_open):
+			blocked = other
+	var power: float = 30.0 * beast.scale_f
+	for t in blocked:
+		damage_tile(t, power, "blow", beast)
+	var roof := str(map.rooms[room].get("shared_roof", room))
+	var too_tall: bool = size.y > TempleMap.WALL_HEIGHT and roofs.has(roof) and not roofs[roof]["broken"]
+	if too_tall:
+		damage_roof(roof, power * 3.0, "blow")
+	return blocked.is_empty() and not too_tall
 
 
 ## A beast smashes what it passes. Flame beasts set things smouldering, horned ones gore walls.
@@ -877,8 +912,9 @@ func _roofed(d, room_id: String) -> void:
 	var r: Dictionary = roofs[room_id]
 	var q: float = (0.3 + 0.35 * _skill(d)) * paid
 	r["hp"] = minf(float(r["max"]), float(r["hp"]) + float(r["max"]) * q)
-	if r["hp"] > 0.0:
+	if r["hp"] > 0.0 and r["broken"]:
 		r["broken"] = false
+		roof_changed.emit()
 	_credit(d)
 	work_orders.erase("roof:" + room_id)
 	sim.log_event("%s re-tiles part of the roof of the %s (roof %d%%)." % [sim.link(d), map.room_name(room_id), int(roof_frac(room_id) * 100.0)], true)

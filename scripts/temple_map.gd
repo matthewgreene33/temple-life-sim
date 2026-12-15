@@ -7,6 +7,7 @@ extends Node2D
 const TempleLayout = preload("res://scripts/worldgen/temple_layout.gd")
 const OBLIQUE_Y := 0.78
 const TILE := 32
+const WALL_HEIGHT := 2.3  # world units from floor to roof support
 ## The grid is a fixed canvas; the temple occupies temple_w x temple_h of it (from the
 ## generated layout), and the rest is the mountain around the walls.
 const W := 72

@@ -81,7 +81,7 @@ func _build() -> void:
 
 	diorama = TempleDiorama.new()
 	vp.add_child(diorama)
-	diorama.build(sim.map)
+	diorama.build(sim.map, sim.get("structures"))
 
 	# Roofs come from their own script, loaded here so a mistake in it only loses the roofs.
 	var halls_script = load("res://scripts/render/temple_halls.gd")
@@ -251,6 +251,9 @@ func _sync_roofs(delta: float) -> void:
 		var rid: String = halls.roof_id(m.room_at(m.world_to_tile(d.global_position)))
 		if rid != "":
 			open[rid] = true
+	var beast = sim.combat.beast
+	if is_instance_valid(beast) and beast.state != "gone":
+		open[halls.roof_id(m.room_at(beast.tile))] = true
 	var hovered: String = halls.roof_id(m.room_at(m.world_to_tile(screen_to_world(get_viewport().get_mouse_position()))))
 	if hovered != "":
 		open[hovered] = true

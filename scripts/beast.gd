@@ -607,7 +607,26 @@ func tick_minute() -> void:
 			break
 		if state == "hunting" and _someone_in_reach():
 			break
+		var next: Vector2i = path.front()
+		if not map.walkable(next):
+			path.clear()
+			_repath = 0.0
+			break
+		if not clear_step(next):
+			break
 		tile = path.pop_front()
+
+
+## Try to pass in the direction of travel. A blocked step costs the rest of
+## this minute, even if the blow opens the gap. Keep the step for next time.
+func clear_step(next: Vector2i) -> bool:
+	var room: String = map.room_at(next)
+	if not map.rooms.has(room) or room == "courtyard" or sim.structures == null:
+		return true
+	var size: Vector2 = D.BODY_CLEARANCE[base_id] * scale_f / TempleMap.TILE
+	var delta_tile := next - tile
+	var across := Vector2i(-delta_tile.y, delta_tile.x)
+	return sim.structures.clear_for_beast(self, next, across, size, room)
 
 
 func _choose_prey():
