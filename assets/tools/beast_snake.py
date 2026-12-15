@@ -8,9 +8,9 @@ game stacks whichever of these the beast has; each is recoloured by its own pale
   belly       decoration: pale ventral plates      (stackable, own palette)
   stripes     decoration: dorsal bands             (stackable, own palette)
   spots       decoration: leopard spots            (stackable, stripes palette)
-  spines      part: a crest of spines down the neck ("Spined")
-  horn        part: one horn                       ("Horned")
-  horns       part: a pair of swept-back horns     (two horns: antlers, until they have art)
+  spines_*    part: spines down the neck, in a style ("Spined")
+  horn_*      part: one horn, in a style            ("Horned")
+  horns_*     part: a pair of horns, in a style     (Antlered is always branch)
   mouth       organics: tongue and fangs (slots 10, 11), so stone and gold beasts look alive
   eyes_1/2/3/6  one layer per head and count, shared by all eye palettes.
 Run with --eyes-only to refresh all eye sheets and their normals after adjusting the eyes.
@@ -39,7 +39,16 @@ PATTERN_SETS = {
 }
 DECALS = tuple(L for v in PATTERN_SETS.values() for L in v)
 EYE_COUNTS = ('eyes_1', 'eyes_2', 'eyes_3', 'eyes_6')
-HEAD_PARTS = ('horn', 'horns', 'mouth') + EYE_COUNTS
+# Horn and spine styles. A beast's word gives the count (Horned is one horn, a pair comes from
+# extras that add two) and its seed rolls the style; Antlered is always 'branch'. A new style
+# is one name here and one shape in model().
+HORN_STYLES = ('swept', 'straight', 'hooked', 'ram', 'branch')
+SPINE_STYLES = ('crest', 'fin', 'quills', 'row', 'frill')
+WING_STYLES = ('feather', 'bat', 'insect', 'finwing')
+WING_LAYERS = tuple(f'wings_{st}' for st in WING_STYLES)
+HORN_LAYERS = tuple(f'{n}_{st}' for n in ('horn', 'horns') for st in HORN_STYLES)
+SPINE_LAYERS = tuple(f'spines_{st}' for st in SPINE_STYLES)
+HEAD_PARTS = HORN_LAYERS + ('mouth',) + EYE_COUNTS
 
 # ---- materials you can see -------------------------------------------------------------
 # A material shows in two ways. Its SURFACE is what a hide made of it is built from (rock
@@ -82,7 +91,7 @@ BODY_CRACKS = tuple(f'cracks_{x}' for x in SURFACES)
 HEAD_LOOKS = tuple(f'surf_{x}' for x in SURFACES) + tuple(f'cracks_{x}' for x in SURFACES) + HEAD_OVERLAYS
 # back to front: body, its surface, patterns, cracks and overlays, flames, spines, the air
 # around it, then each head with its own surface, cracks, overlays and parts
-ORDER = (['body', *BODY_SURF, *DECALS, *BODY_CRACKS, *BODY_OVERLAYS, *SOLID_OVERLAYS, 'flames', 'spines',
+ORDER = (['body', *BODY_SURF, *DECALS, *BODY_CRACKS, *BODY_OVERLAYS, *SOLID_OVERLAYS, 'flames', *SPINE_LAYERS, *WING_LAYERS,
           *AIR_OVERLAYS] + ['head_' + h for h in HEADS] + [f'{x}__{h}' for h in HEADS for x in HEAD_LOOKS]
          + [f'{part}__{h}' for h in HEADS for part in HEAD_PARTS])
 PAINTED = set(BODY_SURF) | set(DECALS) | set(BODY_CRACKS) | set(BODY_OVERLAYS) | {'ovl_smoke'} | \
@@ -369,14 +378,50 @@ def model(anim, frame, facing='down'):
         jaw_c = snout_c + V(0, -snout_r[1] * 0.75, -0.6)
         prims[HL].append(E(HL, jaw_c, V(snout_r[0] * 0.92, snout_r[1] * 0.6, snout_r[2] * 1.05),
                            blend=1.0, shade=lighter, xform=R_lo, center=hinge))
-        # horns: one in the middle, or a pair swept back
+        # horns: one in the middle or a pair, in each style. Each is a chain of tapering
+        # cones; 'ram' curls round beside the head and 'branch' grows tines off its beam.
+        def chain(L, pts_, r0, r1):
+            n = len(pts_) - 1
+            for k in range(n):
+                prims[L].append(C(L, pts_[k], pts_[k + 1], r0 + (r1 - r0) * k / n, r0 + (r1 - r0) * (k + 1) / n))
         hx, hy, hz = sp['horn']
-        b0 = at(hx, hy, hz); m0 = b0 + V(0, 3.6, -1.8); t0 = m0 + V(0, 1.6, -3.6)
-        prims['horn__' + h] += [C('horn__' + h, b0, m0, 1.7, 1.05), C('horn__' + h, m0, t0, 1.05, 0.25)]
+        b0 = at(hx, hy, hz)
+        one = {
+            'swept':    ([b0, b0 + V(0, 3.6, -1.8), b0 + V(0, 5.2, -5.4)], 1.7, 0.25),
+            'straight': ([b0, b0 + V(0, 3.0, 0.9), b0 + V(0, 6.0, 1.8)], 1.6, 0.2),
+            'hooked':   ([b0, b0 + V(0, 2.8, 0.2), b0 + V(0, 4.4, 1.6), b0 + V(0, 4.6, 3.2)], 1.8, 0.25),
+            'ram':      ([b0, b0 + V(0, 2.6, -1.6), b0 + V(0, 3.2, -4.0), b0 + V(0, 1.6, -5.4), b0 + V(0, -0.2, -4.6)], 1.6, 0.4),
+            'branch':   ([b0, b0 + V(0, 3.4, -1.2), b0 + V(0, 6.2, -2.8)], 1.2, 0.3),
+        }
+        for st, (ps, r0, r1) in one.items():
+            L = f'horn_{st}__{h}'
+            ps = [b0 + (q - b0) * 1.35 for q in ps]   # a lone horn reads bigger than one of a pair
+            r0 *= 1.15
+            chain(L, ps, r0, r1)
+            if st == 'branch':
+                for k, (dv, ln) in enumerate([(V(0, 1.0, 1.4), 2.2), (V(0, 1.6, 0.6), 2.0)]):
+                    q = ps[0] + (ps[2] - ps[0]) * (0.45 + 0.3 * k)
+                    prims[L].append(C(L, q, q + dv / np.linalg.norm(dv) * ln, 0.7, 0.2))
         px, py, pz = sp['horns']
         for sx in (1, -1):
-            b1 = at(sx * px, py, pz); m1 = b1 + V(sx * 1.6, 3.2, -3.2); t1 = m1 + V(sx * 0.6, 1.4, -4.0)
-            prims['horns__' + h] += [C('horns__' + h, b1, m1, 1.3, 0.9), C('horns__' + h, m1, t1, 0.9, 0.25)]
+            b1 = at(sx * px, py, pz)
+            pair = {
+                'swept':    ([b1, b1 + V(sx * 1.6, 3.2, -3.2), b1 + V(sx * 2.2, 4.6, -7.2)], 1.3, 0.25),
+                'straight': ([b1, b1 + V(sx * 0.8, 2.4, 0.2), b1 + V(sx * 1.4, 4.8, 0.4)], 1.3, 0.2),
+                'hooked':   ([b1, b1 + V(sx * 2.2, 1.8, -0.6), b1 + V(sx * 3.4, 3.6, 0.2), b1 + V(sx * 3.0, 4.8, 1.6)], 1.3, 0.25),
+                'ram':      ([b1 + V(sx * (0.4 + 0.5 * k), 2.2 * math.sin(a_), -2.4 + 2.4 * math.cos(a_) - 0.3 * k)
+                              * 1.0 for k, a_ in enumerate(np.linspace(-0.4, 4.2, 8))], 1.4, 0.45),
+                'branch':   ([b1, b1 + V(sx * 1.8, 3.0, -1.6), b1 + V(sx * 2.8, 6.0, -3.2)], 1.0, 0.3),
+            }
+            for st, (ps, r0, r1) in pair.items():
+                L = f'horns_{st}__{h}'
+                if st == 'ram':   # the curl starts at the skull and winds out and down
+                    ps = [b1] + [b1 + (q - ps[0]) for q in ps[1:]]
+                chain(L, ps, r0, r1)
+                if st == 'branch':
+                    for k, dv in enumerate([V(sx * 0.4, 1.2, 1.2), V(sx * 0.6, 1.4, 0.2), V(sx * 1.0, 0.8, -1.0)]):
+                        q = ps[0] + (ps[2] - ps[0]) * (0.35 + 0.25 * k)
+                        prims[L].append(C(L, q, q + dv / np.linalg.norm(dv) * 2.0, 0.6, 0.18))
         # mouth: a red inside that sits between the jaws, hidden while they're shut and
         # showing more as they part, so it never pops in; the tongue; and fangs
         ML = 'mouth__' + h
@@ -405,11 +450,89 @@ def model(anim, frame, facing='down'):
                 prims[ML].append(C(ML, swing(c0, R_lo), swing(c0 - dn * gape * 1.4, R_lo), 0.34, 0.12, fixed=11))
         eye_specs[h] = sp['eye']
 
-    # spines (optional part): a crest down the back of the neck and the top coil
-    for i in range(TAIL_N + COIL_N - 10, len(pts) - 1, 2):
+    # spines (optional part), in each style, down the back of the neck and the top coil:
+    # a crest of spikes, a webbed fin, long splayed quills, a short row of studs that runs
+    # further down the coils, or a frill fanned out round the neck behind the head
+    top = len(pts) - 1
+    for i in range(TAIL_N + COIL_N - 18, top):
         q, r = pts[i]
         d = -ventral[i]
-        prims['spines'].append(C('spines', q + d * (r * 0.6), q + d * (r + 4.6), 1.45, 0.2))
+        t_ = pts[min(i + 1, top)][0] - pts[max(i - 1, 0)][0]
+        t_ = t_ / (np.linalg.norm(t_) + 1e-9)
+        side = np.cross(t_, d); side = side / (np.linalg.norm(side) + 1e-9)
+        crest = i >= TAIL_N + COIL_N - 10
+        if crest and (i - top) % 2 == 0 and i < top:
+            prims['spines_crest'].append(C('spines_crest', q + d * (r * 0.6), q + d * (r + 4.6), 1.45, 0.2))
+        if crest and i < top - 1:
+            hgt = 2.6 + 1.6 * abs(math.sin(i * 0.9))   # scalloped edge between the rays
+            prims['spines_fin'].append(C('spines_fin', q + d * (r * 0.6), q + d * (r + hgt), 0.9, 0.55))
+            if (i - top) % 2 == 0:
+                prims['spines_fin'].append(C('spines_fin', q + d * (r * 0.6), q + d * (r + hgt + 1.4), 0.5, 0.15))
+        if crest and i < top - 1:
+            for sgn in (1, -1):
+                tip = q + (d * 0.85 + side * sgn * 0.5 - t_ * 0.35) * (r + 6.0)
+                prims['spines_quills'].append(C('spines_quills', q + d * (r * 0.5), tip, 0.55, 0.1))
+        if (i - top) % 2 == 0 and i < top:
+            prims['spines_row'].append(C('spines_row', q + d * (r * 0.7), q + d * (r + 2.8), 1.45, 0.4))
+    # the frill: rays fanned round the neck just behind the head
+    q, r = pts[top - 3]
+    t_ = pts[top][0] - pts[top - 5][0]; t_ = t_ / np.linalg.norm(t_)
+    d = -ventral[top - 3]
+    side = np.cross(t_, d); side = side / np.linalg.norm(side)
+    for a_ in np.linspace(-2.0, 2.0, 13):   # a wide collar, rays close enough to read as webbed
+        ray = d * math.cos(a_) + side * math.sin(a_)
+        prims['spines_frill'].append(C('spines_frill', q + ray * r * 0.5, q + ray * (r + 6.0 + 1.0 * math.cos(a_ * 3)) - t_ * 1.6, 1.1, 0.45))
+
+    # wings (optional part), a pair on the sides of the neck just above the coils. Spines run
+    # down the middle of the back, so a serpent can have both without them fighting. They beat
+    # slowly while it idles, faster as it moves, and spread wide when it strikes.
+    wi = TAIL_N + COIL_N + 2
+    q, r = pts[wi]
+    t_ = pts[wi + 2][0] - pts[wi - 2][0]; t_ = t_ / (np.linalg.norm(t_) + 1e-9)
+    up_w = -ventral[wi]
+    side_w = np.cross(t_, up_w); side_w = side_w / (np.linalg.norm(side_w) + 1e-9)
+    ph_w = 2 * math.pi * frame / NF
+    if anim == 'idle':
+        flap = 0.85 + 0.3 * math.sin(ph_w)
+    elif anim == 'move':
+        flap = 0.75 + 0.5 * math.sin(2 * ph_w)
+    else:
+        flap = 1.15 + 0.15 * math.sin(ph_w)
+    # wings rise against the world's up and sweep toward the tail level with the ground,
+    # whatever angle the neck is at
+    back = -t_ * np.array([1.0, 0.0, 1.0]); back = back / (np.linalg.norm(back) + 1e-9)
+    up_w = V(0, 1, 0)
+    side_w = np.cross(back, up_w); side_w = side_w / (np.linalg.norm(side_w) + 1e-9)
+    for sx in (1, -1):
+        root = q + side_w * sx * r * 0.8 + up_w * r * 0.3
+        S_ = 1.7   # wings read at game size only when big
+        out_ = side_w * sx * math.cos(flap) * 0.7 + up_w * math.sin(flap) + back * 0.15
+        out_ = out_ / np.linalg.norm(out_)
+        def fan(L, n, a0, a1, lens, r0, r1, start=None):
+            for k in range(n):
+                b = a0 + (a1 - a0) * k / max(n - 1, 1)
+                dv = out_ * math.cos(b) + back * math.sin(b)
+                o = root if start is None else start
+                prims[L].append(C(L, o, o + dv * lens[k % len(lens)] * S_, r0, r1))
+        # feathered: a fan of long flight feathers, longest at the front
+        fan('wings_feather', 11, -0.3, 1.5, [11.0, 10.8, 10.4, 10.0, 9.4, 8.8, 8.2, 7.6, 7.0, 6.4, 5.8], 1.7, 0.8)
+        # bat: an arm out to the wrist, finger bones fanning back, membrane filling between
+        wrist = root + (out_ * 6.5 + up_w * 1.2) * S_
+        prims['wings_bat'].append(C('wings_bat', root, wrist, 1.4, 0.9))
+        for k, b in enumerate(np.linspace(-0.1, 1.6, 4)):
+            dv = out_ * math.cos(b) + back * math.sin(b) - up_w * 0.25
+            tip = wrist + dv * (6.0 - k * 0.8) * S_
+            prims['wings_bat'].append(C('wings_bat', wrist, tip, 0.8, 0.3))
+            for m in range(1, 9):   # the membrane: thin spokes from the body side to each finger
+                prims['wings_bat'].append(C('wings_bat', root + back * (k * 1.2 * S_), wrist + (tip - wrist) * (m / 9.0), 1.1, 0.9))
+        # insect: two long thin blades, the hind one shorter, lifted on a faster beat
+        for k, (b, ln) in enumerate([(0.25, 12.0), (0.85, 9.0)]):
+            dv = out_ * math.cos(b) + back * math.sin(b)
+            mid = root + dv * ln * 0.45 * S_
+            prims['wings_insect'].append(C('wings_insect', root, mid, 0.7, 2.6))
+            prims['wings_insect'].append(C('wings_insect', mid, root + dv * ln * S_, 2.6, 0.5))
+        # fin-wings: small webbed fins, like a flying fish
+        fan('wings_finwing', 9, -0.2, 1.5, [6.5, 6.2, 5.8, 5.4, 5.0, 4.6, 4.2, 3.8, 3.4], 1.3, 0.8)
 
     # flames (a material mark): tongues of fire that sway and flicker as a loop, hot pale
     # yellow at the root fading through orange to deep red at the tips, with wisps that break
@@ -587,24 +710,38 @@ def model(anim, frame, facing='down'):
         return np.where(np.abs(a) < 0.07, 13.0, -1.0)
 
     def eye_cells(cell, keep, flat):
-        # an eye in some cells of a cell pattern: pupil, pupil ring, iris (faceted where a
-        # compound style shows it) and a dark lid round it, in the eye slots of the eye style
+        # big readable eyes in some cells of a cell pattern, built like the eyes on the head:
+        # a dark rim, the iris, a round pupil and a shine, in the slots of the beast's eye style.
+        # Only cells whose own random value is under `keep` open an eye, so they stay spread out.
         def fn(X, flat_, n, li):
-            f1, f2, hid = vor(X, cell, flat)
-            r = cell * 0.34
-            facet = ((np.floor(X[:, 0] * 1.6) + np.floor(X[:, 1] * 1.6) + np.floor(X[:, 2] * 1.6)) % 2) == 0
-            out = np.where(f1 < r * 1.32, 13.0, -1.0)
-            out = np.where(f1 < r, np.where(facet, 23.0, 18.0), out)
-            out = np.where(f1 < r * 0.66, 22.0, out)
-            out = np.where(f1 < r * 0.45, 19.0, out)
+            g = np.floor(X / cell)
+            f1 = np.full(len(X), 1e9); hid = np.zeros(len(X)); near = np.zeros_like(X)
+            offs = [(a, b, c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in ((0,) if flat else (-1, 0, 1))]
+            for o in offs:
+                cc = g + V(*o)
+                # seeds kept to the middle of their cell, so neighbouring eyes never touch
+                jit = np.stack([h3(cc), h3(cc + 17.3), h3(cc + 41.7) * (0 if flat else 1)], 1)
+                seed = (cc + (0.25 + 0.5 * jit) * np.array([1, 1, 0 if flat else 1])) * cell
+                d = np.linalg.norm(X - seed, axis=1)
+                closer = d < f1
+                hid = np.where(closer, h3(cc + 3.1), hid)
+                near = np.where(closer[:, None], seed, near)
+                f1 = np.where(closer, d, f1)
+            r = cell * 0.3
+            dx = X - near
+            out = np.where(f1 < r, 13.0, -1.0)                       # rim
+            out = np.where(f1 < r - 0.9, 18.0, out)                  # iris
+            out = np.where(f1 < r * 0.3, 19.0, out)                  # pupil   # slit
+            shine = np.linalg.norm(dx - V(-r * 0.38, r * 0.38, 0) * np.array([1, 1, 0 if flat else 1]), axis=1)
+            out = np.where((f1 < r - 0.9) & (shine < r * 0.18), 24.0, out)
             return np.where(hid < keep, out, -1.0)
         return fn
 
-    def o_eyes(X, flat, n, li):
-        return eye_cells(5.4 if flat else 3.9, 1.0, flat)(X, flat, n, li)
+    def o_eyes(X, flat, n, li):    # the hide: about a dozen eyes over the coils
+        return eye_cells(13.0 if flat else 9.0, 0.7, flat)(X, flat, n, li)
 
-    def o_eyes_few(X, flat, n, li):
-        return eye_cells(6.2 if flat else 4.4, 0.3, flat)(X, flat, n, li)
+    def o_eyes_few(X, flat, n, li):   # a second material: just a few
+        return eye_cells(13.0 if flat else 9.0, 0.2, flat)(X, flat, n, li)
 
     OVL_FN = dict(ovl_frost=o_frost, ovl_moss=o_moss, ovl_gilt=o_gilt, ovl_inlay=o_inlay, ovl_veins=o_veins,
                   ovl_eyes=o_eyes, ovl_eyes_few=o_eyes_few)
@@ -850,18 +987,18 @@ def build(verbose=True, facings=None, frames=None, eyes_only=False):
             return 'belly'
         if base == 'ovl_veins':
             return 'stripes'
-        if base.startswith('head_') or base.startswith('surf_') or base.startswith('ovl_') or base in ('body', 'flames'):
+        if base.startswith('head_') or base.startswith('surf_') or base.startswith('ovl_') or base.startswith('wings_') or base in ('body', 'flames'):
             return 'body'
         if base.startswith('belly'):
             return 'belly'
         if base.startswith('stripes') or base.startswith('spots'):
             return 'stripes'
-        if base in ('spines', 'horn', 'horns'):
+        if base.startswith('spines') or base.startswith('horn'):
             return 'horns'
         return 'organics'
     json.dump(dict(cell=[W, H], pivot=list(PIVOT), cols=NF,
                    rows=[dict(anim=a, facing=fc, frames=NF, fps={'idle': 5, 'move': 10}.get(a, 12)) for a, fc in rows],
-                   layers=ORDER, heads=list(HEADS), head_parts=list(HEAD_PARTS),
+                   layers=ORDER, heads=list(HEADS), head_parts=list(HEAD_PARTS), horn_styles=list(HORN_STYLES), spine_styles=list(SPINE_STYLES), wing_styles=list(WING_STYLES),
                    patterns={k: list(v) for k, v in PATTERN_SETS.items()}, eyes=list(EYE_COUNTS),
                    palette_layer={L: pal(L) for L in ORDER},
                    surfaces=list(SURFACES), head_looks=list(HEAD_LOOKS), materials=MATERIALS,
@@ -874,7 +1011,7 @@ def quick(path='/tmp/serpent_quick.png', aspect='natural', layers=None):
     """Frame 0, down and left, all layers stacked, for checking the shape fast."""
     import palettes as P
     rows = P.beast_rows(aspect)
-    pal_of = {'spots': 'stripes', 'flames': 'body', 'spines': 'horns', 'horn': 'horns', 'mouth': 'organics'}
+    pal_of = {'spots': 'stripes', 'flames': 'body', 'mouth': 'organics', **{L: 'horns' for L in SPINE_LAYERS + HORN_LAYERS}}
     tiles = []
     for facing in ('down', 'left'):
         res = render_frame(facing, 0, ss=2)
