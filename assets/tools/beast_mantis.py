@@ -21,6 +21,8 @@ FACINGS = {"down": 0, "left": -90, "right": 90, "up": 180}
 ANIMS = {"idle": 5, "move": 10, "scythe": 10, "praying": 10}
 NF = 6
 LAYERS = ("body", "arm_left", "arm_right", "arm_left_front")
+# Art-only anatomy study: keep the existing motion-sheet interface unchanged.
+ANATOMY_LAYERS = ("body", "head", "eyes", "mandibles", "antennae", "arm_left", "arm_right")
 
 
 def v(x, y, z):
@@ -90,18 +92,27 @@ def arm_angles(anim, frame, sign):
             (-31, 49, -23, -34, -8), (-7, 13, -11, -9, 0)][frame]
 
 
-def model(anim="idle", frame=0):
+def model(anim="idle", frame=0, *, anatomy=False):
+    """Use the same skeleton for the motion sheet and the separate art study."""
     shift, pitch, yaw, flick = pose(anim, frame)
     base = v(0, 18, -4)
     turn = rot_y(yaw) @ rot_x(pitch)
-    parts = {name: [] for name in LAYERS[:3]}
+    parts = {name: [] for name in (ANATOMY_LAYERS if anatomy else LAYERS[:3])}
     body = parts["body"]
 
     def chest(point):
         return base + shift + turn @ (point - base)
 
-    def oval(center, radii):
-        body.append(E("body", center, radii))
+    def layer(name):
+        return name if anatomy else "body"
+
+    def oval(center, radii, name="body"):
+        key = layer(name)
+        parts[key].append(E(key, center, radii))
+
+    def cone(name, a, b, ra, rb, **kwargs):
+        key = layer(name)
+        parts[key].append(C(key, a, b, ra, rb, **kwargs))
 
     # Abdomen counterbalances the raised thorax.
     tail = rot_y(-yaw * .45) @ rot_x(pitch * .36)
@@ -115,15 +126,16 @@ def model(anim="idle", frame=0):
     def head(x, y, z):
         return skull + gaze @ v(x, y, z)
 
-    oval(skull, (8, 4.8, 5))
-    body.append(C("body", head(0, 0, 1), head(0, -5, 4), 5, 2, blend=1))
+    oval(skull, (8, 4.8, 5), "head")
+    cone("head", head(0, 0, 1), head(0, -5, 4), 5, 2, blend=1)
     for s in (-1, 1):
-        oval(head(s*7, 1, 2), (3.8, 4.3, 3.8))
-        body.append(C("body", head(s*2, -4, 4), head(s*.8, -7, 5), 1.4, .55))
+        oval(head(s*7, 1, 2), (3.8, 4.3, 3.8), "eyes")
+        cone("mandibles", head(s*2, -4, 4), head(s*.8, -7, 5), 1.4, .55)
         root = head(s*3, 3, 1)
         mid = root + gaze @ rot_z(flick*s) @ v(s*7, 11, 2)
         tip = mid + gaze @ rot_x(2*flick) @ rot_z(flick*s) @ v(s*7, 5, 5)
-        body.extend([C("body", root, mid, 1, .8), C("body", mid, tip, .8, .58)])
+        cone("antennae", root, mid, 1, .8)
+        cone("antennae", mid, tip, .8, .58)
         for rear in (False, True):
             hip, knee, foot = leg(s, rear, shift, anim, frame)
             body.extend([C("body", hip, knee, 2.6, 1.7), C("body", knee, foot, 1.55, .85),
@@ -218,5 +230,65 @@ def build():
     (OUT / "sheet.json").write_text(json.dumps(layout, indent=1) + "\n", encoding="utf-8")
 
 
+def anatomy_study(anim="idle", frame=0):
+    """Render a four-facing art review; does not replace any game assets.
+
+    Raw removable parts retain pixels hidden by other parts. Compose with
+    depth rather than a fixed painter order, so turning or removing an arm
+    never punches a hole in the head, eyes or another arm.
+    """
+    from PIL import ImageDraw
+    dest = OUT.with_name("mantis_anatomy_study")
+    dest.mkdir(parents=True, exist_ok=True)
+    # Deliberately neutral grey-index ramps for shape review.
+    shades = np.array([0, 31, 66, 96, 134, 177, 217, 245] + [180]*8,
+                      dtype=np.uint8)
+    cell_h = H + 22
+    board = Image.new("RGB", (W*len(FACINGS), cell_h*(len(ANATOMY_LAYERS)+1)),
+                      (38, 40, 43))
+    draw = ImageDraw.Draw(board)
+
+    def tile(idx):
+        rgba = np.repeat(shades[idx][..., None], 4, axis=-1)
+        rgba[..., 3] = np.where(idx > 0, 255, 0)
+        return Image.fromarray(rgba)
+
+    def show(idx, col, row, label):
+        im = tile(idx)
+        origin = (col*W, row*cell_h)
+        board.paste(im, origin, im)
+        draw.text((origin[0]+8, origin[1]+H+3), label, fill=(225, 225, 225))
+
+    for col, (facing, yaw) in enumerate(FACINGS.items()):
+        parts = model(anim, frame, anatomy=True)
+        best = np.full((H, W), np.inf)
+        composite = np.zeros((H, W), np.uint8)
+        for row, name in enumerate(ANATOMY_LAYERS, 1):
+            idx, n, depth = render_part(name, parts[name], yaw)
+            visible = (idx > 0) & (depth < best)
+            composite[visible] = idx[visible]
+            best[visible] = depth[visible]
+            show(idx, col, row, name)
+            # Keep raw parts and depth alongside the contact sheet for the
+            # next art pass; none of these are runtime sprite sheets.
+            stem = dest / f"{anim}_{frame}_{facing}_{name}"
+            Image.fromarray(index_to_grey(idx)).save(stem.with_suffix(".png"))
+            Image.fromarray(normal_to_rgb(n, idx > 0)).save(
+                stem.with_name(stem.name + "_n.png"))
+            np.save(stem.with_suffix(".npy"), depth)
+        show(composite, col, 0, facing)
+    board.save(dest / f"{anim}_{frame}_review.png")
+
+
 if __name__ == "__main__":
-    build()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--anatomy-study", action="store_true")
+    parser.add_argument("--anim", choices=ANIMS, default="idle")
+    parser.add_argument("--frame", type=int, choices=range(NF), default=0)
+    args = parser.parse_args()
+    if args.anatomy_study:
+        anatomy_study(args.anim, args.frame)
+    else:
+        build()
+
