@@ -19,7 +19,7 @@ extends RefCounted
 ##   and the hide's CRACKS, filled by the first other material that fills (ice, lava, gold...).
 ## A material with no overlay of its own still colours a pattern, so no word goes unseen.
 ## Each serpent also rolls a head shape and a shape for each pattern from its own seed.
-## The Great Cat (assets/tools/beast_cat.py) reads the same way, plus a tail style. Its tail
+## The Great Cat (assets/tools/cat/beast_cat.py) reads the same way, plus a tail style. Its tail
 ## carries the hide's patterns and looks on layers of its own (<look>__tail_<style>), so a
 ## broken tail takes its stripes with it.
 

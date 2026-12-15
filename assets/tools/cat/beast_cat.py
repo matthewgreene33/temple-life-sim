@@ -18,23 +18,24 @@ scripts/render/beast_look.gd reads the cat's sheet.json with no special cases:
   claws              organics: the claws that come out for a strike
 Axes are +Y up and +Z forward (the cat faces +Z); +X is the cat's own left.
 
-  python3 beast_cat.py                 build every sheet (several minutes, 4 processes)
-  python3 beast_cat.py --anatomy-study the four facings and every part on its own, for review
+  python3 assets/tools/cat/beast_cat.py      build every sheet (about 20 minutes on 4 cores)
 """
 import json
 import math
 import os
+import sys
 from math import sin, cos, tau
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # the shared tools in assets/tools
 import beast_materials as BM
 from beast_snake import MATERIALS, SURFACES
 from sdf3d import C, E, S, Camera, index_to_grey, normal_to_rgb, render_layers, rot_x, rot_y, rot_z
 
-OUT = Path(__file__).resolve().parents[1] / "generated/beasts/cat"
+OUT = Path(__file__).resolve().parents[2] / "generated/beasts/cat"
 W, H = 256, 192
 PIVOT = (128, 140)
 SCALE = 1.7
@@ -182,7 +183,7 @@ def ik(root, target, l1, l2, hint):
 
 
 def rig(anim, f):
-    """Every joint for one frame. Shared by the sheets, the anatomy study and the tests."""
+    """Every joint for one frame. Shared by the sheets, the previews and the tests."""
     P = body_pose(anim, f)
     turn = rot_y(P["yaw"]) @ rot_x(P["pitch"])
 
@@ -886,12 +887,7 @@ def build(verbose=True):
 
 
 if __name__ == "__main__":
-    import sys
     import time
     t0 = time.time()
-    if "--anatomy-study" in sys.argv:
-        import cat_previews
-        cat_previews.anatomy_study()
-    else:
-        build()
+    build()
     print(round(time.time() - t0), "s")

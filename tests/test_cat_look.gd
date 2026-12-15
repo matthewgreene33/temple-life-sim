@@ -1,4 +1,4 @@
-## The Great Cat's layered sprite (assets/tools/beast_cat.py): built the Mantis way (one
+## The Great Cat's layered sprite (assets/tools/cat/beast_cat.py): built the Mantis way (one
 ## skeleton, planted paws, wind-up and follow-through on every attack) and rolled the serpent
 ## way (heads, patterns, materials, horns, spines, wings), plus a tail style of its own.
 extends "res://tests/lib/test_case.gd"

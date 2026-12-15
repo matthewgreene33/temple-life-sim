@@ -2,7 +2,7 @@
 Not used by the game. Rolls here copy beast_look.gd's rules but use Python's own random
 numbers, so a seed here is not the same cat as that seed in the game.
 
-  python3 cat_previews.py OUT_DIR
+  python3 assets/tools/cat/cat_previews.py OUT_DIR
 writes cat_base.png, cat_anims.png, cat_rolls.png, cat_buildup.png and one GIF per animation.
 """
 import json
@@ -13,9 +13,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # the shared tools in assets/tools
 import palettes as P
 
-ART = Path(__file__).resolve().parents[1] / "generated/beasts/cat"
+ART = Path(__file__).resolve().parents[2] / "generated/beasts/cat"
 SHEET = json.loads((ART / "sheet.json").read_text())
 W, H = SHEET["cell"]
 ROWS = [(r["anim"], r["facing"]) for r in SHEET["rows"]]

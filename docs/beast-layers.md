@@ -68,7 +68,7 @@ of them carry over unchanged. `beast_look.gd` reads everything else from `sheet.
 
 ## The Great Cat: the Mantis process with the serpent's categories
 
-`assets/tools/beast_cat.py` is the second body built this way. Its motion follows the Mantis
+`assets/tools/cat/beast_cat.py` is the second body built this way (its builder has its own folder, `assets/tools/cat/`, with a README). Its motion follows the Mantis
 (`beast_mantis.py`): one skeleton (`rig()`) drives every layer and every frame, legs are
 two-link inverse kinematics chains so a planted paw stays on its spot while the body moves over
 it, and each attack has a gather, a held wind-up, the strike and a follow-through. Its variety
@@ -88,7 +88,7 @@ front of it, so a broken tail never leaves a hole. It carries the hide's pattern
 overlays on layers of its own (`<look>__tail_<style>`), so they go with it when it breaks.
 Material functions shared by every body are in `beast_materials.py`.
 
-Checks: `python3 -m unittest test_cat_motion` (bone lengths, planted paws, walk steps, and the
-order of each attack) and `tests/test_cat_look.gd`. `python3 assets/tools/cat_previews.py DIR`
-writes review pictures from the built sheets. Rebuild with `python3 assets/tools/beast_cat.py`
-(about fifteen minutes on four cores).
+Checks: `python3 -m unittest discover -s assets/tools/cat -p "test_*.py"` (bone lengths, planted
+paws, walk steps, and the order of each attack) and `tests/test_cat_look.gd`.
+`python3 assets/tools/cat/cat_previews.py DIR` writes review pictures from the built sheets.
+Rebuild with `python3 assets/tools/cat/beast_cat.py` (about twenty minutes on four cores).
