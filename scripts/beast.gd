@@ -39,7 +39,7 @@ var false_lore := ""        # a weakness the villagers swear by, which is wrong
 var weaknesses: Array = []  # ids in D.WEAKNESSES
 var abilities := {}         # tag -> true
 var notes: Array = []
-var attack_anim := "bite"    # sprite animation for the current strike ("bite" or "crush")
+var attack_anim := "bite"    # sprite animation for the current strike
 var facing4 := "down"        # which of the sprite's four directions it faces: down, up, left, right
 
 # ---- body
@@ -690,7 +690,8 @@ func _process(delta: float) -> void:
 			add_child(_art)
 			_art.setup(self)
 	if _art != null:
-		_art.position = _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
+		# The Mantis already lunges around planted feet in the sheet.
+		_art.position = Vector2.ZERO if base_id == "mantis" else _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
 	if hit_flash > 0.0:
 		hit_flash -= delta
 	if attack_left > 0.0:
@@ -700,11 +701,34 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## The two base arms have stable positions in the generated part list.
+func mantis_arms() -> Array:
+	var arms := []
+	var index := 0
+	for p in parts:
+		if p.kind != "arm":
+			continue
+		if not p.broken:
+			arms.append("arm_left" if index == 0 else "arm_right")
+		index += 1
+		if index == 2:
+			break
+	return arms
+
+
 ## Start the body type's attack toward a target (anything with a position).
 func play_attack(target = null, _move: Dictionary = {}) -> void:
 	attack_left = ATTACK_TIME
-	# Which sprite animation plays: a head move bites, anything else throws the body.
-	attack_anim = "bite" if str(_move.get("needs", "head")) in ["head", "mouth"] else "crush"
+	var fallback := "bite" if str(_move.get("needs", "head")) in ["head", "mouth"] else "crush"
+	attack_anim = _move.get("anim", fallback)
+	if base_id == "mantis":
+		# The sweep leads with the left arm. The paired thrust also works
+		# with only the right arm, so a broken lead arm never swings.
+		var arms := mantis_arms()
+		if arms.is_empty():
+			attack_anim = "idle"
+		elif attack_anim != "scythe" or not arms.has("arm_left"):
+			attack_anim = "praying"
 	if target != null and is_instance_valid(target) and absf(target.position.x - position.x) > 4.0:
 		face = 1.0 if target.position.x > position.x else -1.0
 	if target != null and is_instance_valid(target) and target.position.distance_to(position) > 1.0:

@@ -99,8 +99,12 @@ static var _parts := {}
 static var _sheets := {}
 
 
+# Opt in to the neutral motion study while the other Mantis traits are in progress.
+static var preview_mantis := OS.get_cmdline_user_args().has("--mantis-motion")
+
+
 static func has_art(base_id: String) -> bool:
-	return not sheet(base_id).is_empty()
+	return not sheet("mantis_motion" if preview_mantis and base_id == "mantis" else base_id).is_empty()
 
 
 ## The body's sheet.json (layer order, palette row per layer, eye layers).
@@ -116,6 +120,13 @@ static func sheet(base_id: String) -> Dictionary:
 
 static func look_of(b) -> Dictionary:
 	var base_id: String = b.base_id
+	if preview_mantis and base_id == "mantis":
+		var arms: Array = b.mantis_arms()
+		if arms.has("arm_left"):
+			arms.append("arm_left_front")
+		return {"body": "mantis_motion", "material": "natural", "parts": arms,
+			"eyes": "", "mouth": false, "patterns": {}, "translucent": false,
+			"scale": float(b.scale_f), "missing": b.extra_ids + b.aspect_ids}
 	var sh := sheet(base_id)
 	var g := RandomNumberGenerator.new()
 	g.seed = int(b.seed_value) * 7919 + 17

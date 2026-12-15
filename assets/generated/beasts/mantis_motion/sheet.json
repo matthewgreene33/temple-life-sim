@@ -1,0 +1,121 @@
+{
+ "cell": [
+  240,
+  192
+ ],
+ "pivot": [
+  120,
+  138
+ ],
+ "cols": 6,
+ "layers": [
+  "body",
+  "arm_left",
+  "arm_right",
+  "arm_left_front"
+ ],
+ "palette_layer": {
+  "body": "body",
+  "arm_left": "body",
+  "arm_right": "body",
+  "arm_left_front": "body"
+ },
+ "rows": [
+  {
+   "anim": "idle",
+   "facing": "down",
+   "frames": 6,
+   "fps": 5
+  },
+  {
+   "anim": "idle",
+   "facing": "left",
+   "frames": 6,
+   "fps": 5
+  },
+  {
+   "anim": "idle",
+   "facing": "right",
+   "frames": 6,
+   "fps": 5
+  },
+  {
+   "anim": "idle",
+   "facing": "up",
+   "frames": 6,
+   "fps": 5
+  },
+  {
+   "anim": "move",
+   "facing": "down",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "move",
+   "facing": "left",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "move",
+   "facing": "right",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "move",
+   "facing": "up",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "scythe",
+   "facing": "down",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "scythe",
+   "facing": "left",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "scythe",
+   "facing": "right",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "scythe",
+   "facing": "up",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "praying",
+   "facing": "down",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "praying",
+   "facing": "left",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "praying",
+   "facing": "right",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "praying",
+   "facing": "up",
+   "frames": 6,
+   "fps": 10
+  }
+ ]
+}
