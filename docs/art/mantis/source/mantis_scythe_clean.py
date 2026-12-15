@@ -23,6 +23,15 @@ def model(anim='idle',frame=0,scythe='classic'):
             if isinstance(a,V.Volume):
                 field,lo,step=smooth_field(scythe,'arm_left',1.0)
                 p[k][-1]=V.Volume(k,field-.035,lo,step,a.w,a.R,a.s)
+    if scythe=='fork':
+        # Recover the clipped secondary tines without altering any approved style.
+        # Coordinates/radii are wrist-local and follow each arm through animation.
+        from sdf3d import C as cone
+        pts=np.array([[4.4,-15.7,10.6,1.0],[5.15,-18.9,13.9,.85],[6.6,-24.8,14.8,.45]])
+        for k in ('arm_left','arm_right'):
+            a=p[k][-1]
+            q=pts[:,:3].copy();q[:,0]*=-a.s;q=q@a.R.T+a.w
+            p[k][-1:-1]=[cone(k,q[i],q[i+1],pts[i,3],pts[i+1,3]) for i in range(len(q)-1)]
     return p
 
 def material(k):return 'steel' if k.endswith('_steel') else 'grip' if k.endswith('_grip') else 'arm'
