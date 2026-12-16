@@ -49,3 +49,8 @@ Use genuine procedural 3D SDF geometry; raymarch each facing/frame independently
 Preserve exact source, configurations and renders for experiments, including rejected alternatives. Keep experimental work separate from approved work and track it on GitHub. No gameplay, combat, trait probabilities, Godot integration or changes to existing beasts without explicit authorization. Xuanwu remains a future goal.
 
 This is a documentation-only approval checkpoint. No generator changes, new renders or test runs are part of this commit.
+
+
+## 2026-12-16: shell, scute and material architecture
+
+Matthew approved shell profiles A–J and scutes 1, 3, 4, 6–10; bare shell 0 remains optional. Scutes 2 and 5 are rejected and retained only for historical replay. Skin and shell materials must be independently selectable across every Great Tortoise, with scute/rim inheritance and optional overrides. This approves the slot architecture, not every natural pigment preset or a default body. Preserve skin texture as an independent geometry layer. The future universal battle-damage design is recorded in [BATTLE_DAMAGE_DESIGN.md](layered_generator/BATTLE_DAMAGE_DESIGN.md); not implemented. The tested Python/C implementation and catalog are in [layered_generator](layered_generator/README.md). No Godot integration, random weights or other beast changes.

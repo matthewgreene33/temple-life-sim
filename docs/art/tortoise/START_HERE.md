@@ -64,3 +64,8 @@ Each folder's README covers its version in more detail.
 - Does the simplified surface sit beside the Mantis at 1x, not just enlarged?
 - Which head reads as oldest and calmest while still clearly a tortoise?
 - Is the smooth shell's profile strong enough on its own?
+
+
+## Current development checkpoint: layered generator
+
+Use [layered_generator/README.md](layered_generator/README.md) for the latest independent shell profiles, scutes and material slots. The earlier foundation is preserved. All ten shell profiles, eight approved scutes plus bare, and the independent skin/shell material system are implemented in the procedural generator. Material tests verify all 42 natural pairings across two facings and the 20 original material-study render hashes. Future universal battle damage is documented, not implemented. Next physical anatomy layer remains open for artistic review.

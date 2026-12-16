@@ -1,0 +1,133 @@
+{
+  "skin": {
+    "reeves": [
+      "171e19 26332a 3e4a38 57664a 758565 9fae82 9fae82",
+      "stripe",
+      "7d7638 a49b50 c1b968 d4cb83 e2d99b f0e7b4 f0e7b4"
+    ],
+    "coin": [
+      "34231c 633e29 905330 b66a3a d48e4c e9b770 e9b770",
+      "goldhead",
+      "5c4429 856135 ad883f d0ae55 e5ca77 f3dda0 f3dda0"
+    ],
+    "terrapin": [
+      "202b31 434e54 67767c 8d9da0 b3c3c2 d7ded3 d7ded3",
+      "speckle",
+      "11191d 263137 354147 49565b 566669 718281 718281"
+    ],
+    "wood": [
+      "211e1b 3a352b 50493a 6f6450 887b60 a79a77 a79a77",
+      "redleg",
+      "46251b 713923 9d4b2a c16532 dc8647 efab64 efab64"
+    ],
+    "radiated": [
+      "392e20 6c5430 957541 b99a5b d5b97c ebd39c ebd39c",
+      "darkcap",
+      "171b17 252b23 3c4434 505843 6b7258 818569 818569"
+    ],
+    "painted": [
+      "15201d 25342c 354c39 49664b 63825a 82a471 82a471",
+      "stripe",
+      "544c24 847530 b8a147 d7bb55 ebd574 f8e79a f8e79a"
+    ]
+  },
+  "shell": {
+    "reeves": [
+      "1b1a15 383023 514631 6d6044 8d7e59 b0a276 b0a276",
+      "plain",
+      null
+    ],
+    "coin": [
+      "2f1b14 503023 784729 a46b38 c48c4e e1b66d e1b66d",
+      "bands",
+      "151711 24271b 383726 4e4b2c 69633b 81794b 81794b"
+    ],
+    "box": [
+      "201a14 3e2b1e 62432a 815632 9e7540 b98f50 b98f50",
+      "box",
+      "62401d 996123 c38b32 dca846 e8bf60 f4d581 f4d581"
+    ],
+    "terrapin": [
+      "232321 3e4038 575d50 767c68 95977d b3b094 b3b094",
+      "rings",
+      "4a3523 765033 a17847 bd9559 d8b678 e7ca92 e7ca92"
+    ],
+    "painted": [
+      "171d18 29392d 3b4c36 52613b 6a7447 85905b 85905b",
+      "edge",
+      "431e1a 702923 a43b2c ce5438 e57a51 f1a36d f1a36d"
+    ],
+    "spotted": [
+      "171e22 29343b 3c4a50 505e61 68767a 859396 859396",
+      "spots",
+      "66501d 907026 c6a233 e5bf47 f0d46a fce99c fce99c"
+    ],
+    "radiated": [
+      "1b1b16 302e23 454331 5c5940 736b4b 8f805c 8f805c",
+      "rays",
+      "5b461d 896624 b89036 dbb345 efd16a f9e6a0 f9e6a0"
+    ]
+  },
+  "combinations": [
+    [
+      "01",
+      "Reeves pond turtle",
+      "reeves",
+      "reeves"
+    ],
+    [
+      "02",
+      "Golden coin turtle",
+      "coin",
+      "coin"
+    ],
+    [
+      "03",
+      "Eastern box inspired",
+      "wood",
+      "box"
+    ],
+    [
+      "04",
+      "Diamondback terrapin",
+      "terrapin",
+      "terrapin"
+    ],
+    [
+      "05",
+      "Painted turtle",
+      "painted",
+      "painted"
+    ],
+    [
+      "06",
+      "Radiated tortoise",
+      "radiated",
+      "radiated"
+    ],
+    [
+      "07",
+      "Coin \u00d7 diamondback",
+      "coin",
+      "terrapin"
+    ],
+    [
+      "08",
+      "Reeves \u00d7 spotted",
+      "reeves",
+      "spotted"
+    ],
+    [
+      "09",
+      "Diamondback \u00d7 coin",
+      "terrapin",
+      "coin"
+    ],
+    [
+      "10",
+      "Reeves \u00d7 eastern box",
+      "reeves",
+      "box"
+    ]
+  ]
+}
