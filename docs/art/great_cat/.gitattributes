@@ -1,0 +1,2 @@
+# Preserve exact experimental source bytes and manifest hashes across checkouts.
+* -text

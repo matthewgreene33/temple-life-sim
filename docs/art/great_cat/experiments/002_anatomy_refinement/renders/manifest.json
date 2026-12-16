@@ -1,0 +1,341 @@
+{
+  "status": "UNAPPROVED \u2014 awaiting art director review",
+  "experiment": "001_foundations",
+  "base_commit": "1f64fea2fe001b95cefc496e7433148d0519fd38",
+  "camera": {
+    "cell": [
+      128,
+      128
+    ],
+    "pivot": [
+      64,
+      91
+    ],
+    "pitch": 24,
+    "pixels_per_unit": 1.0,
+    "supersamples": 2
+  },
+  "candidates": {
+    "A_balanced": {
+      "label": "A / Balanced",
+      "length": 1.0,
+      "width": 1.0,
+      "height": 1.0,
+      "chest": 1.0,
+      "limb": 1.0,
+      "head": 1.0,
+      "head_width": 1.0,
+      "paw": 1.0,
+      "tail": 1.0
+    },
+    "B_agile": {
+      "label": "B / Agile",
+      "length": 1.13,
+      "width": 0.82,
+      "height": 1.08,
+      "chest": 0.86,
+      "limb": 0.8,
+      "head": 0.9,
+      "head_width": 0.94,
+      "paw": 0.88,
+      "tail": 1.12
+    },
+    "C_powerful": {
+      "label": "C / Powerful",
+      "length": 1.02,
+      "width": 1.23,
+      "height": 0.98,
+      "chest": 1.17,
+      "limb": 1.22,
+      "head": 1.15,
+      "head_width": 1.09,
+      "paw": 1.17,
+      "tail": 0.93
+    }
+  },
+  "palette": [
+    [
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      49,
+      39,
+      34,
+      255
+    ],
+    [
+      77,
+      56,
+      43,
+      255
+    ],
+    [
+      111,
+      79,
+      52,
+      255
+    ],
+    [
+      151,
+      109,
+      67,
+      255
+    ],
+    [
+      183,
+      141,
+      91,
+      255
+    ],
+    [
+      208,
+      174,
+      122,
+      255
+    ],
+    [
+      235,
+      212,
+      166,
+      255
+    ],
+    [
+      102,
+      87,
+      68,
+      255
+    ],
+    [
+      143,
+      127,
+      98,
+      255
+    ],
+    [
+      181,
+      165,
+      131,
+      255
+    ],
+    [
+      213,
+      198,
+      163,
+      255
+    ],
+    [
+      234,
+      222,
+      190,
+      255
+    ],
+    [
+      39,
+      34,
+      30,
+      255
+    ],
+    [
+      181,
+      151,
+      77,
+      255
+    ],
+    [
+      104,
+      69,
+      59,
+      255
+    ]
+  ],
+  "renders": [
+    {
+      "candidate": "A_balanced",
+      "view": "front",
+      "yaw": 0,
+      "bounds": [
+        51,
+        44,
+        82,
+        100
+      ],
+      "pixels": 1096
+    },
+    {
+      "candidate": "A_balanced",
+      "view": "rear",
+      "yaw": 180,
+      "bounds": [
+        45,
+        27,
+        76,
+        100
+      ],
+      "pixels": 1377
+    },
+    {
+      "candidate": "A_balanced",
+      "view": "left",
+      "yaw": -90,
+      "bounds": [
+        25,
+        35,
+        110,
+        94
+      ],
+      "pixels": 1973
+    },
+    {
+      "candidate": "A_balanced",
+      "view": "right",
+      "yaw": 90,
+      "bounds": [
+        17,
+        35,
+        102,
+        94
+      ],
+      "pixels": 2023
+    },
+    {
+      "candidate": "A_balanced",
+      "view": "three_quarter",
+      "yaw": 38,
+      "bounds": [
+        38,
+        45,
+        91,
+        99
+      ],
+      "pixels": 1648
+    },
+    {
+      "candidate": "B_agile",
+      "view": "front",
+      "yaw": 0,
+      "bounds": [
+        53,
+        40,
+        82,
+        100
+      ],
+      "pixels": 963
+    },
+    {
+      "candidate": "B_agile",
+      "view": "rear",
+      "yaw": 180,
+      "bounds": [
+        45,
+        22,
+        74,
+        101
+      ],
+      "pixels": 1205
+    },
+    {
+      "candidate": "B_agile",
+      "view": "left",
+      "yaw": -90,
+      "bounds": [
+        22,
+        33,
+        118,
+        93
+      ],
+      "pixels": 1949
+    },
+    {
+      "candidate": "B_agile",
+      "view": "right",
+      "yaw": 90,
+      "bounds": [
+        9,
+        33,
+        105,
+        93
+      ],
+      "pixels": 2002
+    },
+    {
+      "candidate": "B_agile",
+      "view": "three_quarter",
+      "yaw": 38,
+      "bounds": [
+        36,
+        43,
+        92,
+        99
+      ],
+      "pixels": 1562
+    },
+    {
+      "candidate": "C_powerful",
+      "view": "front",
+      "yaw": 0,
+      "bounds": [
+        48,
+        44,
+        83,
+        100
+      ],
+      "pixels": 1346
+    },
+    {
+      "candidate": "C_powerful",
+      "view": "rear",
+      "yaw": 180,
+      "bounds": [
+        44,
+        26,
+        79,
+        101
+      ],
+      "pixels": 1729
+    },
+    {
+      "candidate": "C_powerful",
+      "view": "left",
+      "yaw": -90,
+      "bounds": [
+        23,
+        34,
+        110,
+        95
+      ],
+      "pixels": 2277
+    },
+    {
+      "candidate": "C_powerful",
+      "view": "right",
+      "yaw": 90,
+      "bounds": [
+        17,
+        34,
+        104,
+        96
+      ],
+      "pixels": 2334
+    },
+    {
+      "candidate": "C_powerful",
+      "view": "three_quarter",
+      "yaw": 38,
+      "bounds": [
+        36,
+        44,
+        93,
+        100
+      ],
+      "pixels": 1960
+    }
+  ],
+  "source_sha256": {
+    "render.py": "84973b3b645d16a0912b5d01b47171c44b96816f9f21736e1c83a893cf41a871",
+    "sdf3d.py": "7d0adfd708a8be54668df1cf069014505e49d28b1f7c7b9ca3046a2c5bab21c5",
+    "candidates.json": "03b439c21bf85c5e9c551214a6c5f331f0bc18f46cce696a805bd8f0b04e04bb"
+  }
+}
