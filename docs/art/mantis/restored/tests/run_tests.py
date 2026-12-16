@@ -23,7 +23,9 @@ def cases():
     for f,v in (('body',A.BODIES),('head',A.HEADS),('jaw',A.JAWS),('antenna',A.ANTENNAE),('scythe',A.SCYTHES),('eyes',G.EYE_STYLES)):
         for x in v: C[f'{f}/{x}']=rep(G.Spec(),**{f:x})
     for a in A.BODY_ACCESSORIES+A.SCYTHE_ACCESSORIES: C['accessory/'+a]=G.Spec(accessories=(a,),yaw=90)
-    for s in range(12): C[f'seed/{s}']=generate.roll(s)
+    # Historical golden seed fixtures are fixed specifications, not current roll outcomes.
+    seeds=json.load(open(os.path.join(ROOT,'tests','archival_seed_specs.json')))
+    for s, spec in seeds.items(): C[f'seed/{s}']=G.Spec(**spec)
     for a in ('idle','move','scythe','praying'): C['anim/'+a]=rep(PRESETS['ruby_duelist'],anim=a,frame=3,yaw=90)
     return C
 t=time.time(); H={k:h(G.render(s)) for k,s in cases().items()}
@@ -40,6 +42,7 @@ def raises(**k):
     except ValueError: return True
 check('rejected crescent scythe cannot be built',raises(scythe='crescent')); check('rejected jaws cannot be built',all(raises(jaw=j) for j in ('trident','axe','corkscrew','scorpion','cage','sickles'))); check('bone cannot be secondary',raises(overlays=('bone',)))
 P=[generate.roll(s,False) for s in range(400)]; check('pending Amber Mosaic eye never rolls',all(p.eyes!='amber_mosaic' for p in P)); check('experimental viper head never rolls',all(p.head!='viper' for p in P)); check('Living Bone never rolls with fire',all(not(p.material=='living_bone' and 'fire' in p.overlays) for p in P))
+check('retired Thousand-Eyed never rolls (both pools)',all(p.material not in R.RETIRED_MATERIALS and not set(p.overlays)&set(R.RETIRED_OVERLAYS) for approved in (True,False) for p in (generate.roll(s,approved) for s in range(2000))))
 code="import sys;sys.path.insert(0,%r);import mantis,hashlib;from mantis import generator as G;from mantis.presets import PRESETS;print([hashlib.sha256(G.render(s).rgb.tobytes()).hexdigest() for s in (PRESETS['ruby_duelist'],G.Spec(material='jade',yaw=180))])"%ROOT
 o=[subprocess.run([sys.executable,'-c',code],env={**os.environ,'MANTIS_NUMPY':v},capture_output=True,text=True).stdout for v in ('','1')]; check('C raymarcher and NumPy raymarcher agree pixel for pixel',o[0]==o[1] and o[0])
 n=sum(not k for _,k in res); print(f'{len(res)-n} passed, {n} failed'); sys.exit(bool(n))

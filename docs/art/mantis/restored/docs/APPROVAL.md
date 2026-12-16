@@ -11,6 +11,14 @@ It was not read as changing earlier decisions he did not mention:
 - Crescent scythe, the six rejected jaws, secondary Bone and small Bone + Fire flames: still rejected.
 - Materials labelled "study" stay out of the default random pool.
 
+## 16 December 2026 — Thousand-Eyed retired
+
+Matthew requested retirement for now: the extra eyes do not consistently read as eyes away from the face (golden-nugget appearance). Exclude Thousand-Eyed from primary and secondary random art pools, including the all/study pool. Preserve its explicit archival renderer and historical references for possible future re-evaluation. Ordinary eye styles unchanged. This supersedes earlier Thousand-Eyed art-pool approval, not any gameplay trait or probability table.
+
+## 16 December 2026 — Natural Chitin approved
+
+Matthew explicitly accepted all eight natural material designs, including Grass Green and the revised Orchid (ivory, rose-pink, pale joints and muted green collar). Approved: grass_green, olive, dry_grass, woodland, dead_leaf, bark, lichen, orchid. These enter the procedural art preview pool; gameplay weights and runtime traits are unchanged. Accessory inheritance and grooming are separate experiments, not included here.
+
 # Known visible differences, accepted as they are
 
 Side-by-side pictures: `galleries/comparisons/Noticeable_1_fire_and_frost.png` and `Noticeable_2_shapes.png`.

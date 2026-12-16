@@ -11,7 +11,7 @@ import mantis
 from mantis import generator as G, rules as R, anatomy as A
 from mantis.presets import PRESETS
 def roll(seed, approved=True):
-    r=random.Random(seed); p={k:r.choice(v) for k,v in R.POOL.items()}; m=r.choice(R.APPROVED_MATERIALS if approved else R.APPROVED_MATERIALS+R.STUDY_MATERIALS)
+    r=random.Random(seed); p={k:r.choice(v) for k,v in R.POOL.items()}; m=r.choice(tuple(x for x in (R.APPROVED_MATERIALS if approved else R.APPROVED_MATERIALS+R.STUDY_MATERIALS) if x not in R.RETIRED_MATERIALS))
     ov=[o for o in G.OVERLAYS if R.compatible(m,o) and (not approved or R.OVERLAY_STATUS[o].startswith('approved'))]; ov=(r.choice(ov),) if ov and r.random()<.5 else ()
     acc=tuple(a for a in (r.choice(A.BODY_ACCESSORIES+(None,)*4),r.choice(A.SCYTHE_ACCESSORIES+(None,)*4)) if a)
     return G.Spec(material=m,overlays=ov,accessories=acc,**p)

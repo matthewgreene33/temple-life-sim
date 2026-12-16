@@ -9,6 +9,7 @@ SAMPLED   every material-gallery hide. These shade each of the four rays per pix
           keep the most representative one. Source survived and is used verbatim.
 """
 import numpy as np
+from . import natural_chitin as NC
 import mantis_material_gallery as G
 import mantis_living_darkness, mantis_living_ink, mantis_thicket_large_blossoms
 for _m in (mantis_living_darkness, mantis_living_ink, mantis_thicket_large_blossoms): _m.install_shader()
@@ -44,9 +45,10 @@ RAMPS = {
  'blade_gold': _pal('490808 986027 bb8636 dfb146 ffd256 ffd35c'),
  'blade_ruby': _pal('330e20 841735 ad1e3d c12543 d8314d eb485b'),
 }
+RAMPS.update({k:v[0] for k,v in NC.PALETTES.items()})
 METAL, GEM = ('gold','silver','bronze'), ('ruby','sapphire','amethyst')
 PLAIN = ('chitin','arm_chitin','pale_chitin','steel','brass','brass_regent','cord','blade_gold','blade_ruby')
-INDEXED = METAL+GEM+('jade','stone_slab','pure_ice','living_flame')+PLAIN
+INDEXED = METAL+GEM+('jade','stone_slab','pure_ice','living_flame')+PLAIN+NC.NAMES
 # public name -> gallery key
 ALIAS = {'natural':'natural','stone':'stone','ice':'ice','fire':'fire','thunder':'thunder','mist':'mist','plague':'plague','ghost':'ghost','vampire':'vampire',
          'thicket':'thicket','living_wood':'living_wood','blossoming_thicket':'living_wood','living_ink':'wet_ink','heartless':'eclipse','living_darkness':'shadow_flow',
@@ -104,6 +106,7 @@ def indexed(c, mat, owner='body', fill=''):
     """Colour tile for an INDEXED material; `fill` = fire or frost packs the stone seams."""
     yy,xx = c['px']; I = c['idx'][yy,xx]; m = I>1; X = c['R'][m]; xy = (xx[m]+c['x'],yy[m]+c['y']); s = np.ones(len(I),int); s[m] = slots(mat,I[m],X,owner,xy)
     col = RAMPS[mat][np.minimum(s,7)].copy()
+    if mat in NC.NAMES: col[m] = NC.paint(mat,s[m],X,owner)
     for k,v in HOT.get(mat,{}).items(): col[s==k] = v
     if mat=='stone_slab' and fill and m.any():
         e = np.zeros(len(I),bool)

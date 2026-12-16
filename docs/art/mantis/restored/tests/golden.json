@@ -149,5 +149,13 @@
  "anim/idle": "d0edd5b39fde9719c9fb",
  "anim/move": "5c5790c855acbcae0302",
  "anim/scythe": "d83bc3e691acc53eefa0",
- "anim/praying": "a0027db2d2c25d18c88f"
+ "anim/praying": "a0027db2d2c25d18c88f",
+ "material/grass_green": "491cc744d775a58b7a77",
+ "material/olive": "0ccbf247b9212655905d",
+ "material/dry_grass": "7daac335fc6be6ac0a3f",
+ "material/woodland": "6a24baf37b915afd2039",
+ "material/dead_leaf": "a32f5cd643d9b9a73c28",
+ "material/bark": "60b396e86b98127b6a27",
+ "material/lichen": "d7918b2739bf218360e1",
+ "material/orchid": "2031a65daec1bbcec7f9"
 }
