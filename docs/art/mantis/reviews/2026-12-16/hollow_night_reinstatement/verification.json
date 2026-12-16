@@ -1,0 +1,29 @@
+{
+  "pool_size": 23,
+  "rolls": 20000,
+  "counts": {
+    "blossoming_thicket": 925,
+    "grass_green": 852,
+    "living_darkness": 848,
+    "olive": 850,
+    "gold": 813,
+    "lichen": 903,
+    "bronze": 864,
+    "silver": 884,
+    "jade": 807,
+    "orchid": 834,
+    "sapphire": 884,
+    "natural": 902,
+    "hollow_night": 818,
+    "ruby": 881,
+    "dry_grass": 893,
+    "heartless": 782,
+    "living_wood": 887,
+    "woodland": 901,
+    "living_bone": 958,
+    "amethyst": 893,
+    "living_ink": 862,
+    "dead_leaf": 848,
+    "bark": 911
+  }
+}

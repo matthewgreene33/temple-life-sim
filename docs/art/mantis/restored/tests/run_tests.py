@@ -45,4 +45,5 @@ P=[generate.roll(s,False) for s in range(400)]; check('pending Amber Mosaic eye 
 check('retired Thousand-Eyed never rolls (both pools)',all(p.material not in R.RETIRED_MATERIALS and not set(p.overlays)&set(R.RETIRED_OVERLAYS) for approved in (True,False) for p in (generate.roll(s,approved) for s in range(2000))))
 code="import sys;sys.path.insert(0,%r);import mantis,hashlib;from mantis import generator as G;from mantis.presets import PRESETS;print([hashlib.sha256(G.render(s).rgb.tobytes()).hexdigest() for s in (PRESETS['ruby_duelist'],G.Spec(material='jade',yaw=180))])"%ROOT
 o=[subprocess.run([sys.executable,'-c',code],env={**os.environ,'MANTIS_NUMPY':v},capture_output=True,text=True).stdout for v in ('','1')]; check('C raymarcher and NumPy raymarcher agree pixel for pixel',o[0]==o[1] and o[0])
+jaw_test=subprocess.run([sys.executable,os.path.join(ROOT,'tests','test_jaw_attachment.py')],capture_output=True,text=True); check('head/jaw attachment regression',jaw_test.returncode==0,jaw_test.stdout.strip() or jaw_test.stderr.strip())
 n=sum(not k for _,k in res); print(f'{len(res)-n} passed, {n} failed'); sys.exit(bool(n))

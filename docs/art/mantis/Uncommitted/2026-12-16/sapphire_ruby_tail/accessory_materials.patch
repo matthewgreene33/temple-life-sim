@@ -1,0 +1,18 @@
+--- a/mantis/generator.py
++++ b/mantis/generator.py
+@@ -23,6 +23,7 @@
+     eyes: str='gold'                      # 'gold' neutral review ramp, 'gallery', any of the 24 styles, or 'amber'/'emerald'
+     material: str='natural'; overlays: tuple=(); pattern: str=''
+     accessories: tuple=(); accessory_material: str=''
++    accessory_materials: dict=field(default_factory=dict)  # per-accessory override, takes precedence over global override
+     blade: str=''; hilt: str='brass'; arm_material: str=''      # blade '' = steel on sword/scimitar, hide elsewhere
+     jaw_material: str=''
+     pools: bool=True; remove: tuple=(); anim: str='idle'; frame: int=0; yaw: int=0
+@@ -135,6 +136,7 @@
+         elif mat=='spark': tile = np.zeros((*c['cov'].shape,3),np.uint8); tile[c['cov']] = (0xf7,0x97,0x26); d = c['dp']
+         elif mat=='@hide': tile,d = M.surface(c,spec.material)
+         elif mat=='@eye': tile,d = G.layer_image(c,'eye')
++        elif L.name in spec.accessory_materials and L.name in spec.accessories: tile,d = M.surface(c,spec.accessory_materials[L.name])
+         elif L.name in F.A1.FORMS+F.A2.FORMS+F.A3.FORMS and spec.accessory_material: tile,d = M.surface(c,spec.accessory_material)
+         else: tile,d = M.surface(c,mat)
+         put(c,tile,d+L.bias,o[c['pid']],L.alpha,name=L.name)

@@ -19,6 +19,10 @@ Matthew requested retirement for now: the extra eyes do not consistently read as
 
 Matthew explicitly accepted all eight natural material designs, including Grass Green and the revised Orchid (ivory, rose-pink, pale joints and muted green collar). Approved: grass_green, olive, dry_grass, woodland, dead_leaf, bark, lichen, orchid. These enter the procedural art preview pool; gameplay weights and runtime traits are unchanged. Accessory inheritance and grooming are separate experiments, not included here.
 
+## 16 December 2026 — Hollow Night reinstated
+
+Matthew approved returning Hollow Night (`hollow_night`) to the primary art-preview random pool. Retain its original shader and innate Darkness; disallow duplicate Darkness and competing Ink as with the other shadow hides. No gameplay weights changed.
+
 # Known visible differences, accepted as they are
 
 Side-by-side pictures: `galleries/comparisons/Noticeable_1_fire_and_frost.png` and `Noticeable_2_shapes.png`.
@@ -35,3 +39,11 @@ Side-by-side pictures: `galleries/comparisons/Noticeable_1_fire_and_frost.png` a
 10. Saw scythe from the side: light edge on the teeth missing.
 11. Feather antennae from behind: different light and dark pattern.
 12. Broadjaw: softer mouth corners.
+
+## 16 December 2026 — Royal Sapphire
+
+Matthew approved Royal Blue study A as a separate primary material named Royal Sapphire (`royal_sapphire`). Original Sapphire remains unchanged. Royal Sapphire uses the same gemstone field with its approved cobalt palette. Midnight study B remains unapproved. No gameplay weights changed.
+
+## 16 December 2026 — Domed mandible socket repair
+
+Approved repair: offset [0,4.05,-9.6] -> [0,-1.7,0.2]. All nine alternate jaws repaired; other 91 pairings unchanged. Full audit and diagnostic renders are preserved under reviews/2026-12-16. Custom accessory override and Spiral shader experiments remain isolated from the approved generator.

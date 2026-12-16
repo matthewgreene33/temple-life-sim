@@ -135,15 +135,15 @@
  "accessory/Blade fin": "c47acaf8a41d3376f34b",
  "accessory/Recurved hooks": "66de6db30e5c89ddc56f",
  "seed/0": "6aa19f89751b39b5680b",
- "seed/1": "7d99f79bfca0a997d7de",
+ "seed/1": "506b445ea53067449269",
  "seed/2": "28bc4fdce3d9938f9ffe",
- "seed/3": "ae0f5b66d1e47a04a917",
+ "seed/3": "2ad69f8107bc6268c1e7",
  "seed/4": "ffb1ff3834626309235d",
  "seed/5": "397b487287be3ec9b535",
  "seed/6": "ef8535fef0f2b84a5747",
  "seed/7": "de78044ba664439ae40b",
  "seed/8": "d198335b9f8ab456d1e8",
- "seed/9": "4adbad5c364358ef6ced",
+ "seed/9": "ffb528c15cac2953fbf6",
  "seed/10": "006fab67d8c443690fa8",
  "seed/11": "e9ac2d5f002a05fbee5c",
  "anim/idle": "d0edd5b39fde9719c9fb",
@@ -157,5 +157,7 @@
  "material/dead_leaf": "a32f5cd643d9b9a73c28",
  "material/bark": "60b396e86b98127b6a27",
  "material/lichen": "d7918b2739bf218360e1",
- "material/orchid": "2031a65daec1bbcec7f9"
+ "material/orchid": "2031a65daec1bbcec7f9",
+ "material/hollow_night": "b138aaaf47c2ba49729e",
+ "material/royal_sapphire": "62e900a72eb01deab7a4"
 }

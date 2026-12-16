@@ -33,6 +33,7 @@ RAMPS = {
  'silver':   _pal('252b39 48546c 79899d aebbc8 dae3e9 f3f8ff ffffff'),
  'ruby':     _pal('330e20 66142f 9e1d43 cc2b50 ef526e ff92a2 ffe3df'),
  'sapphire': _pal('111d3a 19396b 2657a0 387fcd 6aace9 a9d9ff e4f7ff'),
+ 'royal_sapphire': _pal('101932 142b61 1f4194 2b59bd 427be2 73a1f2 b9d5ff'),
  'amethyst': _pal('291c42 49316e 6c489a 9863c4 c18ce4 e0bdf5 f9e8ff'),
  'jade':     _pal('102420 1c4536 276548 358f63 59b881 94daa9 dafbda'),
  'stone_slab':  _pal('2e2624 595049 70665b 857b70 999083 aca69a'),
@@ -46,7 +47,7 @@ RAMPS = {
  'blade_ruby': _pal('330e20 841735 ad1e3d c12543 d8314d eb485b'),
 }
 RAMPS.update({k:v[0] for k,v in NC.PALETTES.items()})
-METAL, GEM = ('gold','silver','bronze'), ('ruby','sapphire','amethyst')
+METAL, GEM = ('gold','silver','bronze'), ('ruby','sapphire','amethyst','royal_sapphire')
 PLAIN = ('chitin','arm_chitin','pale_chitin','steel','brass','brass_regent','cord','blade_gold','blade_ruby')
 INDEXED = METAL+GEM+('jade','stone_slab','pure_ice','living_flame')+PLAIN+NC.NAMES
 # public name -> gallery key

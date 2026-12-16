@@ -10,7 +10,7 @@ BG = np.array(G.BG,np.uint8); H,W = G.H,G.W
 OVERLAYS = ('frost','fire','thunder','thicket','blossom','mist','darkness','ink','plague','vampire','gilt','stone','thousand_eyed')
 PATTERNS = ('','bands','spots','dorsal','veins','inlay')
 PRIMARY = ('natural','chitin','stone','stone_slab','jade','gold','silver','bronze','ruby','sapphire','amethyst','heartless','living_darkness','living_ink','living_wood',
-           'blossoming_thicket','living_bone','thousand_eyed','pure_ice','ice','living_flame','fire','thunder','mist','plague','ghost','vampire')+M.NC.NAMES
+           'blossoming_thicket','living_bone','thousand_eyed','pure_ice','ice','living_flame','fire','thunder','mist','plague','ghost','vampire')+M.NC.NAMES+('hollow_night','royal_sapphire')
 # effects a hide always carries because it is made of that material
 INNATE = {'living_ink':('ink',),'living_wood':('thicket',),'blossoming_thicket':('blossom',),'thousand_eyed':('thousand_eyed',),'thousand_eyed_study':('thousand_eyed',),'ice':('frost',),'living_flame':('living_flame',),
           'fire':('fire_gallery',),'thunder':('thunder',),'plague':('plague',),'mist':('mist',),'living_darkness':('darkness',),'heartless':('darkness',),'hollow_night':('darkness',)}

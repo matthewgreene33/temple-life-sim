@@ -1,6 +1,6 @@
 """Approval status and random-pool rules, copied from the art director's records. Nothing here grants new approval."""
 from . import anatomy as A, generator as G, natural_chitin as NC
-APPROVED_MATERIALS=('natural','jade','gold','silver','bronze','ruby','sapphire','amethyst','heartless','living_darkness','living_ink','living_wood','blossoming_thicket','living_bone')+NC.NAMES
+APPROVED_MATERIALS=('natural','jade','gold','silver','bronze','ruby','sapphire','amethyst','heartless','living_darkness','living_ink','living_wood','blossoming_thicket','living_bone')+NC.NAMES+('hollow_night','royal_sapphire')
 STUDY_MATERIALS=('stone','stone_slab','pure_ice','ice','living_flame','fire','thunder','mist','plague','ghost','vampire')
 OVERLAY_STATUS={'ink':'approved concept (drips attached, pools environmental)','thicket':'study','blossom':'approved as covering direction','darkness':'approved as shadow effect','thousand_eyed':'retired (primary and secondary; archive only)',
                 'mist':'under review','frost':'study','fire':'study','thunder':'study','plague':'study','vampire':'study','gilt':'study','stone':'study'}
@@ -13,7 +13,7 @@ def compatible(material, overlay):
     if material in RETIRED_MATERIALS or overlay in RETIRED_OVERLAYS: return False
     if overlay in G.INNATE.get(material,()) : return False
     if material=='living_bone': return overlay in ('darkness','mist','plague')
-    if material in ('living_ink','living_darkness','heartless') and overlay in ('ink','darkness'): return False
+    if material in ('living_ink','living_darkness','heartless','hollow_night') and overlay in ('ink','darkness'): return False
     if material=='living_wood' and overlay in ('thicket','blossom'): return False
     if material=='blossoming_thicket' and overlay in ('thicket','blossom'): return False
     if material in ('pure_ice','ice') and overlay in ('frost','fire'): return False
