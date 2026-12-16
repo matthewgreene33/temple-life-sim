@@ -3,14 +3,14 @@
 Handoff for a reviewer who has not seen the conversation. 16 December 2026. Branch `claude/great-tortoise`,
 based on `codex/mantis-layers` at `1f64fea2`. All changes are inside `docs/art/tortoise/`.
 
-**Nothing here is approved yet.** Matthew is the art director and final approver.
+**Foundational anatomy and the layer architecture are approved as the starting point.** Individual variant selections remain open. Matthew is the art director and final approver. See [APPROVAL.md](APPROVAL.md) for the confirmed 15 layers, five attachment regions and independent long-neck requirement.
 
 ## The three versions, oldest first
 | Folder | What it is | Matthew's response |
 |---|---|---|
 | [initial_attempt_claude](initial_attempt_claude/) | Four natural anatomy candidates, A to D, with detailed surfaces | Felt "higher resolution" than the Mantis. Preserve exactly |
 | [simplified](simplified/) | Same four, broad clean tones, 15 colours | "Much closer to our intended art style." Preserve exactly |
-| [foundation](foundation/) | Simplified version plus shell switches and three head options | Awaiting review |
+| [foundation](foundation/) | Simplified version plus shell switches and three head options | Foundational anatomy approved; individual variants remain open |
 
 Do not edit the first two folders. New work goes in a new folder or in `foundation/`.
 
@@ -26,12 +26,16 @@ Do not edit the first two folders. New work goes in a new folder or in `foundati
 - Keep the current body proportions, legs, camera and rendering style.
 - Shell scutes and segmented rim independently switchable. Done.
 - A slightly more mature, dignified head with a more defined beak and brow. Three options offered.
-- No additional categories or materials yet.
+- Base-only scope applied to Claude's initial assignment. Matthew has now confirmed the future layer categories in [APPROVAL.md](APPROVAL.md); no new variants or materials have been implemented by this approval.
 - The Mantis is the style and quality benchmark. The Great Cat is unapproved and is not a style reference.
 
 ## Open decisions (Matthew's)
 1. Which head: current, Elder, Sage, Guardian, or a mix. Claude recommends Elder.
-2. Whether A, Mountain Elder, becomes the foundation body. Claude recommends it; heads were only studied on A.
+2. Default body choice remains open. Claude recommends A, Mountain Elder; heads were only studied on A. Preserve the long-necked B anatomy as an independent neck option, as directed by Matthew.
+
+## Confirmed next development direction
+
+Develop independent layer catalogues with Matthew's artistic review; shell profile is the suggested starting category. See [APPROVAL.md](APPROVAL.md). Preserve all existing studies unchanged.
 
 ## Known weak points
 - In battle angle the near eye is only a few pixels wide, so brow, lid and pupil partly merge.
