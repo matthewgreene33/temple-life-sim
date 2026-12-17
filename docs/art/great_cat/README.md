@@ -1,5 +1,9 @@
 # Great Cat — foundational anatomy review
 
+**Current review** — [Lion body study 11](lion/README.md). The art director passed over the three initial candidates below and requested a lion with substantial legs. The lion remains unapproved. The earlier studies are preserved for comparison.
+
+## Original A, B and C review
+
 **Status: unapproved. Matthew is the art director; no candidate is accepted yet.**
 
 Branch: `codex/great-cat-anatomy`, starting exactly at Mantis checkpoint
