@@ -7,10 +7,11 @@ extends Node2D
 const TempleLayout = preload("res://scripts/worldgen/temple_layout.gd")
 const OBLIQUE_Y := 0.78
 const TILE := 32
+const WALL_HEIGHT := 2.3  # world units from floor to roof support
 ## The grid is a fixed canvas; the temple occupies temple_w x temple_h of it (from the
 ## generated layout), and the rest is the mountain around the walls.
-const W := 60
-const H := 60
+const W := 72
+const H := 72
 
 const GROUND := 0   # outdoor courtyard
 const FLOOR := 1    # indoor floor (gathers dust)
@@ -100,6 +101,8 @@ var labels: Array = []
 var spirit_wall: Array = []
 var array_nodes: Array = []
 var feng_shui := {"score": 1.0, "rooms": {}, "paths": [], "notes": []}
+var traits := {}          # this temple's character (temple_traits.gd): terrain, character, specials...
+var danger: Array = []    # {id, kind, name, rect}: places where people can slip and fall
 
 
 func _init(generated_layout: Dictionary = {}, require_medicine_hall := false) -> void:
@@ -322,6 +325,8 @@ func _build_from(L: Dictionary) -> void:
 	spirit_wall = L["spirit_wall"].duplicate()
 	array_nodes = L["array_nodes"].duplicate()
 	feng_shui = L["feng_shui"]
+	traits = L.get("traits", {})
+	danger = L.get("danger", [])
 	for k in L["spots"].keys():
 		set(k, L["spots"][k])
 	var pal: Dictionary = L["palette"]
@@ -1136,7 +1141,7 @@ const PROP_ART := {
 	"lumber": "logs", "tool_rack": "fence", "small_altar": "urn", "grave": "stele", "armillary": "urn", "watch_post": "lantern_post",
 	"lantern": "lantern_post", "rock": "bush", "chest": "chest", "herb": "herb_bed", "cabbage": "cabbage_head",
 	"broom_cabinet": "crates", "tool_chest": "chest",
-	"herb_cabinet": "chest",
+	"herb_cabinet": "chest", "railing": "fence", "relic_pagoda": "pagoda",
 }
 
 
@@ -1153,9 +1158,11 @@ const PROP_COLOURS := {
 	"small_altar": [Color(0.55, 0.12, 0.10), "a"], "grave": [Color(0.55, 0.55, 0.55), "+"], "armillary": [Color(0.70, 0.55, 0.25), "*"],
 	"watch_post": [Color(0.35, 0.22, 0.14), "^"], "lantern": [Color(0.85, 0.35, 0.15), "l"], "rock": [Color(0.42, 0.42, 0.40), ""],
 	"cot": [Color(0.80, 0.78, 0.70), ""], "chest": [Color(0.42, 0.24, 0.12), ""], "screen": [Color(0.75, 0.68, 0.55), ""],
-	"paving": [Color(0.62, 0.60, 0.56), ""], "stage": [Color(0.55, 0.30, 0.20), ""], "herb": [Color(0.35, 0.55, 0.28), ""],
+	"paving": [Color(0.62, 0.60, 0.56), ""], "garden_pavilion": [Color(0.55, 0.20, 0.16), "p"], "stage": [Color(0.55, 0.30, 0.20), ""], "herb": [Color(0.35, 0.55, 0.28), ""],
 	"cabbage": [Color(0.45, 0.62, 0.35), ""], "broom_cabinet": [Color(0.40, 0.26, 0.14), "B"],
 	"tool_chest": [Color(0.42, 0.24, 0.12), "T"],
+	"cave_rock": [Color(0.24, 0.23, 0.22), ""], "cave_mouth": [Color(0.08, 0.07, 0.07), "a"],
+	"waterfall": [Color(0.55, 0.72, 0.85), "~"], "railing": [Color(0.55, 0.54, 0.50), ""], "relic_pagoda": [Color(0.70, 0.30, 0.18), "P"],
 }
 
 

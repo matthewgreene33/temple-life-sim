@@ -1,0 +1,367 @@
+[
+  {
+    "label": "Base Mantis",
+    "note": "Classic anatomy / neutral chitin",
+    "component": "base",
+    "spec": {
+      "body": "classic",
+      "head": "classic",
+      "jaw": "classic",
+      "antenna": "classic",
+      "scythe": "classic",
+      "eyes": "gold",
+      "material": "natural",
+      "overlays": [],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": [
+        0.0,
+        0.0
+      ],
+      "effects": [],
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Body form",
+    "note": "Leaf",
+    "component": "body",
+    "spec": {
+      "body": "leaf",
+      "head": "classic",
+      "jaw": "classic",
+      "antenna": "classic",
+      "scythe": "classic",
+      "eyes": "gold",
+      "material": "natural",
+      "overlays": [],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": [
+        0.0,
+        0.0
+      ],
+      "effects": [],
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Head shape",
+    "note": "Conehead",
+    "component": "head",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "classic",
+      "antenna": "classic",
+      "scythe": "classic",
+      "eyes": "gold",
+      "material": "natural",
+      "overlays": [],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": [
+        0.0,
+        0.0
+      ],
+      "effects": [],
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Mandibles",
+    "note": "Stag",
+    "component": "mandibles",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "stag",
+      "antenna": "classic",
+      "scythe": "classic",
+      "eyes": "gold",
+      "material": "natural",
+      "overlays": [],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": [
+        0.0,
+        0.0
+      ],
+      "effects": [],
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Antennae",
+    "note": "Fork",
+    "component": "antennae",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "stag",
+      "antenna": "fork",
+      "scythe": "classic",
+      "eyes": "gold",
+      "material": "natural",
+      "overlays": [],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": [
+        0.0,
+        0.0
+      ],
+      "effects": [],
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Scythe shape",
+    "note": "Saw",
+    "component": "arms",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "stag",
+      "antenna": "fork",
+      "scythe": "saw",
+      "eyes": "gold",
+      "material": "natural",
+      "overlays": [],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": [
+        0.0,
+        0.0
+      ],
+      "effects": [],
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Eye style",
+    "note": "Spiral",
+    "component": "eyes",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "stag",
+      "antenna": "fork",
+      "scythe": "saw",
+      "eyes": "spiral",
+      "material": "natural",
+      "overlays": [],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": [
+        0.0,
+        0.0
+      ],
+      "effects": [],
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Primary material",
+    "note": "Orchid",
+    "component": "material",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "stag",
+      "antenna": "fork",
+      "scythe": "saw",
+      "eyes": "spiral",
+      "material": "orchid",
+      "overlays": [],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": [
+        0.0,
+        0.0
+      ],
+      "effects": [],
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Secondary effect",
+    "note": "Darkness",
+    "component": "overlay",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "stag",
+      "antenna": "fork",
+      "scythe": "saw",
+      "eyes": "spiral",
+      "material": "orchid",
+      "overlays": [
+        "darkness"
+      ],
+      "pattern": "",
+      "accessories": [],
+      "accessory_material": "",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": null,
+      "effects": null,
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Accessory",
+    "note": "Dorsal spines / inherited hide",
+    "component": "Dorsal spines",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "stag",
+      "antenna": "fork",
+      "scythe": "saw",
+      "eyes": "spiral",
+      "material": "orchid",
+      "overlays": [
+        "darkness"
+      ],
+      "pattern": "",
+      "accessories": [
+        "Dorsal spines"
+      ],
+      "accessory_material": "orchid",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": null,
+      "effects": null,
+      "surface_overlay": null
+    }
+  },
+  {
+    "label": "Accessory",
+    "note": "Wrist crown / inherited hide",
+    "component": "Wrist crown",
+    "spec": {
+      "body": "leaf",
+      "head": "conehead",
+      "jaw": "stag",
+      "antenna": "fork",
+      "scythe": "saw",
+      "eyes": "spiral",
+      "material": "orchid",
+      "overlays": [
+        "darkness"
+      ],
+      "pattern": "",
+      "accessories": [
+        "Dorsal spines",
+        "Wrist crown"
+      ],
+      "accessory_material": "orchid",
+      "blade": "",
+      "hilt": "brass",
+      "arm_material": "",
+      "jaw_material": "",
+      "pools": true,
+      "remove": [],
+      "anim": "groom_idle",
+      "frame": 0,
+      "yaw": -25,
+      "volume": null,
+      "effects": null,
+      "surface_overlay": null
+    }
+  }
+]

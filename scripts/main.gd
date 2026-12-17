@@ -3,6 +3,8 @@ extends Node2D
 ## Owns the clock, the map, the cast, the notice board and the event feed, and resolves
 ## anything that involves more than one disciple (seating, gossip, theft, praise).
 
+const TempleTraitsScript = preload("res://scripts/worldgen/temple_traits.gd")
+const TempleFeaturesScript = preload("res://scripts/temple_features.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Disciple = preload("res://scripts/disciple.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
@@ -122,6 +124,7 @@ var word         # witnesses walking to an Elder with news of a misdeed (word.gd
 var clans                      # the world's real clans, seen through the adapter the kin systems read
 var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
 var structures   # breakable temple, Hall of Works and the Guardian Array (structures.gd)
+var features     # what this temple's character does to play (temple_features.gd)
 var chronicle             # the Season's Chronicle (scripts/chronicle/chronicle.gd)
 var beasts_seen := 0
 var beast_at := -1.0
@@ -386,8 +389,13 @@ func _ready() -> void:
 	add_child(season)
 	season.setup()
 	rituals.setup(self)
+	features = TempleFeaturesScript.new()
+	add_child(features)
+	features.setup(self)
 
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
+	if features.intro() != "":
+		log_event(features.intro(), true)
 	log_event("This temple's cultivation centres on [b]%s[/b]. Praying before it at dawn brings %s." % [focus["name"], focus["blessing_text"]], true)
 	if not temple.is_empty():
 		for line in WorldGen.intro_lines(temple):
@@ -682,6 +690,17 @@ func _apply_courtyard_theme() -> void:
 ## and roof, shaped by what the building is, how rich the temple is and a little random jitter
 ## so no two buildings match exactly.
 func _make_building_styles() -> void:
+	# A generated temple has a colour theme (temple_traits.gd): every building takes its colours
+	# from it, with a little variation, so the whole temple belongs together.
+	if map.traits.has("theme"):
+		for id in map.rooms.keys():
+			if id == "courtyard":
+				continue
+			var c: Dictionary = TempleTraitsScript.building_colours(map.traits, id, season_seed)
+			map.building_styles[id] = {"wall": "wall_white", "tint": Color(c["wall"]) / Color(0.86, 0.83, 0.76),
+				"roof_tint": Color(c["roof"]) / Color(0.55, 0.56, 0.60), "gold": c["gold"], "pillar": c["pillar"],
+				"band": c["band"], "wall_name": c["theme_name"], "roof_name": c["theme_name"]}
+		return
 	var wealth: float = float(temple.get("wealth", 0.5)) if not temple.is_empty() else 0.5
 	var walls := [
 		{"wall": "wall_white", "tint": Color(1.0, 0.97, 0.9), "name": "whitewash"},
@@ -758,7 +777,7 @@ func _new_day() -> void:
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
 	if day() == 2 and beasts_seen == 0:
 		beast_at = (day() - 1) * 1440.0 + 900.0
-	elif day() > 2 and combat.beast == null and rng.randf() < 0.25:
+	elif day() > 2 and combat.beast == null and rng.randf() < (features.beast_chance() if features != null else 0.25):
 		beast_at = (day() - 1) * 1440.0 + rng.randf_range(540.0, 1080.0)
 	map.forget_old_prints(total_minutes, 2880.0)
 	env.new_day()
@@ -1466,6 +1485,8 @@ func creature_info(n) -> Dictionary:
 	if n.has_method("combat_skill") and n.get("beast_name") != null:   # a Great Beast
 		var b = n
 		var body: String = str(b.legend) if str(b.legend) != "" else "Nobody knows where it came from."
+		if b.has_method("traits_text"):
+			body += "\n\n" + b.traits_text()
 		return {"title": b.title if str(b.title) != "" else "The " + b.beast_name, "sub": "Great Beast: " + b.beast_name, "body": body}
 	if n.get("display_name") != null:   # someone from outside the walls
 		var state: String = {"down": "Down and not getting up.", "fleeing": "Running for the gate.", "gone": "Gone."}.get(n.state, "Here to fight.")

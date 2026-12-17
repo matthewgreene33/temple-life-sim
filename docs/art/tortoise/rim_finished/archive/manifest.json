@@ -1,0 +1,97 @@
+{
+  "archive": "Great_Tortoise_Post_Material_History.tar.xz",
+  "bytes": 2741932,
+  "sha256": "9d8d7a66763a918c155edecc76621b3e2ffcd01b9007061e7d9e3c23d10ee5e9",
+  "parts": [
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part00",
+      "bytes": 160000,
+      "sha": "c01b0193b5661a12d4ef70c1553a93adfeccf484"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part01",
+      "bytes": 160000,
+      "sha": "f05e1f7ccdba9e796b53a548b1aea79ae0c9a898"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part02",
+      "bytes": 160000,
+      "sha": "34c8fb2ccedea9728db512d19925d40b21f3b894"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part03",
+      "bytes": 160000,
+      "sha": "084e5a10c497c0c487f184153ac393cf3bf8e995"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part04",
+      "bytes": 160000,
+      "sha": "fce5d342ef2d2c88de3aa8584ddb995fdaa0e500"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part05",
+      "bytes": 160000,
+      "sha": "de4cdd9938f2240bede25f6e7818db53371d2882"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part06",
+      "bytes": 160000,
+      "sha": "29a35d4d44fe8747bed8d1ba0b1e4ab9abc64d96"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part07",
+      "bytes": 160000,
+      "sha": "8d4f2c070135e38c6a8badebd742ef50fb9d62eb"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part08",
+      "bytes": 160000,
+      "sha": "7f09b39b60335a59d1cf0ca8abbae49d82984ef9"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part09",
+      "bytes": 160000,
+      "sha": "df3c4dcad4f9ddc5bb31153e506edb3adc73572a"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part10",
+      "bytes": 160000,
+      "sha": "aadacdc806c7e2b68ac993c4ea71bfa46f30d681"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part11",
+      "bytes": 160000,
+      "sha": "e81d3827971f0d7c66945e10a67435d31e70fa8e"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part12",
+      "bytes": 160000,
+      "sha": "8076fb7f38827c352976f20f9783b1431188c578"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part13",
+      "bytes": 160000,
+      "sha": "11989f552fd640e9756e4ef27c68bb7a6123d81b"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part14",
+      "bytes": 160000,
+      "sha": "f7c10de08281a37ed771ee73a915f9aa3524533b"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part15",
+      "bytes": 160000,
+      "sha": "79da3d7b91450eb366f69ea75221342f7314712c"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part16",
+      "bytes": 160000,
+      "sha": "2cc2ddcac03ef46cbd999a62d8512520568e7f16"
+    },
+    {
+      "name": "Great_Tortoise_Post_Material_History.tar.xz.part17",
+      "bytes": 21932,
+      "sha": "6ef0b3313d7063578ba42f1ecc0b63e96f414afd"
+    }
+  ]
+}

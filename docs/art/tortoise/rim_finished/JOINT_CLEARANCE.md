@@ -1,0 +1,15 @@
+# Great Tortoise — rim profiles and rest-pose anatomical clearance
+
+The art director noted clipping on random case 06 (Rear Bastion / Flared Skirt). Keep all twelve candidate rims available for continued review, with actual shell-local geometric openings around the neck, four legs and tail. Rim choice is independent of the approved shell profile, scutes, skin and shell material. The generator now defaults to the adaptive clearance pass; `--no-clearance` preserves historical renders. Example:
+
+```
+python generate.py --body A --shell J --scutes 7 --rim-profile R6 --skin-material painted --shell-material spotted --out out
+```
+
+The renderer subtracts a gated union of actual capsule/ellipsoid primitive distance fields expanded by a 2-model-unit margin. The leg gate is lateral and at the lower rim; the tail and neck gates are at the rear and front, respectively. Internal attachment roots intentionally retain their normal overlap. No anatomical primitives, material slots, or camera parameters are changed. Openings are derived from rest anatomy in body-local coordinates. For future animated poses, retain these local cut volumes or fit a conservative swept envelope once; do not recompute the shell silhouette every frame. Head and leg accessories are not included in the collision envelope. The historical neck-only prototype remains available for comparison.
+
+`OMP_NUM_THREADS=6 python test_clearance.py` reproduces the 12 historical random rim cases and checks raw RGBA hashes before enabling the sockets, body primitive identity, sampled rest-pose intersections, finite normals and clipping. `python build_comparisons.py` creates annotated image crops from the test renders. Magenta is any changed pixel, cyan is a formerly shell-covered pixel now owned by the visible body. These are diagnostic overlays, not game art. Case 06 neck-only correction originally changed 17 battle and 5 side pixels; the expanded socket pass changes 19 and 11, respectively, exposing 1 and 4 new body pixels.
+
+Results: 24 historical raw RGBA hashes reproduced exactly; 24 corrected renders passed. Across 304,717 gated capsule/ellipsoid surface samples, 1,954 intersections before and 0 after (neck 1,389, legs 248, tail 317). These discrete samples are not an exhaustive collision guarantee. A finite margin also changes a few pixels in cases with no negative sample. All four leg regions use the same policy. The source test samples the primitive surfaces, not the full smoothed union or swept animation, and intentionally excludes the inside roots. Legitimate screen-space occlusion remains. Other body types, future neck/leg/tail variants, accessories, and animation clearance still need testing; no Godot integration or game-ready collision guarantee is claimed.
+
+Preserve the original 12-rim study and random cross-study assets; record their exact seed, presets and historical hash manifest. The current candidate rim shapes are not individually final-approved. The original SDF shader and anatomy are unchanged with clearance disabled.

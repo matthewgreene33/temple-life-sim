@@ -8,10 +8,11 @@ extends Node3D
 
 const TempleMap = preload("res://scripts/temple_map.gd")
 const TempleProps = preload("res://scripts/render/temple_props.gd")
+const TempleTraits = preload("res://scripts/worldgen/temple_traits.gd")
 const FlameLight = preload("res://scripts/render/flame_light.gd")
 const NormalMapGen = preload("res://scripts/render/normal_map_gen.gd")
 
-const WALL_H := 2.3            # tall enough that the halls' roofs sit on walls, not on the ground
+const WALL_H := TempleMap.WALL_HEIGHT            # tall enough that the halls' roofs sit on walls, not on the ground
 const CUTAWAY_H := 0.35
 const OUTER_H := 1.1
 const WALL_COL := Color(0.58, 0.16, 0.12)
@@ -19,14 +20,39 @@ const WALL_TOP := Color(0.20, 0.21, 0.24)
 
 var map
 var lights: Array = []
+var _door_lights := {}
+var structures
+var _walls_dirty := false
+var _props_dirty := false
 
 
-func build(temple_map = null) -> void:
+func build(temple_map = null, building_state = null) -> void:
+	structures = building_state
+	if structures != null:
+		structures.structure_changed.connect(_structure_changed)
+		structures.roof_changed.connect(_mark_walls_dirty)
 	map = temple_map if temple_map else TempleMap.new()
 	_build_ground()
 	_build_walls()
 	_build_props()
 	_build_lights()
+
+
+# Coalesce a whole breach into one mesh update. Reuse the existing nodes and
+# materials, so the lights, ground and unrelated props stay intact.
+func _structure_changed(t: Vector2i, _broken: bool, _cause: String) -> void:
+	var part: Dictionary = structures.parts.get(t, {})
+	if part.get("orig_kind") == TempleMap.WALL:
+		_mark_walls_dirty()
+	elif part.get("kind") == "furniture" and not _props_dirty:
+		_props_dirty = true
+		_build_props.call_deferred()
+
+
+func _mark_walls_dirty() -> void:
+	if not _walls_dirty:
+		_walls_dirty = true
+		_build_walls.call_deferred()
 
 
 static func tile_pos(t: Vector2i) -> Vector3:
@@ -54,6 +80,9 @@ func _build_ground() -> void:
 			if k == TempleMap.WATER:
 				col = TempleMap.WATER_COLOR
 				gy = -0.12
+				if map.area_at(t) == "hot_spring":
+					col = Color(0.50, 0.74, 0.72)   # milky, mineral water
+					gy = -0.08
 			elif indoor:
 				var fc = map.rooms[rid].get("floor", Color(0.55, 0.42, 0.30))
 				col = (fc as Color).lightened(0.1) if fc is Color else Color(0.55, 0.42, 0.30)
@@ -128,6 +157,22 @@ var _atlas_normal: Image
 
 # ---------------------------------------------------------------- walls
 
+# The beam and lanterns depend on the original door frame. A gap beside
+# either jamb removes them until the supports and roof have been repaired.
+func _door_frame_intact(def: Dictionary) -> bool:
+	if structures == null:
+		return true
+	var roof := str(def.get("shared_roof", def["id"]))
+	if structures.roofs.get(roof, {}).get("broken", false):
+		return false
+	for door in def["doors"]:
+		for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var part: Dictionary = structures.parts.get(door + offset, {})
+			if part.get("orig_kind") == TempleMap.WALL and part["broken"]:
+				return false
+	return true
+
+
 func _build_walls() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -149,16 +194,25 @@ func _build_walls() -> void:
 		if id == "courtyard" or not def.has("rect") or not def.has("doors"):
 			continue
 		var rect: Rect2i = def["rect"]
+		var intact := _door_frame_intact(def)
 		for dr in def["doors"]:
 			var dt := Vector2i(dr)
+			if _door_lights.has(dt):
+				_door_lights[dt].visible = intact
+			if not intact:
+				continue
 			if dt.y == rect.end.y - 1:
 				_front_beam(st, float(dt.x), float(dt.y))
 	# The mountain gate: two red pillars and a lintel over the wall's gap, just south of the
 	# tile inside the gate.
 	var g: Vector2i = map.GATE_INSIDE
 	for gx in [g.x - 0.35, g.x + 1.05]:
-		_box(st, Vector3(gx, 0, g.y + 1.3), Vector3(0.3, 2.4, 0.4), Color(0.72, 0.14, 0.10))
+		_box(st, Vector3(gx, 0, g.y + 1.3), Vector3(0.3, 2.4, 0.4), _theme_colour("pillar", Color(0.72, 0.14, 0.10)))
 	_box(st, Vector3(g.x - 0.65, 2.4, g.y + 1.2), Vector3(2.3, 0.3, 0.6), WALL_TOP)
+	if _walls_dirty:
+		_walls_dirty = false
+		get_node("Walls").mesh = st.commit()
+		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
@@ -189,6 +243,11 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 	# Posts: wood-brown on red walls, red lacquer on pale ones.
 	var red_wall := col.r > col.g * 2.0
 	var post_col := Color(0.32, 0.18, 0.10) if red_wall else Color(0.62, 0.14, 0.10)
+	var style := _style_at(t)
+	if style.has("pillar"):
+		post_col = style["pillar"]
+	else:
+		post_col = _theme_colour("pillar_alt", post_col)
 	var straight := along_x or along_z
 	var post := h > 0.6 and (not straight or (t.x + t.y) % 3 == 0)
 	if post:
@@ -202,7 +261,7 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 		var rr: Rect2i = map.rooms[rid]["rect"]
 		if (t.x - rr.position.x) % 2 == 0 or t.x == rr.end.x - 1:
 			_box(st, Vector3(x + 0.36, h, y + 0.36), Vector3(0.28, 0.12, 0.28), Color(0.45, 0.44, 0.42))
-			_box(st, Vector3(x + 0.39, h, y + 0.39), Vector3(0.22, WALL_H - h, 0.22), Color(0.62, 0.14, 0.10))
+			_box(st, Vector3(x + 0.39, h, y + 0.39), Vector3(0.22, WALL_H - h, 0.22), style.get("pillar", Color(0.62, 0.14, 0.10)))
 		_front_beam(st, x, y)
 	# Coping: dark tiles overhanging both faces, with a ridge along the run.
 	_box(st, Vector3(x - 0.1, h, y - 0.1), Vector3(1.2, 0.1, 1.2), WALL_TOP)
@@ -214,8 +273,30 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 
 ## The beam along a hall's open front, just under the eaves.
 func _front_beam(st: SurfaceTool, x: float, y: float) -> void:
-	_box(st, Vector3(x, WALL_H - 0.22, y + 0.34), Vector3(1.0, 0.3, 0.32), Color(0.48, 0.10, 0.08))
-	_box(st, Vector3(x, WALL_H - 0.36, y + 0.4), Vector3(1.0, 0.1, 0.2), Color(0.30, 0.42, 0.40))   # painted band
+	var style := _style_at(Vector2i(int(x), int(y)))
+	var beam: Color = Color(style["pillar"]).darkened(0.2) if style.has("pillar") else Color(0.48, 0.10, 0.08)
+	_box(st, Vector3(x, WALL_H - 0.22, y + 0.34), Vector3(1.0, 0.3, 0.32), beam)
+	_box(st, Vector3(x, WALL_H - 0.36, y + 0.4), Vector3(1.0, 0.1, 0.2), style.get("band", Color(0.30, 0.42, 0.40)))   # painted band
+
+
+## The building style (temple colours) of the room a tile belongs to, or {} for the outer wall.
+func _style_at(t: Vector2i) -> Dictionary:
+	if not map.in_bounds(t):
+		return {}
+	var rid: String = map.room_ids[map.idx(t)]
+	rid = str(map.rooms.get(rid, {}).get("shared_roof", rid))
+	var styles = map.get("building_styles")
+	if styles is Dictionary and styles.has(rid):
+		return styles[rid]
+	return {}
+
+
+## A colour from the temple's theme (temple_traits.gd), or the fallback for a hand-made map.
+func _theme_colour(key: String, fallback: Color) -> Color:
+	var tr = map.get("traits")
+	if not (tr is Dictionary) or not TempleTraits.THEMES.has(tr.get("theme", "")):
+		return fallback
+	return TempleTraits.THEMES[tr["theme"]].get(key, fallback)
 
 
 ## A wooden lattice window through the wall, seen from both sides.
@@ -247,7 +328,7 @@ func _wall_col_at(t: Vector2i) -> Color:
 	rid = str(map.rooms.get(rid, {}).get("shared_roof", rid))    # a kitchen under the refectory's roof
 	var styles = map.get("building_styles")
 	if not (styles is Dictionary) or not styles.has(rid):
-		return WALL_COL
+		return _theme_colour("outer", WALL_COL)
 	var style: Dictionary = styles[rid]
 	var tint: Color = style.get("tint", Color.WHITE)
 	if str(style.get("wall", "")) == "wall_red":
@@ -300,6 +381,8 @@ func _build_props() -> void:
 	for t in map.objects.keys():
 		var what: String = map.objects[t]
 		var o := Vector3(t.x, 0, t.y)
+		if structures != null and structures.parts.get(t, {}).get("broken", false):
+			continue
 		if TempleProps.add(st, what, t, map):
 			continue
 		match what:
@@ -352,6 +435,10 @@ func _build_props() -> void:
 				if not what.begins_with("prop:lantern"):
 					var hcol := Color.from_hsv(float(absi(what.hash()) % 360) / 360.0, 0.35, 0.55)
 					_box(st, o + Vector3(0.2, 0, 0.2), Vector3(0.6, 0.45, 0.6), hcol)
+	if _props_dirty:
+		_props_dirty = false
+		get_node("Props").mesh = st.commit()
+		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
@@ -377,7 +464,9 @@ func _build_lights() -> void:
 			elif d.y == r.position.y: out.y -= 1
 			elif d.x == r.end.x - 1: out.x += 1
 			else: out.x -= 1
-			_add_light("lantern", tile_pos(out) + Vector3(0.35, 0, 0.0))
+			var lantern := _add_light("lantern", tile_pos(out) + Vector3(0.35, 0, 0.0))
+			_door_lights[d] = lantern
+			lantern.visible = _door_frame_intact(def)
 	# Lanterns flanking the mountain gate, and on the temple's lantern strings.
 	var g: Vector2i = map.GATE_INSIDE
 	for p in [g + Vector2i(-1, 0), g + Vector2i(1, 0)]:

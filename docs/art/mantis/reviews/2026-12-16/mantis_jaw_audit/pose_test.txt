@@ -1,0 +1,1 @@
+PASS: 2400 head/jaw/pose combinations; 4800 individual jaw roots and tips

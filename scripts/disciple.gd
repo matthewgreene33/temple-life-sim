@@ -482,6 +482,8 @@ func _heal(m: float) -> void:
 		die(_cause_for(_worst_wound()))
 		return
 	var mult := 3.0 if (asleep or down) else 1.0
+	if map != null and map.area_at(tile) == "hot_spring":
+		mult *= 2.0   # a soak in the hot spring
 	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004, "poison": 0.0004}
 	for k in rates.keys():
 		if bleeding and k in ["cut", "internal", "burn", "poison"]:
@@ -662,6 +664,13 @@ func _walk(m: float) -> void:
 		if rescue_patient != null and not map.walkable(path[0]):
 			_abort()
 			return
+		if not map.walkable(path[0]):
+			# The way shut while we walked (a gap in a wall rebuilt, say): find another or stop.
+			path = map.find_path(tile, path[-1])
+			if path.is_empty() or not map.walkable(path[0]):
+				path.clear()
+				_abort()
+				return
 		move_progress -= 1.0
 		tile = path.pop_front()
 		if rescue_patient != null:
@@ -866,6 +875,8 @@ func reconsider() -> void:
 		return   # on their way to someone (an Elder's round, asking the player a favour)
 	if hold_until > sim.total_minutes and activity != "":
 		return   # someone asked for this person's time and they are giving it
+	if activity == "brew" and activity_left > 0.0:
+		return   # a remedy left half-brewed is wasted; even a broken roof can wait for it
 	var cands := candidates()
 	var best = null
 	var best_score := -1.0

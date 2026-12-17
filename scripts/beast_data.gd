@@ -8,6 +8,18 @@ extends RefCounted
 
 # ---------------------------------------------------------------- 2a. base bodies
 
+# Travel width and standing height in unscaled sprite pixels, before size rolls.
+# Mantis spans the walking feet (antennae bend). Serpents uncoil to pass through
+# a gap. For legacy side drawings use the torso cross-section and standing pose
+# in Beast._draw_body/_body_anchors, with wings folded and tails trailing.
+const BODY_CLEARANCE := {
+	"serpent": Vector2(20, 31), "cat": Vector2(32, 45),
+	"ox": Vector2(40, 44), "bird": Vector2(36, 56),
+	"ape": Vector2(40, 71), "toad": Vector2(68, 62),
+	"centipede": Vector2(28, 22), "carp": Vector2(36, 48),
+	"dragon": Vector2(28, 45), "mantis": Vector2(82, 72),
+}
+
 ## shape: which drawing routine to use. speed: tiles per game minute. arrive: where it enters.
 ## parts: the parts every beast of this base has before extras are stacked on.
 const BASES := {
@@ -73,8 +85,8 @@ const BASES := {
 	"mantis": {"name": "Mantis", "skill": 0.75, "speed": 3, "arrive": "gate", "shape": "mantis",
 		"color": Color(0.45, 0.65, 0.25), "belly": Color(0.75, 0.85, 0.45), "covering": "plates",
 		"parts": ["head", "body", "arm", "arm", "leg"],
-		"moves": [{"name": "scythe arms", "verb": "scythes", "dmg": "cut", "power": 1.6, "needs": "arm"},
-			{"name": "praying strike", "verb": "strikes", "dmg": "cut", "power": 1.2, "needs": "arm", "effect": "combo"}],
+		"moves": [{"name": "scythe arms", "anim": "scythe", "verb": "scythes", "dmg": "cut", "power": 1.6, "needs": "arm"},
+			{"name": "praying strike", "anim": "praying", "verb": "strikes", "dmg": "cut", "power": 1.2, "needs": "arm", "effect": "combo"}],
 		"feel": "It holds its blades together as if it were praying. It is not praying."},
 }
 
@@ -265,10 +277,13 @@ const COMMON_WEAKNESSES := ["firecrackers", "bell", "red", "peach_wood", "mirror
 
 # ---------------------------------------------------------------- 2d. size
 
+## The first size is the smallest and the default, and its word is left out of the name.
+## "scale" is how big the beast is drawn; "might" scales its part health and trophies, and
+## "toughness" how hard it is to wear down, so a bigger look doesn't by itself make fights harder.
 const SIZES := {
-	"large": {"name": "Large", "scale": 1.0, "toughness": 3.0, "weight": 70},
-	"huge": {"name": "Huge", "scale": 1.35, "toughness": 4.5, "weight": 25},
-	"colossal": {"name": "Colossal", "scale": 1.8, "toughness": 7.0, "weight": 5},
+	"huge": {"name": "Huge", "scale": 1.35, "might": 1.0, "toughness": 3.0, "weight": 70},
+	"colossal": {"name": "Colossal", "scale": 1.8, "might": 1.35, "toughness": 4.5, "weight": 25},
+	"giant": {"name": "Giant", "scale": 2.4, "might": 1.8, "toughness": 7.0, "weight": 5},
 }
 
 # ---------------------------------------------------------------- 2e. mind
