@@ -77,6 +77,7 @@ def paint(c, model, pal=PAL):
     tt = np.clip(tt, 1, 5)
     for n, r in pal.items():
         s = cov & (which == n); rgb[s] = r[tt[s]]; s &= ink; rgb[s] = r[0]
+    if model.get('jaw_open',0)>2: mouth &= own!='jaw'
     rgb[mouth | nostril] = pal['skin'][0]
     rgb[cov & (g == CLAW) & c['crease']] = pal['horn'][1]
     # ---- eyes: pupil and rim from the eyeball's own coordinates
@@ -113,5 +114,10 @@ def render(model, yaw, **kw):
     if model.get('shell_center_accessory'):
         from .plants import paint_plants
         p=paint_plants(p,c,model)
+    if model.get('jaw_open',0)>2 and model.get('face',{}).get('natural'):
+        F=model['face']; q=c['loc']/model['D']; jc,jr=map(np.asarray,F['jaw_shape'])
+        inner=c['cov']&(p['owner']=='jaw')&(q[...,1]>jc[1]+jr[1]*.42)&(q[...,2]>0)&~c['border']
+        shades=ramp('261a1e 48262b 68383c 8b5153 a66b65 c08179 c08179')
+        p['rgb'][inner]=shades[tones(c['light'])[inner]]
     p['cap'] = c; p['rgba'] = np.dstack([p['rgb'], p['alpha']]); return p
 def on_bg(p, bg=BG): a = p['alpha'][..., None] > 0; return np.where(a, p['rgb'], bg).astype(np.uint8)

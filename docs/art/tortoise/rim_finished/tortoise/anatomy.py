@@ -58,6 +58,9 @@ class Tortoise:
 class Pose:
     """Offsets from the standing rest pose. Feet stay where they are planted unless moved explicitly."""
     body: tuple=(0,0,0); body_pitch: float=0.; neck: tuple=(0,0,0); head_yaw: float=0.; head_pitch: float=0.
+    jaw_open: float=0.; body_roll: float=0.
+    foot_yaw: dict=field(default_factory=dict)
+    foot_pitch: dict=field(default_factory=dict)
     leg_reserve: float=1.
     feet: dict=field(default_factory=lambda: dict(fl=(0,0,2.5), fr=(0,0,-2.5), hl=(0,0,-2.), hr=(0,0,2.)))
 
@@ -98,7 +101,7 @@ def mature_head(f, E, C):
 
 def build(T, pose=None):
     pose = pose or Pose(); prims, owner, frames = [], [], {}
-    body = Frame(rx(-T.tilt-pose.body_pitch), V(0,T.rim,0)+V(*pose.body)); frames['body'] = body
+    body = Frame(rz(pose.body_roll)@rx(-T.tilt-pose.body_pitch), V(0,T.rim,0)+V(*pose.body)); frames['body'] = body
     def add(own, fr, kind, *g, grp=SKIN, blend=0., pat=0, amp=0., size=3., rot=None):
         R = fr.R if rot is None else fr.R@rot
         p = dict(kind=kind, grp=grp, blend=blend, pat=pat, pamp=amp, psize=size, R=fr.R.T, E=R.T)
@@ -133,7 +136,7 @@ def build(T, pose=None):
             if T.leg_muscle:
                 k=T.leg_muscle
                 add(own,up,0,(0,rad[0]*.18,L1*.34),(rad[0]*(.88+.23*k),rad[0]*(.85+.25*k),max(rad[0]*.72,L1*.48)),blend=1.6,pat=1,amp=sa,size=sc)
-            F = Frame(ry(sg*(T.toe if fore else T.toe*1.25)), foot); frames[own+'_foot'] = F
+            F = Frame(ry(sg*(T.toe if fore else T.toe*1.25)+pose.foot_yaw.get(nm+side,0.))@rx(pose.foot_pitch.get(nm+side,0.)), foot); frames[own+'_foot'] = F
             add(own, F, 0, (0,-paw[1]*.25,.8), (paw[0], paw[1], paw[2]), blend=2.6, pat=1, amp=sa*.8, size=sc)
             n = 3
             for i in range(n):
@@ -182,7 +185,14 @@ def build(T, pose=None):
         C((0,-3.3,-1.5),(0,-3.0,6.2),3.5,2.3, own='jaw', blend=.9)
         C((0,-.3,8.2),(0,-.3-1.9*T.beak,9.0),2.3,1.15, own='beak', blend=1.1)
         for sg in (1,-1): E((sg*4.05,1.25,4.2),(2.2,2.35,2.75), own='eyes', grp=EYE)
-    elif face.get("natural"): build_head(face,E,C,EYE)
+    elif face.get("natural"):
+        hinge=V(0,face['mouth']-.25,-3.6)*D
+        jr=rx(pose.jaw_open)
+        jaw=Frame(hd.R@jr,hd.at(hinge-jr@hinge)); frames['jaw']=jaw
+        def articulated_E(c,r,own='head',rot=None,**kw):
+            if own=='jaw': add(own,jaw,0,V(*c)*D,V(*r)*D,rot=rot,**kw)
+            else: E(c,r,own=own,rot=rot,**kw)
+        build_head(face,articulated_E,C,EYE)
     else: mature_head(face, E, C)
     # Independent skin relief: hard beaks, eyes, claws and plastron excluded.
     if T.full_skin_wrinkles and T.wrinkle:
@@ -195,7 +205,7 @@ def build(T, pose=None):
             else: pat, strength, spacing = 10, .85, T.wrinkle_spacing
             p.update(pat=pat,pamp=T.wrinkle*strength,psize=spacing)
     S = SH.build(s, engine.lib(), body.R, body.c)
-    return dict(prims=prims, owner=owner, frames=frames, shell=S, spec=T, D=D, face=face)
+    return dict(prims=prims, owner=owner, frames=frames, shell=S, spec=T, D=D, face=face, jaw_open=pose.jaw_open)
 
 def A():
     """Mountain Elder: the balanced giant. High, full dome, columnar legs, calm raised head."""

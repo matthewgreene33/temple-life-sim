@@ -1,0 +1,80 @@
+{
+  "seed": 2882393435,
+  "presets": [
+    {
+      "shell": "G",
+      "scutes": "1",
+      "rim_profile": "B4",
+      "neck": "short",
+      "head": "snakehead",
+      "legs": "burrower",
+      "claws": "crescent",
+      "eyes": "pale",
+      "skin_material": "painted",
+      "shell_material": "reeves",
+      "body": "A",
+      "wrinkles": "ancient",
+      "claw_material": "sapphire"
+    },
+    {
+      "shell": "B",
+      "scutes": "8",
+      "rim_profile": "R4",
+      "neck": "crook",
+      "head": "matamata",
+      "legs": "titan",
+      "claws": "spade",
+      "eyes": "amber_round",
+      "skin_material": "radiated",
+      "shell_material": "amber",
+      "body": "A",
+      "wrinkles": "ancient",
+      "claw_material": "garnet"
+    },
+    {
+      "shell": "D",
+      "scutes": "10",
+      "rim_profile": "R3",
+      "neck": "pillar",
+      "head": "hawksbill",
+      "legs": "sprawling",
+      "claws": "blunt",
+      "eyes": "olive",
+      "skin_material": "aquamarine",
+      "shell_material": "coin",
+      "body": "A",
+      "wrinkles": "ancient",
+      "claw_material": "amethyst"
+    },
+    {
+      "shell": "C",
+      "scutes": "9",
+      "rim_profile": "R7",
+      "neck": "high_sage",
+      "head": "giant",
+      "legs": "draconic",
+      "claws": "spear",
+      "eyes": "vertical",
+      "skin_material": "topaz",
+      "shell_material": "spotted",
+      "body": "A",
+      "wrinkles": "ancient",
+      "claw_material": "ruby"
+    },
+    {
+      "shell": "J",
+      "scutes": "7",
+      "rim_profile": "R11",
+      "neck": "foundation",
+      "head": "loggerhead",
+      "legs": "elephantine",
+      "claws": "antler",
+      "eyes": "copper",
+      "skin_material": "night",
+      "shell_material": "ruby",
+      "body": "A",
+      "wrinkles": "ancient",
+      "claw_material": "garnet"
+    }
+  ]
+}

@@ -9,3 +9,6 @@ Reproduction: from this directory run `python eye_review.py` for the ten styles 
 Source verification: all 22 non-PNG files in the locally restored Review 17 engine match Git blob hashes at 15cf160527d056be4dea5718d3f9ea9ab3e2e200. Earlier archives remain intact. This checkpoint adds a tested baseline reproduction script and updated resumption notes; historical local PNGs and ZIPs have not all been transferred. No gameplay or generator geometry edits in this checkpoint.
 
 No diffusion. Matthew remains final art approver. Legs, claws and shared walk remain preserved; full animated clearance is outstanding. Next after eyes: tails, fantasy heads, additional skin relief, plastron, accessories and animations, subject to direction.
+
+## Animation Review 21
+Read [ATTACK_REVIEW_21_HANDOFF.md](ATTACK_REVIEW_21_HANDOFF.md) for the experimental bite, mirrored foreleg swipes, scratch and exact five presets. Preserve it as a prototype only; no art approval, decapitation implementation or gameplay integration. Eye foundation remains pending.
