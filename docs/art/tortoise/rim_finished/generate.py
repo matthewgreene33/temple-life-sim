@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 import json
 from PIL import Image
+from tortoise.necks import NECKS, WRINKLES, apply_neck
 from tortoise import anatomy as A, shell as SH, engine as E, paint as P, materials as M
 
 ROOT=Path(__file__).resolve().parent
@@ -11,10 +12,14 @@ CAT=json.loads((ROOT/'catalog.json').read_text())
 RIMS=json.loads((ROOT/'rim_presets.json').read_text())
 
 def build(body='A', shell='A', scutes='1', skin_material=None, shell_material=None,
-          scute_material=None, rim_material=None, rim=False, rim_profile=None, clearance=True, neck_margin=5.0, scute_texture=None, shell_center_accessory=None):
+          scute_material=None, rim_material=None, rim=False, rim_profile=None, clearance=True, neck_margin=5.0, scute_texture=None, shell_center_accessory=None,
+          neck=None, neck_length=1., neck_thickness=1., neck_curvature=1., neck_posture=0., wrinkles=None, head=None):
     if shell not in CAT['active_shells'] or scutes not in CAT['active_scutes']:
         raise ValueError('Choose an approved shell and scute ID')
-    base=A.CANDIDATES[body]()
+    base=apply_neck(A.CANDIDATES[body](), neck, neck_length, neck_thickness, neck_curvature, neck_posture, wrinkles)
+    if head is not None:
+        if head not in A.HEADS: raise ValueError("Unknown head: "+head)
+        base=replace(base,head=head,head_scale=base.head_scale*(1.10 if head in A.NATURAL_HEADS else 1.0))
     # Anatomy is built first. Shell profile changes cannot silently resize torso/plastron.
     model=A.build(base)
     sh=replace(A.CANDIDATES['A']().shell,scutes=False,rimseg=rim)
@@ -44,7 +49,9 @@ if __name__=='__main__':
     p.add_argument('--scute-texture',choices=['none','lunar_craters','lunar_basins','lunar_terrain'],default='none')
     p.add_argument('--shell-center-accessory',choices=['lush_tree','ancient_grove','ancient_grove_thick','ancient_wagon_tree','ancient_sprite_tree'])
     p.add_argument('--neck-margin',type=float,default=5.0); p.add_argument('--rim',action='store_true'); p.add_argument('--rim-profile',choices=list(RIMS)); p.add_argument('--no-clearance',action='store_true',help='Historical replay without adaptive sockets'); p.add_argument('--out',type=Path,default=ROOT/'out')
+    p.add_argument('--head',choices=A.HEADS); p.add_argument('--neck',choices=NECKS); p.add_argument('--wrinkles',choices=WRINKLES)
+    for name, default in [('length',1.),('thickness',1.),('curvature',1.),('posture',0.)]: p.add_argument('--neck-'+name,type=float,default=default)
     p.add_argument('--views',nargs='+',choices=E.FACINGS,default=['battle','left'])
-    a=p.parse_args(); m=build(a.body,a.shell,a.scutes,a.skin_material,a.shell_material,a.scute_material,a.rim_material,a.rim,a.rim_profile,not a.no_clearance,a.neck_margin,a.scute_texture,a.shell_center_accessory)
+    a=p.parse_args(); m=build(a.body,a.shell,a.scutes,a.skin_material,a.shell_material,a.scute_material,a.rim_material,a.rim,a.rim_profile,not a.no_clearance,a.neck_margin,a.scute_texture,a.shell_center_accessory,a.neck,a.neck_length,a.neck_thickness,a.neck_curvature,a.neck_posture,a.wrinkles,a.head)
     a.out.mkdir(parents=True,exist_ok=True)
     for v in a.views: Image.fromarray(P.render(m,E.FACINGS[v])['rgba']).save(a.out/(v+'.png'))

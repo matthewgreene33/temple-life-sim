@@ -37,6 +37,24 @@ static double scales(const double*q,double size,unsigned*c){double p[3]={q[0]/si
  for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)for(int k=-1;k<2;k++){int X=b[0]+i,Y=b[1]+j,Z=b[2]+k;unsigned h=hs(X,Y,Z);double dx=X+.5+((h&255)/255.-.5)*.6-p[0],dy=Y+.5+((h>>8&255)/255.-.5)*.6-p[1],dz=Z+.5+((h>>16&255)/255.-.5)*.6-p[2];double d=dx*dx+dy*dy+dz*dz;if(d<f1){f2=f1;f1=d;id=h;}else if(d<f2)f2=d;}
  if(c)*c=id;return (sqrt(f2)-sqrt(f1))*size;}
 static double skinrelief(const Prim*P,const double*p){if(!P->pat)return 0;double q[3];restp(P,p,q);
+ if(P->pat>=6 && P->pat<=10){
+  // Irregular recessed folds: regional flow, staggered gaps, secondary creases.
+  double x=q[0],y=q[1],z=q[2],u,mask=1.,a=P->psize;
+  if(P->pat==6){u=z+.24*y+.63*sin(x*.46+z*.15)+.37*sin(z*.61);mask=.52+.48*ss(-.6,.55,cos(x*.29+z*.19));}
+  else if(P->pat==7){u=z+.38*y+.68*sin(x*.49+z*.19)+.34*cos(y*.57);mask=.55+.45*ss(-.5,.6,sin(x*.31+y*.28+z*.23));}
+  else if(P->pat==8){u=y+.22*z+.48*sin(z*.64+x*.32);mask=(1.-.90*ss(1.0,4.5,z))*(.55+.45*ss(-.3,.8,cos(z*.56+x*.35)));}
+  else if(P->pat==9){u=z+.32*y+.35*sin(x*.65+z*.23);mask=.80;}
+  else {u=z+.24*y+.65*sin(x*.33+z*.19);mask=.8;}
+  double w=fabs(sin(3.141592653589793*u/a));
+  double primary=1.-ss(.04,.51,w);
+  double secondary=(1.-ss(.02,.34,fabs(sin(3.141592653589793*(u/a+.42)))))*.26*ss(.05,.85,cos(x*.48+z*.36+y*.23));
+  return -P->pamp*mask*(primary+secondary);
+ }
+ if(P->pat==5){
+  double u=(q[2]+.36*q[1]+.7*sin(q[0]*.38+q[2]*.13)+.35*sin(q[2]*.52))/P->psize;
+  double w=fabs(sin(3.141592653589793*u));
+  return P->pamp*(ss(.02,.63,w)-.76)*(1-.82*ss(0.,6.,q[1]));
+ }
  if(P->pat==1||P->pat>=3){double e=scales(q,P->psize,0);return P->pamp*(ss(0,P->psize*.55,e)-.6);}
  if(P->pat==2){double u=(q[2]+.45*q[1]+1.1*sin(q[0]*.33+q[2]*.21))/P->psize;double w=fabs(sin(3.14159265*u));return P->pamp*(ss(0,.55,w)-.75)*(1-ss(1.,6.,q[1]));}
  return 0;}
@@ -121,7 +139,7 @@ static double shell(const Shell*S,const double*w,Sc*c){double p[3];toshell(S,w,p
  double cr=crater_relief(S,p,yl); d-=cr;
  double under=-(yl+S->skirt);{double k=1.6,h=cl(.5+.5*(under-d)/k);d=under*h+d*(1-h)+k*h*(1-h);}
  double in=-(db-cr+S->thick);double k=1.2,h=cl(.5+.5*(in-d)/k);d=in*h+d*(1-h)+k*h*(1-h);
- if(S->blade_width>0){double edge=1.,b=blade(S,p,&edge);if(b<d){d=b;if(c){c->id=S->ni;c->cen=.7;c->e=2;c->ring=0;c->yl=1.;if(S->blade_bevel>3.5)c->rim=-1.-edge;}}}
+ if(S->blade_width>0){double edge=1.,b=blade(S,p,&edge);if(b<d){d=b;if(c){c->id=S->ni;c->cen=.7;c->e=2;c->ring=0;c->yl=1.;c->rim=-1.-edge;}}}
  // Optional open-ended anatomical neck socket: subtract an inflated swept neck
  // volume only at the forward shell. The shell profile and all body parts stay intact.
  if(S->neck_count && p[2]>S->Lf*.58 && fabs(p[0])<S->W*.60){
@@ -172,7 +190,7 @@ void tr(const Prim*P,int n,int ng,const Shell*S,int useshell,int W,int H,double 
   double ao=0,wt=0;static const double D[5]={1.6,3.5,6.5,10.5,16};for(int j=0;j<5;j++){double q[3];for(int i=0;i<3;i++)q[i]=p[i]+(g[i]*.75+(i==1)*.5)*D[j];double d=scene(P,all,n,ng,S,useshell,q,0,0);double w=1./(1+j*.35);ao+=w*(1-cl(d/(D[j]*.8)));wt+=w;}aoo[k]=ao/wt;li[k]-=aok*ss(.12,.95,ao/wt);
   int G,I;scene(P,ix,m,ng,S,us,p,&G,&I);grp[k]=G;ids[k]=I;
   if(G==99){Sc c;shell(S,p,&c);double q[3];toshell(S,p,q);for(int i=0;i<3;i++)loc[k*3+i]=q[i];sc[k*6]=c.id;sc[k*6+1]=c.e;sc[k*6+2]=c.cen;sc[k*6+3]=c.ring;sc[k*6+4]=c.rim;sc[k*6+5]=c.yl;}
-  else{double q[3];restp(P+I,p,q);for(int i=0;i<3;i++)loc[k*3+i]=q[i];unsigned c=0;sc[k*6]=-1;if(P[I].pat==1||P[I].pat>=3){sc[k*6+1]=scales(q,P[I].psize,&c);sc[k*6+2]=(c&65535);}else if(P[I].pat==2){sc[k*6+1]=fabs(skinrelief(P+I,p)/P[I].pamp-.5);sc[k*6+2]=0;}else{sc[k*6+1]=9;sc[k*6+2]=0;}}
+  else{double q[3];restp(P+I,p,q);for(int i=0;i<3;i++)loc[k*3+i]=q[i];unsigned c=0;sc[k*6]=-1;if(P[I].pat==1||(P[I].pat==3||P[I].pat==4)){sc[k*6+1]=scales(q,P[I].psize,&c);sc[k*6+2]=(c&65535);}else if(P[I].pat==2){sc[k*6+1]=fabs(skinrelief(P+I,p)/P[I].pamp-.5);sc[k*6+2]=0;}else{sc[k*6+1]=9;sc[k*6+2]=0;}}
  }free(ix);}free(S2);free(all);}
 // helpers for Python: height of the bare dome, scute inradius and full-scene distance (attachment tests)
 double dome_y(const Shell*S,double x,double z){double lo=lift(S,z),hi=lo+S->H*1.3;for(int i=0;i<50;i++){double m=.5*(lo+hi),p[3]={x,m,z};if(shq(S,p,0,0)<1)lo=m;else hi=m;}return .5*(lo+hi);}

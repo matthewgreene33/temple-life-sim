@@ -11,6 +11,7 @@ import math
 from dataclasses import dataclass, field, replace
 import numpy as np
 from . import engine, shell as SH
+from .heads import NATURAL_HEADS, build_head
 V = lambda *a: np.array(a, float)
 SKIN, CLAW, EYE, PLASTRON = 0, 1, 2, 3
 
@@ -39,6 +40,7 @@ class Tortoise:
     claw: float=1.
     # neck: control points relative to the shell frame; head follows the last one
     neck: tuple=((0,-3,20),(0,-2.5,34),(0,5.5,45)); nrad: tuple=(8.6,7.2,6.4); wrinkle: float=.55
+    neck_arc_texture: bool=False; wrinkle_spacing: float=4.6; neck_hood: float=0.; full_skin_wrinkles: bool=False
     head_scale: float=1.15; head_len: float=1.; head_w: float=1.; head_pitch: float=4.; beak: float=1.; brow: float=1.
     head: str='current'                      # see HEADS
     tail: tuple=((0,-2,-32),(2,-8,-41),(5,-12,-46)); trad: tuple=(4.6,2.8,1.)
@@ -74,6 +76,8 @@ HEADS = {
  'guardian': dict(skull=(6.4,4.7,6.7), snout=(4.9,4.3,6.0), brow=((4.3,3.2,2.9),(2.5,1.4,3.1),18,3), eye=((4.55,.95,3.6),(2.1,2.2,2.5)), cheek=(3.5,3.8,4.4),
                   jaw=(4.0,2.9,5.0,-3.8), beak=((0,-.9,6.8),(4.0,3.1,2.9)), hook=((0,-1.8,8.4),(0,-4.1,8.9),2.1,1.25), chin=((0,-4.4,5.3),(2.7,1.5,2.4)), mouth=-2.5, edge=6.0, nostril=(1.3,.75,8.8), browline=(3.1,.12)),
 }
+HEADS.update(NATURAL_HEADS)
+
 def mature_head(f, E, C):
     E((0,.2,-1.5), f['skull'], blend=3.)
     a, b, z, = f['snout']; C((0,-.1,2.6),(0,-.9,z), a, b, blend=2.2)
@@ -127,9 +131,16 @@ def build(T, pose=None):
     # ---- neck
     nk = [body.at(p) for p in T.neck]; k = len(nk)
     nk = [p+V(*pose.neck)*(i/(k-1))**1.2 for i, p in enumerate(nk)]; P, rr = catmull(nk, T.nrad, 4)
+    arc = 0.
     for i in range(len(P)-1):
         f = seg(P[i], P[i+1], V(0,1,0)); frames[f'neck{i}'] = f; L = np.linalg.norm(P[i+1]-P[i]); f2 = f
-        add('neck', f2, 1, (0,0,0), (0,0,L), rr[i], rr[i+1], blend=2.2, pat=2, amp=T.wrinkle, size=4.6)
+        add('neck', f2, 1, (0,0,0), (0,0,L), rr[i], rr[i+1], blend=2.2, pat=(5 if T.wrinkle else 0) if T.neck_arc_texture else 2, amp=T.wrinkle, size=T.wrinkle_spacing)
+        if T.neck_arc_texture: prims[-1]['o']=V(0,0,arc)
+        arc+=L
+    if T.neck_hood:
+        # Broad lateral cobra mantle. Attached in neck-local coordinates, not a shell accessory.
+        i=int((len(P)-1)*.76); f=frames[f'neck{i}']; h=T.neck_hood
+        add('neck',f,0,(0,0,0),(11.8*h,5.2*h,12.5*h),blend=2.5)
     # ---- head
     h = T.head_scale; hd = Frame(ry(pose.head_yaw)@rx(T.head_pitch+pose.head_pitch)@np.eye(3), P[-1]+V(0,1.2*h,3.2*h)); frames['head'] = hd; D = h*V(T.head_w,1,T.head_len)
     def E(c, r, own='head', rot=None, **kw): add(own, hd, 0, V(*c)*D, V(*r)*D, rot=rot, **kw)
@@ -145,7 +156,18 @@ def build(T, pose=None):
         C((0,-3.3,-1.5),(0,-3.0,6.2),3.5,2.3, own='jaw', blend=.9)
         C((0,-.3,8.2),(0,-.3-1.9*T.beak,9.0),2.3,1.15, own='beak', blend=1.1)
         for sg in (1,-1): E((sg*4.05,1.25,4.2),(2.2,2.35,2.75), own='eyes', grp=EYE)
+    elif face.get("natural"): build_head(face,E,C,EYE)
     else: mature_head(face, E, C)
+    # Independent skin relief: hard beaks, eyes, claws and plastron excluded.
+    if T.full_skin_wrinkles and T.wrinkle:
+        for p, own in zip(prims, owner):
+            if p['grp'] != SKIN or own == 'beak': continue
+            if own == 'neck': pat, strength, spacing = 6, 1., T.wrinkle_spacing
+            elif own.endswith('_leg'): pat, strength, spacing = 7, .85, T.wrinkle_spacing*.90
+            elif own in ('head','jaw'): pat, strength, spacing = 8, .52, T.wrinkle_spacing*.71
+            elif own == 'tail': pat, strength, spacing = 9, .64, T.wrinkle_spacing*.70
+            else: pat, strength, spacing = 10, .85, T.wrinkle_spacing
+            p.update(pat=pat,pamp=T.wrinkle*strength,psize=spacing)
     S = SH.build(s, engine.lib(), body.R, body.c)
     return dict(prims=prims, owner=owner, frames=frames, shell=S, spec=T, D=D, face=face)
 

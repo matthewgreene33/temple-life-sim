@@ -22,6 +22,19 @@ shells={
  'spotted':('171e22 29343b 3c4a50 505e61 68767a 859396 859396','spots','66501d 907026 c6a233 e5bf47 f0d46a fce99c fce99c'),
  'radiated':('1b1b16 302e23 454331 5c5940 736b4b 8f805c 8f805c','rays','5b461d 896624 b89036 dbb345 efd16a f9e6a0 f9e6a0'),
 }
+# Experimental gem finishes, shell-local facet shading.
+GEMS={
+ 'ruby':'260e1b 59152a 90273a c83c52 f16a79 ffa9a3 ffe3d5',
+ 'sapphire':'101a35 1b3468 2854a1 417fd1 77b9fa b5e3ff e6f7ff',
+ 'jade':'102c29 1b5141 2f8261 51ac7f 83d5a1 b7ecc2 e2ffe5',
+ 'amethyst':'251433 45255d 734096 a464c6 d295ef ebc8ff fbf0ff',
+ 'amber':'38200f 714018 ab671e d89532 f7c55b ffe8a0 fff5d3',
+ 'aquamarine':'102c38 1b526a 288ba1 4ebec9 81e3e5 c3f7f3 eafffb',
+ 'garnet':'2b111b 501d2d 803448 b04960 d97783 f1a8ae ffe0df',
+ 'topaz':'382b13 6a5020 a07c2f cfa64b f0d17b ffeab4 fff7dd',
+ 'obsidian':'10131d 25283c 3b405a 555e7e 818eae b3c2d9 e8f1ff',
+}
+shells.update({k:(v,'gem',None) for k,v in GEMS.items()})
 combos=[('01','Reeves pond turtle','reeves','reeves'),('02','Golden coin turtle','coin','coin'),('03','Eastern box inspired','wood','box'),('04','Diamondback terrapin','terrapin','terrapin'),('05','Painted turtle','painted','painted'),('06','Radiated tortoise','radiated','radiated'),('07','Coin × diamondback','coin','terrapin'),('08','Reeves × spotted','reeves','spotted'),('09','Diamondback × coin','terrapin','coin'),('10','Reeves × eastern box','reeves','box')]
 def spots(q,spacing,r):
     v=q/spacing; cell=np.floor(v); d=np.full(q.shape[:-1],99.)
@@ -30,6 +43,10 @@ def spots(q,spacing,r):
        for k in (-1,0,1):
         cc=cell+np.array([i,j,k]); phase=cc@np.array([127.1,311.7,74.7]); h=np.stack([np.sin(phase*1.0),np.sin(phase*1.31+8),np.sin(phase*1.71+3)],-1)*43758.5453; off=h-np.floor(h); d=np.minimum(d,np.linalg.norm(v-cc-.2-.6*off,axis=-1))
     return d<r/spacing
+
+def gem_rim_mask(c,model):
+    S=model['shell']; ids=c['scute']
+    return (c['rim']<0)|((ids>=S.ni)&(ids<S.ni+S.nm))|((not bool(S.rimseg))&(c['rim']>=0)&(c['rim']<=S.mw))
 
 def paint_natural(c,model,skin,shell):
     s,stype,saccent=skins[skin] if skin else (None,None,None); sh,htype,haccent=shells[shell] if shell else (None,None,None); sr=P.ramp(s) if s else P.PAL['skin']; hr=P.ramp(sh) if sh else P.PAL['shell']
@@ -76,6 +93,55 @@ def paint_natural(c,model,skin,shell):
       if htype=='box': accent=((np.cos(4*ang+idx*1.9)>.40)&(cen>.19))|(cen>.75)
       else: accent=(np.cos(7*ang+idx*.31)>.55)|(cen>.82)
     if htype in ('rings','box','rays') and not model['spec'].shell.scutes: accent=np.zeros(cov.shape,bool)
+    if htype=='gem':
+      # Every shell surface shares the gem finish; classify the blades separately
+      # from marginal scutes because the blade reports the first marginal ID.
+      S=model['shell']; seeds=np.array([list(S.s[i]) for i in range(S.ni+S.nm)])
+      idx=np.clip(c['scute'],0,len(seeds)-1); d=q-seeds[idx]; dx,dy,dz=np.moveaxis(d,-1,0)
+      theta=np.arctan2(dz,dx+.28*dy)+idx*.73
+      sector=np.floor((theta+np.pi)*3/np.pi).astype(int)%6
+      facet=np.cos((sector+.5)*np.pi/3-1.1)
+      raw=c['light']; blade=(c['rim']<0)&m
+      rim=gem_rim_mask(c,model)&m&~blade
+      inner=m&~blade&~rim&(c['scute']>=0)&(c['scute']<S.ni)&(cen>.12)
+      # Stronger contrast and selective near-white specular facets.
+      shade=np.clip(np.floor(2.35+3.5*(raw-.40)+1.55*facet+.50*(cen>.66)).astype(int),1,5)
+      rgb[inner]=hr[shade[inner]]
+      glint=inner&(facet>.63)&(raw>.63)&(cen>.34)&(cen<.72)
+      rgb[glint]=hr[6]
+      # Marginal plates have their own small cut faces. On a smooth rim,
+      # use broad angular cuts instead of introducing false scute seams.
+      ang=np.arctan2(x,z)
+      phase=(ang+np.pi)*12/np.pi; u=phase-np.floor(phase)
+      smooth=not bool(S.rimseg)
+      rf=np.where(u<.44,-.85,np.where(u<.79,.95,.15)) if smooth else facet
+      rc=np.clip(c['rim']/max(S.mw,1.),0,1)
+      rshade=np.clip(np.floor(2.5+3.2*(raw-.42)+1.5*rf+.35*(rc>.45)).astype(int),1,5)
+      rgb[rim]=hr[rshade[rim]]
+      rglint=rim&(rf>.6)&(raw>.64)&((u>.48)&(u<.72) if smooth else (cen>.28)&(cen<.69))
+      rgb[rglint]=hr[6]
+      # Blade facets follow the actual tooth angular phase and bevel distance.
+      # Virtual optical facet normals are a material effect, not added geometry.
+      if S.blade_width>0:
+        phase=(ang+np.pi)*S.blade_count/(2*np.pi); f=phase-np.floor(phase)
+        side=np.where(f<S.blade_sweep, -1., 1.)
+        wing=np.where(f<S.blade_sweep,f/S.blade_sweep,(1-f)/(1-S.blade_sweep))
+        edge=np.clip(-c['rim']-1,0,1)
+        # Keep the two faces anchored to the tooth, with a third narrow bevel cut.
+        tangent=np.stack([np.cos(ang),np.zeros_like(ang),-np.sin(ang)],-1)
+        radial=np.stack([np.sin(ang),np.zeros_like(ang),np.cos(ang)],-1)
+        vn=.82*np.array([0.,1.,0.])+.65*side[...,None]*tangent+.30*radial
+        vn=np.where((edge<.88)[...,None],.50*np.array([0.,1.,0.])+.40*side[...,None]*tangent+.80*radial,vn)
+        vn/=np.maximum(np.linalg.norm(vn,axis=-1,keepdims=True),1e-6)
+        frame=model['frames']['body']; world=vn@frame.R.T
+        cam=c['cam']; camera=np.stack([world@cam.right,world@cam.up,-world@cam.fwd],-1)
+        reflect=camera@P.N.S3.LIGHT
+        value=2.4+2.8*reflect+1.5*(raw-.55)+.45*side
+        bshade=np.clip(np.floor(value).astype(int),1,5)
+        rgb[blade]=hr[bshade[blade]]
+        # Narrow broken edge highlights and one bright face near each tooth tip.
+        shine=blade&(reflect>.56)&(raw>.44)&(((edge<.48)&(wing>.25))|((edge>.88)&(wing>.63)&(wing<.90)&(reflect>.83)))
+        rgb[shine]=hr[6]
     if haccent:
       m &= accent & (t>1); rgb[m]=P.ramp(haccent)[t[m]]
     return p
@@ -98,8 +164,9 @@ def paint_selected(c, model):
     # A None slot uses the original palette. Scutes/rim inherit shell by default.
     p = paint_natural(c,model,skin,shell)
     # Original beak/claw colours retained for study parity when a material is selected.
-    for override, mask in ((scute, (c['scute']>=0)&(c['scute']<model['shell'].ni)),
-                           (rim, (c['scute']>=model['shell'].ni)&(c['scute']<model['shell'].ni+model['shell'].nm))):
+    rim_region=gem_rim_mask(c,model)
+    for override, mask in ((scute, (c['scute']>=0)&(c['scute']<model['shell'].ni)&~rim_region),
+                           (rim, rim_region)):
         if override is not None and override != shell:
             region = c['cov'] & (c['grp']==99) & mask
             other = paint_natural(c,model,skin,override)

@@ -49,12 +49,17 @@ def paint(c, model, pal=PAL):
     tt[seam & (inner | smooth)] = 1; tt[seam & marg] = np.maximum(tt[seam & marg]-1, 1); which[seam] = 'shell'
     tt[inside] = np.minimum(tt[inside], 1)
     # Resolve the broad physical bevel directly from its surface lighting.
-    blade = m & (c['rim'] < 0)
+    blade = m & (c['rim'] < 0) & (model['shell'].blade_bevel > 3.5)  # legacy natural-material treatment
     tt[blade] = tones(np.clip((raw_light[blade]-.45)*1.4+.35,0,1))
     bevel = blade & (c['rim'] > -1.92)
     tt[bevel] = np.where(raw_light[bevel]>.64,5,3)
     # ---- skin: scale seams sink one tone
     k = cov & (g == SKIN); pat = np.array([p['pat'] for p in model['prims']]+[0])[np.clip(c['pid'], -1, len(names)-1)]
+    # Keep geometric fold lighting visible despite broad tone smoothing.
+    legacy=k & (own=='neck') & (pat==5)
+    tt[legacy]=tones((.68*raw_light[legacy]+.32*c['light'][legacy]-.5)*1.35+.43-.14*c['ao'][legacy])
+    folds=k & (pat>=6) & (pat<=10)
+    tt[folds]=tones((.86*raw_light[folds]+.14*c['light'][folds]-.5)*1.45+.43-.14*c['ao'][folds])
     # head: horn-coloured beak and a mouth line, in head coordinates
     D = model['D']; q = c['loc']/D; hd = k & np.isin(own, ('head','beak','jaw'))
     y, z, x = q[..., 1], q[..., 2], q[..., 0]; ym = -1.55+.035*(z-4)**2*(z > 4)*-1+.05*np.maximum(0, 2.5-z)**1.5
@@ -67,7 +72,7 @@ def paint(c, model, pal=PAL):
         nx, ny, nz = F['nostril']; mouth = hd & (z > -1.2) & (np.abs(y-my) < .36)
         nostril = hd & (z > nz-1.6) & (np.abs(np.abs(x)-nx) < .5) & (np.abs(y-ny) < .5)
         by, sl = F['browline']; ez = F['eye'][0][2]                                  # shadow line under the brow, falling toward the beak
-        tt[hd & (np.abs(x) > 2.7) & (z > ez-2.0) & (z < ez+2.0) & (np.abs(y-(by-sl*(z-ez))) < .42)] = 1
+        tt[hd & (not F.get('natural',False)) & (np.abs(x) > 2.7) & (z > ez-2.0) & (z < ez+2.0) & (np.abs(y-(by-sl*(z-ez))) < .42)] = 1
     which[cov & (g == CLAW)] = 'horn'; tt[cov & (g == PLASTRON)] = np.minimum(tt[cov & (g == PLASTRON)], 2)
     tt = np.clip(tt, 1, 5)
     for n, r in pal.items():
@@ -76,7 +81,12 @@ def paint(c, model, pal=PAL):
     rgb[cov & (g == CLAW) & c['crease']] = pal['horn'][1]
     # ---- eyes: pupil and rim from the eyeball's own coordinates
     e = cov & (g == EYE)
-    if e.any() and F:
+    if e.any() and F and F.get('natural'):
+        C,R=np.array(F['eye'][0]),np.array(F['eye'][1]); sg=np.sign(x); gaze=np.array([.65,.08,.76]); gaze/=np.linalg.norm(gaze)
+        u=np.stack([sg*(x-sg*C[0])/R[0],(y-C[1])/R[1],(z-C[2])/R[2]],-1); u/=np.maximum(np.linalg.norm(u,axis=-1,keepdims=True),1e-6)
+        f=u@gaze; lid=F['lid']-.12*np.maximum(0,u[...,2]); aperture=e&(u[...,0]>-.05)&(u[...,1]<lid)&(u[...,1]>-.82)&(u[...,2]>-.72)
+        rgb[e]=pal['skin'][tt[e]]; rgb[aperture]=EYEC['lid']; iris=aperture&(f>.21)&(u[...,1]<lid-.07)&(u[...,1]>-.69); rgb[iris]=EYEC['iris']; rgb[iris&(f>.88)]=EYEC['pupil']
+    elif e.any() and F:
         C, R = np.array(F['eye'][0]), np.array(F['eye'][1]); sg = np.sign(x); gaze = np.array([.74,-.14,.66]); gaze /= np.linalg.norm(gaze)
         u = np.stack([sg*(q[..., 0]-sg*C[0])/R[0], (y-C[1])/R[1], (z-C[2])/R[2]], -1); u /= np.maximum(np.linalg.norm(u, axis=-1, keepdims=True), 1e-6); f = u@gaze
         # flat, half-lowered upper lid cut in eyeball coordinates: skin above, one dark lash line, iris below
