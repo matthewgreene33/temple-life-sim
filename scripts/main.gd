@@ -47,6 +47,7 @@ const GameSetup = preload("res://scripts/game_setup.gd")
 const HistorySim = preload("res://scripts/history_sim.gd")
 const GameMenu = preload("res://scripts/ui/game_menu.gd")
 const DebugMenu = preload("res://scripts/ui/debug_menu.gd")
+const BugNote = preload("res://scripts/ui/bug_note.gd")
 const Settings = preload("res://scripts/ui/title/settings.gd")
 const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
 const SeasonSave = preload("res://scripts/save/season_save.gd")
@@ -142,6 +143,7 @@ var item_world                 # every item, container and owner (scripts/items/
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
 var debug_menu                 # F1: spawn instruments and other things for testing (scripts/ui/debug_menu.gd)
+var bug_note                   # F2: write a bug report or note, saved with a screenshot and context (scripts/ui/bug_note.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
 var music                      # instruments, playing, listening (scripts/music/music_system.gd)
@@ -420,6 +422,9 @@ func _ready() -> void:
 	debug_menu = DebugMenu.new()
 	debug_menu.sim = self
 	add_child(debug_menu)
+	bug_note = BugNote.new()
+	bug_note.sim = self
+	add_child(bug_note)
 	if replay.is_empty() and (GameSetup.active or Settings.loaded):
 		set_speed(Settings.start_speed)
 	ui.refresh()
