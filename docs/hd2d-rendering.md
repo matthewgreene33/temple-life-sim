@@ -3,7 +3,7 @@
 Runtime side of [disciple-sprites.md](disciple-sprites.md) §2 and §11. The art itself comes from
 `assets/generated/` (see `assets/README.md`); this code draws it in a lit 3D world.
 
-**In the game:** press **O** during a Season for the diorama view (`scripts/render/diorama_view.gd`):
+**In the game:** the diorama view is the default; press **O** during a Season to switch to the flat map and back (`scripts/render/diorama_view.gd`):
 the live temple built by `temple_diorama.gd` from this Season's generated layout, every person as a
 layered sprite with the same look as on the flat map, the day/night cycle on the temple clock.
 The flat map keeps running underneath, so the camera, clicks, follow and the UI all still work.

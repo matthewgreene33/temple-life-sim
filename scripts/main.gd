@@ -141,7 +141,7 @@ var gear                       # hands, scabbards, sleeves, containers, things o
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
-static var diorama_on := false  # the diorama view was on last Season
+static var diorama_on := true   # the diorama view is the default; O turns it off, and that choice carries to the next Season
 var diorama_view               # O: the lit HD-2D diorama view of the Season (scripts/render/diorama_view.gd)
 var debug_menu                 # F1: spawn instruments and other things for testing (scripts/ui/debug_menu.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
@@ -422,7 +422,7 @@ func _ready() -> void:
 	debug_menu = DebugMenu.new()
 	debug_menu.sim = self
 	add_child(debug_menu)
-	if diorama_on:
+	if diorama_on and DisplayServer.get_name() != "headless":   # tests and tools stay on the flat map
 		toggle_diorama()
 	if replay.is_empty() and (GameSetup.active or Settings.loaded):
 		set_speed(Settings.start_speed)
@@ -1356,7 +1356,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				ui.close_board()
 
 
-## O: switch between the flat map and the lit HD-2D diorama (scripts/render/diorama_view.gd).
+## O: switch between the lit HD-2D diorama (the default view) and the flat map (scripts/render/diorama_view.gd).
 ## The view's script is loaded only when it is first wanted, so a problem in it can't stop the
 ## rest of the game from starting. The choice is remembered for the next Season.
 func toggle_diorama() -> void:
