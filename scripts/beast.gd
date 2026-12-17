@@ -15,6 +15,8 @@ const MA = preload("res://scripts/martial_arts.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const BeastLook = preload("res://scripts/render/beast_look.gd")
 const BeastSprite2D = preload("res://scripts/render/beast_sprite_2d.gd")
+const CustomSprite2D = preload("res://scripts/render/custom_beast_sprite_2d.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 
 const GATE := Vector2i(21, 28)
 
@@ -101,6 +103,10 @@ var face := 1.0               # 1 = head to the right, -1 = mirrored toward a ta
 ## art yet still use the hand-drawn shapes in _draw().
 var _art: Node2D = null
 var _art_tried := false
+# ---- hand-made (the Monster Builder, tools/monster_builder; scripts/custom_monsters.gd)
+var custom := false         # built by generate_custom() from a builder spec, not rolled
+var custom_id := ""         # the builder's id for it
+var art_dir := ""           # user:// folder with its rendered sheet.png and sheet.json, or "" for the old drawing
 
 
 # ================================================================ generation
@@ -113,7 +119,7 @@ func generate_from(seed_in: int, first: bool) -> void:
 	if first:
 		base_id = "serpent"
 	else:
-		var keys: Array = D.BASES.keys().filter(func(k): return not D.BASES[k].get("rare", false) or g.randf() < 0.25)
+		var keys: Array = D.BASES.keys().filter(func(k): return not D.BASES[k].get("custom_only", false) and (not D.BASES[k].get("rare", false) or g.randf() < 0.25))
 		base_id = keys[g.randi_range(0, keys.size() - 1)]
 	var base: Dictionary = D.BASES[base_id]
 	color = base["color"]
@@ -204,6 +210,119 @@ func generate_from(seed_in: int, first: bool) -> void:
 	if want == "territory" and abilities.has("eat_qi"):
 		want = "qi"
 	_build_names(g)
+	tile = GATE
+
+
+## Builds a beast from a Monster Builder spec (monster.json "game"): the builder picks its body,
+## name, element, aspects, size and mind; anything it leaves out is rolled from spec.seed, so the
+## same spec always makes the same beast and saves replay it.
+func generate_custom(spec: Dictionary) -> void:
+	custom = true
+	custom_id = str(spec.get("id", ""))
+	seed_value = int(spec.get("seed", 1))
+	art_dir = str(spec.get("art", ""))
+	var g := RandomNumberGenerator.new()
+	g.seed = seed_value
+	base_id = str(spec.get("base", "serpent"))
+	if not D.BASES.has(base_id):
+		base_id = "serpent"
+	var base: Dictionary = D.BASES[base_id]
+	color = base["color"]
+	belly = base["belly"]
+	skill = base["skill"]
+	speed = base["speed"]
+	flies = base.get("flies", false)
+	armor = float(base.get("armor", 0.0))
+	base_moves = base["moves"].duplicate(true)
+	notes.append(base["feel"])
+	# A chimera's head brings its own animal's head moves and parts.
+	var head_base: String = str(spec.get("head_base", ""))
+	if head_base != "" and head_base != base_id and D.BASES.has(head_base):
+		var head_moves: Array = D.BASES[head_base]["moves"].filter(func(m): return str(m.get("needs", "")) == "head")
+		if not head_moves.is_empty():
+			base_moves = base_moves.filter(func(m): return str(m.get("needs", "")) != "head")
+			for m in head_moves:
+				base_moves.append(m.duplicate(true))
+		skill = (skill + float(D.BASES[head_base]["skill"])) * 0.5
+		notes.append("It wears the head of a %s, as if it had always been its own." % str(D.BASES[head_base]["name"]))
+	size_id = str(spec.get("size", ""))
+	if not D.SIZES.has(size_id):
+		size_id = D.SIZES.keys()[0]
+	var sz: Dictionary = D.SIZES[size_id]
+	scale_f = sz["scale"]
+	might = sz["might"]
+	toughness = sz["toughness"]
+	for k in base["parts"]:
+		_add_part(k)
+	var eye_count := 2
+	for k in spec.get("extras", []):
+		if not D.EXTRAS.has(k) or extra_ids.has(k):
+			continue
+		var e: Dictionary = D.EXTRAS[k]
+		extra_ids.append(k)
+		for p in e.get("add", []):
+			_add_part(p)
+		if e.has("eyes"):
+			eye_count = int(e["eyes"])
+		_apply_layer(e)
+	for _i in eye_count:
+		_add_part("eye")
+	element_id = str(spec.get("element", ""))
+	if not D.ELEMENTS.has(element_id):
+		var el_keys: Array = D.ELEMENTS.keys()
+		element_id = el_keys[g.randi_range(0, el_keys.size() - 1)]
+	var el: Dictionary = D.ELEMENTS[element_id]
+	phase = el["phase"]
+	resist_dmg = el["resist_dmg"]
+	weak_dmg = el["weak_dmg"]
+	color = color.lerp(el["tint"], 0.45)
+	glow = el["glow"]
+	armor += float(el.get("armor", 0.0))
+	evasion += float(el.get("evasion", 0.0))
+	base_moves.append(el["move"])
+	abilities[el["ability"]] = true
+	if el["weakness"] != "":
+		weaknesses.append(el["weakness"])
+	for k in spec.get("aspects", []):
+		if not D.ASPECTS.has(k) or aspect_ids.has(k):
+			continue
+		aspect_ids.append(k)
+		var a: Dictionary = D.ASPECTS[k]
+		if a.has("tint"):
+			color = color.lerp(a["tint"], 0.55)
+		if a.has("aura"):
+			aura = a["aura"]
+		if a.has("ability"):
+			abilities[a["ability"]] = true
+		if a.has("resist"):
+			resist_dmg = a["resist"]
+		value *= float(a.get("value", 1.0))
+		for w in a.get("weak", []):
+			if not weaknesses.has(w):
+				weaknesses.append(w)
+		_apply_layer(a)
+	var picked: Array = spec.get("weaknesses", []).filter(func(w): return D.WEAKNESSES.has(w))
+	for w in picked:
+		if not weaknesses.has(w):
+			weaknesses.append(w)
+	if picked.is_empty():
+		var common: Array = D.COMMON_WEAKNESSES.filter(func(w): return not weaknesses.has(w))
+		if not common.is_empty():
+			weaknesses.append(common[g.randi_range(0, common.size() - 1)])
+	temperament = str(spec.get("temperament", ""))
+	if not D.TEMPERAMENTS.has(temperament):
+		var temps: Array = D.TEMPERAMENTS.keys()
+		temperament = temps[g.randi_range(0, temps.size() - 1)]
+	intelligence = str(spec.get("intelligence", ""))
+	if not D.INTELLIGENCE.has(intelligence):
+		intelligence = "dumb"
+	want = D.TEMPERAMENTS[temperament]["want"]
+	if want == "territory" and abilities.has("eat_qi"):
+		want = "qi"
+	_build_names(g)
+	var nm: String = str(spec.get("name", "")).strip_edges()
+	if nm != "":
+		beast_name = nm
 	tile = GATE
 
 
@@ -680,7 +799,11 @@ func _process(delta: float) -> void:
 	position = position.lerp(map.tile_center(tile), minf(1.0, delta * 4.0))
 	if not _art_tried:
 		_art_tried = true
-		if BeastLook.has_art(base_id):
+		if art_dir != "" and CustomMonsters.has_sheet(art_dir):
+			_art = CustomSprite2D.new()
+			add_child(_art)
+			_art.setup(self)
+		elif BeastLook.has_art(base_id) and art_dir == "":
 			_art = BeastSprite2D.new()
 			add_child(_art)
 			_art.setup(self)
@@ -746,7 +869,7 @@ func traits_text() -> String:
 		lines.append("Aspects: " + ", ".join(PackedStringArray(aspect_ids.map(func(k): return str(D.ASPECTS[k]["word"])))))
 	if not extra_ids.is_empty():
 		lines.append("Body parts: " + ", ".join(PackedStringArray(extra_ids.map(func(k): return str(D.EXTRAS[k]["word"])))))
-	var look_now: Dictionary = BeastLook.look_of(self) if BeastLook.has_art(base_id) else {}
+	var look_now: Dictionary = BeastLook.look_of(self) if BeastLook.has_art(base_id) and not custom else {}
 	if not look_now.is_empty():
 		var marks: Array = []
 		if look_now.get("head", "") != "":
@@ -1088,6 +1211,11 @@ func _body_anchors(tt: float) -> Dictionary:
 
 func _draw_body(a: Dictionary, body: Color, bel: Color, dark: Color, tt: float) -> void:
 	match base_id:
+		"tortoise":   # only seen if a hand-made tortoise's art is missing
+			_ellipse(Vector2(0, 6), 34, 12, bel)
+			_ellipse(Vector2(0, -6), 32, 20, body.darkened(0.15))
+			for i in 4:
+				draw_arc(Vector2(-18 + i * 12, -6), 7, PI, TAU, 6, dark, 2.0)
 		"dragon":
 			var n := 14
 			var freq := 3.0

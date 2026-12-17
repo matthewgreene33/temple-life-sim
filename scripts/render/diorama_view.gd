@@ -16,6 +16,8 @@ const HD2DEnvironment = preload("res://scripts/render/hd2d_environment.gd")
 const HD2DCamera = preload("res://scripts/render/hd2d_camera.gd")
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const BeastLook = preload("res://scripts/render/beast_look.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
+const CustomSprite3D = preload("res://scripts/render/custom_beast_sprite_3d.gd")
 const VIGNETTE := preload("res://shaders/hd2d/vignette.gdshader")
 
 const TILE := 32.0
@@ -204,12 +206,17 @@ func _sync_people(_delta: float) -> void:
 func _sync_beast() -> void:
 	var b = null
 	var combat = sim.get("combat")
-	if combat != null and is_instance_valid(combat.beast) and BeastLook.has_art(combat.beast.base_id):
-		b = combat.beast
+	if combat != null and is_instance_valid(combat.beast):
+		var cb = combat.beast
+		if (cb.art_dir != "" and CustomMonsters.has_sheet(cb.art_dir)) or (cb.art_dir == "" and BeastLook.has_art(cb.base_id)):
+			b = cb
 	if beast_view.get("beast") != b and beast_view.has("sprite"):
 		beast_view["sprite"].queue_free()
 		beast_view = {}
 	if b == null or b.state == "gone":
+		return
+	if b.art_dir != "":
+		_sync_custom_beast(b)
 		return
 	var look := BeastLook.look_of(b)
 	var h := look.hash()
@@ -234,6 +241,26 @@ func _sync_beast() -> void:
 	var tint := Color(0.45, 0.45, 0.45) if b.state == "slain" else Color(1, 1, 1, 0.6 if look["translucent"] else 1.0)
 	if spr.tint != tint:
 		spr.tint = tint
+
+
+## A hand-made monster from the Monster Builder: its rendered frames (custom_beast_sprite_3d.gd).
+func _sync_custom_beast(b) -> void:
+	if beast_view.is_empty():
+		var s = CustomSprite3D.new()
+		vp.add_child(s)
+		s.setup(b.art_dir, float(b.scale_f))
+		beast_view = {"beast": b, "sprite": s, "look_hash": 0}
+	var spr = beast_view["sprite"]
+	spr.visible = b.is_visible_in_tree()
+	var p: Vector2 = b.global_position
+	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
+	spr.facing = b.facing4
+	var af: Array = b.anim_frame()
+	if int(af[1]) >= 0:
+		spr.show_frame(af[0], int(af[1]))
+	else:
+		spr.play(af[0])
+	spr.tint = Color(0.45, 0.45, 0.45) if b.state == "slain" else Color(1, 1, 1, 0.6 if b.look.get("translucent", false) else 1.0)
 
 
 ## A roof fades away while someone is inside its building or the mouse points into it, the

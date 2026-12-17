@@ -10,6 +10,7 @@ extends RefCounted
 
 const D = preload("res://scripts/beast_data.gd")
 const Beast = preload("res://scripts/beast.gd")
+const GameSetup = preload("res://scripts/game_setup.gd")
 
 const OMEN_LEAD_MIN := 90.0          # first omen at least this long before arrival, if there's time
 const ABILITY_EVERY := 20.0
@@ -33,6 +34,7 @@ var bargained_this_visit := false
 var _ability_acc := 0.0
 var _speech_acc := 0.0
 var _trophy_id := 100000
+var customs := {}         # seed -> Monster Builder spec, for monsters summoned from the F1 menu
 
 
 # ================================================================ before it comes: omens and research
@@ -143,12 +145,34 @@ func _build(spec: Dictionary):
 	b.sim = sim
 	b.map = sim.map
 	b.rng = rng
-	b.generate_from(int(spec["seed"]), bool(spec["first"]))
+	var made := custom_spec(int(spec["seed"]))
+	if not made.is_empty():
+		b.generate_custom(made)
+	else:
+		b.generate_from(int(spec["seed"]), bool(spec.get("first", false)))
 	_ensure_lore(b)
 	return b
 
 
+## The Monster Builder spec for a seed, if that beast is hand-made (New Game screen or F1 menu).
+func custom_spec(seed_in: int) -> Dictionary:
+	if customs.has(seed_in):
+		return customs[seed_in]
+	if GameSetup.active:
+		for m in GameSetup.monsters:
+			if int(m.get("seed", 0)) == seed_in:
+				return m
+	return {}
+
+
 func _choose_next() -> Dictionary:
+	# Monster Builder monsters ticked on the New Game screen come first, in order, each once
+	# (an escaped one can still come back, like any beast).
+	if GameSetup.active:
+		for m in GameSetup.monsters:
+			var s := int(m.get("seed", 0))
+			if not lore.has(s) or int(lore[s]["visits"]) == 0:
+				return {"seed": s, "first": false}
 	var returning: Array = []
 	for s in lore.keys():
 		if lore[s]["fate"] == "escaped" or lore[s]["fate"] == "driven off":
@@ -187,6 +211,14 @@ func prepare_road_pursuit(seed_value: int) -> bool:
 	_omens_for(b)
 	b.free()
 	return true
+
+
+## F1 menu: the next beast is this hand-made one (combat.summon_beast() then brings it at once).
+func queue_custom(spec: Dictionary) -> void:
+	var s := int(spec.get("seed", 1))
+	customs[s] = spec
+	pending = {"seed": s, "first": false}
+	omens.clear()
 
 
 ## combat.summon_beast() takes the prepared beast (or makes one on the spot, e.g. the B key).

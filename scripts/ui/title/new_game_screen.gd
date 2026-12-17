@@ -12,6 +12,7 @@ const GameSetup = preload("res://scripts/game_setup.gd")
 const TempleMinimap = preload("res://scripts/ui/title/temple_minimap.gd")
 const CharacterMaker = preload("res://scripts/ui/title/character_maker.gd")
 const SwordMaker = preload("res://scripts/ui/title/sword_maker.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 
 var library: Array = []         # every hand-made character (user://characters.json)
 var included := {}              # library index -> true: in this game
@@ -45,6 +46,9 @@ var swords_in := {}             # sword_library index -> true: on the weapon rac
 var _swords_box: VBoxContainer
 var _sword_maker
 var _sword_index := -1
+var monster_list: Array = []    # Monster Builder monsters in user://monsters (custom_monsters.gd)
+var monsters_in := {}           # monster id -> true: comes to this Season
+var _monsters_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -183,6 +187,20 @@ func _ready() -> void:
 	smake.pressed.connect(open_sword_maker.bind(-1))
 	right.add_child(smake)
 
+	right.add_child(Style.label("Monsters from the Monster Builder", 18, Style.GOLD))
+	right.add_child(Style.label("Ticked monsters come as this Season's Great Beasts, top first, before any wild ones.", 12, Color(1, 1, 1, 0.6)))
+	var mscroll := ScrollContainer.new()
+	mscroll.custom_minimum_size = Vector2(0, 90)
+	right.add_child(mscroll)
+	_monsters_box = VBoxContainer.new()
+	_monsters_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mscroll.add_child(_monsters_box)
+	var mreload := Button.new()
+	mreload.text = "Reload monsters"
+	mreload.tooltip_text = "Pick up monsters sent from the Monster Builder while this screen was open"
+	mreload.pressed.connect(reload_monsters)
+	right.add_child(mreload)
+
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	bottom.add_theme_constant_override("separation", 12)
@@ -228,6 +246,9 @@ func _ready() -> void:
 	_sword_maker.cancelled.connect(_close_maker)
 	add_child(_sword_maker)
 	_rebuild_swords()
+	for m in GameSetup.monsters:
+		monsters_in[str(m.get("id", ""))] = true
+	reload_monsters()
 
 	# Characters picked last time stay picked.
 	for ch in GameSetup.characters:
@@ -563,6 +584,37 @@ func _delete_sword(i: int) -> void:
 	_rebuild_swords()
 
 
+# ---------------------------------------------------------------- monsters
+
+func reload_monsters() -> void:
+	monster_list = CustomMonsters.list()
+	for ch in _monsters_box.get_children():
+		ch.queue_free()
+	if monster_list.is_empty():
+		_monsters_box.add_child(Style.label("None yet. Open the Monster Builder and press Send to game.", 14, Color(1, 1, 1, 0.6)))
+	for m in monster_list:
+		var id: String = str(m["id"])
+		if not monsters_in.has(id) and bool(m.get("come", true)) and not _seen_monsters.has(id):
+			monsters_in[id] = true   # new monsters start ticked
+		_seen_monsters[id] = true
+		var inc := CheckBox.new()
+		var nm: String = str(m.get("name", "")) if str(m.get("name", "")) != "" else id
+		inc.text = "%s  (%s)" % [nm, str(m.get("base", "beast")).capitalize()]
+		inc.button_pressed = monsters_in.has(id)
+		inc.toggled.connect(_monster_ticked.bind(id))
+		_monsters_box.add_child(inc)
+
+
+var _seen_monsters := {}
+
+
+func _monster_ticked(on: bool, id: String) -> void:
+	if on:
+		monsters_in[id] = true
+	else:
+		monsters_in.erase(id)
+
+
 # ---------------------------------------------------------------- begin
 
 ## Copies the choices into GameSetup (the title screen then starts the Season).
@@ -588,6 +640,9 @@ func apply_to_setup() -> void:
 	for i in skeys:
 		if i < sword_library.size():
 			GameSetup.swords.append(sword_library[i].duplicate(true))
+	for m in monster_list:
+		if monsters_in.has(str(m["id"])):
+			GameSetup.monsters.append(m.duplicate(true))
 
 
 func _begin() -> void:

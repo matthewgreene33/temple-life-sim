@@ -44,6 +44,7 @@ static var play_as := -1             # index into characters of the one the play
 static var start_watch := false
 static var playable_elder_start := true
 static var swords: Array = []        # hand-made swords for this game: they wait on the weapon rack
+static var monsters: Array = []      # Monster Builder monsters for this game (custom_monsters.gd specs): they come first, in order
 
 
 static func reset() -> void:
@@ -58,6 +59,7 @@ static func reset() -> void:
 	start_watch = false
 	playable_elder_start = true
 	swords = []
+	monsters = []
 
 
 static func size_scale() -> float:
@@ -67,7 +69,7 @@ static func size_scale() -> float:
 static func to_dict() -> Dictionary:
 	return {"active": active, "season_seed": season_seed, "temple_size": temple_size, "disciples": disciples,
 		"elders": elders, "history_years": history_years, "characters": characters.duplicate(true),
-		"play_as": play_as, "start_watch": start_watch, "swords": swords.duplicate(true),
+		"play_as": play_as, "start_watch": start_watch, "swords": swords.duplicate(true), "monsters": monsters.duplicate(true),
 		"playable_elder_start": playable_elder_start}
 
 
@@ -93,6 +95,9 @@ static func from_dict(d: Dictionary) -> void:
 	for s in d.get("swords", []):
 		if s is Dictionary:
 			swords.append(s)
+	for m in d.get("monsters", []):
+		if m is Dictionary:
+			monsters.append(m)
 
 
 ## Characters placed in the cast (the one the player plays arrives separately, as the newcomer).

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Assemble the Windows Monster Builder folder (no Python install needed on the player's PC).
+#   tools/monster_builder/package_windows.sh OUT_DIR PYTHON_DIR DLL_DIR
+# PYTHON_DIR: the "tools" folder of the nuget "python" package (3.12, Windows x64) with numpy, scipy,
+#             pillow and threadpoolctl Windows wheels unzipped into Lib/site-packages.
+# DLL_DIR:    the engines' raymarch.c files cross-compiled with x86_64-w64-mingw32-gcc, named the way
+#             each engine looks for them (tortoise_raymarch_<sha1[:12]>_0.so, mantis_raymarch_<sha1[:12]>_0.so).
+set -euo pipefail
+OUT=$1; PY=$2; DLL=$3
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+MB="$OUT/MonsterBuilder"
+rm -rf "$MB"; mkdir -p "$MB/app/engines" "$MB/app/dll"
+cp -r "$PY" "$MB/python"
+cp "$REPO"/tools/monster_builder/{monster_builder.py,animals.py,chimera.py,ui.html,game_data.json} "$MB/app/"
+cp "$DLL"/*.so "$MB/app/dll/"
+copy_engine() { cp -r "$1" "$MB/app/engines/$2"; find "$MB/app/engines/$2" -name __pycache__ -prune -exec rm -rf {} +; }
+copy_engine "$REPO/docs/art/tortoise/rim_finished" tortoise
+copy_engine "$REPO/docs/art/mantis/restored" mantis
+mkdir -p "$MB/app/engines/serpent" "$MB/app/engines/palettes"
+cp "$REPO"/assets/generated/beasts/serpent/*.{png,json} "$MB/app/engines/serpent/"
+cp "$REPO"/assets/generated/palettes/palettes.{png,json} "$MB/app/engines/palettes/"
+printf '@echo off\r\ntitle Temple Life Sim - Monster Builder\r\ncd /d "%%~dp0"\r\n"%%~dp0MonsterBuilder\\python\\python.exe" "%%~dp0MonsterBuilder\\app\\monster_builder.py" %%*\r\nif errorlevel 1 pause\r\n' > "$OUT/Monster Builder.bat"
+echo "Monster Builder packaged in $MB"

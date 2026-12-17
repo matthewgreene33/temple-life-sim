@@ -18,6 +18,7 @@ const BODY_CLEARANCE := {
 	"ape": Vector2(40, 71), "toad": Vector2(68, 62),
 	"centipede": Vector2(28, 22), "carp": Vector2(36, 48),
 	"dragon": Vector2(28, 45), "mantis": Vector2(82, 72),
+	"tortoise": Vector2(84, 64),
 }
 
 ## shape: which drawing routine to use. speed: tiles per game minute. arrive: where it enters.
@@ -88,6 +89,16 @@ const BASES := {
 		"moves": [{"name": "scythe arms", "anim": "scythe", "verb": "scythes", "dmg": "cut", "power": 1.6, "needs": "arm"},
 			{"name": "praying strike", "anim": "praying", "verb": "strikes", "dmg": "cut", "power": 1.2, "needs": "arm", "effect": "combo"}],
 		"feel": "It holds its blades together as if it were praying. It is not praying."},
+	# Only comes as a hand-made monster from the Monster Builder (tools/monster_builder), whose art
+	# generator draws it; the Season's own rolls never pick it ("custom_only").
+	"tortoise": {"name": "Great Tortoise", "skill": 0.5, "speed": 1, "arrive": "gate", "shape": "tortoise", "custom_only": true,
+		"color": Color(0.45, 0.42, 0.30), "belly": Color(0.75, 0.68, 0.48), "covering": "shell",
+		"parts": ["head", "body", "leg", "leg", "leg", "leg", "tail"],
+		"moves": [{"name": "snapping beak", "verb": "snaps at", "dmg": "cut", "power": 1.5, "needs": "head"},
+			{"name": "shell charge", "verb": "rams its shell into", "dmg": "bruise", "power": 1.7, "needs": "body", "effect": "stun"},
+			{"name": "stamp", "verb": "stamps on", "dmg": "bruise", "power": 1.3, "needs": "leg"}],
+		"armor": 0.25,
+		"feel": "It has been walking towards the temple for a hundred years. Today it arrived."},
 }
 
 ## How much damage a part can take, and its display name, by kind.
@@ -333,6 +344,7 @@ const TRACKS := {
 	"toad": "a round flattened patch of grass, and slime", "centipede": "hundreds of tiny holes in a line, like stitches",
 	"carp": "fish scales the size of plates around the well", "dragon": "clouds that circle the peak and will not leave",
 	"mantis": "bamboo cut clean at shoulder height, a whole grove of it",
+	"tortoise": "footprints like millstones, and a path where the trees were pushed aside",
 }
 const LIVESTOCK := ["Three goats gone from the lower village. Only the bells were found.", "A farmer's ox was found in a tree.",
 	"The chickens at the foot of the steps will not stop screaming.", "The lower village dogs all ran away in the same direction.",

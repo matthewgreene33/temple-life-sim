@@ -8,3 +8,5 @@ mono_crash.*.json
 .DS_Store
 Thumbs.db
 *.import
+__pycache__/
+tools/monster_builder/my_monsters/
