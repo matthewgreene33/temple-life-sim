@@ -145,9 +145,16 @@ static func sheet_text(d, viewer_id: int, all_seeing: bool) -> String:
 	var s := "On their back: %s.\n" % looks
 	if lvl == 0:
 		return s + "[i]You don't know anything else about it.[/i]\n"
-	s += "It is called [color=#%s]%s[/color].\n" % [col, b.blade_name]
+	s += "It is called [color=#%s]%s[/color]%s.\n" % [col, b.blade_name, (", a %s" % b.kind_name) if str(b.get("kind_name")) != "" else ""]
 	if lvl >= 2:
 		s += b.legend_told + "\n"
+		if b.has_method("move_names"):
+			s += "Its techniques: %s.\n" % ", ".join(PackedStringArray(b.move_names()))
+			if not b.broken_parts().is_empty():
+				s += "Damage: %s.\n" % b.part_report()
+			var seen: Array = b.banes.filter(func(x): return all_seeing or b.banes_known.has(x))
+			if not seen.is_empty():
+				s += "Weaker against: %s.\n" % ", ".join(PackedStringArray(seen.map(func(x): return str(b.BANES[x]["name"]))))
 	if lvl >= 3 and not b.spirit.is_empty():
 		s += "[color=#c0a0ff]%s[/color]\n" % spirit_text(b)
 	if all_seeing:

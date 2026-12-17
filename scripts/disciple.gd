@@ -234,7 +234,8 @@ func label() -> String:
 
 func combat_skill() -> float:
 	var sword: float = 0.06 if sim != null and sim.get("gear") != null and sim.gear.holds_sword(self) else 0.0
-	return fighting + sword + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0) \
+	var bd = blade.get("data", null) if blade is Dictionary else null
+	return fighting + sword + (0.1 + (float(bd.skill) if bd != null else 0.0) if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0) \
 		- 0.3 * limb("eyes") - 0.08 * worst_arm() - 0.08 * worst_leg()
 
 
@@ -257,8 +258,20 @@ func pick_move(r: RandomNumberGenerator) -> Dictionary:
 				sig["effect"] = blade["effect"]
 		return sig
 	if blade != null and r.randf() < 0.6:
-		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.9 if blade.has("sealed_beast") else 1.5, "effect": blade["effect"], "blade": true,
-			"aim": "any", "element": style.get("element", "")}
+		# A generated blade fights with its own techniques (blade.gd pick_move): its form's, its
+		# extras', its material's and its aspects', minus any whose part has broken off.
+		var bd = blade.get("data", null)
+		if bd != null and bd.has_method("pick_move"):
+			var bm: Dictionary = bd.pick_move(r, id)
+			if not bm.is_empty():
+				if blade.has("sealed_beast"):
+					bm["power"] = float(bm["power"]) * 1.25
+				if not bm.has("aim"):
+					bm["aim"] = "any"
+				return bm
+		else:
+			return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.9 if blade.has("sealed_beast") else 1.5, "effect": blade["effect"], "blade": true,
+				"aim": "any", "element": style.get("element", "")}
 	return MartialArts.pick_style_move(r, style)
 
 

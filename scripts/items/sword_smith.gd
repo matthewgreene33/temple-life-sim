@@ -16,6 +16,38 @@ extends RefCounted
 ##   SwordSmith.draw_sheathed(...)      the sword in its scabbard, drawn in code over/under the sprite
 
 const SwordArt = preload("res://scripts/items/sword_art.gd")
+const BladeShapes = preload("res://scripts/items/blade_shapes.gd")
+
+## Each style's usual body and tip (blade_shapes.gd), and the silhouettes and points a smith might
+## vary it with. Everyday swords mostly keep the usual shape; good ones vary more.
+const STYLE_SHAPES := {
+	"jian": {"body": "straight/plain", "tip": "spear/plain", "sils": ["straight", "tapering", "leaf", "waisted", "stepped"], "points": ["spear", "leaf", "clipped", "needle"]},
+	"dao": {"body": "broadening/plain", "tip": "upswept/plain", "sils": ["broadening", "straight", "oxtail", "curved"], "points": ["upswept", "clipped", "angled", "chisel"]},
+	"liuye": {"body": "curved/plain", "tip": "upswept/plain", "sils": ["curved", "recurved", "tapering"], "points": ["upswept", "crescent", "clipped"]},
+	"dadao": {"body": "broadening/plain", "tip": "angled/plain", "sils": ["broadening", "straight", "oxtail", "stepped"], "points": ["angled", "square", "chisel", "round"]},
+	"needle": {"body": "tapering/plain", "tip": "needle/plain", "sils": ["tapering", "straight", "waisted"], "points": ["needle", "spear"]},
+	"flame": {"body": "wavy/plain", "tip": "spear/plain", "sils": ["wavy"], "points": ["spear", "leaf", "crescent"]},
+	"oxtail": {"body": "oxtail/plain", "tip": "upswept/plain", "sils": ["oxtail", "broadening"], "points": ["upswept", "crescent", "clipped"]},
+	"zhanmadao": {"body": "straight/plain", "tip": "angled/plain", "sils": ["straight", "stepped", "tapering"], "points": ["angled", "chisel", "clipped"]},
+	"butterfly": {"body": "broadening/plain", "tip": "upswept/plain", "sils": ["broadening", "leaf", "oxtail"], "points": ["upswept", "clipped", "round"]},
+}
+
+
+## A body and tip for an everyday sword of this style: the usual shape, or a smith's variation.
+static func everyday_shape(rng: RandomNumberGenerator, style: String, grade: String) -> Array:
+	var st: Dictionary = STYLE_SHAPES.get(style, {})
+	if st.is_empty():
+		return ["", ""]
+	var vary: float = {"practice": 0.1, "plain": 0.25, "fine": 0.5, "masterwork": 0.8, "legendary": 1.0}.get(grade, 0.3)
+	var body: String = st["body"]
+	var tip: String = st["tip"]
+	if rng.randf() < vary:
+		var spines: Array = BladeShapes.SPINES.keys()
+		body = "%s/%s" % [_pick(rng, st["sils"]), "plain" if rng.randf() < 0.5 else _pick(rng, spines)]
+	if rng.randf() < vary:
+		var txs: Array = BladeShapes.TIP_EXTRAS.keys()
+		tip = "%s/%s" % [_pick(rng, st["points"]), "plain" if rng.randf() < 0.6 else _pick(rng, txs)]
+	return [body, tip]
 
 const FORMS := {
 	"jian": {"name": "jian", "long": "straight double-edged jian", "power": 1.0, "speed": 1.0, "length": 16.0},
@@ -39,6 +71,10 @@ const METALS := {
 	"crystal": {"name": "crystal", "palette": "bright_steel", "tint": Color(0.85, 0.95, 1.0), "blade": "crystal", "everyday": false},
 	"beast_bone": {"name": "beast bone", "palette": "steel", "tint": Color(0.93, 0.88, 0.76), "blade": "beast_bone", "everyday": false},
 	"beast_horn": {"name": "beast horn", "palette": "dark_iron", "tint": Color(0.50, 0.40, 0.30), "blade": "beast_horn", "everyday": false},
+	"peach_wood": {"name": "peach wood", "palette": "bronze", "tint": Color(0.72, 0.45, 0.36), "blade": "peach_wood", "everyday": false},
+	"sea_iron": {"name": "sea iron", "palette": "dark_iron", "tint": Color(0.45, 0.62, 0.68), "blade": "sea_iron", "everyday": false},
+	"cinnabar_steel": {"name": "cinnabar steel", "palette": "bronze", "tint": Color(0.85, 0.30, 0.22), "blade": "cinnabar_steel", "everyday": false},
+	"gilded": {"name": "gilded steel", "palette": "bronze", "tint": Color(0.95, 0.78, 0.32), "blade": "", "everyday": false},
 }
 ## Seven blade styles. len/w: base length and width in drawing units (scaled by the sword's own
 ## length and width); form: the sprite-sheet blade shape it is closest to.
@@ -78,6 +114,7 @@ const LACQUERS := {
 	"white": {"name": "white ray-skin", "col": Color(0.82, 0.80, 0.72)},
 	"leather": {"name": "leather", "col": Color(0.30, 0.18, 0.10)},
 	"gold": {"name": "gold-lacquered", "col": Color(0.70, 0.52, 0.16)},
+	"iron": {"name": "solid iron", "col": Color(0.30, 0.31, 0.34)},
 }
 const GRADES := {
 	"practice": {"name": "practice", "quality": 0.6, "value": 2.0},
@@ -157,6 +194,16 @@ static func forge(rng: RandomNumberGenerator, opts: Dictionary = {}) -> Dictiona
 		s["smith"] = "Master %s of %s" % [_pick(rng, SMITH_SURNAMES), _pick(rng, SMITH_PLACES)]
 	if s["name"] == "":
 		s["name"] = _name_for(rng, s)
+	if not s.has("body"):
+		var sh := everyday_shape(rng, str(s["style"]), grade)
+		s["body"] = sh[0]
+		s["tip"] = sh[1]
+	# Good smiths add a flourish now and then: rings on a saber's back, a blood groove, nine tassels.
+	if not s.has("deco") and grade in ["fine", "masterwork", "legendary"] and rng.randf() < (0.15 if grade == "fine" else 0.4):
+		var pool: Array = ["groove", "tassels", "stars", "sutra"]
+		if str(s["style"]) in ["dao", "oxtail", "dadao", "zhanmadao", "liuye"]:
+			pool += ["rings", "rings", "saw"]
+		s["deco"] = [_pick(rng, pool)]
 	s["desc"] = describe(s)
 	return s
 
@@ -198,9 +245,34 @@ static func describe(s: Dictionary) -> String:
 		t += " and a %s %s tassel" % [str(s["tassel"]) if s["tassel"] != "bead" else "beaded", str(s.get("silk", "red"))]
 	t = ("an " if t.substr(0, 1) in ["a", "e", "i", "o", "u"] else "a ") + t
 	t += ", in a %s scabbard" % LACQUERS.get(s.get("lacquer", "brown"), LACQUERS["brown"])["name"]
+	if str(s.get("body", "")) != "" and str(s.get("tip", "")) != "":
+		t += ". Its blade: " + BladeShapes.describe(str(s["body"]), str(s["tip"]))
+	var extra: Array = []
+	for d in s.get("deco", []):
+		if DECO_WORDS.has(d):
+			extra.append(DECO_WORDS[d])
+	if not extra.is_empty():
+		t += ". It has " + (", ".join(PackedStringArray(extra.slice(0, extra.size() - 1))) + " and " if extra.size() > 1 else "") + str(extra[extra.size() - 1])
+	var br: Array = s.get("broken", [])
+	if br.has("edge"):
+		t += ". It is broken"
+	elif br.has("tip"):
+		t += ". Its tip is snapped off"
 	if str(s.get("glow", "")) != "":
 		t += ". There is a faint light in the steel"
 	return t
+
+
+## How each decoration (sword_art.gd) is said in a description.
+const DECO_WORDS := {"rings": "nine iron rings on its spine", "saw": "a saw-toothed back", "hook": "a barb at the tip",
+	"fork": "a forked tip", "eye": "an eye set in the guard", "comb": "a rooster's crest for a guard",
+	"stars": "seven gold stars set down the blade", "sutra": "a sutra carved down the blade", "groove": "a deep blood groove",
+	"holes": "holes pierced down the blade", "chain": "a chain hanging from the pommel", "pommel_blade": "a second blade in the pommel",
+	"tassels": "nine silk tassels", "rime": "frost along its edge", "sparks": "sparks crawling along it", "embers": "embers drifting off it",
+	"veins": "red veins in the steel", "song": "a faint hum", "tears": "water running down it like tears", "smoke": "shadow clinging to it",
+	"sheen": "a mirror polish", "petals": "petals falling from it", "ghost": "a blade you can half see through",
+	"ribs": "ribs of bone along it", "drips": "green drops beading on the edge", "qi": "a thin green mist pulled toward it",
+	"gold": "gilding from guard to tip", "echoes": "more of it than there should be"}
 
 
 ## How much a sword in hand helps in a fight (gear.sword_bonus).
@@ -213,35 +285,60 @@ static func fight_bonus(s: Dictionary) -> float:
 ## The look of a legendary blade (blade.gd): its form and material decide the shape and colour,
 ## its power the glow. Anything else (guard, tassel, scabbard) is rolled once and kept on the blade.
 const BLADE_FORM_SPRITE := {"jian": "jian", "dao": "dao", "twin": "liuye", "great": "dadao", "needle": "jian",
-	"fan": "dagger", "cane": "jian", "whip": "liuye"}
+	"fan": "dagger", "cane": "jian", "whip": "liuye", "hook": "jian", "liuye": "liuye"}
 const BLADE_MATERIAL_METAL := {"star_iron": "star_iron", "black_iron": "black_iron", "jade": "jade", "bronze": "bronze",
-	"crystal": "crystal", "beast_bone": "beast_bone", "beast_horn": "beast_horn", "meteoric_silver": "meteoric_silver"}
+	"crystal": "crystal", "beast_bone": "beast_bone", "beast_horn": "beast_horn", "meteoric_silver": "meteoric_silver",
+	"peach_wood": "peach_wood", "sea_iron": "sea_iron", "cinnabar_steel": "cinnabar_steel"}
 
 
 ## A legendary blade's look follows its story: its form and material decide the shape and colour,
 ## its powers the jewel and glow, a sealed beast or a slain one the guard, an old master the grip.
 const BLADE_FORM_STYLE := {"jian": "jian", "dao": "oxtail", "twin": "butterfly", "great": "zhanmadao", "needle": "needle",
-	"fan": "hook", "cane": "jian", "whip": "flame"}
+	"fan": "hook", "cane": "jian", "whip": "flame", "hook": "hook", "liuye": "liuye"}
 const ASPECT_JEWEL := {"frost": "sapphire", "thunder": "amber", "burning": "ruby", "thirsting": "ruby", "singing": "jade",
-	"weeping": "pearl", "shadow": "onyx", "mirror": "pearl", "gentle": "jade"}
+	"weeping": "pearl", "shadow": "onyx", "mirror": "pearl", "gentle": "jade", "ghost": "pearl", "bone": "pearl",
+	"venom": "jade", "jade_hunger": "jade", "golden": "amber", "myriad": "sapphire"}
 const ASPECT_LOOK := {"frost": {"silk": "white", "lacquer": "white"}, "burning": {"style": "flame", "silk": "red", "lacquer": "cinnabar"},
 	"thirsting": {"silk": "red", "lacquer": "black", "wrap": "red_cord"}, "thunder": {"silk": "gold", "guard": "wing"},
 	"shadow": {"silk": "black", "lacquer": "black", "guard_metal": "black_iron"}, "weeping": {"silk": "blue", "guard": "lotus"},
 	"singing": {"silk": "jade", "guard": "cloud"}, "mirror": {"guard_metal": "silver", "guard": "disc"}, "gentle": {"silk": "white", "guard": "lotus"}}
 
 
-static func for_blade(b, rng: RandomNumberGenerator) -> Dictionary:
+static func for_blade(b, _rng: RandomNumberGenerator = null) -> Dictionary:
+	# Seeded by the blade itself, so the same blade always looks the same: on a back, on a stand,
+	# in the sword maker, and again after it is chipped.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([str(b.blade_name), str(b.kind_name), str(b.form), str(b.material)])
 	var s := forge(rng, {"grade": "legendary", "style": BLADE_FORM_STYLE.get(b.form, "jian")})
 	s["metal"] = BLADE_MATERIAL_METAL.get(b.material, "steel")
-	# Its powers: the strongest first, so it wins.
+	# Its layers (blade.gd build_body): every extra and aspect brings its own look, the strongest
+	# aspect last so it wins. A great-sword or needle keeps its shape whatever its powers say.
+	if b.look.is_empty():
+		b.build_body()
 	var asp: Array = b.aspects.duplicate()
 	asp.reverse()
 	for a in asp:
-		for k in ASPECT_LOOK.get(a, {}).keys():
-			if k == "style" and b.form in ["great", "needle"]:
-				continue
-			s[k] = ASPECT_LOOK[a][k]
 		s["jewel"] = ASPECT_JEWEL.get(a, s["jewel"])
+	for k in b.look.keys():
+		if k == "deco":
+			continue
+		if k == "style" and (b.form in ["great", "needle", "hook", "fan", "twin"] or str(b.look[k]) == ""):
+			continue
+		s[k] = b.look[k]
+	for k in ASPECT_LOOK.get(b.primary_aspect(), {}).keys():
+		if k != "style" or not (b.form in ["great", "needle", "hook", "fan", "twin"]):
+			s[k] = ASPECT_LOOK[b.primary_aspect()][k]
+	if b.form in ["great", "needle", "hook", "fan", "twin"]:
+		s["style"] = BLADE_FORM_STYLE.get(b.form, s["style"])
+	s["deco"] = Array(b.look.get("deco", [])).duplicate()
+	s["body"] = str(b.get("body_shape"))
+	s["tip"] = str(b.get("tip_shape"))
+	s["broken"] = b.broken_parts()
+	s["chipped"] = b.chipped_parts()
+	s["snapped"] = b.is_broken()
+	s["kind_name"] = b.kind_name
+	if b.has_aspect("golden"):
+		s["metal"] = "gilded"
 	if b.form == "great":
 		s["width"] = maxf(float(s["width"]), 1.1)
 		s["length"] = maxf(float(s["length"]), 1.1)
@@ -272,6 +369,13 @@ static func for_blade(b, rng: RandomNumberGenerator) -> Dictionary:
 	if b.curse != "":
 		s["jewel"] = "onyx"
 		s["silk"] = "black"
+	if b.has_extra("beast_mouth"):
+		s["guard"] = "beast"
+	if b.has_extra("dragon_coil"):
+		s["grip"] = "dragon"
+	if b.rank == "heaven":
+		s["length"] = maxf(float(s["length"]), 1.12)
+		s["guard_metal"] = "gold" if str(s.get("guard_metal", "")) in ["iron", "brass"] else s["guard_metal"]
 	s["glow"] = b.glow.to_html(false) if b.primary_aspect() != "" else ""
 	s["name"] = b.blade_name
 	if not s.has("silk") or rng.randf() < 0.2:
