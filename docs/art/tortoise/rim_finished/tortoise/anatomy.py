@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from . import engine, shell as SH
 from .heads import NATURAL_HEADS, build_head
+from .claws import attach_claw
 V = lambda *a: np.array(a, float)
 SKIN, CLAW, EYE, PLASTRON = 0, 1, 2, 3
 
@@ -38,6 +39,8 @@ class Tortoise:
     hhip: tuple=(13,-3,-20); hknee: tuple=(22,11,-21); hfoot: tuple=(20.5,0,-25); hrad: tuple=(9.2,8.4,7.2); hpaw: tuple=(7.4,3.6,7.4)
     toe: float=20.                           # feet turn out by this many degrees
     claw: float=1.
+    claw_profile: str | None=None
+    leg_profile: str | None=None; leg_exact: bool=False; leg_shield: float=1.; leg_muscle: float=0.
     # neck: control points relative to the shell frame; head follows the last one
     neck: tuple=((0,-3,20),(0,-2.5,34),(0,5.5,45)); nrad: tuple=(8.6,7.2,6.4); wrinkle: float=.55
     neck_arc_texture: bool=False; wrinkle_spacing: float=4.6; neck_hood: float=0.; full_skin_wrinkles: bool=False
@@ -48,12 +51,13 @@ class Tortoise:
     scale: float=4.2; scale_amp: float=.28
     # Independent material slots, None preserves legacy or inherits shell.
     skin_material: str | None=None; shell_material: str | None=None
-    scute_material: str | None=None; rim_material: str | None=None
+    scute_material: str | None=None; rim_material: str | None=None; claw_material: str | None=None
 
 @dataclass
 class Pose:
     """Offsets from the standing rest pose. Feet stay where they are planted unless moved explicitly."""
     body: tuple=(0,0,0); body_pitch: float=0.; neck: tuple=(0,0,0); head_yaw: float=0.; head_pitch: float=0.
+    leg_reserve: float=1.
     feet: dict=field(default_factory=lambda: dict(fl=(0,0,2.5), fr=(0,0,-2.5), hl=(0,0,-2.), hr=(0,0,2.)))
 
 def ik(h, f, l1, l2, pole):
@@ -111,18 +115,35 @@ def build(T, pose=None):
             own = nm+side+'_leg'; m = V(sg,1,1); hr = V(*hp)*m+V(0,T.rim,0); kr = V(*kn)*m; fr_ = V(*ft)*m+V(0,paw[1]*1.15,0)
             l1, l2 = 1.09*np.linalg.norm(kr-hr), 1.09*np.linalg.norm(fr_-kr);   # 9% bend in reserve
             hip = body.at(V(*hp)*m); foot = fr_+V(*pose.feet.get(nm+side,(0,0,0)))
-            knee = ik(hip, foot, l1, l2, kr-(hr+fr_)/2); ref = V(sg*.35,0,1) if fore else V(sg*.8,0,.5)
+            if T.leg_exact:
+                # Rest knee is an explicit anatomical anchor. Use the same two lengths for IK.
+                fr_[1]=max(fr_[1],rad[2],paw[1]*1.25)
+                foot=fr_+V(*pose.feet.get(nm+side,(0,0,0)))
+                l1,l2=pose.leg_reserve*np.linalg.norm(kr-hr),pose.leg_reserve*np.linalg.norm(fr_-kr)
+                knee=kr if pose.leg_reserve==1. and np.allclose(hip,hr) and np.allclose(foot,fr_) else ik(hip,foot,l1,l2,kr-(hr+fr_)/2)
+            else: knee = ik(hip, foot, l1, l2, kr-(hr+fr_)/2)
+            ref = V(sg*.35,0,1) if fore else V(sg*.8,0,.5)
             up, lo = seg(hip, knee, ref+V(0,.3,0)), seg(knee, foot, ref); frames[own+'_up'], frames[own+'_lo'] = up, lo; L1, L2 = l1, np.linalg.norm(foot-knee)
             add(own, up, 1, (0,0,0), (0,0,L1), rad[0], rad[1], blend=2.5, pat=1, amp=sa*.8, size=sc)
             add(own, lo, 1, (0,0,0), (0,0,L2), rad[1], rad[2], blend=2.2, pat=3 if fore else 1, amp=sa*(1.5 if fore else 1), size=sc)
-            if fore: add(own, lo, 0, (0,rad[1]*.28,L2*.45), (rad[1]*.98, rad[1]*.80, L2*.62), blend=2., pat=3, amp=sa*1.5, size=sc)   # broad forearm shield
+            if fore and T.leg_shield:
+                k=T.leg_shield
+                add(own, lo, 0, (0,rad[1]*.28*k,L2*.45), (rad[1]*.98*k, rad[1]*.80*k, L2*.62), blend=2., pat=3, amp=sa*1.5, size=sc)
+            if T.leg_muscle:
+                k=T.leg_muscle
+                add(own,up,0,(0,rad[0]*.18,L1*.34),(rad[0]*(.88+.23*k),rad[0]*(.85+.25*k),max(rad[0]*.72,L1*.48)),blend=1.6,pat=1,amp=sa,size=sc)
             F = Frame(ry(sg*(T.toe if fore else T.toe*1.25)), foot); frames[own+'_foot'] = F
             add(own, F, 0, (0,-paw[1]*.25,.8), (paw[0], paw[1], paw[2]), blend=2.6, pat=1, amp=sa*.8, size=sc)
             n = 3
             for i in range(n):
                 t = math.radians((i-(n-1)/2)*(132/n)); d = V(math.sin(t),0,math.cos(t)); q = d*V(paw[0]-1.2,0,paw[2]-.9)+V(0,-paw[1]*.45,.8); k = T.claw
+                if T.leg_exact:
+                    # Keep the existing claw shape and count, but place toe roots at the ground contact plane.
+                    # Wide/tall pads need an inset root to keep the toe attached to the curved pad.
+                    inset=1.-.16*min(1.,max(0.,(paw[1]-3.5)/3.5))
+                    q=d*V((paw[0]-1.2)*inset,0,(paw[2]-.9)*inset)+V(0,2.45-fr_[1],.8)
                 add(own, F, 0, q, (2.6,2.3,2.6), blend=1.6)
-                add(own+'_claws', F, 1, q+d*1.3+V(0,.1,0), q+d*(2.3+1.5*k)+V(0,-1.1,0), 2.35, 1.35, grp=CLAW)
+                attach_claw(add,own+'_claws',F,q,d,paw,-fr_[1],k,T.claw_profile,CLAW)
     # ---- tail
     P, rr = catmull([body.at(p) for p in T.tail], T.trad, 4)
     for i in range(len(P)-1):

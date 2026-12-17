@@ -35,6 +35,37 @@ GEMS={
  'obsidian':'10131d 25283c 3b405a 555e7e 818eae b3c2d9 e8f1ff',
 }
 shells.update({k:(v,'gem',None) for k,v in GEMS.items()})
+# Opt-in gem skin and independent claw finishes; original defaults untouched.
+skins.update({k:(v,'gem',None) for k,v in GEMS.items()})
+claw_materials = dict(GEMS, darkness='100d19 191225 271a3a 41245c 653889 9e65c7 bfa1e8')
+
+def gem_body_tones(c, p):
+    # Broad optical cuts defined in anatomical rest coordinates. Preserve actual wrinkle lighting.
+    x,y,z=np.moveaxis(c['loc'],-1,0)
+    a=np.arctan2(y+.18*z,x+.12*z)
+    sector=np.floor((a+np.pi)*3/np.pi)
+    f=np.cos((sector+.5)*np.pi/3-1.1)
+    band=(z+.42*x-.25*y)/8.; u=band-np.floor(band)
+    raw=c['light']; t=p['tone']
+    v=2.55+3.1*(raw-.45)+1.25*f+.42*np.where(u>.58,1.,-1.)+.30*(t-3)
+    tone=np.clip(np.floor(v).astype(int),1,5)
+    tone[(f>.65)&(raw>.64)&(u>.49)&(u<.78)&(t>=4)]=6
+    return tone
+
+def paint_claw_material(c, p, material):
+    if material is None: return p
+    mask=c['cov']&(c['grp']==A.CLAW)
+    ink=c['border']|c['crease']; pal=P.ramp(claw_materials[material])
+    if material=='darkness':
+        # Violet currents fixed to foot-local surface, no change to claw geometry.
+        x,y,z=np.moveaxis(c['loc'],-1,0)
+        field=np.sin(.65*z+.58*x+1.5*np.sin(.55*y-.35*z))
+        t=np.clip(np.floor(1.1+2.15*c['light']+1.65*(field>.63)+.45*(field>.91)).astype(int),1,5)
+    else: t=gem_body_tones(c,p)
+    p['rgb'][mask]=pal[t[mask]]
+    p['rgb'][mask&ink]=pal[0]
+    return p
+
 combos=[('01','Reeves pond turtle','reeves','reeves'),('02','Golden coin turtle','coin','coin'),('03','Eastern box inspired','wood','box'),('04','Diamondback terrapin','terrapin','terrapin'),('05','Painted turtle','painted','painted'),('06','Radiated tortoise','radiated','radiated'),('07','Coin × diamondback','coin','terrapin'),('08','Reeves × spotted','reeves','spotted'),('09','Diamondback × coin','terrapin','coin'),('10','Reeves × eastern box','reeves','box')]
 def spots(q,spacing,r):
     v=q/spacing; cell=np.floor(v); d=np.full(q.shape[:-1],99.)
@@ -59,6 +90,12 @@ def paint_natural(c,model,skin,shell):
     elif stype=='speckle': mask=sk&spots(q,4.8,1.35)
     elif stype=='redleg': mask=sk&((neck&(y<1.4))|(leg&(np.cos(z*.21+y*.2)>.35)))
     elif stype=='darkcap': mask=sk&hd&(y>2.5)
+    if stype=='gem':
+      region=sk & np.any(rgb!=sr[0],axis=-1) & (p['which']=='skin')
+      gt=gem_body_tones(c,p); rgb[region]=sr[gt[region]]
+      # Eyelid skin inherits sapphire, but the iris and pupil keep their existing design.
+      lids=cov&(g==A.EYE)&~ink&np.all(rgb==sr[t],axis=-1)
+      rgb[lids]=sr[gt[lids]]
     # never recolor the original mouth/nostril/outline ink
     if saccent:
       mask &= np.any(rgb!=sr[0],axis=-1); rgb[mask]=P.ramp(saccent)[t[mask]]
@@ -149,18 +186,19 @@ def paint_natural(c,model,skin,shell):
 
 def material_ids():
     """Stable IDs, not probabilities. Callers may select either slot independently."""
-    return {"skin": tuple(skins), "shell": tuple(shells)}
+    return {"skin": tuple(skins), "shell": tuple(shells), "claw": tuple(claw_materials)}
 
 def paint_selected(c, model):
     """Species-wide selection; no geometry changes, no implicit random pairing."""
     spec = model['spec']
     skin, shell = spec.skin_material, spec.shell_material
     scute, rim = spec.scute_material, spec.rim_material
-    for slot, value, registry in [('skin',skin,skins),('shell',shell,shells),('scute',scute,shells),('rim',rim,shells)]:
+    claw = spec.claw_material
+    for slot, value, registry in [('skin',skin,skins),('shell',shell,shells),('scute',scute,shells),('rim',rim,shells),('claw',claw,claw_materials)]:
         if value is not None and value not in registry:
             raise ValueError(f'Unknown tortoise {slot} material: {value}')
     if not any((skin,shell,scute,rim)):
-        return P.paint(c,model)
+        return paint_claw_material(c,P.paint(c,model),claw)
     # A None slot uses the original palette. Scutes/rim inherit shell by default.
     p = paint_natural(c,model,skin,shell)
     # Original beak/claw colours retained for study parity when a material is selected.
@@ -171,4 +209,4 @@ def paint_selected(c, model):
             region = c['cov'] & (c['grp']==99) & mask
             other = paint_natural(c,model,skin,override)
             p['rgb'][region] = other['rgb'][region]
-    return p
+    return paint_claw_material(c,p,claw)
