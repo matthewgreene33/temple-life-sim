@@ -81,7 +81,10 @@ def paint(c, model, pal=PAL):
     rgb[cov & (g == CLAW) & c['crease']] = pal['horn'][1]
     # ---- eyes: pupil and rim from the eyeball's own coordinates
     e = cov & (g == EYE)
-    if e.any() and F and F.get('natural'):
+    if e.any() and model['spec'].eye_style is not None:
+        from .eyes import shade
+        shade(rgb,c,model,pal,tt,model['spec'].eye_style,e)
+    elif e.any() and F and F.get('natural'):
         C,R=np.array(F['eye'][0]),np.array(F['eye'][1]); sg=np.sign(x); gaze=np.array([.65,.08,.76]); gaze/=np.linalg.norm(gaze)
         u=np.stack([sg*(x-sg*C[0])/R[0],(y-C[1])/R[1],(z-C[2])/R[2]],-1); u/=np.maximum(np.linalg.norm(u,axis=-1,keepdims=True),1e-6)
         f=u@gaze; lid=F['lid']-.12*np.maximum(0,u[...,2]); aperture=e&(u[...,0]>-.05)&(u[...,1]<lid)&(u[...,1]>-.82)&(u[...,2]>-.72)

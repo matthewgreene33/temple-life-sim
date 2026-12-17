@@ -1,0 +1,9 @@
+# Review 17 diagnostic handoff — 2026-12-17
+
+User confirmed eyes are an independent layer. Develop ten grounded natural eyes before supernatural styles, using Mantis and Serpent as reference for model-local iris/pupil methods. All ten current styles are provisional, NOT approved. User agreed with the diagnostic assessment and authorized a correction pass; no corrected geometry has yet been produced.
+
+Diagnostic findings: pupils disappear behind skull/lids; apertures can look abruptly cut off, eyes read as painted patches rather than rounded eyeballs, and many styles are nearly identical at native battle scale. Mata Mata and Alligator Snapper have poor readability; Loggerhead Recessed Dark showed only three iris-colored pixels in the prior diagnostic. Shared gaze direction does not suit each head. Diagnostic captures included nine heads in battle/side/front and style masks; the images are not included in this source-only commit.
+
+Next: fit sockets individually to all nine natural heads, improve forward visibility without oversized/bulging eyes, curve eyelids in actual geometry, restore rounded eye appearance and legible pupil at native scale. Protect exterior and eye-rim ink. Show genuine SDF renders inline, battle/side enlargement plus native scale. Reproduce Review 17 via eye_review.py; use a 10-by-9 compatibility matrix before approval. Test material interactions and animation later. No diffusion. Retain approved legs/claws/walk/material independence. The legacy head path intentionally rejects new eye styles. Do not treat current candidate presets as finalized or default.
+
+Earlier Review 16 checkpoint and notes remain in Git history. The original Review 17 ZIP and diagnostic PNGs are separate local artifacts; this commit includes the changed generator source and review script, not binary galleries.

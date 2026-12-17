@@ -45,6 +45,7 @@ class Tortoise:
     neck: tuple=((0,-3,20),(0,-2.5,34),(0,5.5,45)); nrad: tuple=(8.6,7.2,6.4); wrinkle: float=.55
     neck_arc_texture: bool=False; wrinkle_spacing: float=4.6; neck_hood: float=0.; full_skin_wrinkles: bool=False
     head_scale: float=1.15; head_len: float=1.; head_w: float=1.; head_pitch: float=4.; beak: float=1.; brow: float=1.
+    eye_style: str | None=None
     head: str='current'                      # see HEADS
     tail: tuple=((0,-2,-32),(2,-8,-41),(5,-12,-46)); trad: tuple=(4.6,2.8,1.)
     tailridge: float=0.
@@ -167,6 +168,10 @@ def build(T, pose=None):
     def E(c, r, own='head', rot=None, **kw): add(own, hd, 0, V(*c)*D, V(*r)*D, rot=rot, **kw)
     def C(a, b, r1, r2, own='head', **kw): add(own, hd, 1, V(*a)*D, V(*b)*D, r1*h, r2*h, **kw)
     face = HEADS[T.head]
+    if T.eye_style is not None:
+        from .eyes import fitted_face
+        if not face or not face.get("natural"): raise ValueError("Eye review supports the nine natural heads")
+        face = fitted_face(face,T.eye_style)
     if T.head == 'current':
         E((0,.3,-1.2),(6.1,4.9,6.6), blend=3., pat=4, amp=.12, size=5.2)
         C((0,-.1,3.2),(0,-.9,7.4),4.5,3.3, blend=2.4)

@@ -7,6 +7,7 @@ from PIL import Image
 from tortoise.necks import NECKS, WRINKLES, apply_neck
 from tortoise.legs import LEGS, apply_legs
 from tortoise.claws import CLAWS
+from tortoise.eyes import EYES
 from tortoise import anatomy as A, shell as SH, engine as E, paint as P, materials as M
 
 ROOT=Path(__file__).resolve().parent
@@ -15,13 +16,16 @@ RIMS=json.loads((ROOT/'rim_presets.json').read_text())
 
 def build(body='A', shell='A', scutes='1', skin_material=None, shell_material=None,
           scute_material=None, rim_material=None, rim=False, rim_profile=None, clearance=True, neck_margin=5.0, scute_texture=None, shell_center_accessory=None,
-          neck=None, neck_length=1., neck_thickness=1., neck_curvature=1., neck_posture=0., wrinkles='ancient', head=None, legs=None, claws=None, claw_material=None):
+          neck=None, neck_length=1., neck_thickness=1., neck_curvature=1., neck_posture=0., wrinkles='ancient', head=None, legs=None, claws=None, claw_material=None, eyes=None):
     if shell not in CAT['active_shells'] or scutes not in CAT['active_scutes']:
         raise ValueError('Choose an approved shell and scute ID')
     base=apply_neck(A.CANDIDATES[body](), neck, neck_length, neck_thickness, neck_curvature, neck_posture, wrinkles)
     if head is not None:
         if head not in A.HEADS: raise ValueError("Unknown head: "+head)
         base=replace(base,head=head,head_scale=base.head_scale*(1.10 if head in A.NATURAL_HEADS else 1.0))
+    if eyes is not None:
+        if eyes not in EYES: raise ValueError("Unknown eye style: "+eyes)
+        base=replace(base,eye_style=eyes)
     base=apply_legs(base,legs)
     if claws is not None:
         if claws not in CLAWS: raise ValueError("Unknown claw profile: "+claws)
@@ -50,6 +54,7 @@ def build(body='A', shell='A', scutes='1', skin_material=None, shell_material=No
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--body',choices=list(A.CANDIDATES),default='A',help='Legacy anatomy presets; use A as the neutral modular foundation')
+    p.add_argument('--eyes',choices=EYES,help='Independent natural eye style')
     p.add_argument('--claws',choices=CLAWS,help='Independent claw profile')
     p.add_argument('--legs',choices=LEGS,help='Independent coordinated four-leg anatomy')
     p.add_argument('--shell',choices=CAT['active_shells'],default='A')
@@ -63,6 +68,6 @@ if __name__=='__main__':
     p.add_argument('--head',choices=A.HEADS); p.add_argument('--neck',choices=NECKS); p.add_argument('--wrinkles',choices=WRINKLES,default='ancient',help='Ancient full-body wrinkles by default; use none for smooth skin')
     for name, default in [('length',1.),('thickness',1.),('curvature',1.),('posture',0.)]: p.add_argument('--neck-'+name,type=float,default=default)
     p.add_argument('--views',nargs='+',choices=E.FACINGS,default=['battle','left'])
-    a=p.parse_args(); m=build(a.body,a.shell,a.scutes,a.skin_material,a.shell_material,a.scute_material,a.rim_material,a.rim,a.rim_profile,not a.no_clearance,a.neck_margin,a.scute_texture,a.shell_center_accessory,a.neck,a.neck_length,a.neck_thickness,a.neck_curvature,a.neck_posture,a.wrinkles,a.head,a.legs,a.claws,a.claw_material)
+    a=p.parse_args(); m=build(a.body,a.shell,a.scutes,a.skin_material,a.shell_material,a.scute_material,a.rim_material,a.rim,a.rim_profile,not a.no_clearance,a.neck_margin,a.scute_texture,a.shell_center_accessory,a.neck,a.neck_length,a.neck_thickness,a.neck_curvature,a.neck_posture,a.wrinkles,a.head,a.legs,a.claws,a.claw_material,a.eyes)
     a.out.mkdir(parents=True,exist_ok=True)
     for v in a.views: Image.fromarray(P.render(m,E.FACINGS[v])['rgba']).save(a.out/(v+'.png'))
