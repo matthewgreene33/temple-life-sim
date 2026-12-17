@@ -1,0 +1,50 @@
+"""Generate Great Tortoise art with independently selected anatomy and materials."""
+import argparse
+from dataclasses import replace
+from pathlib import Path
+import json
+from PIL import Image
+from tortoise import anatomy as A, shell as SH, engine as E, paint as P, materials as M
+
+ROOT=Path(__file__).resolve().parent
+CAT=json.loads((ROOT/'catalog.json').read_text())
+RIMS=json.loads((ROOT/'rim_presets.json').read_text())
+
+def build(body='A', shell='A', scutes='1', skin_material=None, shell_material=None,
+          scute_material=None, rim_material=None, rim=False, rim_profile=None, clearance=True, neck_margin=5.0, scute_texture=None, shell_center_accessory=None):
+    if shell not in CAT['active_shells'] or scutes not in CAT['active_scutes']:
+        raise ValueError('Choose an approved shell and scute ID')
+    base=A.CANDIDATES[body]()
+    # Anatomy is built first. Shell profile changes cannot silently resize torso/plastron.
+    model=A.build(base)
+    sh=replace(A.CANDIDATES['A']().shell,scutes=False,rimseg=rim)
+    sh=replace(sh,**CAT['shells'][shell]['overrides']); sh=replace(sh,**CAT['scutes'][scutes]['overrides'])
+    if rim_profile is not None: sh=replace(sh,**RIMS[rim_profile]['overrides'])
+    if scute_texture not in (None, "none", "lunar_craters", "lunar_basins", "lunar_terrain"): raise ValueError("Unknown scute texture")
+    if scute_texture=="lunar_craters": sh=replace(sh,crater_strength=1.0)
+    if scute_texture=="lunar_basins": sh=replace(sh,crater_strength=1.35)
+    if scute_texture=="lunar_terrain": sh=replace(sh,crater_strength=1.75)
+    spec=replace(base,shell=sh,skin_material=skin_material,shell_material=shell_material,
+                 scute_material=scute_material,rim_material=rim_material)
+    frame=model['frames']['body']
+    result=dict(model,spec=spec,shell=SH.build(sh,E.lib(),frame.R,frame.c))
+    if clearance: SH.fit_anatomical_sockets(result['shell'],model,neck_margin=neck_margin)
+    if shell_center_accessory:
+        from tortoise.plants import attach_plant
+        result=attach_plant(result,shell_center_accessory)
+    return result
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--body',choices=list(A.CANDIDATES),default='A')
+    p.add_argument('--shell',choices=CAT['active_shells'],default='A')
+    p.add_argument('--scutes',choices=CAT['active_scutes'],default='1')
+    p.add_argument('--skin-material',choices=M.skins)
+    for slot in ('shell','scute','rim'): p.add_argument(f'--{slot}-material',choices=M.shells)
+    p.add_argument('--scute-texture',choices=['none','lunar_craters','lunar_basins','lunar_terrain'],default='none')
+    p.add_argument('--shell-center-accessory',choices=['lush_tree','ancient_grove','ancient_grove_thick','ancient_wagon_tree','ancient_sprite_tree'])
+    p.add_argument('--neck-margin',type=float,default=5.0); p.add_argument('--rim',action='store_true'); p.add_argument('--rim-profile',choices=list(RIMS)); p.add_argument('--no-clearance',action='store_true',help='Historical replay without adaptive sockets'); p.add_argument('--out',type=Path,default=ROOT/'out')
+    p.add_argument('--views',nargs='+',choices=E.FACINGS,default=['battle','left'])
+    a=p.parse_args(); m=build(a.body,a.shell,a.scutes,a.skin_material,a.shell_material,a.scute_material,a.rim_material,a.rim,a.rim_profile,not a.no_clearance,a.neck_margin,a.scute_texture,a.shell_center_accessory)
+    a.out.mkdir(parents=True,exist_ok=True)
+    for v in a.views: Image.fromarray(P.render(m,E.FACINGS[v])['rgba']).save(a.out/(v+'.png'))

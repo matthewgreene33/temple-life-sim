@@ -1,0 +1,60 @@
+{
+  "original": {
+    "battle": {
+      "hash": "686f273bbaafa07fe0270ad3679fa67922243041fa0cbe8fc4f261b8e721b412",
+      "bbox": [
+        58,
+        56,
+        175,
+        208
+      ]
+    },
+    "side": {
+      "hash": "8c7cf39bc1c55ca5925d3d6493e22dda4c007542b622c185436050ed57cf2d45",
+      "bbox": [
+        31,
+        48,
+        190,
+        197
+      ]
+    },
+    "top": {
+      "hash": "152d04e5c23d01a9a33c13cacba7c98e836a07baef778cd836909244ef728dce",
+      "bbox": [
+        70,
+        44,
+        167,
+        199
+      ]
+    }
+  },
+  "revised": {
+    "battle": {
+      "hash": "255e5f03dd4558e4bc77c6dbf1424dcce2e057312d53e909f7267b61b2910b50",
+      "bbox": [
+        58,
+        60,
+        175,
+        208
+      ]
+    },
+    "side": {
+      "hash": "ded7c1c8fed615198a2efbbef94610ec50a7967e12047eac88ccf13e84ff09b0",
+      "bbox": [
+        31,
+        56,
+        190,
+        197
+      ]
+    },
+    "top": {
+      "hash": "c1787c8e1eb5c0a51ff97544914ea6f2708cde9b450e352e9db3b4ce62779ad0",
+      "bbox": [
+        65,
+        44,
+        172,
+        199
+      ]
+    }
+  }
+}
