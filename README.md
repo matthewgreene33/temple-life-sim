@@ -151,6 +151,17 @@ the fifteen instruments beside you (tick **Put them straight in my hands** to ge
 hands), spawns all fifteen at once, or removes whatever it spawned. The game keeps running while it is
 open. To add more buttons, see `add_section()` in `scripts/ui/debug_menu.gd`.
 
+### Bug reports and notes (F2)
+
+Press **F2** during a Season to write a bug report, idea or comment. The game pauses and takes a
+screenshot of the moment you pressed it; **Save** (Ctrl+Enter) writes a folder under
+`user://bug_reports/` (on Windows: `%APPDATA%\Godot\app_userdata\Temple Life Sim\bug_reports`,
+or press **Open reports folder**). Each folder holds `report.md` (your note, the day and hour, seeds,
+who you play and who is selected), `screenshot.png`, `recent_events.txt` (the last 200 events, secret
+ones included), `recent_inputs.txt`, `people.txt` (where everyone is and what they are doing),
+`selected.txt`, `season.json` (a save of that exact moment) and the end of Godot's log. Esc or F2
+closes it without saving. See `scripts/ui/bug_note.gd`.
+
 ### What to watch for
 
 At 8x or 16x speed, with All-seeing on, a Season usually shows its first theft within two or three

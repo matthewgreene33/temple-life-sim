@@ -47,6 +47,7 @@ const GameSetup = preload("res://scripts/game_setup.gd")
 const HistorySim = preload("res://scripts/history_sim.gd")
 const GameMenu = preload("res://scripts/ui/game_menu.gd")
 const DebugMenu = preload("res://scripts/ui/debug_menu.gd")
+const BugNote = preload("res://scripts/ui/bug_note.gd")
 const Settings = preload("res://scripts/ui/title/settings.gd")
 const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
 const SeasonSave = preload("res://scripts/save/season_save.gd")
@@ -144,6 +145,7 @@ var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
 static var diorama_on := true   # the diorama view is the default; O turns it off, and that choice carries to the next Season
 var diorama_view               # O: the lit HD-2D diorama view of the Season (scripts/render/diorama_view.gd)
 var debug_menu                 # F1: spawn instruments and other things for testing (scripts/ui/debug_menu.gd)
+var bug_note                   # F2: write a bug report or note, saved with a screenshot and context (scripts/ui/bug_note.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
 var music                      # instruments, playing, listening (scripts/music/music_system.gd)
@@ -422,6 +424,9 @@ func _ready() -> void:
 	debug_menu = DebugMenu.new()
 	debug_menu.sim = self
 	add_child(debug_menu)
+	bug_note = BugNote.new()
+	bug_note.sim = self
+	add_child(bug_note)
 	if diorama_on and DisplayServer.get_name() != "headless":   # tests and tools stay on the flat map
 		toggle_diorama()
 	if replay.is_empty() and (GameSetup.active or Settings.loaded):
