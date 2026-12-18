@@ -23,7 +23,7 @@ def build(body='A', shell='A', scutes='1', skin_material=None, shell_material=No
     base=apply_neck(A.CANDIDATES[body](), neck, neck_length, neck_thickness, neck_curvature, neck_posture, wrinkles)
     if head is not None:
         if head not in A.HEADS: raise ValueError("Unknown head: "+head)
-        base=replace(base,head=head,head_scale=base.head_scale*(1.10 if head in A.NATURAL_HEADS else 1.0))
+        base=replace(base,head=head,head_scale=base.head_scale*(1.10 if head in A.NATURAL_HEADS or head in A.FANTASY_HEADS else 1.0))
     if eyes is not None:
         if eyes not in EYES: raise ValueError("Unknown eye style: "+eyes)
         base=replace(base,eye_style=eyes)
@@ -58,7 +58,7 @@ def build(body='A', shell='A', scutes='1', skin_material=None, shell_material=No
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--body',choices=list(A.CANDIDATES),default='A',help='Legacy anatomy presets; use A as the neutral modular foundation')
-    p.add_argument('--eyes',choices=EYES,help='Independent natural eye style')
+    p.add_argument('--eyes',choices=EYES,help='Independent natural or supernatural eye style')
     p.add_argument('--tail',choices=TAILS,help='Independent selectable tail anatomy')
     p.add_argument('--tail-material',choices=M.tail_materials,help='Independent tail material; inherit matches skin; omitted preserves anatomy-specific finish')
     p.add_argument('--claws',choices=CLAWS,help='Independent claw profile')

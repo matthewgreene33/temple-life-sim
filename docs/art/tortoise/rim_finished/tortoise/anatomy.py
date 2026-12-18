@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from . import engine, shell as SH
 from .heads import NATURAL_HEADS, build_head
+from .fantasy_heads import FANTASY_HEADS,build_fantasy_design
 from .claws import attach_claw
 V = lambda *a: np.array(a, float)
 SKIN, CLAW, EYE, PLASTRON = 0, 1, 2, 3
@@ -88,6 +89,7 @@ HEADS = {
                   jaw=(4.0,2.9,5.0,-3.8), beak=((0,-.9,6.8),(4.0,3.1,2.9)), hook=((0,-1.8,8.4),(0,-4.1,8.9),2.1,1.25), chin=((0,-4.4,5.3),(2.7,1.5,2.4)), mouth=-2.5, edge=6.0, nostril=(1.3,.75,8.8), browline=(3.1,.12)),
 }
 HEADS.update(NATURAL_HEADS)
+HEADS.update(FANTASY_HEADS)
 
 def mature_head(f, E, C):
     E((0,.2,-1.5), f['skull'], blend=3.)
@@ -175,12 +177,12 @@ def build(T, pose=None):
         add('neck',f,0,(0,0,0),(11.8*h,5.2*h,12.5*h),blend=2.5)
     # ---- head
     h = T.head_scale; hd = Frame(ry(pose.head_yaw)@rx(T.head_pitch+pose.head_pitch)@np.eye(3), P[-1]+V(0,1.2*h,3.2*h)); frames['head'] = hd; D = h*V(T.head_w,1,T.head_len)
-    def E(c, r, own='head', rot=None, **kw): add(own, hd, 0, V(*c)*D, V(*r)*D, rot=rot, **kw)
-    def C(a, b, r1, r2, own='head', **kw): add(own, hd, 1, V(*a)*D, V(*b)*D, r1*h, r2*h, **kw)
+    def E(c, r, own='head', rot=None, **kw): return add(own, hd, 0, V(*c)*D, V(*r)*D, rot=rot, **kw)
+    def C(a, b, r1, r2, own='head', **kw): return add(own, hd, 1, V(*a)*D, V(*b)*D, r1*h, r2*h, **kw)
     face = HEADS[T.head]
     if T.eye_style is not None:
         from .eyes import fitted_face
-        if not face or not face.get("natural"): raise ValueError("Eye review supports the nine natural heads")
+        if not face or not face.get("natural"): raise ValueError("Independent eyes require a supported natural or supernatural head")
         face = fitted_face(face,T.eye_style)
     if T.head == 'current':
         E((0,.3,-1.2),(6.1,4.9,6.6), blend=3., pat=4, amp=.12, size=5.2)
@@ -197,9 +199,13 @@ def build(T, pose=None):
         jr=rx(pose.jaw_open)
         jaw=Frame(hd.R@jr,hd.at(hinge-jr@hinge)); frames['jaw']=jaw
         def articulated_E(c,r,own='head',rot=None,**kw):
-            if own=='jaw': add(own,jaw,0,V(*c)*D,V(*r)*D,rot=rot,**kw)
-            else: E(c,r,own=own,rot=rot,**kw)
-        build_head(face,articulated_E,C,EYE)
+            if own=='jaw': return add(own,jaw,0,V(*c)*D,V(*r)*D,rot=rot,**kw)
+            return E(c,r,own=own,rot=rot,**kw)
+        def articulated_C(a,b,r1,r2,own='head',**kw):
+            if own=='jaw':return add(own,jaw,1,V(*a)*D,V(*b)*D,r1*h,r2*h,**kw)
+            return C(a,b,r1,r2,own=own,**kw)
+        build_head(face,articulated_E,articulated_C,EYE)
+        if face.get('fantasy'):build_fantasy_design(face,articulated_E,articulated_C)
     else: mature_head(face, E, C)
     # Independent skin relief: hard beaks, eyes, claws and plastron excluded.
     if T.full_skin_wrinkles and T.wrinkle:

@@ -115,6 +115,9 @@ def render(model, yaw, **kw):
         from .wild_tails import paint_wild_tail
         p=paint_wild_tail(c,p,model)
     p=paint_tail_material(c,p,model)
+    if (model.get("face") or {}).get("fantasy"):
+        from .fantasy_heads import paint_fantasy_head
+        p=paint_fantasy_head(c,p,model)
     if model.get('shell_center_accessory'):
         from .plants import paint_plants
         p=paint_plants(p,c,model)

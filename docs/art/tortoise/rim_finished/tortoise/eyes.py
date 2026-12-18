@@ -51,7 +51,7 @@ SEAT = {
 }
 def fitted_face(face,style):
     s=EYES[style]; f=dict(face); c,r=map(lambda x:np.array(x,float),face['eye'])
-    up,forward,gaze_z=SEAT[face['title']]
+    up,forward,gaze_z=face.get("seat") or SEAT[face['title']]
     c[1]+=up;c[2]+=forward
     nr=r*np.asarray(s.scale)*np.array([1.,.98,1.])
     # Local skull cross section, then a small allowance for the blended skull/muzzle union.
