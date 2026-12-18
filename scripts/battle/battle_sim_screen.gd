@@ -6,12 +6,16 @@ extends CanvasLayer
 ## still while it is open.
 ##
 ## Layout follows the design doc: your side in the lower left facing up and right, enemies in the
-## upper right facing down and left. Disciples are drawn by the real DiscipleSprite2D on stand-in
-## puppets (battle_puppet.gd); beasts are real generated Beast nodes on a one-spot map.
+## upper right facing down and left. With the lit 3D view on, the fight happens in the live temple:
+## the camera flies down low beside you (diorama_view.gd battle_focus) and the fighters stand on
+## the real ground as depth sprites (battle_fighter_3d.gd). Otherwise (flat map, tests) it plays
+## over a still of the screen: disciples drawn by the real DiscipleSprite2D on stand-in puppets
+## (battle_puppet.gd), beasts as real generated Beast nodes on a one-spot map.
 
 const R = preload("res://scripts/battle/atb_rules.gd")
 const Battle = preload("res://scripts/battle/atb_battle.gd")
 const Puppet = preload("res://scripts/battle/battle_puppet.gd")
+const Fighter3D = preload("res://scripts/battle/battle_fighter_3d.gd")
 const Beast = preload("res://scripts/beast.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
@@ -39,6 +43,8 @@ var _hidden_layers: Array = []
 var _rng := RandomNumberGenerator.new()
 var _builder: Array = []        # Monster Builder specs
 var _batch := {}
+var _live := false              # the fight stands in the live 3D temple view
+var _live_nodes: Array = []     # its fighters (in the 3D view's world, not under this layer)
 
 var _back: TextureRect
 var _shade: ColorRect
@@ -116,6 +122,7 @@ func _exit_tree() -> void:
 
 func close() -> void:
 	_clear_stage()
+	_end_live()
 	battle = null
 	visible = false
 	for l in _hidden_layers:
@@ -355,6 +362,7 @@ func _preset(which: String) -> void:
 
 func _show_setup() -> void:
 	_clear_stage()
+	_end_live()
 	battle = null
 	_battle_ui.visible = false
 	_setup_box.visible = true
@@ -551,6 +559,10 @@ func start_fight() -> void:
 func _clear_stage(free_beasts := true) -> void:
 	for c in _stage.get_children():
 		c.queue_free()
+	for n in _live_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_live_nodes.clear()
 	for c in _plates.get_children():
 		c.queue_free()
 	_nodes.clear()
@@ -578,6 +590,12 @@ func _spot(side: String, i: int, n: int, vs: Vector2, k: float) -> Vector2:
 
 func _build_stage() -> void:
 	_clear_stage(false)
+	var dv = _diorama()
+	_live = dv != null and dv.visible and dv.get("vp") != null and dv.get("rig") != null and sim.get("map") != null
+	_back.visible = not _live
+	if _live:
+		_build_live(dv)
+		return
 	var vs = get_viewport().get_visible_rect().size
 	var k = clampf(vs.y / 230.0, 2.0, 4.5)
 	_stage.scale = Vector2(k, k)
@@ -639,6 +657,184 @@ func _build_stage() -> void:
 		var foes: Array = battle.foes(f)
 		if not foes.is_empty() and e["node"] is Puppet:
 			e["node"].foe_point = _nodes[foes[0].id]["spot"]
+
+
+# ---------------------------------------------------------------- the live 3D stage
+
+## The fight in the live temple: the camera flies down to an open spot beside you and the
+## fighters stand on the real ground, allies nearer the camera on the left, enemies across.
+func _build_live(dv) -> void:
+	_shade.color = Color(0, 0, 0, 0)
+	var spot: Array = _battle_spot()
+	var focus: Vector3 = spot[0]
+	var yaw: float = spot[1]
+	var by_side = {"ally": [], "enemy": []}
+	var big := false
+	for f in battle.fighters:
+		by_side[f.side].append(f)
+		big = big or f.kind == "beast"
+	var most := maxi(by_side["ally"].size(), by_side["enemy"].size())
+	dv.battle_yaw = yaw
+	dv.battle_pitch = Fighter3D.PITCH
+	dv.battle_distance = 10.0 + 1.2 * maxi(0, most - 2) + (2.5 if big else 0.0)
+	dv.battle_hide_radius = 7.0
+	dv.battle_focus = focus
+	for side in by_side:
+		var list: Array = by_side[side]
+		for i in list.size():
+			var f = list[i]
+			var n := Fighter3D.new()
+			var ok := false
+			if f.kind == "beast":
+				var b = f.src if f.src != null and is_instance_valid(f.src) else _make_beast_node(_spec_for(f))
+				f.src = b
+				ok = n.setup_beast(str(b.art_dir), float(b.scale_f), side, b)
+				if not ok:
+					var m = Puppet.StageMap.new()
+					b.map = m
+					b.tile = Vector2i.ZERO
+					b.battle_pose = true
+					b.battle_mirror = side == "ally"
+					b.facing4 = "left" if side == "enemy" else "right"
+					b.face = -1.0 if side == "enemy" else 1.0
+					b.show_plate = false
+					n.setup_flat(b, side)
+					m.spot = b.position
+					ok = true
+			else:
+				ok = _setup_live_disciple(n, f, side)
+			if not ok:
+				n.free()
+				continue
+			n.position = focus + _live_offset(side, i, list.size(), big, yaw)
+			dv.vp.add_child(n)
+			_live_nodes.append(n)
+			var entry = {"kind": f.kind, "spot": Vector2.ZERO, "f3d": n}
+			_nodes[f.id] = entry
+			_make_plate(f, entry, 1.0)
+	for f in battle.fighters:
+		var e: Dictionary = _nodes.get(f.id, {})
+		var foes: Array = battle.foes(f)
+		if e.has("f3d") and not foes.is_empty() and _nodes.has(foes[0].id):
+			e["f3d"].face_toward(_nodes[foes[0].id]["f3d"].position)
+	_update_live_plates()
+
+
+## Where each fighter stands, relative to the battle spot and the camera (x: to the camera's
+## right, z: toward the camera). Each side stands in a short line, a second rank behind.
+func _live_offset(side: String, i: int, n: int, big: bool, yaw: float) -> Vector3:
+	var ally := side == "ally"
+	var row := i % 3
+	var back := i / 3
+	var c := float(row) - (mini(n, 3) - 1) * 0.5
+	var p: Vector2
+	if ally:
+		p = Vector2(-1.5, 1.0) + Vector2(-0.75, 0.75) * c + Vector2(-0.9, -0.2) * back
+		if big:
+			p += Vector2(-0.6, 0.6)
+	else:
+		p = Vector2(1.5, -1.0) + Vector2(0.75, -0.75) * c + Vector2(0.9, -0.6) * back
+		if big:
+			p += Vector2(0.8, -1.2)
+	return Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(p.x, 0.0, p.y)
+
+
+## A disciple's own look (from the overworld sprite the puppet builds), as battle-angle layers.
+func _setup_live_disciple(n, f, side: String) -> bool:
+	var pu = Puppet.new()
+	pu.armed = f.weapon == "sword"
+	var sword = {}
+	if sim != null and sim.get("gear") != null:
+		var real = sim.gear.hand_of(f.who) if f.who != null else null
+		sword = real if real is Dictionary and sim.gear.holds_sword(f.who) else sim.gear.make("sword")
+	pu.setup(f.who, int(sim.season_seed) if sim != null else 1, 9000 + f.id, sword)
+	var ok := false
+	if pu.art != null:
+		var body: String = str(pu.art.look.get("body", ""))
+		var layers: Array = []
+		for l in pu.art.layers:
+			layers.append({"name": str(l["part"]["name"]), "palette": str(l["palette"])})
+		if Fighter3D.has_battle_art(body):
+			ok = n.setup_disciple(body, layers, side, pu.armed)
+	if not ok:
+		# no battle-angle art for this body: its flat sprite, held in front of its spot
+		pu.facing = Vector2i(1, 0) if side == "ally" else Vector2i(-1, 0)
+		n.setup_flat(pu, side)
+		return true
+	pu.free()
+	return true
+
+
+## The open outdoor spot near you with the clearest view, and which of four sides to film it
+## from (yaw 0: from the south, 90 east, 180 north, 270 west). A summed-area table of open
+## ground keeps the search quick.
+func _battle_spot() -> Array:
+	var map = sim.map
+	var me := Vector2i.ZERO
+	var pl = sim.get("mode").get("player") if sim.get("mode") != null else null
+	if pl != null:
+		me = pl.tile
+	elif sim.get("camera") != null:
+		me = Vector2i((sim.camera.position / 32.0).floor())
+	var R := 40
+	var N := 2 * R + 1
+	var sat := PackedInt32Array()
+	sat.resize((N + 1) * (N + 1))
+	for y in N:
+		var run := 0
+		for x in N:
+			var t := me + Vector2i(x - R, y - R)
+			run += 1 if map.walkable(t) and not map.is_indoor_floor(t) and not map.objects.has(t) else 0
+			sat[(y + 1) * (N + 1) + x + 1] = sat[y * (N + 1) + x + 1] + run
+	var box := func(x0: int, y0: int, x1: int, y1: int) -> int:
+		x0 = clampi(x0, 0, N - 1); y0 = clampi(y0, 0, N - 1); x1 = clampi(x1, 0, N - 1); y1 = clampi(y1, 0, N - 1)
+		return sat[(y1 + 1) * (N + 1) + x1 + 1] - sat[y0 * (N + 1) + x1 + 1] - sat[(y1 + 1) * (N + 1) + x0] + sat[y0 * (N + 1) + x0]
+	var best := me
+	var best_yaw := 0.0
+	var best_score := -1.0
+	for y in range(12, N - 12):
+		for x in range(12, N - 12):
+			if box.call(x - 3, y - 3, x + 3, y + 3) < 49:
+				continue
+			var wins := {0.0: [x - 5, y - 4, x + 5, y + 11], 90.0: [x - 4, y - 5, x + 11, y + 5],
+				180.0: [x - 5, y - 11, x + 5, y + 4], 270.0: [x - 11, y - 5, x + 4, y + 5]}
+			for yaw in wins:
+				var w: Array = wins[yaw]
+				var score := float(box.call(w[0], w[1], w[2], w[3])) - Vector2(x - R, y - R).length() * 0.05
+				if score > best_score:
+					best_score = score
+					best = me + Vector2i(x - R, y - R)
+					best_yaw = yaw
+	var p: Vector2 = map.tile_center(best)
+	return [Vector3(p.x / 32.0, 0.0, p.y / 32.0), best_yaw]
+
+
+## The camera goes back to the overworld view.
+func _end_live() -> void:
+	var dv = _diorama()
+	if dv != null and dv.get("battle_focus") != null:
+		dv.battle_focus = null
+	_live = false
+	_back.visible = true
+
+
+func _update_live_plates() -> void:
+	var dv = _diorama()
+	if dv == null or dv.rig == null or dv.rig.camera == null:
+		return
+	var cam: Camera3D = dv.rig.camera
+	for id in _nodes:
+		var e: Dictionary = _nodes[id]
+		if not e.has("f3d") or not is_instance_valid(e["f3d"]) or e.get("plate") == null:
+			continue
+		var n = e["f3d"]
+		if e["kind"] == "beast":
+			var feet := cam.unproject_position(n.global_position)
+			e["plate"].position = feet + Vector2(-75, 14)
+		else:
+			var head := cam.unproject_position(n.global_position + Vector3(0, n.head_height, 0))
+			e["plate"].position = head + Vector2(-70, -62)
+		e["spot"] = e["plate"].position
 
 
 ## The spec a fighter was made from (beasts are rebuilt for the stage from it).
@@ -710,6 +906,8 @@ func _process(delta: float) -> void:
 				_on_need(r)
 	_flush_events()
 	_update_plates()
+	if _live:
+		_update_live_plates()
 	_update_act_buttons()
 
 
@@ -735,6 +933,10 @@ func _update_plates() -> void:
 		if sev:
 			tags.append("%d severed" % sev)
 		e["status"].text = "  ".join(tags)
+		if e.has("f3d"):
+			if is_instance_valid(e["f3d"]) and e["f3d"].out != f.out:
+				e["f3d"].set_out(f.out)
+			continue
 		var node: Node2D = e["node"]
 		if f.out != "" and is_instance_valid(node):
 			node.modulate = Color(0.45, 0.45, 0.45, 0.6) if f.out != "fled" else Color(1, 1, 1, maxf(0.0, node.modulate.a - 0.02))
@@ -765,6 +967,11 @@ func _animate_attack(e: Dictionary) -> void:
 	var d: Dictionary = _nodes.get(e.get("def", -1), {})
 	if a.is_empty():
 		return
+	if a.has("f3d"):
+		if not d.is_empty() and d.has("f3d"):
+			a["f3d"].face_toward(d["f3d"].position)
+		a["f3d"].strike(e.get("move") if e.get("move") is Dictionary else {}, _rng)
+		return
 	var node = a["node"]
 	var tgt = d.get("node", null)
 	if node is Puppet and node.art != null:
@@ -777,6 +984,9 @@ func _animate_attack(e: Dictionary) -> void:
 func _animate_hit(e: Dictionary) -> void:
 	var d: Dictionary = _nodes.get(e["target"], {})
 	var a: Dictionary = _nodes.get(e.get("att", -1), {})
+	if d.has("f3d"):
+		d["f3d"].hit(clampf(float(e["dmg"]) / 60.0, 0.2, 1.0))
+		return
 	var from_x: float = a["spot"].x if not a.is_empty() else 0.0
 	if d["node"] is Puppet and d["node"].art != null:
 		d["node"].art.react_hit(from_x, clampf(float(e["dmg"]) / 60.0, 0.2, 1.0))

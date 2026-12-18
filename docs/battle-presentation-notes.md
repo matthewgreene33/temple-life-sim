@@ -50,6 +50,29 @@ continue independently; do not change combat or gameplay traits for this note.
   reactions and retreat animations are possible later art tasks, not agreed
   gameplay requirements.
 
+## What is built (battle simulator, F6)
+
+- **The live scene.** With the lit 3D view on, a fight happens in the temple itself: the diorama
+  camera flies down to an open spot near you (no furniture, clearest view from one of four
+  sides) and drops to an 18° pitch (`diorama_view.gd` `battle_focus`). Roofs between the camera
+  and the fight lift away, the overworld sprites near the spot step aside, and time of day,
+  lanterns and shadows carry on. Closing the fight flies the camera back. The flat map still
+  shows the fight over a still of the screen.
+- **Disciples.** `assets/tools/build_battle.py` renders every layer variant (body, clothes, hair,
+  face, gear, blade...) on the same skeleton at the two battle angles (allies yaw 155, enemies
+  yaw −25) at that pitch: the guard and bare-hand stances and four strikes (slash, thrust,
+  punch, kick), into `<body>/battle/`. Each layer gets a grey-index sheet, a normal map and a
+  **depth sheet**, so a disciple keeps their own palettes and clothes.
+- **Depth sprites.** `shaders/hd2d/battle_sprite.gdshader` stands each layer up facing the
+  camera and writes every pixel at the depth the renderer found for it, so feet meet the floor
+  and nothing sinks into it; layers sort by their real depth. Lit by the scene's lights through
+  the normal maps, and they cast shadows.
+- **Beasts.** Monster Builder tortoises and mantises get the same treatment
+  (`tools/monster_builder/add_battle_depth.py` → `battle3d.*`). Any other beast is its own
+  flat-map art filmed in a small viewport and held in front of its spot.
+- Still to come: the animations themselves need work (noted by the user), more strikes and
+  reactions, and depth frames for chimeras and the serpent.
+
 ## Immediate priority
 
 Return to the Mantis art randomization work. Continue elemental materials

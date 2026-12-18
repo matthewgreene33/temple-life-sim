@@ -129,6 +129,12 @@ def write_game_monster(m, job):
     game['id'] = mid
     game['come'] = bool(m.get('come', True))
     json.dump({'game': game, 'builder': m}, open(os.path.join(out, 'monster.json'), 'w'), indent=1)
+    if sheet is not None:
+        try:      # the battle view's depth frames; without them the beast fights as a flat sprite
+            import add_battle_depth
+            add_battle_depth.add_depth(out)
+        except Exception:
+            traceback.print_exc()
     return out
 
 

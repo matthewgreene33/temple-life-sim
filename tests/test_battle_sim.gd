@@ -89,3 +89,40 @@ func test_the_debug_menu_opens_it() -> void:
 	assert_true(sim.battle_sim.visible, "and the simulator is open")
 	sim.battle_sim.close()
 	H.stop(sim)
+
+
+func test_with_the_3d_view_on_the_fight_stands_in_the_live_temple() -> void:
+	var sim = H.start(tree, 779)
+	if sim.diorama_view == null or not sim.diorama_view.visible:
+		sim.toggle_diorama()
+	var dv = sim.diorama_view
+	var bs = sim.battle_sim
+	bs._unhandled_input(_key(KEY_F6))
+	for which in ["duel", "hunt5"]:
+		bs._preset(which)
+		bs.start_fight()
+		assert_true(bs._live, "%s: played in the live view" % which)
+		assert_true(dv.battle_focus is Vector3, "%s: the camera flies to the fight" % which)
+		assert_eq(dv.battle_pitch, 18.0, "%s: at the pitch the battle frames are drawn at" % which)
+		var rng := RandomNumberGenerator.new()
+		for f in bs.battle.fighters:
+			var e: Dictionary = bs._nodes.get(f.id, {})
+			assert_true(e.has("f3d"), "%s: %s stands in the 3D scene" % [which, f.name])
+			var n = e["f3d"]
+			assert_eq(n.get_parent(), dv.vp, "%s: %s is in the temple's 3D world" % [which, f.name])
+			if f.kind == "disciple" and n.kind == "disciple":
+				assert_gte(n._parts.size(), 6, "%s: %s wears every layer of their own look" % [which, f.name])
+				var s: String = n.strike({"kind": "sword"} if n.armed else {"kind": "kungfu"}, rng)
+				assert_true(s in (["slash", "thrust"] if n.armed else ["punch", "kick"]), "%s: %s strikes (%s)" % [which, f.name, s])
+		var done := false
+		for i in 4000:
+			bs._process(0.25)
+			if not bs.need.is_empty():
+				if bs.need["need"] == "done":
+					done = true
+					break
+				bs._auto_answer()
+		assert_true(done, "%s: the fight reaches an end" % which)
+	bs._unhandled_input(_key(KEY_F6))
+	assert_true(dv.battle_focus == null, "closing sends the camera back")
+	H.stop(sim)
