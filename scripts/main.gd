@@ -18,6 +18,7 @@ const Clans = preload("res://scripts/worldgen/clans.gd")
 const MindSystem = preload("res://scripts/mind/mind_system.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
+const Lineage = preload("res://scripts/lineage.gd")
 const Season = preload("res://scripts/season.gd")
 const Kitchen = preload("res://scripts/kitchen.gd")
 const Elders = preload("res://scripts/elders.gd")
@@ -122,6 +123,7 @@ var weather             # the same weather object as outdoors.weather, for other
 var rituals
 var crime        # theft, clues and the grudge ladder (crime.gd)
 var law          # the Hall of Discipline (discipline.gd)
+var lineage      # masters and personal disciples, secret manuals, forced qi (lineage.gd)
 var word         # witnesses walking to an Elder with news of a misdeed (word.gd)
 var clans                      # the world's real clans, seen through the adapter the kin systems read
 var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
@@ -418,6 +420,8 @@ func _ready() -> void:
 			log_event("%s: %s" % ["Last year" if int(e["ago"]) == 1 else "%d years ago" % int(e["ago"]), e["text"]], true)
 	law = Discipline.new()
 	law.setup(self)
+	lineage = Lineage.new()
+	lineage.setup(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
 	authority = Authority.new()
@@ -600,6 +604,8 @@ func _sim_step(m: float) -> void:
 		d.tick(m)
 	combat.step(m)
 	cultivation.step(m)
+	if lineage != null:
+		lineage.step(m)
 	progression.step(m)
 	season.step(m)
 	kitchen.step(m)

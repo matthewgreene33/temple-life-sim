@@ -516,6 +516,8 @@ func file_case(accuser, accused, charge: String, it, evidence: Array, false_clai
 	if charge == "theft" and it != null:
 		var own = sim.by_id.get(int(it.get("owner", -1)))
 		charge_text = "stealing %s's %s" % [own.short_name(), it["name"]] if own != null else "stealing the temple's %s" % it["name"]
+	elif charge == "manual":
+		charge_text = "stealing a secret manual"
 	elif charge == "wine":
 		charge_text = "drinking wine in the woodshed"
 	elif charge == "meat":
