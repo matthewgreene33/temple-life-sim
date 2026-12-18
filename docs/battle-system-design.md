@@ -78,6 +78,15 @@ Agreed 2026-12-18:
 
 - **Disarmed:** getting your sword back costs **100 ATB** (a full action), or
   you can simply carry on fighting with kung fu.
+- **Beasts can disarm you too** when their hits land (agreed 2026-12-18).
+- **Targeting the sword** (agreed 2026-12-18): in any sword-on-sword fight,
+  you can aim at the opponent's **blade** instead of a body part. It does **no
+  damage** to the person, but the higher the roll, the better the chance of
+  knocking the weapon out of their hand.
+- **Flying blade perk** (idea, agreed in spirit): some blades, especially
+  legendary ones, **fly back to the wielder on their own** after a turn, so
+  being disarmed costs nothing. Flying swords are very wuxia, and the systems
+  map already plans for flying swords (`systems-map.md` §26).
 - **The trade-off:** against someone who doesn't use defensive reactions, the
   sword is far better. Against a disciplined defender who blocks and deflects,
   kung fu can be just as good.
@@ -149,6 +158,9 @@ attacking. The alternative is to take hits and risk crits so your bar fills
 sooner and you can strike back.
 
 ## 6. Great Beasts: slow but apocalyptic
+
+Beasts **target body parts** (limbs, body, neck) the same way disciples do,
+and their hits can disarm (agreed 2026-12-18).
 
 Grongy's direction (2026-12-18): beasts feel a little weak today. In the rework
 they should feel **apocalyptic**:
@@ -360,30 +372,33 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
     deflects against blades?
 20. What sets the chance of being disarmed: the hit's damage, a crit, Strength,
     the blade? Does a dropped sword lie on the battlefield where an enemy could
-    grab it?
-21. Do kung fu moves have extra effects (stun, grapple, knock back)?
-22. Is there anything besides attacking on your turn: move, use an item,
+    grab it? How does targeting the sword roll against the defender's grip?
+21. Which blades get the flying-return perk: only legendary blades, or also
+    a disciple who has learned a flying-sword technique?
+22. Can kung fu sever, or is severing sword-only?
+23. Do kung fu moves have extra effects (stun, grapple, knock back)?
+24. Is there anything besides attacking on your turn: move, use an item,
     flee, call for help, switch target, guard?
 
 **Beasts and stats**
-23. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
-24. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
-25. Keep Fighting as a stat, or fold it into the three martial stats?
+25. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
+26. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
+27. Keep Fighting as a stat, or fold it into the three martial stats?
 
 **Group play**
-26. How much extra ATB does guarding an ally cost? Is there a range limit?
-27. How much does a team attack deal, and can the enemy react to it like a normal
+28. How much extra ATB does guarding an ally cost? Is there a range limit?
+29. How much does a team attack deal, and can the enemy react to it like a normal
     attack?
-28. Can NPCs offer team attacks to the player?
+30. Can NPCs offer team attacks to the player?
 
 **Duels**
-29. Can the challenged person refuse, or counter-offer different terms? Does
+31. Can the challenged person refuse, or counter-offer different terms? Does
   refusing cost face?
 
 **Scope**
-30. Group fights: how many combatants fit on screen per side, and how do NPC
+32. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-31. Do watched non-player fights pause for decisions, or are all choices made
+33. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-32. Which existing combat features carry over: formations, blade powers
+34. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
