@@ -201,15 +201,15 @@ slower, a light blade the reverse.
     flee, call for help, switch target, guard?
 
 **Beasts and stats**
-26. Which cultivation realm counts as "ascended", strong enough to solo a Great Beast?
-27. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
-28. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
-29. Keep Fighting as a stat, or fold it into the three martial stats?
+23. Which cultivation realm counts as "ascended", strong enough to solo a Great Beast?
+24. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
+25. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
+26. Keep Fighting as a stat, or fold it into the three martial stats?
 
 **Scope**
-23. Group fights: how do several allies or enemies fit the two-corner layout,
+27. Group fights: how do several allies or enemies fit the two-corner layout,
     and who chooses targets?
-24. Do watched non-player fights pause for decisions, or are all choices made
+28. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-25. Which existing combat features carry over: formations, blade powers
+29. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
