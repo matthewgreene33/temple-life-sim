@@ -3,7 +3,8 @@
 Brings the legacy Serpent's head ideas onto the new SDF Colossus, in one depth-resolved
 scene with the body:
 
-  heads   blunt, viper, cobra, whip   (legacy ids from beast_snake.py HEADS)
+  heads   lantern, blade, crown, maw, spade (original); the legacy ids blunt, viper,
+          cobra, whip are kept as adapted versions for comparison
   eyes    one pair per head (legacy eyes_2); the 1/3/6-eye variants are not carried over
   mouth   jaw on a hinge, red mouth inside, upper/lower fangs, forked tongue
           (legacy 'mouth' layer: tongue slot 10, fang slot 11)
@@ -25,7 +26,6 @@ import foundations as F
 
 unit = F.unit
 BASE = 'E'
-HEADS = ('blunt', 'viper', 'cobra', 'whip')
 
 # ---- head shapes ---------------------------------------------------------------------
 # The legacy head ids are kept, but each is now adapted from a real snake rather than
@@ -80,6 +80,70 @@ HEADSPEC = {
 }
 
 
+# ---- original heads ----------------------------------------------------------------------
+# Five heads designed for the Great Serpent itself, not taken from any real snake or from
+# the legacy set. Each is built straight on first (see straight_spine) and is a modular
+# piece on the one approved body.
+#   lantern  tall domed cranium and a short face, big low eyes: an old, knowing beast
+#   blade    a long flat arrowhead with swept cheek blades and a ridge down the brow
+#   crown    a broad skull ringed at the back with a crown of short swept spikes
+#   maw      a short, deep, heavy face: overhanging brow, jowls and tusk fangs that show shut
+#   spade    a wide flat shovel of a head, eyes raised on turrets on top
+ORIGINAL = {
+    'lantern': dict(
+        skull=((0, 1.0, 0), (5.6, 4.4, 5.2), .85),
+        shapes=[((0, -.2, 5.0), (3.9, 2.4, 4.0), .7), ((0, -.5, 7.8), (2.8, 1.7, 1.8), .55),
+                ((3.9, -.6, 0), (2.4, 2.4, 3.8), .6), ((-3.9, -.6, 0), (2.4, 2.4, 3.8), .6),
+                ((0, 2.6, 2.6), (4.6, 2.4, 3.0), .8)],
+        jaw=[((0, -2.3, 0), (4.6, 1.5, 4.0), .3), ((0, -2.1, 4.6), (3.4, 1.1, 4.0), .25)],
+        eye=(3.85, .55, 4.7, 1.55), mouth_y=-1.35, mouth_x=1.8, tip=9.6, fang=(1.5, 7.4), fang_len=.8,
+        neck=(1.0, 0), pupil='round', scale=1.35),
+    'blade': dict(
+        skull=((0, .1, .5), (5.2, 2.2, 6.0), .75),
+        shapes=[((0, 0, 6.5), (3.4, 1.7, 6.0), .6), ((0, -.1, 11.8), (1.6, 1.1, 2.4), .5),
+                ((3.2, -.3, 1.0), (2.2, 1.6, 4.2), .5), ((-3.2, -.3, 1.0), (2.2, 1.6, 4.2), .5)],
+        horns=[((4.0, 0, 4.2), (8.2, -.3, -4.8), 1.3, .3), ((-4.0, 0, 4.2), (-8.2, -.3, -4.8), 1.3, .3),
+               ((0, 1.9, 8.0), (0, 2.3, -2.6), .7, .55)],
+        jaw=[((0, -1.7, .5), (4.6, 1.1, 5.0), .3), ((0, -1.5, 6.8), (3.0, .9, 5.6), .22)],
+        eye=(3.55, 1.0, 4.6, 1.3), mouth_y=-.9, mouth_x=1.6, tip=14.0, fang=(1.3, 10.6), fang_len=1.1,
+        neck=(.8, 22), pupil='slit', scale=1.3),
+    'crown': dict(
+        skull=((0, .4, 0), (6.2, 3.2, 5.4), .82),
+        shapes=[((0, .1, 5.0), (4.4, 2.5, 4.8), .66), ((0, -.1, 8.6), (3.2, 1.9, 2.2), .55),
+                ((4.3, -.4, -.4), (2.7, 2.5, 4.0), .58), ((-4.3, -.4, -.4), (2.7, 2.5, 4.0), .58)],
+        horns=[((-2.60, -2.08, -2.4), (-4.90, -5.72, -7.8), 1.0, .16),
+               ((-4.71, -0.71, -2.4), (-8.88, -2.49, -7.8), 1.0, .16),
+               ((-5.12, 1.14, -2.4), (-9.65, 1.87, -7.8), 1.0, .16),
+               ((-3.68, 2.79, -2.4), (-6.93, 5.76, -7.8), 1.0, .16),
+               ((3.68, 2.79, -2.4), (6.93, 5.76, -7.8), 1.0, .16),
+               ((5.12, 1.14, -2.4), (9.65, 1.87, -7.8), 1.0, .16),
+               ((4.71, -0.71, -2.4), (8.88, -2.49, -7.8), 1.0, .16),
+               ((2.60, -2.08, -2.4), (4.90, -5.72, -7.8), 1.0, .16),
+               ((0, 3.5, -1.6), (0, 8.4, -7.0), 1.15, .18)],
+        jaw=[((0, -2.2, -.3), (5.1, 1.6, 4.2), .33), ((0, -1.95, 5.2), (4.0, 1.25, 4.8), .25)],
+        eye=(4.8, 1.5, 3.6, 1.45), mouth_y=-1.1, mouth_x=2.0, tip=10.8, fang=(1.8, 8.2), fang_len=1.0,
+        neck=(1.0, 0), pupil='slit', scale=1.35),
+    'maw': dict(
+        skull=((0, .6, -.3), (6.4, 3.6, 5.0), .82),
+        shapes=[((0, 0, 4.2), (4.8, 3.0, 3.8), .7), ((0, -.3, 6.9), (3.8, 2.3, 1.8), .6),
+                ((5.0, -1.6, -.6), (2.6, 2.6, 4.0), .6), ((-5.0, -1.6, -.6), (2.6, 2.6, 4.0), .6),
+                ((3.6, 2.6, 2.4), (2.6, 1.4, 2.6), .5), ((-3.6, 2.6, 2.4), (2.6, 1.4, 2.6), .5)],
+        jaw=[((0, -3.0, -.4), (6.0, 2.3, 4.4), .35), ((0, -2.6, 4.0), (4.6, 1.9, 3.8), .3)],
+        eye=(4.25, 1.35, 3.5, 1.2), mouth_y=-1.5, mouth_x=2.4, tip=8.7, fang=(2.5, 5.8), fang_len=2.0,
+        neck=(1.0, 0), pupil='slit', scale=1.4),
+    'spade': dict(
+        skull=((0, 0, 0), (6.4, 2.4, 5.4), .8),
+        shapes=[((0, -.3, 5.4), (5.8, 1.7, 5.4), .7), ((0, -.5, 9.6), (5.0, 1.3, 2.0), .6),
+                ((3.2, 1.5, 2.6), (1.9, 1.4, 2.0), .5), ((-3.2, 1.5, 2.6), (1.9, 1.4, 2.0), .5)],
+        jaw=[((0, -1.8, 0), (6.0, 1.1, 4.6), .3), ((0, -1.6, 5.4), (5.4, .9, 5.0), .22)],
+        eye=(3.2, 2.45, 2.7, 1.3), mouth_y=-1.0, mouth_x=3.0, tip=11.6, fang=(2.6, 9.0), fang_len=.9,
+        neck=(1.0, 0), pupil='keyhole', scale=1.4),
+}
+HEADSPEC.update(ORIGINAL)
+LEGACY_ADAPTED = ('blunt', 'viper', 'cobra', 'whip')
+HEADS = tuple(ORIGINAL)
+
+
 def eye_layout(head):
     """The head's pair of eyes (x, y, z, radius) in head space. The legacy one, three and
     six eye layouts are left out of the 3D Serpent by request."""
@@ -114,7 +178,7 @@ def slim_neck(spine, factor, length):
     return [tuple(v) for v in p]
 
 
-def model(spine=None, head='blunt', jaw_open=0.0, tongue=0.0):
+def model(spine=None, head='lantern', jaw_open=0.0, tongue=0.0):
     """One Colossus: body from `spine` (control points, tail -> neck socket; default the
     approved rest coil), the chosen head, jaw angle (degrees) and tongue reach
     (0 in, 1 fully out)."""

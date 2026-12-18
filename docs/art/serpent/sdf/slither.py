@@ -46,7 +46,7 @@ def spine_points(phase, amp=17.0, lam=95.0, head_sway=0.0, ramp=60.0, n_ctrl=48)
         out.append((xi, .86 * r + .12 + lift, zi, r))
     return out[::-1]                              # tail -> neck
 
-def frames(n=8, head='blunt', **kw):
+def frames(n=8, head='lantern', **kw):
     # the tongue tastes the air once per loop, like the legacy move row
     flick = {n // 2: .6, n // 2 + 1: 1.0, n // 2 + 2: .5} if n >= 6 else {}
     return [K.model(spine_points(2 * math.pi * f / n, **kw), head=head, tongue=flick.get(f, 0))
@@ -56,7 +56,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('out'); ap.add_argument('--n', type=int, default=8)
     ap.add_argument('--amp', type=float, default=17.0); ap.add_argument('--lam', type=float, default=95.0)
     ap.add_argument('--sway', type=float, default=0.0); ap.add_argument('--ramp', type=float, default=60.0)
-    ap.add_argument('--views', default='battle,side'); ap.add_argument('--head', default='blunt', choices=K.HEADS); ap.add_argument('--w', type=int, default=0); ap.add_argument('--h', type=int, default=0); ap.add_argument('--py', type=int, default=0)
+    ap.add_argument('--views', default='battle,side'); ap.add_argument('--head', default='lantern', choices=list(K.HEADSPEC)); ap.add_argument('--w', type=int, default=0); ap.add_argument('--h', type=int, default=0); ap.add_argument('--py', type=int, default=0)
     a = ap.parse_args(); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     if a.w:
         F.W = a.w; F.PIVOT = (a.w // 2, F.PIVOT[1])
