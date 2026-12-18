@@ -111,8 +111,14 @@ func setup() -> void:
 		return null
 
 	# The raid: the Black Banner by night, or an invading army at dawn.
+	# The Season director (season_director.gd) decides whether this Season has a raid at all, and
+	# when: not every Season gets one. Without a director, the old odds.
+	var director = sim.get("director")
 	var r := rng.randf()
-	if r < 0.6:
+	if director != null:
+		if director.planned("raid"):
+			_plan_raid("banner" if r < 0.7 else "army", director.day_for("raid"))
+	elif r < 0.6:
 		_plan_raid("banner")
 	elif r < 0.85:
 		_plan_raid("army")
@@ -126,6 +132,15 @@ func setup() -> void:
 	var pool := ["spy", "schism", "carrier", "night_blade", "yaoguai"]
 	Seeded.shuffle(pool, rng)
 	var n := rng.randi_range(2, 3)
+	if director != null:
+		# A quiet Season keeps fewer secrets; a troubled one more.
+		match String(director.flavour["id"]):
+			"quiet":
+				n = rng.randi_range(1, 2)
+			"troubled":
+				n = 3
+			_:
+				n = rng.randi_range(1, 3)
 	for type in pool.slice(0, n):
 		match type:
 			"spy":
@@ -159,12 +174,17 @@ func setup() -> void:
 		var d = pick.call(func(x): return x.tv("greed") > 0.45)
 		if d != null:
 			_setup_inside_man(d)
-	if rng.randf() < 0.55:
+	var kicker_day := -1
+	if director != null:
+		kicker_day = director.day_for("gate_kicker")
+	elif rng.randf() < 0.55:
+		kicker_day = rng.randi_range(2, maxi(2, mini(4, season.length_days - 1)))
+	if kicker_day > 0:
 		var kh := _new_heart("gate_kicker", null)
 		var secrets := KICKER_SECRETS.keys()
 		var secret: String = secrets[rng.randi_range(0, secrets.size() - 1)]
 		kh["who_name"] = KICKER_NAMES[rng.randi_range(0, KICKER_NAMES.size() - 1)]
-		kh["data"] = {"arrive": rng.randi_range(2, maxi(2, mini(4, season.length_days - 1))), "unit": null,
+		kh["data"] = {"arrive": kicker_day, "unit": null,
 			"wins": 0, "losses": 0, "fought": {}, "secret": secret, "champion": -1, "bout": {}, "next": 0.0}
 		_goal(kh, "honour", "Defeat three disciples at the gate")
 		_goal(kh, "secret", KICKER_SECRETS[secret])
@@ -252,9 +272,11 @@ func _setup_yaoguai(d) -> void:
 	_announce(h, d, " (a %s spirit)" % h["data"]["kind"])
 
 
-func _plan_raid(kind: String) -> void:
+func _plan_raid(kind: String, on_day: int = -1) -> void:
 	var slen: int = season.length_days
 	var day := rng.randi_range(maxi(3, slen - 3), maxi(3, slen - 1))
+	if on_day >= 3:
+		day = on_day
 	if kind == "banner":
 		raid = {"kind": "banner", "name": "the Black Banner Sect", "day": day, "minute": 1320.0 + rng.randf_range(0.0, 60.0),
 			"size": rng.randi_range(4, 6), "from": season.GATE, "target_kind": "altar" if rng.randf() < 0.5 else "node",
@@ -780,6 +802,8 @@ func _raid_minute(m: float) -> void:
 
 func _begin_raid() -> void:
 	raid["state"] = "active"
+	if sim.get("director") != null:
+		sim.director.note("raid")
 	var n: int = raid["size"]
 	for kh in hearts:
 		if kh["type"] == "gate_kicker" and kh["data"]["secret"] == "scout" and not kh["exposed"] and int(kh["data"]["arrive"]) <= sim.day():
@@ -884,6 +908,8 @@ func _kicker_minute(h: Dictionary, m: float) -> void:
 	if u == null:
 		if sim.day() == int(data["arrive"]) and m >= 600.0 and not data.get("came", false):
 			data["came"] = true
+			if sim.get("director") != null:
+				sim.director.note("gate_kicker")
 			u = Outsider.new()
 			u.sim = sim
 			u.map = sim.map

@@ -58,6 +58,8 @@ const CombatView = preload("res://scripts/combat_view/combat_view.gd")
 const Standing = preload("res://scripts/standing.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Authority = preload("res://scripts/authority.gd")
+const SeasonDirector = preload("res://scripts/season_director.gd")
+const Visitors = preload("res://scripts/visitors/visitors.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -126,6 +128,9 @@ var kin                        # ghosts, letters from home, family feuds (script
 var structures   # breakable temple, Hall of Works and the Guardian Array (structures.gd)
 var features     # what this temple's character does to play (temple_features.gd)
 var chronicle             # the Season's Chronicle (scripts/chronicle/chronicle.gd)
+var director              # pacing: which storylines this Season gets (scripts/season_director.gd)
+var pacing                # the same object as director (other systems ask for it by either name)
+var visitors              # visiting sects, envoys, pilgrims and petitioners (scripts/visitors/)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -281,6 +286,8 @@ func _ready() -> void:
 	add_child(env)   # before the cast, so fire is drawn under people (smoke draws over them)
 	env.setup(map, self, s)
 	env.env_event.connect(_on_env_event)
+	director = SeasonDirector.new(self, rng)
+	pacing = director
 	combat = Combat.new()
 	combat.sim = self
 	combat.rng = rng
@@ -392,6 +399,9 @@ func _ready() -> void:
 	features = TempleFeaturesScript.new()
 	add_child(features)
 	features.setup(self)
+	visitors = Visitors.new()
+	add_child(visitors)
+	visitors.setup(self)
 
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
 	if features.intro() != "":
@@ -612,6 +622,8 @@ func _sim_step(m: float) -> void:
 	if live_confrontations:
 		word.step_confrontations()
 	mode.check_conversation()
+	if visitors != null:
+		visitors.step(m)
 
 
 func _once(key: String) -> bool:
@@ -777,7 +789,10 @@ func _new_day() -> void:
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
 	if day() == 2 and beasts_seen == 0:
 		beast_at = (day() - 1) * 1440.0 + 900.0
-	elif day() > 2 and combat.beast == null and rng.randf() < (features.beast_chance() if features != null else 0.25):
+	elif day() > 2 and combat.beast == null and rng.randf() < (features.beast_chance() if features != null else 0.25) \
+			and (director == null or director.request("wandering_beast", 0.7, 3)):
+		if director != null:
+			director.note("wandering_beast")
 		beast_at = (day() - 1) * 1440.0 + rng.randf_range(540.0, 1080.0)
 	map.forget_old_prints(total_minutes, 2880.0)
 	env.new_day()
@@ -794,6 +809,8 @@ func _new_day() -> void:
 	if authority != null:
 		authority.new_day()
 	SwordSpirit.new_day(self)   # sword spirits lean on their wielders; word of blades spreads
+	if visitors != null:
+		visitors.new_day()
 
 
 # ---------------------------------------------------------------- fire, smoke and temperature
