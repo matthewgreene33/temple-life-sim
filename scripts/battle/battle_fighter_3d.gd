@@ -184,10 +184,13 @@ func setup_flat(beast: Node2D, fighter_side: String) -> void:
 	head_height = 90.0 * s * PX if beast.get("scale_f") != null else 1.6
 
 
-## Sword drawing units per sprite pixel: a plain jian's blade comes out as long as the one the
-## sheets draw on the same skeleton (16.5 px).
-const SWORD_PX_PER_UNIT := 1.0
-const SWORD_TEX_PX := 4.0       # texture pixels per drawing unit: crisp enough for its details
+## Sprite pixels per sword drawing unit. 1.0 would match the blade the sheets draw on the same
+## skeleton; the battle view shows swords bigger than life so the blades stand out.
+const SWORD_PX_PER_UNIT := 1.7
+const SWORD_TEX_PX := 6.0       # texture pixels per drawing unit: crisp enough for its details
+## How much of a blade's true slant toward or away from the camera is kept (1 = all of it). Less
+## keeps a blade pointed at the viewer from shrinking to a stub.
+const SWORD_DEPTH_KEEP := 0.3
 
 
 ## The sword drawn from its recipe exactly as its portrait is (sword_art.gd), once, into a small
@@ -256,7 +259,7 @@ func _place_sword() -> void:
 	var up := b.y.normalized()
 	var fwd := -b.z.normalized()
 	var at: Vector3 = global_position + (right * _grip[0] + up * _grip[1] + fwd * _grip[2]) * PX
-	var d: Vector3 = (right * _grip[3] + up * _grip[4] + fwd * _grip[5]).normalized()
+	var d: Vector3 = (right * _grip[3] + up * _grip[4] + fwd * _grip[5] * SWORD_DEPTH_KEEP).normalized()
 	# the card turns about the blade to face the camera, so its flat always shows
 	var y := (-fwd).cross(d)
 	if y.length() < 0.05:
