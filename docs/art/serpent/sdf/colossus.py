@@ -60,14 +60,16 @@ HEADSPEC = {
         jaw=[((0, -2.0, -.9), (7.0, 1.5, 4.2), .33), ((0, -1.7, 4.3), (3.8, 1.1, 4.2), .25)],
         eye=(5.0, 1.55, 3.2, 1.45), mouth_y=-1.05, mouth_x=2.0, tip=9.2, fang=(1.7, 6.8), fang_len=1.6,
         neck=(.62, 24), pupil='slit', pits='face', scale=1.15),
+    # rebuilt from scratch: see COBRA below for the upper-neck piece and hood
     'cobra': dict(
-        skull=((0, .3, .2), (5.1, 3.0, 4.9), .8),
-        shapes=[((0, .1, 4.3), (3.9, 2.45, 4.6), .62), ((0, -.1, 7.7), (2.9, 1.8, 2.2), .55),
-                ((3.5, -.3, -.4), (2.4, 2.3, 3.6), .55), ((-3.5, -.3, -.4), (2.4, 2.3, 3.6), .55),
-                ((3.8, 1.85, 2.6), (1.5, 1.0, 2.6), .4), ((-3.8, 1.85, 2.6), (1.5, 1.0, 2.6), .4)],
-        jaw=[((0, -2.0, -.2), (4.4, 1.4, 4.0), .3), ((0, -1.8, 4.5), (3.4, 1.1, 4.4), .25)],
-        eye=(4.2, 1.45, 3.5, 1.45), mouth_y=-1.05, mouth_x=1.8, tip=9.9, fang=(1.5, 7.4), fang_len=.9,
-        neck=(1.0, 0), pupil='round', hood=True),
+        skull=((0, .45, 0), (5.0, 2.6, 5.2), .8),
+        shapes=[((0, .15, 4.6), (4.0, 2.25, 4.4), .65), ((0, -.15, 7.9), (2.9, 1.7, 2.0), .55),
+                ((3.6, -.5, -.6), (2.3, 2.2, 3.6), .55), ((-3.6, -.5, -.6), (2.3, 2.2, 3.6), .55),
+                ((3.7, 1.55, 3.0), (1.5, .9, 2.4), .4), ((-3.7, 1.55, 3.0), (1.5, .9, 2.4), .4),
+                ((0, 1.6, 1.0), (4.2, 1.6, 4.4), .7)],      # the broad flat crown plates
+        jaw=[((0, -2.0, -.2), (4.3, 1.3, 4.0), .3), ((0, -1.75, 4.4), (3.3, 1.05, 4.3), .25)],
+        eye=(4.05, 1.2, 3.9, 1.35), mouth_y=-1.05, mouth_x=1.8, tip=9.9, fang=(1.5, 7.6), fang_len=.9,
+        neck=(1.0, 0), pupil='round', hood=True, scale=1.3),
     'whip': dict(
         skull=((0, .3, .2), (3.8, 2.6, 4.8), .75),
         shapes=[((0, .15, 5.8), (2.6, 1.9, 6.2), .6), ((0, .05, 11.4), (1.4, 1.05, 3.0), .5),
@@ -141,7 +143,7 @@ ORIGINAL = {
 }
 HEADSPEC.update(ORIGINAL)
 LEGACY_ADAPTED = ('blunt', 'viper', 'cobra', 'whip')
-HEADS = tuple(ORIGINAL)
+HEADS = tuple(ORIGINAL) + ('blunt', 'viper', 'whip', 'cobra')
 
 
 def eye_layout(head):
@@ -159,12 +161,21 @@ def rest_spine(head='blunt'):
 
 def straight_spine(lift=0.0):
     """The Colossus laid out dead straight along the ground, head toward +z: the design
-    view for building head and neck pieces straight on before they ride a pose."""
+    view for building head and neck pieces straight on before they ride a pose. With
+    `lift`, the last `lift` units of neck stand straight up, head on top (for the cobra)."""
     _, _, data = F.PROFILES[BASE]
     q, r, arc, _, _ = F.make_spine(data)
-    L = arc[-1]; s = np.linspace(0, L, 24)
+    L = arc[-1]; s = np.linspace(0, L, 40)
     rr = np.interp(s, arc, r)
-    return [(0, .86 * ri + .12 + lift * max(0, (si - L + 30) / 30) ** 2, si - L * .62, ri) for si, ri in zip(s, rr)]
+    ground = L - lift
+    pts = []
+    for si, ri in zip(s, rr):
+        base = .86 * ri + .12
+        if si <= ground:
+            pts.append((0, base, si - L * .62, ri))
+        else:
+            pts.append((0, base + (si - ground), ground - L * .62 + ri * .4, ri))
+    return pts
 
 
 def slim_neck(spine, factor, length):
@@ -178,13 +189,55 @@ def slim_neck(spine, factor, length):
     return [tuple(v) for v in p]
 
 
+# ---- cobra: head + upper-neck piece ----------------------------------------------------
+# A cobra's hood only reads when the neck stands straight up under a level head, so the
+# cobra piece owns the top of the neck: it re-bends the last NECK_JOIN units of whatever
+# spine it is given so they rise vertically into the head, keeping the head where the body
+# put it. The rest of the body is untouched, so it stays a modular piece. When the head is
+# carried low (the slither) there is no room to rise: the neck is left alone and the hood
+# folds down to a slight flare.
+NECK_JOIN, NECK_RISE = 52.0, 26.0
+# Hood outline, built straight on in head units: (distance down the neck from the top
+# edge, half-width). A broad spade: rounded shoulders around the back of the head, widest a
+# third of the way down, tapering into the throat.
+HOOD = [(0, 2.6), (.7, 6.2), (1.7, 9.2), (3.0, 11.4), (4.6, 12.8), (6.3, 13.0), (8.0, 12.0), (9.8, 10.0), (11.7, 7.6), (13.6, 5.2), (15.4, 3.5), (17, 2.6)]
+HOOD_TOP = 4.0          # top edge, above the socket: the hood rises behind the head
+HOOD_CUP = 22           # degrees the hood's edges curl forward
+
+
+def raise_neck(spine):
+    """Cobra upper neck: re-bend the end of the spine to rise straight up into the head.
+    Returns the new control points and how far the hood can spread (0 folded, 1 full)."""
+    q, r, arc, _, tan = F.make_spine(spine)
+    S = q[-1]
+    spread = float(np.clip((S[1] - 16) / 18, 0, 1))
+    if spread < .5:
+        return spine, spread
+    cut = arc[-1] - NECK_JOIN
+    j = int(np.searchsorted(arc, cut))
+    P0, T0 = q[j], tan[j]
+    up = np.array([0., 1., 0.])
+    L = np.linalg.norm(S - P0)
+    P1 = P0 + T0 * L * .35
+    P2 = S - up * NECK_RISE
+    t = np.linspace(0, 1, 30)[1:, None]
+    bez = (1 - t) ** 3 * P0 + 3 * (1 - t) ** 2 * t * P1 + 3 * (1 - t) * t ** 2 * P2 + t ** 3 * S
+    rr = np.interp(np.linspace(cut, arc[-1], 30)[1:], arc, r)
+    keep = [tuple(np.r_[q[i], r[i]]) for i in range(0, j + 1, 2)]
+    return keep + [tuple(np.r_[b, ri]) for b, ri in zip(bez, rr)], spread
+
+
 def model(spine=None, head='lantern', jaw_open=0.0, tongue=0.0):
     """One Colossus: body from `spine` (control points, tail -> neck socket; default the
     approved rest coil), the chosen head, jaw angle (degrees) and tongue reach
     (0 in, 1 fully out)."""
     name, hs, _ = F.PROFILES[BASE]
     sp = HEADSPEC[head]
-    F.PROFILES['_colossus'] = (name, hs, slim_neck(spine if spine is not None else rest_spine(head), *sp['neck']))
+    body = slim_neck(spine if spine is not None else rest_spine(head), *sp['neck'])
+    spread = 0.0
+    if sp.get('hood'):
+        body, spread = raise_neck(body)
+    F.PROFILES['_colossus'] = (name, hs, body)
     m = F.model('_colossus')
     keep = [i for i, o in enumerate(m['owners']) if o == 'body']
     prim = [m['pr'][i] for i in keep]; owners = ['body'] * len(prim)
@@ -228,24 +281,36 @@ def model(spine=None, head='lantern', jaw_open=0.0, tongue=0.0):
         bell[i] = unit((1 - t) * bell[i] + t * -Yp)
     m['bell'] = bell
 
-    if sp.get('hood'):
-        # Cobra hood: what a real hood is, the neck behind the head flattened and spread
-        # sideways on its long ribs. Built straight on: in the neck frame above, the neck's
-        # own segments widen across X and thin along Y, so the hood grows smoothly out of
-        # the neck and lies flat across it however the neck curves (rest coil, slither).
-        # Widest a third of the way down, tapering into the throat.
-        prof = [(0, .25), (4, .7), (10, .95), (15, 1.0), (22, .8), (30, .45), (38, .12), (44, 0.0)]
-        dd, ww = zip(*prof)
+    hood_frame = None
+    if sp.get('hood') and spread >= .5:
+        # The hood, built straight on: a thin sheet in the head's own left-right and the
+        # neck's straight-down direction, standing just behind the head. Each level is a
+        # left and a right wing, turned so the outer edges curl forward like a real hood,
+        # blended into one smooth cupped shield through which the neck runs.
+        X = M[:, 0]; D = unit(np.array([0., -1., 0.]) - X * -X[1]); N = unit(np.cross(D, X))
+        f = (spread - .5) * 2
+        O = root + D * -HOOD_TOP * hs - N * 1.6 * hs
+        hood_frame = (O, X, D, N)
+        vv, ww = zip(*HOOD)
+        for v in np.arange(0, vv[-1] + .01, .9):
+            w = np.interp(v, vv, ww) * (.55 + .45 * f)
+            for side in (-1, 1):
+                a_ = np.deg2rad(HOOD_CUP) * side
+                ax = unit(X * np.cos(a_) + N * np.sin(a_))         # wing turned forward
+                nz = unit(np.cross(D, ax)) * side
+                C = O + D * v * hs + ax * side * w * .5 * hs + N * .15 * w * hs
+                put(dict(kind=0, a=C, b=np.array([w * .56, 1.3, .55]) * hs, blend=1.1 * hs,
+                         hasx=1, X=np.column_stack([ax, D, nz * side]), c=C), 'hood')
+    elif sp.get('hood'):
+        # head carried low: the hood folds down to a slight flare of the neck
         for i, p in enumerate(prim):
             d = (arc[-1] - arc[i]) / k
-            if d > dd[-1] or i not in nX:
+            if d > 30 or i not in nX:
                 continue
-            w = np.interp(d, dd, ww)
+            w = math.sin(math.pi * d / 30) * .5
             p['X'] = np.r_[nX[i], nY[i], [0, 0, 0]]
-            g = 1 + 2.4 * w                       # sideways spread
-            p['r1'] *= g; p['r2'] *= g
-            p['c'] = [p['c'][0] * (1 - .35 * w) / g, 0, 0]   # and thinner back to belly
-            owners[i] = 'hood'
+            p['r1'] *= 1 + w; p['r2'] *= 1 + w
+            p['c'] = [p['c'][0] / (1 + w), 0, 0]
 
     c, rr, bl = sp['skull']; ell(c, rr, 'head', bl)
     for c, rr, bl in sp['shapes']:
@@ -281,7 +346,7 @@ def model(spine=None, head='lantern', jaw_open=0.0, tongue=0.0):
     for k, (x, y, z, er) in enumerate(eyes_l):
         ell((x, y, z), (er, er * .98, er * 1.2), f'eye{k}', 0)
 
-    out = dict(m); out.update(pr=prim, owners=owners, head_scale=hs, head=head, eyes=eyes_l, hinge=hinge, jaw=J, spec=sp)
+    out = dict(m); out.update(pr=prim, owners=owners, head_scale=hs, head=head, eyes=eyes_l, hinge=hinge, jaw=J, spec=sp, hood=hood_frame)
     return out
 
 
@@ -294,7 +359,7 @@ TONGUE = F.ramp('2a0d14 4c1424 74203a 962c48 b03c58 c85870')
 def paint(m, c):
     """Body by the approved painter; then the head's own lip line, nostrils and chin, the
     red mouth, ivory fangs, the tongue and every eye."""
-    im = np.array(F.paint(dict(m, owners=['body' if o in ('body', 'hood') else ('head' if o in ('head', 'jaw') else 'x')
+    im = np.array(F.paint(dict(m, owners=['body' if o == 'body' else ('head' if o in ('head', 'jaw') else 'x')
                                           for o in m['owners']]), c))
     cov, pp = c['cov'], c['pp']
     owner = np.array(m['owners'] + ['x'])[np.where(cov, c['pid'], len(m['owners']))]
@@ -322,6 +387,31 @@ def paint(m, c):
         gy = ey - .15 - (z - ez) * .06
         marks |= hd & gz & (np.abs(y - gy) < .3) & (np.abs(x) < ex * .75) & (np.abs(x) > .35)
     col[marks] = F.SKIN[0]
+    hood = cov & (owner == 'hood')
+    if hood.any() and m.get('hood') is not None:
+        # Hood markings: the pale front with dark bands across the throat, and the
+        # spectacle on the back, two dark rings joined by a curve, pale inside.
+        O, X, D, N = m['hood']
+        rel = pp[hood] - O
+        u, v = rel @ X / hs, rel @ D / hs
+        facing = c['normal'][hood] @ N
+        t = tone[hood]
+        hc = F.SKIN[t].copy()
+        vv, ww = zip(*HOOD)
+        wmax = max(ww)
+        front = facing > .1
+        hc[front] = F.BELLY[t[front]]
+        band = front & (((v > 8.6) & (v < 9.8)) | ((v > 11.0) & (v < 11.7))) & (np.abs(u) < np.interp(v, vv, ww) * .8)
+        hc[band] = F.SKIN[np.maximum(1, t[band] - 1)]
+        back = facing < -.1
+        cx, cy, R = wmax * .38, 6.3, wmax * .2
+        dist = np.minimum(np.hypot(np.abs(u) - cx, v - cy), 99)
+        ring = back & (np.abs(dist - R) < .55)
+        inner = back & (dist < R - .55)
+        bridge = back & (np.abs(np.hypot(u, (v - cy) * 1.4) - (cx - R * .1)) < .45) & (v > cy + R * .4)
+        hc[inner] = F.BELLY[np.clip(t[inner], 1, 5)]
+        hc[ring | bridge] = F.SKIN[0]
+        col[hood] = hc
     for who, ramp in (('mouth', MOUTH_RED), ('fang', FANG), ('tongue', TONGUE)):
         k = cov & (owner == who)
         col[k] = ramp[np.clip(tone[k] + (1 if who == 'fang' else 0), 0, 5)]
@@ -372,7 +462,7 @@ def review(out):
     # design view: each head piece built straight on, on a straight neck, before the coil
     cells, labels = [], []
     for h in HEADS:
-        m = model(straight_spine(), head=h)
+        m = model(straight_spine(40 if HEADSPEC[h].get('hood') else 0), head=h)
         F.W, F.H, F.PIVOT = 240, 192, (120, 60)
         cells.append(render(m, 0).crop((70, 50, 170, 150))); labels.append(f'{h}  straight, head-on')
         F.W, F.H, F.PIVOT = 520, 150, (260, 120)
