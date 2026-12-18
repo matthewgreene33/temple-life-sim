@@ -59,16 +59,34 @@ def render(body, yaw, seed=11, anim='idle', frame=0, pitch=None):
                'sash': rows['sash'], 'hair': rows['hair'], 'blade': P.blade_row('steel'), 'hilt': P.hilt_row()}
     out = np.zeros((h, w, 4), np.uint8)
     nrm = np.zeros((h, w, 3)); nrm[..., 2] = 1
+    dep = np.full((h, w), np.inf)
     for L in ORDER:
         if L not in res:
             continue
-        idx, n, _ = res[L]
+        idx, n, d = res[L]
         out = Cm.over(out, Cm.colourise(idx, key_row[L]))
         nrm = np.where(idx[..., None] > 0, n, nrm)
+        dep = np.where(idx > 0, d, dep)
         if L == 'body':
             fi, fn = BD.face_layer(b, J, cam, 'plain', idx, n)
             out = Cm.over(out, Cm.colourise(fi, rows['skin']))
+    # Depth of each pixel from the plane through the model's origin, in pixels (+ = away from
+    # the camera). The renderer's rays start 400 units in front of that plane.
+    render.depth = np.where(np.isfinite(dep), (dep - 400.0) * cam.scale, np.inf)
     return out, nrm
+
+
+def save_depth(path, d, alpha=None):
+    """Depth sprite: a pixel's depth (in sprite pixels, + = away from the camera) as a 16-bit
+    number in red (high byte) and green (low byte), 1/16 px steps around 1024; alpha = covered.
+    The game's depth_sprite.gdshader reads it back."""
+    ok = np.isfinite(d) if alpha is None else (alpha > 0) & np.isfinite(d)
+    v = np.clip(np.round((np.where(ok, d, 0) + 1024.0) * 16.0), 0, 65535).astype(np.uint16)
+    img = np.zeros(d.shape + (4,), np.uint8)
+    img[..., 0] = v >> 8
+    img[..., 1] = v & 255
+    img[..., 3] = np.where(ok, 255, 0)
+    Image.fromarray(img).save(path)
 
 
 def lit(rgba, nrm):
@@ -95,11 +113,13 @@ if __name__ == '__main__':
             for f in range(NF):
                 im, n = render(body, ANGLES[side], seed=seed, pitch=pitch, anim=stance, frame=f)
                 Image.fromarray(im).save(os.path.join(out, '%s_%s_%s_%d.png' % (body, side, stance, f)))
+                save_depth(os.path.join(out, '%s_%s_%s_%d_d.png' % (body, side, stance, f)), render.depth, im[..., 3])
         # and the strikes, frame by frame
         for body, side, seed, anim in [('average_m', 'ally', 11, 'slash'), ('slim_f', 'enemy', 41, 'thrust'), ('broad_f', 'ally', 23, 'kick')]:
             for f in range(NF):
                 im, n = render(body, ANGLES[side], seed=seed, pitch=pitch, anim=anim, frame=f)
                 Image.fromarray(im).save(os.path.join(out, '%s_%s_%s_%d.png' % (body, side, anim, f)))
+                save_depth(os.path.join(out, '%s_%s_%s_%d_d.png' % (body, side, anim, f)), render.depth, im[..., 3])
     else:
         out = sys.argv[2]
         os.makedirs(out, exist_ok=True)

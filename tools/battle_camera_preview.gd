@@ -8,7 +8,7 @@ extends SceneTree
 
 const H := preload("res://tests/lib/sim_harness.gd")
 
-var src := "/tmp/bv/low2"
+var src := "/tmp/bv/low3"
 var out := "/tmp/bv/cam"
 var pitch := 18.0
 
@@ -37,26 +37,36 @@ func _shot(name: String) -> void:
 var _anim := []   # [{sprite, frames: [Texture2D], fps, loop}]
 
 
+func _pair(file: String) -> Array:
+	return [_tex(file), _tex(file.replace(".png", "_d.png"))]
+
+
 func _tex(file: String) -> Texture2D:
 	return ImageTexture.create_from_image(Image.load_from_file(src.path_join(file)))
 
 
 ## A fighter in a stance, its five frames looping like the game's guard.
-func _fighter(stem: String, stance: String) -> Sprite3D:
-	var s := _sprite("%s_%s_0.png" % [stem, stance], Vector2(32, 60), 1.0 / 32.0, false)
+func _fighter(stem: String, stance: String) -> MeshInstance3D:
+	var s = _sprite("%s_%s_0.png" % [stem, stance], Vector2(32, 60), 1.0 / 32.0, false)
 	var fr := []
 	for f in 5:
-		fr.append(_tex("%s_%s_%d.png" % [stem, stance, f]))
+		fr.append(_pair("%s_%s_%d.png" % [stem, stance, f]))
 	_anim.append({"sprite": s, "frames": fr, "fps": 2.5, "t": 0.0})
 	return s
 
 
-func _strike(s: Sprite3D, stem: String, anim: String) -> void:
+func _strike(s: MeshInstance3D, stem: String, anim: String) -> void:
 	for a in _anim:
 		if a["sprite"] == s:
-			a["strike"] = [_tex("%s_%s_0.png" % [stem, anim]), _tex("%s_%s_1.png" % [stem, anim]), _tex("%s_%s_2.png" % [stem, anim]),
-				_tex("%s_%s_3.png" % [stem, anim]), _tex("%s_%s_4.png" % [stem, anim])]
+			a["strike"] = []
+			for f in 5:
+				a["strike"].append(_pair("%s_%s_%d.png" % [stem, anim, f]))
 			a["st"] = 0.0
+
+
+func _set_frame(mi: MeshInstance3D, pair: Array) -> void:
+	mi.material_override.set_shader_parameter("color_tex", pair[0])
+	mi.material_override.set_shader_parameter("depth_tex", pair[1])
 
 
 func _step_anims(dt: float) -> void:
@@ -67,25 +77,34 @@ func _step_anims(dt: float) -> void:
 			a["st"] += dt
 			var i := int(a["st"] * 8.0)
 			if i < 5:
-				a["sprite"].texture = a["strike"][i]
+				_set_frame(a["sprite"], a["strike"][i])
 				continue
 			a.erase("strike")
 		a["t"] += dt
-		a["sprite"].texture = a["frames"][int(a["t"] * a["fps"]) % 5]
+		_set_frame(a["sprite"], a["frames"][int(a["t"] * a["fps"]) % a["frames"].size()])
 
 
-func _sprite(file: String, pivot: Vector2, px: float, shaded: bool) -> Sprite3D:
+const DepthShader = preload("res://scripts/render/depth_sprite.gdshader")
+
+
+## A depth sprite: the frame and its depth image on a camera-facing quad, the model's origin
+## (pivot) on the node's position. px = world units per sprite pixel.
+func _sprite(file: String, pivot: Vector2, px: float, _shaded: bool) -> MeshInstance3D:
 	var img := Image.load_from_file(src.path_join(file))
-	var s := Sprite3D.new()
-	s.texture = ImageTexture.create_from_image(img)
-	s.pixel_size = px
-	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	s.shaded = shaded
-	# the model's foot pivot sits on the ground point
-	s.offset = Vector2(img.get_width() * 0.5 - pivot.x, pivot.y - img.get_height() * 0.5) * Vector2(1, -1) * -1.0
-	return s
+	var q := QuadMesh.new()
+	q.size = Vector2(img.get_width(), img.get_height()) * px
+	q.center_offset = Vector3(img.get_width() * 0.5 - pivot.x, pivot.y - img.get_height() * 0.5, 0.0) * px
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = DepthShader
+	m.set_shader_parameter("color_tex", ImageTexture.create_from_image(img))
+	m.set_shader_parameter("depth_tex", _tex(file.replace(".png", "_d.png")))
+	m.set_shader_parameter("world_per_px", px)
+	m.set_shader_parameter("gl_compat", RenderingServer.get_rendering_device() == null)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # the shadow pass turns the quad toward the sun: a fair silhouette
+	return mi
 
 
 ## A spot relative to the camera: x to the camera's right, z toward the camera.
@@ -153,8 +172,13 @@ func _run() -> void:
 			n.queue_free()
 		placed.clear()
 		if scene == "beast":
-			var b := _sprite("moss_back_elder.png", Vector2(120, 138), 1.35 * px, false)
+			var b = _sprite("moss_back_elder_idle_0.png", Vector2(120, 138), 1.35 * px, false)
 			b.position = focus + _rel(1.7, -2.0, best_yaw)
+			# the walk cycle in place, to check the feet stay on the floor through it
+			var walk := []
+			for f in 8:
+				walk.append(_pair("moss_back_elder_move_%d.png" % f))
+			_anim.append({"sprite": b, "frames": walk, "fps": 3.6, "t": 0.0})
 			placed.append(b)
 			var spots := [_rel(-1.9, 1.0, best_yaw), _rel(-0.8, 1.6, best_yaw), _rel(-2.6, 2.0, best_yaw)]
 			var who := [["average_m_ally", "guard"], ["broad_f_ally", "fist_guard"], ["slim_m_ally", "guard"]]
@@ -177,6 +201,10 @@ func _run() -> void:
 		await _shot("1_%s_flying_in" % scene)
 		await _frames(150)
 		await _shot("2_%s_battle" % scene)
+		if scene == "beast":
+			for i in 36:
+				await _frames(2)
+				await _shot("beastclip_%02d" % i)
 		if scene == "duel":
 			# a strike each way, filmed for a short clip
 			_strike(placed[0], "average_m_ally", "slash")
