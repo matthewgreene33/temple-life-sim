@@ -69,7 +69,7 @@ HEADSPEC = {
                 ((0, 1.6, 1.0), (4.2, 1.6, 4.4), .7)],      # the broad flat crown plates
         jaw=[((0, -2.0, -.2), (4.3, 1.3, 4.0), .3), ((0, -1.75, 4.4), (3.3, 1.05, 4.3), .25)],
         eye=(4.05, 1.2, 3.9, 1.35), mouth_y=-1.05, mouth_x=1.8, tip=9.9, fang=(1.5, 7.6), fang_len=.9,
-        neck=(1.0, 0), pupil='round', hood=True, scale=1.3),
+        neck=(1.0, 0), pupil='round', hood=True, scale=1.15),
     'whip': dict(
         skull=((0, .3, .2), (3.8, 2.6, 4.8), .75),
         shapes=[((0, .15, 5.8), (2.6, 1.9, 6.2), .6), ((0, .05, 11.4), (1.4, 1.05, 3.0), .5),
@@ -190,41 +190,46 @@ def slim_neck(spine, factor, length):
 
 
 # ---- cobra: head + upper-neck piece ----------------------------------------------------
-# A cobra's hood only reads when the neck stands straight up under a level head, so the
-# cobra piece owns the top of the neck: it re-bends the last NECK_JOIN units of whatever
-# spine it is given so they rise vertically into the head, keeping the head where the body
-# put it. The rest of the body is untouched, so it stays a modular piece. When the head is
-# carried low (the slither) there is no room to rise: the neck is left alone and the hood
-# folds down to a slight flare.
-NECK_JOIN, NECK_RISE = 52.0, 26.0
+# A cobra's hood is a tall rounded shield, two to three head-lengths long, standing on an
+# upright neck under a level head. So the cobra piece owns the top of the neck: it re-bends
+# the last NECK_JOIN units of whatever spine it is given into a straight column that rises
+# under the head, lifting the head COBRA_LIFT higher than the body put it. The rest of the
+# body is untouched, so it stays a modular piece. When the head is carried low (the
+# slither) there is no room to rear: the neck is left alone and the hood folds down.
+NECK_JOIN, COBRA_LIFT = 64.0, 12.0
 # Hood outline, built straight on in head units: (distance down the neck from the top
-# edge, half-width). A broad spade: rounded shoulders around the back of the head, widest a
-# third of the way down, tapering into the throat.
-HOOD = [(0, 2.6), (.7, 6.2), (1.7, 9.2), (3.0, 11.4), (4.6, 12.8), (6.3, 13.0), (8.0, 12.0), (9.8, 10.0), (11.7, 7.6), (13.6, 5.2), (15.4, 3.5), (17, 2.6)]
-HOOD_TOP = 4.0          # top edge, above the socket: the hood rises behind the head
-HOOD_CUP = 22           # degrees the hood's edges curl forward
+# edge, half-width). Narrow where it leaves the back of the head, swelling to its widest
+# a third of the way down, then a long taper into the throat.
+HOOD = [(0, 3.6), (1.2, 6.0), (3, 8.2), (5.5, 9.9), (8, 10.5), (10.5, 10.2), (13, 9.1), (15.5, 7.5),
+        (18, 5.7), (20.5, 4.1), (22.5, 3.0)]
+HOOD_TOP = 2.2          # top edge, above the socket
+HOOD_CUP = 26           # degrees the hood's edges curl forward
 
 
-def raise_neck(spine):
-    """Cobra upper neck: re-bend the end of the spine to rise straight up into the head.
-    Returns the new control points and how far the hood can spread (0 folded, 1 full)."""
+def raise_neck(spine, hs):
+    """Cobra upper neck: lift the head and stand the neck straight up under it, long enough
+    to carry the hood. Returns the new control points and how far the hood can spread."""
     q, r, arc, _, tan = F.make_spine(spine)
     S = q[-1]
     spread = float(np.clip((S[1] - 16) / 18, 0, 1))
     if spread < .5:
         return spine, spread
+    up = np.array([0., 1., 0.])
+    top = S + up * COBRA_LIFT
+    column = (HOOD[-1][0] - HOOD_TOP) * hs + 4.0           # the hood's length of upright neck
+    B = top - up * column
     cut = arc[-1] - NECK_JOIN
     j = int(np.searchsorted(arc, cut))
     P0, T0 = q[j], tan[j]
-    up = np.array([0., 1., 0.])
-    L = np.linalg.norm(S - P0)
-    P1 = P0 + T0 * L * .35
-    P2 = S - up * NECK_RISE
-    t = np.linspace(0, 1, 30)[1:, None]
-    bez = (1 - t) ** 3 * P0 + 3 * (1 - t) ** 2 * t * P1 + 3 * (1 - t) * t ** 2 * P2 + t ** 3 * S
-    rr = np.interp(np.linspace(cut, arc[-1], 30)[1:], arc, r)
+    L = np.linalg.norm(B - P0)
+    P1, P2 = P0 + T0 * L * .4, B - up * L * .45
+    t = np.linspace(0, 1, 16)[1:, None]
+    bez = (1 - t) ** 3 * P0 + 3 * (1 - t) ** 2 * t * P1 + 3 * (1 - t) * t ** 2 * P2 + t ** 3 * B
+    col = B + up * (np.linspace(0, 1, 10)[1:, None] * column)
+    new = np.vstack([bez, col])
+    rr = np.interp(np.linspace(cut, arc[-1], len(new) + 1)[1:], arc, r)
     keep = [tuple(np.r_[q[i], r[i]]) for i in range(0, j + 1, 2)]
-    return keep + [tuple(np.r_[b, ri]) for b, ri in zip(bez, rr)], spread
+    return keep + [tuple(np.r_[p_, ri]) for p_, ri in zip(new, rr)], spread
 
 
 def model(spine=None, head='lantern', jaw_open=0.0, tongue=0.0):
@@ -236,7 +241,7 @@ def model(spine=None, head='lantern', jaw_open=0.0, tongue=0.0):
     body = slim_neck(spine if spine is not None else rest_spine(head), *sp['neck'])
     spread = 0.0
     if sp.get('hood'):
-        body, spread = raise_neck(body)
+        body, spread = raise_neck(body, hs * sp.get('scale', 1.0))
     F.PROFILES['_colossus'] = (name, hs, body)
     m = F.model('_colossus')
     keep = [i for i, o in enumerate(m['owners']) if o == 'body']
@@ -289,7 +294,7 @@ def model(spine=None, head='lantern', jaw_open=0.0, tongue=0.0):
         # blended into one smooth cupped shield through which the neck runs.
         X = M[:, 0]; D = unit(np.array([0., -1., 0.]) - X * -X[1]); N = unit(np.cross(D, X))
         f = (spread - .5) * 2
-        O = root + D * -HOOD_TOP * hs - N * 1.6 * hs
+        O = root + D * -HOOD_TOP * hs - N * .4 * hs
         hood_frame = (O, X, D, N)
         vv, ww = zip(*HOOD)
         for v in np.arange(0, vv[-1] + .01, .9):
@@ -298,7 +303,7 @@ def model(spine=None, head='lantern', jaw_open=0.0, tongue=0.0):
                 a_ = np.deg2rad(HOOD_CUP) * side
                 ax = unit(X * np.cos(a_) + N * np.sin(a_))         # wing turned forward
                 nz = unit(np.cross(D, ax)) * side
-                C = O + D * v * hs + ax * side * w * .5 * hs + N * .15 * w * hs
+                C = O + D * v * hs + ax * side * w * .5 * hs
                 put(dict(kind=0, a=C, b=np.array([w * .56, 1.3, .55]) * hs, blend=1.1 * hs,
                          hasx=1, X=np.column_stack([ax, D, nz * side]), c=C), 'hood')
     elif sp.get('hood'):
@@ -401,10 +406,10 @@ def paint(m, c):
         wmax = max(ww)
         front = facing > .1
         hc[front] = F.BELLY[t[front]]
-        band = front & (((v > 8.6) & (v < 9.8)) | ((v > 11.0) & (v < 11.7))) & (np.abs(u) < np.interp(v, vv, ww) * .8)
+        band = front & (((v > 7.0) & (v < 8.4)) | ((v > 9.6) & (v < 10.4)) | ((v > 11.6) & (v < 12.2))) & (np.abs(u) < 3.6)
         hc[band] = F.SKIN[np.maximum(1, t[band] - 1)]
         back = facing < -.1
-        cx, cy, R = wmax * .38, 6.3, wmax * .2
+        cx, cy, R = wmax * .4, 6.0, wmax * .22
         dist = np.minimum(np.hypot(np.abs(u) - cx, v - cy), 99)
         ring = back & (np.abs(dist - R) < .55)
         inner = back & (dist < R - .55)
