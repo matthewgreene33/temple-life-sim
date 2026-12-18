@@ -161,8 +161,18 @@ becomes:
 | Neck | 0.5% |
 
 Same rules, but the player sees exactly what they're risking (for example,
-"6.9% full miss") instead of a chain of rolls. Striking raises the aimed
-chance, which shrinks everything else.
+"6.9% full miss") instead of a chain of rolls.
+
+#### Precision vs Evasiveness (agreed 2026-12-18)
+
+- The numbers above are a **baseline**: they are the odds when the attacker's
+  **precision (Striking)** equals the defender's **evasiveness**.
+- Higher precision than the defender's evasiveness raises the aimed chance;
+  lower precision drops it, and the stray and miss chances grow to match.
+- **Evasiveness** is a new defensive stat that counters precision. Both
+  disciples and beasts already have an `evasion` value in code: beasts get it
+  from parts and elements (mist, ink, fox tails), but disciples' value sits at
+  0 and isn't trained by anything. It can be revived as this stat.
 
 ### The neck
 
@@ -263,6 +273,7 @@ Grongy's starting ideas (2026-12-18):
 | **Fighting** | **Damage** (agreed) | General combat power |
 | **Striking** | **Precision**: chance to hit the part you aimed at, plus a small damage bonus (agreed) | Clean, well-placed blows |
 | **Footwork** | Starting ATB, a slight boost to ATB fill, dodge chance | Moving and placing yourself well |
+| **Evasiveness** (revived `evasion`) | Counters the attacker's precision on every aimed blow (agreed) | Hard to pin down. Could be trained by Footwork practice, or simply be derived from Footwork |
 | **Stance** | Block and deflect strength, resisting knockdown | A rooted stance absorbs hits |
 | **Scripture** | Number of learned reactions and techniques you can bring into a fight | Knowledge of forms, not raw power |
 | **Cultivation realm** | Big multiplier on all of the above, and the "realm gap" against beasts | This is what makes an ascended disciple the only one who can solo a beast |
@@ -436,20 +447,24 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 24. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
 25. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
 
+**Evasiveness**
+26. Is Evasiveness its own trained stat, or derived from Footwork? How is it
+   different from the dodge reaction's success chance?
+
 **Group play**
-26. How much extra ATB does guarding an ally cost? Is there a range limit?
-27. How much does a team attack deal, and can the enemy react to it like a normal
+27. How much extra ATB does guarding an ally cost? Is there a range limit?
+28. How much does a team attack deal, and can the enemy react to it like a normal
     attack?
-28. Can NPCs offer team attacks to the player?
+29. Can NPCs offer team attacks to the player?
 
 **Duels**
-29. Can the challenged person refuse, or counter-offer different terms? Does
+30. Can the challenged person refuse, or counter-offer different terms? Does
   refusing cost face?
 
 **Scope**
-30. Group fights: how many combatants fit on screen per side, and how do NPC
+31. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-31. Do watched non-player fights pause for decisions, or are all choices made
+32. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-32. Which existing combat features carry over: formations, blade powers
+33. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
