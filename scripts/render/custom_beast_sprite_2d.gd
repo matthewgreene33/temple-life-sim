@@ -31,6 +31,16 @@ func rebuild() -> void:
 	pass   # the rendered frames already show every part; broken parts show as wounds
 
 
+## True when the sheet has rows drawn from this direction (older sheets have no "battle" row).
+func has_facing(f: String) -> bool:
+	if sheet.is_empty():
+		return false
+	for r in sheet["info"].get("rows", []):
+		if r["facing"] == f:
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	if beast == null or sheet.is_empty():
 		return
@@ -56,7 +66,9 @@ func _refresh() -> void:
 	if sheet.is_empty():
 		return
 	var s: float = float(beast.scale_f) if beast != null else 1.0
-	scale = Vector2(s, s)
+	# the battle view is drawn turned to the left; a beast on the player's side is mirrored
+	var flip: bool = beast != null and beast.battle_mirror and beast.facing4 == "battle"
+	scale = Vector2(-s if flip else s, s)
 	var c := CustomMonsters.cell(sheet, anim, beast.facing4 if beast != null else "down", frame)
 	sprite.region_rect = c["rect"]
 	var info: Dictionary = sheet["info"]

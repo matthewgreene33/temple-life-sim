@@ -36,6 +36,14 @@ var sun: DirectionalLight3D
 var people := {}          # disciple id -> {sprite, last: Vector3, look_hash}
 var beast_view := {}      # the Great Beast in the temple, if any: {beast, sprite, look_hash}
 var _built := false
+## The battle camera (docs/battle-presentation-notes.md): while a fight is shown, the camera flies
+## down to the fight spot at a low angle so the fighters stand in the live temple. null = normal.
+var battle_focus = null       # Vector3 on the ground, or null
+var battle_pitch := 18.0
+var battle_yaw := 0.0          # which side the camera looks from (0: from the south)
+var battle_distance := 9.0
+var battle_hide_radius := 2.5 # the fighters' own overworld sprites near the spot step aside
+var _normal_pitch := -1.0
 
 
 func setup(p_sim) -> void:
@@ -151,6 +159,28 @@ func _sync_camera(snap: bool) -> void:
 	var cam: Camera2D = sim.camera
 	if cam == null or rig == null:
 		return
+	if _normal_pitch < 0.0:
+		_normal_pitch = rig.pitch_degrees
+	if battle_focus != null:
+		var k := 1.0 if snap else clampf(get_process_delta_time() * 2.5, 0.0, 1.0)
+		rig.position = rig.position.lerp(battle_focus, k)
+		rig._yaw_target = battle_yaw
+		rig.yaw_degrees = lerp_angle_deg(rig.yaw_degrees, battle_yaw, k)
+		rig.pitch_degrees = lerpf(rig.pitch_degrees, battle_pitch, k)
+		rig._dist_target = battle_distance
+		rig.distance = lerpf(rig.distance, battle_distance, k)
+		if rig.attributes != null:
+			rig.attributes.dof_blur_far_distance = battle_distance * 1.6
+			rig.attributes.dof_blur_far_transition = battle_distance * 1.2
+			rig.attributes.dof_blur_amount = 0.08
+		return
+	if absf(rig.pitch_degrees - _normal_pitch) > 0.01:
+		rig.pitch_degrees = lerpf(rig.pitch_degrees, _normal_pitch, 1.0 if snap else clampf(get_process_delta_time() * 2.5, 0.0, 1.0))
+		if rig.attributes != null:
+			rig.attributes.dof_blur_amount = 0.05
+	if absf(rig.yaw_degrees) > 0.01:
+		rig._yaw_target = 0.0
+		rig.yaw_degrees = lerp_angle_deg(rig.yaw_degrees, 0.0, 1.0 if snap else clampf(get_process_delta_time() * 2.5, 0.0, 1.0))
 	rig.position = Vector3(cam.position.x / TILE, 0.0, cam.position.y / TILE)
 	var d := clampf(DIST_AT_ZOOM_1 / maxf(cam.zoom.x, 0.05), rig.min_distance, rig.max_distance)
 	rig._dist_target = d
@@ -187,6 +217,9 @@ func _sync_people(_delta: float) -> void:
 			continue
 		var p: Vector2 = d.global_position
 		var pos := Vector3(p.x / TILE, 0.0, p.y / TILE)
+		if battle_focus != null and pos.distance_to(battle_focus) < battle_hide_radius:
+			s.visible = false
+			continue
 		var last: Vector3 = e["last"]
 		if last != Vector3.INF and pos.distance_to(last) > 0.002:
 			s.face_towards(pos - last)
@@ -281,6 +314,20 @@ func _sync_roofs(delta: float) -> void:
 	var beast = sim.combat.beast
 	if is_instance_valid(beast) and beast.state != "gone":
 		open[halls.roof_id(m.room_at(beast.tile))] = true
+	if battle_focus != null:
+		# lift every roof between the low battle camera and the fight (the camera sits south)
+		var ft := Vector2i(int(floor(battle_focus.x)), int(floor(battle_focus.z)))
+		var yaw := deg_to_rad(rig.yaw_degrees)
+		var back := Vector2(sin(yaw), cos(yaw))      # from the fight toward the camera
+		for y in range(-16, 17):
+			for x in range(-16, 17):
+				var v := Vector2(x, y)
+				var along := v.dot(back)
+				if along < -4.0 or along > 15.0 or absf(v.dot(Vector2(back.y, -back.x))) > 9.0:
+					continue
+				var rb: String = halls.roof_id(m.room_at(ft + Vector2i(x, y)))
+				if rb != "":
+					open[rb] = true
 	var hovered: String = halls.roof_id(m.room_at(m.world_to_tile(screen_to_world(get_viewport().get_mouse_position()))))
 	if hovered != "":
 		open[hovered] = true
@@ -314,3 +361,7 @@ func screen_to_world(screen_pos: Vector2) -> Vector2:
 	var t := -from.y / dir.y
 	var hit := from + dir * t
 	return Vector2(hit.x * TILE, hit.z * TILE)
+
+
+static func lerp_angle_deg(a: float, b: float, t: float) -> float:
+	return rad_to_deg(lerp_angle(deg_to_rad(a), deg_to_rad(b), t))

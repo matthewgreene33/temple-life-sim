@@ -42,6 +42,8 @@ var weaknesses: Array = []  # ids in D.WEAKNESSES
 var abilities := {}         # tag -> true
 var notes: Array = []
 var attack_anim := "bite"    # sprite animation for the current strike
+var battle_pose := false      # on the battle simulator's stage: hold the battle view angle
+var battle_mirror := false    # ...turned to face right (a beast on the player's side)
 var facing4 := "down"        # which of the sprite's four directions it faces: down, up, left, right
 
 # ---- body
@@ -804,7 +806,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var to: Vector2 = map.tile_center(tile) - position
-	if to.length() > 1.5:
+	if to.length() > 1.5 and not battle_pose:
 		facing4 = dir4(to)
 	position = position.lerp(map.tile_center(tile), minf(1.0, delta * 4.0))
 	if not _art_tried:
@@ -817,6 +819,11 @@ func _process(delta: float) -> void:
 			_art = BeastSprite2D.new()
 			add_child(_art)
 			_art.setup(self)
+	if battle_pose:
+		# the Monster Builder's battle-view row when the sheet has one, else the side view
+		var has_battle: bool = _art != null and _art.has_method("has_facing") and _art.has_facing("battle")
+		facing4 = "battle" if has_battle else ("right" if battle_mirror else "left")
+		face = 1.0 if battle_mirror else -1.0
 	if _art != null:
 		# The Mantis and the cat already lunge around planted feet in their sheets.
 		_art.position = Vector2.ZERO if base_id in ["mantis", "cat"] else _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
@@ -859,7 +866,7 @@ func play_attack(target = null, _move: Dictionary = {}) -> void:
 			attack_anim = "praying"
 	if target != null and is_instance_valid(target) and absf(target.position.x - position.x) > 4.0:
 		face = 1.0 if target.position.x > position.x else -1.0
-	if target != null and is_instance_valid(target) and target.position.distance_to(position) > 1.0:
+	if target != null and is_instance_valid(target) and target.position.distance_to(position) > 1.0 and not battle_pose:
 		facing4 = dir4(target.position - position)
 
 

@@ -607,6 +607,9 @@ func _build_stage() -> void:
 				b.map = m
 				b.tile = Vector2i.ZERO
 				b.position = spot
+				# the battle view angle (turned toward the viewer), mirrored on the player's side
+				b.battle_pose = true
+				b.battle_mirror = side == "ally"
 				b.facing4 = "left" if side == "enemy" else "right"
 				b.face = -1.0 if side == "enemy" else 1.0
 				b.show_plate = false

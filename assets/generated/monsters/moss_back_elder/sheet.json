@@ -55,6 +55,18 @@
    "facing": "up",
    "frames": 8,
    "fps": 3.571428571428571
+  },
+  {
+   "anim": "idle",
+   "facing": "battle",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "anim": "move",
+   "facing": "battle",
+   "frames": 8,
+   "fps": 3.571428571428571
   }
  ],
  "cols": 8
