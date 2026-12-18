@@ -118,11 +118,17 @@ def render(model, yaw, **kw):
     if (model.get("face") or {}).get("fantasy"):
         from .fantasy_heads import paint_fantasy_head
         p=paint_fantasy_head(c,p,model)
+    if model['spec'].face_accessory not in (None,'none'):
+        from .face_accessories import paint_face_accessory
+        p=paint_face_accessory(c,p,model)
     if model.get('shell_center_accessory'):
         from .plants import paint_plants
         from .accessories import paint_accessory
         p=paint_plants(p,c,model)
         p=paint_accessory(c,p,model)
+    if model.get('minor_shell_accessory'):
+        from .minor_shell import paint_minor
+        p=paint_minor(c,p,model)
     if model.get('jaw_open',0)>2 and model.get('face',{}).get('natural'):
         F=model['face']; q=c['loc']/model['D']; jc,jr=map(np.asarray,F['jaw_shape'])
         inner=c['cov']&(p['owner']=='jaw')&(q[...,1]>jc[1]+jr[1]*.42)&(q[...,2]>0)&~c['border']

@@ -47,6 +47,8 @@ class Tortoise:
     neck_arc_texture: bool=False; wrinkle_spacing: float=4.6; neck_hood: float=0.; full_skin_wrinkles: bool=False
     head_scale: float=1.15; head_len: float=1.; head_w: float=1.; head_pitch: float=4.; beak: float=1.; brow: float=1.
     eye_style: str | None=None
+    face_accessory: str | None=None
+    face_accessory_material: str | None=None
     head: str='current'                      # see HEADS
     tail: tuple=((0,-2,-32),(2,-8,-41),(5,-12,-46)); trad: tuple=(4.6,2.8,1.)
     tailridge: float=0.
@@ -217,6 +219,9 @@ def build(T, pose=None):
             elif own == 'tail': pat, strength, spacing = 9, .64, T.wrinkle_spacing*.70
             else: pat, strength, spacing = 10, .85, T.wrinkle_spacing
             p.update(pat=pat,pamp=T.wrinkle*strength,psize=spacing)
+    if T.face_accessory not in (None,'none'):
+        from .face_accessories import sculpt
+        sculpt(T,face,prims,owner,frames,D,add)
     S = SH.build(s, engine.lib(), body.R, body.c)
     return dict(prims=prims, owner=owner, frames=frames, shell=S, spec=T, D=D, face=face, jaw_open=pose.jaw_open)
 
