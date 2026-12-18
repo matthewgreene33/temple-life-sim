@@ -1,0 +1,704 @@
+[
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1768,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1971,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "battle",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 943,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "side",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 893,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "battle",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1392,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "side",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1381,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "battle",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1263,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "side",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1199,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "battle",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1069,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "side",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1148,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1248,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1305,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1769,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1818,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1751,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 2269,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1770,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1720,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "battle",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 909,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "side",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 874,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "battle",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1125,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "side",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1058,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "battle",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 952,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "side",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1052,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "battle",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1088,
+    "clipped": false
+  },
+  {
+    "accessory": "crystal_outcrop",
+    "view": "side",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 872,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "battle",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1218,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "side",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1230,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "battle",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1605,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "side",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1528,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "battle",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1332,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "side",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1315,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "battle",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1508,
+    "clipped": false
+  },
+  {
+    "accessory": "mushroom_colony",
+    "view": "side",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1415,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "battle",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1117,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "side",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1069,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "battle",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1322,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "side",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1224,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "battle",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1204,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "side",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1206,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "battle",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1369,
+    "clipped": false
+  },
+  {
+    "accessory": "coral_reef",
+    "view": "side",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1102,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "battle",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1006,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "side",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1144,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "battle",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1220,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "side",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1172,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "battle",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1118,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "side",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1210,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "battle",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1255,
+    "clipped": false
+  },
+  {
+    "accessory": "standing_stones",
+    "view": "side",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1117,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": "ruby",
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1769,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": "ruby",
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1818,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": "sapphire",
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1248,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": "sapphire",
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1305,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": "jade",
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1751,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": "jade",
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 2269,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "battle",
+    "material": "obsidian",
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1770,
+    "clipped": false
+  },
+  {
+    "accessory": "volcano",
+    "view": "side",
+    "material": "obsidian",
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1720,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "battle",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1231,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "side",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 1353,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "battle",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1111,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "side",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 1143,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "battle",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1639,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "side",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 1657,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "battle",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1008,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "side",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 1371,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "battle",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1435,
+    "clipped": false
+  },
+  {
+    "accessory": "lotus_garden",
+    "view": "side",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 1235,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "battle",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 2208,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "side",
+    "material": null,
+    "shell": "A",
+    "scutes": "1",
+    "pixels": 2432,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "battle",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 2108,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "side",
+    "material": null,
+    "shell": "F",
+    "scutes": "10",
+    "pixels": 2176,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "battle",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 2288,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "side",
+    "material": null,
+    "shell": "H",
+    "scutes": "6",
+    "pixels": 2264,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "battle",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 2336,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "side",
+    "material": null,
+    "shell": "I",
+    "scutes": "8",
+    "pixels": 2489,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "battle",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 2498,
+    "clipped": false
+  },
+  {
+    "accessory": "fossil_ribs",
+    "view": "side",
+    "material": null,
+    "shell": "J",
+    "scutes": "7",
+    "pixels": 2219,
+    "clipped": false
+  }
+]

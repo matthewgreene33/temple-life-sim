@@ -1,0 +1,326 @@
+[
+  {
+    "key": "dragon_whiskers",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 280,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "dragon_whiskers",
+    "head": "loggerhead",
+    "view": "side",
+    "material": null,
+    "accessory_pixels": 209,
+    "eye_pixels": 79,
+    "clipped": false
+  },
+  {
+    "key": "river_barbels",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 281,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "river_barbels",
+    "head": "loggerhead",
+    "view": "side",
+    "material": null,
+    "accessory_pixels": 149,
+    "eye_pixels": 79,
+    "clipped": false
+  },
+  {
+    "key": "sage_beard",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 541,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "sage_beard",
+    "head": "loggerhead",
+    "view": "side",
+    "material": null,
+    "accessory_pixels": 237,
+    "eye_pixels": 79,
+    "clipped": false
+  },
+  {
+    "key": "cheek_spines",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 151,
+    "eye_pixels": 78,
+    "clipped": false
+  },
+  {
+    "key": "cheek_spines",
+    "head": "loggerhead",
+    "view": "side",
+    "material": null,
+    "accessory_pixels": 156,
+    "eye_pixels": 79,
+    "clipped": false
+  },
+  {
+    "key": "gill_frills",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 433,
+    "eye_pixels": 77,
+    "clipped": false
+  },
+  {
+    "key": "gill_frills",
+    "head": "loggerhead",
+    "view": "side",
+    "material": null,
+    "accessory_pixels": 381,
+    "eye_pixels": 79,
+    "clipped": false
+  },
+  {
+    "key": "brow_crest",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 288,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "brow_crest",
+    "head": "loggerhead",
+    "view": "side",
+    "material": null,
+    "accessory_pixels": 298,
+    "eye_pixels": 79,
+    "clipped": false
+  },
+  {
+    "key": "forehead_jewel",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 120,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "forehead_jewel",
+    "head": "loggerhead",
+    "view": "side",
+    "material": null,
+    "accessory_pixels": 113,
+    "eye_pixels": 79,
+    "clipped": false
+  },
+  {
+    "key": "ivory_tusks",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 159,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "ivory_tusks",
+    "head": "loggerhead",
+    "view": "side",
+    "material": null,
+    "accessory_pixels": 127,
+    "eye_pixels": 79,
+    "clipped": false
+  },
+  {
+    "key": "dragon_whiskers",
+    "head": "imperial_dragon",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 265,
+    "eye_pixels": 66,
+    "clipped": false
+  },
+  {
+    "key": "river_barbels",
+    "head": "softshell",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 271,
+    "eye_pixels": 58,
+    "clipped": false
+  },
+  {
+    "key": "sage_beard",
+    "head": "giant",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 462,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "cheek_spines",
+    "head": "snapper",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 153,
+    "eye_pixels": 78,
+    "clipped": false
+  },
+  {
+    "key": "gill_frills",
+    "head": "matamata",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 505,
+    "eye_pixels": 58,
+    "clipped": false
+  },
+  {
+    "key": "brow_crest",
+    "head": "hawksbill",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 276,
+    "eye_pixels": 67,
+    "clipped": false
+  },
+  {
+    "key": "forehead_jewel",
+    "head": "siege_ram",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 94,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "ivory_tusks",
+    "head": "bighead",
+    "view": "battle",
+    "material": null,
+    "accessory_pixels": 149,
+    "eye_pixels": 83,
+    "clipped": false
+  },
+  {
+    "key": "dragon_whiskers",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": "jade",
+    "accessory_pixels": 280,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "ivory_tusks",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": "ruby",
+    "accessory_pixels": 159,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "brow_crest",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": "obsidian",
+    "accessory_pixels": 288,
+    "eye_pixels": 75,
+    "clipped": false
+  },
+  {
+    "key": "gill_frills",
+    "head": "loggerhead",
+    "view": "battle",
+    "material": "sapphire",
+    "accessory_pixels": 433,
+    "eye_pixels": 77,
+    "clipped": false
+  },
+  {
+    "key": "dragon_whiskers",
+    "head": "loggerhead",
+    "view": "front",
+    "material": null,
+    "accessory_pixels": 350,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "river_barbels",
+    "head": "loggerhead",
+    "view": "front",
+    "material": null,
+    "accessory_pixels": 323,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "sage_beard",
+    "head": "loggerhead",
+    "view": "front",
+    "material": null,
+    "accessory_pixels": 604,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "cheek_spines",
+    "head": "loggerhead",
+    "view": "front",
+    "material": null,
+    "accessory_pixels": 164,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "gill_frills",
+    "head": "loggerhead",
+    "view": "front",
+    "material": null,
+    "accessory_pixels": 520,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "brow_crest",
+    "head": "loggerhead",
+    "view": "front",
+    "material": null,
+    "accessory_pixels": 249,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "forehead_jewel",
+    "head": "loggerhead",
+    "view": "front",
+    "material": null,
+    "accessory_pixels": 122,
+    "eye_pixels": 84,
+    "clipped": false
+  },
+  {
+    "key": "ivory_tusks",
+    "head": "loggerhead",
+    "view": "front",
+    "material": null,
+    "accessory_pixels": 184,
+    "eye_pixels": 84,
+    "clipped": false
+  }
+]
