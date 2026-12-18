@@ -1,0 +1,83 @@
+{
+  "seed": 11207182510115538401,
+  "spec": {
+    "head": "blunt",
+    "eye_count": "eyes_2",
+    "eye_style": "eclipse",
+    "horn": "none",
+    "spines": false,
+    "mouth": true,
+    "material": "natural",
+    "marks": [],
+    "patterns": [
+      "belly_plates",
+      "stripes_rings",
+      "spots_blotch"
+    ],
+    "anim": "idle",
+    "frame": 0,
+    "facing": "battle",
+    "attachments": [
+      [
+        "arms_left",
+        "mantis_classic_scythe",
+        "inherit",
+        1.0
+      ],
+      [
+        "arms_right",
+        "mantis_classic_scythe",
+        "inherit",
+        1.0
+      ],
+      [
+        "head",
+        "tortoise_triceratops",
+        "inherit",
+        1.0
+      ]
+    ]
+  },
+  "runtime_look": {
+    "body": "body",
+    "head": "blunt",
+    "material": "natural",
+    "marks": [],
+    "eye_style": "eclipse",
+    "parts": [],
+    "patterns": {
+      "belly": [
+        "belly_plates",
+        "natural"
+      ],
+      "stripes": [
+        "stripes_rings",
+        "natural"
+      ],
+      "spots": [
+        "spots_blotch",
+        "natural"
+      ]
+    },
+    "chimera_attachments": [
+      {
+        "socket": "arms_left",
+        "donor": "mantis_classic_scythe",
+        "material": "inherit",
+        "scale": 1.0
+      },
+      {
+        "socket": "arms_right",
+        "donor": "mantis_classic_scythe",
+        "material": "inherit",
+        "scale": 1.0
+      },
+      {
+        "socket": "head",
+        "donor": "tortoise_triceratops",
+        "material": "inherit",
+        "scale": 1.0
+      }
+    ]
+  }
+}

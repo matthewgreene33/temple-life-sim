@@ -1,0 +1,42 @@
+{
+  "body": "body",
+  "head": "blunt",
+  "material": "natural",
+  "marks": [],
+  "eye_style": "eclipse",
+  "parts": [],
+  "patterns": {
+    "belly": [
+      "belly_plates",
+      "natural"
+    ],
+    "stripes": [
+      "stripes_rings",
+      "natural"
+    ],
+    "spots": [
+      "spots_blotch",
+      "natural"
+    ]
+  },
+  "chimera_attachments": [
+    {
+      "socket": "arms_left",
+      "donor": "mantis_classic_scythe",
+      "material": "inherit",
+      "scale": 1.0
+    },
+    {
+      "socket": "arms_right",
+      "donor": "mantis_classic_scythe",
+      "material": "inherit",
+      "scale": 1.0
+    },
+    {
+      "socket": "head",
+      "donor": "tortoise_triceratops",
+      "material": "inherit",
+      "scale": 1.0
+    }
+  ]
+}

@@ -1,83 +1,90 @@
-# Great Serpent — 3D SDF anatomy rebuild handoff
+# Great Serpent — READ FIRST: continuation handoff
 
-**Updated:** 2026-12-18  
-**Status:** Ready to begin. The Serpent conversion has not yet started.  
-**Repository:** [matthewgreene33/temple-life-sim](https://github.com/matthewgreene33/temple-life-sim)  
-**Handoff branch:** `claude/great-tortoise`  
-**Completed Tortoise source checkpoint:** [72b8963051e04b6f533b1747936529ceb1727802](https://github.com/matthewgreene33/temple-life-sim/commit/72b8963051e04b6f533b1747936529ceb1727802)
+**Updated:** December 18, 2026.  
+**Project:** Temple Life Sim / Great Serpent procedural art.  
+**Repository:** https://github.com/matthewgreene33/temple-life-sim  
+**Working branch:** `claude/great-tortoise`. Review source is isolated under `docs/art/serpent/colossus_review/`; the legacy generator and live game sprites remain untouched.  
+**Owner:** Matthew Greene. **Continue from this checkpoint, not the original five-foundation prompt.**
 
-## 1. Matthew's current direction
-The Great Tortoise art work is concluded for the present scope and committed. The next species is the Great Serpent.
+## NON-NEGOTIABLE: SHOW THE ACTUAL ART INLINE IN THE CHAT
 
-The old Serpent is not the visual target that must be reproduced exactly. Matthew thinks it needs to look substantially better and is open to replacing the base anatomy. **Preserve the existing design ideas and procedural variation system, not necessarily their old geometry or sprites.** The existing layer system already defines the ideas we need: use it as an inventory and reference. Do not invent an unrelated second catalog, discard established variants, or blindly preserve the old silhouette.
+**Inline visual display is mandatory, not a convenience or optional extra.** Matthew has repeatedly and explicitly requested that the actual creature images and animations appear directly inside the chat. He is frustrated by previous responses which supplied ZIPs, saved files, download links, or Markdown image syntax that did not actually display on his side.
 
-The goal is a convincing, threatening serpent rendered from a unified 3D procedural SDF scene, using the same visual standards as the approved Mantis and Tortoise. Sprite output is still pixel art.
+1. Every art review must show the actual procedural SDF PNG/GIF in the conversation itself, before requesting approval. A link, filename, file card, text description, ZIP attachment, or tool output visible only to the assistant **does not count**.
+2. Use the available in-conversation embedded preview capability. The supplied `inline_sdf_preview.py` can create a self-contained image/animation preview from exact rendered PNG/GIF bytes; it never redraws the creature. Display that preview in the response, not as a downloadable HTML file. The previous session created and returned a self-contained preview with all five cobra angles and a bite GIF; the owner's client-side display was not confirmed. **Confirm that Matthew can actually see the result before moving on.** If inline preview is unavailable or fails, stop the art work, diagnose the delivery route, and explain the blocker; do not keep sending the same ineffective links or claim the user has seen art.
+3. Every variant review: enlarged **battle yaw -25°** and **side -90°**, plus native gameplay-size comparison. When asked for all views, use front/down 0°, left -90°, right +90°, rear/up 180°, and battle -25°; preserve the same pose and scale. When reviewing animations, embed the actual looping GIF (or equivalent real playback), not a static frame as a substitute. Source/archive downloads may accompany the inline previews but are not a substitute.
+4. Only real procedural 3D SDF engine output. **NO diffusion, NO ImageGen, NO AI illustration, NO fake or hand-painted substitute.** Composition, labeling, cropping transparent padding and nearest-neighbor display enlargement are permitted; do not invent creature pixels. Clearly distinguish native pixels enlarged 2×/3× from independent high-resolution SDF closeups. Do not confuse -25° battle with front 0°.
+5. Preserve the established SDF generation system, approved Mantis and Tortoise source, and legacy Serpent design ideas/assets. Do not edit approved donors or overwrite live assets. Do not publish unapproved renders or deploy experimental source. Matthew asked to push this handoff and reproducible review source to GitHub; this is not blanket visual approval or approval to replace runtime art.
 
-## 2. Where to begin in the repository
-Inspect the actual files on the current relevant branch/commit before changing them. The original development reference is `claude/beast-layers`; confirm its differences against the current repository rather than assuming it is current.
+## Where work stopped
 
-| Path | Purpose |
-| --- | --- |
-| `docs/beast-layers.md` | Legacy Serpent layer architecture and rules for surfaces, cracks, fills, overlays and materials. |
-| `assets/tools/beast_snake.py` | Existing Serpent generator: spine, poses, heads, attachment anchors, patterns, materials and animation tables. |
-| `assets/tools/sdf3d.py` | Legacy SDF/camera/raymarch tools. The existing art already uses SDF to produce separate layered sprites; the change is to resolve the whole creature in one coherent scene. |
-| `assets/tools/beast_materials.py`, `assets/tools/palettes.py` | Reusable material, surface, crack, overlay and palette systems. |
-| `assets/generated/beasts/serpent/` | Existing generated layers and `sheet.json`; preserve as reference and fallback. |
-| `tools/monster_builder/animals.py` | Current Serpent Monster Builder adapter stacks the layered sheets. |
-| `scripts/render/beast_look.gd`, `scripts/beast_data.gd`, `scripts/beast.gd` | Game representation, rendering, procedural traits and combat part ownership. |
-| `docs/art/mantis/restored/` | Approved unified Mantis renderer, anatomy, materials, presets and documentation. |
-| `docs/art/tortoise/rim_finished/` | Approved Tortoise SDF renderer, module architecture and final Review 31 handoff. |
+| Item | Status / direction |
+|---|---|
+| Foundation | **APPROVED: E – Ancient Colossus.** Retain the massive, muscular, tapered asymmetric coiled resting stance. It is the stationary pose, not the travel pose. Do not choose a new foundation. |
+| Slithering | **APPROVED: restrained movement review 02.** The original movement swayed too much; head should stay relatively steady while the body slithers. Preserve approved `slither_review02.py` and its motion, do not simply translate the stationary coil. |
+| Catalog migration | Local procedural implementation supports all four established head concepts (blunt, viper, cobra, whip), horns, mouth/fangs/tongue, spines, patterns and primary/secondary materials on Colossus. Visual polish remains; not all combinations independently approved. |
+| Cobra | Current focus. Hood was rebuilt as true bilateral thin rib membrane on raised neck, folds during slither, and has species-specific rear spectacle mark. First round skull looked too round/friendly. Latest pass widened and lengthened the head, flattened the maxilla, added sloped brow ridges, smaller lateral eyes, thinner hinged jaw and smaller nostrils. **Awaiting visual approval**; far-side eye still protrudes in side view and the head could still be more threatening. |
+| Eyes | **Exactly two eyes.** Owner retired eye-number modifier entirely, and retired Thousand Eye material. Legacy IDs preserved only for migration; do not reintroduce them as options. Original 12 eye styles plus 8 distinct procedural styles: Ringed Amber, Starburst, Spiral, Hourglass, Cross Pupil, Bloodshot, Eclipse, Opal. |
+| Natural hides | Eight species-inspired materials: Eastern Diamondback, Gaboon Viper, Ball Python, Harlequin Coral Snake, California Kingsnake, Green Tree Python, Northern Copperhead, Indian Spectacled Cobra. Computed in model-space; materials can mix with supernatural looks. |
+| Ink | Owner disliked the charcoal/matte Ink appearance. Ported approved Mantis wet Living Ink B palette and exact reflection/specular function, plus gravity drips, droplet ellipsoids and pools adapted to snake head/hood/neck/body. Primary and secondary Ink coating supported. Darkness/Mist remain smoke-based. Review pending; no new visual approval claimed. |
+| Chimera | **PAUSED.** Optional rig and donor source retained, off by default. Real Mantis scythes and true Triceratops Sentinel / Mantis head donors demonstrated. Forward/upright scythe fit was rejected: snake's asymmetry makes mirrored limb positions difficult. Do not work on Chimeras now. No Godot mode implementation. |
+| Runtime | Standalone procedural exporter exists, including normals, emission and owner/socket data. No Godot integration/playtest of the new system. Old art and game look code remain active. |
 
-The previous branch was private; use the connected GitHub account or a permitted checkout. Do not assume uploaded ZIPs include the complete repository.
+## Source and checkpoints
 
-## 3. First task — five new foundational Serpents
-Before porting accessories or materials, inventory the old catalog and reproduce the old default Serpent at its current native gameplay scale as a baseline. Then create a **separate, reversible prototype**, for example `docs/art/serpent/sdf/`. Do not overwrite the legacy sheets or established game model.
+The portable ZIP includes the latest complete generator, prior source snapshots, review renders (including the approved foundation and movement previews), material and eye source, the optional Chimera experiment, and reproducible review/test scripts. Use `serpent/START_HERE.md` inside the archive. The same current source is in the GitHub review directory; unapproved review images remain in the private checkpoint, not in the live repository. Previous documented reviews are historical if they contradict this handoff.
 
-Use five substantially different silhouette candidates, with neutral, anatomically believable heads and the same neutral natural material for fair comparison. The following are suggested starting directions, not approved names or fixed specifications:
+| File | Purpose |
+|---|---|
+| `foundations.py`, `slither_review02.py` | Exact approved E geometry and restrained movement. Do not change casually. |
+| `serpent_catalog.py` | Active composed SDF model, anatomy, pose, material shader, exporter-compatible look adapter. Current cobra head revision here. |
+| `reference/` | Unaltered original Serpent script, material palette/legacy layer manifest, Mantis C SDF/camera sources, legacy layer samples. |
+| `catalog_manifest.json`, `legacy_shaders.py`, `natural_hides.py`, `unique_eyes.py`, `living_ink.py` | Legacy mapping and active materials, patterns, new iris styles, Mantis-derived Ink. |
+| `cobra_face_review/previous_catalog.py` | Byte snapshot of prior catalog before the latest face revision; comparison only. |
+| `cobra_face_review/render_review.py` / `validate_review.py` | Rebuild current cobra all views, native and old/new high-resolution comparisons, and bite GIF. Verify exact prior body/hood in every pose. |
+| `inline_sdf_preview.py` | Reusable helper to embed real SDF PNG/GIF pixels in a self-contained conversation preview. This solves delivery only, never renders a new creature. |
+| `chimera_rig.py`, `donor_sources/`, `chimera_review/`, `chimera_forward_review/` | Archived optional attachment experiment. Unapproved; keep disabled. |
+| `validate_catalog.py`, `export_sprite_atlas.py`, `example_look.json` | Source regression tests, full-look atlas export, original-game-format look adapter. |
+| `CATALOG_HANDOFF.md`, `REVISION2_HANDOFF.md`, `INK_HANDOFF.md`, `CHIMERA_HANDOFF.md`, `COBRA_FACE_HANDOFF.md` | Detailed historical decisions/provenance. This new handoff takes precedence. |
 
-1. **Heavy Constrictor:** thick, muscular trunk, weighty grounded coils and a gradual tapered tail.
-2. **Raised Sentinel:** pronounced elevated front body/neck and a strong striking posture; stable coil supporting it.
-3. **Long Stalker:** noticeably longer proportions and a flowing elongated S-curve, without a bulky mound of coils.
-4. **Compact Viper:** compact, tightly coiled, muscular strike-ready silhouette and a strongly defined neck.
-5. **Ancient Colossus:** exceptionally substantial body and majestic broad posture; readable as a Great Beast rather than a small ordinary snake.
+Latest private checkpoint: `Great_Serpent_Cobra_Face_Review_Checkpoint.zip`. New full handoff: `Great_Serpent_Handoff_2026-12-18.zip`. All previous review versions are retained. Earlier raw/output folders show historical revisions, not necessarily current head art.
 
-These are anatomy/pose candidates, not separate species or permanent body presets. Explore better silhouettes wherever needed. Keep all five free of horns, beards, ornaments, fantasy overlays and other accessories for this first review. Show a recognizable belly, tapered body, clear head silhouette, believable muscle and continuous curves. Avoid disconnected links, obvious tubular segments, flat stacked layers, a spherical head, awkward threading between coils, or a generic identical base recolored five times.
+## Reproduce and verify
 
-### Implementation expectations
-- A continuous tapered spine representation with a stable local coordinate frame along the body, a coherent belly, and smooth transitions from neck to trunk to tail.
-- Real posed 3D head volume and a physical jaw hinge. A future head layer, eyes, fangs and head attachments should share stable model-local coordinates.
-- True depth and self-occlusion for coils; no camera-dependent painted shortcuts. Body, scales, relief, materials and effect ownership should remain consistent as the model rotates and moves.
-- Keep an eye on gameplay scale and silhouette. Compare to the old sprite at native size and the established Beast render conventions; do not change creature scale simply to make enlarged previews prettier.
-- Body arc length and articulated anchors should support later animation and battle damage. Do not implement damage or the full animation suite before the base anatomy is approved.
+Requires Python 3.10+ with NumPy, SciPy, Pillow and a C compiler. Unix build of original `reference/raymarch.c` is automatic when the shared library is missing; Windows DLL is included in the portable checkpoint (or build from unchanged C source). On Unix use GCC. From the `serpent/` directory (or GitHub `docs/art/serpent/colossus_review/`):
 
-## 4. Review and display contract
-- **Use actual procedural SDF engine renders. No diffusion, no ImageGen approximations, no AI-generated substitute assets.**
-- Approved camera conventions: orthographic, native 1.4 px/unit, 24-degree pitch, **battle yaw -25°**, side yaw -90°. Verify the game camera and registration against the existing art. Front/rear views can be included when relevant.
-- Show the five candidates in chat, enlarged battle view and enlarged side view, plus a separate native-scale sheet. Enlargement must use nearest-neighbor scaling of actual rendered pixels, not a higher-resolution repaint.
-- Neutral material and consistent framing for comparison. Include legacy baseline if possible.
-- Preserve hard pixel-art edges, coherent palette lighting, readable shading and appropriate detail.
-- Ask Matthew to choose or revise the bases. Do not automatically approve five presets or proceed to the full catalog. Wait for anatomical sign-off. Do not push unapproved artwork.
-- Source checkpoints and clear handoff notes are important. The user wants images visible directly in chat, not merely ZIP links; no need to send a ZIP for every individual variation.
+```bash
+python -m pip install -r requirements.txt
+python validate_catalog.py
+python cobra_face_review/validate_review.py
+python cobra_face_review/render_review.py
+python serpent_catalog.py --head cobra --material snake_spectacled_cobra --eyes slit --facing battle --out cobra_preview
+python serpent_catalog.py --head cobra --material ink --horn horns --spines --anim bite --all-frames --facing battle --out ink_cobra
+python export_sprite_atlas.py --look example_look.json --out atlas --workers 6
+```
 
-## 5. After anatomy approval — port the established ideas
-Inventory exact legacy identifiers, defaults and optional variants rather than guessing that the following broad categories are exhaustive. Keep an explicit legacy-to-new mapping; any retired design should be an approval decision. Reuse proven material behavior from Mantis, Tortoise and the existing Serpent.
+For inline display, make a preview from completed render files (not just links):
 
-Suggested review order:
-1. Body profiles and posture options.
-2. Head shapes, mouth/jaw/fang layer, eyes and head-specific attachment points.
-3. Existing horns, spines, tail and other accessory ideas.
-4. Body and belly patterns, scales, surface relief and skin materials; preserve the distinction between primary and secondary materials.
-5. Existing hide surfaces, crack filler hierarchy, color patterns and material overlays, including effects that must follow and be owned by their part.
-6. Pose/animation work: idle, slither/move, bite and crush, retaining the original categories and testing appropriate animation timing. Validate arc length, body-ground contact, planted coil motion, jaw articulation, depth ordering, tail follow-through and frame registration.
-7. Battle-damage/severing design and integration, preserving part ownership. Keep existing game assets active until new runtime exports and Monster Builder integration are explicitly validated.
+```bash
+python inline_sdf_preview.py \
+  --item 'Battle and front' cobra_face_review/Great_Cobra_Revised_Battle_Front.png \
+  --item 'Native size' cobra_face_review/Great_Cobra_Revised_Native.png \
+  --item 'Bite' cobra_face_review/Great_Cobra_Revised_Strike.gif \
+  --out /workspace/cobra-preview.html
+```
 
-The legacy material mixing rules are valuable: one hide/surface, overlays from all appropriate material words, crack fillers determined by existing hierarchy, and patterns for additional material words. Preserve these semantic distinctions, modernizing how they are rendered rather than collapsing them into flat compositing.
+Use the conversation's supported in-chat preview delivery capability for that generated fragment. Do not simply send `/workspace/cobra-preview.html` as a hyperlink. If the preview grows above 1 MB, split it into separate visible previews. Preserve original pixels and GIF timings. Confirm the viewer can see it, ask for visual feedback only after delivery.
 
-## 6. What is complete and what is not
-**Tortoise:** Completed current art scope; approved source committed through Review 31. Main shell accessories, eight facial accessories and seven minor-shell accessories are included. Validation passed 136 sampled head/accessory combinations and 77 sampled shell/chute/accessory combinations; 66 facial/minor-shell review renders were checked for frame clipping. Prior volcano rendering remained pixel-identical. Combat polish, gameplay integration and proposed neck/Rim/limb adornments and further material variations are deferred.
+**Validation:** Existing catalog tests pass; exact base and all 8 approved non-cobra move poses retained; 155 legacy layer IDs archived; 20 supported eye styles; 8 natural hides; old retired eye/material looks normalized; Ink primary/secondary and old look normalization; 52 attachment poses structurally valid (not art-approved). Additional regression compared the current and previous cobra spine and packed body/hood SDF primitives across all **26** idle, move, bite and crush frames: exact match. The revised cobra is visibly rendered in all five views and six bite frames; it is not a finished or approved face yet. Camera is 24° pitch, 1.4 native px/model unit, 500×288 atlas cell, pivot 250,160. Actual high-res head details use 7 px/unit; not gameplay resolution.
 
-**Serpent:** Existing layered source and ideas are available. No new SDF foundation, approved new anatomy or migration has been implemented yet. Keep the Serpent prototype isolated until reviewed. Do not modify the finalized Mantis or Tortoise art to make it work.
+## Next session: what to do first
 
-## 7. Copy-paste prompt for the next ChatGPT or coding session
+1. Read this handoff, the current source and the latest review; check out the specified branch or extract the ZIP. Run the two validation scripts. Do not restart the five-base exploration.
+2. Immediately display the latest cobra, at minimum enlarged battle/front, enlarged side/rear, native scale and actual bite GIF **inline**. Do not send another link-only response. Ask Matthew whether the skull and eyes read as aggressive enough **only after he can see it**.
+3. If the cobra still looks soft, reduce protrusion of the far eye while keeping the eyes readable at native pixels; sculpt a coherent cobra skull and strong but realistic brow without changing approved body, hood or motion. Keep previous version available. Review any changes from all directions and during a bite.
+4. Once the cobra is approved, continue auditing and polishing the other existing serpent layer combinations, using recognizable natural materials alongside supernatural looks. Use visual review before treating a category as approved. Randomized tests should demonstrate whole creatures and attacks. Do not resume Chimera development unless Matthew explicitly asks.
+5. Keep prior source/assets; no destructive edits or runtime replacement before owner approval and integration tests. Save complete source checkpoints and push only explicitly authorized review source or approved work. Do not publish unapproved rendered art.
 
-> Continue Temple Life Sim's Great Serpent art development. Read this handoff and the repository sources first. The old layered Serpent contains our existing design ideas, but the snake itself needs substantially better anatomy, and Matthew is open to a new base. Do not blindly recreate the existing geometry or rebuild material ideas from scratch. Preserve the old system as a reference. Build five genuinely different foundational serpent silhouettes using our real unified 3D SDF renderer, with consistent native gameplay scale and no accessories. Show actual enlarged battle (-25°) and side (-90°) views plus the native comparison in chat. Use the Mantis and completed Tortoise source as reference; no diffusion. Stop at the anatomy review for Matthew's approval before adding the established procedural layers or pushing any new art. Keep all legacy files intact and document the new source and tests.
+## Copy/paste prompt for a new ChatGPT thread
+
+> Continue Temple Life Sim's Great Serpent from the attached Great_Serpent_Handoff_2026-12-18.zip and the current START_HERE.md. Read the entire handoff and relevant source before changing anything. Ancient Colossus E and restrained slither movement are approved: do not regenerate the five foundations or alter them. All artwork must be actual procedural 3D SDF engine rendering, never diffusion or ImageGen. **MANDATORY: put the actual PNG images and animated GIFs directly inside this chat where I can see them. Links, ZIPs, filenames and inaccessible image previews are NOT acceptable substitutes.** Use the embedded in-conversation preview workflow and provided inline_sdf_preview.py. Show enlarged battle yaw -25°, enlarged side -90°, and native gameplay-scale comparisons; show all five angles when requested. First show the current cobra head/hood across those views and bite animation, with no Chimera attachments; its revised skull still needs visual approval. Then help polish the established Serpent layers and natural/supernatural materials. Retire Thousand Eye and the eye-count modifier; retain exactly two individually styled eyes. Use the Mantis Living Ink B wet shine and dripping effects. Chimera is paused, keep its source disabled and do not work on it. Preserve approved Mantis/Tortoise and legacy Serpent source/art. Do not push unapproved rendered art or alter live game assets. If you cannot actually display pictures in this chat, stop, resolve that problem, and do not continue art work until I can see the results.
