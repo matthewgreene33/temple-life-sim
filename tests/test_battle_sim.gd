@@ -112,6 +112,10 @@ func test_with_the_3d_view_on_the_fight_stands_in_the_live_temple() -> void:
 			assert_eq(n.get_parent(), dv.vp, "%s: %s is in the temple's 3D world" % [which, f.name])
 			if f.kind == "disciple" and n.kind == "disciple":
 				assert_gte(n._parts.size(), 6, "%s: %s wears every layer of their own look" % [which, f.name])
+				if n.armed:
+					assert_not_null(n.sword, "%s: %s holds their own sword, drawn from its recipe" % [which, f.name])
+					n._process(0.01)
+					assert_true(n.sword.global_position.distance_to(n.global_position) < 2.5, "%s: %s's sword is in their hand" % [which, f.name])
 				var s: String = n.strike({"kind": "sword"} if n.armed else {"kind": "kungfu"}, rng)
 				assert_true(s in (["slash", "thrust"] if n.armed else ["punch", "kick"]), "%s: %s strikes (%s)" % [which, f.name, s])
 		var done := false

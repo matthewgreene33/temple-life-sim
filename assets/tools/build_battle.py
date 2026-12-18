@@ -124,11 +124,48 @@ def build_body(name, verbose=True):
     meta = dict(cell=[W, H], pivot=list(PIVOT), cols=NF, pitch=PITCH, sides=SIDES,
                 rows=[dict(anim=a, facing=s, frames=NF, fps=12) for a, s in ROWS],
                 layers=sorted(keys), sword=[a for a in ANIMS if a in D.SWORD_ATTACKS or a in D.STANCES])
+    meta['grips'] = grips(name)
     json.dump(meta, open(os.path.join(out, 'sheet.json'), 'w'), indent=1)
     return out
 
 
+def grips(name):
+    """Where the sword hand holds the blade on every battle frame, for the game's own swords
+    (legendary blades are drawn from their recipe in the game, then put in this hand):
+    {anim: {side: [[x, y, depth, dx, dy, dz], ...]}} -- the guard point in sprite pixels from the
+    model's origin (x right, y up, depth away from the camera) and the blade's direction, both
+    in the battle camera's view. Cheap: poses only, nothing is rendered."""
+    from sdf3d import Camera
+    shape, build = name.rsplit('_', 1)
+    b = D.body_shape(shape, build)
+    out = {}
+    for anim in ANIMS:
+        for side, yaw in SIDES.items():
+            cam = Camera(W, H, PIVOT, yaw=yaw, pitch=PITCH)
+            fr = []
+            for f in range(NF):
+                J = D.pose(b, anim, f, NF)
+                F = X.wield(b, J)
+                g = F.world((0, 2.5, 0))            # where the blade leaves the guard (Blade y0)
+                u = F.M[1]
+                fr.append([round(float(v), 3) for v in (g @ cam.right * cam.scale, g @ cam.up * cam.scale, g @ cam.fwd * cam.scale,
+                                                        u @ cam.right, u @ cam.up, u @ cam.fwd)])
+            out.setdefault(anim, {})[side] = fr
+    return out
+
+
+def add_grips(name):
+    path = os.path.join(BD.OUT, name, 'battle', 'sheet.json')
+    meta = json.load(open(path))
+    meta['grips'] = grips(name)
+    json.dump(meta, open(path, 'w'), indent=1)
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--grips']:
+        for n in sys.argv[2:] or [f'{s}_{g}' for s in D.BASE_SHAPES for g in 'mf']:
+            add_grips(n)
+        sys.exit()
     args = sys.argv[1:]
     if args:
         for s in args:

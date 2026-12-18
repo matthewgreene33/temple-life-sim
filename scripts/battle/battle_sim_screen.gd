@@ -16,6 +16,7 @@ const R = preload("res://scripts/battle/atb_rules.gd")
 const Battle = preload("res://scripts/battle/atb_battle.gd")
 const Puppet = preload("res://scripts/battle/battle_puppet.gd")
 const Fighter3D = preload("res://scripts/battle/battle_fighter_3d.gd")
+const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 const Beast = preload("res://scripts/beast.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
@@ -475,6 +476,11 @@ func _card(s: Dictionary, specs: Array, idx: int) -> Control:
 	fl.set_pressed_no_signal(s["blade"] == "flying")
 	fl.toggled.connect(func(on): s["blade"] = "flying" if on else "plain")
 	row.add_child(fl)
+	var lg = Style.check("Legendary")
+	lg.tooltip_text = "Carries one of the temple's legendary blades (drawn from its recipe)"
+	lg.set_pressed_no_signal(bool(s.get("legendary", false)))
+	lg.toggled.connect(func(on): s["legendary"] = on; s.erase("sword_look"))
+	row.add_child(lg)
 	if s["side"] == "ally" and s["control"] != "player":
 		row.add_child(Style.label("Likes you", 13))
 		var af = HSlider.new()
@@ -643,11 +649,7 @@ func _build_stage() -> void:
 				pu.facing = Vector2i(1, 0) if side == "ally" else Vector2i(-1, 0)
 				pu.armed = f.weapon == "sword"
 				_stage.add_child(pu)
-				var sword = {}
-				if sim != null and sim.get("gear") != null:
-					var real = sim.gear.hand_of(f.who) if f.who != null else null
-					sword = real if real is Dictionary and sim.gear.holds_sword(f.who) else sim.gear.make("sword")
-				pu.setup(f.who, int(sim.season_seed) if sim != null else 1, 9000 + f.id, sword)
+				pu.setup(f.who, int(sim.season_seed) if sim != null else 1, 9000 + f.id, _sword_for(f))
 				node = pu
 			entry["node"] = node
 			_nodes[f.id] = entry
@@ -741,14 +743,38 @@ func _live_offset(side: String, i: int, n: int, big: bool, yaw: float) -> Vector
 	return Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(p.x, 0.0, p.y)
 
 
+## The sword a fighter holds: {kind, spec}. A temple disciple's own (the one in hand, or the one
+## they start the Season with); a legendary blade when the setup asks for one (kept on the setup,
+## so Restart brings the same blade); otherwise a sword forged for them. The spec is the sword's
+## recipe (sword_smith.gd): the battle view draws the blade from it, as its portrait is drawn.
+func _sword_for(f) -> Dictionary:
+	var setup_spec: Dictionary = _spec_for(f)
+	var look = setup_spec.get("sword_look")
+	if not look is Dictionary or (look as Dictionary).is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([int(sim.season_seed) if sim != null else 1, f.id, f.name, "battle_sword"])
+		look = {}
+		if bool(setup_spec.get("legendary", false)):
+			var Forge = load("res://scripts/items/blade_forge.gd")
+			var it = Forge.generate(rng, 0, {"tier": "great" if rng.randf() < 0.5 else "lesser"})
+			look = SwordSmith.for_blade(it.blade, rng)
+		elif f.who != null and sim != null and sim.get("gear") != null and sim.gear.holds_sword(f.who):
+			var h = sim.gear.hand_of(f.who)
+			look = h.get("spec", {}) if h is Dictionary else {}
+		if (look as Dictionary).is_empty() and f.who != null and "blade" in f.who:
+			look = SwordSmith.starting_spec(f.who)
+		if (look as Dictionary).is_empty():
+			look = SwordSmith.forge(rng, {})
+		if not setup_spec.is_empty():
+			setup_spec["sword_look"] = look
+	return {"kind": "sword", "name": str(look.get("name", "sword")), "spec": look}
+
+
 ## A disciple's own look (from the overworld sprite the puppet builds), as battle-angle layers.
 func _setup_live_disciple(n, f, side: String) -> bool:
 	var pu = Puppet.new()
 	pu.armed = f.weapon == "sword"
-	var sword = {}
-	if sim != null and sim.get("gear") != null:
-		var real = sim.gear.hand_of(f.who) if f.who != null else null
-		sword = real if real is Dictionary and sim.gear.holds_sword(f.who) else sim.gear.make("sword")
+	var sword := _sword_for(f)
 	pu.setup(f.who, int(sim.season_seed) if sim != null else 1, 9000 + f.id, sword)
 	var ok := false
 	if pu.art != null:
@@ -757,7 +783,7 @@ func _setup_live_disciple(n, f, side: String) -> bool:
 		for l in pu.art.layers:
 			layers.append({"name": str(l["part"]["name"]), "palette": str(l["palette"])})
 		if Fighter3D.has_battle_art(body):
-			ok = n.setup_disciple(body, layers, side, pu.armed)
+			ok = n.setup_disciple(body, layers, side, pu.armed, sword.get("spec", {}))
 	if not ok:
 		# no battle-angle art for this body: its flat sprite, held in front of its spot
 		pu.facing = Vector2i(1, 0) if side == "ally" else Vector2i(-1, 0)
@@ -960,8 +986,10 @@ func _update_plates() -> void:
 			tags.append("%d severed" % sev)
 		e["status"].text = "  ".join(tags)
 		if e.has("f3d"):
-			if is_instance_valid(e["f3d"]) and e["f3d"].out != f.out:
-				e["f3d"].set_out(f.out)
+			if is_instance_valid(e["f3d"]):
+				if e["f3d"].out != f.out:
+					e["f3d"].set_out(f.out)
+				e["f3d"].set_sword_visible(not f.disarmed)
 			continue
 		var node: Node2D = e["node"]
 		if f.out != "" and is_instance_valid(node):

@@ -14,6 +14,7 @@ extends Node3D
 const Sprite3DShader = preload("res://shaders/hd2d/battle_sprite.gdshader")
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
+const SwordArt = preload("res://scripts/items/sword_art.gd")
 
 const PX := 1.0 / 32.0          # world units per disciple sprite pixel (32 px a tile, as the overworld)
 const PITCH := 18.0             # the battle camera's pitch; the frames are rendered at it
@@ -40,6 +41,11 @@ var _toward := Vector3.ZERO     # unit vector toward the foe, on the ground
 var _gl_compat := false
 var _flat_vp: SubViewport
 var _beast                      # the Beast node a flat fighter films (and plays attacks on)
+var _grips := {}                # anim -> [[x, y, depth, dx, dy, dz] per frame] (build_battle.py grips)
+var _grip: Array = []           # the current frame's
+var sword: MeshInstance3D       # the blade in hand, drawn from its recipe
+var _sword_vp: SubViewport
+var _sword_guard := Vector2.ZERO   # where the guard sits on the sword's quad, in world units from its centre
 
 
 func _init() -> void:
@@ -52,7 +58,9 @@ static func has_battle_art(body: String) -> bool:
 
 
 ## layers: [{name, palette}] in the order the overworld sprite stacks them (DiscipleSprite2D.layers).
-func setup_disciple(body: String, layers: Array, fighter_side: String, has_sword: bool, sword_palettes := ["blade/steel", "hilt/brass/red_cord"]) -> bool:
+## sword_spec: the sword's recipe (sword_smith.gd); it is drawn the way its portrait is and put in
+## the hand. Without one (or on sheets without grips) the stand-in jian from the sheets is used.
+func setup_disciple(body: String, layers: Array, fighter_side: String, has_sword: bool, sword_spec: Dictionary = {}) -> bool:
 	kind = "disciple"
 	side = fighter_side
 	armed = has_sword
@@ -71,10 +79,17 @@ func setup_disciple(body: String, layers: Array, fighter_side: String, has_sword
 	var have: Array = meta["layers"]
 	var bank: RefCounted = DiscipleLook.palettes()
 	var stack: Array = []
-	if armed:
+	var g = meta.get("grips", {})
+	if g is Dictionary:
+		for a in g:
+			if (g[a] as Dictionary).has(side):
+				_grips[a] = g[a][side]
+	if armed and not sword_spec.is_empty() and not _grips.is_empty():
+		_make_sword(sword_spec)
+	elif armed:
 		# the blade goes in first: sleeves and hands are drawn over it where they cross
-		stack.append({"name": "blade_jian", "palette": sword_palettes[0]})
-		stack.append({"name": "hilt_disc", "palette": sword_palettes[1]})
+		stack.append({"name": "blade_jian", "palette": "blade/steel"})
+		stack.append({"name": "hilt_disc", "palette": "hilt/brass/red_cord"})
 	stack.append_array(layers)
 	var i := 0
 	for l in stack:
@@ -169,6 +184,88 @@ func setup_flat(beast: Node2D, fighter_side: String) -> void:
 	head_height = 90.0 * s * PX if beast.get("scale_f") != null else 1.6
 
 
+## Sword drawing units per sprite pixel: a plain jian's blade comes out as long as the one the
+## sheets draw on the same skeleton (16.5 px).
+const SWORD_PX_PER_UNIT := 1.0
+const SWORD_TEX_PX := 4.0       # texture pixels per drawing unit: crisp enough for its details
+
+
+## The sword drawn from its recipe exactly as its portrait is (sword_art.gd), once, into a small
+## texture, on a card that turns about the blade to face the camera, held at the grip.
+func _make_sword(spec: Dictionary) -> void:
+	var L: float = SwordArt.blade_len(spec)
+	var G: float = SwordArt.grip_len(spec)
+	var half := maxf(SwordArt.blade_w(spec), 2.0) + 7.0      # room for the guard and a hanging tassel
+	var pad := 3.0
+	var size := Vector2((L + G + pad * 2.0) * SWORD_TEX_PX, half * 2.0 * SWORD_TEX_PX)
+	var guard_px := Vector2((G + pad) * SWORD_TEX_PX, half * SWORD_TEX_PX)
+	_sword_vp = SubViewport.new()
+	_sword_vp.size = Vector2i(size.ceil())
+	_sword_vp.transparent_bg = true
+	_sword_vp.disable_3d = true
+	_sword_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_sword_vp)
+	var drawer := Node2D.new()
+	drawer.draw.connect(func(): SwordArt.draw_sword(drawer, spec, guard_px, 0.0, SWORD_TEX_PX, 0.0))
+	_sword_vp.add_child(drawer)
+	var k := SWORD_PX_PER_UNIT * PX / SWORD_TEX_PX          # world units per texture pixel
+	var q := QuadMesh.new()
+	q.size = size * k
+	_sword_guard = Vector2(guard_px.x - size.x * 0.5, size.y * 0.5 - guard_px.y) * k
+	q.center_offset = Vector3(-_sword_guard.x, -_sword_guard.y, 0.0)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _sword_vp.get_texture()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.roughness = 0.5
+	m.metallic_specular = 0.6
+	var glow: Color = SwordSmith().glow_of(spec)
+	if glow.a > 0.0:
+		m.emission_enabled = true
+		m.emission = glow
+		m.emission_energy_multiplier = 0.6
+	sword = MeshInstance3D.new()
+	sword.mesh = q
+	sword.material_override = m
+	sword.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	sword.top_level = true      # placed in the world each frame, from the grip
+	add_child(sword)
+
+
+static func SwordSmith():
+	return load("res://scripts/items/sword_smith.gd")
+
+
+func set_sword_visible(on: bool) -> void:
+	if sword != null:
+		sword.visible = on
+
+
+## Puts the blade in the hand for the frame shown: the grip and blade direction come in the
+## battle camera's view (sprite pixels from the fighter's feet), so they follow the live camera.
+func _place_sword() -> void:
+	if sword == null or _grip.size() < 6:
+		return
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	var b := cam.global_transform.basis
+	var right := b.x.normalized()
+	var up := b.y.normalized()
+	var fwd := -b.z.normalized()
+	var at: Vector3 = global_position + (right * _grip[0] + up * _grip[1] + fwd * _grip[2]) * PX
+	var d: Vector3 = (right * _grip[3] + up * _grip[4] + fwd * _grip[5]).normalized()
+	# the card turns about the blade to face the camera, so its flat always shows
+	var y := (-fwd).cross(d)
+	if y.length() < 0.05:
+		y = up.cross(d)
+	y = y.normalized()
+	var z: Vector3 = d.cross(y).normalized()
+	sword.global_transform = Transform3D(Basis(d, y, z), at)
+
+
 func _material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = Sprite3DShader
@@ -259,6 +356,9 @@ func _show(anim: String, frame: int) -> void:
 	if r.is_empty():
 		return
 	var rect := Vector4(float(frame) / _cols, float(r["row"]) / _row_count, 1.0 / _cols, 1.0 / _row_count)
+	var gr: Array = _grips.get(anim, [])
+	if frame < gr.size():
+		_grip = gr[frame]
 	for p in _parts:
 		(p.material_override as ShaderMaterial).set_shader_parameter("frame_rect", rect)
 
@@ -293,6 +393,7 @@ func _process(delta: float) -> void:
 		_home -= _toward * delta * 2.5
 	_recoil = _recoil.lerp(Vector3.ZERO, clampf(delta * 8.0, 0.0, 1.0))
 	position = _home + step + _recoil
+	_place_sword()
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta)
 		for p in _parts:

@@ -8,6 +8,7 @@ const H := preload("res://tests/lib/sim_harness.gd")
 var out := "/tmp"
 var which: Array = ["duel", "hunt5", "team", "core"]
 var clips := 4
+var legendary := false
 
 
 func _initialize() -> void:
@@ -18,6 +19,8 @@ func _initialize() -> void:
 		which = Array(a[1].split(","))
 	if a.size() > 2:
 		clips = int(a[2])
+	if a.size() > 3:
+		legendary = a[3] == "legendary"
 	_run.call_deferred()
 
 
@@ -42,6 +45,10 @@ func _run() -> void:
 	await _shot("0_setup")
 	for w in which:
 		bs._preset(w)
+		if legendary:
+			for sp in bs.setup["allies"] + bs.setup["enemies"]:
+				if sp["kind"] == "disciple":
+					sp["legendary"] = true
 		await _frames(2)
 		bs.start_fight()
 		bs.running = false
