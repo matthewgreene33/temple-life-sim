@@ -15,7 +15,7 @@ A separate, reversible prototype. The game still uses the legacy layered Serpent
 
 Run (Python 3.12, NumPy, SciPy, Pillow):
 
-    python colossus.py                       # renders/heads/rest.png and heads.png
+    python colossus.py                       # renders/heads/straight.png, rest.png, heads.png
     python slither.py out --views battle --w 288 --h 216 --py 124 --head cobra
     python slither.py out --views side   --w 464 --h 176 --py 130 --head cobra
     python foundations.py                    # the A–E foundation sheets
@@ -25,8 +25,11 @@ coverage. Rest frames are 240×192 (pivot 120,138). The slither needs wider fram
 Colossus's full length: battle 288×216 (pivot 144,124), side 464×176 (pivot 232,130). Every
 render asserts its bounds stay inside the frame.
 
-Porting rule (Matthew): adapt each legacy idea to how it really works, don't copy its old
-shapes; and build modular pieces on the approved body rather than new poses.
+Porting rules (Matthew): adapt each legacy idea to how it really works, don't copy its old
+shapes; build modular pieces on the approved body rather than new poses; and build each
+piece straight on (head-on, on a straight neck: `straight_spine()`, `renders/heads/straight.png`),
+then let it bend onto the pose. Neck pieces use the head's frame carried down the neck
+without twist, so they lie the same way on every pose.
 
 Next (`START_HERE.md` §5): horns and spines on the head anchors, then belly/stripe/spot
 patterns, surfaces and materials, then idle/bite/crush.

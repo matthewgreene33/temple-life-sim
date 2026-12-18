@@ -12,7 +12,7 @@ Every head part is placed in the head's own frame (x right, y up, z along the sn
 scaled with the Colossus head scale, so the same head, eyes and mouth ride the rest coil and
 the slither alike. Horns, spines, wings, patterns and materials come in later steps.
 
-  python colossus.py                 # renders/heads/rest.png and heads.png
+  python colossus.py                 # renders/heads/straight.png, rest.png, heads.png
 """
 import sys, math
 from pathlib import Path
@@ -93,6 +93,16 @@ def rest_spine(head='blunt'):
     return F.PROFILES[BASE][2]
 
 
+def straight_spine(lift=0.0):
+    """The Colossus laid out dead straight along the ground, head toward +z: the design
+    view for building head and neck pieces straight on before they ride a pose."""
+    _, _, data = F.PROFILES[BASE]
+    q, r, arc, _, _ = F.make_spine(data)
+    L = arc[-1]; s = np.linspace(0, L, 24)
+    rr = np.interp(s, arc, r)
+    return [(0, .86 * ri + .12 + lift * max(0, (si - L + 30) / 30) ** 2, si - L * .62, ri) for si, ri in zip(s, rr)]
+
+
 def slim_neck(spine, factor, length):
     """Thin the neck into the head over its last `length` units (pit vipers and vine
     snakes have a narrow neck under a wider head)."""
@@ -134,25 +144,43 @@ def model(spine=None, head='blunt', jaw_open=0.0, tongue=0.0):
         if jaw: p0, p1 = onjaw(p0), onjaw(p1)
         put(dict(kind=1, a=world(p0), b=world(p1), r1=r0 * hs, r2=r1 * hs, blend=blend), who)
 
+    # The head's own frame carried back down the neck without twisting (each step turns it
+    # only as far as the neck bends). Neck pieces are built straight on in this frame, as if
+    # the neck ran straight back from a head seen face-on, and so bend with the neck onto
+    # any pose. The neck's belly is set from it too, so the pale underside meets the chin.
+    q, arc, bell = m['q'], m['arc'], m['bell'].copy()
+    k = hs / 1.46
+    nX, nY = {}, {}
+    Xp, Yp = M[:, 0], M[:, 1]
+    for i in range(len(q) - 1, -1, -1):
+        d = (arc[-1] - arc[i]) / k
+        if d > 48:
+            break
+        T = m['tan'][i]
+        Xp = unit(Xp - T * np.dot(Xp, T)); Yp = unit(np.cross(T, Xp))
+        if np.dot(Yp, M[:, 1]) < 0 and d < 1: Yp = -Yp
+        nX[i], nY[i] = Xp, Yp
+        t = float(np.clip((48 - d) / 16, 0, 1))          # ease into the body's own belly
+        bell[i] = unit((1 - t) * bell[i] + t * -Yp)
+    m['bell'] = bell
+
     if sp.get('hood'):
         # Cobra hood: what a real hood is, the neck behind the head flattened and spread
-        # sideways on its long ribs. The neck's own flattened segments widen and thin, so the
-        # hood grows smoothly out of the neck and follows it on any pose (the rest coil, a
-        # strike, the slither). Widest a third of the way down, tapering into the throat.
-        arc, k = m['arc'], hs / 1.46
-        prof = [(0, .35), (4, .8), (10, 1.0), (17, .85), (25, .45), (32, 0.0)]
+        # sideways on its long ribs. Built straight on: in the neck frame above, the neck's
+        # own segments widen across X and thin along Y, so the hood grows smoothly out of
+        # the neck and lies flat across it however the neck curves (rest coil, slither).
+        # Widest a third of the way down, tapering into the throat.
+        prof = [(0, .25), (4, .7), (10, .95), (15, 1.0), (22, .8), (30, .45), (38, .12), (44, 0.0)]
         dd, ww = zip(*prof)
         for i, p in enumerate(prim):
             d = (arc[-1] - arc[i]) / k
-            if d > dd[-1]:
+            if d > dd[-1] or i not in nX:
                 continue
             w = np.interp(d, dd, ww)
-            # spread across the head's left-right, whatever way the neck is twisted
-            T = unit(p['b'] - p['a']); Xc = unit(M[:, 0] - T * np.dot(M[:, 0], T)); B = unit(np.cross(T, Xc))
-            p['X'] = np.r_[Xc, B, [0, 0, 0]]
-            g = 1 + 1.9 * w                       # sideways spread
+            p['X'] = np.r_[nX[i], nY[i], [0, 0, 0]]
+            g = 1 + 2.4 * w                       # sideways spread
             p['r1'] *= g; p['r2'] *= g
-            p['c'] = [p['c'][0] * (1 - .35 * w) / g, 0, 0]   # and thinner front to back
+            p['c'] = [p['c'][0] * (1 - .35 * w) / g, 0, 0]   # and thinner back to belly
             owners[i] = 'hood'
 
     c, rr, bl = sp['skull']; ell(c, rr, 'head', bl)
@@ -277,6 +305,16 @@ def review(out):
     crops = {'battle': (40, 30, 150, 140), 'side': (24, 30, 150, 130)}
     def check(im, tag):
         bb = im.getbbox(); assert bb[0] > 0 and bb[1] > 0 and bb[2] < F.W and bb[3] < F.H, (tag, bb)
+    # design view: each head piece built straight on, on a straight neck, before the coil
+    cells, labels = [], []
+    for h in HEADS:
+        m = model(straight_spine(), head=h)
+        F.W, F.H, F.PIVOT = 240, 192, (120, 60)
+        cells.append(render(m, 0).crop((70, 50, 170, 150))); labels.append(f'{h}  straight, head-on')
+        F.W, F.H, F.PIVOT = 520, 150, (260, 120)
+        cells.append(render(m, -90).crop((40, 60, 200, 140))); labels.append(f'{h}  straight, side')
+    _grid(cells, labels, 2, out / 'straight.png')
+    F.W, F.H, F.PIVOT = 240, 192, (120, 138)
     cells, labels = [], []
     for h in HEADS:
         for view in ('battle', 'side'):
