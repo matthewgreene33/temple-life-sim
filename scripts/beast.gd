@@ -185,6 +185,11 @@ func generate_from(seed_in: int, first: bool, art_only := false) -> void:
 	var asp_pool: Array = D.ASPECTS.keys()
 	for _i in n_asp:
 		var k: String = asp_pool[g.randi_range(0, asp_pool.size() - 1)]
+		# a rare aspect only sticks some of the time; otherwise another is picked in its place
+		var rare: float = float(D.ASPECTS[k].get("rare", 1.0))
+		if rare < 1.0 and asp_pool.size() > 1 and g.randf() > rare:
+			asp_pool.erase(k)
+			k = asp_pool[g.randi_range(0, asp_pool.size() - 1)]
 		asp_pool.erase(k)
 		aspect_ids.append(k)
 		var a: Dictionary = D.ASPECTS[k]
@@ -893,6 +898,15 @@ func traits_text() -> String:
 			if not marks.has(ow):
 				marks.append(ow)
 		lines.append("Markings: " + ", ".join(PackedStringArray(marks)))
+		var hs: String = look_now.get("horn_style", "")
+		if hs != "":
+			lines.append("Horns: " + str(BeastLook.HORN_STYLE_WORDS.get(hs, hs)))
+		var ws: String = look_now.get("wing_style", "")
+		if ws != "":
+			lines.append("Wings: " + str(BeastLook.WING_STYLE_WORDS.get(ws, ws)))
+		var ss: String = look_now.get("spine_style", "")
+		if ss != "":
+			lines.append("Spines: " + str(BeastLook.SPINE_STYLE_WORDS.get(ss, ss)))
 		if look_now.get("eyes", "") != "" or look_now.get("overlays", []).any(func(om): return str(om[0]).begins_with("ovl_eyes")):
 			var st: String = look_now.get("eye_style", "slit")
 			lines.append("Eyes: " + str(BeastLook.EYE_STYLE_WORDS.get(st, st)))

@@ -28,7 +28,7 @@ const ART_DIR := "res://assets/generated/beasts"
 
 ## Aspects that make the beast OF something, strongest first.
 const ASPECT_MATERIAL := [
-	["thousand_eye", "thousand_eye"], ["golden", "golden"], ["jade", "jade"], ["ghost", "ghost"], ["bone", "bone"], ["burning", "burning"],
+	["golden", "golden"], ["jade", "jade"], ["ghost", "ghost"], ["bone", "bone"], ["thousand_eye", "thousand_eye"], ["burning", "burning"],
 	["darkness", "darkness"], ["vampire", "vampire"], ["frost", "frost"], ["plague", "plague"],
 ]
 const COVER_MATERIAL := {"cover_stone": "stone", "cover_bark": "thicket", "cover_bones": "bone"}
@@ -41,7 +41,7 @@ const NATURAL := ["natural", "natural_brown", "natural_black", "natural_red", "n
 ## Generator extras and aspect looks each body has art for. Anything else a beast rolls is
 ## listed in look["missing"] (still real in play, just not drawn yet).
 const DRAWN := {
-	"serpent": ["horn", "antlers", "spines", "one_eye", "three_eyes", "six_eyes", "mother", "stone_plates", "bark", "bones"],
+	"serpent": ["horn", "antlers", "spines", "wings", "one_eye", "three_eyes", "six_eyes", "mother", "stone_plates", "bark", "bones"],
 }
 
 ## How each pattern shape reads in the examine panel.
@@ -78,6 +78,21 @@ const EYE_STYLE_WORDS := {
 	"fire": "burning eyes", "frost": "ice-white frozen eyes", "thunder": "crackling storm eyes",
 	"mist": "clouded misty eyes", "jade": "green jade eyes", "ink": "pitch-black ink eyes",
 	"plague": "sickly yellow plague eyes",
+}
+
+## How each horn and spine style reads in the examine panel.
+const HORN_STYLE_WORDS := {
+	"swept": "swept back", "straight": "straight and pointed", "hooked": "hooked forward",
+	"ram": "curled like a ram's", "branch": "branching like antlers",
+}
+const SPINE_STYLE_WORDS := {
+	"crest": "a crest of spikes down its neck", "fin": "a webbed fin down its neck",
+	"quills": "long splayed quills", "row": "a row of short studs down its back",
+	"frill": "a frill fanned round its neck",
+}
+const WING_STYLE_WORDS := {
+	"feather": "feathered wings", "bat": "bat-like wings of skin", "insect": "thin insect wings",
+	"finwing": "small fin-like wings",
 }
 
 static var _parts := {}
@@ -174,11 +189,25 @@ static func look_of(b) -> Dictionary:
 	var head: String = heads[g.randi() % heads.size()] if not heads.is_empty() else ""
 	# Parts: shown while at least one of their kind is unbroken.
 	var parts: Array = []
+	# Horn and spine styles come from their own roll so every other roll keeps its result.
+	# Antlers are always the branching kind.
+	var pg := RandomNumberGenerator.new()
+	pg.seed = int(b.seed_value) * 104729 + 7
+	var horn_styles: Array = sh.get("horn_styles", [])
+	var spine_styles: Array = sh.get("spine_styles", [])
+	var horn_style: String = horn_styles[pg.randi() % horn_styles.size()] if not horn_styles.is_empty() else ""
+	var spine_style: String = spine_styles[pg.randi() % spine_styles.size()] if not spine_styles.is_empty() else ""
+	var wing_styles: Array = sh.get("wing_styles", [])
+	var wing_style: String = wing_styles[pg.randi() % wing_styles.size()] if not wing_styles.is_empty() else ""
+	if b.look.get("antlers", false) and horn_styles.has("branch"):
+		horn_style = "branch"
 	var horns: int = b.total("horn")
 	if horns > 0 and b.intact("horn") > 0:
-		parts.append("horn" if horns == 1 else "horns")
+		parts.append(("horn" if horns == 1 else "horns") + ("_" + horn_style if horn_style != "" else ""))
 	if b.total("spines") > 0 and b.intact("spines") > 0:
-		parts.append("spines")
+		parts.append("spines" + ("_" + spine_style if spine_style != "" else ""))
+	if wing_style != "" and b.total("wing") > 0 and b.intact("wing") > 0:
+		parts.append("wings_" + wing_style)
 	var eyes := ""
 	var n_eyes: int = b.total("eye")
 	if n_eyes > 0 and b.intact("eye") > 0:
@@ -202,6 +231,8 @@ static func look_of(b) -> Dictionary:
 		"body": base_id, "material": mat, "marks": marks, "flames": flames, "head": head,
 		"surface": surface, "filler": filler, "overlays": overlays,
 		"decor": patterns.keys(), "patterns": patterns, "parts": parts, "eyes": eyes, "eye_style": eye_style,
+		"horn_style": horn_style if horns > 0 else "", "spine_style": spine_style if b.total("spines") > 0 else "",
+		"wing_style": wing_style if b.total("wing") > 0 else "",
 		"mouth": not b.look.get("no_organics", false),
 		"translucent": b.look.get("translucent", false) or mats.has("ghost"),
 		"scale": float(b.scale_f), "missing": missing,
@@ -237,7 +268,7 @@ static func layers_of(look: Dictionary) -> Array:
 	if look.get("flames", false):
 		want["flames"] = "burning"
 	for p in look["parts"]:
-		want[p if p == "spines" else on_head.call(p)] = mat
+		want[p if (str(p).begins_with("spines") or str(p).begins_with("wings")) else on_head.call(p)] = mat
 	if look["mouth"]:
 		want[on_head.call("mouth")] = mat
 	if look["eyes"] != "":

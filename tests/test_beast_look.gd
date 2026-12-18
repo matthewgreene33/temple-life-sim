@@ -175,14 +175,14 @@ func test_broken_parts_drop_their_layers() -> void:
 		H.stop(sim)
 		return
 	var before := BeastLook.look_of(horned)
-	assert_true(before["parts"].has("horn") or before["parts"].has("horns"), "its horns are drawn")
+	assert_true(before["parts"].any(func(q): return str(q).begins_with("horn")), "its horns are drawn")
 	var cutter = sim.cast[0]
 	var guard := 0
 	while horned.intact("horn") > 0 and guard < 200:
 		guard += 1
 		horned.take_move_hit({"dmg": "cut", "aim": "horn", "effect": "sever", "signature": true}, 0.3, cutter)
 	var after := BeastLook.look_of(horned)
-	assert_false(after["parts"].has("horn") or after["parts"].has("horns"), "severed horns are gone from the sprite")
+	assert_false(after["parts"].any(func(q): return str(q).begins_with("horn")), "severed horns are gone from the sprite")
 	for p in horned.parts:
 		if p["kind"] == "eye":
 			p["broken"] = true

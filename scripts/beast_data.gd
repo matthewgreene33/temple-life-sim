@@ -254,7 +254,7 @@ const ASPECTS := {
 		"weak": ["firecrackers"], "note": "Its belly is swollen. Small copies of it scuttle underneath."},
 	"weeping": {"word": "Weeping", "tears": true, "ability": "sorrow_cry",
 		"weak": ["laughter"], "note": "It weeps as it walks. Its cry makes the bravest want to go home."},
-	"thousand_eye": {"word": "Thousand-Eye", "eyes_everywhere": true, "skill": 0.15, "ability": "unsurprised",
+	"thousand_eye": {"word": "Thousand-Eye", "rare": 0.3, "eyes_everywhere": true, "skill": 0.15, "ability": "unsurprised",
 		"weak": ["mirror"], "note": "Eyes everywhere, all over it. It sees everything coming."},
 	"golden": {"word": "Golden", "tint": Color(0.95, 0.80, 0.30), "aura": Color(1.0, 0.85, 0.3, 0.15), "value": 3.0,
 		"weak": ["red"], "note": "Its hide is gold. Several disciples are doing arithmetic."},
