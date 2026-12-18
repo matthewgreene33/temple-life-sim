@@ -1,0 +1,157 @@
+# Battle system — design draft
+
+Recorded 2026-12-18 from Grongy's spoken description (voice dictation, so some
+words may have been misheard). This is a design draft, not an implementation
+spec. Nothing here has been built yet. How battles *look* is covered in
+`battle-presentation-notes.md`; this document covers how they *play*.
+
+Scope for now: fights against Great Beasts and against other disciples.
+
+## 1. Layout
+
+- The player's side is in the bottom left corner, the enemy in the top right,
+  angled to face each other, like the old handheld monster-battling RPGs.
+- This matches the detailed battle view in `battle-presentation-notes.md`.
+
+## 2. Active Time Battle (ATB)
+
+- Every combatant has an **ATB bar** that starts at 0 and fills toward 100.
+- When a bar reaches 100, the game **pauses** and that combatant takes a turn.
+- Fill speed is not decided yet (see open questions). Footwork is the obvious
+  candidate, since it already drives initiative today.
+
+## 3. Taking a turn
+
+On a turn the combatant picks:
+
+1. **An action type**
+   - **Sword attack** (weapon strike)
+   - **Kung fu move** (unarmed or technique strike, including learned techniques)
+   - **Magic / qi** — a placeholder to work in later
+2. **A target body part** on the enemy.
+
+## 4. Body parts and damage
+
+- Every body part has its own **HP bar**.
+- Damage to a part **also counts against the whole combatant's HP**. Example:
+  29 damage to an arm takes 29 off the arm *and* 29 off overall HP.
+- When a part's HP runs out, the part is **crippled**. A crippled part makes
+  every action that uses it worse (a crippled arm weakens attacks with that
+  arm, a crippled leg hurts movement and dodging, and so on).
+- **Dismemberment:** once a limb is crippled, the attacker can spend a whole
+  turn to **cut it off** (the dictation said "decapitate"; for a limb this
+  reads as severing it).
+- This fits the beast code, which already tracks parts with their own HP and
+  severs horns, wings, tails and eyes (`scripts/beast.gd`). Disciples today use
+  a single weighted-wound health value with location injuries, so they would
+  need part HP bars added.
+
+### The neck
+
+- Hitting the **neck** gives a large damage bonus, possibly severe.
+- The neck is **hard to hit**. A neck swing that misses its mark usually lands
+  on the **body** instead, or misses entirely. The point is to discourage going
+  for the neck early.
+- Crippling legs makes the neck easier to hit:
+  - one crippled leg: some of the neck penalty goes away;
+  - both legs crippled: the neck is hit at **normal accuracy**.
+
+## 5. Defensive reactions
+
+When an attack is chosen and starts, the game **pauses again** and the defender
+may spend part of their **own ATB bar** on a defensive reaction:
+
+| Reaction | Effect | Risk |
+|---|---|---|
+| **Dodge** | A chance to avoid **all** of the damage | Getting hit during a dodge has a **higher crit chance** |
+| **Block** | Take reduced damage; **prevents crits** | Costs ATB |
+| **Deflect** (blade on blade) | Take reduced damage; **prevents crits** | Only when both sides use blades |
+| **Other learned reactions** | Techniques can add their own reactions | — |
+| **Take the hit** | Spend nothing, keep your ATB | Full damage and normal crit chance |
+
+**Crits** deal increased damage and **instantly break (cripple) the struck
+limb**. A crit does not sever it; severing still takes a dedicated turn.
+
+**Beasts** can spend ATB on defensive reactions too.
+
+### Intended feel
+
+Spending ATB on defense delays your next attack. Against a much stronger
+opponent you are pushed onto the back foot: you keep defending, they keep
+attacking. The alternative is to take hits and risk crits so your bar fills
+sooner and you can strike back.
+
+## 6. Stats need reworking
+
+The current disciple stats (see `disciple-stat-review.md`) mostly feed a single
+Fighting number, and Stance, Striking and Footwork are not separate combat
+multipliers. This system will need stats with distinct jobs, for example ATB
+speed, accuracy, damage, dodge, block and part toughness. The mapping is not
+decided.
+
+## 7. Carried over from the presentation notes
+
+- One battle turn = one minute on the temple clock at 1x speed.
+- The fight stays inside the temple sim, so hazards such as fire keep hurting.
+- The same rules run whether the player watches or not; unwatched fights are
+  shown in a shortened overworld form.
+- A fleeing beast actually runs away in the overworld before a new fight can
+  start.
+
+## 8. Open questions
+
+**ATB and time**
+1. What sets ATB fill speed: Footwork, a new Speed stat, weapon weight, injuries?
+2. How does a 0–100 ATB bar line up with "one turn = one game minute"? Is it one
+   minute per *action*, or per some fixed amount of ATB?
+3. When an attack goes off, does the attacker's bar reset to 0, or do
+   different actions cost different amounts?
+4. If two bars reach 100 together, who goes first?
+5. Does ATB pause while the player is choosing (pure "wait" mode), or keep
+   filling for everyone else ("active" mode)?
+
+**Defense**
+6. How much ATB does each reaction cost? Fixed, or per technique?
+7. Can you react with less ATB than the cost? Can the bar go negative?
+8. What happens on a failed dodge besides the higher crit chance: full damage?
+9. Is Deflect only for blade-on-blade, and what do beasts get instead (hide,
+   shell, a counter-bite)?
+10. How does the AI decide whether to defend or take the hit? Personality
+    traits like Courage and Temper are an obvious input.
+
+**Body parts**
+11. Which parts can be targeted on a disciple: head, neck, torso, each arm, each
+    leg, eyes? Do beasts use their generated parts list (horns, wings, tails,
+    extra heads)?
+12. Base hit chance per part: is the torso easiest, limbs medium, neck hardest?
+13. Does a crippled part keep taking damage, and does that still count toward
+    overall HP?
+14. Is severing a sure thing once the limb is crippled, or does it need a hit
+    roll? Does it count as a full attack the defender can react to?
+15. Can the neck be "crippled" or severed, and does that mean instant death?
+    Disciples don't die in fights yet, so this is a big rule change.
+16. What exactly does a crippled arm or leg do: lower accuracy, damage, ATB
+    speed, or block some actions completely?
+17. Do severed limbs on disciples heal, get treated by a doctor, or last
+    for the rest of the Season?
+
+**Crits**
+18. What is the base crit chance, and what raises it (stats, weapon, aim at a
+    crippled part, fortune from morning prayer)?
+19. Does a crit on the torso or neck do anything special, since those aren't
+    limbs?
+
+**Actions**
+20. What separates a sword attack from a kung fu move: damage type, reach,
+    accuracy, which parts they can target?
+21. Do kung fu moves have extra costs or effects (stun, grapple, knock back)?
+22. Is there anything besides attacking on your turn: move, use an item,
+    flee, call for help, switch target, guard?
+
+**Scope**
+23. Group fights: how do several allies or enemies fit the two-corner layout,
+    and who chooses targets?
+24. Do watched non-player fights pause for decisions, or are all choices made
+    by the AI?
+25. Which existing combat features carry over: formations, blade powers
+    (frost, thunder, etc.), stun, grapple, fortune, morale?
