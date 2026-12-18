@@ -154,9 +154,47 @@ Agreed 2026-12-18:
   Down: today a fighter yields below 70% health in a spar and below 35% in a
   grudge duel (`scripts/combat.gd`). The new system keeps those yield points,
   checked against overall HP.
-- **Beast fights can be to the death.** A Great Beast would still **rather
-  retreat** than die, so it flees when badly hurt (see the escape rules in the
-  presentation notes). Disciples who fall in a beast fight can actually die.
+- **Beast fights can be to the death.** Disciples who fall in a beast fight
+  can actually die.
+
+### When a beast retreats
+
+Agreed 2026-12-18:
+
+- Most beasts **would rather retreat than die**. When the fight turns against
+  them, they try to flee (escape rules are in the presentation notes).
+- **Losing something important makes them cut their losses at once.** Losing
+  an eye, for example, can make a beast break off immediately, even if it
+  still has plenty of HP.
+- **Temperament decides how readily it runs.** Some beasts are non-sentient
+  and simply fight to the death.
+
+Beasts already have a temperament (territorial, hungry, cunning, curious,
+vengeful, sorrowful) and an intelligence (dumb, clever, speaking) in
+`scripts/beast_data.gd`. A pitch for using them:
+
+| Beast | Retreats when |
+|---|---|
+| Dumb / non-sentient | Never. Fights to the death |
+| Hungry | Fairly late; it wants the meal |
+| Territorial | Late on its own ground, early away from it |
+| Cunning, curious, sorrowful | Early, and at once on losing an eye or a key part |
+| Vengeful | Rarely, but it comes back later for whoever hurt it |
+
+### Duels
+
+Agreed 2026-12-18:
+
+- When you challenge someone to a duel in the temple, the challenger
+  **chooses the terms: swords or kung fu**.
+- **Breaking the terms is very dishonourable.** Drawing a blade in a kung fu
+  duel, for example, should cost heavy face and fame, and witnesses will talk.
+- Duels stay non-lethal and end at the yield points above.
+
+Pitches: the rule-breaker could automatically lose the duel in the eyes of the
+temple even if they win the fight; elders could punish it under temple
+discipline; and the wronged fighter gains a grudge (and maybe sympathy from
+onlookers). This fits the existing face, grudge and witness systems.
 
 ## 9. Group fights
 
@@ -269,10 +307,16 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
     attack?
 27. Can NPCs offer team attacks to the player?
 
+**Duels**
+28. Can the challenged person refuse, or counter-offer different terms? Does
+  refusing cost face?
+29. Are there other terms besides swords or kung fu, such as "first blood" or
+  "no qi techniques"?
+
 **Scope**
-28. Group fights: how many combatants fit on screen per side, and how do NPC
+30. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-29. Do watched non-player fights pause for decisions, or are all choices made
+31. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-30. Which existing combat features carry over: formations, blade powers
+32. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
