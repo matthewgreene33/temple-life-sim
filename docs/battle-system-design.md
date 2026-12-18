@@ -171,6 +171,10 @@ Agreed 2026-12-18:
    refuse. This ties battles into the relationship system.
 3. If the ally accepts, the player **waits**. The next time that ally's bar
    reaches 100, the two of them perform a **devastating combined attack**.
+4. While waiting, the player can still be **hit**. They may choose to react
+   (dodge, block, deflect), but **reacting cancels the team attack**
+   (agreed 2026-12-18). So the player either takes the hit and keeps the combo,
+   or defends and loses it.
 
 Ideas (pitches, not decided): the offer could be refused based on the ally's
 mood, pride or grudges rather than only affection; a successful team attack
@@ -246,7 +250,7 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 **Group play**
 26. How much extra ATB does guarding an ally cost? Is there a range limit?
 27. How much does a team attack deal, and can the enemy react to it like a normal
-  attack? Does the waiting player still react to attacks meanwhile?
+    attack?
 28. What happens if the ally is downed or crippled before their bar fills?
 29. Can NPCs offer team attacks to the player?
 
