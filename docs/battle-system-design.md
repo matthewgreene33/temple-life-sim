@@ -17,7 +17,10 @@ Scope for now: fights against Great Beasts and against other disciples.
 
 - Every combatant has an **ATB bar** that starts at 0 and fills over time.
 - **An attack costs 100 ATB** (agreed 2026-12-18).
-- Fill speed: leaning toward **Breathing** (see §7).
+- Fill speed: **Breathing** is the main driver (see §7).
+- **Footwork** sets your **starting ATB** at the beginning of a fight and gives
+  a **slight** boost to fill speed, smaller than Breathing's (agreed
+  2026-12-18).
 
 ### Bar size grows with cultivation
 
@@ -34,22 +37,22 @@ Our reading, to confirm: 150 at Qi Condensation, 300 at Foundation
 Establishment, 500 at Core Formation. For an uncultivated fighter the bar is
 full at 100, so their turn simply starts at 100.
 
-### Acting with a bigger bar (proposal, NOT settled)
+### Acting with a bigger bar (pitch, NOT settled)
 
-Grongy wasn't sure how turns should work once the bar can hold more than 100.
-Proposed answer:
+Grongy likes the idea of banking ATB but not the extra pause at 100, which
+breaks the simple rule "the game pauses when your bar is full". Current pitch:
 
-- When your bar reaches **100**, the game **pauses** and you choose:
-  - **Act now:** spend 100 on an attack, like an uncultivated fighter.
-  - **Keep charging:** let the bar keep filling toward your max.
-- Stored ATB above 100 is a **reserve**. You can spend it on defensive
-  reactions (30 each) without delaying your next attack, or later on a second
-  attack or a more expensive technique.
-- If you keep charging, the game pauses again when the bar is full (or at the
-  next 100 mark).
-- Why it fits: a Core Formation master can bank 500, attack, then still block
-  and dodge everything a novice throws at them while attacking again soon. That
-  is the "back foot" feeling against a far stronger opponent, made concrete.
+- The game **auto-pauses only when your bar is full at your cap** (100 for an
+  uncultivated fighter, up to 500 at Core Formation). For an uncultivated
+  fighter this is exactly the old rule: pause at 100.
+- Once your bar is **above 100**, an **Act button** lets you attack early at
+  any moment, spending 100.
+- Whatever is left after acting stays banked as a **reserve** for defensive
+  reactions (30 each), so a master can attack and still block or dodge without
+  delaying their next attack.
+- Why it fits: a Core Formation master can sit on a deep bar, strike whenever
+  they like, and still answer everything a novice throws at them. That is the
+  "back foot" feeling against a far stronger opponent.
 
 ## 3. Taking a turn
 
@@ -174,7 +177,7 @@ Grongy's starting ideas (2026-12-18):
 | **Breathing** | ATB fill speed | Grongy's idea. Steady qi flow means faster action. |
 | **Strength** (renamed or shown as **Body Hardening**) | Part HP and overall HP | Hauling water and chopping wood already count as body hardening in code. |
 | **Striking** | Damage dealt, crit chance | Clean, powerful blows |
-| **Footwork** | Dodge chance, accuracy on hard parts such as the neck | Moving and placing yourself well |
+| **Footwork** | Starting ATB, a slight boost to ATB fill, dodge chance, accuracy on hard parts such as the neck | Moving and placing yourself well |
 | **Stance** | Block and deflect strength, resisting knockdown | A rooted stance absorbs hits |
 | **Scripture** | Number of learned reactions and techniques you can bring into a fight | Knowledge of forms, not raw power |
 | **Fighting** | Small bonus to everything, or retired | It mostly overlaps with the three martial stats |
@@ -294,11 +297,11 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 ## 11. Open questions
 
 **ATB and time**
-1. ATB fill speed is leaning toward Breathing. Do weapon weight and injuries slow it too?
+1. Breathing drives ATB fill, Footwork a little. Do weapon weight and injuries slow it too?
 2. How does a 0–100 ATB bar line up with "one turn = one game minute"? Is it one
    minute per *action*, or per some fixed amount of ATB?
-3. Is "pause at 100, act now or keep charging" the right way to use bars
-    bigger than 100? Can banked ATB pay for a second attack in a row?
+3. Is "auto-pause at your cap, Act button above 100" the right way to use
+    bars bigger than 100? Can banked ATB pay for a second attack in a row?
 4. If two bars reach 100 together, who goes first?
 5. Does ATB pause while the player is choosing (pure "wait" mode), or keep
    filling for everyone else ("active" mode)?
