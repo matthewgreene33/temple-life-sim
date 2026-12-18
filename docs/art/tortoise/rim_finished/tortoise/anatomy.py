@@ -197,7 +197,7 @@ def build(T, pose=None):
     # Independent skin relief: hard beaks, eyes, claws and plastron excluded.
     if T.full_skin_wrinkles and T.wrinkle:
         for p, own in zip(prims, owner):
-            if p['grp'] != SKIN or own == 'beak': continue
+            if p['grp'] != SKIN or own in ('beak','eyelid'): continue
             if own == 'neck': pat, strength, spacing = 6, 1., T.wrinkle_spacing
             elif own.endswith('_leg'): pat, strength, spacing = 7, .85, T.wrinkle_spacing*.90
             elif own in ('head','jaw'): pat, strength, spacing = 8, .52, T.wrinkle_spacing*.71
