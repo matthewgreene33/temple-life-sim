@@ -106,9 +106,9 @@ Ideas for making that work (pitches, not decided):
   heavily reduced ("can't pierce its hide"), so only cultivated disciples can
   hurt the torso or neck. Low-realm disciples can still go after weak parts
   such as eyes.
-- **Telegraphed big moves.** Some beast attacks charge over one extra turn
-  with a visible warning, giving everyone a chance to spend ATB on a dodge.
-  The beast is slow, but when it lands a hit it's terrible.
+
+Rejected: telegraphing beast attacks a turn ahead. Defensive reactions already
+cover answering a big hit (Grongy, 2026-12-18).
 
 ## 7. Stats rework
 
@@ -202,6 +202,8 @@ slower, a light blade the reverse.
 
 **Beasts and stats**
 23. Which cultivation realm counts as "ascended", strong enough to solo a Great Beast?
+    Undecided. The current realms are Body Tempering, Qi Condensation 1-9,
+    Foundation Establishment 1-3 and Core Formation 1-3.
 24. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
 25. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
 26. Keep Fighting as a stat, or fold it into the three martial stats?
