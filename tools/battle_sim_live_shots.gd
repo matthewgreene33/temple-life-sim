@@ -16,6 +16,8 @@ func _initialize() -> void:
 		out = a[0]
 	if a.size() > 1:
 		which = Array(a[1].split(","))
+	if a.size() > 2:
+		clips = int(a[2])
 	_run.call_deferred()
 
 
@@ -57,7 +59,7 @@ func _run() -> void:
 				if bs.need["need"] == "done":
 					break
 				bs._auto_answer()
-			if answered >= 3 and clip < clips:
+			if answered >= 1 and clip < clips:
 				if i % 2 == 0:
 					await _shot("2_%s_clip_%02d" % [w, clip])
 					clip += 1

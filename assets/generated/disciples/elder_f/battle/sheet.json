@@ -1,0 +1,159 @@
+{
+ "cell": [
+  64,
+  64
+ ],
+ "pivot": [
+  32,
+  60
+ ],
+ "cols": 5,
+ "pitch": 18,
+ "sides": {
+  "ally": 155,
+  "enemy": -25
+ },
+ "rows": [
+  {
+   "anim": "guard",
+   "facing": "ally",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "guard",
+   "facing": "enemy",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "fist_guard",
+   "facing": "ally",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "fist_guard",
+   "facing": "enemy",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "slash",
+   "facing": "ally",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "slash",
+   "facing": "enemy",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "thrust",
+   "facing": "ally",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "thrust",
+   "facing": "enemy",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "punch",
+   "facing": "ally",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "punch",
+   "facing": "enemy",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "kick",
+   "facing": "ally",
+   "frames": 5,
+   "fps": 12
+  },
+  {
+   "anim": "kick",
+   "facing": "enemy",
+   "frames": 5,
+   "fps": 12
+  }
+ ],
+ "layers": [
+  "beard_full",
+  "beard_goatee",
+  "beard_long",
+  "beard_moustache",
+  "blade_dadao",
+  "blade_dagger",
+  "blade_dao",
+  "blade_jian",
+  "blade_liuye",
+  "body",
+  "earring_drop",
+  "earring_long",
+  "earring_stud",
+  "face_bright",
+  "face_narrow",
+  "face_plain",
+  "face_soft",
+  "face_stern",
+  "gear_gourd",
+  "gear_satchel",
+  "gear_scroll_case",
+  "hair_braid",
+  "hair_cropped",
+  "hair_long",
+  "hair_ponytail",
+  "hair_shaved",
+  "hair_topknot",
+  "hair_twin_buns",
+  "headwear_douli",
+  "headwear_guan",
+  "headwear_headband",
+  "headwear_scholar_cap",
+  "hilt_cloud",
+  "hilt_disc",
+  "hilt_ring",
+  "hilt_wing",
+  "legwear_trousers",
+  "legwear_wrapped",
+  "mark_dot",
+  "mark_eyepatch",
+  "mark_plaster",
+  "mark_scar",
+  "mark_stripes",
+  "neck_mala",
+  "neck_mala_long",
+  "neck_scarf",
+  "ornament_bow",
+  "ornament_dangle",
+  "ornament_flower",
+  "ornament_hairpin",
+  "robe_formal",
+  "robe_standard",
+  "robe_work_tunic",
+  "sash_knot",
+  "shoes_cloth",
+  "shoes_sandals",
+  "tassel_bead",
+  "tassel_long",
+  "tassel_short",
+  "trim_formal",
+  "trim_standard",
+  "trim_work_tunic"
+ ],
+ "sword": [
+  "guard",
+  "slash",
+  "thrust"
+ ]
+}

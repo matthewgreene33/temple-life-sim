@@ -238,7 +238,7 @@ func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
 
 
 func hit(strength: float) -> void:
-	_flash = 0.35
+	_flash = 0.25
 	_recoil = -_toward * 0.35 * clampf(strength, 0.2, 1.0)
 	if kind == "flat" and _beast != null:
 		if _beast.get("hit_flash") != null:

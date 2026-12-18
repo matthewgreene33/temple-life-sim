@@ -676,9 +676,11 @@ func _build_live(dv) -> void:
 	var most := maxi(by_side["ally"].size(), by_side["enemy"].size())
 	dv.battle_yaw = yaw
 	dv.battle_pitch = Fighter3D.PITCH
-	dv.battle_distance = 10.0 + 1.2 * maxi(0, most - 2) + (2.5 if big else 0.0)
+	dv.battle_distance = 10.0 + 1.0 * maxi(0, most - 2) + (2.0 if big else 0.0)
 	dv.battle_hide_radius = 7.0
 	dv.battle_focus = focus
+	if dv.get("diorama") != null and dv.diorama.has_method("set_clear_area"):
+		dv.diorama.set_clear_area(Vector2(focus.x, focus.z), 5.0)    # the furniture steps aside too
 	for side in by_side:
 		var list: Array = by_side[side]
 		for i in list.size():
@@ -729,11 +731,11 @@ func _live_offset(side: String, i: int, n: int, big: bool, yaw: float) -> Vector
 	var c := float(row) - (mini(n, 3) - 1) * 0.5
 	var p: Vector2
 	if ally:
-		p = Vector2(-1.5, 1.0) + Vector2(-0.75, 0.75) * c + Vector2(-0.9, -0.2) * back
+		p = Vector2(-1.5, 1.0) + Vector2(-1.1, 0.5) * c + Vector2(-0.7, -0.9) * back
 		if big:
 			p += Vector2(-0.6, 0.6)
 	else:
-		p = Vector2(1.5, -1.0) + Vector2(0.75, -0.75) * c + Vector2(0.9, -0.6) * back
+		p = Vector2(1.5, -1.0) + Vector2(1.1, -0.5) * c + Vector2(0.7, -0.9) * back
 		if big:
 			p += Vector2(0.8, -1.2)
 	return Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(p.x, 0.0, p.y)
@@ -784,7 +786,7 @@ func _battle_spot() -> Array:
 		var run := 0
 		for x in N:
 			var t := me + Vector2i(x - R, y - R)
-			run += 1 if map.walkable(t) and not map.is_indoor_floor(t) and not map.objects.has(t) else 0
+			run += 1 if map.walkable(t) and map.room_at(t) in ["", "courtyard"] and not map.objects.has(t) else 0
 			sat[(y + 1) * (N + 1) + x + 1] = sat[y * (N + 1) + x + 1] + run
 	var box := func(x0: int, y0: int, x1: int, y1: int) -> int:
 		x0 = clampi(x0, 0, N - 1); y0 = clampi(y0, 0, N - 1); x1 = clampi(x1, 0, N - 1); y1 = clampi(y1, 0, N - 1)
@@ -794,7 +796,7 @@ func _battle_spot() -> Array:
 	var best_score := -1.0
 	for y in range(12, N - 12):
 		for x in range(12, N - 12):
-			if box.call(x - 3, y - 3, x + 3, y + 3) < 49:
+			if box.call(x - 3, y - 3, x + 3, y + 3) < 49:     # clear ground (no furniture) all round
 				continue
 			var wins := {0.0: [x - 5, y - 4, x + 5, y + 11], 90.0: [x - 4, y - 5, x + 11, y + 5],
 				180.0: [x - 5, y - 11, x + 5, y + 4], 270.0: [x - 11, y - 5, x + 4, y + 5]}
@@ -814,6 +816,8 @@ func _end_live() -> void:
 	var dv = _diorama()
 	if dv != null and dv.get("battle_focus") != null:
 		dv.battle_focus = null
+	if dv != null and dv.get("diorama") != null and dv.diorama.has_method("set_clear_area"):
+		dv.diorama.set_clear_area(null, 0.0)
 	_live = false
 	_back.visible = true
 
@@ -835,6 +839,28 @@ func _update_live_plates() -> void:
 			var head := cam.unproject_position(n.global_position + Vector3(0, n.head_height, 0))
 			e["plate"].position = head + Vector2(-70, -62)
 		e["spot"] = e["plate"].position
+	# a crowd's name plates would cover each other: lift each one clear of those already placed
+	var placed: Array = []
+	var order: Array = _nodes.values().filter(func(e): return e.has("f3d") and e.get("plate") != null)
+	order.sort_custom(func(a, b): return a["plate"].position.y > b["plate"].position.y)
+	for e in order:
+		var r := Rect2(e["plate"].position, e["plate"].size)
+		var moved := true
+		while moved:
+			moved = false
+			for q in placed:
+				if r.intersects(q):
+					r.position.y = q.position.y - r.size.y - 2.0
+					moved = true
+		e["plate"].position = r.position
+		placed.append(r)
+	# keep the stack on screen, under the top bar
+	var top := 1e9
+	for e in order:
+		top = minf(top, e["plate"].position.y)
+	if top < 48.0:
+		for e in order:
+			e["plate"].position.y += 48.0 - top
 
 
 ## The spec a fighter was made from (beasts are rebuilt for the stage from it).
