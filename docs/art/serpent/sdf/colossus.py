@@ -12,7 +12,7 @@ Every head part is placed in the head's own frame (x right, y up, z along the sn
 scaled with the Colossus head scale, so the same head, eyes and mouth ride the rest coil and
 the slither alike. Horns, spines, wings, patterns and materials come in later steps.
 
-  python colossus.py                 # review sheet in renders/heads/heads.png
+  python colossus.py                 # renders/heads/rest.png and heads.png
 """
 import sys, math
 from pathlib import Path
@@ -28,42 +28,55 @@ BASE = 'E'
 HEADS = ('blunt', 'viper', 'cobra', 'whip')
 
 # ---- head shapes ---------------------------------------------------------------------
-# Each ellipsoid: (centre, radii, blend). 'skull' is the cranium the extra eyes sit on;
-# 'jaw' moves with the hinge. 'eye' is the main pair: (x, y, z, radius). 'mouth_y' and
-# 'mouth_from' trace the lip line; 'tip' is the snout's front; 'fang' (x, z) is where
-# the upper fangs hang. Blunt is the approved neutral Colossus head unchanged.
+# The legacy head ids are kept, but each is now adapted from a real snake rather than
+# ported shape for shape: its skull, eyes, pupils, face marks and neck.
+#   blunt  python / boa: broad rounded snout, heat pits along the lips, small eyes.
+#   viper  pit viper: very wide triangular head, raised brow horns, a heat pit between
+#          eye and nostril, long fangs, and the neck narrowing under the head.
+#   cobra  a broad flat hood spread from the neck behind the head, round pupils.
+#   whip   vine snake: long pointed upturned snout, big forward-set eyes with keyhole
+#          pupils and sighting grooves, a slender neck.
+# These are modular pieces on the one approved body and pose: no head brings a stance.
+# Each ellipsoid: (centre, radii, blend) in head space (x right, y up, z along the snout),
+# scaled with the Colossus head. 'jaw' moves with the hinge. 'eye' is the pair (x, y, z,
+# radius); 'mouth_y'/'mouth_x' trace the lip line; 'tip' is the snout's front; 'fang' (x, z)
+# where the upper fangs hang, 'fang_len' how far; 'neck' (thickness at the socket, length)
+# slims the neck into the head; 'pupil' slit, round or keyhole.
 HEADSPEC = {
     'blunt': dict(
-        skull=((0, .3, .5), (6.05, 3.2, 5.25), .82),
-        shapes=[((0, .2, 4.9), (4.65, 2.8, 5.5), .66), ((0, -.10, 8.65), (3.5, 2.05, 2.6), .6),
-                ((4.0, -.25, -.15), (2.85, 2.6, 4.4), .58), ((-4.0, -.25, -.15), (2.85, 2.6, 4.4), .58),
-                ((4.5, 2.05, 2.9), (1.85, 1.22, 3.15), .45), ((-4.5, 2.05, 2.9), (1.85, 1.22, 3.15), .45)],
-        jaw=[((0, -2.2, -.25), (5.1, 1.60, 4.25), .33), ((0, -1.94, 5.5), (4.05, 1.25, 5.15), .25)],
-        eye=(5.05, 1.65, 4.25, 1.65), mouth_y=-1.10, mouth_x=2.1, tip=11.0, fang=(1.9, 8.4)),
-    # broad triangular skull: swollen venom-gland cheeks, heavy brow plates, short snout
+        skull=((0, .3, .3), (6.0, 3.1, 5.4), .82),
+        shapes=[((0, .1, 5.2), (5.0, 2.8, 5.6), .7), ((0, -.15, 9.2), (4.1, 2.1, 2.4), .6),
+                ((4.2, -.5, -.3), (2.6, 2.4, 4.4), .58), ((-4.2, -.5, -.3), (2.6, 2.4, 4.4), .58),
+                ((4.3, 1.85, 3.2), (1.6, 1.0, 3.0), .45), ((-4.3, 1.85, 3.2), (1.6, 1.0, 3.0), .45)],
+        jaw=[((0, -2.2, -.3), (5.2, 1.6, 4.4), .33), ((0, -1.95, 5.6), (4.4, 1.3, 5.3), .25)],
+        eye=(4.75, 1.55, 4.0, 1.35), mouth_y=-1.10, mouth_x=2.1, tip=11.4, fang=(2.0, 8.8), fang_len=.9,
+        neck=(1.0, 0), pupil='slit', pits='lips'),
     'viper': dict(
-        skull=((0, .25, -.2), (7.4, 3.0, 5.0), .8),
-        shapes=[((0, .1, 4.3), (4.3, 2.5, 4.6), .62), ((0, -.15, 7.5), (2.9, 1.8, 2.3), .55),
-                ((5.7, -.5, -1.4), (3.4, 2.9, 3.9), .6), ((-5.7, -.5, -1.4), (3.4, 2.9, 3.9), .6),
-                ((4.7, 2.0, 2.3), (2.3, 1.15, 2.7), .4), ((-4.7, 2.0, 2.3), (2.3, 1.15, 2.7), .4)],
-        jaw=[((0, -2.0, -.7), (6.6, 1.55, 4.3), .33), ((0, -1.75, 4.6), (3.9, 1.15, 4.4), .25)],
-        eye=(5.1, 1.5, 3.4, 1.55), mouth_y=-1.05, mouth_x=2.0, tip=9.8, fang=(1.8, 7.6)),
-    # smaller rounded head carried on a flared hood (the hood ribs are built on the neck)
+        skull=((0, .2, -.5), (8.2, 2.9, 5.0), .8),
+        shapes=[((0, 0, 4.0), (4.4, 2.3, 4.6), .6), ((0, -.1, 7.1), (2.8, 1.7, 2.0), .5),
+                ((6.3, -.6, -1.8), (3.6, 2.9, 3.8), .6), ((-6.3, -.6, -1.8), (3.6, 2.9, 3.8), .6),
+                ((4.6, 2.4, 2.6), (1.9, 1.35, 2.4), .35), ((-4.6, 2.4, 2.6), (1.9, 1.35, 2.4), .35)],
+        horns=[((4.7, 2.9, 2.6), (5.3, 5.0, 2.1), .95, .2), ((-4.7, 2.9, 2.6), (-5.3, 5.0, 2.1), .95, .2)],
+        jaw=[((0, -2.0, -.9), (7.0, 1.5, 4.2), .33), ((0, -1.7, 4.3), (3.8, 1.1, 4.2), .25)],
+        eye=(5.0, 1.55, 3.2, 1.45), mouth_y=-1.05, mouth_x=2.0, tip=9.2, fang=(1.7, 6.8), fang_len=1.6,
+        neck=(.62, 24), pupil='slit', pits='face', scale=1.15),
     'cobra': dict(
         skull=((0, .3, .2), (5.1, 3.0, 4.9), .8),
         shapes=[((0, .1, 4.3), (3.9, 2.45, 4.6), .62), ((0, -.1, 7.7), (2.9, 1.8, 2.2), .55),
                 ((3.5, -.3, -.4), (2.4, 2.3, 3.6), .55), ((-3.5, -.3, -.4), (2.4, 2.3, 3.6), .55),
                 ((3.8, 1.85, 2.6), (1.5, 1.0, 2.6), .4), ((-3.8, 1.85, 2.6), (1.5, 1.0, 2.6), .4)],
         jaw=[((0, -2.0, -.2), (4.4, 1.4, 4.0), .3), ((0, -1.8, 4.5), (3.4, 1.1, 4.4), .25)],
-        eye=(4.2, 1.45, 3.5, 1.45), mouth_y=-1.05, mouth_x=1.8, tip=9.9, fang=(1.5, 7.4), hood=True),
-    # long narrow head with a drawn-out muzzle
+        eye=(4.2, 1.45, 3.5, 1.45), mouth_y=-1.05, mouth_x=1.8, tip=9.9, fang=(1.5, 7.4), fang_len=.9,
+        neck=(1.0, 0), pupil='round', hood=True),
     'whip': dict(
-        skull=((0, .3, .4), (3.9, 2.7, 5.2), .75),
-        shapes=[((0, .1, 5.9), (2.9, 2.1, 6.1), .6), ((0, -.1, 11.0), (2.0, 1.45, 2.6), .5),
-                ((2.6, -.3, -.2), (1.8, 2.0, 3.4), .5), ((-2.6, -.3, -.2), (1.8, 2.0, 3.4), .5),
-                ((3.0, 1.6, 3.0), (1.2, .9, 2.4), .35), ((-3.0, 1.6, 3.0), (1.2, .9, 2.4), .35)],
-        jaw=[((0, -1.7, -.2), (3.4, 1.1, 4.0), .28), ((0, -1.5, 6.1), (2.6, .9, 5.8), .22)],
-        eye=(3.35, 1.35, 3.4, 1.3), mouth_y=-.95, mouth_x=1.4, tip=13.4, fang=(1.2, 10.4)),
+        skull=((0, .3, .2), (3.8, 2.6, 4.8), .75),
+        shapes=[((0, .15, 5.8), (2.6, 1.9, 6.2), .6), ((0, .05, 11.4), (1.4, 1.05, 3.0), .5),
+                ((2.4, -.3, -.3), (1.7, 1.9, 3.2), .5), ((-2.4, -.3, -.3), (1.7, 1.9, 3.2), .5),
+                ((2.9, 1.5, 3.0), (1.1, .8, 2.2), .35), ((-2.9, 1.5, 3.0), (1.1, .8, 2.2), .35)],
+        horns=[((0, .15, 13.2), (0, .75, 16.0), .8, .22)],     # the long upturned snout tip
+        jaw=[((0, -1.5, -.2), (3.2, 1.0, 3.8), .28), ((0, -1.35, 6.0), (2.3, .8, 6.4), .22)],
+        eye=(3.0, 1.25, 3.7, 1.6), mouth_y=-.9, mouth_x=1.3, tip=15.0, fang=(1.1, 11.0), fang_len=.7,
+        neck=(.74, 28), pupil='keyhole', grooves=True),
 }
 
 
@@ -74,8 +87,21 @@ def eye_layout(head):
     return [(ex, ey, ez, er), (-ex, ey, ez, er)]
 
 
-def rest_spine():
+def rest_spine(head='blunt'):
+    """The approved Colossus rest coil. Heads are modular pieces: every head sits on this
+    same body and pose; none brings its own stance."""
     return F.PROFILES[BASE][2]
+
+
+def slim_neck(spine, factor, length):
+    """Thin the neck into the head over its last `length` units (pit vipers and vine
+    snakes have a narrow neck under a wider head)."""
+    if factor >= 1 or not length:
+        return spine
+    p = np.array(spine, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[:, :3], axis=0), axis=1))]
+    back = d[-1] - d
+    p[:, 3] *= 1 - (1 - factor) * np.clip(1 - back / length, 0, 1) ** 1.5
+    return [tuple(v) for v in p]
 
 
 def model(spine=None, head='blunt', jaw_open=0.0, tongue=0.0):
@@ -83,11 +109,13 @@ def model(spine=None, head='blunt', jaw_open=0.0, tongue=0.0):
     approved rest coil), the chosen head, jaw angle (degrees) and tongue reach
     (0 in, 1 fully out)."""
     name, hs, _ = F.PROFILES[BASE]
-    F.PROFILES['_colossus'] = (name, hs, spine if spine is not None else rest_spine())
+    sp = HEADSPEC[head]
+    F.PROFILES['_colossus'] = (name, hs, slim_neck(spine if spine is not None else rest_spine(head), *sp['neck']))
     m = F.model('_colossus')
     keep = [i for i, o in enumerate(m['owners']) if o == 'body']
     prim = [m['pr'][i] for i in keep]; owners = ['body'] * len(prim)
     root, M = m['head_root'], m['head_frame']
+    hs = hs * sp.get('scale', 1.0)
     sp = HEADSPEC[head]
 
     def put(p, who): prim.append(p); owners.append(who)
@@ -107,29 +135,31 @@ def model(spine=None, head='blunt', jaw_open=0.0, tongue=0.0):
         put(dict(kind=1, a=world(p0), b=world(p1), r1=r0 * hs, r2=r1 * hs, blend=blend), who)
 
     if sp.get('hood'):
-        # Cobra hood: elongated neck ribs spread sideways a few units behind the head,
-        # wide side to side and thin back to belly, so it fans out whatever the neck does.
-        q, r, arc, bell, tan = m['q'], m['r'], m['arc'], m['bell'], m['tan']
-        end = arc[-1]
-        for i in range(len(q)):
-            d = end - arc[i]
-            if d > 30 * hs / 1.46 or d < 1.5:
+        # Cobra hood: what a real hood is, the neck behind the head flattened and spread
+        # sideways on its long ribs. The neck's own flattened segments widen and thin, so the
+        # hood grows smoothly out of the neck and follows it on any pose (the rest coil, a
+        # strike, the slither). Widest a third of the way down, tapering into the throat.
+        arc, k = m['arc'], hs / 1.46
+        prof = [(0, .35), (4, .8), (10, 1.0), (17, .85), (25, .45), (32, 0.0)]
+        dd, ww = zip(*prof)
+        for i, p in enumerate(prim):
+            d = (arc[-1] - arc[i]) / k
+            if d > dd[-1]:
                 continue
-            w = math.sin(math.pi * min(1, d / (30 * hs / 1.46))) ** .8
-            # a cobra spreads its hood when it rears; laid along the ground it folds away
-            w *= float(np.clip((q[i, 1] - .86 * r[i]) / 12, .15, 1))
-            # spread level with the ground, across the neck, whichever way the neck turns
-            T = tan[i]; X = np.cross(T, [0., 1., 0.])
-            X = unit(X) if np.linalg.norm(X) > .2 else unit(np.cross(T, bell[i]))
-            B = unit(np.cross(X, T))
-            if np.dot(B, bell[i]) < 0: B = -B
-            C = q[i] - B * r[i] * .15
-            put(dict(kind=0, a=C, b=np.array([r[i] * (1 + 1.45 * w), r[i] * .55, 2.6]), blend=.6,
-                     hasx=1, X=np.column_stack([X, B, T]), c=C), 'hood')
+            w = np.interp(d, dd, ww)
+            # spread across the head's left-right, whatever way the neck is twisted
+            T = unit(p['b'] - p['a']); Xc = unit(M[:, 0] - T * np.dot(M[:, 0], T)); B = unit(np.cross(T, Xc))
+            p['X'] = np.r_[Xc, B, [0, 0, 0]]
+            g = 1 + 1.9 * w                       # sideways spread
+            p['r1'] *= g; p['r2'] *= g
+            p['c'] = [p['c'][0] * (1 - .35 * w) / g, 0, 0]   # and thinner front to back
+            owners[i] = 'hood'
 
     c, rr, bl = sp['skull']; ell(c, rr, 'head', bl)
     for c, rr, bl in sp['shapes']:
         ell(c, rr, 'head', bl)
+    for p0, p1, r0, r1 in sp.get('horns', []):
+        cone(p0, p1, r0, r1, 'head', blend=.5)
     for c, rr, bl in sp['jaw']:
         ell(c, rr, 'jaw', bl, jaw=True)
 
@@ -144,7 +174,7 @@ def model(spine=None, head='blunt', jaw_open=0.0, tongue=0.0):
     # the lower pair rises from the chin and shows only with the jaw open
     fx, fz = sp['fang']
     for s in (-1, 1):
-        cone((s * fx, my + .25, fz), (s * fx * .92, my - 1.0 - 1.1 * min(1, jaw_open / 30), fz + .35), .55, .14, 'fang')
+        cone((s * fx, my + .25, fz), (s * fx * .92, my - .1 - sp['fang_len'] - 1.1 * min(1, jaw_open / 30), fz + .35), .55, .14, 'fang')
         if jaw_open > 8:
             cone((s * fx * .8, my - 1.0, fz - 1.4), (s * fx * .8, my + .35, fz - 1.2), .45, .1, 'fang', jaw=True)
     # forked tongue, out of the notch at the front of the mouth
@@ -159,7 +189,7 @@ def model(spine=None, head='blunt', jaw_open=0.0, tongue=0.0):
     for k, (x, y, z, er) in enumerate(eyes_l):
         ell((x, y, z), (er, er * .98, er * 1.2), f'eye{k}', 0)
 
-    out = dict(m); out.update(pr=prim, owners=owners, head=head, eyes=eyes_l, hinge=hinge, jaw=J, spec=sp)
+    out = dict(m); out.update(pr=prim, owners=owners, head_scale=hs, head=head, eyes=eyes_l, hinge=hinge, jaw=J, spec=sp)
     return out
 
 
@@ -172,7 +202,7 @@ TONGUE = F.ramp('2a0d14 4c1424 74203a 962c48 b03c58 c85870')
 def paint(m, c):
     """Body by the approved painter; then the head's own lip line, nostrils and chin, the
     red mouth, ivory fangs, the tongue and every eye."""
-    im = np.array(F.paint(dict(m, owners=['body' if o == 'body' else ('head' if o in ('head', 'jaw') else 'x')
+    im = np.array(F.paint(dict(m, owners=['body' if o in ('body', 'hood') else ('head' if o in ('head', 'jaw') else 'x')
                                           for o in m['owners']]), c))
     cov, pp = c['cov'], c['pp']
     owner = np.array(m['owners'] + ['x'])[np.where(cov, c['pid'], len(m['owners']))]
@@ -187,9 +217,19 @@ def paint(m, c):
     col[chin] = F.BELLY[tone[chin]]
     mouth = hd & (z > -.8) & (np.abs(y - (my - .04 * (z - 3))) < .46) & ((np.abs(x) > sp['mouth_x']) | (z > tip - 2.7))
     nostril = hd & (z > tip - 1.9) & (y > .6) & (y < 1.45) & (np.abs(x) > .45 * sp['shapes'][1][1][0]) & (np.abs(x) < .75 * sp['shapes'][1][1][0])
-    col[mouth | nostril] = F.SKIN[0]
-    hood = cov & (owner == 'hood')
-    col[hood] = F.SKIN[tone[hood]]
+    marks = mouth | nostril
+    if sp.get('pits') == 'lips':     # python: a row of heat pits along the upper lip
+        for zi in (3.2, 5.4, 7.6, 9.6):
+            marks |= hd & (np.abs(z - zi) < .5) & (np.abs(y - (my + .75)) < .4) & (np.abs(x) > .55 * sp['shapes'][0][1][0])
+    if sp.get('pits') == 'face':     # pit viper: the heat pit between eye and nostril
+        ex, ey, ez, er = sp['eye']
+        marks |= hd & (np.abs(z - (ez + 2.6)) < .75) & (np.abs(y - (ey - .9)) < .5) & (np.abs(x) > ex * .62)
+    if sp.get('grooves'):            # vine snake: sighting grooves from the eyes to the snout
+        ex, ey, ez, er = sp['eye']
+        gz = (z > ez + er) & (z < sp['tip'] - 3)
+        gy = ey - .15 - (z - ez) * .06
+        marks |= hd & gz & (np.abs(y - gy) < .3) & (np.abs(x) < ex * .75) & (np.abs(x) > .35)
+    col[marks] = F.SKIN[0]
     for who, ramp in (('mouth', MOUTH_RED), ('fang', FANG), ('tongue', TONGUE)):
         k = cov & (owner == who)
         col[k] = ramp[np.clip(tone[k] + (1 if who == 'fang' else 0), 0, 5)]
@@ -207,7 +247,14 @@ def paint(m, c):
         cc = np.tile(np.array(IRIS, np.uint8), (len(rel), 1))
         cc[up < -.15] = IRIS_DK
         cc[(up > .25) & (front > .35) & (side * np.sign(ex or 1) < .1)] = SHINE
-        cc[(np.abs(side) < .22) & (front > .3) & (np.abs(up) < .85)] = PUPIL
+        kind = sp['pupil']
+        if kind == 'slit':
+            pupil = (np.abs(side) < .22) & (front > .3) & (np.abs(up) < .85)
+        elif kind == 'round':
+            pupil = (side ** 2 + up ** 2 < .2) & (front > .3)
+        else:   # keyhole: a horizontal bar with a round notch, like a vine snake's
+            pupil = (front > .3) & (((np.abs(up + .05) < .2) & (np.abs(side) < .7)) | (side ** 2 + (up + .1) ** 2 < .1))
+        cc[pupil] = PUPIL
         cc[(up > .72) | (up < -.86)] = F.SKIN[1]
         col[e] = cc
     # dark outline on the hide only; eyes, fangs and the tongue keep their own colours
@@ -227,9 +274,15 @@ def review(out):
     """Head review sheets at the approved camera, 3x nearest-neighbour of native pixels."""
     out.mkdir(parents=True, exist_ok=True)
     F.W, F.H, F.PIVOT = 240, 192, (120, 138)
-    crops = {'battle': (48, 52, 138, 136), 'side': (36, 48, 140, 124)}
+    crops = {'battle': (40, 30, 150, 140), 'side': (24, 30, 150, 130)}
     def check(im, tag):
         bb = im.getbbox(); assert bb[0] > 0 and bb[1] > 0 and bb[2] < F.W and bb[3] < F.H, (tag, bb)
+    cells, labels = [], []
+    for h in HEADS:
+        for view in ('battle', 'side'):
+            im = render(model(head=h), view); check(im, (h, view, 'rest'))
+            cells.append(im.crop((20, 30, 220, 176))); labels.append(f'{h}  {view}  rest')
+    _grid(cells, labels, 2, out / 'rest.png')
     cells, labels = [], []
     for h in HEADS:
         for view in ('battle', 'side'):
