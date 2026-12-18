@@ -77,6 +77,16 @@ limb**. A crit does not sever it; severing still takes a dedicated turn.
 
 **Beasts** can spend ATB on defensive reactions too.
 
+### ATB costs
+
+Agreed 2026-12-18:
+
+- The bar runs **0 to 100**. At 100 you act.
+- A defensive reaction costs **30 ATB** by default: **30 to block or
+  deflect**, **30 to dodge roll**.
+- A stat lowers those costs over time, down to about **15** for a master.
+- Guarding an ally costs more than 30 (exact amount open).
+
 ### Intended feel
 
 Spending ATB on defense delays your next attack. Against a much stronger
@@ -139,9 +149,10 @@ Grongy's starting ideas (2026-12-18):
 | **Fighting** | Small bonus to everything, or retired | It mostly overlaps with the three martial stats |
 | **Cultivation realm** | Big multiplier on all of the above, and the "realm gap" against beasts | This is what makes an ascended disciple the only one who can solo a beast |
 
-**ATB cost of reactions** could also shrink with the matching stat: high
-Footwork makes dodges cheaper, high Stance makes blocks cheaper. A skilled
-defender then isn't buried by defense the way a novice is.
+**ATB cost of reactions** shrinks from 30 toward 15 with skill (agreed). Pitch
+for which stat: Footwork lowers the dodge roll cost, Stance lowers the block and
+deflect cost. A skilled defender then isn't buried by defense the way a novice
+is.
 
 **Weapons** can shift these too: a heavy blade hits harder but fills ATB
 slower, a light blade the reverse.
@@ -186,14 +197,15 @@ vengeful, sorrowful) and an intelligence (dumb, clever, speaking) in
 Agreed 2026-12-18:
 
 - When you challenge someone to a duel in the temple, the challenger
-  **chooses the terms: swords or kung fu**.
-- **Breaking the terms is very dishonourable.** Drawing a blade in a kung fu
-  duel, for example, should cost heavy face and fame, and witnesses will talk.
+  **chooses the terms: kung fu only, swords only, or anything goes**.
+- **Breaking the terms is very dishonourable and is punished as a crime**
+  through the existing crime system (`scripts/crime.gd`). Drawing a blade in a
+  kung fu duel, for example, costs heavy face and fame, witnesses will talk,
+  and the temple punishes it.
 - Duels stay non-lethal and end at the yield points above.
 
 Pitches: the rule-breaker could automatically lose the duel in the eyes of the
-temple even if they win the fight; elders could punish it under temple
-discipline; and the wronged fighter gains a grudge (and maybe sympathy from
+temple even if they win the fight, and the wronged fighter gains a grudge (and maybe sympathy from
 onlookers). This fits the existing face, grudge and witness systems.
 
 ## 9. Group fights
@@ -261,7 +273,7 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
    filling for everyone else ("active" mode)?
 
 **Defense**
-6. How much ATB does each reaction cost? Fixed, or per technique?
+6. Do learned reactions from techniques have their own costs, or use 30 too?
 7. Can you react with less ATB than the cost? Can the bar go negative?
 8. What happens on a failed dodge besides the higher crit chance: full damage?
 9. Is Deflect only for blade-on-blade, and what do beasts get instead (hide,
@@ -310,13 +322,11 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 **Duels**
 28. Can the challenged person refuse, or counter-offer different terms? Does
   refusing cost face?
-29. Are there other terms besides swords or kung fu, such as "first blood" or
-  "no qi techniques"?
 
 **Scope**
-30. Group fights: how many combatants fit on screen per side, and how do NPC
+29. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-31. Do watched non-player fights pause for decisions, or are all choices made
+30. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-32. Which existing combat features carry over: formations, blade powers
+31. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
