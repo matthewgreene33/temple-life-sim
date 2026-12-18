@@ -86,7 +86,8 @@ Agreed 2026-12-18:
 - **Flying blade perk** (idea, agreed in spirit): some blades, especially
   legendary ones, **fly back to the wielder on their own** after a turn, so
   being disarmed costs nothing. Flying swords are very wuxia, and the systems
-  map already plans for flying swords (`systems-map.md` §26).
+  blade code already has a flying sword you can send or ride
+  (`scripts/items/blade.gd`).
 - **The trade-off:** against someone who doesn't use defensive reactions, the
   sword is far better. Against a disciplined defender who blocks and deflects,
   kung fu can be just as good.
