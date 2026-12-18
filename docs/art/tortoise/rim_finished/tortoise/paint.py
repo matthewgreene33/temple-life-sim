@@ -109,11 +109,26 @@ def paint(c, model, pal=PAL):
     return dict(rgb=rgb, alpha=alpha, owner=own, which=which, tone=tt)
 
 def render(model, yaw, **kw):
-    from .materials import paint_selected
+    from .materials import paint_selected,paint_tail_material
     c = N.capture(model, yaw, **kw); p = paint_selected(c, model);
+    if getattr(model['spec'],'tail_profile',None):
+        from .wild_tails import paint_wild_tail
+        p=paint_wild_tail(c,p,model)
+    p=paint_tail_material(c,p,model)
+    if (model.get("face") or {}).get("fantasy"):
+        from .fantasy_heads import paint_fantasy_head
+        p=paint_fantasy_head(c,p,model)
+    if model['spec'].face_accessory not in (None,'none'):
+        from .face_accessories import paint_face_accessory
+        p=paint_face_accessory(c,p,model)
     if model.get('shell_center_accessory'):
         from .plants import paint_plants
+        from .accessories import paint_accessory
         p=paint_plants(p,c,model)
+        p=paint_accessory(c,p,model)
+    if model.get('minor_shell_accessory'):
+        from .minor_shell import paint_minor
+        p=paint_minor(c,p,model)
     if model.get('jaw_open',0)>2 and model.get('face',{}).get('natural'):
         F=model['face']; q=c['loc']/model['D']; jc,jr=map(np.asarray,F['jaw_shape'])
         inner=c['cov']&(p['owner']=='jaw')&(q[...,1]>jc[1]+jr[1]*.42)&(q[...,2]>0)&~c['border']

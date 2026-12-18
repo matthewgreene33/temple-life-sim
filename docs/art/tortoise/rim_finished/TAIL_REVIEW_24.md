@@ -1,0 +1,5 @@
+# Natural tails — approved 2026-12-17
+Matthew approved all nine natural profiles: blunt (Giant Stub), cone (Box Taper), hook (Upturned Hook), flat (Broad Flat Taper), slider (Slider Whip), sweep (Side Sweep), spur (Horn-Tipped Tail), snapper (Snapper Ridge), alligator (Alligator Sawback).
+Source: tortoise/tails.py, generate.py --tail, anatomy.py and shell.py. No default tail change: explicit selection only. Every tail remains owned by the independently detachable tail region; five-unit rear socket margin for selected profiles. Ancient wrinkle relief is retained. Native comparisons: side -90, rear -145, battle -25, at 1.4 pixels/unit. 
+Neutral loggerhead, beta_sage, balanced, amber_round; review 27 views, none clipped. Checked nominal ground bounds across eight leg profiles, 16 walking phases each; minimum .892 model units. This is a geometry check, not a visual validation of all walk/attack animations. Omitted tail selection matched the previous eye review exactly. No tail combat or new movement implemented.
+Next: supernatural tails separately for approval.

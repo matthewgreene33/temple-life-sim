@@ -39,6 +39,47 @@ shells.update({k:(v,'gem',None) for k,v in GEMS.items()})
 skins.update({k:(v,'gem',None) for k,v in GEMS.items()})
 claw_materials = dict(GEMS, darkness='100d19 191225 271a3a 41245c 653889 9e65c7 bfa1e8')
 
+# Tail materials share the renderer's existing palette families. The optional
+# unified palette keeps the sculpted finishes readable as lighter/darker bands.
+# Steel is a separate neutral-metal tail study, not a replacement for other slots.
+tail_materials = tuple(dict.fromkeys(('inherit',*skins,*shells,*claw_materials,'steel')))
+TAIL_METALS={'steel':'141c23 34434d 586a74 84929a b5c2c7 e4eaea ffffff'}
+
+def paint_tail_material(c,p,model):
+    name=getattr(model['spec'],'tail_material',None)
+    if name is None:return p
+    inherit=name=='inherit'
+    if inherit:name=model['spec'].skin_material
+    if name is None:pal=P.PAL['skin'];kind='plain'
+    elif name in GEMS:pal=P.ramp(GEMS[name]);kind='gem'
+    elif name in TAIL_METALS:pal=P.ramp(TAIL_METALS[name]);kind='metal'
+    elif name in skins:pal=P.ramp(skins[name][0]);kind=skins[name][1]
+    elif name in shells:pal=P.ramp(shells[name][0]);kind=shells[name][1]
+    else:pal=P.ramp(claw_materials[name]);kind='darkness'
+    marks=np.array([pr.get('tail_finish','') for pr in model['prims']]+[''])
+    finish=marks[np.clip(c['pid'],-1,len(marks)-1)]
+    # The tiny eye remains a functional contrast feature, even when the serpent tail is gemstone.
+    m=c['cov']&(p['owner']=='tail')&(finish!='serpent_eye'); ink=c['border']|c['crease']
+    if not m.any():return p
+    raw=c['light'];t=P.tones(raw)
+    if kind=='gem':t=gem_body_tones(c,p)
+    elif kind=='metal':
+        # Polished bands on hard edges, local normal response on flexible shaft.
+        t=np.clip(np.floor(2.3+4.4*(raw-.35)).astype(int),1,5)
+        t[(raw>.79)&(finish!='')]=6
+    elif kind=='darkness':
+        x,y,z=np.moveaxis(c['loc'],-1,0); field=np.sin(.65*z+.58*x+1.5*np.sin(.55*y-.35*z))
+        t=np.clip(np.floor(1.0+2.9*raw+1.4*(field>.63)).astype(int),1,5)
+    hard=np.isin(finish,('carapace','obsidian','briar'))
+    bright=np.isin(finish,('brass','silver','venom','dragon','amethyst','cyan_crystal','flame','spirit','leaf')) | ((c['grp']==A.CLAW)&(finish==''))
+    # Contrast is tonal, not an unrelated hue: tip remains legible in the same material family.
+    t=np.where(hard,np.maximum(1,t-1),t)
+    t=np.where(bright,np.minimum(len(pal)-1,t+1),t)
+    t=np.clip(t,1,len(pal)-1)
+    p['rgb'][m]=pal[t[m]]
+    p['rgb'][m&ink]=pal[0]
+    return p
+
 def gem_body_tones(c, p):
     # Broad optical cuts defined in anatomical rest coordinates. Preserve actual wrinkle lighting.
     x,y,z=np.moveaxis(c['loc'],-1,0)
@@ -186,7 +227,7 @@ def paint_natural(c,model,skin,shell):
 
 def material_ids():
     """Stable IDs, not probabilities. Callers may select either slot independently."""
-    return {"skin": tuple(skins), "shell": tuple(shells), "claw": tuple(claw_materials)}
+    return {"skin": tuple(skins), "shell": tuple(shells), "claw": tuple(claw_materials), "tail":tail_materials}
 
 def paint_selected(c, model):
     """Species-wide selection; no geometry changes, no implicit random pairing."""

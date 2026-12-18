@@ -27,4 +27,12 @@ def build_head(f,E,C,EYE):
     for c,r in f['extras']: E(c,r,blend=.85)
     # Eyelids are resolved on the eye surface; avoid protruding brow lobes.
     e,er=f['eye']
-    for s in (1,-1): E((e[0]*s,e[1],e[2]),er,own='eyes',grp=EYE)
+    for s in (1,-1):
+        E((e[0]*s,e[1],e[2]),er,own='eyes',grp=EYE)
+        if 'gaze' in f:
+            # Narrow actual flesh shelves cap the spherical eye; not screen-space paint.
+            rx,ry,rz=er
+            E((s*(e[0]-.34*rx),e[1]+.78*ry,e[2]-.08*rz),
+              (.77*rx,.26*ry,.83*rz),own='eyelid',blend=.42)
+            E((s*(e[0]-.30*rx),e[1]-.82*ry,e[2]-.08*rz),
+              (.76*rx,.20*ry,.82*rz),own='eyelid',blend=.35)
