@@ -7,8 +7,8 @@ extends CanvasLayer
 ## The flat map still runs underneath: the camera, panning, zoom, follow and clicks all go
 ## through it, so everything else in the game keeps working.
 ##
-## First step only: people, the temple and its lights are shown. Animals, items on the ground,
-## fire and smoke, roofs and emotes are still flat-map only.
+## People, the temple, its lights, and fire, smoke and burnt ground (diorama_fire.gd) are shown.
+## Animals, items on the ground and emotes are still flat-map only.
 
 const TempleDiorama = preload("res://scripts/render/temple_diorama.gd")
 const DayNightCycle = preload("res://scripts/render/day_night_cycle.gd")
@@ -115,6 +115,13 @@ func _build() -> void:
 		plants.build(sim.map)
 	else:
 		push_warning("Diorama: temple_foliage.gd failed to load, showing no plants.")
+	var fire_script = load("res://scripts/render/diorama_fire.gd")
+	if fire_script != null and fire_script.can_instantiate() and sim.get("env") != null:
+		var fire_layer = fire_script.new()
+		vp.add_child(fire_layer)
+		fire_layer.build(sim.env)
+	else:
+		push_warning("Diorama: diorama_fire.gd failed to load, showing no fire or smoke.")
 
 	cycle = DayNightCycle.new()
 	cycle.sun = sun

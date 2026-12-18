@@ -16,8 +16,10 @@ one only loses that layer. Walls have a stone plinth, lacquered posts, tiled cop
 props come from `temple_props.gd` (beds with quilts, tables, cabinets, a bronze ding, stone
 lanterns, guardian lions, a lotus-throne statue and about fifty more). `temple_surroundings.gd`
 adds the mountain past the map's edge: slopes with pines and bamboo, a drop in front of the
-ledge, and distant ridges in the haze. Not yet in 3D: animals, items on the ground, smoke,
-emotes and barks.
+ledge, and distant ridges in the haze. `diorama_fire.gd` reads the fire sim and shows burning
+tiles as pixel flames lit by one flickering light per 4x4 block, smoke as grey puffs, and burnt
+ground and rubble; it only reads `environment_sim.gd`, so changes to the fire rules show up on
+their own. Not yet in 3D: animals, items on the ground, emotes and barks.
 
 **Try it:** open `scenes/hd2d_demo.tscn` and press **F6**. Without `assets/generated/` it uses
 code-drawn placeholder parts, so it always runs.
