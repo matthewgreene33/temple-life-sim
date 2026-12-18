@@ -125,6 +125,45 @@ Agreed 2026-12-18. When you aim at a part, the roll has three outcomes:
 **Striking** is the precision stat that decides how often you hit the part you
 meant. **Fighting** decides how much damage the blow does.
 
+#### How a stray blow is rolled (agreed 2026-12-18)
+
+- The part you aim at always has the **highest** chance to be hit.
+- If that roll fails, the game rolls the **closest parts** in turn, each at a
+  lower chance than the main roll. If none of them comes up, it's a full miss.
+- **The neck is special:** an accidental neck hit is always a flat **2%**.
+
+Grongy's example, aiming at the **head** with 75% accuracy:
+
+1. Head: 75%
+2. If not, neck: 2%
+3. If not, body: 50%
+4. If not, arms: 30%
+5. If not, legs: 20%
+6. Otherwise: full miss
+
+Which parts count as "closest", and their stray chances, change with the part
+you aim at (aiming at a leg would roll the other leg and the body first, for
+example).
+
+#### Pitch: show it as one table of final odds
+
+The chain above works out to one set of final chances, so the game can roll
+once and show the player exact odds when they pick a target. The head example
+becomes:
+
+| Result | Chance |
+|---|---|
+| Head (aimed) | 75% |
+| Body | 12.2% |
+| Full miss | 6.9% |
+| Arms | 3.7% |
+| Legs | 1.7% |
+| Neck | 0.5% |
+
+Same rules, but the player sees exactly what they're risking (for example,
+"6.9% full miss") instead of a chain of rolls. Striking raises the aimed
+chance, which shrinks everything else.
+
 ### The neck
 
 - Hitting the **neck** gives a large damage bonus, possibly severe.
@@ -365,7 +404,7 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
     leg, eyes? Do beasts use their generated parts list (horns, wings, tails,
     extra heads)?
 12. Base hit chance per part: is the torso easiest, limbs medium, neck hardest?
-    When a blow strays, does it go to a neighbouring part or a random one?
+    What are the stray chances when aiming at each other part?
 13. Does a crippled part keep taking damage, and does that still count toward
     overall HP?
 14. Is severing a sure thing once the limb is crippled, or does it need a hit
