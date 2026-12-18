@@ -91,6 +91,8 @@ they should feel **apocalyptic**:
 - A beast should be **impossible to beat 1v1** for anyone who has not
   thoroughly cultivated their qi ("ascended" was the working word). Ordinary
   disciples have to fight it as a group, flee, or seal it.
+- **The line is Core Formation** (agreed 2026-12-18). Only a Core Formation
+  cultivator can hope to beat a Great Beast alone.
 
 Ideas for making that work (pitches, not decided):
 
@@ -141,7 +143,24 @@ defender then isn't buried by defense the way a novice is.
 **Weapons** can shift these too: a heavy blade hits harder but fills ATB
 slower, a light blade the reverse.
 
-## 8. Carried over from the presentation notes
+## 8. Group fights
+
+Fights are not only 1v1 (Grongy, 2026-12-18). Any number of allies can face any
+number of enemies, for example five disciples against one beast, or a group
+duel between two cliques.
+
+- **Every combatant has their own ATB bar.** Whoever reaches 100 first acts,
+  regardless of side, so group fights need no extra turn rules.
+- The player's side gathers in the lower left, enemies in the upper right.
+- Attacks target **one combatant and one body part**. Beast area attacks are
+  the exception (see §6).
+- **Any defender can react** to an attack aimed at them by spending their own
+  ATB. An ally stepping in to block for someone else is a possible later
+  reaction.
+- People can **join or leave mid-fight**: reinforcements arrive from the
+  overworld, and the fleeing rules apply to anyone who escapes.
+
+## 9. Carried over from the presentation notes
 
 - One battle turn = one minute on the temple clock at 1x speed.
 - The fight stays inside the temple sim, so hazards such as fire keep hurting.
@@ -150,7 +169,7 @@ slower, a light blade the reverse.
 - A fleeing beast actually runs away in the overworld before a new fight can
   start.
 
-## 9. Open questions
+## 10. Open questions
 
 **ATB and time**
 1. ATB fill speed is leaning toward Breathing. Do weapon weight and injuries slow it too?
@@ -201,17 +220,14 @@ slower, a light blade the reverse.
     flee, call for help, switch target, guard?
 
 **Beasts and stats**
-23. Which cultivation realm counts as "ascended", strong enough to solo a Great Beast?
-    Undecided. The current realms are Body Tempering, Qi Condensation 1-9,
-    Foundation Establishment 1-3 and Core Formation 1-3.
-24. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
-25. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
-26. Keep Fighting as a stat, or fold it into the three martial stats?
+23. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
+24. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
+25. Keep Fighting as a stat, or fold it into the three martial stats?
 
 **Scope**
-27. Group fights: how do several allies or enemies fit the two-corner layout,
-    and who chooses targets?
-28. Do watched non-player fights pause for decisions, or are all choices made
+26. Group fights: how many combatants fit on screen per side, and how do NPC
+    allies choose targets? Does the player control allies or only themselves?
+27. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-29. Which existing combat features carry over: formations, blade powers
+28. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
