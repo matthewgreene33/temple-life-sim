@@ -72,7 +72,7 @@ Agreed 2026-12-18:
 |---|---|---|
 | **Damage to overall HP** | Higher | Lower |
 | **Damage to the struck limb** | Normal | **+30%** limb damage (e.g. a 50-damage blow counts as 65 against the limb's own HP), so it cripples faster |
-| **Severing** | Yes. Severing a crippled limb is the sword's job | No (our reading: unarmed blows cripple but don't cut limbs off) |
+| **Severing** | Yes. Severing a crippled limb is the sword's job | No. Generic kung fu cripples but can't cut limbs off; a special technique such as "bladed hands" could be the exception (agreed 2026-12-18) |
 | **Against defensive reactions** | Blocks and **deflects work better** against blades | Reactions work normally |
 | **Risk** | When you're hit, there's a chance your **sword is knocked out of your hand** | None |
 
@@ -389,29 +389,28 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
     grab it? How does targeting the sword roll against the defender's grip?
 21. Which blades get the flying-return perk: only legendary blades, or also
     a disciple who has learned a flying-sword technique?
-22. Can kung fu sever, or is severing sword-only?
-23. Do kung fu moves have extra effects (stun, grapple, knock back)?
-24. Is there anything besides attacking on your turn: move, use an item,
+22. Do kung fu moves have extra effects (stun, grapple, knock back)?
+23. Is there anything besides attacking on your turn: move, use an item,
     flee, call for help, switch target, guard?
 
 **Beasts and stats**
-25. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
-26. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
+24. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
+25. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
 
 **Group play**
-27. How much extra ATB does guarding an ally cost? Is there a range limit?
-28. How much does a team attack deal, and can the enemy react to it like a normal
+26. How much extra ATB does guarding an ally cost? Is there a range limit?
+27. How much does a team attack deal, and can the enemy react to it like a normal
     attack?
-29. Can NPCs offer team attacks to the player?
+28. Can NPCs offer team attacks to the player?
 
 **Duels**
-30. Can the challenged person refuse, or counter-offer different terms? Does
+29. Can the challenged person refuse, or counter-offer different terms? Does
   refusing cost face?
 
 **Scope**
-31. Group fights: how many combatants fit on screen per side, and how do NPC
+30. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-32. Do watched non-player fights pause for decisions, or are all choices made
+31. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-33. Which existing combat features carry over: formations, blade powers
+32. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
