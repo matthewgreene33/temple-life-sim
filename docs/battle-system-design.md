@@ -85,7 +85,7 @@ Agreed 2026-12-18:
   knocking the weapon out of their hand.
 - **Flying blade perk** (idea, agreed in spirit): some blades, especially
   legendary ones, **fly back to the wielder on their own** after a turn, so
-  being disarmed costs nothing. Flying swords are very wuxia, and the systems
+  being disarmed costs nothing. Flying swords are very wuxia, and the legendary
   blade code already has a flying sword you can send or ride
   (`scripts/items/blade.gd`).
 - **The trade-off:** against someone who doesn't use defensive reactions, the
