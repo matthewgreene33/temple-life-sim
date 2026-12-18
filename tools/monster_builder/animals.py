@@ -63,7 +63,9 @@ class Tortoise:
 
     def options(self):
         cat, A = self.cat, self.A
-        heads = [h for h in A.HEADS if h != 'current']
+        # Only the approved heads: nine natural and eight supernatural (HEAD_REVIEW_27).
+        heads = [h for h in list(getattr(A, 'NATURAL_HEADS', [])) + list(getattr(A, 'FANTASY_HEADS', [])) if h in A.HEADS] \
+            or [h for h in A.HEADS if h != 'current']
         head_names = {h: A.HEADS[h].get('title') for h in heads if isinstance(A.HEADS[h], dict)}
         mats = self.M.material_ids()
         return {
@@ -78,7 +80,10 @@ class Tortoise:
                 {'key': 'rim_profile', 'label': 'Shell rim', 'options': opts(list(self.G.RIMS), none='No rim')},
                 {'key': 'scute_texture', 'label': 'Scute texture', 'options': opts(['lunar_craters', 'lunar_basins', 'lunar_terrain'], none='None')},
                 {'key': 'wrinkles', 'label': 'Wrinkles', 'options': opts(list(self.N.WRINKLES))},
-                {'key': 'shell_center_accessory', 'label': 'On its back', 'options': opts(['lush_tree', 'ancient_grove', 'ancient_grove_thick', 'ancient_wagon_tree', 'ancient_sprite_tree'], none='Nothing')},
+                {'key': 'tail', 'label': 'Tail', 'options': opts(list(getattr(self.G, 'TAILS', [])), none='Default')},
+                {'key': 'face_accessory', 'label': 'Face', 'options': opts([o for o in getattr(self.G, 'FACE_OPTIONS', []) if o != 'none'], none='Nothing')},
+                {'key': 'shell_center_accessory', 'label': 'On its back', 'options': opts([o for o in getattr(self.G, 'OPTIONS', ['lush_tree', 'ancient_grove', 'ancient_grove_thick', 'ancient_wagon_tree', 'ancient_sprite_tree']) if o != 'none'], none='Nothing')},
+                {'key': 'minor_shell_accessory', 'label': 'Growing on the shell', 'options': opts([o for o in getattr(self.G, 'MINOR_OPTIONS', []) if o != 'none'], none='Nothing')},
             ],
             'sliders': [
                 # The neck engine's own review bounds (tortoise/necks.py); outside them it refuses to build.
@@ -94,6 +99,8 @@ class Tortoise:
                 {'key': 'scute_material', 'label': 'Scutes', 'options': opts(mats['shell'], none='Same as shell')},
                 {'key': 'rim_material', 'label': 'Rim', 'options': opts(mats['shell'], none='Same as shell')},
                 {'key': 'claw_material', 'label': 'Claws', 'options': opts(mats['claw'], none='Natural')},
+                {'key': 'tail_material', 'label': 'Tail', 'options': opts([m for m in getattr(self.M, 'tail_materials', []) if m != 'inherit'], none='Same as skin')},
+                {'key': 'face_accessory_material', 'label': 'Face accessory', 'options': opts(list(getattr(self.M, 'skins', [])), none='Same as skin')},
             ],
             'whole': opts(sorted(set(mats['skin']) | set(mats['shell']) | set(mats['claw'])), none='Natural'),
             'defaults': {'shell': 'A', 'scutes': '1', 'wrinkles': 'ancient', 'legs': 'balanced'},
@@ -103,10 +110,12 @@ class Tortoise:
     def _materials(self, spec):
         mats = self.M.material_ids()
         if spec.get('per_part'):
-            return {k: (spec.get(k) or None) for k in ('skin_material', 'shell_material', 'scute_material', 'rim_material', 'claw_material')}
+            return {k: (spec.get(k) or None) for k in ('skin_material', 'shell_material', 'scute_material', 'rim_material', 'claw_material',
+                                                       'tail_material', 'face_accessory_material')}
         w = spec.get('material') or None
         return {'skin_material': w if w in mats['skin'] else None, 'shell_material': w if w in mats['shell'] else None,
-                'scute_material': None, 'rim_material': None, 'claw_material': w if w in mats['claw'] else None}
+                'scute_material': None, 'rim_material': None, 'claw_material': w if w in mats['claw'] else None,
+                'tail_material': 'inherit' if w in mats['skin'] else None}
 
     def model(self, spec):
         m = self._materials(spec)
@@ -121,7 +130,15 @@ class Tortoise:
                             scute_texture=g('scute_texture'), shell_center_accessory=g('shell_center_accessory'),
                             neck=g('neck'), neck_length=f('neck_length', 1.), neck_thickness=f('neck_thickness', 1.),
                             neck_curvature=f('neck_curvature', 1.), neck_posture=f('neck_posture', 0.),
-                            wrinkles=g('wrinkles', 'ancient'), head=g('head'), legs=g('legs', 'balanced'), claws=g('claws'), eyes=eyes, **m)
+                            wrinkles=g('wrinkles', 'ancient'), head=g('head'), legs=g('legs', 'balanced'), claws=g('claws'), eyes=eyes,
+                            **self._supported(dict(m, tail=g('tail'), face_accessory=g('face_accessory'),
+                                                   minor_shell_accessory=g('minor_shell_accessory'))))
+
+    def _supported(self, kw):
+        """Only the arguments this checkout's generate.build() knows (older engines lack the newer layers)."""
+        import inspect
+        ok = inspect.signature(self.G.build).parameters
+        return {k: v for k, v in kw.items() if k in ok}
 
     def render(self, spec, facing='left', model=None):
         model = model or self.model(spec)
