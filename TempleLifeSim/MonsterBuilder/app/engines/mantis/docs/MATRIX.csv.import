@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://43dxlft2ysts"
+
+[deps]
+
+files=["res://docs/art/mantis/restored/docs/MATRIX.design.translation", "res://docs/art/mantis/restored/docs/MATRIX.board.translation", "res://docs/art/mantis/restored/docs/MATRIX.fidelity.translation", "res://docs/art/mantis/restored/docs/MATRIX.percent.translation", "res://docs/art/mantis/restored/docs/MATRIX.differing.translation", "res://docs/art/mantis/restored/docs/MATRIX.approval.translation"]
+
+source_file="res://docs/art/mantis/restored/docs/MATRIX.csv"
+dest_files=["res://docs/art/mantis/restored/docs/MATRIX.design.translation", "res://docs/art/mantis/restored/docs/MATRIX.board.translation", "res://docs/art/mantis/restored/docs/MATRIX.fidelity.translation", "res://docs/art/mantis/restored/docs/MATRIX.percent.translation", "res://docs/art/mantis/restored/docs/MATRIX.differing.translation", "res://docs/art/mantis/restored/docs/MATRIX.approval.translation"]
+
+[params]
+
+compress=true
+delimiter=0
