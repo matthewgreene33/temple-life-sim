@@ -64,6 +64,26 @@ On a turn the combatant picks:
    - **Magic / qi** — a placeholder to work in later
 2. **A target body part** on the enemy.
 
+### Swords vs kung fu
+
+Agreed 2026-12-18:
+
+| | Sword | Kung fu |
+|---|---|---|
+| **Damage to overall HP** | Higher | Lower |
+| **Damage to the struck limb** | Normal | **+30%** limb damage (e.g. a 50-damage blow counts as 65 against the limb's own HP), so it cripples faster |
+| **Severing** | Yes. Severing a crippled limb is the sword's job | No (our reading: unarmed blows cripple but don't cut limbs off) |
+| **Against defensive reactions** | Blocks and **deflects work better** against blades | Reactions work normally |
+| **Risk** | When you're hit, there's a chance your **sword is knocked out of your hand** | None |
+
+- **Disarmed:** getting your sword back costs **100 ATB** (a full action), or
+  you can simply carry on fighting with kung fu.
+- **The trade-off:** against someone who doesn't use defensive reactions, the
+  sword is far better. Against a disciplined defender who blocks and deflects,
+  kung fu can be just as good.
+- A natural combo: cripple a limb with kung fu, then draw or recover the
+  sword to sever it.
+
 ## 4. Body parts and damage
 
 - Every body part has its own **HP bar**.
@@ -336,31 +356,34 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
     limbs?
 
 **Actions**
-19. What separates a sword attack from a kung fu move: damage type, reach,
-    accuracy, which parts they can target?
-20. Do kung fu moves have extra costs or effects (stun, grapple, knock back)?
-21. Is there anything besides attacking on your turn: move, use an item,
+19. What is the exact sword damage bonus, and how much better are blocks and
+    deflects against blades?
+20. What sets the chance of being disarmed: the hit's damage, a crit, Strength,
+    the blade? Does a dropped sword lie on the battlefield where an enemy could
+    grab it?
+21. Do kung fu moves have extra effects (stun, grapple, knock back)?
+22. Is there anything besides attacking on your turn: move, use an item,
     flee, call for help, switch target, guard?
 
 **Beasts and stats**
-22. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
-23. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
-24. Keep Fighting as a stat, or fold it into the three martial stats?
+23. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
+24. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
+25. Keep Fighting as a stat, or fold it into the three martial stats?
 
 **Group play**
-25. How much extra ATB does guarding an ally cost? Is there a range limit?
-26. How much does a team attack deal, and can the enemy react to it like a normal
+26. How much extra ATB does guarding an ally cost? Is there a range limit?
+27. How much does a team attack deal, and can the enemy react to it like a normal
     attack?
-27. Can NPCs offer team attacks to the player?
+28. Can NPCs offer team attacks to the player?
 
 **Duels**
-28. Can the challenged person refuse, or counter-offer different terms? Does
+29. Can the challenged person refuse, or counter-offer different terms? Does
   refusing cost face?
 
 **Scope**
-29. Group fights: how many combatants fit on screen per side, and how do NPC
+30. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-30. Do watched non-player fights pause for decisions, or are all choices made
+31. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-31. Which existing combat features carry over: formations, blade powers
+32. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
