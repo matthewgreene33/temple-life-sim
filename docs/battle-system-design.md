@@ -7,6 +7,11 @@ spec. Nothing here has been built yet. How battles *look* is covered in
 
 Scope for now: fights against Great Beasts and against other disciples.
 
+## Try it
+
+`tools/battle_sim/index.html` is a playable browser simulator of these rules (see its README).
+Every open number below is a value on its Tuning tab, set to the doc's pitch where there is one.
+
 ## 1. Layout
 
 - The player's side is in the bottom left corner, the enemy in the top right,

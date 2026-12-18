@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temple battle simulator</title>
+<meta name="claude:search" content="A playable battle simulator for a wuxia temple life sim. Build two teams of disciples and Great Beasts, set their stats, then fight with an active time battle system: aim at body parts, block, dodge, sever limbs and launch team attacks. Includes a tuning panel for every rule and a batch mode that runs hundreds of fights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3efe7,#141211);--panel:light-dark(#fffdf8,#1f1c1a);--ink:light-dark(#1d1a17,#efe8dc);--soft:light-dark(#6b6259,#a89d90);
+  --line:light-dark(#d9d0c2,#3a3430);--lacquer:#8e1b12;--lacquer2:#b8321f;--gold:#c99a2e;--jade:#2f7d6d;--hp:#3c9a4e;--atb:#2d7fc4;--bad:#c8371e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--lacquer);color:#fff4e4;padding:10px 16px 0}
+header h1{font:700 26px/1.1 "Noto Serif SC",serif;margin:0 0 8px;letter-spacing:.02em}
+header h1 small{font:400 13px "Noto Sans",sans-serif;opacity:.8;margin-left:8px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{background:none;border:0;color:#fbe3cf;font:600 15px "Noto Sans",sans-serif;padding:10px 14px;border-radius:8px 8px 0 0;min-height:44px;cursor:pointer;flex:none}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:14px 16px 40px}
+section[hidden]{display:none}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--soft)}
+.btn.go{background:var(--lacquer2);border-color:var(--lacquer2);color:#fff}
+.btn.jade{background:var(--jade);border-color:var(--jade);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.small{min-height:32px;padding:4px 9px;font-size:13px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+select,input[type=number],input[type=text]{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:16px;min-height:36px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--soft);font-size:13px}
+h2{font:700 20px/1.2 "Noto Serif SC",serif;margin:18px 0 8px}
+h3{font-size:15px;margin:0}
+
+/* teams */
+.setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:10px}
+.sidecol{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.sidecol>h2{margin-top:0}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:var(--bg)}
+.card .top{display:flex;gap:10px;align-items:center}
+.card .pic{width:56px;height:64px;flex:none;display:grid;place-items:center;background:light-dark(#e6dfd2,#2a2623);border-radius:8px;overflow:hidden}
+.card .pic canvas,.card .pic img{image-rendering:pixelated}
+.card .name{font-weight:700;font-size:15px;border:0;background:none;padding:2px 0;width:100%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 12px;margin-top:8px}
+.stat label{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.stat input{width:100%;accent-color:var(--lacquer2)}
+.legend{font-size:13px;color:var(--soft);margin-top:6px}
+
+/* arena */
+.arena{position:relative;aspect-ratio:16/10;max-height:70vh;width:100%;border-radius:12px;overflow:hidden;
+  background:linear-gradient(#3b4a5c 0 22%,#2a2622 22% 24%,#8b8377 24%);
+  background-image:linear-gradient(#26313d,#3e5266 22%,#2a2622 22%,#2a2622 24%,transparent 24%),
+    repeating-linear-gradient(90deg,#958c7f 0 62px,#7f776b 62px 64px),repeating-linear-gradient(0deg,#958c7f 0 30px,#7f776b 30px 32px);
+  background-blend-mode:normal,multiply,normal}
+.arena .roof{position:absolute;left:0;right:0;top:12%;height:5%;background:#5c1610;box-shadow:0 4px 0 #2a0a07}
+.arena .fire{position:absolute;inset:auto 0 0 0;height:30%;background:linear-gradient(transparent,rgba(255,90,20,.35));pointer-events:none}
+.side{position:absolute;display:flex;gap:2%;align-items:flex-end}
+.side.enemy{right:3%;top:24%;width:58%;justify-content:flex-end;flex-wrap:wrap-reverse}
+.side.ally{left:3%;bottom:4%;width:58%;flex-wrap:wrap}
+.ftr{position:relative;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform .15s}
+.ftr .spr{display:block;image-rendering:pixelated;filter:drop-shadow(0 6px 4px rgba(0,0,0,.35))}
+.ftr .tag{background:rgba(20,16,14,.82);color:#fff;border-radius:6px;padding:3px 6px;font-size:12px;width:max-content;max-width:180px;margin-top:2px}
+.ftr .tag b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.bar{height:6px;background:rgba(255,255,255,.18);border-radius:3px;position:relative;margin-top:2px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--hp);border-radius:3px}
+.bar.atb i{background:var(--atb)}
+.bar.atb.full i{background:var(--gold)}
+.bar .mk{position:absolute;top:0;bottom:0;width:2px;background:#fff8}
+.ftr.out{opacity:.35;filter:grayscale(1)}
+.ftr.sel .tag{outline:2px solid var(--gold)}
+.ftr.hit{animation:hit .35s}
+.ftr.lunge.l{animation:lungeL .35s}.ftr.lunge.r{animation:lungeR .35s}
+@keyframes hit{20%{transform:translateX(-6px);filter:brightness(2.2)}60%{transform:translateX(5px)}}
+@keyframes lungeR{40%{transform:translate(18px,-12px)}}@keyframes lungeL{40%{transform:translate(-18px,12px)}}
+.pop{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:800 20px "Noto Sans";color:#fff;text-shadow:0 2px 0 #000,0 0 6px #000;pointer-events:none;animation:pop 1s forwards;white-space:nowrap}
+.pop.crit{color:#ffd24a;font-size:24px}.pop.miss{color:#cfe6ff;font-size:16px}
+@keyframes pop{to{transform:translate(-50%,-40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ftr,.pop{animation:none!important;transition:none}}
+.clock{position:absolute;left:12px;top:10px;background:rgba(20,16,14,.7);color:#fff;padding:4px 10px;border-radius:6px;font-size:13px}
+
+.fightgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}
+@media(max-width:900px){.fightgrid{grid-template-columns:minmax(0,1fr)}}
+.controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.decide{border:2px solid var(--gold)}
+.decide h3{font:700 17px "Noto Serif SC",serif;margin-bottom:6px}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.opt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:120px}
+.opt small{color:var(--soft);font-size:12px}
+.opt.bad{border-color:var(--bad)}
+.odds{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.odds td{padding:5px 6px;border-top:1px solid var(--line)}
+.odds tr.pick{cursor:pointer}.odds tr.pick:hover td{background:light-dark(#f2e7d6,#2c2724)}
+.odds td.pct{text-align:right;font-variant-numeric:tabular-nums;width:4.5em}
+.odds td.bar2{width:40%}.odds td.bar2 i{display:block;height:8px;background:var(--lacquer2);border-radius:4px}
+.part-state{font-size:12px;color:var(--soft)}
+.log{height:440px;overflow-y:auto;font-size:13px;padding-right:4px}
+.log p{margin:0 0 3px}
+.log .attack{font-weight:600}.log .crit,.log .sever,.log .death{color:var(--bad);font-weight:700}
+.log .cripple{color:#c26b10;font-weight:600}.log .team{color:var(--jade);font-weight:700}.log .crime{color:var(--bad);font-style:italic}
+.log .end{font:700 16px "Noto Serif SC",serif;margin-top:6px}.log .miss,.log .dodge{color:var(--soft)}
+.log .t{color:var(--soft);font-variant-numeric:tabular-nums;margin-right:4px}
+.doll{display:flex;gap:10px;align-items:flex-start}
+.plist{font-size:13px;columns:2;column-gap:12px}
+.plist div{break-inside:avoid;display:flex;justify-content:space-between;gap:6px}
+.plist .x{color:var(--bad);text-decoration:line-through}.plist .c{color:#c26b10;font-weight:600}
+
+/* tuning + batch */
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.tgrid fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel)}
+.tgrid legend{font-weight:700;padding:0 4px}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;font-size:13px}
+.trow input{width:86px}
+.trow.changed span{color:var(--lacquer2);font-weight:700}
+.res{display:grid;gap:6px;margin-top:10px}
+.res .r{display:grid;grid-template-columns:11em minmax(0,1fr) 5.5em;align-items:center;gap:8px;font-size:14px}
+.res .r i{display:block;height:14px;border-radius:4px;background:var(--jade)}
+.res .r.bad i{background:var(--bad)}.res .r.mid i{background:var(--gold)}
+textarea{width:100%;min-height:90px;font:13px monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+.help{font-size:14px;max-width:70ch}
+</style>
+</head>
+<body>
+<header>
+  <h1>Temple battle simulator <small>rules draft from docs/battle-system-design.md</small></h1>
+  <nav role="tablist">
+    <button role="tab" data-tab="teams" aria-selected="true">Teams</button>
+    <button role="tab" data-tab="fight">Fight</button>
+    <button role="tab" data-tab="batch">Many fights</button>
+    <button role="tab" data-tab="tuning">Tuning</button>
+    <button role="tab" data-tab="help">How it works</button>
+  </nav>
+</header>
+<main>
+<section id="tab-teams">
+  <div class="row">
+    <label>Fight <select id="mode"><option value="duel">Duel (yield at 35%)</option><option value="spar">Spar (yield at 70%)</option><option value="hunt">Beast hunt (to the death)</option></select></label>
+    <label id="termsWrap">Terms <select id="terms"><option value="any">Anything goes</option><option value="kungfu">Kung fu only</option><option value="sword">Swords only</option></select></label>
+    <label><input type="checkbox" id="fire"> Fighting in a fire</label>
+    <button class="btn go" id="startBtn">Start the fight</button>
+  </div>
+  <p class="muted">Quick setups:
+    <button class="btn small" data-preset="duel">Even duel</button>
+    <button class="btn small" data-preset="outclassed">Outclassed by a master</button>
+    <button class="btn small" data-preset="hunt5">Five novices vs a beast</button>
+    <button class="btn small" data-preset="core">Core Formation elder vs a beast</button>
+    <button class="btn small" data-preset="team">Team attack practice</button>
+  </p>
+  <div class="setup">
+    <div class="sidecol"><h2>Your side</h2><p class="muted">Lower left. Set one fighter to "You" to make the choices yourself.</p><div id="allyList"></div>
+      <div class="row"><button class="btn" data-add="ally" data-kind="disciple">+ Disciple</button><button class="btn" data-add="ally" data-kind="beast">+ Beast</button></div></div>
+    <div class="sidecol"><h2>Enemies</h2><p class="muted">Upper right. Always run by the AI.</p><div id="enemyList"></div>
+      <div class="row"><button class="btn" data-add="enemy" data-kind="disciple">+ Disciple</button><button class="btn" data-add="enemy" data-kind="beast">+ Beast</button></div></div>
+  </div>
+</section>
+
+<section id="tab-fight" hidden>
+  <div class="fightgrid">
+    <div>
+      <div class="arena" id="arena"><div class="roof"></div><div class="side enemy" id="sideEnemy"></div><div class="side ally" id="sideAlly"></div><div class="clock" id="clock">Minute 0</div></div>
+      <div class="controls">
+        <button class="btn" id="playBtn">Pause</button>
+        <label>Speed <select id="speed"><option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option><option value="10">Very fast</option></select></label>
+        <span id="actBtns" class="row"></span>
+        <button class="btn" id="restartBtn">Restart with same teams</button>
+        <button class="btn" id="backBtn">Change teams</button>
+      </div>
+      <div id="decide" class="panel decide" hidden></div>
+      <div id="inspect" class="panel" style="margin-top:10px"><p class="muted">Tap a fighter to see their body parts.</p></div>
+    </div>
+    <div class="panel"><h3>Battle log</h3><div class="log" id="log" aria-live="polite"></div></div>
+  </div>
+</section>
+
+<section id="tab-batch" hidden>
+  <h2>Run many fights</h2>
+  <p class="help">Runs the current teams against each other many times with the AI making every choice (your fighter too), then shows how often each side wins. Use it to check a tuning change.</p>
+  <div class="row"><label>Fights <input type="number" id="batchN" value="200" min="10" max="5000" step="10"></label>
+    <label><input type="checkbox" id="batchRandomBeast"> New random beast each fight</label>
+    <button class="btn go" id="batchBtn">Run</button></div>
+  <div id="batchOut"></div>
+</section>
+
+<section id="tab-tuning" hidden>
+  <h2>Tuning</h2>
+  <p class="help">Every number the design doc left open is here. Changes save in this browser and apply to the next fight. Values in red differ from the default.</p>
+  <div class="row"><button class="btn" id="tuneReset">Reset all to defaults</button><button class="btn" id="tuneCopy">Copy my changes</button><span class="muted" id="tuneMsg"></span></div>
+  <details style="margin:10px 0"><summary>Paste tuning from someone else</summary><textarea id="tunePaste" placeholder='{"beastDamage": 70}'></textarea><button class="btn" id="tuneApply">Apply</button></details>
+  <div class="tgrid" id="tuneGrid"></div>
+</section>
+
+<section id="tab-help" hidden>
+  <h2>How a fight works</h2>
+  <div class="help">
+  <p><b>ATB bars.</b> Everyone's bar fills over time; Breathing fills it faster and Stance gives a head start. An attack costs 100. The fight pauses for you when your bar is full at your cap (100 uncultivated, 150 Qi Condensation, 300 Foundation Establishment, 500 Core Formation). Above 100 you can press <b>Act</b> to attack early and keep the rest banked for defending.</p>
+  <p><b>Aiming.</b> Pick a body part. The odds table shows exactly where the blow can land: the part you aimed at, a stray hit on a nearby part, or a clean miss. Striking (precision) against the target's Footwork (evasiveness) moves the numbers. The neck is hard to hit until legs are crippled.</p>
+  <p><b>Reactions.</b> When you're attacked the fight pauses. Dodge roll (30 ATB): might avoid everything, but a failed dodge risks a crit. Block or deflect (30 ATB): less damage, no crits; both work better against swords. Or take the hit and keep your bar. Allies can guard you for 45.</p>
+  <p><b>Limbs.</b> Every part has its own HP and damage also counts against the whole body. A part at 0 is crippled. A crit breaks a limb outright. A sword can then sever a crippled limb, and that is permanent. Kung fu does 30% extra to the limb it hits but can't sever.</p>
+  <p><b>Beasts.</b> Their bars fill slower but they hit far harder. Below Core Formation you barely pierce their hide, except at the eyes. Most beasts flee when badly hurt, and losing an eye sends the cunning ones away at once. Dumb, hungry, territorial or vengeful beasts fight to the death.</p>
+  <p><b>Team attacks.</b> With 100+ ATB you can offer a team attack to an AI ally who likes you (affection 0.6+). You wait; when their bar fills you strike together for huge damage. Defending while you wait cancels it.</p>
+  <p class="muted">Beasts come from the game's own generator (246 of them, including the six Monster Builder beasts with their real art). Disciples use the game's generated sprites and names.</p>
+  </div>
+</section>
+</main>
+<script src="data.js"></script>
+<script src="sprites/sprites.js"></script>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
