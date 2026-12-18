@@ -41,6 +41,9 @@ On a turn the combatant picks:
 - **Dismemberment:** once a limb is crippled, the attacker can spend a whole
   turn to **cut it off** (the dictation said "decapitate"; for a limb this
   reads as severing it).
+- **Severed limbs are permanent** (agreed 2026-12-18). They don't heal and a
+  doctor can't reattach them. Only something magical, such as a rare
+  regrowth pill, can bring a limb back. Losing a limb should be a real risk.
 - This fits the beast code, which already tracks parts with their own HP and
   severs horns, wings, tails and eyes (`scripts/beast.gd`). Disciples today use
   a single weighted-wound health value with location injuries, so they would
@@ -229,37 +232,35 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
     Disciples don't die in fights yet, so this is a big rule change.
 16. What exactly does a crippled arm or leg do: lower accuracy, damage, ATB
     speed, or block some actions completely?
-17. Do severed limbs on disciples heal, get treated by a doctor, or last
-    for the rest of the Season?
 
 **Crits**
-18. What is the base crit chance, and what raises it (stats, weapon, aim at a
+17. What is the base crit chance, and what raises it (stats, weapon, aim at a
     crippled part, fortune from morning prayer)?
-19. Does a crit on the torso or neck do anything special, since those aren't
+18. Does a crit on the torso or neck do anything special, since those aren't
     limbs?
 
 **Actions**
-20. What separates a sword attack from a kung fu move: damage type, reach,
+19. What separates a sword attack from a kung fu move: damage type, reach,
     accuracy, which parts they can target?
-21. Do kung fu moves have extra costs or effects (stun, grapple, knock back)?
-22. Is there anything besides attacking on your turn: move, use an item,
+20. Do kung fu moves have extra costs or effects (stun, grapple, knock back)?
+21. Is there anything besides attacking on your turn: move, use an item,
     flee, call for help, switch target, guard?
 
 **Beasts and stats**
-23. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
-24. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
-25. Keep Fighting as a stat, or fold it into the three martial stats?
+22. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
+23. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
+24. Keep Fighting as a stat, or fold it into the three martial stats?
 
 **Group play**
-26. How much extra ATB does guarding an ally cost? Is there a range limit?
-27. How much does a team attack deal, and can the enemy react to it like a normal
+25. How much extra ATB does guarding an ally cost? Is there a range limit?
+26. How much does a team attack deal, and can the enemy react to it like a normal
     attack?
-28. Can NPCs offer team attacks to the player?
+27. Can NPCs offer team attacks to the player?
 
 **Scope**
-29. Group fights: how many combatants fit on screen per side, and how do NPC
+28. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-30. Do watched non-player fights pause for decisions, or are all choices made
+29. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-31. Which existing combat features carry over: formations, blade powers
+30. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
