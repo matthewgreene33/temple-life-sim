@@ -1,15 +1,7 @@
 """Natural tail profiles. Anatomy, socket, and render ownership remain independent."""
-from dataclasses import dataclass, replace
+from dataclasses import replace
+from .tail_data import Tail
 import numpy as np
-
-@dataclass(frozen=True)
-class Tail:
-    title: str
-    points: tuple
-    radii: tuple
-    treatment: str = 'smooth'
-    flatten: float = 1.
-    detail: float = 1.
 
 # All profiles enter the same buried posterior joint, then diverge outside the rim.
 # Coordinates are body-local (x,y,z); positive y is up, negative z is aft.
@@ -25,15 +17,36 @@ TAILS = {
  'alligator': Tail('Alligator Sawback',((0,-3,-27),(0,-5,-35),(0,-7,-45),(1,-8,-55),(4,-9,-67),(9,-8,-77)),(5.5,5.0,4.1,3.4,2.25,.65),'saw'),
 }
 
-def apply_tail(body, profile=None):
+NATURAL_TAILS=tuple(TAILS)
+from .wild_tails import WILD_TAILS
+TAILS.update(WILD_TAILS)
+
+def apply_tail(body, profile=None, shell_back=37.,shell_shift=0.):
     if profile is None: return body
     t=TAILS[profile]
     # Keep the joint in the trunk and keep the contour above the ground on low legs.
+    if profile in WILD_TAILS:
+        # Compact exposed reach; same buried joint and readable upright silhouette.
+        # Extra depth on long-wagon shells moves only the exposed geometry aft.
+        length=.64
+        off=max(0.,float(shell_back)-37.)
+        # Rear-leaning saddle dome occupies the upper space entered by the wisp hook.
+        if profile=="spirit_wisp":off+=max(0.,(shell_shift-.15)*28.)
+        def fit(p,r):
+            x,y,z=p
+            exit_t=np.clip((-z-27.)/10.,0.,1.)
+            depth=max(0.,-z-37.)
+            return (x*(.65+.35*length),max(y,-body.rim+r+2.5),z+depth*(1.-length)-off*exit_t)
+        points=tuple(fit(p,r) for p,r in zip(t.points,t.radii))
+        return replace(body,tail_profile=profile,tail=points,trad=t.radii,tailridge=0.,tail_length=length)
     points=tuple((x,max(y,-body.rim+radius+2.1),z) for (x,y,z),radius in zip(t.points,t.radii))
     return replace(body, tail_profile=profile,tail=points,trad=t.radii,tailridge=0.)
 
 def attach_tail(T,body,frames,add,catmull,seg,V):
     profile=TAILS[T.tail_profile]
+    if T.tail_profile in WILD_TAILS:
+        from .wild_tails import attach_wild
+        return attach_wild(T,body,frames,add,catmull,seg,V)
     # Smooth spline with bounded blend. All solids belong to the tail and tail segment frames.
     P,rr=catmull([body.at(p) for p in T.tail],T.trad,3)
     # Arc-based positions keep ridge spacing meaningful when curvature/control count changes.

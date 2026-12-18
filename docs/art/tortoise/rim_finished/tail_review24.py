@@ -3,7 +3,7 @@ from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 from generate import build
 from tortoise import paint as P
-from tortoise.tails import TAILS
+from tortoise.tails import TAILS,NATURAL_TAILS
 from PIL import Image,ImageDraw,ImageFont
 import numpy as np,json
 OUT=Path('tail_review24'); OUT.mkdir(exist_ok=True)
@@ -25,7 +25,7 @@ def run(job):
     return dict(tail=k,view=v,visible=int(mask.sum()),box=box,clipped=bool(r['cap']['cov'][0,:].any() or r['cap']['cov'][-1,:].any() or r['cap']['cov'][:,0].any() or r['cap']['cov'][:,-1].any()))
 def font(n):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',n)
 def sheet(view,scale,filename,detail=False):
-    keys=list(TAILS);ims=[]
+    keys=list(NATURAL_TAILS);ims=[]
     for k in keys:
         im=Image.open(OUT/f'{k}_{view}{"_detail" if detail else ""}.png').convert('RGBA')
         if not detail: im=im.crop(im.getbbox())
@@ -42,7 +42,7 @@ def sheet(view,scale,filename,detail=False):
         board.paste(im,(x+(w-im.width)//2,y+25),im)
     board.save(OUT/filename)
 if __name__=='__main__':
-    with ProcessPoolExecutor(max_workers=4) as pool:rows=list(pool.map(run,[(k,v) for k in TAILS for v in VIEWS]))
+    with ProcessPoolExecutor(max_workers=4) as pool:rows=list(pool.map(run,[(k,v) for k in NATURAL_TAILS for v in VIEWS]))
     (OUT/'metrics.json').write_text(json.dumps(rows,indent=2))
     sheet('side',3,'Natural_Tails_Side.png',True)
     sheet('rear',3,'Natural_Tails_Rear.png',True)

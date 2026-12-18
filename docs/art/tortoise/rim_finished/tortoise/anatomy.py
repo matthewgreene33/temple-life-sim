@@ -50,6 +50,8 @@ class Tortoise:
     tail: tuple=((0,-2,-32),(2,-8,-41),(5,-12,-46)); trad: tuple=(4.6,2.8,1.)
     tailridge: float=0.
     tail_profile: str | None=None
+    tail_length: float=1.
+    tail_material: str | None=None
     scale: float=4.2; scale_amp: float=.28
     # Independent material slots, None preserves legacy or inherits shell.
     skin_material: str | None=None; shell_material: str | None=None
@@ -108,7 +110,7 @@ def build(T, pose=None):
         p = dict(kind=kind, grp=grp, blend=blend, pat=pat, pamp=amp, psize=size, R=fr.R.T, E=R.T)
         if kind == 0: p.update(a=fr.at(g[0]), b=V(*g[1]), o=V(*g[0]))
         else: p.update(a=fr.at(g[0]), b=fr.at(g[1]), r1=g[2], r2=g[3], o=V(*g[0]))
-        prims.append(p); owner.append(own)
+        prims.append(p); owner.append(own); return p
     s = T.shell; sc, sa = T.scale, T.scale_amp
     # ---- trunk inside the shell, and the plastron
     add('torso', body, 0, (0,1,0), (s.W*.80, 8.5, (s.Lf+s.Lb)*.40))

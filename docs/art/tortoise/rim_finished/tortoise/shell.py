@@ -200,6 +200,7 @@ def fit_anatomical_sockets(S, rest_model, margin=2.0, neck_margin=5.0):
     for prim, owner in zip(rest_model['prims'],rest_model['owner']):
         region = 0 if owner.endswith('_leg') or owner.endswith('_leg_claws') else 1 if owner=='tail' else 2 if owner=='neck' else -1
         if region<0: continue
+        if region==1 and not prim.get('tail_socket',True): continue
         i=S.socket_count
         if i>=len(S.sockets): raise ValueError('Anatomical socket exceeds capacity')
         q=S.sockets[i]; q.kind=prim['kind']; q.region=region

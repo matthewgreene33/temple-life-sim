@@ -109,8 +109,12 @@ def paint(c, model, pal=PAL):
     return dict(rgb=rgb, alpha=alpha, owner=own, which=which, tone=tt)
 
 def render(model, yaw, **kw):
-    from .materials import paint_selected
+    from .materials import paint_selected,paint_tail_material
     c = N.capture(model, yaw, **kw); p = paint_selected(c, model);
+    if getattr(model['spec'],'tail_profile',None):
+        from .wild_tails import paint_wild_tail
+        p=paint_wild_tail(c,p,model)
+    p=paint_tail_material(c,p,model)
     if model.get('shell_center_accessory'):
         from .plants import paint_plants
         p=paint_plants(p,c,model)
