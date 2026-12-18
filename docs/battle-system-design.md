@@ -155,8 +155,27 @@ duel between two cliques.
 - Attacks target **one combatant and one body part**. Beast area attacks are
   the exception (see §6).
 - **Any defender can react** to an attack aimed at them by spending their own
-  ATB. An ally stepping in to block for someone else is a possible later
-  reaction.
+  ATB.
+- **Guarding an ally** (agreed 2026-12-18): when an attack is aimed at a
+  friend, another ally can spend their own ATB to step in and block or deflect
+  it. This costs **more ATB** than defending yourself, since you have to get in
+  the way of a blow that wasn't coming at you.
+
+### Team attacks
+
+Agreed 2026-12-18:
+
+1. When the player's bar hits 100, they can **offer a team attack** to an ally
+   instead of acting.
+2. Only allies who **really like you** can be asked, and the ally can accept or
+   refuse. This ties battles into the relationship system.
+3. If the ally accepts, the player **waits**. The next time that ally's bar
+   reaches 100, the two of them perform a **devastating combined attack**.
+
+Ideas (pitches, not decided): the offer could be refused based on the ally's
+mood, pride or grudges rather than only affection; a successful team attack
+could raise the bond between the two; and NPC pairs who like each other could
+use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 - People can **join or leave mid-fight**: reinforcements arrive from the
   overworld, and the fleeing rules apply to anyone who escapes.
 
@@ -224,10 +243,17 @@ duel between two cliques.
 24. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
 25. Keep Fighting as a stat, or fold it into the three martial stats?
 
+**Group play**
+26. How much extra ATB does guarding an ally cost? Is there a range limit?
+27. How much does a team attack deal, and can the enemy react to it like a normal
+  attack? Does the waiting player still react to attacks meanwhile?
+28. What happens if the ally is downed or crippled before their bar fills?
+29. Can NPCs offer team attacks to the player?
+
 **Scope**
-26. Group fights: how many combatants fit on screen per side, and how do NPC
+30. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-27. Do watched non-player fights pause for decisions, or are all choices made
+31. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-28. Which existing combat features carry over: formations, blade powers
+32. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
