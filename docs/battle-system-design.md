@@ -113,6 +113,18 @@ Agreed 2026-12-18:
   a single weighted-wound health value with location injuries, so they would
   need part HP bars added.
 
+### Aiming and misses
+
+Agreed 2026-12-18. When you aim at a part, the roll has three outcomes:
+
+1. **Hit** the part you aimed at.
+2. **Stray hit:** "missed, but hit the leg" or "missed, but hit the arm". The
+   blow lands on a different part, usually a neighbouring one.
+3. **Clean miss:** nothing is hit.
+
+**Striking** is the precision stat that decides how often you hit the part you
+meant. **Fighting** decides how much damage the blow does.
+
 ### The neck
 
 - Hitting the **neck** gives a large damage bonus, possibly severe.
@@ -209,11 +221,11 @@ Grongy's starting ideas (2026-12-18):
 |---|---|---|
 | **Breathing** | ATB fill speed | Grongy's idea. Steady qi flow means faster action. |
 | **Strength** (renamed or shown as **Body Hardening**) | Part HP and overall HP | Hauling water and chopping wood already count as body hardening in code. |
-| **Striking** | Damage dealt, crit chance | Clean, powerful blows |
-| **Footwork** | Starting ATB, a slight boost to ATB fill, dodge chance, accuracy on hard parts such as the neck | Moving and placing yourself well |
+| **Fighting** | **Damage** (agreed) | General combat power |
+| **Striking** | **Precision**: chance to hit the part you aimed at, plus a small damage bonus (agreed) | Clean, well-placed blows |
+| **Footwork** | Starting ATB, a slight boost to ATB fill, dodge chance | Moving and placing yourself well |
 | **Stance** | Block and deflect strength, resisting knockdown | A rooted stance absorbs hits |
 | **Scripture** | Number of learned reactions and techniques you can bring into a fight | Knowledge of forms, not raw power |
-| **Fighting** | Small bonus to everything, or retired | It mostly overlaps with the three martial stats |
 | **Cultivation realm** | Big multiplier on all of the above, and the "realm gap" against beasts | This is what makes an ascended disciple the only one who can solo a beast |
 
 **ATB cost of reactions** shrinks from 30 toward 15 with skill (agreed). Pitch
@@ -353,6 +365,7 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
     leg, eyes? Do beasts use their generated parts list (horns, wings, tails,
     extra heads)?
 12. Base hit chance per part: is the torso easiest, limbs medium, neck hardest?
+    When a blow strays, does it go to a neighbouring part or a random one?
 13. Does a crippled part keep taking damage, and does that still count toward
     overall HP?
 14. Is severing a sure thing once the limb is crippled, or does it need a hit
@@ -384,22 +397,21 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 **Beasts and stats**
 25. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
 26. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
-27. Keep Fighting as a stat, or fold it into the three martial stats?
 
 **Group play**
-28. How much extra ATB does guarding an ally cost? Is there a range limit?
-29. How much does a team attack deal, and can the enemy react to it like a normal
+27. How much extra ATB does guarding an ally cost? Is there a range limit?
+28. How much does a team attack deal, and can the enemy react to it like a normal
     attack?
-30. Can NPCs offer team attacks to the player?
+29. Can NPCs offer team attacks to the player?
 
 **Duels**
-31. Can the challenged person refuse, or counter-offer different terms? Does
+30. Can the challenged person refuse, or counter-offer different terms? Does
   refusing cost face?
 
 **Scope**
-32. Group fights: how many combatants fit on screen per side, and how do NPC
+31. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-33. Do watched non-player fights pause for decisions, or are all choices made
+32. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-34. Which existing combat features carry over: formations, blade powers
+33. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
