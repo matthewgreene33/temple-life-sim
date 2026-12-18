@@ -1,0 +1,5 @@
+{
+  "A_balanced": {"label": "A / Balanced", "length": 1.0, "width": 1.0, "height": 1.0, "chest": 1.0, "limb": 1.0, "head": 1.0, "head_width": 1.0, "paw": 1.0, "tail": 1.0},
+  "B_agile": {"label": "B / Agile", "length": 1.13, "width": 0.82, "height": 1.08, "chest": 0.86, "limb": 0.8, "head": 0.90, "head_width": 0.94, "paw": 0.88, "tail": 1.12},
+  "C_powerful": {"label": "C / Powerful", "length": 1.02, "width": 1.23, "height": 0.98, "chest": 1.17, "limb": 1.22, "head": 1.15, "head_width": 1.09, "paw": 1.17, "tail": 0.93}
+}

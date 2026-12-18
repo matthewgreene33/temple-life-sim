@@ -1,0 +1,82 @@
+"""Great Tortoise natural material palettes and local-coordinate pigments."""
+import numpy as np
+from . import anatomy as A, paint as P
+skins={
+ 'reeves':('171e19 26332a 3e4a38 57664a 758565 9fae82 9fae82','stripe','7d7638 a49b50 c1b968 d4cb83 e2d99b f0e7b4 f0e7b4'),
+ 'coin':('34231c 633e29 905330 b66a3a d48e4c e9b770 e9b770','goldhead','5c4429 856135 ad883f d0ae55 e5ca77 f3dda0 f3dda0'),
+ 'terrapin':('202b31 434e54 67767c 8d9da0 b3c3c2 d7ded3 d7ded3','speckle','11191d 263137 354147 49565b 566669 718281 718281'),
+ 'wood':('211e1b 3a352b 50493a 6f6450 887b60 a79a77 a79a77','redleg','46251b 713923 9d4b2a c16532 dc8647 efab64 efab64'),
+ 'radiated':('392e20 6c5430 957541 b99a5b d5b97c ebd39c ebd39c','darkcap','171b17 252b23 3c4434 505843 6b7258 818569 818569'),
+ 'painted':('15201d 25342c 354c39 49664b 63825a 82a471 82a471','stripe','544c24 847530 b8a147 d7bb55 ebd574 f8e79a f8e79a'),
+}
+shells={
+ 'reeves':('1b1a15 383023 514631 6d6044 8d7e59 b0a276 b0a276','plain',None),
+ 'coin':('2f1b14 503023 784729 a46b38 c48c4e e1b66d e1b66d','bands','151711 24271b 383726 4e4b2c 69633b 81794b 81794b'),
+ 'box':('201a14 3e2b1e 62432a 815632 9e7540 b98f50 b98f50','box','62401d 996123 c38b32 dca846 e8bf60 f4d581 f4d581'),
+ 'terrapin':('232321 3e4038 575d50 767c68 95977d b3b094 b3b094','rings','4a3523 765033 a17847 bd9559 d8b678 e7ca92 e7ca92'),
+ 'painted':('171d18 29392d 3b4c36 52613b 6a7447 85905b 85905b','edge','431e1a 702923 a43b2c ce5438 e57a51 f1a36d f1a36d'),
+ 'spotted':('171e22 29343b 3c4a50 505e61 68767a 859396 859396','spots','66501d 907026 c6a233 e5bf47 f0d46a fce99c fce99c'),
+ 'radiated':('1b1b16 302e23 454331 5c5940 736b4b 8f805c 8f805c','rays','5b461d 896624 b89036 dbb345 efd16a f9e6a0 f9e6a0'),
+}
+combos=[('01','Reeves pond turtle','reeves','reeves'),('02','Golden coin turtle','coin','coin'),('03','Eastern box inspired','wood','box'),('04','Diamondback terrapin','terrapin','terrapin'),('05','Painted turtle','painted','painted'),('06','Radiated tortoise','radiated','radiated'),('07','Coin × diamondback','coin','terrapin'),('08','Reeves × spotted','reeves','spotted'),('09','Diamondback × coin','terrapin','coin'),('10','Reeves × eastern box','reeves','box')]
+def spots(q,spacing,r):
+    v=q/spacing; cell=np.floor(v); d=np.full(q.shape[:-1],99.)
+    for i in (-1,0,1):
+      for j in (-1,0,1):
+       for k in (-1,0,1):
+        cc=cell+np.array([i,j,k]); phase=cc@np.array([127.1,311.7,74.7]); h=np.stack([np.sin(phase*1.0),np.sin(phase*1.31+8),np.sin(phase*1.71+3)],-1)*43758.5453; off=h-np.floor(h); d=np.minimum(d,np.linalg.norm(v-cc-.2-.6*off,axis=-1))
+    return d<r/spacing
+
+def paint_natural(c,model,skin,shell):
+    s,stype,saccent=skins[skin] if skin else (None,None,None); sh,htype,haccent=shells[shell] if shell else (None,None,None); sr=P.ramp(s) if s else P.PAL['skin']; hr=P.ramp(sh) if sh else P.PAL['shell']
+    pal=dict(P.PAL,skin=sr,shell=hr)
+    if skin: pal.update(beak=sr[[0,1,2,2,3,3,3]],horn=P.ramp('211d16 776b51 b2a17a dfcfa5 e6d7b2 f1e4c5 f1e4c5'))
+    p=P.paint(c,model,pal); rgb=p['rgb']; t=p['tone']; own=p['owner']; g=c['grp']; q=c['loc']; x,y,z=np.moveaxis(q,-1,0); cov=c['cov']; ink=c['border']|c['crease']; sk=cov&(g==A.SKIN)&~ink; hd=np.isin(own,['head','jaw','beak']); neck=own=='neck'; leg=np.char.endswith(own.astype(str),'_leg'); mask=np.zeros(cov.shape,bool)
+    if stype=='stripe':
+      a=np.arctan2(y,x); mask=sk & (((neck|leg)&(np.cos(5*a+.20*np.sin(z*.25))>.72)) | (hd&(np.cos(y*1.0+.15*z)>.77)&(np.abs(x)>3)))
+    elif stype=='goldhead': mask=sk & (hd & ((y>2.2)|(y<-1.6)|((np.abs(x)>4)&(np.abs(y)<.8))))
+    elif stype=='speckle': mask=sk&spots(q,4.8,1.35)
+    elif stype=='redleg': mask=sk&((neck&(y<1.4))|(leg&(np.cos(z*.21+y*.2)>.35)))
+    elif stype=='darkcap': mask=sk&hd&(y>2.5)
+    # never recolor the original mouth/nostril/outline ink
+    if saccent:
+      mask &= np.any(rgb!=sr[0],axis=-1); rgb[mask]=P.ramp(saccent)[t[mask]]
+    m=cov&(g==99)&~ink&(c['yl']>-.2); cen=c['cen']; accent=np.zeros(cov.shape,bool)
+    if htype=='bands': accent=(np.abs(x)<3.4)|(np.abs(np.abs(x)-model['spec'].shell.W*.57)<2.3)
+    if htype=='rings': accent=(np.cos(cen*2*np.pi*2.2)>.32)&(cen>.12)
+    if htype=='edge': accent=(c['yl']<4.6)&(np.cos(z*.48)>.0)
+    if htype=='spots': accent=spots(q,11.,2.1)
+    if htype in ('box','rays'):
+      S=model['shell']; seed=np.array([list(S.s[i]) for i in range(S.ni)]); idx=np.clip(c['scute'],0,S.ni-1); d=q-seed[idx]; dx,dy,dz=np.moveaxis(d,-1,0); ang=np.arctan2(dz,np.sign(x)*np.sqrt(dx*dx+dy*dy));
+      if htype=='box': accent=((np.cos(4*ang+idx*1.9)>.40)&(cen>.19))|(cen>.75)
+      else: accent=(np.cos(7*ang+idx*.31)>.55)|(cen>.82)
+    if htype in ('rings','box','rays') and not model['spec'].shell.scutes: accent=np.zeros(cov.shape,bool)
+    if haccent:
+      m &= accent & (t>1); rgb[m]=P.ramp(haccent)[t[m]]
+    return p
+
+
+def material_ids():
+    """Stable IDs, not probabilities. Callers may select either slot independently."""
+    return {"skin": tuple(skins), "shell": tuple(shells)}
+
+def paint_selected(c, model):
+    """Species-wide selection; no geometry changes, no implicit random pairing."""
+    spec = model['spec']
+    skin, shell = spec.skin_material, spec.shell_material
+    scute, rim = spec.scute_material, spec.rim_material
+    for slot, value, registry in [('skin',skin,skins),('shell',shell,shells),('scute',scute,shells),('rim',rim,shells)]:
+        if value is not None and value not in registry:
+            raise ValueError(f'Unknown tortoise {slot} material: {value}')
+    if not any((skin,shell,scute,rim)):
+        return P.paint(c,model)
+    # A None slot uses the original palette. Scutes/rim inherit shell by default.
+    p = paint_natural(c,model,skin,shell)
+    # Original beak/claw colours retained for study parity when a material is selected.
+    for override, mask in ((scute, (c['scute']>=0)&(c['scute']<model['shell'].ni)),
+                           (rim, (c['scute']>=model['shell'].ni)&(c['scute']<model['shell'].ni+model['shell'].nm))):
+        if override is not None and override != shell:
+            region = c['cov'] & (c['grp']==99) & mask
+            other = paint_natural(c,model,skin,override)
+            p['rgb'][region] = other['rgb'][region]
+    return p

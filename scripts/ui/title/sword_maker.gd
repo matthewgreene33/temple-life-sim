@@ -19,18 +19,20 @@ const SwordArt = preload("res://scripts/items/sword_art.gd")
 const BladeForge = preload("res://scripts/items/blade_forge.gd")
 const Blade = preload("res://scripts/items/blade.gd")
 const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
+const BladeShapes = preload("res://scripts/items/blade_shapes.gd")
 
 ## [key, label, table] in the order they are shown, by section.
 const SECTIONS := [
-	["The blade", [["style", "Shape", "STYLES"], ["length", "Length", "SLIDER"], ["width", "Thickness", "SLIDER"], ["metal", "Metal", "METALS"]]],
+	["The blade", [["style", "Kind", "STYLES"], ["body", "Body", "BODIES"], ["tip", "Tip", "TIPS"], ["length", "Length", "SLIDER"],
+		["width", "Thickness", "SLIDER"], ["metal", "Metal", "METALS"]]],
 	["The hilt", [["guard", "Guard", "GUARDS"], ["guard_metal", "Guard metal", "GUARD_METALS"], ["grip", "Grip", "GRIPS"],
 		["wrap", "Grip colour", "WRAPS"], ["jewel", "Jewel", "JEWELS"], ["tassel", "Tassel", "TASSELS"], ["silk", "Tassel colour", "SILKS"]]],
 	["The scabbard (鞘)", [["lacquer", "Finish", "LACQUERS"], ["fittings", "Bands", "GUARD_METALS"]]],
 	["Quality", [["grade", "Quality", "GRADES"]]],
 ]
 ## Which legendary blade form (blade.gd FORMS) each shape becomes.
-const STYLE_BLADE_FORM := {"jian": "jian", "dao": "dao", "liuye": "dao", "dadao": "great", "needle": "needle", "flame": "whip",
-	"hook": "fan", "oxtail": "dao", "zhanmadao": "great", "butterfly": "twin"}
+const STYLE_BLADE_FORM := {"jian": "jian", "dao": "dao", "liuye": "liuye", "dadao": "great", "needle": "needle", "flame": "whip",
+	"hook": "hook", "oxtail": "dao", "zhanmadao": "great", "butterfly": "twin"}
 
 var s: Dictionary = {}          # the sword being made
 var _fields := {}
@@ -103,7 +105,12 @@ func _ready() -> void:
 				if key in ["tassel", "jewel"]:
 					keys = [""] + keys
 				for k in keys:
-					o.add_item("none" if k == "" else str(k).replace("_", " "))
+					var label: String = "none" if k == "" else str(k).replace("_", " ")
+					if p[2] == "BODIES":
+						label = BladeShapes.body_name(k)
+					elif p[2] == "TIPS":
+						label = BladeShapes.tip_name(k)
+					o.add_item(label)
 					o.set_item_metadata(o.item_count - 1, k)
 				o.item_selected.connect(_picked.bind(key))
 				ctl = o
@@ -123,6 +130,23 @@ func _ready() -> void:
 		_fields[k] = o
 		o.item_selected.connect(func(_i): _roll_history())
 		_history_box.add_child(_row("Power" if k == "power" else "Second power", o, _roll_hist_field.bind(k)))
+	var rk := OptionButton.new()
+	for k in ["", "lesser", "great", "heaven"]:
+		rk.add_item("(fate decides)" if k == "" else str(Blade.RANKS[k]["name"]))
+		rk.set_item_metadata(rk.item_count - 1, k)
+	_fields["rank"] = rk
+	rk.item_selected.connect(func(_i): _roll_history())
+	_history_box.add_child(_row("Rank", rk, _roll_hist_field.bind("rank")))
+	for k in ["extra", "extra2"]:
+		var ox := OptionButton.new()
+		for x in [""] + Blade.EXTRAS.keys():
+			ox.add_item("(fate decides)" if x == "" else str(Blade.EXTRAS[x]["word"]))
+			ox.set_item_metadata(ox.item_count - 1, x)
+			if x != "":
+				ox.set_item_tooltip(ox.item_count - 1, str(Blade.EXTRAS[x]["note"]))
+		_fields[k] = ox
+		ox.item_selected.connect(func(_i): _roll_history())
+		_history_box.add_child(_row("Oddity" if k == "extra" else "Second oddity", ox, _roll_hist_field.bind(k)))
 	var sk := OptionButton.new()
 	for k in ["", "none", "beast", "master"]:
 		sk.add_item({"": "(fate decides)", "none": "nobody", "beast": "a sealed creature", "master": "an old master's memory"}[k])
@@ -183,6 +207,8 @@ func _keys(table: String) -> Array:
 		"TASSELS": return SwordSmith.TASSELS
 		"SILKS": return SwordSmith.SILKS.keys()
 		"LACQUERS": return SwordSmith.LACQUERS.keys()
+		"BODIES": return BladeShapes.body_ids()
+		"TIPS": return BladeShapes.tip_ids()
 	return SwordSmith.GRADES.keys()
 
 
@@ -191,6 +217,8 @@ func edit(sword: Dictionary) -> void:
 	s = sword.duplicate(true)
 	if not s.has("style"):
 		s["style"] = SwordSmith.FORM_STYLE.get(str(s.get("form", "jian")), "jian")
+	if str(s.get("body", "")) == "":
+		_default_shape()
 	if not is_node_ready():
 		return
 	_building = true
@@ -241,6 +269,13 @@ func _row(title: String, ctl: Control, roll: Callable) -> HBoxContainer:
 	return r
 
 
+## A kind of sword's usual body and tip (sword_smith.gd STYLE_SHAPES).
+func _default_shape() -> void:
+	var st: Dictionary = SwordSmith.STYLE_SHAPES.get(str(s.get("style", "jian")), {})
+	s["body"] = str(st.get("body", ""))
+	s["tip"] = str(st.get("tip", ""))
+
+
 func _slid(v: float, key: String) -> void:
 	if _building:
 		return
@@ -250,6 +285,15 @@ func _slid(v: float, key: String) -> void:
 
 func _picked(i: int, key: String) -> void:
 	s[key] = _fields[key].get_item_metadata(i)
+	if key == "style":
+		_default_shape()
+		_building = true
+		_show("body")
+		_show("tip")
+		_building = false
+	if key in ["body", "tip"] and s.has("legend"):
+		_roll_history()   # a new body or tip fights differently: the blade's story is rolled again
+		return
 	if key == "grade":
 		if s["grade"] == "legendary" and not s.has("legend"):
 			_roll_history()
@@ -257,6 +301,8 @@ func _picked(i: int, key: String) -> void:
 		if s["grade"] != "legendary":
 			s.erase("legend")
 			s["glow"] = ""
+			s.erase("broken")
+			s.erase("kind_name")
 	_changed()
 
 
@@ -273,13 +319,17 @@ func _roll_one(key: String) -> void:
 		_:
 			var o: OptionButton = _fields[key]
 			s[key] = str(o.get_item_metadata(_rng.randi_range(0, o.item_count - 1)))
+	if key == "style":
+		_default_shape()
 	_building = true
 	_show(key)
+	_show("body")
+	_show("tip")
 	_building = false
 	if key == "grade":
 		_picked(_fields["grade"].selected, "grade")
 		return
-	if key in ["style", "metal"] and s.has("legend"):
+	if key in ["style", "metal", "body", "tip"] and s.has("legend"):
 		_roll_history()   # a new shape or metal is a different blade, with its own story
 		return
 	_changed()
@@ -304,7 +354,7 @@ func _roll_all() -> void:
 	var grade := "legendary" if str(s.get("grade", "")) == "legendary" or r < 0.3 else ("masterwork" if r < 0.6 else "fine")
 	edit(SwordSmith.forge(_rng, {"grade": grade}))
 	if grade == "legendary":
-		for k in ["power", "power2", "spirit_kind", "spirit_nature"]:
+		for k in ["power", "power2", "rank", "extra", "extra2", "spirit_kind", "spirit_nature"]:
 			_fields[k].select(0)
 		_roll_history()
 
@@ -328,12 +378,33 @@ func _roll_history() -> void:
 		var a := _opt(k)
 		if a != "" and not aspects.has(a):
 			aspects.append(a)
-	var opts := {"tier": "great", "form": STYLE_BLADE_FORM.get(str(s.get("style", "jian")), "jian"),
-		"material": SwordSmith.METALS.get(str(s.get("metal", "steel")), SwordSmith.METALS["steel"])["blade"],
-		"aspects": aspects, "spirit_kind": _opt("spirit_kind"), "spirit_nature": _opt("spirit_nature")}
+	var extras: Array = []
+	for k in ["extra", "extra2"]:
+		var x := _opt(k)
+		if x != "" and not extras.has(x):
+			extras.append(x)
+	var rank := _opt("rank")
+	var opts := {"tier": rank if rank != "" else "great", "form": STYLE_BLADE_FORM.get(str(s.get("style", "jian")), "jian"),
+		"aspects": aspects, "extras": extras, "spirit_kind": _opt("spirit_kind"), "spirit_nature": _opt("spirit_nature")}
+	if str(s.get("body", "")) != "":
+		opts["body"] = s["body"]
+	if str(s.get("tip", "")) != "":
+		opts["tip"] = s["tip"]
+	var mat: String = SwordSmith.METALS.get(str(s.get("metal", "steel")), SwordSmith.METALS["steel"])["blade"]
+	if mat != "":
+		opts["material"] = mat
 	var it = BladeForge.generate(_rng, 0, opts)
 	var b = it.blade
 	s["legend"] = b.to_dict()
+	# Its layers show on the sword: rings, a hooked tip, frost along the edge.
+	s["deco"] = Array(b.look.get("deco", [])).duplicate()
+	s["broken"] = b.broken_parts()
+	s["kind_name"] = b.kind_name
+	s["body"] = b.body_shape
+	s["tip"] = b.tip_shape
+	for k in ["guard", "grip", "lacquer"]:
+		if b.look.has(k):
+			s[k] = b.look[k]
 	s["name"] = b.blade_name
 	s["glow"] = b.glow.to_html(false) if b.primary_aspect() != "" else ""
 	var lj: String = SwordSmith.ASPECT_JEWEL.get(b.primary_aspect(), "")
@@ -342,6 +413,8 @@ func _roll_history() -> void:
 	_building = true
 	_show("grade")
 	_show("jewel")
+	_show("body")
+	_show("tip")
 	_name_edit.text = s["name"]
 	_building = false
 	_changed()
@@ -356,7 +429,18 @@ func _changed() -> void:
 	var text := "[b][color=#ffd060]%s[/color][/b]\n%s%s.\n" % [nm if nm != "" else "(the smith will name it)", d.substr(0, 1).to_upper(), d.substr(1)]
 	if s.has("legend"):
 		var b = Blade.from_dict(s["legend"])
-		text += "\n%s\n" % b.describe()
+		text += "\n[color=#ffd060]%s[/color] (%s)\n%s\n" % [b.kind_name, Blade.RANKS[b.rank]["name"], b.describe()]
+		text += "\n%s\n" % b.description()
+		text += "\n[b]Techniques:[/b] %s\n" % ", ".join(PackedStringArray(b.move_names()))
+		if not b.banes.is_empty():
+			var bn: Array = []
+			for x in b.banes:
+				bn.append(Blade.BANES[x]["name"])
+			text += "[b]Hidden flaws:[/b] weaker against %s (nobody in the Season knows yet)\n" % ", ".join(PackedStringArray(bn))
+		if not b.counters.is_empty():
+			text += "[b]Beasts fear it:[/b] it carries %s\n" % ", ".join(PackedStringArray(b.counters.map(func(c): return str(c).replace("_", " "))))
+		if b.origin != "":
+			text += "[b]Where it came from:[/b] it %s.\n" % b.origin
 		var sp := SwordSpirit.spirit_text(b)
 		text += "\n[color=#c0a0ff]%s[/color]\n" % (sp if sp != "" else "Nobody lives in it.")
 		text += "\n%s\n\n[color=#a89a80]What really happened: %s[/color]\n" % [b.legend_told, b.legend_true]

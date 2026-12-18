@@ -1,0 +1,273 @@
+"""Temple Life Sim: Monster Builder.
+
+A small local app: run it and your browser opens the builder. It renders monsters with the real
+art generators (animals.py) and can send them to the game, which loads them as Great Beasts.
+
+    python monster_builder.py            (or double-click "Monster Builder.bat" in the Windows build)
+    python monster_builder.py --no-browser --port 8765
+
+Nothing leaves your computer: the server only listens on 127.0.0.1.
+"""
+import argparse, base64, io, json, os, re, sys, threading, time, traceback, uuid, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+
+def _install_prebuilt_engines():
+    """The Windows build ships the generators' C renderers precompiled in dll/ (no compiler needed).
+    The engines look for them in the temp folder under a name tied to their source, so copy them there."""
+    import shutil, tempfile
+    d = os.path.join(HERE, 'dll')
+    if not sys.platform.startswith('win') or not os.path.isdir(d):
+        return
+    for f in os.listdir(d):
+        dst = os.path.join(tempfile.gettempdir(), f)
+        if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(os.path.join(d, f)):
+            shutil.copyfile(os.path.join(d, f), dst)
+
+
+_install_prebuilt_engines()
+import animals as AN
+import chimera as CH
+
+LIBRARY = os.path.join(HERE, 'my_monsters')
+GAME_NAME = 'Temple Life Sim'
+_lock = threading.Lock()          # the generators are not thread-safe; one render at a time
+_jobs = {}                        # job id -> {progress, done, error, path}
+
+
+def game_user_dir():
+    """Where Godot keeps the game's user:// folder on this computer."""
+    if os.environ.get('TEMPLE_USER_DIR'):
+        return os.environ['TEMPLE_USER_DIR']
+    if sys.platform.startswith('win'):
+        base = os.environ.get('APPDATA', os.path.expanduser('~'))
+        return os.path.join(base, 'Godot', 'app_userdata', GAME_NAME)
+    if sys.platform == 'darwin':
+        return os.path.expanduser('~/Library/Application Support/Godot/app_userdata/' + GAME_NAME)
+    return os.path.join(os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share')), 'godot', 'app_userdata', GAME_NAME)
+
+
+def game_data():
+    p = os.path.join(HERE, 'game_data.json')
+    return json.load(open(p)) if os.path.exists(p) else {}
+
+
+def png_b64(rgba):
+    buf = io.BytesIO()
+    Image.fromarray(np.ascontiguousarray(rgba)).save(buf, 'PNG')
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def slug(name):
+    s = re.sub(r'[^a-z0-9]+', '_', str(name).lower()).strip('_')
+    return s[:40] or 'monster'
+
+
+# ------------------------------------------------------------------ rendering
+
+def preview(req):
+    m = req['monster']
+    facing = req.get('facing', 'left')
+    with _lock:
+        if m.get('chimera'):
+            img = CH.render(m, facing)
+        else:
+            a = AN.animals()[m['animal']]
+            img = a.render(m.get('spec', {}), facing)
+    if img is None:
+        return {'png': None}
+    return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
+
+
+def build_sheet(m, progress):
+    if m.get('chimera'):
+        return CH.sheet(m, progress), CH.cell(m), CH.pivot(m)
+    a = AN.animals()[m['animal']]
+    return a.sheet(m.get('spec', {}), progress), a.cell, a.pivot
+
+
+def write_game_monster(m, job):
+    """Render every frame and write monsters/<id>/ into the game's user folder:
+    monster.json (what the game plays), sheet.png (rows: anim x facing, columns: frames), sheet.json."""
+    mid = m.get('id') or slug(m.get('name', 'monster')) + '_' + uuid.uuid4().hex[:6]
+    m['id'] = mid
+    out = os.path.join(game_user_dir(), 'monsters', mid)
+    prog = lambda f: job.__setitem__('progress', round(f, 3))
+    with _lock:
+        built = build_sheet(m, prog)
+    sheet, cell, pivot = built
+    os.makedirs(out, exist_ok=True)  # only once the render worked, so a failed send leaves nothing behind
+    info = {'cell': list(cell), 'pivot': list(pivot), 'rows': [], 'cols': 0}
+    if sheet is not None:
+        rows = []
+        for anim, by_facing in sheet['anims'].items():
+            for fc in AN.FACINGS:
+                frames = by_facing.get(fc) or by_facing.get('left')
+                rows.append((anim, fc, frames))
+        cols = max(len(r[2]) for r in rows)
+        w, h = cell
+        atlas = np.zeros((h * len(rows), w * cols, 4), np.uint8)
+        for ri, (anim, fc, frames) in enumerate(rows):
+            for ci, fr in enumerate(frames):
+                fh, fw = fr.shape[:2]
+                atlas[ri * h:ri * h + min(h, fh), ci * w:ci * w + min(w, fw)] = fr[:h, :w]
+            info['rows'].append({'anim': anim, 'facing': fc, 'frames': len(frames), 'fps': float(sheet['fps'].get(anim, 6))})
+        info['cols'] = cols
+        Image.fromarray(atlas).save(os.path.join(out, 'sheet.png'))
+        json.dump(info, open(os.path.join(out, 'sheet.json'), 'w'), indent=1)
+    game = dict(m.get('game', {}))
+    a = AN.animals().get(m.get('animal'))
+    game['base'] = game.get('base') or (CH.game_base(m) if m.get('chimera') else (a.game_base if a else 'serpent'))
+    game['name'] = m.get('name', '')
+    game['seed'] = int(game.get('seed') or (abs(hash(mid)) % 2000000000 + 1))
+    game['art'] = 'monsters/%s' % mid if sheet is not None else ''
+    game['id'] = mid
+    game['come'] = bool(m.get('come', True))
+    json.dump({'game': game, 'builder': m}, open(os.path.join(out, 'monster.json'), 'w'), indent=1)
+    return out
+
+
+def start_job(m):
+    jid = uuid.uuid4().hex[:10]
+    job = {'progress': 0.0, 'done': False, 'error': '', 'path': ''}
+    _jobs[jid] = job
+
+    def run():
+        try:
+            job['path'] = write_game_monster(m, job)
+            save_library(m)
+        except Exception as e:
+            job['error'] = '%s: %s' % (type(e).__name__, e)
+            traceback.print_exc()
+        job['done'] = True
+    threading.Thread(target=run, daemon=True).start()
+    return {'job': jid}
+
+
+# ------------------------------------------------------------------ library (the builder's own saves)
+
+def save_library(m):
+    os.makedirs(LIBRARY, exist_ok=True)
+    if not m.get('id'):
+        m['id'] = slug(m.get('name', 'monster')) + '_' + uuid.uuid4().hex[:6]
+    json.dump(m, open(os.path.join(LIBRARY, m['id'] + '.json'), 'w'), indent=1)
+    return {'id': m['id']}
+
+
+def list_library():
+    out = []
+    if os.path.isdir(LIBRARY):
+        for f in sorted(os.listdir(LIBRARY)):
+            if f.endswith('.json'):
+                try:
+                    out.append(json.load(open(os.path.join(LIBRARY, f))))
+                except ValueError:
+                    pass
+    sent = set(os.listdir(os.path.join(game_user_dir(), 'monsters'))) if os.path.isdir(os.path.join(game_user_dir(), 'monsters')) else set()
+    for m in out:
+        m['in_game'] = m.get('id') in sent
+    return out
+
+
+def delete(mid, from_game):
+    mid = slug(mid) if not re.fullmatch(r'[a-z0-9_]+', mid or '') else mid
+    p = os.path.join(LIBRARY, mid + '.json')
+    if os.path.exists(p):
+        os.remove(p)
+    if from_game:
+        d = os.path.join(game_user_dir(), 'monsters', mid)
+        if os.path.isdir(d):
+            for f in os.listdir(d):
+                os.remove(os.path.join(d, f))
+            os.rmdir(d)
+    return {'ok': True}
+
+
+def catalog():
+    out = []
+    for a in AN.animals().values():
+        out.append({'id': a.id, 'name': a.name, 'status': a.status, 'options': a.options()})
+    return {'animals': out, 'game': game_data(), 'chimera': CH.options(), 'game_dir': game_user_dir()}
+
+
+# ------------------------------------------------------------------ HTTP
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype='application/json'):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        try:
+            if self.path in ('/', '/index.html'):
+                return self._send(200, open(os.path.join(HERE, 'ui.html'), 'rb').read(), 'text/html; charset=utf-8')
+            if self.path == '/api/catalog':
+                return self._send(200, catalog())
+            if self.path == '/api/library':
+                return self._send(200, list_library())
+            if self.path.startswith('/api/job/'):
+                return self._send(200, _jobs.get(self.path.rsplit('/', 1)[1], {'error': 'no such job', 'done': True}))
+            self._send(404, {'error': 'not found'})
+        except Exception as e:
+            traceback.print_exc()
+            self._send(500, {'error': str(e)})
+
+    def do_POST(self):
+        try:
+            n = int(self.headers.get('Content-Length', 0))
+            req = json.loads(self.rfile.read(n) or b'{}')
+            if self.path == '/api/preview':
+                return self._send(200, preview(req))
+            if self.path == '/api/save':
+                return self._send(200, save_library(req['monster']))
+            if self.path == '/api/send':
+                return self._send(200, start_job(req['monster']))
+            if self.path == '/api/delete':
+                return self._send(200, delete(req['id'], bool(req.get('from_game'))))
+            self._send(404, {'error': 'not found'})
+        except Exception as e:
+            traceback.print_exc()
+            self._send(500, {'error': '%s: %s' % (type(e).__name__, e)})
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--port', type=int, default=8765)
+    ap.add_argument('--no-browser', action='store_true')
+    a = ap.parse_args()
+    print('Loading the art generators...')
+    AN.animals()
+    srv = None
+    for port in range(a.port, a.port + 20):
+        try:
+            srv = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+            break
+        except OSError:
+            continue
+    url = 'http://127.0.0.1:%d/' % srv.server_address[1]
+    print('Monster Builder is running at', url)
+    print('Monsters sent to the game go to', os.path.join(game_user_dir(), 'monsters'))
+    print('Close this window to stop it.')
+    if not a.no_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == '__main__':
+    main()

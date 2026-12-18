@@ -80,6 +80,7 @@ when you start a new Season.
 | **.** | | Skip to the next scheduled event (stops early if something big happens) |
 | **G** | | Auto-director: the camera cuts between highlights, with "meanwhile" shots between |
 | **Tab** | | All-seeing (traits, schemes, secret feed lines) |
+| **O** | Switch between the diorama view (the lit HD-2D temple, on by default) and the flat map | Same |
 | **C** | Camera back to you | |
 | Click a person | Inspect (only what you know) | Inspect (fair view, or everything with All-seeing) |
 | **F** | Follow the selected person | Follow |
@@ -150,6 +151,17 @@ the fifteen instruments beside you (tick **Put them straight in my hands** to ge
 hands), spawns all fifteen at once, or removes whatever it spawned. The game keeps running while it is
 open. To add more buttons, see `add_section()` in `scripts/ui/debug_menu.gd`.
 
+### Bug reports and notes (F2)
+
+Press **F2** during a Season to write a bug report, idea or comment. The game pauses and takes a
+screenshot of the moment you pressed it; **Save** (Ctrl+Enter) writes a folder under
+`user://bug_reports/` (on Windows: `%APPDATA%\Godot\app_userdata\Temple Life Sim\bug_reports`,
+or press **Open reports folder**). Each folder holds `report.md` (your note, the day and hour, seeds,
+who you play and who is selected), `screenshot.png`, `recent_events.txt` (the last 200 events, secret
+ones included), `recent_inputs.txt`, `people.txt` (where everyone is and what they are doing),
+`selected.txt`, `season.json` (a save of that exact moment) and the end of Godot's log. Esc or F2
+closes it without saving. See `scripts/ui/bug_note.gd`.
+
 ### What to watch for
 
 At 8x or 16x speed, with All-seeing on, a Season usually shows its first theft within two or three
@@ -186,5 +198,6 @@ docs/                  Design documents
 ## Next steps (from systems-map.md §21)
 
 - Room temperature (§4b), now in the design.
-- Swap the circles for the layered disciple sprites in the HD-2D lit scene: the pipeline is in
-  `scripts/render/` with a demo at `scenes/hd2d_demo.tscn` (see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)).
+- The diorama view (**O** in a Season) shows the live temple and its people in the HD-2D lit
+  scene (`scripts/render/diorama_view.gd`, see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)). It has
+  curved roofs that fade to show inside and layered foliage. Next: animals, items, fire and emotes in 3D.

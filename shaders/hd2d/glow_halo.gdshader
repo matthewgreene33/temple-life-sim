@@ -1,7 +1,7 @@
 // A soft additive light halo, billboarded to the camera: the "glow layer" around
 // lanterns, braziers, candles and glowing eyes. Bright enough to feed the bloom.
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;   // fog would be added to the whole quad and show as a square
 
 uniform vec4 colour : source_color = vec4(1.0, 0.6, 0.25, 1.0);
 uniform float energy = 1.5;

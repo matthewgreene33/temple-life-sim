@@ -263,6 +263,7 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	extra += sim.elders.describe_line(d) if sim.elders != null else ""
 	extra += sim.progression.describe(d, all_seeing) if sim.progression != null else ""
 	extra += sim.law.describe(d) if sim.law != null else ""
+	extra += sim.lineage.describe(d, all_seeing) if sim.get("lineage") != null else ""
 	extra += sim.season.describe_extra(d) if sim.season != null else ""
 	extra += sim.rituals.describe_person(d) if sim.rituals != null else ""
 	if sim.kin != null:

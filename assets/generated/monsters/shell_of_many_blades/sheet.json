@@ -1,0 +1,61 @@
+{
+ "cell": [
+  240,
+  192
+ ],
+ "pivot": [
+  120,
+  138
+ ],
+ "rows": [
+  {
+   "anim": "idle",
+   "facing": "down",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "anim": "idle",
+   "facing": "left",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "anim": "idle",
+   "facing": "right",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "anim": "idle",
+   "facing": "up",
+   "frames": 1,
+   "fps": 1.0
+  },
+  {
+   "anim": "move",
+   "facing": "down",
+   "frames": 8,
+   "fps": 3.571428571428571
+  },
+  {
+   "anim": "move",
+   "facing": "left",
+   "frames": 8,
+   "fps": 3.571428571428571
+  },
+  {
+   "anim": "move",
+   "facing": "right",
+   "frames": 8,
+   "fps": 3.571428571428571
+  },
+  {
+   "anim": "move",
+   "facing": "up",
+   "frames": 8,
+   "fps": 3.571428571428571
+  }
+ ],
+ "cols": 8
+}

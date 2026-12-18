@@ -1,0 +1,24 @@
+# Great Tortoise — Reviews 08–16 and current approvals
+
+## Locked decisions
+- 12 active necks. Forward Sentinel removed; Short Guard accepted unchanged; Beta Sage exact original; Cobra Mantle and Dragon Coil retained for review. Nine natural heads with 10% natural-head size multiplier; eye placement still needs cleanup.
+- All eight coordinated leg profiles accepted for now: balanced, elephantine, sprawling, titan, stiltwalker, burrower, draconic, pillar. One layer determines all four legs, with distinct front and hind geometry internally. Stance height follows legs. Do not introduce random mixed front/hind legs unless requested. Legacy A–D preserved for replay, not the intended body selection layer.
+- Ancient full-body wrinkles default at build() and CLI. Explicit none/soft selectable, None for historical behavior. Burrower foreleg wrinkles are still weak from battle angle; experimental stronger wrinkles did not solve this. Shepherd Crook + Burrower and Sprawling liked; preserve both.
+- User praised shared walk on all eight leg forms. Preserve pose_at / fit_gait and timings: 8 frames, 2.24 seconds per cycle for normal preview. The separate 120 FPS video was a curiosity, not the game export target. One gait with per-profile parameters, fixed-length IK, phase-continuous root travel. 75% stance duty, lateral sequence. Tree primitives transported rigidly with shell.
+- All eleven claw profiles approved: natural, blunt, spade, talon, spear, reaper, cleaver; crescent (Moon Reapers), lance (Earthpiercer), antler (Crown of Thorns), ramhoof (Worldbreaker). Special four approved at 70% of original exaggerated dimensions. All share foot anchors. Never revert to oversized gallery version.
+- Art goal: meaningful differences at native scale, not maximum combinations. Some creatures should feel like threatening living siege engines, others like sentient wise guardians. Eyes and claws carry danger. Distinct heads retain their beaks, no separate beak layer decision yet.
+
+## Materials / experimental branches
+Review 16 adds opt-in nine gem skin finishes, and nine gem claw materials plus Darkness (near-black purple with foot-local violet currents, no shadow volume). The user liked both challenge turtles. Skin/shell/claws independent; identical capture comparison changed only claw pixels when switching Darkness. Keep head interpretation Pig Nose provisional. Exact challenge preset and Burrower alternate are preserved. Ancient remains default. Full material matrix and animated review still outstanding.
+Living Fire: user prefers original experimental appearance; reject A Flameheart, B Wildfire and C White-hot Spirit as replacements. D Ember Vessel accepted separately as Living Magma; shared color field is preserved in experiments/living_magma.py, adapter still required. Do not change other creatures. Original stainless steel and living fire source unavailable in current checkpoint; preserve historical images locally. Party hat is an opt-in JOKE accessory only, never randomized normally; original geometry module preserved separately, integration/compatibility unfinished.
+
+## Walk / clearance limitations
+Review 11 checked 256 poses (32 per leg type), joint and stance-anchor errors below 1.1e-14; loop closure below 3e-16. No sampled claw/head intersections with standard Mountain Dome. Nominal ground penetration Balanced -3.06 units and Burrower -1.38 units; rest-to-walk bend reserve unresolved. Tree transport validated at eight poses (301 primitives, anchor drift below 3e-14). Not exhaustive or Godot integrated. Special claws tested visually at rest on four varied turtles, 32 captures, 70% scale; full animated clearance remains outstanding. Do not claim animation certified for every combination. Outline disappears on gradual depth transitions; eye shader overwrites some outline pixels, fix in later eye/renderer pass. No gameplay mechanics changed.
+
+## Reproduction
+Run from rim_finished with dependencies installed. Example:
+    python generate.py --legs burrower --neck crook --head loggerhead --claws crescent --wrinkles ancient --shell A --scutes 10 --shell-material ruby
+Use challenge.py for exact Review 16 material-isolation render. Its output goes to the parent directory. For shared gait use tortoise.walk.fit_gait(model['spec']) then model_at(model, phase, factor) and paint.render(). Legacy regression scripts that omit wrinkles may require explicit wrinkles=None to reproduce older results.
+
+## Source preservation
+The six modified/new engine files and challenge.py were matched byte-for-byte to the local Review 16 checkpoint using Git blob hashes. Earlier Review 07 files and archives remain intact. This push preserves source and decisions, not all binary review galleries or complete historical ZIPs. Keep the local consolidated backup. No Godot integration.

@@ -32,7 +32,18 @@ uniform float light_steps = 0.0;        // >0 quantises diffuse light into bands
 uniform float rim_strength = 0.25;      // back-light rim so silhouettes read against lanterns
 uniform float alpha_cut = 0.5;
 
+uniform bool fold_floor = false;       // lay the part of the sprite below its feet flat on the floor
+
 void vertex() {
+	// Art below the feet shows ground nearer the camera, like a coil or tail coming forward.
+	// Upright, it would sink under the floor and be cut off flat, so fold it forward onto the
+	// floor by the amount that keeps it in the same place on screen.
+	if (fold_floor && VERTEX.y < 0.0) {
+		vec3 back = INV_VIEW_MATRIX[2].xyz;
+		float k = length(back.xz) / max(back.y, 0.2);
+		VERTEX.z -= VERTEX.y * k;
+		VERTEX.y = 0.004;
+	}
 	VERTEX.z += layer_depth;
 	if (billboard_y) {
 		vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, clamp(lean, 0.0, 1.0)));

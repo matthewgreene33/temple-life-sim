@@ -9,6 +9,7 @@ extends CanvasLayer
 
 const Style = preload("res://scripts/ui/ui_style.gd")
 const Instruments = preload("res://scripts/music/instruments.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 
 const KEYS := [KEY_F1, KEY_QUOTELEFT]
 
@@ -105,7 +106,48 @@ func _run(fn: Callable) -> void:
 
 
 func _build_sections() -> void:
+	_monster_section()
 	_instrument_section()
+
+
+# ---------------------------------------------------------------- Monster Builder monsters
+
+var _monster_box: Control
+var _monster_sep: Control
+
+
+## One button per monster sent from the Monster Builder: it comes through the gate at once.
+func _monster_section() -> void:
+	var entries: Array = [["Reload list", _reload_monsters, "Pick up monsters sent from the builder since the game started"]]
+	for m in CustomMonsters.list():
+		var nm: String = str(m.get("name", "")) if str(m.get("name", "")) != "" else str(m.get("id", "monster"))
+		entries.append(["Summon " + nm, summon_monster.bind(m), "A %s from the Monster Builder" % str(m.get("base", "beast"))])
+	if entries.size() == 1:
+		entries.append(["(none yet)", func(): return "Make one in the Monster Builder and press Send to game.", ""])
+	_monster_box = add_section("Monsters from the builder", entries, 1)
+	_monster_sep = _list.get_child(_list.get_child_count() - 1)
+	_list.move_child(_monster_box, 0)
+	_list.move_child(_monster_sep, 1)
+
+
+func _reload_monsters() -> String:
+	if _monster_box != null:
+		_list.remove_child(_monster_box)
+		_list.remove_child(_monster_sep)
+		_monster_box.queue_free()
+		_monster_sep.queue_free()
+	_monster_section()
+	return "Monster list reloaded."
+
+
+func summon_monster(m: Dictionary) -> String:
+	if sim == null or sim.get("combat") == null:
+		return "No Season running."
+	if sim.combat.beast != null:
+		return "A Great Beast is already in the temple."
+	sim.combat._get_encounter().queue_custom(m)
+	sim.combat.summon_beast()
+	return "%s comes!" % (sim.combat.beast.beast_name if sim.combat.beast != null else "It")
 
 
 # ---------------------------------------------------------------- instruments

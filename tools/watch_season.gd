@@ -1,0 +1,192 @@
+extends SceneTree
+## Watch a whole Season in watch mode (no player control) and log everything.
+## Each sim minute is stepped exactly as _process does at any speed (1-minute chunks),
+## so this is the same Season the 32x watch view would show.
+##   headless:  godot --headless --path . -s res://tools/watch_season.gd -- --seed=N --out=DIR
+##   with shots: xvfb-run godot --path . --resolution 1600x1000 -s res://tools/watch_season.gd -- --seed=N --out=DIR --shots
+
+const MainScene := preload("res://scenes/main.tscn")
+const PlayMode := preload("res://scripts/watch/play_mode.gd")
+const Director := preload("res://scripts/watch/director.gd")
+
+var out := "user://watch"
+var seed := 4242
+var shots := false
+var max_days := 20
+var log_f: FileAccess
+var last_n := 0
+var shot_count := 0
+var last_shot_t := -999.0
+var re := RegEx.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func plain(s: String) -> String:
+	return re.sub(s, "", true)
+
+
+func _run() -> void:
+	re.compile("\\[[^\\]]*\\]")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			seed = int(a.substr(7))
+		elif a.begins_with("--out="):
+			out = a.substr(6)
+		elif a == "--shots":
+			shots = true
+		elif a.begins_with("--max-days="):
+			max_days = int(a.substr(11))
+	DirAccess.make_dir_recursive_absolute(out + "/shots")
+	PlayMode.start_watch = true
+	var sim = MainScene.instantiate()
+	sim.season_seed = seed
+	sim.set("_next_seed", 0)
+	root.add_child(sim)
+	sim.speed_index = 0
+	if sim.mode != null and not sim.mode.watch:
+		sim.mode.set_watch(true)
+	sim.set_all_seeing(true)
+	log_f = FileAccess.open(out + "/feed.jsonl", FileAccess.WRITE)
+	_dump_start(sim)
+	var last_day: int = sim.day()
+	_snapshot(sim, "start")
+	if shots:
+		await _overview(sim, "day1_start")
+	while not sim.season.ended and sim.day() <= max_days:
+		sim._sim_step(1.0)
+		var big: Dictionary = _drain(sim)
+		if sim.day() != last_day:
+			_snapshot(sim, "day%d" % sim.day())
+			last_day = sim.day()
+			if shots:
+				await _overview(sim, "day%d_dawn" % sim.day())
+		if shots and not big.is_empty() and sim.total_minutes - last_shot_t >= 45.0 and shot_count < 60:
+			await _shot_at(sim, big)
+	_drain(sim)
+	_snapshot(sim, "end")
+	_dump_end(sim)
+	if shots:
+		for _f in 40:
+			await process_frame
+		var img := root.get_texture().get_image()
+		img.save_png(out + "/shots/zz_chronicle_scroll.png")
+	log_f.close()
+	print("DONE day=%d ended=%s" % [sim.day(), str(sim.season.ended)])
+	quit()
+
+
+## Writes every new feed entry; returns the most interesting one this minute (interest >= 0.8).
+func _drain(sim) -> Dictionary:
+	var best := {}
+	for e in sim.feed:
+		if int(e["n"]) <= last_n:
+			continue
+		last_n = int(e["n"])
+		var sc: Array = Director.score(e["text"])
+		var w: Vector2i = e.get("where", Vector2i(-1, -1))
+		var row := {"n": e["n"], "t": e["t"], "day": sim.day(), "time": sim.fmt_time(sim.minute_of_day()),
+			"public": e["public"], "text": plain(e["text"]), "ids": e.get("ids", []),
+			"where": [w.x, w.y], "interest": sc[0], "tag": sc[1]}
+		log_f.store_line(JSON.stringify(row))
+		if float(sc[0]) >= 0.8 and w.x >= 0 and (best.is_empty() or float(sc[0]) > float(best["interest"])):
+			best = row
+	return best
+
+
+func _who(sim, d) -> Dictionary:
+	var rels := []
+	for k in d.rel:
+		var r: Dictionary = d.rel[k]
+		rels.append({"id": k, "aff": snappedf(float(r.get("affection", 0.0)), 0.01), "resp": snappedf(float(r.get("respect", 0.0)), 0.01), "grudge": snappedf(float(r.get("grudge", 0.0)), 0.01)})
+	return {"id": d.id, "name": d.short_name(), "full": d.full_title(), "role": d.role, "rank": d.rank,
+		"down": d.is_down(), "gone": d.gone, "mood": snappedf(d.mood, 0.01), "face": snappedf(d.face, 0.01),
+		"fame": snappedf(d.fame, 0.01), "coins": d.coins, "realm": d.realm, "layer": d.layer,
+		"wounds": d.wounds.duplicate(), "player": sim.mode != null and sim.mode.is_player(d),
+		"hook": d.mind.hook if d.get("mind") != null else "", "rel": rels,
+		"scheme": str(d.scheme), "items": d.items.map(func(i): return "%s@%s" % [i["name"], i.get("location", "?")])}
+
+
+func _snapshot(sim, label: String) -> void:
+	var people := []
+	for d in sim.cast:
+		people.append(_who(sim, d))
+	var s = sim.season
+	var row := {"snapshot": label, "day": sim.day(), "t": sim.total_minutes, "favour": s.favour,
+		"seal": s.seal_strength(), "state": s.state, "people": people}
+	var f := FileAccess.open("%s/snap_%s.json" % [out, label], FileAccess.WRITE)
+	f.store_string(JSON.stringify(row, " "))
+	f.close()
+
+
+func _dump_start(sim) -> void:
+	var f := FileAccess.open(out + "/start.txt", FileAccess.WRITE)
+	f.store_line("seed %d" % seed)
+	f.store_line("temple: %s" % str(sim.temple.get("name", "")))
+	if sim.temple.has("god"):
+		f.store_line("god: %s" % JSON.stringify(sim.temple["god"]))
+	f.store_line("season length days: %s" % str(sim.season.length_days))
+	f.store_line("layout plan: %s" % str(sim.map.layout.get("plan", "?")))
+	for d in sim.cast:
+		f.store_line("\n== %s (%s) id %d%s" % [d.full_title(), d.role, d.id, "  [PLAYER, autopilot]" if sim.mode.is_player(d) else ""])
+		f.store_line(plain(sim.describe_all_seeing(d) if sim.has_method("describe_all_seeing") else d.mind.describe(true)))
+	f.close()
+
+
+func _dump_end(sim) -> void:
+	var f := FileAccess.open(out + "/end.txt", FileAccess.WRITE)
+	f.store_line(JSON.stringify(sim.season.ending, " "))
+	f.store_line(JSON.stringify(sim.season.chronicle_data(), " "))
+	f.store_line("\n==== season.moments (all)")
+	for m in sim.season.moments:
+		f.store_line(JSON.stringify(m))
+	f.store_line("\n==== chronicle.moments (all)")
+	for m in sim.chronicle.moments:
+		f.store_line(JSON.stringify(m))
+	f.store_line("\n==== chronicle.last_data")
+	f.store_line(JSON.stringify(sim.chronicle.last_data, " "))
+	f.store_line("\n==== chronicle_text")
+	f.store_line(plain(sim.season.chronicle_text()))
+	for d in sim.cast:
+		f.store_line("\n== %s" % d.full_title())
+		f.store_line(plain(sim.describe_all_seeing(d) if sim.has_method("describe_all_seeing") else d.mind.describe(true)))
+		f.store_line("memories:")
+		for m in d.memories:
+			f.store_line("  " + plain(str(m)))
+	f.close()
+
+
+func _frame_on(sim, pos: Vector2, zoom: float) -> void:
+	sim.follow = false
+	sim.mode.set("detached", true)
+	sim.mode.director.user_hold = 999.0
+	for _f in 6:
+		sim.camera.zoom = Vector2(zoom, zoom * sim.map.OBLIQUE_Y)
+		sim.camera.position = pos
+		await process_frame
+
+
+func _shot_at(sim, row: Dictionary) -> void:
+	last_shot_t = sim.total_minutes
+	shot_count += 1
+	var t := Vector2i(int(row["where"][0]), int(row["where"][1]))
+	await _frame_on(sim, sim.map.tile_center(t), 1.6)
+	var img := root.get_texture().get_image()
+	var nm := "d%d_%s_%03d" % [sim.day(), str(row["time"]).replace(":", ""), shot_count]
+	img.save_png("%s/shots/%s.png" % [out, nm])
+	var f := FileAccess.open("%s/shots/%s.txt" % [out, nm], FileAccess.WRITE)
+	f.store_string(str(row["text"]))
+	f.close()
+
+
+func _overview(sim, label: String) -> void:
+	var map = sim.map
+	var T: float = map.TILE
+	var vp := root.get_visible_rect().size
+	var tw: float = map.temple_w * T
+	var th: float = map.temple_h * T
+	var z := minf(vp.x / (tw + 480.0), vp.y / ((th + 640.0) * map.OBLIQUE_Y))
+	await _frame_on(sim, Vector2(tw * 0.5, th * 0.5 - 40.0), z)
+	root.get_texture().get_image().save_png("%s/shots/%s.png" % [out, label])

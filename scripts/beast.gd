@@ -13,6 +13,10 @@ extends Node2D
 const D = preload("res://scripts/beast_data.gd")
 const MA = preload("res://scripts/martial_arts.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
+const BeastLook = preload("res://scripts/render/beast_look.gd")
+const BeastSprite2D = preload("res://scripts/render/beast_sprite_2d.gd")
+const CustomSprite2D = preload("res://scripts/render/custom_beast_sprite_2d.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 
 const GATE := Vector2i(21, 28)
 
@@ -26,7 +30,7 @@ var base_id := "serpent"
 var element_id := "fire"
 var aspect_ids: Array = []
 var extra_ids: Array = []
-var size_id := "large"
+var size_id := "huge"
 var temperament := "hungry"
 var intelligence := "dumb"
 var want := "food"
@@ -37,6 +41,8 @@ var false_lore := ""        # a weakness the villagers swear by, which is wrong
 var weaknesses: Array = []  # ids in D.WEAKNESSES
 var abilities := {}         # tag -> true
 var notes: Array = []
+var attack_anim := "bite"    # sprite animation for the current strike
+var facing4 := "down"        # which of the sprite's four directions it faces: down, up, left, right
 
 # ---- body
 var parts: Array = []       # [{kind, name, hp, max, broken, by}]
@@ -49,7 +55,8 @@ var skill := 0.5
 var armor := 0.0
 var evasion := 0.0
 var toughness := 3.0
-var scale_f := 1.0
+var scale_f := 1.35
+var might := 1.0
 var seal_frac := 0.0      # how far a sealing has got (0..1): talismans stuck to its hide weaken it
 
 
@@ -92,11 +99,19 @@ var _t := 0.0
 const ATTACK_TIME := 0.6
 var attack_left := 0.0
 var face := 1.0               # 1 = head to the right, -1 = mirrored toward a target on the left
+## The layered sprite (render/beast_sprite_2d.gd), for bodies whose art exists. Bodies without
+## art yet still use the hand-drawn shapes in _draw().
+var _art: Node2D = null
+var _art_tried := false
+# ---- hand-made (the Monster Builder, tools/monster_builder; scripts/custom_monsters.gd)
+var custom := false         # built by generate_custom() from a builder spec, not rolled
+var custom_id := ""         # the builder's id for it
+var art_dir := ""           # user:// folder with its rendered sheet.png and sheet.json, or "" for the old drawing
 
 
 # ================================================================ generation
 
-func generate_from(seed_in: int, first: bool) -> void:
+func generate_from(seed_in: int, first: bool, art_only := false) -> void:
 	seed_value = seed_in
 	var g := RandomNumberGenerator.new()
 	g.seed = seed_in
@@ -104,7 +119,11 @@ func generate_from(seed_in: int, first: bool) -> void:
 	if first:
 		base_id = "serpent"
 	else:
-		var keys: Array = D.BASES.keys().filter(func(k): return not D.BASES[k].get("rare", false) or g.randf() < 0.25)
+		var keys: Array = D.BASES.keys().filter(func(k): return not D.BASES[k].get("custom_only", false) and (not D.BASES[k].get("rare", false) or g.randf() < 0.25))
+		if art_only:
+			var drawn: Array = keys.filter(func(k): return BeastLook.has_art(k))
+			if not drawn.is_empty():
+				keys = drawn
 		base_id = keys[g.randi_range(0, keys.size() - 1)]
 	var base: Dictionary = D.BASES[base_id]
 	color = base["color"]
@@ -115,9 +134,10 @@ func generate_from(seed_in: int, first: bool) -> void:
 	base_moves = base["moves"].duplicate(true)
 	notes.append(base["feel"])
 	# Size.
-	size_id = "large" if first else _weighted(g, D.SIZES, "weight")
+	size_id = D.SIZES.keys()[0] if first else _weighted(g, D.SIZES, "weight")
 	var sz: Dictionary = D.SIZES[size_id]
 	scale_f = sz["scale"]
+	might = sz["might"]
 	toughness = sz["toughness"]
 	# Parts: the base's own, then 0-3 stacked extras (one per slot).
 	for k in base["parts"]:
@@ -165,6 +185,11 @@ func generate_from(seed_in: int, first: bool) -> void:
 	var asp_pool: Array = D.ASPECTS.keys()
 	for _i in n_asp:
 		var k: String = asp_pool[g.randi_range(0, asp_pool.size() - 1)]
+		# a rare aspect only sticks some of the time; otherwise another is picked in its place
+		var rare: float = float(D.ASPECTS[k].get("rare", 1.0))
+		if rare < 1.0 and asp_pool.size() > 1 and g.randf() > rare:
+			asp_pool.erase(k)
+			k = asp_pool[g.randi_range(0, asp_pool.size() - 1)]
 		asp_pool.erase(k)
 		aspect_ids.append(k)
 		var a: Dictionary = D.ASPECTS[k]
@@ -197,9 +222,122 @@ func generate_from(seed_in: int, first: bool) -> void:
 	tile = GATE
 
 
+## Builds a beast from a Monster Builder spec (monster.json "game"): the builder picks its body,
+## name, element, aspects, size and mind; anything it leaves out is rolled from spec.seed, so the
+## same spec always makes the same beast and saves replay it.
+func generate_custom(spec: Dictionary) -> void:
+	custom = true
+	custom_id = str(spec.get("id", ""))
+	seed_value = int(spec.get("seed", 1))
+	art_dir = str(spec.get("art", ""))
+	var g := RandomNumberGenerator.new()
+	g.seed = seed_value
+	base_id = str(spec.get("base", "serpent"))
+	if not D.BASES.has(base_id):
+		base_id = "serpent"
+	var base: Dictionary = D.BASES[base_id]
+	color = base["color"]
+	belly = base["belly"]
+	skill = base["skill"]
+	speed = base["speed"]
+	flies = base.get("flies", false)
+	armor = float(base.get("armor", 0.0))
+	base_moves = base["moves"].duplicate(true)
+	notes.append(base["feel"])
+	# A chimera's head brings its own animal's head moves and parts.
+	var head_base: String = str(spec.get("head_base", ""))
+	if head_base != "" and head_base != base_id and D.BASES.has(head_base):
+		var head_moves: Array = D.BASES[head_base]["moves"].filter(func(m): return str(m.get("needs", "")) == "head")
+		if not head_moves.is_empty():
+			base_moves = base_moves.filter(func(m): return str(m.get("needs", "")) != "head")
+			for m in head_moves:
+				base_moves.append(m.duplicate(true))
+		skill = (skill + float(D.BASES[head_base]["skill"])) * 0.5
+		notes.append("It wears the head of a %s, as if it had always been its own." % str(D.BASES[head_base]["name"]))
+	size_id = str(spec.get("size", ""))
+	if not D.SIZES.has(size_id):
+		size_id = D.SIZES.keys()[0]
+	var sz: Dictionary = D.SIZES[size_id]
+	scale_f = sz["scale"]
+	might = sz["might"]
+	toughness = sz["toughness"]
+	for k in base["parts"]:
+		_add_part(k)
+	var eye_count := 2
+	for k in spec.get("extras", []):
+		if not D.EXTRAS.has(k) or extra_ids.has(k):
+			continue
+		var e: Dictionary = D.EXTRAS[k]
+		extra_ids.append(k)
+		for p in e.get("add", []):
+			_add_part(p)
+		if e.has("eyes"):
+			eye_count = int(e["eyes"])
+		_apply_layer(e)
+	for _i in eye_count:
+		_add_part("eye")
+	element_id = str(spec.get("element", ""))
+	if not D.ELEMENTS.has(element_id):
+		var el_keys: Array = D.ELEMENTS.keys()
+		element_id = el_keys[g.randi_range(0, el_keys.size() - 1)]
+	var el: Dictionary = D.ELEMENTS[element_id]
+	phase = el["phase"]
+	resist_dmg = el["resist_dmg"]
+	weak_dmg = el["weak_dmg"]
+	color = color.lerp(el["tint"], 0.45)
+	glow = el["glow"]
+	armor += float(el.get("armor", 0.0))
+	evasion += float(el.get("evasion", 0.0))
+	base_moves.append(el["move"])
+	abilities[el["ability"]] = true
+	if el["weakness"] != "":
+		weaknesses.append(el["weakness"])
+	for k in spec.get("aspects", []):
+		if not D.ASPECTS.has(k) or aspect_ids.has(k):
+			continue
+		aspect_ids.append(k)
+		var a: Dictionary = D.ASPECTS[k]
+		if a.has("tint"):
+			color = color.lerp(a["tint"], 0.55)
+		if a.has("aura"):
+			aura = a["aura"]
+		if a.has("ability"):
+			abilities[a["ability"]] = true
+		if a.has("resist"):
+			resist_dmg = a["resist"]
+		value *= float(a.get("value", 1.0))
+		for w in a.get("weak", []):
+			if not weaknesses.has(w):
+				weaknesses.append(w)
+		_apply_layer(a)
+	var picked: Array = spec.get("weaknesses", []).filter(func(w): return D.WEAKNESSES.has(w))
+	for w in picked:
+		if not weaknesses.has(w):
+			weaknesses.append(w)
+	if picked.is_empty():
+		var common: Array = D.COMMON_WEAKNESSES.filter(func(w): return not weaknesses.has(w))
+		if not common.is_empty():
+			weaknesses.append(common[g.randi_range(0, common.size() - 1)])
+	temperament = str(spec.get("temperament", ""))
+	if not D.TEMPERAMENTS.has(temperament):
+		var temps: Array = D.TEMPERAMENTS.keys()
+		temperament = temps[g.randi_range(0, temps.size() - 1)]
+	intelligence = str(spec.get("intelligence", ""))
+	if not D.INTELLIGENCE.has(intelligence):
+		intelligence = "dumb"
+	want = D.TEMPERAMENTS[temperament]["want"]
+	if want == "territory" and abilities.has("eat_qi"):
+		want = "qi"
+	_build_names(g)
+	var nm: String = str(spec.get("name", "")).strip_edges()
+	if nm != "":
+		beast_name = nm
+	tile = GATE
+
+
 func _add_part(kind: String) -> void:
 	var pk: Dictionary = D.PART_KINDS[kind]
-	var hp: float = float(pk["hp"]) * scale_f
+	var hp: float = float(pk["hp"]) * might
 	parts.append({"kind": kind, "name": pk["name"], "hp": hp, "max": hp, "broken": false, "by": -1})
 
 
@@ -223,17 +361,22 @@ func _apply_layer(layer: Dictionary) -> void:
 
 func _build_names(g: RandomNumberGenerator) -> void:
 	var base: Dictionary = D.BASES[base_id]
-	# Display name: part words, then aspect words, then the base ("Horned Darkness Vampire Serpent").
+	# Display name: every part word, every aspect word, the element, then the base
+	# ("Horned Three-Eyed Darkness Vampire Fire Serpent"). Long names are fine; nothing it
+	# rolled is left out.
 	var words: Array = []
 	for k in extra_ids:
 		var w: String = D.EXTRAS[k]["word"]
-		if not words.has(w) and words.size() < 2:
+		if not words.has(w):
 			words.append(w)
 	for k in aspect_ids:
-		words.append(D.ASPECTS[k]["word"])
-	if aspect_ids.size() < 2:
-		words.append(D.ELEMENTS[element_id]["name"])
-	var size_word: String = "" if size_id == "large" else D.SIZES[size_id]["name"] + " "
+		var w: String = D.ASPECTS[k]["word"]
+		if not words.has(w):
+			words.append(w)
+	var el_word: String = D.ELEMENTS[element_id]["name"]
+	if not words.has(el_word):
+		words.append(el_word)
+	var size_word: String = "" if size_id == D.SIZES.keys()[0] else D.SIZES[size_id]["name"] + " "
 	beast_name = size_word + " ".join(PackedStringArray(words + [base["name"]]))
 	# Legend title (§2g): place + feature + mood, in house broken-translation style.
 	var place: String = D.PLACES[g.randi_range(0, D.PLACES.size() - 1)]
@@ -446,6 +589,8 @@ func _choose_part(aim: String):
 
 
 func _on_part_broken(p: Dictionary) -> void:
+	if _art != null:
+		_art.rebuild()   # a broken horn or the last eye drops its layer
 	match p["kind"]:
 		"eye":
 			if is_blind():
@@ -590,7 +735,26 @@ func tick_minute() -> void:
 			break
 		if state == "hunting" and _someone_in_reach():
 			break
+		var next: Vector2i = path.front()
+		if not map.walkable(next):
+			path.clear()
+			_repath = 0.0
+			break
+		if not clear_step(next):
+			break
 		tile = path.pop_front()
+
+
+## Try to pass in the direction of travel. A blocked step costs the rest of
+## this minute, even if the blow opens the gap. Keep the step for next time.
+func clear_step(next: Vector2i) -> bool:
+	var room: String = map.room_at(next)
+	if not map.rooms.has(room) or room == "courtyard" or sim.structures == null:
+		return true
+	var size: Vector2 = D.BODY_CLEARANCE[base_id] * scale_f / TempleMap.TILE
+	var delta_tile := next - tile
+	var across := Vector2i(-delta_tile.y, delta_tile.x)
+	return sim.structures.clear_for_beast(self, next, across, size, room)
 
 
 func _choose_prey():
@@ -638,7 +802,23 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	var to: Vector2 = map.tile_center(tile) - position
+	if to.length() > 1.5:
+		facing4 = dir4(to)
 	position = position.lerp(map.tile_center(tile), minf(1.0, delta * 4.0))
+	if not _art_tried:
+		_art_tried = true
+		if art_dir != "" and CustomMonsters.has_sheet(art_dir):
+			_art = CustomSprite2D.new()
+			add_child(_art)
+			_art.setup(self)
+		elif BeastLook.has_art(base_id) and art_dir == "":
+			_art = BeastSprite2D.new()
+			add_child(_art)
+			_art.setup(self)
+	if _art != null:
+		# The Mantis and the cat already lunge around planted feet in their sheets.
+		_art.position = Vector2.ZERO if base_id in ["mantis", "cat"] else _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
 	if hit_flash > 0.0:
 		hit_flash -= delta
 	if attack_left > 0.0:
@@ -648,11 +828,115 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## The two base arms have stable positions in the generated part list.
+func mantis_arms() -> Array:
+	var arms := []
+	var index := 0
+	for p in parts:
+		if p.kind != "arm":
+			continue
+		if not p.broken:
+			arms.append("arm_left" if index == 0 else "arm_right")
+		index += 1
+		if index == 2:
+			break
+	return arms
+
+
 ## Start the body type's attack toward a target (anything with a position).
 func play_attack(target = null, _move: Dictionary = {}) -> void:
 	attack_left = ATTACK_TIME
+	var fallback := "bite" if str(_move.get("needs", "head")) in ["head", "mouth"] else "crush"
+	attack_anim = _move.get("anim", fallback)
+	if base_id == "mantis":
+		# The sweep leads with the left arm. The paired thrust also works
+		# with only the right arm, so a broken lead arm never swings.
+		var arms := mantis_arms()
+		if arms.is_empty():
+			attack_anim = "idle"
+		elif attack_anim != "scythe" or not arms.has("arm_left"):
+			attack_anim = "praying"
 	if target != null and is_instance_valid(target) and absf(target.position.x - position.x) > 4.0:
 		face = 1.0 if target.position.x > position.x else -1.0
+	if target != null and is_instance_valid(target) and target.position.distance_to(position) > 1.0:
+		facing4 = dir4(target.position - position)
+
+
+## The nearest of the four sprite directions to a flat-map vector (+y is toward the viewer).
+static func dir4(v: Vector2) -> String:
+	if absf(v.x) > absf(v.y):
+		return "right" if v.x > 0.0 else "left"
+	return "down" if v.y > 0.0 else "up"
+
+
+## Everything this beast rolled, for the examine panel, so nothing hides behind the name.
+func traits_text() -> String:
+	var lines: Array = []
+	lines.append("Body: %s %s" % [D.SIZES[size_id]["name"], D.BASES[base_id]["name"]])
+	lines.append("Element: " + str(D.ELEMENTS[element_id]["name"]))
+	if not aspect_ids.is_empty():
+		lines.append("Aspects: " + ", ".join(PackedStringArray(aspect_ids.map(func(k): return str(D.ASPECTS[k]["word"])))))
+	if not extra_ids.is_empty():
+		lines.append("Body parts: " + ", ".join(PackedStringArray(extra_ids.map(func(k): return str(D.EXTRAS[k]["word"])))))
+	var look_now: Dictionary = BeastLook.look_of(self) if BeastLook.has_art(base_id) and not custom else {}
+	if not look_now.is_empty():
+		var marks: Array = []
+		if look_now.get("head", "") != "":
+			marks.append("a %s head" % look_now["head"])
+		for kind in look_now["patterns"]:
+			var pm: Array = look_now["patterns"][kind]
+			var words: String = BeastLook.PATTERN_WORDS.get(pm[0], str(pm[0]))
+			marks.append("%s in %s" % [words, str(pm[1]).replace("natural_", "").replace("natural", "green")])
+		var surface: String = look_now.get("surface", "")
+		if surface != "":
+			var sw: String = BeastLook.SURFACE_WORDS.get(surface, surface)
+			if look_now.get("filler", "") != look_now["material"]:
+				sw += " with %s in its cracks" % str(look_now["filler"]).replace("burning", "fire")
+			marks.append(sw)
+		for om in look_now.get("overlays", []):
+			var ow: String = BeastLook.OVERLAY_WORDS.get(om[0], str(om[0]))
+			if not marks.has(ow):
+				marks.append(ow)
+		lines.append("Markings: " + ", ".join(PackedStringArray(marks)))
+		var hs: String = look_now.get("horn_style", "")
+		if hs != "":
+			lines.append("Horns: " + str(BeastLook.HORN_STYLE_WORDS.get(hs, hs)))
+		var ws: String = look_now.get("wing_style", "")
+		if ws != "":
+			lines.append("Wings: " + str(BeastLook.WING_STYLE_WORDS.get(ws, ws)))
+		var tl: String = str(look_now.get("tail", "")).trim_prefix("tail_")
+		if tl != "":
+			lines.append("Tail: " + str(BeastLook.TAIL_STYLE_WORDS.get(tl, tl)))
+		var ss: String = look_now.get("spine_style", "")
+		if ss != "":
+			lines.append("Spines: " + str(BeastLook.SPINE_STYLE_WORDS.get(ss, ss)))
+		if look_now.get("eyes", "") != "" or look_now.get("overlays", []).any(func(om): return str(om[0]).begins_with("ovl_eyes")):
+			var st: String = look_now.get("eye_style", "slit")
+			lines.append("Eyes: " + str(BeastLook.EYE_STYLE_WORDS.get(st, st)))
+	return "\n".join(PackedStringArray(lines))
+
+
+## Which animation the layered sprite should show, and the frame if the moment picks it:
+## [anim, frame], frame -1 meaning "play it on its own clock". Attacks follow the strike's
+## timing exactly so the lunge frame lands on the hit.
+func anim_frame() -> Array:
+	if state == "slain":
+		return ["idle", 0]
+	if attack_left > 0.0:
+		var k := 1.0 - attack_left / ATTACK_TIME
+		var f := 0
+		if k < 0.35:
+			f = 0 if k < 0.18 else 1
+		elif k < 0.5:
+			f = 2
+		elif k < 0.62:
+			f = 3
+		else:
+			f = 4 if k < 0.82 else 5
+		return [attack_anim, f]
+	if map != null and position.distance_to(map.tile_center(tile)) > 1.5:
+		return ["move", -1]
+	return ["idle", -1]
 
 
 ## How far into the strike: below 0 is the wind-up, 1 is full reach, then back to rest.
@@ -675,7 +959,9 @@ func _attack_offset(s: float) -> Vector2:
 			return Vector2(22.0 * s, -12.0 * up)
 		"ox":
 			return Vector2(16.0 * s, 0.0)
-		"serpent", "dragon":
+		"serpent":
+			return Vector2(2.0 * s, 0.0)   # the sprite's own lunge does the rest
+		"dragon":
 			return Vector2(6.0 * s, 0.0)
 		"centipede", "carp":
 			return Vector2(10.0 * s, -4.0 * up)
@@ -696,7 +982,7 @@ func _attack_pose(a: Dictionary, s: float) -> void:
 			arr.append(p + d)
 		a[key] = arr
 	match base_id:
-		"serpent", "dragon":
+		"dragon":
 			mv.call("head", Vector2(34.0 * s, -6.0 * s))
 		"centipede":
 			mv.call("head", Vector2(20.0 * s, 4.0 * s))
@@ -733,6 +1019,9 @@ func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
 func _draw() -> void:
 	var dead := state == "slain"
 	var alive := not dead
+	if _art != null:
+		_draw_overlays(alive)
+		return
 	var body := color if alive else color.darkened(0.5)
 	if look.get("translucent", false):
 		body.a = 0.55
@@ -847,6 +1136,12 @@ func _draw() -> void:
 		var c: Vector2 = a["center"] + Vector2(-18 + (i * 7) % 36, -8 + (i * 5) % 16)
 		draw_line(c, c + Vector2(6, 4), Color(0.55, 0.05, 0.05), 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_overlays(alive)
+
+
+## What sits on top of the beast whatever draws its body: hit and seal rings, talismans,
+## the health bar, its name and what it says.
+func _draw_overlays(alive: bool) -> void:
 	if hit_flash > 0.0:
 		draw_arc(Vector2.ZERO, 44 * scale_f, 0, TAU, 24, Color(1, 0.2, 0.2, 0.8), 3.0)
 	if state == "sealed":
@@ -864,7 +1159,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Health bar, name and speech.
 	var font := ThemeDB.fallback_font
-	var top := -58.0 * scale_f
+	var top := (-80.0 if _art != null else -58.0) * scale_f
 	draw_rect(Rect2(Vector2(-40, top), Vector2(80, 6)), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(Vector2(-40, top), Vector2(80 * health(), 6)), Color(0.85, 0.2, 0.2))
 	draw_string(font, Vector2(-140, top - 6), beast_name, HORIZONTAL_ALIGNMENT_CENTER, 280, 13, Color(1, 0.85, 0.8))
@@ -877,12 +1172,6 @@ func _body_anchors(tt: float) -> Dictionary:
 	var a := {"center": Vector2.ZERO, "head": Vector2(30, -6), "head_r": 12.0, "tail": Vector2(-30, 0), "back": Vector2(0, -12),
 		"legs": [Vector2(-16, 14), Vector2(16, 14), Vector2(-8, 16), Vector2(8, 16)], "arms": [Vector2(14, -2), Vector2(18, 2)]}
 	match base_id:
-		"serpent":
-			a["head"] = Vector2(48, sin(tt * 4.0) * 8.0)
-			a["head_r"] = 15.0
-			a["tail"] = Vector2(-62, sin(tt * 4.0 + 7.7) * 8.0)
-			a["legs"] = [Vector2(20, 10), Vector2(0, 10), Vector2(-20, 10), Vector2(-40, 10)]
-			a["back"] = Vector2(-10, -8)
 		"cat":
 			a["head"] = Vector2(34, -14)
 			a["head_r"] = 13.0
@@ -943,18 +1232,22 @@ func _body_anchors(tt: float) -> Dictionary:
 
 func _draw_body(a: Dictionary, body: Color, bel: Color, dark: Color, tt: float) -> void:
 	match base_id:
-		"serpent", "dragon":
-			var n := 12 if base_id == "serpent" else 14
-			var freq := 4.0 if base_id == "serpent" else 3.0
-			var amp := 8.0 if base_id == "serpent" else 10.0
+		"tortoise":   # only seen if a hand-made tortoise's art is missing
+			_ellipse(Vector2(0, 6), 34, 12, bel)
+			_ellipse(Vector2(0, -6), 32, 20, body.darkened(0.15))
+			for i in 4:
+				draw_arc(Vector2(-18 + i * 12, -6), 7, PI, TAU, 6, dark, 2.0)
+		"dragon":
+			var n := 14
+			var freq := 3.0
+			var amp := 10.0
 			for i in range(n - 1, -1, -1):
-				var p := Vector2(40.0 - i * 9.0 + (8.0 if base_id == "dragon" else 0.0), sin(tt * freq + i * 0.7) * amp)
+				var p := Vector2(48.0 - i * 9.0, sin(tt * freq + i * 0.7) * amp)
 				var r := 13.0 - i * 0.6
 				draw_circle(p, r, body)
 				draw_circle(p + Vector2(0, r * 0.4), r * 0.5, bel)
-			if base_id == "dragon" or look.get("mane", false):
-				for i in 6:
-					draw_line(Vector2(36 - i * 9, sin(tt * freq + i * 0.7) * amp - 10), Vector2(30 - i * 9, sin(tt * freq + i * 0.7) * amp - 18), Color(0.9, 0.7, 0.3), 2.0)
+			for i in 6:
+				draw_line(Vector2(36 - i * 9, sin(tt * freq + i * 0.7) * amp - 10), Vector2(30 - i * 9, sin(tt * freq + i * 0.7) * amp - 18), Color(0.9, 0.7, 0.3), 2.0)
 		"cat":
 			_ellipse(Vector2.ZERO, 32, 16, body)
 			_ellipse(Vector2(0, 6), 22, 8, bel)

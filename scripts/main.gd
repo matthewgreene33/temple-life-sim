@@ -3,6 +3,8 @@ extends Node2D
 ## Owns the clock, the map, the cast, the notice board and the event feed, and resolves
 ## anything that involves more than one disciple (seating, gossip, theft, praise).
 
+const TempleTraitsScript = preload("res://scripts/worldgen/temple_traits.gd")
+const TempleFeaturesScript = preload("res://scripts/temple_features.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Disciple = preload("res://scripts/disciple.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
@@ -16,6 +18,7 @@ const Clans = preload("res://scripts/worldgen/clans.gd")
 const MindSystem = preload("res://scripts/mind/mind_system.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
+const Lineage = preload("res://scripts/lineage.gd")
 const Season = preload("res://scripts/season.gd")
 const Kitchen = preload("res://scripts/kitchen.gd")
 const Elders = preload("res://scripts/elders.gd")
@@ -47,6 +50,7 @@ const GameSetup = preload("res://scripts/game_setup.gd")
 const HistorySim = preload("res://scripts/history_sim.gd")
 const GameMenu = preload("res://scripts/ui/game_menu.gd")
 const DebugMenu = preload("res://scripts/ui/debug_menu.gd")
+const BugNote = preload("res://scripts/ui/bug_note.gd")
 const Settings = preload("res://scripts/ui/title/settings.gd")
 const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
 const SeasonSave = preload("res://scripts/save/season_save.gd")
@@ -55,6 +59,8 @@ const CombatView = preload("res://scripts/combat_view/combat_view.gd")
 const Standing = preload("res://scripts/standing.gd")
 const Animals = preload("res://scripts/animals.gd")
 const Authority = preload("res://scripts/authority.gd")
+const SeasonDirector = preload("res://scripts/season_director.gd")
+const Visitors = preload("res://scripts/visitors/visitors.gd")
 
 ## 0 = pick a random seed each Season. Set a number to replay the same Season.
 @export var season_seed := 0
@@ -117,11 +123,16 @@ var weather             # the same weather object as outdoors.weather, for other
 var rituals
 var crime        # theft, clues and the grudge ladder (crime.gd)
 var law          # the Hall of Discipline (discipline.gd)
+var lineage      # masters and personal disciples, secret manuals, forced qi (lineage.gd)
 var word         # witnesses walking to an Elder with news of a misdeed (word.gd)
 var clans                      # the world's real clans, seen through the adapter the kin systems read
 var kin                        # ghosts, letters from home, family feuds (scripts/kin/)
 var structures   # breakable temple, Hall of Works and the Guardian Array (structures.gd)
+var features     # what this temple's character does to play (temple_features.gd)
 var chronicle             # the Season's Chronicle (scripts/chronicle/chronicle.gd)
+var director              # pacing: which storylines this Season gets (scripts/season_director.gd)
+var pacing                # the same object as director (other systems ask for it by either name)
+var visitors              # visiting sects, envoys, pilgrims and petitioners (scripts/visitors/)
 var beasts_seen := 0
 var beast_at := -1.0
 var map
@@ -141,7 +152,10 @@ var gear                       # hands, scabbards, sleeves, containers, things o
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
+static var diorama_on := true   # the diorama view is the default; O turns it off, and that choice carries to the next Season
+var diorama_view               # O: the lit HD-2D diorama view of the Season (scripts/render/diorama_view.gd)
 var debug_menu                 # F1: spawn instruments and other things for testing (scripts/ui/debug_menu.gd)
+var bug_note                   # F2: write a bug report or note, saved with a screenshot and context (scripts/ui/bug_note.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
 var music                      # instruments, playing, listening (scripts/music/music_system.gd)
@@ -274,6 +288,8 @@ func _ready() -> void:
 	add_child(env)   # before the cast, so fire is drawn under people (smoke draws over them)
 	env.setup(map, self, s)
 	env.env_event.connect(_on_env_event)
+	director = SeasonDirector.new(self, rng)
+	pacing = director
 	combat = Combat.new()
 	combat.sim = self
 	combat.rng = rng
@@ -382,8 +398,16 @@ func _ready() -> void:
 	add_child(season)
 	season.setup()
 	rituals.setup(self)
+	features = TempleFeaturesScript.new()
+	add_child(features)
+	features.setup(self)
+	visitors = Visitors.new()
+	add_child(visitors)
+	visitors.setup(self)
 
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
+	if features.intro() != "":
+		log_event(features.intro(), true)
 	log_event("This temple's cultivation centres on [b]%s[/b]. Praying before it at dawn brings %s." % [focus["name"], focus["blessing_text"]], true)
 	if not temple.is_empty():
 		for line in WorldGen.intro_lines(temple):
@@ -396,6 +420,8 @@ func _ready() -> void:
 			log_event("%s: %s" % ["Last year" if int(e["ago"]) == 1 else "%d years ago" % int(e["ago"]), e["text"]], true)
 	law = Discipline.new()
 	law.setup(self)
+	lineage = Lineage.new()
+	lineage.setup(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
 	authority = Authority.new()
@@ -420,6 +446,11 @@ func _ready() -> void:
 	debug_menu = DebugMenu.new()
 	debug_menu.sim = self
 	add_child(debug_menu)
+	bug_note = BugNote.new()
+	bug_note.sim = self
+	add_child(bug_note)
+	if diorama_on and DisplayServer.get_name() != "headless":   # tests and tools stay on the flat map
+		toggle_diorama()
 	if replay.is_empty() and (GameSetup.active or Settings.loaded):
 		set_speed(Settings.start_speed)
 	ui.refresh()
@@ -573,6 +604,8 @@ func _sim_step(m: float) -> void:
 		d.tick(m)
 	combat.step(m)
 	cultivation.step(m)
+	if lineage != null:
+		lineage.step(m)
 	progression.step(m)
 	season.step(m)
 	kitchen.step(m)
@@ -595,6 +628,8 @@ func _sim_step(m: float) -> void:
 	if live_confrontations:
 		word.step_confrontations()
 	mode.check_conversation()
+	if visitors != null:
+		visitors.step(m)
 
 
 func _once(key: String) -> bool:
@@ -673,6 +708,17 @@ func _apply_courtyard_theme() -> void:
 ## and roof, shaped by what the building is, how rich the temple is and a little random jitter
 ## so no two buildings match exactly.
 func _make_building_styles() -> void:
+	# A generated temple has a colour theme (temple_traits.gd): every building takes its colours
+	# from it, with a little variation, so the whole temple belongs together.
+	if map.traits.has("theme"):
+		for id in map.rooms.keys():
+			if id == "courtyard":
+				continue
+			var c: Dictionary = TempleTraitsScript.building_colours(map.traits, id, season_seed)
+			map.building_styles[id] = {"wall": "wall_white", "tint": Color(c["wall"]) / Color(0.86, 0.83, 0.76),
+				"roof_tint": Color(c["roof"]) / Color(0.55, 0.56, 0.60), "gold": c["gold"], "pillar": c["pillar"],
+				"band": c["band"], "wall_name": c["theme_name"], "roof_name": c["theme_name"]}
+		return
 	var wealth: float = float(temple.get("wealth", 0.5)) if not temple.is_empty() else 0.5
 	var walls := [
 		{"wall": "wall_white", "tint": Color(1.0, 0.97, 0.9), "name": "whitewash"},
@@ -749,7 +795,10 @@ func _new_day() -> void:
 	# Beasts (procedural, Forgotten Beast style): the first one always comes on day 2.
 	if day() == 2 and beasts_seen == 0:
 		beast_at = (day() - 1) * 1440.0 + 900.0
-	elif day() > 2 and combat.beast == null and rng.randf() < 0.25:
+	elif day() > 2 and combat.beast == null and rng.randf() < (features.beast_chance() if features != null else 0.25) \
+			and (director == null or director.request("wandering_beast", 0.7, 3)):
+		if director != null:
+			director.note("wandering_beast")
 		beast_at = (day() - 1) * 1440.0 + rng.randf_range(540.0, 1080.0)
 	map.forget_old_prints(total_minutes, 2880.0)
 	env.new_day()
@@ -766,6 +815,8 @@ func _new_day() -> void:
 	if authority != null:
 		authority.new_day()
 	SwordSpirit.new_day(self)   # sword spirits lean on their wielders; word of blades spreads
+	if visitors != null:
+		visitors.new_day()
 
 
 # ---------------------------------------------------------------- fire, smoke and temperature
@@ -1286,7 +1337,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
-				_click(get_global_mouse_position())
+				_click(mouse_world())
 			MOUSE_BUTTON_WHEEL_UP:
 				if _mouse_over_panel():
 					return
@@ -1342,12 +1393,38 @@ func _unhandled_input(event: InputEvent) -> void:
 				open_chronicle()
 			KEY_Z:
 				chronicle.open_archive()
+			KEY_O:
+				toggle_diorama()
 			KEY_ESCAPE:
 				if selected == null and info.is_empty() and not ui.board.visible:
 					game_menu.open()
 					return
 				select(null)
 				ui.close_board()
+
+
+## O: switch between the lit HD-2D diorama (the default view) and the flat map (scripts/render/diorama_view.gd).
+## The view's script is loaded only when it is first wanted, so a problem in it can't stop the
+## rest of the game from starting. The choice is remembered for the next Season.
+func toggle_diorama() -> void:
+	if diorama_view == null:
+		var script = load("res://scripts/render/diorama_view.gd")
+		if script == null or not script.can_instantiate():
+			log_event("The diorama view could not be loaded.", true)
+			return
+		diorama_view = script.new()
+		add_child(diorama_view)
+		diorama_view.setup(self)
+	diorama_view.show_view(not diorama_view.visible)
+	diorama_on = diorama_view.visible
+
+
+## Where the mouse points in the flat world, in pixels. In the diorama view the 3D camera's ray
+## is cast onto the ground, so clicks land on what you see.
+func mouse_world() -> Vector2:
+	if diorama_view != null and diorama_view.visible:
+		return diorama_view.screen_to_world(get_viewport().get_mouse_position())
+	return get_global_mouse_position()
 
 
 ## True when the cursor is over a side panel (inspect, feed, board...), so the wheel scrolls
@@ -1431,6 +1508,8 @@ func creature_info(n) -> Dictionary:
 	if n.has_method("combat_skill") and n.get("beast_name") != null:   # a Great Beast
 		var b = n
 		var body: String = str(b.legend) if str(b.legend) != "" else "Nobody knows where it came from."
+		if b.has_method("traits_text"):
+			body += "\n\n" + b.traits_text()
 		return {"title": b.title if str(b.title) != "" else "The " + b.beast_name, "sub": "Great Beast: " + b.beast_name, "body": body}
 	if n.get("display_name") != null:   # someone from outside the walls
 		var state: String = {"down": "Down and not getting up.", "fleeing": "Running for the gate.", "gone": "Gone."}.get(n.state, "Here to fight.")

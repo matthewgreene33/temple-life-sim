@@ -213,6 +213,70 @@ BEAST_ASPECTS = {   # body, belly, stripes, horns, organics(eye, slit, tongue, f
     'jade':     ('#5fae86', '#c9ead2', '#2f7a5a', '#e6f2d8', ('#e8fff0', '#2f7a5a', '#5fae86', '#e6f2d8'), 40, 160),
     'golden':   ('#d6a63a', '#f2dc8a', '#9a6a1a', '#fff0b0', ('#3a2a10', '#000000', '#b0303a', '#fffbe8'), 0, 60),
     'burning':  (None, '#ffd060', '#7a1a0a', '#2a1a14', ('#fffbe0', '#ff8020', '#ffd060', '#fff0c0'), 200, 255),
+    # more natural hides, so ordinary beasts aren't all green
+    'natural_brown': ('#7a5a36', '#d8c08a', '#3e2a18', '#d9cdb0', ('#e8c23a', '#1a1208', '#b0303a', '#f4efe0'), 0, 120),
+    'natural_black': ('#2c2c30', '#8a8a86', '#e8e4d8', '#c8c2b0', ('#d8d0a0', '#1a1208', '#b0303a', '#f4efe0'), 0, 120),
+    'natural_red':   ('#a8402a', '#e8c090', '#2a1a14', '#d9cdb0', ('#f0e050', '#1a1208', '#7a1020', '#f4efe0'), 0, 120),
+    'natural_slate': ('#4a5a6a', '#c0c8c0', '#22303a', '#d0d4d0', ('#e8a03a', '#1a1208', '#b0303a', '#f4efe0'), 0, 120),
+    # materials from elements, aspects and coverings (great-beasts.md: one material wins)
+    'frost':    ('#a9cfe6', '#e8f6ff', '#6e9fc4', '#f0faff', ('#e8ffff', '#2a6a9a', '#4a6a8a', '#ffffff'), 30, 200),
+    'bronze':   ('#9a6a32', '#c9a060', '#5e3c1a', '#e0c080', ('#f0d070', '#2a1a08', '#7a2a2a', '#f4e8c8'), 0, 120),
+    'stone':    ('#8a857a', '#b5ae9e', '#5a564e', '#c8c2b2', ('#d8c890', '#2a2620', '#6a3a3a', '#e8e2d2'), 0, 80),
+    'thicket':  ('#4f6a2e', '#a3a060', '#2e3f1a', '#8a6a3a', ('#f0e050', '#1a1a08', '#8a3a2a', '#e8e0c0'), 0, 120),
+    'plague':   ('#7f8a3e', '#c2b86a', '#4a3f1e', '#d2c8a0', ('#f0f050', '#3a2a08', '#7a5a20', '#d8d0a0'), 0, 150),
+    'mist':     ('#b8bcc4', '#e4e6ea', '#8a90a0', '#f0f0f4', ('#e8f0ff', '#6a7a9a', '#8a7a8a', '#ffffff'), 40, 180),
+    'thunder':  ('#e8e8f0', '#fff8d0', '#6a6aa0', '#fff0a0', ('#fffbb0', '#ffffff', '#a06aa0', '#ffffff'), 30, 255),
+    'ink':      ('#141418', '#3a3a42', '#000000', '#2a2a30', ('#e8e8e8', '#000000', '#5a1a2a', '#e8e8e8'), 0, 200),
+    'bone':     ('#d8d0b8', '#ece4cc', '#a89a7a', '#f4eee0', ('#3a2a18', '#000000', '#7a3030', '#fff8e8'), 0, 60),
+    'ghost':    ('#b8d0f0', '#e0ecff', '#8aa8d8', '#f0f6ff', ('#ffffff', '#8ab0ff', '#a0b8e0', '#ffffff'), 120, 255),
+    'thousand_eye': ('#b0806e', '#e2c2b0', '#6e4038', '#e8dcc8', ('#e8c23a', '#1a1208', '#b0303a', '#f4efe0'), 0, 140),
+}
+
+# Eye styles. Eye art uses slot 8 iris, 9 slit, 12 round pupil, 13 facets, 14 shine, 3 lid;
+# each style is a palette row that says which of those show and how they glow. The natural
+# styles take the material's own eye colours; the elemental ones have their own, so any beast
+# can roll them. Values: {slot: colour or 'iris'/'pupil'/'dark'}, glow per slot.
+EYE_STYLES = {
+    'slit':     ({8: 'iris', 9: 'pupil', 12: 'iris', 13: 'iris', 14: '#fffbe8'}, None),
+    'round':    ({8: 'iris', 9: 'pupil', 12: 'pupil', 13: 'iris', 14: '#fffbe8'}, None),
+    'compound': ({8: 'dark', 9: 'dark', 12: 'dark', 13: 'iris', 14: '#ffffff'}, {13: 'eye'}),
+    'socket':   ({8: '#1a0e0c', 9: '#050304', 12: '#050304', 13: '#120a08', 14: '#1a0e0c'}, {}),
+    'glow':     ({8: 'bright', 9: 'bright', 12: 'bright', 13: 'bright', 14: '#ffffff'}, {8: 255, 9: 255, 12: 255, 13: 255, 14: 255}),
+    'fire':     ({8: '#ff7a1a', 9: '#fff0a0', 12: '#ffb040', 13: '#ff9a2a', 14: '#fff8d8'}, {8: 255, 9: 255, 12: 255, 13: 255, 14: 255}),
+    'frost':    ({8: '#9ad8f8', 9: '#ffffff', 12: '#d8f4ff', 13: '#78c0ec', 14: '#ffffff'}, {8: 150, 9: 200, 12: 170, 13: 150, 14: 220}),
+    'thunder':  ({8: '#f0e870', 9: '#ffffff', 12: '#fff6b0', 13: '#ffe040', 14: '#ffffff'}, {8: 255, 9: 255, 12: 255, 13: 255, 14: 255}),
+    'mist':     ({8: '#c4c8d0', 9: '#dfe2e8', 12: '#d0d4da', 13: '#b4b8c0', 14: '#f4f6f8'}, {8: 50, 9: 60, 12: 60, 13: 50, 14: 80}),
+    'jade':     ({8: '#5fd09a', 9: '#0e3a26', 12: '#0e3a26', 13: '#8af0c0', 14: '#e8fff0'}, {8: 90, 13: 120, 14: 120}),
+    'ink':      ({8: '#08080a', 9: '#000000', 12: '#000000', 13: '#141418', 14: '#ffffff'}, {}),
+    'plague':   ({8: '#c8d040', 9: '#2a1e08', 12: '#6a7020', 13: '#9aa030', 14: '#f0f4b0'}, {8: 110, 12: 60, 13: 90}),
+}
+NATURAL_EYES = ('slit', 'round', 'compound', 'socket', 'glow')
+
+
+def eye_row(org_row, org_glow, org, geye, style):
+    slots, glow = EYE_STYLES[style]
+    r, g = list(org_row), list(org_glow)
+    iris, pupil = _hex(org[0]), _hex(org[1])
+    named = {'iris': iris, 'pupil': pupil, 'dark': tuple(c * 0.3 for c in iris),
+             'bright': tuple(min(1.0, c * 0.6 + 0.4) for c in iris)}
+    for k, v in slots.items():
+        c = named[v] if v in named else _hex(v)
+        r[k] = (*[int(round(x * 255)) for x in c], 255)
+    r[3] = (40, 24, 20, 255)   # the lid round each eye on an eye-covered hide
+    if glow is None:           # natural colours keep the material's own eye glow
+        g[9], g[12], g[13], g[14] = 0, (g[8] if style == 'slit' else 0), g[8], 0   # pupils never glow
+    else:
+        g = [0] * 16
+        for k, v in glow.items():
+            g[k] = geye if v == 'eye' else v
+    return r, g
+
+
+BEAST_FILL = {   # colour and glow a material has when it fills cracks
+    'frost': ('#d8f4ff', 70), 'burning': ('fire', 255), 'golden': ('#ffcc44', 60), 'bronze': ('#d89a4a', 30),
+    'jade': ('#7fe0b0', 60), 'thicket': ('#5f8a2a', 0), 'plague': ('#b8d040', 150), 'thunder': ('#eef2ff', 255),
+    'ghost': ('#c8e0ff', 160), 'mist': ('#e4e6ea', 40), 'darkness': ('#121016', 0), 'ink': ('#050506', 0),
+    'vampire': ('#b01828', 120),
 }
 
 
@@ -229,6 +293,18 @@ def beast_rows(aspect):
     r, g = glow_row(ramp('#000000'), 0, {8: org[0], 9: org[1], 10: org[2], 11: org[3]})
     g[8] = geye; g[9] = geye // 2
     out['organics'] = (r, g)
+    for st in EYE_STYLES:
+        out['eyes_' + st] = eye_row(r, g, org, geye, st)
+    # how this material looks filling another hide's cracks (ice, lava, moss, gold...);
+    # a material that doesn't fill uses its own darkest shades for its cracks
+    fc, fg = BEAST_FILL.get(aspect, (None, 0))
+    if fc is None:
+        dark = _hex(body) if isinstance(body, str) else (0.3, 0.2, 0.2)
+        out['fill'] = glow_row(ramp(tuple(c * 0.42 for c in dark), spread=0.5), 0)
+    elif fc == 'fire':
+        out['fill'] = glow_row(fire_ramp(), fg)
+    else:
+        out['fill'] = glow_row(ramp(fc, spread=0.45), fg)
     return out
 
 

@@ -1,0 +1,35 @@
+{
+ "game": {
+  "seed": 915838,
+  "base": "mantis",
+  "name": "Sand Reaper",
+  "art": "monsters/jade_reaper",
+  "id": "jade_reaper",
+  "come": true
+ },
+ "builder": {
+  "id": "jade_reaper",
+  "name": "Sand Reaper",
+  "come": true,
+  "game": {
+   "seed": 915838
+  },
+  "animal": "mantis",
+  "chimera": false,
+  "spec": {
+   "body": "leaf",
+   "head": "arrowhead",
+   "jaw": "antler_jaw",
+   "antenna": "feather",
+   "scythe": "scimitar",
+   "eyes": "eclipse",
+   "pattern": "spots",
+   "body_accessory": "Carapace",
+   "scythe_accessory": "Serrated spine",
+   "overlays": [
+    "plague"
+   ],
+   "material": "bronze"
+  }
+ }
+}

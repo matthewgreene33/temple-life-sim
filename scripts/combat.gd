@@ -112,7 +112,76 @@ func _evasion(f) -> float:
 		e += float(f.style.get("guard", 0.0))
 	if _guard.has(f.get_instance_id()):
 		e += 0.15
+	var bd = _blade_data(f)
+	if bd != null:
+		e += bd.evasion   # nine tassels, a shadow that clings to the blade
 	return e
+
+
+# ---------------------------------------------------------------- legendary blades in a fight
+
+## The blade.gd behind someone's legendary blade, or null.
+func _blade_data(f):
+	if not ("blade" in f) or f.blade == null or not (f.blade is Dictionary):
+		return null
+	return f.blade.get("data", null)
+
+
+## What a blade's banes look at (blade.gd bane_check).
+func _bane_ctx(att, def) -> Dictionary:
+	var m: float = sim.minute_of_day()
+	var ctx := {"day": m > 360.0 and m < 1110.0, "today": sim.day()}
+	if sim.get("weather") != null:
+		ctx["rain"] = sim.weather.is_raining()
+	if def is Beast:
+		ctx["target_phase"] = def.phase
+		ctx["target_kind"] = BD.BASES[def.base_id]["name"]
+	elif "style" in def:
+		ctx["target_phase"] = str(def.style.get("element", ""))
+	if att.has_method("tv"):
+		ctx["honesty"] = att.tv("honesty")
+		ctx["kindness"] = att.tv("kindness")
+	return ctx
+
+
+## A blow struck with a legendary blade: its hidden banes may weaken it (and be seen for the first
+## time), and a beast it carries the weakness for flinches from it (great-beasts.md §2f, found by
+## watching). Returns the damage multiplier.
+func _blade_blow(att, def, move: Dictionary, bd) -> float:
+	var mult := 1.0
+	var bc: Dictionary = bd.bane_check(_bane_ctx(att, def))
+	if float(bc["mult"]) < 1.0:
+		mult *= float(bc["mult"])
+		if bd.learn_bane(str(bc["bane"])):
+			sim.log_event("%s's blade, %s, %s. Nobody knew it did that." % [att.label(), bd.blade_name, bd.BANES[bc["bane"]]["flinch"]], true)
+	if def is Beast:
+		for w in move.get("counters", []):
+			if def.weaknesses.has(w) and BD.WEAKNESSES.has(w):
+				mult *= float(BD.WEAKNESSES[w]["mult"])
+				if encounter != null and encounter.lore.has(def.seed_value) and not encounter.lore[def.seed_value]["known"].has(w):
+					sim.log_event("The %s %s as %s bites!" % [def.beast_name, BD.WEAKNESSES[w]["flinch"], bd.blade_name], true)
+					encounter.learn(def, w, "watching %s strike it" % bd.blade_name, att)
+				break
+	return mult
+
+
+## Blades are worn part by part, the way beasts are hurt: hard hides chip edges, a parried claw
+## snaps a tip. The look on the wielder's back follows.
+func _blade_wear(d, bd, amount: float, by: String) -> void:
+	var res: Dictionary = bd.wear(rng, amount, "", by)
+	if res.is_empty():
+		return
+	var lk = d.blade.get("look", null)
+	if lk is Dictionary:
+		lk["broken"] = bd.broken_parts()
+		lk["chipped"] = bd.chipped_parts()
+		lk["snapped"] = bd.is_broken()
+	if not res["broke"]:
+		return
+	if str(res["text"]) != "":
+		sim.log_event(str(res["text"]), true)
+	if d.has_method("add_memory"):
+		d.add_memory("%s was damaged fighting %s." % [bd.blade_name, by], 0.5)
 
 
 ## Formations (great-beasts.md §4): disciples who like each other fight a beast better side by side.
@@ -170,6 +239,9 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		amount *= 0.4
 	if att is Beast:
 		amount *= 1.0 - 0.12 * att.seal_quarters()   # talismans on its hide weaken its blows
+	var att_blade = _blade_data(att) if move.get("blade", false) else null
+	if att_blade != null and kind != "spar":
+		amount *= _blade_blow(att, def, move, att_blade)
 	var dealt := 0.0
 	var part_txt := ""
 	var note := ""
@@ -182,6 +254,12 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		# Spines and thorns hurt bare hands.
 		if def.has_ability("thorns") and "style" in att and att.style.get("family", "") in ["fist", "palm", "leg"] and not move.get("blade", false):
 			att.take_hit("cut", 0.02)
+		# Hard hides and plates chip blades.
+		if att_blade != null and rng.randf() < 0.05 + float(def.armor) * 0.3:
+			_blade_wear(att, att_blade, 0.2 + float(def.armor), "the " + def.beast_name)
+		if att_blade != null and def.is_down():
+			att_blade.feed(sim.day())
+			att_blade.on_event("kill_beast", att.id)
 	elif att is Beast:
 		var p: float = MA.phase_mult(move.get("element", ""), def.style.get("element", "") if "style" in def else "")
 		dealt = def.take_hit(move["dmg"], amount * p)
@@ -189,6 +267,10 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		limb_line = def.hurt_limb(limb_part, dealt * 2.0) if "limbs" in def else ""
 		if move.get("poison", false):
 			dealt += def.take_hit("internal", amount * 0.3)
+		# A legendary blade raised to meet the blow takes some of it.
+		var def_blade = _blade_data(def)
+		if def_blade != null and rng.randf() < 0.06:
+			_blade_wear(def, def_blade, 0.3 + float(move.get("power", 1.0)) * 0.2, "the " + att.beast_name)
 		# A beast does not stop at Down. The worse the wounds, the likelier it finishes them.
 		if def.is_down() and not def.get("dead") and def.has_method("die"):
 			if rng.randf() < 0.15 + 0.6 * maxf(0.0, def.raw_wounds() - 1.0):

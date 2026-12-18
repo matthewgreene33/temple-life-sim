@@ -1,0 +1,36 @@
+{
+  "seed": 2816078180,
+  "spec": {
+    "body": "arched",
+    "head": "domed",
+    "jaw": "hooked",
+    "antenna": "classic",
+    "scythe": "thorn",
+    "eyes": "opal",
+    "material": "living_ink",
+    "overlays": [
+      "thousand_eyed"
+    ],
+    "pattern": "",
+    "accessories": [
+      "Petal frills"
+    ],
+    "accessory_material": "",
+    "blade": "",
+    "hilt": "brass",
+    "arm_material": "",
+    "jaw_material": "",
+    "pools": true,
+    "remove": [],
+    "anim": "groom_idle",
+    "frame": 0,
+    "yaw": -25,
+    "volume": null,
+    "effects": null,
+    "surface_overlay": null,
+    "inherit_accessory_materials": true
+  },
+  "fps": 4,
+  "frames": 16,
+  "pose_source": "mantis_grooming_preview.py"
+}

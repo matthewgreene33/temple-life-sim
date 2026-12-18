@@ -1,0 +1,175 @@
+{
+  "R0": {
+    "name": "Smooth edge",
+    "desc": "No segmented marginals; plain continuous rim",
+    "overrides": {
+      "rimseg": false,
+      "serr": 0.0,
+      "flare": 0.05,
+      "thick": 2.2,
+      "skirt": 1.6,
+      "mw": 7.8
+    }
+  },
+  "R1": {
+    "name": "Smooth flare",
+    "desc": "Continuous rim with stronger outward flare",
+    "overrides": {
+      "rimseg": false,
+      "serr": 0.0,
+      "flare": 0.16,
+      "fh": 10.0,
+      "thick": 2.6,
+      "skirt": 2.2,
+      "mw": 7.8
+    }
+  },
+  "R2": {
+    "name": "Segmented low",
+    "desc": "Subtle marginal plates",
+    "overrides": {
+      "rimseg": true,
+      "serr": 0.35,
+      "flare": 0.05,
+      "thick": 2.2,
+      "skirt": 1.6,
+      "mw": 6.2
+    }
+  },
+  "R3": {
+    "name": "Segmented bold",
+    "desc": "Taller, clearer marginal plates",
+    "overrides": {
+      "rimseg": true,
+      "serr": 0.75,
+      "flare": 0.05,
+      "thick": 2.3,
+      "skirt": 1.7,
+      "mw": 9.4
+    }
+  },
+  "R4": {
+    "name": "Serrated",
+    "desc": "Sawtooth marginal rhythm",
+    "overrides": {
+      "rimseg": true,
+      "serr": 2.4,
+      "flare": 0.05,
+      "thick": 2.2,
+      "skirt": 1.7,
+      "mw": 7.6
+    }
+  },
+  "R5": {
+    "name": "Heavy serrated",
+    "desc": "Aggressive toothy edge",
+    "overrides": {
+      "rimseg": true,
+      "serr": 4.2,
+      "flare": 0.05,
+      "thick": 2.4,
+      "skirt": 1.8,
+      "mw": 8.2
+    }
+  },
+  "R6": {
+    "name": "Flared skirt",
+    "desc": "Plated rim with broad outward skirt",
+    "overrides": {
+      "rimseg": true,
+      "serr": 0.9,
+      "flare": 0.18,
+      "fh": 12.0,
+      "thick": 2.8,
+      "skirt": 2.8,
+      "mw": 8.5
+    }
+  },
+  "R7": {
+    "name": "Fortress lip",
+    "desc": "Thick armored lip with large marginals",
+    "overrides": {
+      "rimseg": true,
+      "serr": 0.2,
+      "flare": 0.03,
+      "thick": 3.1,
+      "skirt": 3.2,
+      "mw": 10.6
+    }
+  },
+  "R8": {
+    "name": "Spiked crown",
+    "desc": "Long projecting edge spikes",
+    "overrides": {
+      "rimseg": true,
+      "serr": 6.6,
+      "flare": 0.04,
+      "thick": 2.4,
+      "skirt": 1.9,
+      "mw": 8.8
+    }
+  },
+  "R9": {
+    "name": "Mantle flare",
+    "desc": "Heavy draped skirt and outward sweep",
+    "overrides": {
+      "rimseg": true,
+      "serr": 0.5,
+      "flare": 0.14,
+      "fh": 14.0,
+      "thick": 2.9,
+      "skirt": 4.0,
+      "mw": 7.2
+    }
+  },
+  "R10": {
+    "name": "Armored spikes",
+    "desc": "Large marginals with severe spikes",
+    "overrides": {
+      "rimseg": true,
+      "serr": 5.2,
+      "flare": 0.02,
+      "thick": 3.2,
+      "skirt": 2.5,
+      "mw": 10.0
+    }
+  },
+  "R11": {
+    "name": "Crenellated",
+    "desc": "Chunky battlement-like marginals",
+    "overrides": {
+      "rimseg": true,
+      "serr": 1.5,
+      "flare": 0.02,
+      "thick": 3.1,
+      "skirt": 2.6,
+      "mw": 11.4
+    }
+  },
+  "B3": {
+    "name": "Long radial spikes",
+    "overrides": {
+      "rimseg": true,
+      "mw": 3.2,
+      "serr": 0.0,
+      "blade_width": 4,
+      "blade_tooth": 12,
+      "blade_count": 14,
+      "blade_half": 1.65,
+      "blade_sweep": 0.5
+    }
+  },
+  "B4": {
+    "name": "Swept saw teeth",
+    "overrides": {
+      "rimseg": true,
+      "mw": 3.2,
+      "serr": 0.0,
+      "blade_width": 6,
+      "blade_tooth": 9,
+      "blade_count": 19,
+      "blade_half": 1.8,
+      "blade_sweep": 0.2
+    }
+  }
+}

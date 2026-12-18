@@ -1,0 +1,30 @@
+[
+  {
+    "path": "Uncommitted/2026-12-16/archives/mantis_experiments.zip",
+    "parts": 6,
+    "size": 1947993,
+    "sha256": "e3ff3047a1bcaef5b559ebf277fa4eb4cf78b8a5183d4b0059a584a84ea6202a",
+    "description": "Original accessory inheritance, Living Wood and Ink grooming experiments, native frames and GIFs."
+  },
+  {
+    "path": "reviews/2026-12-16/archives/natural_chitin_reviews.zip",
+    "parts": 3,
+    "size": 742419,
+    "sha256": "1ac8e04a7085fef2a8de0d693fa0accfac256e916c4ccc6db68afc9b88c3479a",
+    "description": "All eight accepted Natural Chitin review boards, revised Orchid, exact random specimen renders."
+  },
+  {
+    "path": "Uncommitted/2026-12-16/archives/orchid_full_showcase_source_backup.zip",
+    "parts": 6,
+    "size": 7298194,
+    "sha256": "3b13bd08e54e9053657ad016bea1cfae4b0db90c5d1aecedc441efdc286308f8",
+    "description": "Exact 121-file archive: Spiral shader, shoulder shadows, grooming and walking source, procedural engine snapshot, native frames, both full showcase GIFs."
+  },
+  {
+    "path": "reviews/2026-12-16/archives/mantis_dec16_supplemental_archives.zip",
+    "parts": 3,
+    "size": 3103975,
+    "sha256": "bfed4a661412e31d0f4bc93bedf28272572d8251759df17c271ed3e540bfb6b8",
+    "description": "Exact original experiment and review archives organized internally into Uncommitted and reviews: eye spin, grooming, individual accessory overrides, jaw audit, construction breakdowns, Hollow Night, Royal Sapphire, Natural Chitin, Orchid recolor, Thousand-Eyed retirement, material comparison boards."
+  }
+]

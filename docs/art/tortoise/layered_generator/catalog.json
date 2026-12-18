@@ -1,0 +1,290 @@
+{
+  "shells": {
+    "A": {
+      "name": "Mountain Dome",
+      "description": "Original smooth foundation",
+      "overrides": {}
+    },
+    "B": {
+      "name": "River Shield",
+      "description": "Low, broad and gently flattened",
+      "overrides": {
+        "W": 35.0,
+        "H": 17.5,
+        "n": 2.35,
+        "a": 2.8,
+        "b": 2.0,
+        "egg": -0.04,
+        "shift": 0.02
+      }
+    },
+    "C": {
+      "name": "Sky Dome",
+      "description": "Tall, round and imposing",
+      "overrides": {
+        "W": 31.0,
+        "H": 43.0,
+        "n": 2.0,
+        "a": 2.15,
+        "b": 2.3,
+        "shift": 0.02
+      }
+    },
+    "D": {
+      "name": "Saddleback",
+      "description": "Lifted front, swept-back dome",
+      "overrides": {
+        "W": 29.5,
+        "H": 25.5,
+        "a": 2.15,
+        "b": 2.0,
+        "egg": -0.17,
+        "shift": 0.14,
+        "liftf": 17.0,
+        "lfs": 0.12
+      }
+    },
+    "E": {
+      "name": "Stone Citadel",
+      "description": "Broad, squared, full-shouldered roof",
+      "overrides": {
+        "W": 33.8,
+        "H": 30.0,
+        "n": 3.35,
+        "a": 4.3,
+        "b": 3.1,
+        "egg": -0.04,
+        "shift": 0.03
+      }
+    },
+    "F": {
+      "name": "Long Wagon",
+      "description": "Extended rear, long barrel roof",
+      "overrides": {
+        "W": 29.0,
+        "Lf": 38.0,
+        "Lb": 48.0,
+        "H": 24.0,
+        "n": 2.7,
+        "a": 3.5,
+        "b": 2.3,
+        "egg": -0.08,
+        "shift": 0.03,
+        "tiered": false
+      }
+    },
+    "G": {
+      "name": "Ridged Pagoda",
+      "description": "Two rounded structural shoulders",
+      "overrides": {
+        "W": 31.5,
+        "H": 40.0,
+        "n": 2.2,
+        "shift": 0.02,
+        "tiered": true
+      }
+    },
+    "H": {
+      "name": "Broad Fortress",
+      "description": "Low plateau and full sloping walls",
+      "overrides": {
+        "W": 34.0,
+        "H": 23.5,
+        "n": 2.85,
+        "a": 6.5,
+        "b": 5.2,
+        "egg": -0.03,
+        "shift": 0.01,
+        "tiered": false
+      }
+    },
+    "I": {
+      "name": "Temple Crown",
+      "description": "Tall tapered roof, narrower apex",
+      "overrides": {
+        "H": 43.0,
+        "n": 2.2,
+        "a": 1.85,
+        "b": 1.35,
+        "shift": 0.02,
+        "tiered": false
+      }
+    },
+    "J": {
+      "name": "Rear Bastion",
+      "description": "Raised hind roof and low forward slope",
+      "overrides": {
+        "W": 31.0,
+        "H": 29.0,
+        "n": 2.5,
+        "a": 2.75,
+        "b": 2.4,
+        "egg": -0.18,
+        "shift": 0.33,
+        "tiered": false,
+        "liftf": 5.0,
+        "liftb": 12.0,
+        "lbs": 0.13
+      }
+    }
+  },
+  "scutes": {
+    "0": {
+      "name": "Bare control",
+      "description": "No scutes",
+      "overrides": {}
+    },
+    "1": {
+      "name": "Classic plates",
+      "description": "Shallow relief, balanced plate layout",
+      "overrides": {
+        "scutes": true,
+        "bulge": 0.75,
+        "groove": 0.45,
+        "gw": 0.65
+      }
+    },
+    "2": {
+      "name": "Broad vertebrals",
+      "description": "Wide central plates, shallow rounded relief",
+      "overrides": {
+        "scutes": true,
+        "vwidth": 75.0,
+        "costal_u": 0.7,
+        "bulge": 1.4,
+        "groove": 0.65,
+        "gw": 0.8
+      }
+    },
+    "3": {
+      "name": "Narrow spine",
+      "description": "Narrow central plates, larger side plates",
+      "overrides": {
+        "scutes": true,
+        "vwidth": -50.0,
+        "costal_u": 0.48,
+        "bulge": 1.2,
+        "groove": 0.65,
+        "gw": 0.75
+      }
+    },
+    "4": {
+      "name": "Raised shields",
+      "description": "Domed, raised individual plates",
+      "overrides": {
+        "scutes": true,
+        "bulge": 1.3,
+        "pyr": 2.8,
+        "groove": 0.85,
+        "gw": 0.85
+      }
+    },
+    "5": {
+      "name": "Growth rings",
+      "description": "Low rounded plates with real ring relief",
+      "overrides": {
+        "scutes": true,
+        "bulge": 0.75,
+        "groove": 0.55,
+        "gw": 0.7,
+        "ring": 0.38,
+        "ringsp": 3.2
+      }
+    },
+    "6": {
+      "name": "Titan plates",
+      "description": "Seven enormous plates",
+      "overrides": {
+        "layout": 1,
+        "scutes": true,
+        "bulge": 2.1,
+        "groove": 0.9,
+        "gw": 0.85
+      }
+    },
+    "7": {
+      "name": "Shingle armor",
+      "description": "Staggered courses, swept relief",
+      "overrides": {
+        "layout": 2,
+        "scutes": true,
+        "bulge": 0.65,
+        "shingle": 5.0,
+        "groove": 0.8,
+        "gw": 0.8
+      }
+    },
+    "8": {
+      "name": "Pyramid peaks",
+      "description": "Ten angular raised growth centres",
+      "overrides": {
+        "layout": 3,
+        "scutes": true,
+        "bulge": 0.2,
+        "pyr": 7.0,
+        "groove": 0.7,
+        "gw": 0.72
+      }
+    },
+    "9": {
+      "name": "Stone mosaic",
+      "description": "Irregular large and small rock plates",
+      "overrides": {
+        "layout": 4,
+        "scutes": true,
+        "bulge": 2.4,
+        "pyr": 1.6,
+        "groove": 1.2,
+        "gw": 1.0
+      }
+    },
+    "10": {
+      "name": "Cobblestone",
+      "description": "Many smaller interlocking plates",
+      "overrides": {
+        "layout": 5,
+        "scutes": true,
+        "bulge": 1.1,
+        "groove": 0.55,
+        "gw": 0.6
+      }
+    }
+  },
+  "active_shells": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J"
+  ],
+  "active_scutes": [
+    "0",
+    "1",
+    "3",
+    "4",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+  ],
+  "rejected_scutes": [
+    "2",
+    "5"
+  ],
+  "wild_combos": [
+    "G8",
+    "G10",
+    "H6",
+    "H10",
+    "I8",
+    "I10",
+    "J7",
+    "J9"
+  ]
+}

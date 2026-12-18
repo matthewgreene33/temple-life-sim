@@ -1,0 +1,38 @@
+{
+ "game": {
+  "seed": 907919,
+  "base": "tortoise",
+  "name": "Moss-Back Elder",
+  "art": "monsters/moss_back_elder",
+  "id": "moss_back_elder",
+  "come": true
+ },
+ "builder": {
+  "id": "moss_back_elder",
+  "name": "Moss-Back Elder",
+  "come": true,
+  "game": {
+   "seed": 907919
+  },
+  "animal": "tortoise",
+  "chimera": false,
+  "spec": {
+   "legs": "draconic",
+   "neck": "foundation",
+   "head": "hawksbill",
+   "eyes": "black_bead",
+   "claws": "talon",
+   "shell": "J",
+   "scutes": "0",
+   "rim_profile": "R9",
+   "scute_texture": "lunar_terrain",
+   "wrinkles": "soft",
+   "shell_center_accessory": "lush_tree",
+   "neck_length": 1.24,
+   "neck_thickness": 0.82,
+   "neck_curvature": 1.29,
+   "neck_posture": -5.05,
+   "material": "box"
+  }
+ }
+}

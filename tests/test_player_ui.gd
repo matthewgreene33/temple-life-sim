@@ -557,7 +557,7 @@ func test_context_theft_actions() -> void:
 	var p = m.player
 	var victim = null
 	for d in sim.cast:
-		if d != p and not d.items.is_empty():
+		if d != p and not d.items.is_empty() and d.items[0]["location"] == "chest":
 			victim = d
 			break
 	_place(sim, victim.bed_tile)

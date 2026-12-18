@@ -1,0 +1,43 @@
+--- a/mantis/rules.py
++++ b/mantis/rules.py
+@@ -1,6 +1,6 @@
+ """Approval status and random-pool rules, copied from the art director's records. Nothing here grants new approval."""
+ from . import anatomy as A, generator as G, natural_chitin as NC
+-APPROVED_MATERIALS=('natural','jade','gold','silver','bronze','ruby','sapphire','amethyst','heartless','living_darkness','living_ink','living_wood','blossoming_thicket','living_bone')+NC.NAMES
++APPROVED_MATERIALS=('natural','jade','gold','silver','bronze','ruby','sapphire','amethyst','heartless','living_darkness','living_ink','living_wood','blossoming_thicket','living_bone')+NC.NAMES+('hollow_night',)
+ STUDY_MATERIALS=('stone','stone_slab','pure_ice','ice','living_flame','fire','thunder','mist','plague','ghost','vampire')
+ OVERLAY_STATUS={'ink':'approved concept (drips attached, pools environmental)','thicket':'study','blossom':'approved as covering direction','darkness':'approved as shadow effect','thousand_eyed':'retired (primary and secondary; archive only)',
+                 'mist':'under review','frost':'study','fire':'study','thunder':'study','plague':'study','vampire':'study','gilt':'study','stone':'study'}
+@@ -13,7 +13,7 @@
+     if material in RETIRED_MATERIALS or overlay in RETIRED_OVERLAYS: return False
+     if overlay in G.INNATE.get(material,()) : return False
+     if material=='living_bone': return overlay in ('darkness','mist','plague')
+-    if material in ('living_ink','living_darkness','heartless') and overlay in ('ink','darkness'): return False
++    if material in ('living_ink','living_darkness','heartless','hollow_night') and overlay in ('ink','darkness'): return False
+     if material=='living_wood' and overlay in ('thicket','blossom'): return False
+     if material=='blossoming_thicket' and overlay in ('thicket','blossom'): return False
+     if material in ('pure_ice','ice') and overlay in ('frost','fire'): return False
+--- a/mantis/generator.py
++++ b/mantis/generator.py
+@@ -10,7 +10,7 @@
+ OVERLAYS = ('frost','fire','thunder','thicket','blossom','mist','darkness','ink','plague','vampire','gilt','stone','thousand_eyed')
+ PATTERNS = ('','bands','spots','dorsal','veins','inlay')
+ PRIMARY = ('natural','chitin','stone','stone_slab','jade','gold','silver','bronze','ruby','sapphire','amethyst','heartless','living_darkness','living_ink','living_wood',
+-           'blossoming_thicket','living_bone','thousand_eyed','pure_ice','ice','living_flame','fire','thunder','mist','plague','ghost','vampire')+M.NC.NAMES
++           'blossoming_thicket','living_bone','thousand_eyed','pure_ice','ice','living_flame','fire','thunder','mist','plague','ghost','vampire')+M.NC.NAMES+('hollow_night',)
+ # effects a hide always carries because it is made of that material
+ INNATE = {'living_ink':('ink',),'living_wood':('thicket',),'blossoming_thicket':('blossom',),'thousand_eyed':('thousand_eyed',),'thousand_eyed_study':('thousand_eyed',),'ice':('frost',),'living_flame':('living_flame',),
+           'fire':('fire_gallery',),'thunder':('thunder',),'plague':('plague',),'mist':('mist',),'living_darkness':('darkness',),'heartless':('darkness',),'hollow_night':('darkness',)}
+--- a/docs/APPROVAL.md
++++ b/docs/APPROVAL.md
+@@ -19,6 +19,10 @@
+ 
+ Matthew explicitly accepted all eight natural material designs, including Grass Green and the revised Orchid (ivory, rose-pink, pale joints and muted green collar). Approved: grass_green, olive, dry_grass, woodland, dead_leaf, bark, lichen, orchid. These enter the procedural art preview pool; gameplay weights and runtime traits are unchanged. Accessory inheritance and grooming are separate experiments, not included here.
+ 
++## 16 December 2026 — Hollow Night reinstated
++
++Matthew approved returning Hollow Night (`hollow_night`) to the primary art-preview random pool. Retain its original shader and innate Darkness; disallow duplicate Darkness and competing Ink as with the other shadow hides. No gameplay weights changed.
++
+ # Known visible differences, accepted as they are
+ 
+ Side-by-side pictures: `galleries/comparisons/Noticeable_1_fire_and_frost.png` and `Noticeable_2_shapes.png`.

@@ -267,14 +267,43 @@ SPECIAL = 7
 
 
 def render_layers(prims, cam, layer_order, decals=None, thresh=None,
-                  outline=True, ramp_bias=None):
+                  outline=True, ramp_bias=None, cut_by=None, derive=None):
     """Render every layer in `layer_order` (back to front). Returns dict
-    layer -> (index uint8 HxW, normal HxWx3 float, depth HxW)."""
+    layer -> (index uint8 HxW, normal HxWx3 float, depth HxW).
+    `cut_by` optionally names, per layer, which earlier layers may hide it
+    (default: all of them). Use it for optional parts that are alternatives
+    to each other (one eye, two eyes, six eyes), so they never cut each other.
+    `derive` maps a pattern layer to (base layer, fn): it reuses the base layer's
+    surface instead of marching again, keeping the pixels where fn(p, n, light)
+    returns >= -0.5 (>= 10 forces a palette slot), so many patterns cost little."""
     org, dirn = cam.rays()
     s2 = cam.ss * cam.ss
     H, W = cam.h, cam.w
     raw = {}
+    surf = {}
     for L in layer_order:
+        if derive and L in derive:
+            base, fn = derive[L]
+            if base not in surf:
+                continue
+            bhit, bt, bhp, bn, bnc, bli = surf[base]
+            hit = bhit.copy()
+            light = np.zeros(len(org)); nrm = np.zeros((len(org), 3)); fixed = np.full(len(org), -1)
+            if hit.any():
+                v = fn(bhp, bn, bli.copy())
+                drop = v < -0.5
+                fxm = (v >= 9.5) & ~drop
+                fx = np.full(len(bhp), -1)
+                fx[fxm] = np.round(v[fxm] - 10).astype(int)
+                li = np.where(drop | fxm, bli, v)
+                fixed[hit] = fx
+                light[hit] = li
+                nrm[hit] = bnc
+                hit[np.nonzero(hit)[0][drop]] = False
+            raw[L] = (hit.reshape(H, W, s2), bt.reshape(H, W, s2),
+                      light.reshape(H, W, s2), nrm.reshape(H, W, s2, 3),
+                      fixed.reshape(H, W, s2))
+            continue
         prs = [p for p in prims if p.layer == L]
         if not prs:
             continue
@@ -318,6 +347,7 @@ def render_layers(prims, cam, layer_order, decals=None, thresh=None,
                     fixed[hit] = fx
             light[hit] = li
             nrm[hit] = nc
+            surf[L] = (hit.copy(), t, hp, n, nc, li.copy())
             if dropped.any():
                 hit[np.nonzero(hit)[0][dropped]] = False
         raw[L] = (hit.reshape(H, W, s2), t.reshape(H, W, s2),
@@ -350,7 +380,8 @@ def render_layers(prims, cam, layer_order, decals=None, thresh=None,
         cov = o['cov'].copy()
         full = cov.copy()
         # cut where a lower layer is in front of this one
-        for K in order[:i]:
+        hiders = order[:i] if not cut_by or L not in cut_by else [K for K in order[:i] if K in cut_by[L]]
+        for K in hiders:
             cov &= ~(out[K]['cov'] & (out[K]['depth'] < o['depth'] - 0.6))
         b = 0.0 if ramp_bias is None else ramp_bias.get(L, 0.0)
         shade = np.clip(np.floor((o['light'] + b) * N_SHADES), 0, N_SHADES - 1).astype(int) + 2
@@ -368,6 +399,10 @@ def render_layers(prims, cam, layer_order, decals=None, thresh=None,
                 dj |= (dp[sl] - o['depth']) > 3.0
             ol = cov & (edge | dj) & (fx < 0)
             idx = np.where(ol, OUTLINE, idx).astype(np.uint8)
+        if derive and L in derive and derive[L][0] in result:
+            # a layer painted onto another keeps that layer's outline showing
+            idx = np.where(result[derive[L][0]][0] == OUTLINE, 0, idx).astype(np.uint8)
+            cov = cov & (idx > 0)
         nn = np.where(cov[..., None], o['n'], 0)
         result[L] = (idx, nn, np.where(cov, o['depth'], np.inf))
     return result

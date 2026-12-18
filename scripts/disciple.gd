@@ -234,7 +234,8 @@ func label() -> String:
 
 func combat_skill() -> float:
 	var sword: float = 0.06 if sim != null and sim.get("gear") != null and sim.gear.holds_sword(self) else 0.0
-	return fighting + sword + (0.1 if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0) \
+	var bd = blade.get("data", null) if blade is Dictionary else null
+	return fighting + sword + (0.1 + (float(bd.skill) if bd != null else 0.0) if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0) \
 		- 0.3 * limb("eyes") - 0.08 * worst_arm() - 0.08 * worst_leg()
 
 
@@ -257,8 +258,20 @@ func pick_move(r: RandomNumberGenerator) -> Dictionary:
 				sig["effect"] = blade["effect"]
 		return sig
 	if blade != null and r.randf() < 0.6:
-		return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.9 if blade.has("sealed_beast") else 1.5, "effect": blade["effect"], "blade": true,
-			"aim": "any", "element": style.get("element", "")}
+		# A generated blade fights with its own techniques (blade.gd pick_move): its form's, its
+		# extras', its material's and its aspects', minus any whose part has broken off.
+		var bd = blade.get("data", null)
+		if bd != null and bd.has_method("pick_move"):
+			var bm: Dictionary = bd.pick_move(r, id)
+			if not bm.is_empty():
+				if blade.has("sealed_beast"):
+					bm["power"] = float(bm["power"]) * 1.25
+				if not bm.has("aim"):
+					bm["aim"] = "any"
+				return bm
+		else:
+			return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.9 if blade.has("sealed_beast") else 1.5, "effect": blade["effect"], "blade": true,
+				"aim": "any", "element": style.get("element", "")}
 	return MartialArts.pick_style_move(r, style)
 
 
@@ -469,6 +482,8 @@ func _heal(m: float) -> void:
 		die(_cause_for(_worst_wound()))
 		return
 	var mult := 3.0 if (asleep or down) else 1.0
+	if map != null and map.area_at(tile) == "hot_spring":
+		mult *= 2.0   # a soak in the hot spring
 	var rates := {"bruise": 0.0008, "cut": 0.0004, "internal": 0.0003, "chill": 0.003, "burn": 0.0004, "poison": 0.0004}
 	for k in rates.keys():
 		if bleeding and k in ["cut", "internal", "burn", "poison"]:
@@ -649,6 +664,13 @@ func _walk(m: float) -> void:
 		if rescue_patient != null and not map.walkable(path[0]):
 			_abort()
 			return
+		if not map.walkable(path[0]):
+			# The way shut while we walked (a gap in a wall rebuilt, say): find another or stop.
+			path = map.find_path(tile, path[-1])
+			if path.is_empty() or not map.walkable(path[0]):
+				path.clear()
+				_abort()
+				return
 		move_progress -= 1.0
 		tile = path.pop_front()
 		if rescue_patient != null:
@@ -822,6 +844,8 @@ func candidates() -> Array:
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
 	c.append_array(sim.progression.candidates(self, m))
 	c.append_array(sim.cultivation.candidates(self, m, night, in_chores))
+	if sim.get("lineage") != null:
+		c.append_array(sim.lineage.candidates(self, m, night))   # masters, manuals, forced qi (lineage.gd)
 
 	if mind != null:
 		c.append_array(mind.candidates(night, in_chores))
@@ -853,6 +877,8 @@ func reconsider() -> void:
 		return   # on their way to someone (an Elder's round, asking the player a favour)
 	if hold_until > sim.total_minutes and activity != "":
 		return   # someone asked for this person's time and they are giving it
+	if activity == "brew" and activity_left > 0.0:
+		return   # a remedy left half-brewed is wasted; even a broken roof can wait for it
 	var cands := candidates()
 	var best = null
 	var best_score := -1.0
@@ -931,6 +957,8 @@ func make_plan(key: String) -> Array:
 		return EnvReactions.plan_for(self, key)
 	if key.begins_with("attend:"):
 		return _plan_event(sim.event_by_id(key.substr(7)))
+	if key.begins_with("lineage:"):
+		return sim.lineage.make_plan(self, key)
 	if key.begins_with("mind:"):
 		return mind.make_plan(key.substr(5)) if mind != null else []
 	if key.begins_with("elders:"):

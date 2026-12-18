@@ -1,0 +1,11 @@
+# Head / mandible mounting audit — 2026-12-16
+
+Source: local Natural Chitin engine (`mantis_natural_commit`), with original checkpoint preserved. Experimental Viper excluded because its fixed jaw plate replaces interchangeable jaw shapes. Rejected designs excluded. No random-pool or gameplay changes.
+
+- Reviewed all 10 approved heads × 10 approved mandibles. Isolated silver head / ruby mandible diagnostic renders before and after at 0°, -25°, -90°, 180° (400 each). The diagnostic renders remove body, forelegs and antennae to expose jaw attachment, not to evaluate occlusion by those parts during combat.
+- Domed alternate socket was `[0,4.05,-9.6]` in head-local coordinates (positive Z is forward). Hooked terminal point was at local Y -7.05 / Z -1.85, inside or behind skull; Hooked root sphere did not reach skull. All nine alternate styles inherited the wrong offset; three pairs had root sphere gaps, two had a principal tip inside the head. Other nine heads' alternate sockets and all classic jaw placements preserved.
+- Corrected Domed offset `[0,-1.7,0.2]`, based on its classic jaw root relative to base head classic root; no shape edits. All 9 alternate styles now have attached roots and forward, exterior principal tips. 91 untouched combinations' diagnostic tiles are byte-identical across all 4 views.
+- Regression checks passed for 100 pairings × 4 standard animations × 6 frames = 2,400 head/jaw/pose checks (4,800 roots/tips). These are analytical attachment checks against skull SDF, not a visual review of all body variants/pose combinations or ornamental tooth connectivity.
+- Exact historical Ink frame was reproduced before repair (pixel equality against native frame 00). Four before/after full-creature renders use historical grooming pose and inherited accessories. Thousand-Eyed remains retired.
+
+Files in patch: updated heads.json, original heads.json as backup, standalone regression, test runner integration. Golden hashes retained rather than silently rebaselined. Full golden suite not run. No GitHub push. Apply only the indicated data change and regression to other experimental copies; don't overwrite their other custom code. Viper, other anatomy categories and full combat pose occlusion are separate audits.

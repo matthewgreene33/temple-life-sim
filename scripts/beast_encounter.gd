@@ -10,6 +10,11 @@ extends RefCounted
 
 const D = preload("res://scripts/beast_data.gd")
 const Beast = preload("res://scripts/beast.gd")
+const GameSetup = preload("res://scripts/game_setup.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
+## How often a new random beast is one of the builder-made Great Beasts (the ones that ship with the
+## game, plus the player's own marked "comes in my next Season") instead of a generated Serpent.
+const BUILT_CHANCE := 0.65
 
 const OMEN_LEAD_MIN := 90.0          # first omen at least this long before arrival, if there's time
 const ABILITY_EVERY := 20.0
@@ -33,6 +38,7 @@ var bargained_this_visit := false
 var _ability_acc := 0.0
 var _speech_acc := 0.0
 var _trophy_id := 100000
+var customs := {}         # seed -> Monster Builder spec, for monsters summoned from the F1 menu
 
 
 # ================================================================ before it comes: omens and research
@@ -143,19 +149,53 @@ func _build(spec: Dictionary):
 	b.sim = sim
 	b.map = sim.map
 	b.rng = rng
-	b.generate_from(int(spec["seed"]), bool(spec["first"]))
+	var made := custom_spec(int(spec["seed"]))
+	if not made.is_empty():
+		b.generate_custom(made)
+	else:
+		# A returning beast keeps the body it had when it first came.
+		var art_only: bool = bool(spec.get("art_only", false)) or bool(lore.get(int(spec["seed"]), {}).get("art_only", false))
+		b.generate_from(int(spec["seed"]), bool(spec.get("first", false)), art_only)
+		_ensure_lore(b)
+		lore[b.seed_value]["art_only"] = art_only
 	_ensure_lore(b)
 	return b
 
 
+## The Monster Builder spec for a seed, if that beast is hand-made (New Game screen or F1 menu).
+func custom_spec(seed_in: int) -> Dictionary:
+	if customs.has(seed_in):
+		return customs[seed_in]
+	if GameSetup.active:
+		for m in GameSetup.monsters:
+			if int(m.get("seed", 0)) == seed_in:
+				return m
+	return CustomMonsters.by_seed(seed_in)
+
+
 func _choose_next() -> Dictionary:
+	# Monster Builder monsters ticked on the New Game screen come first, in order, each once
+	# (an escaped one can still come back, like any beast).
+	if GameSetup.active:
+		for m in GameSetup.monsters:
+			var s := int(m.get("seed", 0))
+			if not lore.has(s) or int(lore[s]["visits"]) == 0:
+				return {"seed": s, "first": false}
 	var returning: Array = []
 	for s in lore.keys():
 		if lore[s]["fate"] == "escaped" or lore[s]["fate"] == "driven off":
 			returning.append(s)
 	if not returning.is_empty() and rng.randf() < RETURN_CHANCE:
 		return {"seed": int(returning[rng.randi_range(0, returning.size() - 1)]), "first": false}
-	return {"seed": rng.randi(), "first": sim.beasts_seen == 0}
+	var first: bool = sim.beasts_seen == 0
+	if not first:
+		var pool: Array = CustomMonsters.list().filter(func(m): return m.get("bundled", false) or m.get("come", true))
+		if not pool.is_empty() and rng.randf() < BUILT_CHANCE:
+			var m: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+			customs[int(m["seed"])] = m
+			return {"seed": int(m["seed"]), "first": false}
+	# Otherwise a generated beast, from the bodies that have finished art (the rest are still betas).
+	return {"seed": rng.randi(), "first": first, "art_only": true}
 
 
 func _ensure_lore(b) -> void:
@@ -187,6 +227,14 @@ func prepare_road_pursuit(seed_value: int) -> bool:
 	_omens_for(b)
 	b.free()
 	return true
+
+
+## F1 menu: the next beast is this hand-made one (combat.summon_beast() then brings it at once).
+func queue_custom(spec: Dictionary) -> void:
+	var s := int(spec.get("seed", 1))
+	customs[s] = spec
+	pending = {"seed": s, "first": false}
+	omens.clear()
 
 
 ## combat.summon_beast() takes the prepared beast (or makes one on the spot, e.g. the B key).
@@ -949,7 +997,7 @@ const TROPHY_VALUE := {"horn": 60, "tail": 25, "head": 50, "tusk": 45, "wing": 3
 
 func give_trophy(d, b, kind: String) -> Dictionary:
 	_trophy_id += 1
-	var value := int(float(TROPHY_VALUE.get(kind, 20)) * b.value * b.scale_f)
+	var value := int(float(TROPHY_VALUE.get(kind, 20)) * b.value * b.might)
 	var it := {"id": _trophy_id, "name": "%s of the %s" % [TROPHY_WORDS.get(kind, kind), b.beast_name], "value": value,
 		"owner": d.id, "mark": "beast blood", "location": "chest", "missed": false, "trophy": true, "kind": kind}
 	d.items.append(it)

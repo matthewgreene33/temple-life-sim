@@ -1,0 +1,38 @@
+{
+  "seed": 3854377340,
+  "spec": {
+    "body": "leaf",
+    "head": "conehead",
+    "jaw": "stag",
+    "antenna": "fork",
+    "scythe": "saw",
+    "eyes": "spiral",
+    "material": "orchid",
+    "overlays": [
+      "darkness"
+    ],
+    "pattern": "",
+    "accessories": [
+      "Dorsal spines",
+      "Wrist crown"
+    ],
+    "accessory_material": "orchid",
+    "blade": "",
+    "hilt": "brass",
+    "arm_material": "",
+    "jaw_material": "",
+    "pools": true,
+    "remove": [],
+    "anim": "idle",
+    "frame": 0,
+    "yaw": 0,
+    "volume": null,
+    "effects": null,
+    "surface_overlay": null
+  },
+  "manual_overrides": {
+    "antenna": "fork",
+    "eyes": "spiral",
+    "accessory_material": "orchid"
+  }
+}

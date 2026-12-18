@@ -1,0 +1,31 @@
+{
+  "body": "leaf",
+  "head": "classic",
+  "jaw": "classic",
+  "antenna": "feather",
+  "scythe": "scimitar",
+  "eyes": "gold",
+  "material": "sapphire",
+  "overlays": [],
+  "pattern": "",
+  "accessories": [
+    "Forked tail",
+    "Serrated spine"
+  ],
+  "accessory_material": "",
+  "accessory_materials": {
+    "Forked tail": "ruby"
+  },
+  "blade": "sapphire",
+  "hilt": "brass",
+  "arm_material": "",
+  "jaw_material": "",
+  "pools": true,
+  "remove": [],
+  "anim": "idle",
+  "frame": 0,
+  "yaw": 0,
+  "volume": null,
+  "effects": null,
+  "surface_overlay": null
+}
