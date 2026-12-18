@@ -31,7 +31,12 @@ MANTIS_DIR = _find('engines/mantis', '../../docs/art/mantis/restored')
 SERPENT_DIR = _find('engines/serpent', '../../assets/generated/beasts/serpent')
 PALETTE_DIR = _find('engines/palettes', '../../assets/generated/palettes')
 
-FACINGS = ('down', 'left', 'right', 'up')
+FACINGS = ('down', 'left', 'right', 'up', 'battle')
+# The battle view (docs/battle-presentation-notes.md): turned 25 degrees from the front toward
+# the left, the angle the tortoise art reviews call "battle". The game mirrors it for a beast on
+# the player's side. Drawn-sheet animals (the serpent) have no battle row and use their side view.
+SIDES = FACINGS[:4]
+BATTLE_YAW = -25
 NICE = lambda s: str(s).replace('_', ' ').strip().capitalize() if s not in ('', None) else 'None'
 
 
@@ -51,7 +56,7 @@ class Tortoise:
     game_base = 'tortoise'
     cell = (240, 192)
     pivot = (120, 138)
-    yaw = {'down': 0, 'left': -90, 'right': 90, 'up': 180}
+    yaw = {'down': 0, 'left': -90, 'right': 90, 'up': 180, 'battle': BATTLE_YAW}
 
     def __init__(self):
         if TORTOISE_DIR not in sys.path:
@@ -176,7 +181,7 @@ class Mantis:
     game_base = 'mantis'
     cell = (240, 192)
     pivot = (120, 138)
-    yaw = {'down': 0, 'left': -90, 'right': 90, 'up': 180}
+    yaw = {'down': 0, 'left': -90, 'right': 90, 'up': 180, 'battle': BATTLE_YAW}
 
     def __init__(self):
         if MANTIS_DIR not in sys.path:
@@ -398,11 +403,11 @@ class Serpent:
         return out
 
     def render(self, spec, facing='left'):
-        return self.compose(spec, 'idle', facing, 0)
+        return self.compose(spec, 'idle', facing if facing in SIDES else 'left', 0)
 
     def sheet(self, spec, progress=None):
         anims = ('idle', 'move', 'bite', 'crush')
-        out = {a: {fc: [self.compose(spec, a, fc, i) for i in range(self.sh['cols'])] for fc in FACINGS} for a in anims}
+        out = {a: {fc: [self.compose(spec, a, fc, i) for i in range(self.sh['cols'])] for fc in FACINGS if fc in SIDES} for a in anims}
         if progress:
             progress(1.0)
         fps = {r['anim']: r['fps'] for r in self.sh['rows']}

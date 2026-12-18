@@ -42,6 +42,8 @@ var weaknesses: Array = []  # ids in D.WEAKNESSES
 var abilities := {}         # tag -> true
 var notes: Array = []
 var attack_anim := "bite"    # sprite animation for the current strike
+var battle_pose := false      # on the battle simulator's stage: hold the battle view angle
+var battle_mirror := false    # ...turned to face right (a beast on the player's side)
 var facing4 := "down"        # which of the sprite's four directions it faces: down, up, left, right
 
 # ---- body
@@ -56,6 +58,7 @@ var armor := 0.0
 var evasion := 0.0
 var toughness := 3.0
 var scale_f := 1.35
+var show_plate := true   # the battle simulator draws its own name plate
 var might := 1.0
 var seal_frac := 0.0      # how far a sealing has got (0..1): talismans stuck to its hide weaken it
 
@@ -803,7 +806,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var to: Vector2 = map.tile_center(tile) - position
-	if to.length() > 1.5:
+	if to.length() > 1.5 and not battle_pose:
 		facing4 = dir4(to)
 	position = position.lerp(map.tile_center(tile), minf(1.0, delta * 4.0))
 	if not _art_tried:
@@ -816,6 +819,11 @@ func _process(delta: float) -> void:
 			_art = BeastSprite2D.new()
 			add_child(_art)
 			_art.setup(self)
+	if battle_pose:
+		# the Monster Builder's battle-view row when the sheet has one, else the side view
+		var has_battle: bool = _art != null and _art.has_method("has_facing") and _art.has_facing("battle")
+		facing4 = "battle" if has_battle else ("right" if battle_mirror else "left")
+		face = 1.0 if battle_mirror else -1.0
 	if _art != null:
 		# The Mantis and the cat already lunge around planted feet in their sheets.
 		_art.position = Vector2.ZERO if base_id in ["mantis", "cat"] else _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
@@ -858,7 +866,7 @@ func play_attack(target = null, _move: Dictionary = {}) -> void:
 			attack_anim = "praying"
 	if target != null and is_instance_valid(target) and absf(target.position.x - position.x) > 4.0:
 		face = 1.0 if target.position.x > position.x else -1.0
-	if target != null and is_instance_valid(target) and target.position.distance_to(position) > 1.0:
+	if target != null and is_instance_valid(target) and target.position.distance_to(position) > 1.0 and not battle_pose:
 		facing4 = dir4(target.position - position)
 
 
@@ -1158,6 +1166,8 @@ func _draw_overlays(alive: bool) -> void:
 			draw_line(Vector2(0, -5), Vector2(0, 5), Color(0.75, 0.1, 0.08), 1.2)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Health bar, name and speech.
+	if not show_plate:
+		return
 	var font := ThemeDB.fallback_font
 	var top := (-80.0 if _art != null else -58.0) * scale_f
 	draw_rect(Rect2(Vector2(-40, top), Vector2(80, 6)), Color(0, 0, 0, 0.6))

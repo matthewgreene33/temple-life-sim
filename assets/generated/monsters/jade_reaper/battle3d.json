@@ -1,0 +1,34 @@
+{
+ "cell": [
+  240,
+  192
+ ],
+ "pivot": [
+  120,
+  138
+ ],
+ "cols": 6,
+ "pitch": 18,
+ "rows": [
+  {
+   "anim": "idle",
+   "frames": 6,
+   "fps": 5.0
+  },
+  {
+   "anim": "move",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "scythe",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "praying",
+   "frames": 6,
+   "fps": 10.0
+  }
+ ]
+}

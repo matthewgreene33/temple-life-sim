@@ -103,6 +103,30 @@
    "facing": "up",
    "frames": 6,
    "fps": 10.0
+  },
+  {
+   "anim": "idle",
+   "facing": "battle",
+   "frames": 6,
+   "fps": 5.0
+  },
+  {
+   "anim": "move",
+   "facing": "battle",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "scythe",
+   "facing": "battle",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "praying",
+   "facing": "battle",
+   "frames": 6,
+   "fps": 10.0
   }
  ],
  "cols": 6

@@ -1,0 +1,403 @@
+extends Node3D
+## A fighter standing in the live temple scene during a battle (docs/battle-presentation-notes.md).
+## The diorama camera flies down to the fight (diorama_view.gd battle_focus); each fighter is a
+## stack of depth sprites (shaders/hd2d/battle_sprite.gdshader) on the real courtyard, so they
+## stand on the floor, cast shadows and are lit by the sun and lanterns.
+##
+## Disciples: every layer of their own look (body, clothes, hair, face, gear...), from the
+## battle-angle sheets (assets/tools/build_battle.py): allies turned away to the upper right,
+## enemies turned toward the lower left, in a guard stance, playing strikes on the same skeleton.
+## Beasts: Monster Builder beasts with battle3d frames (tools/monster_builder/add_battle_depth.py)
+## the same way; any other beast is its own flat-map art, filmed in a little 2D viewport and
+## held in front of its spot so it never cuts into the ground.
+
+const Sprite3DShader = preload("res://shaders/hd2d/battle_sprite.gdshader")
+const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
+const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
+const SwordArt = preload("res://scripts/items/sword_art.gd")
+
+const PX := 1.0 / 32.0          # world units per disciple sprite pixel (32 px a tile, as the overworld)
+const PITCH := 18.0             # the battle camera's pitch; the frames are rendered at it
+const SWORD_STRIKES := ["slash", "thrust"]
+const BARE_STRIKES := ["punch", "kick"]
+
+var kind := ""                  # "disciple", "beast" (depth frames) or "flat" (beast art in a viewport)
+var side := "ally"
+var armed := false
+var head_height := 2.0          # world units above the feet where the name plate goes
+var out := ""                   # "", "down", "dead", "fled", "yielded"... (greys the fighter)
+var _parts: Array = []          # MeshInstance3D, one per layer
+var _rows := {}                 # anim -> {row, frames, fps}
+var _cols := 5
+var _row_count := 1
+var _stance := ""
+var _anim := ""
+var _t := 0.0
+var _strike := ""
+var _strike_t := 0.0
+var _flash := 0.0
+var _recoil := Vector3.ZERO
+var _toward := Vector3.ZERO     # unit vector toward the foe, on the ground
+var _gl_compat := false
+var _flat_vp: SubViewport
+var _beast                      # the Beast node a flat fighter films (and plays attacks on)
+var _grips := {}                # anim -> [[x, y, depth, dx, dy, dz] per frame] (build_battle.py grips)
+var _grip: Array = []           # the current frame's
+var sword: MeshInstance3D       # the blade in hand, drawn from its recipe
+var _sword_vp: SubViewport
+var _sword_guard := Vector2.ZERO   # where the guard sits on the sword's quad, in world units from its centre
+
+
+func _init() -> void:
+	_gl_compat = RenderingServer.get_rendering_device() == null
+
+
+## True when this body has battle-angle sheets.
+static func has_battle_art(body: String) -> bool:
+	return FileAccess.file_exists("%s/%s/battle/sheet.json" % [DiscipleLook.ART_DIR, body])
+
+
+## layers: [{name, palette}] in the order the overworld sprite stacks them (DiscipleSprite2D.layers).
+## sword_spec: the sword's recipe (sword_smith.gd); it is drawn the way its portrait is and put in
+## the hand. Without one (or on sheets without grips) the stand-in jian from the sheets is used.
+func setup_disciple(body: String, layers: Array, fighter_side: String, has_sword: bool, sword_spec: Dictionary = {}) -> bool:
+	kind = "disciple"
+	side = fighter_side
+	armed = has_sword
+	var dir := "%s/%s/battle" % [DiscipleLook.ART_DIR, body]
+	var meta = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("sheet.json")))
+	if not meta is Dictionary:
+		return false
+	var cell := Vector2(meta["cell"][0], meta["cell"][1])
+	var pivot := Vector2(meta["pivot"][0], meta["pivot"][1])
+	_cols = int(meta["cols"])
+	var rows: Array = meta["rows"]
+	_row_count = rows.size()
+	for r in rows.size():
+		if rows[r]["facing"] == side:
+			_rows[rows[r]["anim"]] = {"row": r, "frames": int(rows[r]["frames"]), "fps": float(rows[r].get("fps", 12))}
+	var have: Array = meta["layers"]
+	var bank: RefCounted = DiscipleLook.palettes()
+	var stack: Array = []
+	var g = meta.get("grips", {})
+	if g is Dictionary:
+		for a in g:
+			if (g[a] as Dictionary).has(side):
+				_grips[a] = g[a][side]
+	if armed and not sword_spec.is_empty() and not _grips.is_empty():
+		_make_sword(sword_spec)
+	elif armed:
+		# the blade goes in first: sleeves and hands are drawn over it where they cross
+		stack.append({"name": "blade_jian", "palette": "blade/steel"})
+		stack.append({"name": "hilt_disc", "palette": "hilt/brass/red_cord"})
+	stack.append_array(layers)
+	var i := 0
+	for l in stack:
+		var nm: String = l["name"]
+		if not nm in have:
+			continue
+		var idx := SpriteSheet._load_tex(dir.path_join(nm + ".png"))
+		var dep := SpriteSheet._load_tex(dir.path_join(nm + "_d.png"))
+		if idx == null or dep == null:
+			continue
+		var m := _material()
+		m.set_shader_parameter("index_tex", idx)
+		m.set_shader_parameter("normal_tex", SpriteSheet._load_tex(dir.path_join(nm + "_n.png")))
+		m.set_shader_parameter("depth_tex", dep)
+		m.set_shader_parameter("palette_tex", bank.texture())
+		m.set_shader_parameter("palette_rows", float(bank.count()))
+		m.set_shader_parameter("palette_row", float(bank.row(str(l["palette"]))))
+		m.set_shader_parameter("world_per_px", PX)
+		# layers that share a surface (a face on the body, a sash on the robe) are pulled a
+		# little toward the camera in stacking order, so the later one shows
+		m.set_shader_parameter("bias_px", 0.35 * i)
+		_add_quad(m, cell, pivot, PX)
+		i += 1
+	head_height = (pivot.y - 8.0) * PX * 1.1
+	set_stance("guard" if armed else "fist_guard")
+	return not _parts.is_empty()
+
+
+## A Monster Builder beast with battle-view depth frames (battle3d.*) in art_dir. scale: its size
+## on the flat map (Beast.scale_f).
+func setup_beast(art_dir: String, scale: float, fighter_side: String, beast = null) -> bool:
+	if art_dir != "" and not (art_dir.begins_with("res://") or art_dir.begins_with("user://")):
+		art_dir = "user://" + art_dir     # a beast sent from the Monster Builder (custom_monsters.gd)
+	var meta = JSON.parse_string(FileAccess.get_file_as_string(art_dir.path_join("battle3d.json"))) if art_dir != "" else null
+	if not meta is Dictionary:
+		return false
+	kind = "beast"
+	side = fighter_side
+	_beast = beast
+	var cell := Vector2(meta["cell"][0], meta["cell"][1])
+	var pivot := Vector2(meta["pivot"][0], meta["pivot"][1])
+	_cols = int(meta["cols"])
+	var rows: Array = meta["rows"]
+	_row_count = rows.size()
+	for r in rows.size():
+		_rows[rows[r]["anim"]] = {"row": r, "frames": int(rows[r]["frames"]), "fps": float(rows[r].get("fps", 6))}
+	var m := _material()
+	m.set_shader_parameter("use_palette", false)
+	m.set_shader_parameter("use_normal", false)
+	m.set_shader_parameter("albedo_tex", SpriteSheet._load_tex(art_dir.path_join("battle3d.png")))
+	m.set_shader_parameter("depth_tex", SpriteSheet._load_tex(art_dir.path_join("battle3d_d.png")))
+	m.set_shader_parameter("world_per_px", PX * scale)
+	# the frames are turned toward the lower left; a beast on the player's side is mirrored
+	m.set_shader_parameter("flip_h", side == "ally")
+	_add_quad(m, cell, pivot, PX * scale)
+	head_height = pivot.y * PX * scale * 0.8
+	set_stance("idle")
+	return true
+
+
+## Any other beast: its flat-map art (beast.gd and its sprites, in the battle pose) filmed in a
+## small 2D viewport and shown on a quad held in front of its spot.
+func setup_flat(beast: Node2D, fighter_side: String) -> void:
+	kind = "flat"
+	side = fighter_side
+	_beast = beast
+	var s: float = float(beast.get("scale_f")) if beast.get("scale_f") != null else 1.0
+	var size := Vector2i(int(300 * s) + 40, int(240 * s) + 40)
+	var pivot := Vector2(size.x * 0.5, size.y * 0.8)
+	_flat_vp = SubViewport.new()
+	_flat_vp.size = size
+	_flat_vp.transparent_bg = true
+	_flat_vp.disable_3d = true
+	_flat_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_flat_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	add_child(_flat_vp)
+	beast.position = pivot
+	_flat_vp.add_child(beast)
+	var m := _material()
+	m.set_shader_parameter("use_palette", false)
+	m.set_shader_parameter("use_normal", false)
+	m.set_shader_parameter("has_depth", false)
+	m.set_shader_parameter("albedo_tex", _flat_vp.get_texture())
+	m.set_shader_parameter("world_per_px", PX)
+	# hold the whole picture in front of the spot by as much as its lowest pixels reach toward
+	# the camera on the floor, so none of it cuts into the ground
+	m.set_shader_parameter("flat_px", (size.y - pivot.y) / tan(deg_to_rad(PITCH)) + 8.0)
+	_add_quad(m, Vector2(size), pivot, PX)
+	_rows = {"idle": {"row": 0, "frames": 1, "fps": 1.0}}
+	_cols = 1
+	_row_count = 1
+	head_height = 90.0 * s * PX if beast.get("scale_f") != null else 1.6
+
+
+## Sprite pixels per sword drawing unit. 1.0 would match the blade the sheets draw on the same
+## skeleton; the battle view shows swords bigger than life so the blades stand out.
+const SWORD_PX_PER_UNIT := 1.7
+const SWORD_TEX_PX := 6.0       # texture pixels per drawing unit: crisp enough for its details
+## How much of a blade's true slant toward or away from the camera is kept (1 = all of it). Less
+## keeps a blade pointed at the viewer from shrinking to a stub.
+const SWORD_DEPTH_KEEP := 0.3
+
+
+## The sword drawn from its recipe exactly as its portrait is (sword_art.gd), once, into a small
+## texture, on a card that turns about the blade to face the camera, held at the grip.
+func _make_sword(spec: Dictionary) -> void:
+	var L: float = SwordArt.blade_len(spec)
+	var G: float = SwordArt.grip_len(spec)
+	var half := maxf(SwordArt.blade_w(spec), 2.0) + 7.0      # room for the guard and a hanging tassel
+	var pad := 3.0
+	var size := Vector2((L + G + pad * 2.0) * SWORD_TEX_PX, half * 2.0 * SWORD_TEX_PX)
+	var guard_px := Vector2((G + pad) * SWORD_TEX_PX, half * SWORD_TEX_PX)
+	_sword_vp = SubViewport.new()
+	_sword_vp.size = Vector2i(size.ceil())
+	_sword_vp.transparent_bg = true
+	_sword_vp.disable_3d = true
+	_sword_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_sword_vp)
+	var drawer := Node2D.new()
+	drawer.draw.connect(func(): SwordArt.draw_sword(drawer, spec, guard_px, 0.0, SWORD_TEX_PX, 0.0))
+	_sword_vp.add_child(drawer)
+	var k := SWORD_PX_PER_UNIT * PX / SWORD_TEX_PX          # world units per texture pixel
+	var q := QuadMesh.new()
+	q.size = size * k
+	_sword_guard = Vector2(guard_px.x - size.x * 0.5, size.y * 0.5 - guard_px.y) * k
+	q.center_offset = Vector3(-_sword_guard.x, -_sword_guard.y, 0.0)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _sword_vp.get_texture()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.roughness = 0.5
+	m.metallic_specular = 0.6
+	var glow: Color = SwordSmith().glow_of(spec)
+	if glow.a > 0.0:
+		m.emission_enabled = true
+		m.emission = glow
+		m.emission_energy_multiplier = 0.6
+	sword = MeshInstance3D.new()
+	sword.mesh = q
+	sword.material_override = m
+	sword.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	sword.top_level = true      # placed in the world each frame, from the grip
+	add_child(sword)
+
+
+static func SwordSmith():
+	return load("res://scripts/items/sword_smith.gd")
+
+
+func set_sword_visible(on: bool) -> void:
+	if sword != null:
+		sword.visible = on
+
+
+## Puts the blade in the hand for the frame shown: the grip and blade direction come in the
+## battle camera's view (sprite pixels from the fighter's feet), so they follow the live camera.
+func _place_sword() -> void:
+	if sword == null or _grip.size() < 6:
+		return
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	var b := cam.global_transform.basis
+	var right := b.x.normalized()
+	var up := b.y.normalized()
+	var fwd := -b.z.normalized()
+	var at: Vector3 = global_position + (right * _grip[0] + up * _grip[1] + fwd * _grip[2]) * PX
+	var d: Vector3 = (right * _grip[3] + up * _grip[4] + fwd * _grip[5] * SWORD_DEPTH_KEEP).normalized()
+	# the card turns about the blade to face the camera, so its flat always shows
+	var y := (-fwd).cross(d)
+	if y.length() < 0.05:
+		y = up.cross(d)
+	y = y.normalized()
+	var z: Vector3 = d.cross(y).normalized()
+	sword.global_transform = Transform3D(Basis(d, y, z), at)
+
+
+func _material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Sprite3DShader
+	m.set_shader_parameter("gl_compat", _gl_compat)
+	return m
+
+
+func _add_quad(m: ShaderMaterial, cell: Vector2, pivot: Vector2, px: float) -> void:
+	var q := QuadMesh.new()
+	q.size = cell * px
+	q.center_offset = Vector3(cell.x * 0.5 - pivot.x, pivot.y - cell.y * 0.5, 0.0) * px
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	# the shadow pass turns the quad toward the sun: a fair silhouette on the ground
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.extra_cull_margin = 4.0
+	add_child(mi)
+	_parts.append(mi)
+
+
+func face_toward(p: Vector3) -> void:
+	var d := p - position
+	d.y = 0.0
+	_toward = d.normalized() if d.length() > 0.01 else Vector3.ZERO
+
+
+## The held stance (a looping animation).
+func set_stance(anim: String) -> void:
+	if not _rows.has(anim):
+		anim = _rows.keys()[0] if not _rows.is_empty() else ""
+	_stance = anim
+	if _strike == "":
+		_play(anim)
+
+
+func _play(anim: String) -> void:
+	_anim = anim
+	_t = 0.0
+	_show(anim, 0)
+
+
+## Plays one strike, then goes back to the stance. move: the battle event's move ({kind...}).
+func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
+	var anim := ""
+	if kind == "disciple":
+		var sword: bool = armed and str(move.get("kind", "")) != "kungfu"
+		var pool: Array = (SWORD_STRIKES if sword else BARE_STRIKES).filter(func(a): return _rows.has(a))
+		if pool.is_empty():
+			return ""
+		anim = pool[rng.randi() % pool.size()]
+	elif kind == "beast":
+		for a in ["scythe", "move"]:
+			if _rows.has(a):
+				anim = a
+				break
+	_strike = anim
+	_strike_t = 0.0
+	if anim != "":
+		_show(anim, 0)
+	if kind == "flat" and _beast != null:
+		if _beast.has_method("play_attack"):
+			_beast.play_attack(null)
+		elif _beast.get("art") != null:
+			_beast.art.play_attack(null, move, rng)
+	return anim
+
+
+func hit(strength: float) -> void:
+	_flash = 0.25
+	_recoil = -_toward * 0.35 * clampf(strength, 0.2, 1.0)
+	if kind == "flat" and _beast != null:
+		if _beast.get("hit_flash") != null:
+			_beast.hit_flash = 0.25
+		elif _beast.get("art") != null:
+			_beast.art.react_hit(0.0, clampf(strength, 0.2, 1.0))
+
+
+func set_out(state: String) -> void:
+	out = state
+	var c := Color(0.45, 0.45, 0.45) if state != "" and state != "fled" else Color.WHITE
+	for p in _parts:
+		(p.material_override as ShaderMaterial).set_shader_parameter("modulate", c)
+
+
+func _show(anim: String, frame: int) -> void:
+	var r: Dictionary = _rows.get(anim, {})
+	if r.is_empty():
+		return
+	var rect := Vector4(float(frame) / _cols, float(r["row"]) / _row_count, 1.0 / _cols, 1.0 / _row_count)
+	var gr: Array = _grips.get(anim, [])
+	if frame < gr.size():
+		_grip = gr[frame]
+	for p in _parts:
+		(p.material_override as ShaderMaterial).set_shader_parameter("frame_rect", rect)
+
+
+var _home := Vector3.ZERO
+var _home_set := false
+
+
+func _process(delta: float) -> void:
+	if not _home_set:
+		_home = position
+		_home_set = true
+	var step := Vector3.ZERO
+	if _strike != "":
+		var r: Dictionary = _rows[_strike]
+		_strike_t += delta
+		var f := int(_strike_t * float(r["fps"]))
+		var n: int = r["frames"]
+		if f >= n:
+			_strike = ""
+			_play(_stance)
+		else:
+			_show(_strike, f)
+			# step in toward the foe through the strike and back out at the end
+			var k := float(f) / float(maxi(1, n - 1))
+			step = _toward * sin(k * PI) * (0.6 if kind == "disciple" else 0.9)
+	elif _anim != "" and _rows.has(_anim):
+		var r: Dictionary = _rows[_anim]
+		_t += delta
+		_show(_anim, int(_t * float(r["fps"])) % int(r["frames"]))
+	if out == "fled":
+		_home -= _toward * delta * 2.5
+	_recoil = _recoil.lerp(Vector3.ZERO, clampf(delta * 8.0, 0.0, 1.0))
+	position = _home + step + _recoil
+	_place_sword()
+	if _flash > 0.0:
+		_flash = maxf(0.0, _flash - delta)
+		for p in _parts:
+			(p.material_override as ShaderMaterial).set_shader_parameter("flash", _flash * 2.0)

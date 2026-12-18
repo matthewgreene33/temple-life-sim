@@ -375,11 +375,31 @@ static func _box(st: SurfaceTool, origin: Vector3, size: Vector3, col: Color) ->
 
 # ---------------------------------------------------------------- props
 
+## Clears the props off a patch of ground (a fight in the battle view stands there), or puts
+## them back with center = null.
+var clear_center = null          # Vector2 in tiles, or null
+var clear_radius := 0.0
+
+
+func set_clear_area(center, radius: float) -> void:
+	if center == clear_center and radius == clear_radius:
+		return
+	clear_center = center
+	clear_radius = radius
+	_props_dirty = has_node("Props")
+	_build_props()
+	for l in lights:     # standing braziers too (lanterns hang on the walls and stay)
+		if is_instance_valid(l) and l.kind == "brazier":
+			l.visible = center == null or Vector2(l.position.x, l.position.z).distance_to(center) >= radius
+
+
 func _build_props() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for t in map.objects.keys():
 		var what: String = map.objects[t]
+		if clear_center != null and (Vector2(t) + Vector2(0.5, 0.5)).distance_to(clear_center) < clear_radius:
+			continue
 		var o := Vector3(t.x, 0, t.y)
 		if structures != null and structures.parts.get(t, {}).get("broken", false):
 			continue
