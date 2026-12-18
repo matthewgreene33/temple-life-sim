@@ -19,6 +19,9 @@ extends RefCounted
 ##   and the hide's CRACKS, filled by the first other material that fills (ice, lava, gold...).
 ## A material with no overlay of its own still colours a pattern, so no word goes unseen.
 ## Each serpent also rolls a head shape and a shape for each pattern from its own seed.
+## The Great Cat (assets/tools/cat/beast_cat.py) reads the same way, plus a tail style. Its tail
+## carries the hide's patterns and looks on layers of its own (<look>__tail_<style>), so a
+## broken tail takes its stripes with it.
 
 const LayeredSprite3D = preload("res://scripts/render/layered_sprite_3d.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
@@ -42,6 +45,7 @@ const NATURAL := ["natural", "natural_brown", "natural_black", "natural_red", "n
 ## listed in look["missing"] (still real in play, just not drawn yet).
 const DRAWN := {
 	"serpent": ["horn", "antlers", "spines", "wings", "one_eye", "three_eyes", "six_eyes", "mother", "stone_plates", "bark", "bones"],
+	"cat": ["horn", "antlers", "spines", "wings", "one_eye", "three_eyes", "six_eyes", "mane", "fox_tails", "stone_plates", "bark", "bones"],
 }
 
 ## How each pattern shape reads in the examine panel.
@@ -50,6 +54,8 @@ const PATTERN_WORDS := {
 	"belly_checker": "checkered belly", "stripes_bands": "bands", "stripes_dorsal": "a back stripe",
 	"stripes_diamond": "diamonds", "stripes_rings": "rings", "stripes_zigzag": "a zigzag",
 	"spots_blotch": "blotches", "spots_dots": "dots", "spots_rosette": "rosettes", "spots_speckle": "speckles",
+	"belly_pale": "a pale belly", "belly_bib": "a pale bib", "belly_socks": "pale socks",
+	"stripes_tiger": "tiger stripes", "stripes_mackerel": "thin mackerel stripes",
 }
 
 ## How surfaces, crack fillers and overlays read in the examine panel.
@@ -89,6 +95,10 @@ const SPINE_STYLE_WORDS := {
 	"crest": "a crest of spikes down its neck", "fin": "a webbed fin down its neck",
 	"quills": "long splayed quills", "row": "a row of short studs down its back",
 	"frill": "a frill fanned round its neck",
+}
+const TAIL_STYLE_WORDS := {
+	"long": "a long whip of a tail", "plume": "a thick plumed tail", "curl": "a tail curled over its back",
+	"fox": "seven tails fanned out like a fox spirit's",
 }
 const WING_STYLE_WORDS := {
 	"feather": "feathered wings", "bat": "bat-like wings of skin", "insect": "thin insect wings",
@@ -208,6 +218,16 @@ static func look_of(b) -> Dictionary:
 		parts.append("spines" + ("_" + spine_style if spine_style != "" else ""))
 	if wing_style != "" and b.total("wing") > 0 and b.intact("wing") > 0:
 		parts.append("wings_" + wing_style)
+	if sh.get("layers", []).has("mane") and b.total("mane") > 0 and b.intact("mane") > 0:
+		parts.append("mane")
+	# Tail style: its own roll, so every earlier roll keeps its result. The fan of seven is
+	# only for a Seven-Tailed beast and is never rolled. A tail shows while any tail is whole.
+	var tail := ""
+	var tail_styles: Array = sh.get("tail_styles", []).filter(func(t): return t != "fox")
+	if not tail_styles.is_empty() and b.total("tail") > 0 and b.intact("tail") > 0:
+		var tg := RandomNumberGenerator.new()
+		tg.seed = int(b.seed_value) * 104729 + 11
+		tail = "tail_" + ("fox" if b.look.get("fox_tails", false) else tail_styles[tg.randi() % tail_styles.size()])
 	var eyes := ""
 	var n_eyes: int = b.total("eye")
 	if n_eyes > 0 and b.intact("eye") > 0:
@@ -232,7 +252,7 @@ static func look_of(b) -> Dictionary:
 		"surface": surface, "filler": filler, "overlays": overlays,
 		"decor": patterns.keys(), "patterns": patterns, "parts": parts, "eyes": eyes, "eye_style": eye_style,
 		"horn_style": horn_style if horns > 0 else "", "spine_style": spine_style if b.total("spines") > 0 else "",
-		"wing_style": wing_style if b.total("wing") > 0 else "",
+		"wing_style": wing_style if b.total("wing") > 0 else "", "tail": tail,
 		"mouth": not b.look.get("no_organics", false),
 		"translucent": b.look.get("translucent", false) or mats.has("ghost"),
 		"scale": float(b.scale_f), "missing": missing,
@@ -246,19 +266,28 @@ static func layers_of(look: Dictionary) -> Array:
 		return []
 	var mat: String = look["material"]
 	var head: String = look.get("head", "")
+	var head_parts: Array = sh.get("head_parts", [])
 	var on_head := func(part_name: String) -> String:
 		return part_name + "__" + head if head != "" else part_name
+	var tail: String = look.get("tail", "")
+	var tail_looks: Array = sh.get("tail_looks", [])
 	var want := {"body": mat}
 	if head != "":
 		want["head_" + head] = mat
+	if tail != "":
+		want[tail] = mat
 	for kind in look.get("patterns", {}):
 		var pm: Array = look["patterns"][kind]
 		want[pm[0]] = pm[1]
+		if tail != "" and tail_looks.has(pm[0]):
+			want[pm[0] + "__" + tail] = pm[1]
 	var head_looks: Array = sh.get("head_looks", [])
 	var on_both := func(layer: String, m: String) -> void:
 		want[layer] = m
 		if head != "" and head_looks.has(layer):
 			want[layer + "__" + head] = m
+		if tail != "" and tail_looks.has(layer):
+			want[layer + "__" + tail] = m
 	var surface: String = look.get("surface", "")
 	if surface != "":
 		on_both.call("surf_" + surface, mat)
@@ -268,9 +297,13 @@ static func layers_of(look: Dictionary) -> Array:
 	if look.get("flames", false):
 		want["flames"] = "burning"
 	for p in look["parts"]:
-		want[p if (str(p).begins_with("spines") or str(p).begins_with("wings")) else on_head.call(p)] = mat
+		# Parts that grow from the head have a version per head shape; the rest are one layer.
+		var on_the_head: bool = head_parts.has(p) if not head_parts.is_empty() else not (str(p).begins_with("spines") or str(p).begins_with("wings"))
+		want[on_head.call(p) if on_the_head else p] = mat
 	if look["mouth"]:
 		want[on_head.call("mouth")] = mat
+		if sh.get("layers", []).has("claws"):
+			want["claws"] = mat
 	if look["eyes"] != "":
 		want[on_head.call(look["eyes"])] = mat
 	var out: Array = []

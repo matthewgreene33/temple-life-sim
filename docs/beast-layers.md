@@ -65,3 +65,30 @@ Copy `beast_snake.py`, keep the category tables and the build/`sheet.json` code,
 the shapes: the spine and pose, the heads and their anchors, and where solid overlays sit.
 Surfaces, cracks and painted overlays need only a body-coordinate function (`body_uv`), so most
 of them carry over unchanged. `beast_look.gd` reads everything else from `sheet.json`.
+
+## The Great Cat: the Mantis process with the serpent's categories
+
+`assets/tools/cat/beast_cat.py` is the second body built this way (its builder has its own folder, `assets/tools/cat/`, with a README). Its motion follows the Mantis
+(`beast_mantis.py`): one skeleton (`rig()`) drives every layer and every frame, legs are
+two-link inverse kinematics chains so a planted paw stays on its spot while the body moves over
+it, and each attack has a gather, a held wind-up, the strike and a follow-through. Its variety
+follows the serpent: the same category tables and layer names, so `beast_look.gd` reads it from
+`sheet.json` with no special cases.
+
+| | |
+|---|---|
+| Rows | `idle`, `move`, `pounce`, `claws`, `bite`, each in four facings, six frames |
+| Heads | `round`, `tufted` (ear tufts and cheek ruff), `long`, `broad`; each with its own horns, mouth and eyes |
+| Tails | `long`, `plume`, `curl` are rolled; `fox` (seven tails fanned out) only for a Seven-Tailed cat |
+| Patterns | `belly_pale`, `belly_bib`, `belly_socks`; `stripes_tiger`, `stripes_dorsal`, `stripes_mackerel`, `stripes_bands`; `spots_rosette`, `spots_dots`, `spots_blotch` |
+| Optional parts | `mane`, the serpent's horn, spine and wing styles, `claws` (out only while striking) |
+
+The tail is drawn last and hidden only by the body, head and the parts that usually stand in
+front of it, so a broken tail never leaves a hole. It carries the hide's patterns, surface and
+overlays on layers of its own (`<look>__tail_<style>`), so they go with it when it breaks.
+Material functions shared by every body are in `beast_materials.py`.
+
+Checks: `python3 -m unittest discover -s assets/tools/cat -p "test_*.py"` (bone lengths, planted
+paws, walk steps, and the order of each attack) and `tests/test_cat_look.gd`.
+`python3 assets/tools/cat/cat_previews.py DIR` writes review pictures from the built sheets.
+Rebuild with `python3 assets/tools/cat/beast_cat.py` (about twenty minutes on four cores).
