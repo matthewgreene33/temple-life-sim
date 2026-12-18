@@ -18,9 +18,9 @@ Scope for now: fights against Great Beasts and against other disciples.
 - Every combatant has an **ATB bar** that starts at 0 and fills over time.
 - **An attack costs 100 ATB** (agreed 2026-12-18).
 - Fill speed: **Breathing** is the main driver (see §7).
-- **Footwork** sets your **starting ATB** at the beginning of a fight and gives
-  a **slight** boost to fill speed, smaller than Breathing's (agreed
-  2026-12-18).
+- **Starting ATB** at the beginning of a fight comes from a stat other than
+  Footwork (Footwork became the evasion stat). Pitch: **Stance**, since a
+  fighter already set in a ready stance acts sooner. Not confirmed.
 
 ### Bar size grows with cultivation
 
@@ -169,10 +169,11 @@ Same rules, but the player sees exactly what they're risking (for example,
   **precision (Striking)** equals the defender's **evasiveness**.
 - Higher precision than the defender's evasiveness raises the aimed chance;
   lower precision drops it, and the stray and miss chances grow to match.
-- **Evasiveness** is a new defensive stat that counters precision. Both
-  disciples and beasts already have an `evasion` value in code: beasts get it
-  from parts and elements (mist, ink, fox tails), but disciples' value sits at
-  0 and isn't trained by anything. It can be revived as this stat.
+- **Footwork is the evasiveness stat** (agreed 2026-12-18). It counters the
+  attacker's precision on every aimed blow.
+- Both disciples and beasts already have an `evasion` value in code: beasts
+  get it from parts and elements (mist, ink, fox tails), but disciples' value
+  sits at 0. A disciple's evasion can now come from Footwork, plus techniques.
 
 ### The neck
 
@@ -272,9 +273,8 @@ Grongy's starting ideas (2026-12-18):
 | **Strength** (renamed or shown as **Body Hardening**) | Part HP and overall HP | Hauling water and chopping wood already count as body hardening in code. |
 | **Fighting** | **Damage** (agreed) | General combat power |
 | **Striking** | **Precision**: chance to hit the part you aimed at, plus a small damage bonus (agreed) | Clean, well-placed blows |
-| **Footwork** | Starting ATB, a slight boost to ATB fill, dodge chance | Moving and placing yourself well |
-| **Evasiveness** (revived `evasion`) | Counters the attacker's precision on every aimed blow (agreed) | Hard to pin down. Could be trained by Footwork practice, or simply be derived from Footwork |
-| **Stance** | Block and deflect strength, resisting knockdown | A rooted stance absorbs hits |
+| **Footwork** | **Evasiveness**: counters the attacker's precision on every aimed blow (agreed); dodge chance | Hard to pin down, always moving |
+| **Stance** | Block and deflect strength, resisting knockdown; **starting ATB** (pitch) | A rooted, ready stance absorbs hits and acts first |
 | **Scripture** | Number of learned reactions and techniques you can bring into a fight | Knowledge of forms, not raw power |
 | **Cultivation realm** | Big multiplier on all of the above, and the "realm gap" against beasts | This is what makes an ascended disciple the only one who can solo a beast |
 
@@ -392,7 +392,8 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 ## 11. Open questions
 
 **ATB and time**
-1. Breathing drives ATB fill, Footwork a little. Do weapon weight and injuries slow it too?
+1. Breathing drives ATB fill. Do weapon weight and injuries slow it too?
+   Is Stance the right stat for starting ATB?
 2. How does a 0–100 ATB bar line up with "one turn = one game minute"? Is it one
    minute per *action*, or per some fixed amount of ATB?
 3. Is "auto-pause at your cap, Act button above 100" the right way to use
@@ -448,8 +449,8 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 25. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
 
 **Evasiveness**
-26. Is Evasiveness its own trained stat, or derived from Footwork? How is it
-   different from the dodge reaction's success chance?
+26. How is Footwork's passive evasiveness different from the dodge reaction's
+    success chance? Does Footwork drive both?
 
 **Group play**
 27. How much extra ATB does guarding an ally cost? Is there a range limit?
