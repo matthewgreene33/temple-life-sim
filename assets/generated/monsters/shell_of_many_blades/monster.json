@@ -1,0 +1,59 @@
+{
+ "game": {
+  "seed": 931676,
+  "head_base": "mantis",
+  "base": "tortoise",
+  "name": "Shell of Many Blades",
+  "art": "monsters/shell_of_many_blades",
+  "id": "shell_of_many_blades",
+  "come": true
+ },
+ "builder": {
+  "id": "shell_of_many_blades",
+  "name": "Shell of Many Blades",
+  "come": true,
+  "game": {
+   "seed": 931676,
+   "head_base": "mantis"
+  },
+  "animal": "tortoise",
+  "chimera": {
+   "body": "tortoise",
+   "head": "mantis",
+   "head_size": null
+  },
+  "specs": {
+   "tortoise": {
+    "legs": "stiltwalker",
+    "neck": "pillar",
+    "head": "guardian",
+    "eyes": "hooded",
+    "claws": "blunt",
+    "shell": "J",
+    "scutes": "6",
+    "rim_profile": "R8",
+    "scute_texture": "lunar_basins",
+    "wrinkles": "soft",
+    "shell_center_accessory": "ancient_wagon_tree",
+    "neck_length": 0.93,
+    "neck_thickness": 1.19,
+    "neck_curvature": 0.69,
+    "neck_posture": -1.97,
+    "material": "moon_highlands"
+   },
+   "mantis": {
+    "body": "broad",
+    "head": "hooded",
+    "jaw": "tusk",
+    "antenna": "classic",
+    "scythe": "saw",
+    "eyes": "cross_pupil",
+    "pattern": "inlay",
+    "body_accessory": "Shoulder guards",
+    "scythe_accessory": "Blade fin",
+    "overlays": [],
+    "material": "mist"
+   }
+  }
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "game": {
+  "seed": 939595,
+  "head_base": "tortoise",
+  "base": "mantis",
+  "name": "Snapping Mantis",
+  "art": "monsters/snapping_mantis",
+  "id": "snapping_mantis",
+  "come": true
+ },
+ "builder": {
+  "id": "snapping_mantis",
+  "name": "Snapping Mantis",
+  "come": true,
+  "game": {
+   "seed": 939595,
+   "head_base": "tortoise"
+  },
+  "animal": "mantis",
+  "chimera": {
+   "body": "mantis",
+   "head": "tortoise",
+   "head_size": null
+  },
+  "specs": {
+   "mantis": {
+    "body": "leaf",
+    "head": "hooded",
+    "jaw": "hooked",
+    "antenna": "whip",
+    "scythe": "hook",
+    "eyes": "ringed",
+    "pattern": "bands",
+    "body_accessory": "Folded wings",
+    "scythe_accessory": "Blade fin",
+    "overlays": [],
+    "material": "living_flame"
+   },
+   "tortoise": {
+    "legs": "stiltwalker",
+    "neck": "coil",
+    "head": "matamata",
+    "eyes": "recessed",
+    "claws": "natural",
+    "shell": "H",
+    "scutes": "7",
+    "rim_profile": "R2",
+    "scute_texture": "lunar_terrain",
+    "wrinkles": "none",
+    "shell_center_accessory": "ancient_wagon_tree",
+    "neck_length": 0.83,
+    "neck_thickness": 1.11,
+    "neck_curvature": 0.7,
+    "neck_posture": -6.06,
+    "material": "night"
+   }
+  }
+ }
+}

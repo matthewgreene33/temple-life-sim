@@ -2,14 +2,14 @@
  "game": {
   "seed": 923757,
   "base": "mantis",
-  "name": "Red Prayer Blade",
+  "name": "Blue Prayer Blade",
   "art": "monsters/red_prayer_blade",
   "id": "red_prayer_blade",
   "come": true
  },
  "builder": {
   "id": "red_prayer_blade",
-  "name": "Red Prayer Blade",
+  "name": "Blue Prayer Blade",
   "come": true,
   "game": {
    "seed": 923757

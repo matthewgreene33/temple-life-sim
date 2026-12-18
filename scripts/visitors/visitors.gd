@@ -258,7 +258,7 @@ func candidates(d) -> Array:
 			c.append({"key": "season:v:task:%d" % id, "score": 1.18})
 			return c
 	if not spectacle.is_empty() and d.role != "cook" and d.health() > 0.5:
-		var s := 0.55 + 0.35 * d.tv("curiosity") + 0.15 * d.tv("sociability")
+		var s: float = 0.55 + 0.35 * d.tv("curiosity") + 0.15 * d.tv("sociability")
 		if d.role == "prior":
 			s += 0.2
 		c.append({"key": "season:v:watch", "score": s})

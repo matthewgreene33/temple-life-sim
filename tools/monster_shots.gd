@@ -61,7 +61,7 @@ func _run() -> void:
 		sim.combat._get_encounter().queue_custom(m)
 		sim.combat.summon_beast()
 		var b = sim.combat.beast
-		b.tile = sim.map.GATE_INSIDE + Vector2i(0, -3)
+		b.tile = sim.map.GATE_INSIDE + Vector2i(0, -7)
 		b.position = sim.map.tile_center(b.tile)
 		b.facing4 = "left"
 		if sim.diorama_view != null and sim.diorama_view.visible:

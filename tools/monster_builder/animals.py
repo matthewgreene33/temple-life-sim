@@ -113,11 +113,15 @@ class Tortoise:
         g = lambda k, d=None: spec.get(k) or d
         f = lambda k, d: float(spec.get(k, d) if spec.get(k) not in (None, '') else d)
         rim_profile = g('rim_profile')
+        # The eye styles only fit the natural heads; on a stylised head keep that head's own eyes.
+        eyes = g('eyes')
+        if eyes and not (self.A.HEADS.get(g('head')) or {}).get('natural'):
+            eyes = None
         return self.G.build(body='A', shell=g('shell', 'A'), scutes=str(g('scutes', '1')), rim=bool(rim_profile), rim_profile=rim_profile,
                             scute_texture=g('scute_texture'), shell_center_accessory=g('shell_center_accessory'),
                             neck=g('neck'), neck_length=f('neck_length', 1.), neck_thickness=f('neck_thickness', 1.),
                             neck_curvature=f('neck_curvature', 1.), neck_posture=f('neck_posture', 0.),
-                            wrinkles=g('wrinkles', 'ancient'), head=g('head'), legs=g('legs', 'balanced'), claws=g('claws'), eyes=g('eyes'), **m)
+                            wrinkles=g('wrinkles', 'ancient'), head=g('head'), legs=g('legs', 'balanced'), claws=g('claws'), eyes=eyes, **m)
 
     def render(self, spec, facing='left', model=None):
         model = model or self.model(spec)

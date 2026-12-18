@@ -2,14 +2,14 @@
  "game": {
   "seed": 915838,
   "base": "mantis",
-  "name": "Jade Reaper",
+  "name": "Sand Reaper",
   "art": "monsters/jade_reaper",
   "id": "jade_reaper",
   "come": true
  },
  "builder": {
   "id": "jade_reaper",
-  "name": "Jade Reaper",
+  "name": "Sand Reaper",
   "come": true,
   "game": {
    "seed": 915838

@@ -2,14 +2,14 @@
  "game": {
   "seed": 900000,
   "base": "tortoise",
-  "name": "Old Mountain Shell",
+  "name": "Crimson Mountain Shell",
   "art": "monsters/old_mountain_shell",
   "id": "old_mountain_shell",
   "come": true
  },
  "builder": {
   "id": "old_mountain_shell",
-  "name": "Old Mountain Shell",
+  "name": "Crimson Mountain Shell",
   "come": true,
   "game": {
    "seed": 900000

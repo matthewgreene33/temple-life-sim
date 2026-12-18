@@ -97,3 +97,26 @@ func test_ticked_monster_is_the_seasons_first_beast_and_uses_its_art() -> void:
 	H.stop(sim)
 	GameSetup.reset()
 	_remove_fixture()
+
+
+func test_bundled_beasts_ship_with_art() -> void:
+	var bundled := CustomMonsters.list_bundled()
+	assert_true(bundled.size() >= 4, "the game ships builder-made Great Beasts")
+	for m in bundled:
+		assert_true(CustomMonsters.has_sheet(str(m["art"])), "%s has its rendered sheet" % m["name"])
+
+
+func test_random_beasts_have_finished_art() -> void:
+	var sim = H.start(tree, 4242)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	sim.beasts_seen = 1   # past the Season's first (always a Serpent)
+	var enc = sim.combat._get_encounter()
+	for i in 12:
+		var spec: Dictionary = enc._choose_next()
+		var b = enc._build(spec)
+		var drawn: bool = (b.custom and CustomMonsters.has_sheet(b.art_dir)) or (not b.custom and D.BASES.has(b.base_id) and preload("res://scripts/render/beast_look.gd").has_art(b.base_id))
+		assert_true(drawn, "random beast %s (%s) has finished art" % [b.beast_name, b.base_id])
+		b.free()
+	H.stop(sim)

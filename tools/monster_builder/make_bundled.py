@@ -24,10 +24,10 @@ def random_spec(r, opts):
 
 
 BEASTS = [  # (name, animal or (body, head))
-    ('Old Mountain Shell', 'tortoise'),
+    ('Crimson Mountain Shell', 'tortoise'),
     ('Moss-Back Elder', 'tortoise'),
-    ('Jade Reaper', 'mantis'),
-    ('Red Prayer Blade', 'mantis'),
+    ('Sand Reaper', 'mantis'),
+    ('Blue Prayer Blade', 'mantis'),
     ('Shell of Many Blades', ('tortoise', 'mantis')),
     ('Snapping Mantis', ('mantis', 'tortoise')),
 ]
