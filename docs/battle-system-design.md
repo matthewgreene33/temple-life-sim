@@ -146,7 +146,19 @@ defender then isn't buried by defense the way a novice is.
 **Weapons** can shift these too: a heavy blade hits harder but fills ATB
 slower, a light blade the reverse.
 
-## 8. Group fights
+## 8. How fights end
+
+Agreed 2026-12-18:
+
+- **Duels and sparring stay non-lethal.** They already end before anyone goes
+  Down: today a fighter yields below 70% health in a spar and below 35% in a
+  grudge duel (`scripts/combat.gd`). The new system keeps those yield points,
+  checked against overall HP.
+- **Beast fights can be to the death.** A Great Beast would still **rather
+  retreat** than die, so it flees when badly hurt (see the escape rules in the
+  presentation notes). Disciples who fall in a beast fight can actually die.
+
+## 9. Group fights
 
 Fights are not only 1v1 (Grongy, 2026-12-18). Any number of allies can face any
 number of enemies, for example five disciples against one beast, or a group
@@ -189,7 +201,7 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 - People can **join or leave mid-fight**: reinforcements arrive from the
   overworld, and the fleeing rules apply to anyone who escapes.
 
-## 9. Carried over from the presentation notes
+## 10. Carried over from the presentation notes
 
 - One battle turn = one minute on the temple clock at 1x speed.
 - The fight stays inside the temple sim, so hazards such as fire keep hurting.
@@ -198,7 +210,7 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 - A fleeing beast actually runs away in the overworld before a new fight can
   start.
 
-## 10. Open questions
+## 11. Open questions
 
 **ATB and time**
 1. ATB fill speed is leaning toward Breathing. Do weapon weight and injuries slow it too?
@@ -228,8 +240,8 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
     overall HP?
 14. Is severing a sure thing once the limb is crippled, or does it need a hit
     roll? Does it count as a full attack the defender can react to?
-15. Can the neck be "crippled" or severed, and does that mean instant death?
-    Disciples don't die in fights yet, so this is a big rule change.
+15. Can the neck be crippled or severed, and is that instant death? In a beast
+    fight it presumably can be; in a duel, does a neck hit force a yield?
 16. What exactly does a crippled arm or leg do: lower accuracy, damage, ATB
     speed, or block some actions completely?
 
