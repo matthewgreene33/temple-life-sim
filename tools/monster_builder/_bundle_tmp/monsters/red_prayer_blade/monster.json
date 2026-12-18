@@ -1,0 +1,35 @@
+{
+ "game": {
+  "seed": 923757,
+  "base": "mantis",
+  "name": "Red Prayer Blade",
+  "art": "monsters/red_prayer_blade",
+  "id": "red_prayer_blade",
+  "come": true
+ },
+ "builder": {
+  "id": "red_prayer_blade",
+  "name": "Red Prayer Blade",
+  "come": true,
+  "game": {
+   "seed": 923757
+  },
+  "animal": "mantis",
+  "chimera": false,
+  "spec": {
+   "body": "leaf",
+   "head": "classic",
+   "jaw": "antler_jaw",
+   "antenna": "club",
+   "scythe": "sword",
+   "eyes": "eclipse",
+   "pattern": "inlay",
+   "body_accessory": "Forked tail",
+   "scythe_accessory": "Blade fin",
+   "overlays": [
+    "ink"
+   ],
+   "material": "royal_sapphire"
+  }
+ }
+}

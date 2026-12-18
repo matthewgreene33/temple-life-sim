@@ -8,6 +8,8 @@ extends RefCounted
 ## On Windows user:// is %APPDATA%\Godot\app_userdata\Temple Life Sim.
 
 const DIR := "user://monsters"
+## Great Beasts that ship with the game, made with the same builder (tools/monster_builder/make_bundled.py).
+const BUNDLED := "res://assets/generated/monsters"
 
 static var _sheets := {}     # art dir -> {info, texture}
 
@@ -15,11 +17,29 @@ static var _sheets := {}     # art dir -> {info, texture}
 ## Every monster the builder has sent to the game: [{game spec}], sorted by name.
 static func list() -> Array:
 	var out: Array = []
-	var d := DirAccess.open(DIR)
+	for root in [DIR, BUNDLED]:
+		out.append_array(_list_in(root))
+	out.sort_custom(func(a, b): return str(a.get("name", "")) < str(b.get("name", "")))
+	return out
+
+
+## Only the monsters the player made (not the ones that ship with the game).
+static func list_mine() -> Array:
+	return list().filter(func(m): return not m.get("bundled", false))
+
+
+## Only the monsters that ship with the game.
+static func list_bundled() -> Array:
+	return list().filter(func(m): return m.get("bundled", false))
+
+
+static func _list_in(root: String) -> Array:
+	var out: Array = []
+	var d := DirAccess.open(root)
 	if d == null:
 		return out
 	for sub in d.get_directories():
-		var p := "%s/%s/monster.json" % [DIR, sub]
+		var p := "%s/%s/monster.json" % [root, sub]
 		if not FileAccess.file_exists(p):
 			continue
 		var data = JSON.parse_string(FileAccess.get_file_as_string(p))
@@ -28,9 +48,18 @@ static func list() -> Array:
 		var g: Dictionary = data["game"]
 		g["id"] = str(g.get("id", sub))
 		g["seed"] = int(g.get("seed", absi(hash(sub)) % 2000000000 + 1))
+		if root == BUNDLED:
+			g["bundled"] = true
+			g["art"] = "%s/%s" % [root, sub] if str(g.get("art", "")) != "" else ""
 		out.append(g)
-	out.sort_custom(func(a, b): return str(a.get("name", "")) < str(b.get("name", "")))
 	return out
+
+
+static func by_seed(seed_in: int) -> Dictionary:
+	for m in list():
+		if int(m["seed"]) == seed_in:
+			return m
+	return {}
 
 
 static func by_id(id: String) -> Dictionary:
@@ -46,13 +75,19 @@ static func sheet(art: String) -> Dictionary:
 		return {}
 	if _sheets.has(art):
 		return _sheets[art]
-	var base := "user://" + art
+	var base := art if art.begins_with("res://") or art.begins_with("user://") else "user://" + art
 	var out := {}
-	if FileAccess.file_exists(base + "/sheet.json") and FileAccess.file_exists(base + "/sheet.png"):
+	if FileAccess.file_exists(base + "/sheet.json"):
 		var info = JSON.parse_string(FileAccess.get_file_as_string(base + "/sheet.json"))
-		var img := Image.load_from_file(ProjectSettings.globalize_path(base + "/sheet.png"))
-		if info is Dictionary and img != null and not img.is_empty():
-			out = {"info": info, "texture": ImageTexture.create_from_image(img)}
+		var tex: Texture2D = null
+		if base.begins_with("res://") and ResourceLoader.exists(base + "/sheet.png"):
+			tex = load(base + "/sheet.png")   # imported (the exported game has no raw PNG)
+		elif FileAccess.file_exists(base + "/sheet.png"):
+			var img := Image.load_from_file(ProjectSettings.globalize_path(base + "/sheet.png"))
+			if img != null and not img.is_empty():
+				tex = ImageTexture.create_from_image(img)
+		if info is Dictionary and tex != null:
+			out = {"info": info, "texture": tex}
 	_sheets[art] = out
 	return out
 

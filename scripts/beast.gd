@@ -111,7 +111,7 @@ var art_dir := ""           # user:// folder with its rendered sheet.png and she
 
 # ================================================================ generation
 
-func generate_from(seed_in: int, first: bool) -> void:
+func generate_from(seed_in: int, first: bool, art_only := false) -> void:
 	seed_value = seed_in
 	var g := RandomNumberGenerator.new()
 	g.seed = seed_in
@@ -120,6 +120,10 @@ func generate_from(seed_in: int, first: bool) -> void:
 		base_id = "serpent"
 	else:
 		var keys: Array = D.BASES.keys().filter(func(k): return not D.BASES[k].get("custom_only", false) and (not D.BASES[k].get("rare", false) or g.randf() < 0.25))
+		if art_only:
+			var drawn: Array = keys.filter(func(k): return BeastLook.has_art(k))
+			if not drawn.is_empty():
+				keys = drawn
 		base_id = keys[g.randi_range(0, keys.size() - 1)]
 	var base: Dictionary = D.BASES[base_id]
 	color = base["color"]

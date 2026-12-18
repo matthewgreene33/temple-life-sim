@@ -11,6 +11,10 @@ extends RefCounted
 const D = preload("res://scripts/beast_data.gd")
 const Beast = preload("res://scripts/beast.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
+## How often a new random beast is one of the builder-made Great Beasts (the ones that ship with the
+## game, plus the player's own marked "comes in my next Season") instead of a generated Serpent.
+const BUILT_CHANCE := 0.65
 
 const OMEN_LEAD_MIN := 90.0          # first omen at least this long before arrival, if there's time
 const ABILITY_EVERY := 20.0
@@ -149,7 +153,11 @@ func _build(spec: Dictionary):
 	if not made.is_empty():
 		b.generate_custom(made)
 	else:
-		b.generate_from(int(spec["seed"]), bool(spec.get("first", false)))
+		# A returning beast keeps the body it had when it first came.
+		var art_only: bool = bool(spec.get("art_only", false)) or bool(lore.get(int(spec["seed"]), {}).get("art_only", false))
+		b.generate_from(int(spec["seed"]), bool(spec.get("first", false)), art_only)
+		_ensure_lore(b)
+		lore[b.seed_value]["art_only"] = art_only
 	_ensure_lore(b)
 	return b
 
@@ -162,7 +170,7 @@ func custom_spec(seed_in: int) -> Dictionary:
 		for m in GameSetup.monsters:
 			if int(m.get("seed", 0)) == seed_in:
 				return m
-	return {}
+	return CustomMonsters.by_seed(seed_in)
 
 
 func _choose_next() -> Dictionary:
@@ -179,7 +187,15 @@ func _choose_next() -> Dictionary:
 			returning.append(s)
 	if not returning.is_empty() and rng.randf() < RETURN_CHANCE:
 		return {"seed": int(returning[rng.randi_range(0, returning.size() - 1)]), "first": false}
-	return {"seed": rng.randi(), "first": sim.beasts_seen == 0}
+	var first: bool = sim.beasts_seen == 0
+	if not first:
+		var pool: Array = CustomMonsters.list().filter(func(m): return m.get("bundled", false) or m.get("come", true))
+		if not pool.is_empty() and rng.randf() < BUILT_CHANCE:
+			var m: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+			customs[int(m["seed"])] = m
+			return {"seed": int(m["seed"]), "first": false}
+	# Otherwise a generated beast, from the bodies that have finished art (the rest are still betas).
+	return {"seed": rng.randi(), "first": first, "art_only": true}
 
 
 func _ensure_lore(b) -> void:

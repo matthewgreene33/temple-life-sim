@@ -81,10 +81,11 @@ class Tortoise:
                 {'key': 'shell_center_accessory', 'label': 'On its back', 'options': opts(['lush_tree', 'ancient_grove', 'ancient_grove_thick', 'ancient_wagon_tree', 'ancient_sprite_tree'], none='Nothing')},
             ],
             'sliders': [
-                {'key': 'neck_length', 'label': 'Neck length', 'min': .6, 'max': 1.6, 'default': 1.0},
-                {'key': 'neck_thickness', 'label': 'Neck thickness', 'min': .6, 'max': 1.6, 'default': 1.0},
-                {'key': 'neck_curvature', 'label': 'Neck curve', 'min': 0., 'max': 2., 'default': 1.0},
-                {'key': 'neck_posture', 'label': 'Neck posture', 'min': -1., 'max': 1., 'default': 0.0},
+                # The neck engine's own review bounds (tortoise/necks.py); outside them it refuses to build.
+                {'key': 'neck_length', 'label': 'Neck length', 'min': .8, 'max': 1.25, 'default': 1.0},
+                {'key': 'neck_thickness', 'label': 'Neck thickness', 'min': .8, 'max': 1.2, 'default': 1.0},
+                {'key': 'neck_curvature', 'label': 'Neck curve', 'min': .6, 'max': 1.4, 'default': 1.0},
+                {'key': 'neck_posture', 'label': 'Neck posture (degrees)', 'min': -12., 'max': 12., 'default': 0.0},
             ],
             # Whole-body material: every slot that can take it. Per part: each slot on its own.
             'materials': [

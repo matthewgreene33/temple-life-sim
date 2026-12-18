@@ -1,0 +1,38 @@
+{
+ "game": {
+  "seed": 900000,
+  "base": "tortoise",
+  "name": "Old Mountain Shell",
+  "art": "monsters/old_mountain_shell",
+  "id": "old_mountain_shell",
+  "come": true
+ },
+ "builder": {
+  "id": "old_mountain_shell",
+  "name": "Old Mountain Shell",
+  "come": true,
+  "game": {
+   "seed": 900000
+  },
+  "animal": "tortoise",
+  "chimera": false,
+  "spec": {
+   "legs": "burrower",
+   "neck": "low_reach",
+   "head": "matamata",
+   "eyes": "amber_round",
+   "claws": "blunt",
+   "shell": "I",
+   "scutes": "1",
+   "rim_profile": "R5",
+   "scute_texture": "lunar_terrain",
+   "wrinkles": "none",
+   "shell_center_accessory": "ancient_sprite_tree",
+   "neck_length": 0.9,
+   "neck_thickness": 0.83,
+   "neck_curvature": 0.93,
+   "neck_posture": -6.22,
+   "material": "ruby"
+  }
+ }
+}
