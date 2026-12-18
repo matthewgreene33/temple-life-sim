@@ -1,14 +1,26 @@
-# Continue Great Tortoise — Review 17, eye foundation correction pending
+# Great Tortoise — finalized art checkpoint (Review 31)
 
-Current source: this directory on branch claude/great-tortoise. Read EYE_DIAGNOSTICS_HANDOFF.md and EYE_REVIEW_17.md first; REVIEW_16_HANDOFF.md preserves the previous anatomy/material decisions. START_HERE.md and older reviews are historical. Disciple design discussion is separate (docs/disciple-stat-review.md); no gameplay changes were made.
+Current source: branch `claude/great-tortoise`, this directory. Matthew approved all ten natural eye variants (including Black Bead and Recessed Dark) and all ten supernatural variants on 2026-12-17. Neck layer also considered complete. Read EYE_REVIEW_22.md and EYE_REVIEW_23.md for the exact approved eye source, tests, and reproduction commands; older diagnostic notes are historical.
 
-The art director returned to eyes and supplied the original nine-head Amber Round comparison. Eyes are their own layer. Ten natural styles must be finalized before supernatural eyes. Current ten candidates are NOT approved. No eye geometry correction has been completed. Start with a single Amber Round style across every natural head, individually fit eye sockets and gaze, improve geometric eyelid curvature and native pupil readability without making all eyes huge. Compare battle, side, and front views; use genuine SDF captures, show inline enlarged nearest-neighbor and native scale. Preserve other approved layers.
+Eyes remain independently interchangeable; model-local iris and pupil patterns, physical eyelid geometry and head-specific seat. No diffusion. Native SDF render at 1.4 px/unit, 24-degree pitch, battle yaw -25, side -90, Ancient wrinkles by default. Show actual renders directly in chat, including enlarged battle/side views and native scale. No ZIPs for every individual review; save source checkpoints in Git when approved. Full style/head and material compatibility, eye animation and dynamic emission remain open engineering checks; not art approval blockers.
 
-Reproduction: from this directory run `python eye_review.py` for the ten styles on Loggerhead, or `python eye_baseline.py` for nine heads in three views and metrics. Use `--heads loggerhead` for a quick baseline smoke test. This new script is a comparable baseline recreation, not the exact historic diagnostic-overlay script. It counts visible eye geometry and exact iris-palette pixels, not hidden geometry. Smoke test passed on Loggerhead, three views. Full matrix remains pending.
+## Tail layer complete
+All nine natural tails approved by Matthew on 2026-12-17; see TAIL_REVIEW_24.md. Matthew also approved all ten compact supernatural tails and their independent material slot, see TAIL_REVIEW_26.md. Original long versions are historical only and not selectable. Preserve the five-unit rear socket margin, tail region ownership, and existing natural tail silhouettes. Tail-combat animations remain unimplemented. Both eye classes remain interchangeable; preserve the articulated jaw, head/neck socket and decapitation region ownership.
 
-Source verification: all 22 non-PNG files in the locally restored Review 17 engine match Git blob hashes at 15cf160527d056be4dea5718d3f9ea9ab3e2e200. Earlier archives remain intact. This checkpoint adds a tested baseline reproduction script and updated resumption notes; historical local PNGs and ZIPs have not all been transferred. No gameplay or generator geometry edits in this checkpoint.
-
-No diffusion. Matthew remains final art approver. Legs, claws and shared walk remain preserved; full animated clearance is outstanding. Next after eyes: tails, fantasy heads, additional skin relief, plastron, accessories and animations, subject to direction.
+## Head layer complete
+Nine natural heads and eight supernatural heads approved. Matthew rejected Crystal Crown and Basilisk; neither remains selectable. See HEAD_REVIEW_27.md. Head layer remains complete.
 
 ## Animation Review 21
-Read [ATTACK_REVIEW_21_HANDOFF.md](ATTACK_REVIEW_21_HANDOFF.md) for the experimental bite, mirrored foreleg swipes, scratch and exact five presets. Preserve it as a prototype only; no art approval, decapitation implementation or gameplay integration. Eye foundation remains pending.
+Read ATTACK_REVIEW_21_HANDOFF.md for the experimental bite, mirrored foreleg swipes, ground scratch and five presets. Keep prototype source, but do not treat attack animation as approved. Improve reachable trajectories, mouth cavity, balance and transitions; decapitation is planned, not implemented. Combat animations not integrated into gameplay.
+
+Deferred: additional skin relief, plastron, neck/rim/limb/tail adornments and combat polish, subject to future art direction. Review_16 notes preserve previous anatomy/material decisions; no gameplay changes.
+
+## Shell accessories approved
+Matthew approved all seven integrated shell accessories on 2026-12-18 (Review 29). Five rejected accessories remain removed. See ACCESSORY_REVIEW_29.md for implementation and compatibility checks. Independent head-local facial accessories and minor-shell decorations added in Reviews 30–31. Game integration and accessory probabilities remain open.
+
+
+## Facial and minor-shell layers finalized
+Matthew closed the current Great Tortoise art work and authorized pushing it on 2026-12-18. Eight facial accessories (head/jaw frame) and seven minor-shell accessories (shell surface/rigid body frame) are now part of the checkpoint. Main and minor shell slots are independent and optional. See FACE_ACCESSORY_REVIEW_30.md and MINOR_SHELL_REVIEW_31.md. Facial accessory material slot supports registered skin finishes or inheritance; broader supernatural finishes and minor-shell color/density options remain future improvements. Neck accessories were discussed but deliberately deferred by the user when concluding tortoise art. No Godot gameplay integration or combat-animation approval is implied.
+
+## Next active project: Serpent
+Matthew requested converting the Serpent from layered 2D sheet composition to the same resolved 3D SDF pipeline as the Mantis and Great Tortoise. Begin with docs/art/serpent/START_HERE.md. Preserve the existing serpent source and generated sheets while prototyping a separate modular SDF engine. Do not overwrite approved tortoise work.

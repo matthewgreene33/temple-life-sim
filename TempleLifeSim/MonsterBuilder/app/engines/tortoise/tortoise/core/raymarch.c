@@ -15,7 +15,7 @@ typedef struct{double Rm[9],c[3];            // world->shell rotation (rows), wo
  int ni,nm;                                   // interior scutes, marginal scutes
  double s[MS][3],w[MS],inr[MS];
  int neck_count; double neck_a[32][3],neck_b[32][3],neck_r1[32],neck_r2[32];
- int socket_count; double socket_margin,neck_margin; SocketPrim sockets[128]; int crater_count; double crater_strength,craters[32][7];}Shell;
+ int socket_count; double socket_margin,neck_margin; SocketPrim sockets[128]; int crater_count; double crater_strength,craters[32][7];double pond_rx,pond_rz,pond_cx,pond_cz,pond_floor;}Shell;
 typedef struct{double e;int id;double cen,ring,rim,yl,rho;}Sc;   // scute sample
 static inline double cl(double x){return x<0?0:x>1?1:x;}
 static inline double ss(double a,double b,double x){x=cl((x-a)/(b-a));return x*x*(3-2*x);}
@@ -28,7 +28,40 @@ static inline double cone(const double*p,const double*a,const double*b,double r1
  double v0=pa[0]*l2-y*ba[0],v1=pa[1]*l2-y*ba[1],v2=pa[2]*l2-y*ba[2];double x2=v0*v0+v1*v1+v2*v2,y2=y*y*l2,z2=z*z*l2;double k=sgn(rr)*rr*rr*x2;
  if(sgn(z)*a2*z2>k)return sqrt(x2+z2)*il2-r2; if(sgn(y)*a2*y2<k)return sqrt(x2+y2)*il2-r1; return (sqrt(x2*a2*il2)+y*rr)*il2-r1;}
 static inline void rot(const double*M,const double*v,double*o){for(int i=0;i<3;i++)o[i]=M[i*3]*v[0]+M[i*3+1]*v[1]+M[i*3+2]*v[2];}
-static inline double prd(const Prim*P,const double*p){if(P->kind==1)return cone(p,P->a,P->b,P->r1,P->r2);double d[3]={p[0]-P->a[0],p[1]-P->a[1],p[2]-P->a[2]},q[3];rot(P->E,d,q);return ell(q,P->b);}
+static inline double prd(const Prim*P,const double*p){if(P->kind==1)return cone(p,P->a,P->b,P->r1,P->r2);double d[3]={p[0]-P->a[0],p[1]-P->a[1],p[2]-P->a[2]},q[3];rot(P->E,d,q);
+ // Optional shell accessories: hollow volcanic frustum, beveled casket/architecture,
+ // and faceted crystal spire. Existing kinds 0 and 1 remain exactly unchanged.
+ if(P->kind==2){
+   double h=P->b[1], rad=hypot(q[0],q[2]), phase=atan2(q[2],q[0]);
+   double f=cl((q[1]+h)/(2*h)),base=P->b[0],top=P->r1;
+   double radius=top+(base-top)*pow(1-f,1.40);
+   radius+=.65*cos(7*phase+.35*f)+.38*sin(11*phase-2*f);
+   double slope=1.40*(base-top)/(2*h);
+   double outer=fmax((rad-radius)/sqrt(1+slope*slope),fmax(q[1]-h,-h-q[1]));
+   double depth=fmin(7.,h), bottom=h-depth, taper=cl((q[1]-bottom)/depth);
+   double cavity=fmax((rad-P->r2*(.65+.35*taper))*.75,bottom-q[1]);
+   return fmax(outer,-cavity)*.68;
+ }
+ if(P->kind==3){
+   double x=fabs(q[0])-P->b[0],y=fabs(q[1])-P->b[1],z=fabs(q[2])-P->b[2];
+   return sqrt(fmax(x,0)*fmax(x,0)+fmax(y,0)*fmax(y,0)+fmax(z,0)*fmax(z,0))+fmin(fmax(x,fmax(y,z)),0)-P->r1;
+ }
+ if(P->kind==4){
+   double h=P->b[1],t=cl((q[1]+h)/(2*h)),rad=fmax(fabs(q[0]),.5*fabs(q[0])+.8660254*fabs(q[2]));
+   double width=P->b[0]*(1-.88*fmax(0.,(t-.66)/.34));
+   return fmax((rad-width)*.7,fmax(q[1]-h,-q[1]-h))*.72;
+ }
+ if(P->kind==5){
+   // Low elliptical shell terrace with actual recessed water basin.
+   double rx=P->b[0],rz=P->b[2],h=P->b[1],m=fmin(rx,rz);
+   double rad=hypot(q[0]/rx,q[2]/rz),f=cl((q[1]+h)/(2*h));
+   double radius=1.12-.24*f;
+   double ripple=.038*cos(7*atan2(q[2]/rz,q[0]/rx))+.025*sin(5*atan2(q[2]/rz,q[0]/rx));
+   double outer=fmax((rad-radius-ripple)*m*.75,fmax(q[1]-h,-h-q[1]));
+   double cavity=fmax((rad-P->r1)*m*.85,h-P->r2-q[1]);
+   return fmax(outer,-cavity)*.8;
+ }
+ return ell(q,P->b);}
 // point in the primitive's own rest frame: skin relief and pigment never slide when it is posed
 static inline void restp(const Prim*P,const double*p,double*q){double d[3]={p[0]-P->a[0],p[1]-P->a[1],p[2]-P->a[2]};rot(P->R,d,q);for(int i=0;i<3;i++)q[i]+=P->o[i];}
 static inline unsigned hs(int x,int y,int z){unsigned h=(unsigned)x*374761393u+(unsigned)y*668265263u+(unsigned)z*2147483647u;h=(h^(h>>13))*1274126177u;return h^(h>>16);}
@@ -163,6 +196,13 @@ static double shell(const Shell*S,const double*w,Sc*c){double p[3];toshell(S,w,p
    }
    d=fmax(d,-cut);
  }
+ // Optional lotus accessory alone replaces the upper shell inside a shallow
+ // elliptical water channel. The inset terrace fills the hole with solid banks.
+ if(S->pond_rx>0 && S->pond_rz>0){
+   double x=(p[0]-S->pond_cx)/S->pond_rx,z=(p[2]-S->pond_cz)/S->pond_rz;
+   double cut=fmax((hypot(x,z)-1.)*fmin(S->pond_rx,S->pond_rz)*.8,S->pond_floor-p[1]);
+   d=fmax(d,-cut);
+ }
  return d;}
 // ---------------------------------------------------------------- scene
 static double grpd(const Prim*P,const int*ix,int n,const double*p,int g,int*id){double d=1e9;int b=-1;for(int k=0;k<n;k++){const Prim*q=P+ix[k];if(q->grp!=g)continue;double di=prd(q,p);if(b<0){d=di;b=ix[k];continue;}double nd;if(q->blend>0){double h=cl(.5+.5*(di-d)/q->blend);nd=di*(1-h)+d*h-q->blend*h*(1-h);}else nd=di<d?di:d;if(di<d)b=ix[k];d=nd;}if(id)*id=b;return d;}
@@ -174,7 +214,7 @@ static double scene(const Prim*P,const int*ix,int n,int ng,const Shell*S,int use
 void tr(const Prim*P,int n,int ng,const Shell*S,int useshell,int W,int H,double pvx,double pvy,double scale,const double*right,const double*up,const double*fwd,const double*L,double aok,
  unsigned char*hit,double*tt,double*li,double*ncam,double*aoo,int*grp,int*ids,double*loc,double*sc){
  int*all=malloc(n*sizeof(int));for(int i=0;i<n;i++)all[i]=i;double*S2=malloc(n*6*sizeof(double)+8);double bl=0;for(int i=0;i<n;i++)if(P[i].blend>bl)bl=P[i].blend;
- for(int i=0;i<n;i++){const Prim*q=P+i;double r=q->kind==1?(q->r1>q->r2?q->r1:q->r2):fmax(q->b[0],fmax(q->b[1],q->b[2]));const double*a=q->a,*b=q->kind==1?q->b:q->a;double ax=0,ay=0,bx=0,by=0;for(int j=0;j<3;j++){ax+=a[j]*right[j];ay+=a[j]*up[j];bx+=b[j]*right[j];by+=b[j]*up[j];}S2[i*6]=ax;S2[i*6+1]=ay;S2[i*6+2]=bx-ax;S2[i*6+3]=by-ay;S2[i*6+4]=S2[i*6+2]*S2[i*6+2]+S2[i*6+3]*S2[i*6+3];double R=r+1.2+bl;S2[i*6+5]=R*R;}
+ for(int i=0;i<n;i++){const Prim*q=P+i;double r=q->kind==1?(q->r1>q->r2?q->r1:q->r2):fmax(q->b[0],fmax(q->b[1],q->b[2]));if(q->kind>=2)r=sqrt(q->b[0]*q->b[0]+q->b[1]*q->b[1]+q->b[2]*q->b[2])+((q->kind==3)?q->r1:1.);const double*a=q->a,*b=q->kind==1?q->b:q->a;double ax=0,ay=0,bx=0,by=0;for(int j=0;j<3;j++){ax+=a[j]*right[j];ay+=a[j]*up[j];bx+=b[j]*right[j];by+=b[j]*up[j];}S2[i*6]=ax;S2[i*6+1]=ay;S2[i*6+2]=bx-ax;S2[i*6+3]=by-ay;S2[i*6+4]=S2[i*6+2]*S2[i*6+2]+S2[i*6+3]*S2[i*6+3];double R=r+1.2+bl;S2[i*6+5]=R*R;}
  double sx=0,sy=0;for(int j=0;j<3;j++){sx+=S->c[j]*right[j];sy+=S->c[j]*up[j];}double SR=fmax(S->Lf,fmax(S->Lb,S->W))*(1+S->flare)+S->H*.6+10+S->blade_width+S->blade_tooth;
  #pragma omp parallel for schedule(dynamic,2)
  for(int y=0;y<H;y++){int*ix=malloc((n+1)*sizeof(int));for(int x=0;x<W;x++)for(int s=0;s<4;s++){int k=(y*W+x)*4+s;double cx=(x+((s&1)+.5)/2-pvx)/scale,cy=(pvy-(y+((s>>1)+.5)/2))/scale;int m=0;

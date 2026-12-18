@@ -57,7 +57,7 @@ class CShell(ct.Structure):
     _fields_ = [('Rm',ct.c_double*9),('c',ct.c_double*3)]+[(k,ct.c_double) for k in
         ('W','Lf','Lb','H','n','a','b','egg','shift','flare','fh','liftf','liftb','lfs','lbs','thick','skirt','legarch','mw',
          'bulge','groove','gw','pyr','pyroff','ring','ringsp','serr','keel','lkeel','wear','scutes','rimseg','tiered','shingle','blade_width','blade_tooth','blade_count','blade_half','blade_sweep','blade_bevel')]+\
-        [('ni',ct.c_int),('nm',ct.c_int),('s',(ct.c_double*3)*MS),('w',ct.c_double*MS),('inr',ct.c_double*MS), ('neck_count',ct.c_int), ('neck_a',(ct.c_double*3)*32), ('neck_b',(ct.c_double*3)*32), ('neck_r1',ct.c_double*32), ('neck_r2',ct.c_double*32),('socket_count',ct.c_int),('socket_margin',ct.c_double),('neck_margin',ct.c_double),('sockets',SocketPrim*128),('crater_count',ct.c_int),('crater_strength',ct.c_double),('craters',(ct.c_double*7)*32)]
+        [('ni',ct.c_int),('nm',ct.c_int),('s',(ct.c_double*3)*MS),('w',ct.c_double*MS),('inr',ct.c_double*MS), ('neck_count',ct.c_int), ('neck_a',(ct.c_double*3)*32), ('neck_b',(ct.c_double*3)*32), ('neck_r1',ct.c_double*32), ('neck_r2',ct.c_double*32),('socket_count',ct.c_int),('socket_margin',ct.c_double),('neck_margin',ct.c_double),('sockets',SocketPrim*128),('crater_count',ct.c_int),('crater_strength',ct.c_double),('craters',(ct.c_double*7)*32),('pond_rx',ct.c_double),('pond_rz',ct.c_double),('pond_cx',ct.c_double),('pond_cz',ct.c_double),('pond_floor',ct.c_double)]
 
 NAMES = [f'V{i+1}' for i in range(5)]+[f'C{i+1}+' for i in range(4)]+[f'C{i+1}-' for i in range(4)]+\
         ['nuchal']+[f'M{i+1}+' for i in range(11)]+['supracaudal']+[f'M{i}-' for i in range(11,0,-1)]
@@ -200,13 +200,15 @@ def fit_anatomical_sockets(S, rest_model, margin=2.0, neck_margin=5.0):
     for prim, owner in zip(rest_model['prims'],rest_model['owner']):
         region = 0 if owner.endswith('_leg') or owner.endswith('_leg_claws') else 1 if owner=='tail' else 2 if owner=='neck' else -1
         if region<0: continue
+        if region==1 and not prim.get('tail_socket',True): continue
         i=S.socket_count
         if i>=len(S.sockets): raise ValueError('Anatomical socket exceeds capacity')
         q=S.sockets[i]; q.kind=prim['kind']; q.region=region
+        tail_extra=max(0.,5.0-margin) if region==1 and getattr(rest_model['spec'],'tail_profile',None) else 0.
         q.a[:]=R@(np.asarray(prim['a'])-C)
         if q.kind==1:
-            q.b[:]=R@(np.asarray(prim['b'])-C); q.r1=prim['r1']; q.r2=prim['r2']
+            q.b[:]=R@(np.asarray(prim['b'])-C); q.r1=prim['r1']+tail_extra; q.r2=prim['r2']+tail_extra
         else:
-            q.b[:]=prim['b']; q.E[:]=(np.asarray(prim['E'])@R.T).ravel()
+            q.b[:]=np.asarray(prim['b'])+tail_extra; q.E[:]=(np.asarray(prim['E'])@R.T).ravel()
         S.socket_count+=1
     return S
