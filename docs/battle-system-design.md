@@ -81,15 +81,67 @@ opponent you are pushed onto the back foot: you keep defending, they keep
 attacking. The alternative is to take hits and risk crits so your bar fills
 sooner and you can strike back.
 
-## 6. Stats need reworking
+## 6. Great Beasts: slow but apocalyptic
+
+Grongy's direction (2026-12-18): beasts feel a little weak today. In the rework
+they should feel **apocalyptic**:
+
+- A beast's ATB bar **fills slower** than a disciple's, but each beast attack is
+  **far more destructive**.
+- A beast should be **impossible to beat 1v1** for anyone who has not
+  thoroughly cultivated their qi ("ascended" was the working word). Ordinary
+  disciples have to fight it as a group, flee, or seal it.
+
+Ideas for making that work (pitches, not decided):
+
+- **Every hit threatens a crit.** A beast hit on a limb that wasn't blocked
+  cripples it outright. Blocking and deflecting become the main way ordinary
+  disciples survive, which costs ATB and keeps them on the back foot.
+- **Area attacks.** A tail sweep or breath hits every combatant on the
+  player's side, so large groups are not a free win.
+- **Huge HP spread across many parts.** The beast's overall HP is very large,
+  so the practical way to win is to cripple and sever parts (horns, wings,
+  legs) and strip its moves. That already fits how beast parts work in code.
+- **Realm gap.** Damage from a disciple below a set cultivation realm is
+  heavily reduced ("can't pierce its hide"), so only cultivated disciples can
+  hurt the torso or neck. Low-realm disciples can still go after weak parts
+  such as eyes.
+- **Telegraphed big moves.** Some beast attacks charge over one extra turn
+  with a visible warning, giving everyone a chance to spend ATB on a dodge.
+  The beast is slow, but when it lands a hit it's terrible.
+
+## 7. Stats rework
 
 The current disciple stats (see `disciple-stat-review.md`) mostly feed a single
 Fighting number, and Stance, Striking and Footwork are not separate combat
-multipliers. This system will need stats with distinct jobs, for example ATB
-speed, accuracy, damage, dodge, block and part toughness. The mapping is not
-decided.
+multipliers. This system needs stats with distinct jobs.
 
-## 7. Carried over from the presentation notes
+Grongy's starting ideas (2026-12-18):
+- **Breathing** sets how fast the **ATB bar fills**.
+- Some other stats decide **damage dealt**.
+- **Body hardening** raises **limb HP** and the **overall HP pool**.
+
+### Proposed mapping (pitch)
+
+| Stat | Battle job | Why it fits |
+|---|---|---|
+| **Breathing** | ATB fill speed | Grongy's idea. Steady qi flow means faster action. |
+| **Strength** (renamed or shown as **Body Hardening**) | Part HP and overall HP | Hauling water and chopping wood already count as body hardening in code. |
+| **Striking** | Damage dealt, crit chance | Clean, powerful blows |
+| **Footwork** | Dodge chance, accuracy on hard parts such as the neck | Moving and placing yourself well |
+| **Stance** | Block and deflect strength, resisting knockdown | A rooted stance absorbs hits |
+| **Scripture** | Number of learned reactions and techniques you can bring into a fight | Knowledge of forms, not raw power |
+| **Fighting** | Small bonus to everything, or retired | It mostly overlaps with the three martial stats |
+| **Cultivation realm** | Big multiplier on all of the above, and the "realm gap" against beasts | This is what makes an ascended disciple the only one who can solo a beast |
+
+**ATB cost of reactions** could also shrink with the matching stat: high
+Footwork makes dodges cheaper, high Stance makes blocks cheaper. A skilled
+defender then isn't buried by defense the way a novice is.
+
+**Weapons** can shift these too: a heavy blade hits harder but fills ATB
+slower, a light blade the reverse.
+
+## 8. Carried over from the presentation notes
 
 - One battle turn = one minute on the temple clock at 1x speed.
 - The fight stays inside the temple sim, so hazards such as fire keep hurting.
@@ -98,10 +150,10 @@ decided.
 - A fleeing beast actually runs away in the overworld before a new fight can
   start.
 
-## 8. Open questions
+## 9. Open questions
 
 **ATB and time**
-1. What sets ATB fill speed: Footwork, a new Speed stat, weapon weight, injuries?
+1. ATB fill speed is leaning toward Breathing. Do weapon weight and injuries slow it too?
 2. How does a 0–100 ATB bar line up with "one turn = one game minute"? Is it one
    minute per *action*, or per some fixed amount of ATB?
 3. When an attack goes off, does the attacker's bar reset to 0, or do
@@ -147,6 +199,12 @@ decided.
 21. Do kung fu moves have extra costs or effects (stun, grapple, knock back)?
 22. Is there anything besides attacking on your turn: move, use an item,
     flee, call for help, switch target, guard?
+
+**Beasts and stats**
+26. Which cultivation realm counts as "ascended", strong enough to solo a Great Beast?
+27. How slow is a beast's ATB compared with a disciple's (half speed? a third?)
+28. Should Strength be renamed Body Hardening, or stay as Strength and simply feed HP?
+29. Keep Fighting as a stat, or fold it into the three martial stats?
 
 **Scope**
 23. Group fights: how do several allies or enemies fit the two-corner layout,
