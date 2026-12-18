@@ -17,7 +17,7 @@ def pose_at(t,profile,factor=1.):
     sway=.8*factor*math.sin(2*math.pi*t)
     return A.Pose(leg_reserve=RESERVE,body=(sway,.28*factor*math.cos(8*math.pi*t),0.),body_pitch=.65*factor*math.sin(4*math.pi*t),neck=(-.45*sway,.45*factor*math.sin(4*math.pi*t),.7*factor*math.sin(4*math.pi*t)),head_pitch=.8*factor*math.sin(4*math.pi*t),feet=feet)
 def length_checks(T,pose):
-    body=A.Frame(A.rx(-T.tilt-pose.body_pitch),A.V(0,T.rim,0)+A.V(*pose.body));records=[]
+    body=A.Frame(A.rz(pose.body_roll)@A.rx(-T.tilt-pose.body_pitch),A.V(0,T.rim,0)+A.V(*pose.body));records=[]
     for nm,hp,kn,ft,rad,paw in [('f',T.fhip,T.fknee,T.ffoot,T.frad,T.fpaw),('h',T.hhip,T.hknee,T.hfoot,T.hrad,T.hpaw)]:
         for side,sg in [('l',1),('r',-1)]:
             m=A.V(sg,1,1);hr=A.V(*hp)*m+A.V(0,T.rim,0);kr=A.V(*kn)*m;fr=A.V(*ft)*m+A.V(0,paw[1]*1.15,0)
