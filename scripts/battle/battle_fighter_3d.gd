@@ -35,6 +35,7 @@ var _anim := ""
 var _t := 0.0
 var _strike := ""
 var _strike_t := 0.0
+var _held := false              # frozen at the wind-up while the defender picks a reaction
 var _flash := 0.0
 var _recoil := Vector3.ZERO
 var _toward := Vector3.ZERO     # unit vector toward the foe, on the ground
@@ -313,6 +314,7 @@ func _play(anim: String) -> void:
 
 ## Plays one strike, then goes back to the stance. move: the battle event's move ({kind...}).
 func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
+	_held = false
 	var anim := ""
 	if kind == "disciple":
 		var sword: bool = armed and str(move.get("kind", "")) != "kungfu"
@@ -335,6 +337,29 @@ func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
 		elif _beast.get("art") != null:
 			_beast.art.play_attack(null, move, rng)
 	return anim
+
+
+## Freezes the strike under way (or starts one) at the wind-up, just before the blow lands,
+## for the close-up while the defender chooses a reaction.
+func hold_windup(move: Dictionary, rng: RandomNumberGenerator) -> void:
+	var anim := _strike if _strike != "" else strike(move, rng)
+	_held = anim != ""
+	if _held:
+		_strike_t = _windup_time(anim)
+
+
+## Lets a held wind-up swing through.
+func release_windup() -> void:
+	_held = false
+
+
+func _windup_time(anim: String) -> float:
+	var r: Dictionary = _rows.get(anim, {})
+	if r.is_empty():
+		return 0.0
+	# about 40% through the strike: arm drawn back, weight shifted, not yet swinging through
+	var f := int(floor(float(r["frames"]) * 0.4))
+	return (float(f) + 0.5) / float(r["fps"])
 
 
 func hit(strength: float) -> void:
@@ -377,7 +402,8 @@ func _process(delta: float) -> void:
 	var step := Vector3.ZERO
 	if _strike != "":
 		var r: Dictionary = _rows[_strike]
-		_strike_t += delta
+		if not _held:
+			_strike_t += delta
 		var f := int(_strike_t * float(r["fps"]))
 		var n: int = r["frames"]
 		if f >= n:
