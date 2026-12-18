@@ -50,6 +50,7 @@ const GameSetup = preload("res://scripts/game_setup.gd")
 const HistorySim = preload("res://scripts/history_sim.gd")
 const GameMenu = preload("res://scripts/ui/game_menu.gd")
 const DebugMenu = preload("res://scripts/ui/debug_menu.gd")
+const BattleSimScreen = preload("res://scripts/battle/battle_sim_screen.gd")
 const BugNote = preload("res://scripts/ui/bug_note.gd")
 const Settings = preload("res://scripts/ui/title/settings.gd")
 const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
@@ -154,6 +155,7 @@ var annals: Array = []         # years of history before the Season (history_sim
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
 static var diorama_on := true   # the diorama view is the default; O turns it off, and that choice carries to the next Season
 var diorama_view               # O: the lit HD-2D diorama view of the Season (scripts/render/diorama_view.gd)
+var battle_sim                 # F6: practice battles with the new ATB rules (scripts/battle/battle_sim_screen.gd)
 var debug_menu                 # F1: spawn instruments and other things for testing (scripts/ui/debug_menu.gd)
 var bug_note                   # F2: write a bug report or note, saved with a screenshot and context (scripts/ui/bug_note.gd)
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
@@ -443,6 +445,9 @@ func _ready() -> void:
 	game_menu = GameMenu.new()
 	game_menu.sim = self
 	add_child(game_menu)
+	battle_sim = BattleSimScreen.new()
+	battle_sim.sim = self
+	add_child(battle_sim)
 	debug_menu = DebugMenu.new()
 	debug_menu.sim = self
 	add_child(debug_menu)

@@ -106,8 +106,24 @@ func _run(fn: Callable) -> void:
 
 
 func _build_sections() -> void:
+	_battle_section()
 	_monster_section()
 	_instrument_section()
+
+
+# ---------------------------------------------------------------- Battle simulator
+
+func _battle_section() -> void:
+	add_section("Battle simulator", [["Open the battle simulator (F6)", open_battle_sim,
+		"Practice fights with the new ATB rules, in front of wherever you are standing"]], 1)
+
+
+func open_battle_sim() -> String:
+	if sim == null or sim.get("battle_sim") == null:
+		return "No game running."
+	close()
+	sim.battle_sim.open()
+	return ""
 
 
 # ---------------------------------------------------------------- Monster Builder monsters

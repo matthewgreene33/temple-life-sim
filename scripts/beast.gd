@@ -56,6 +56,7 @@ var armor := 0.0
 var evasion := 0.0
 var toughness := 3.0
 var scale_f := 1.35
+var show_plate := true   # the battle simulator draws its own name plate
 var might := 1.0
 var seal_frac := 0.0      # how far a sealing has got (0..1): talismans stuck to its hide weaken it
 
@@ -1158,6 +1159,8 @@ func _draw_overlays(alive: bool) -> void:
 			draw_line(Vector2(0, -5), Vector2(0, 5), Color(0.75, 0.1, 0.08), 1.2)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Health bar, name and speech.
+	if not show_plate:
+		return
 	var font := ThemeDB.fallback_font
 	var top := (-80.0 if _art != null else -58.0) * scale_f
 	draw_rect(Rect2(Vector2(-40, top), Vector2(80, 6)), Color(0, 0, 0, 0.6))

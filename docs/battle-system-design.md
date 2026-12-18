@@ -9,8 +9,19 @@ Scope for now: fights against Great Beasts and against other disciples.
 
 ## Try it
 
-`tools/battle_sim/index.html` is a playable browser simulator of these rules (see its README).
-Every open number below is a value on its Tuning tab, set to the doc's pitch where there is one.
+**In the game:** press **F6** (or open the F1 debug menu and pick "Open the battle simulator").
+Build two teams from the temple's own disciples and Great Beasts (Monster Builder beasts first),
+set their stats, realm and weapon, and fight in front of wherever you are standing: the lit
+temple view stays as the backdrop, your side lower left facing right, the enemy upper right
+facing left. Time stands still while it is open and nobody is really hurt. Code:
+`scripts/battle/atb_rules.gd` (stats, parts, odds, tuning), `atb_battle.gd` (the fight),
+`battle_sim_screen.gd` (the screen), `battle_puppet.gd` (draws a disciple on the stage).
+Tuning is saved to `user://battle_tuning.json`.
+
+**In a browser:** `tools/battle_sim/index.html` runs the same rules on a phone (see its README).
+Keep `tools/battle_sim/engine.js` and `scripts/battle/atb_*.gd` in step when the rules change.
+
+Every open number below is a value on the Tuning panel, set to the doc's pitch where there is one.
 
 ## 1. Layout
 
