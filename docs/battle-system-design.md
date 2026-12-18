@@ -15,10 +15,41 @@ Scope for now: fights against Great Beasts and against other disciples.
 
 ## 2. Active Time Battle (ATB)
 
-- Every combatant has an **ATB bar** that starts at 0 and fills toward 100.
-- When a bar reaches 100, the game **pauses** and that combatant takes a turn.
-- Fill speed is not decided yet (see open questions). Footwork is the obvious
-  candidate, since it already drives initiative today.
+- Every combatant has an **ATB bar** that starts at 0 and fills over time.
+- **An attack costs 100 ATB** (agreed 2026-12-18).
+- Fill speed: leaning toward **Breathing** (see §7).
+
+### Bar size grows with cultivation
+
+Agreed 2026-12-18. The bar's maximum rises as you cultivate:
+
+| Cultivation | Max ATB |
+|---|---|
+| Uncultivated | 100 |
+| After the first breakthrough | 150 |
+| Next stage | 300 |
+| Inner core formed | 500 |
+
+Our reading, to confirm: 150 at Qi Condensation, 300 at Foundation
+Establishment, 500 at Core Formation. For an uncultivated fighter the bar is
+full at 100, so their turn simply starts at 100.
+
+### Acting with a bigger bar (proposal, NOT settled)
+
+Grongy wasn't sure how turns should work once the bar can hold more than 100.
+Proposed answer:
+
+- When your bar reaches **100**, the game **pauses** and you choose:
+  - **Act now:** spend 100 on an attack, like an uncultivated fighter.
+  - **Keep charging:** let the bar keep filling toward your max.
+- Stored ATB above 100 is a **reserve**. You can spend it on defensive
+  reactions (30 each) without delaying your next attack, or later on a second
+  attack or a more expensive technique.
+- If you keep charging, the game pauses again when the bar is full (or at the
+  next 100 mark).
+- Why it fits: a Core Formation master can bank 500, attack, then still block
+  and dodge everything a novice throws at them while attacking again soon. That
+  is the "back foot" feeling against a far stronger opponent, made concrete.
 
 ## 3. Taking a turn
 
@@ -266,8 +297,8 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 1. ATB fill speed is leaning toward Breathing. Do weapon weight and injuries slow it too?
 2. How does a 0–100 ATB bar line up with "one turn = one game minute"? Is it one
    minute per *action*, or per some fixed amount of ATB?
-3. When an attack goes off, does the attacker's bar reset to 0, or do
-   different actions cost different amounts?
+3. Is "pause at 100, act now or keep charging" the right way to use bars
+    bigger than 100? Can banked ATB pay for a second attack in a row?
 4. If two bars reach 100 together, who goes first?
 5. Does ATB pause while the player is choosing (pure "wait" mode), or keep
    filling for everyone else ("active" mode)?
