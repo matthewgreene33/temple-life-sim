@@ -49,6 +49,7 @@ class Tortoise:
     head: str='current'                      # see HEADS
     tail: tuple=((0,-2,-32),(2,-8,-41),(5,-12,-46)); trad: tuple=(4.6,2.8,1.)
     tailridge: float=0.
+    tail_profile: str | None=None
     scale: float=4.2; scale_amp: float=.28
     # Independent material slots, None preserves legacy or inherits shell.
     skin_material: str | None=None; shell_material: str | None=None
@@ -149,10 +150,14 @@ def build(T, pose=None):
                 add(own, F, 0, q, (2.6,2.3,2.6), blend=1.6)
                 attach_claw(add,own+'_claws',F,q,d,paw,-fr_[1],k,T.claw_profile,CLAW)
     # ---- tail
-    P, rr = catmull([body.at(p) for p in T.tail], T.trad, 4)
-    for i in range(len(P)-1):
-        f = seg(P[i], P[i+1], V(0,1,0)); frames[f'tail{i}'] = f; L = np.linalg.norm(P[i+1]-P[i]); add('tail', f, 1, (0,0,0), (0,0,L), rr[i], rr[i+1], blend=1.6, pat=1, amp=sa*.6, size=sc*.8)
-        if T.tailridge and 0 < i: add('tail', f, 0, (0,rr[i]*.85,L*.5), (1.1,T.tailridge*rr[i]*.45,L*.42), blend=.5)
+    if T.tail_profile is not None:
+        from .tails import attach_tail
+        attach_tail(T,body,frames,add,catmull,seg,V)
+    else:
+        P, rr = catmull([body.at(p) for p in T.tail], T.trad, 4)
+        for i in range(len(P)-1):
+            f = seg(P[i], P[i+1], V(0,1,0)); frames[f'tail{i}'] = f; L = np.linalg.norm(P[i+1]-P[i]); add('tail', f, 1, (0,0,0), (0,0,L), rr[i], rr[i+1], blend=1.6, pat=1, amp=sa*.6, size=sc*.8)
+            if T.tailridge and 0 < i: add('tail', f, 0, (0,rr[i]*.85,L*.5), (1.1,T.tailridge*rr[i]*.45,L*.42), blend=.5)
     # ---- neck
     nk = [body.at(p) for p in T.neck]; k = len(nk)
     nk = [p+V(*pose.neck)*(i/(k-1))**1.2 for i, p in enumerate(nk)]; P, rr = catmull(nk, T.nrad, 4)

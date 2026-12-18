@@ -203,10 +203,11 @@ def fit_anatomical_sockets(S, rest_model, margin=2.0, neck_margin=5.0):
         i=S.socket_count
         if i>=len(S.sockets): raise ValueError('Anatomical socket exceeds capacity')
         q=S.sockets[i]; q.kind=prim['kind']; q.region=region
+        tail_extra=max(0.,5.0-margin) if region==1 and getattr(rest_model['spec'],'tail_profile',None) else 0.
         q.a[:]=R@(np.asarray(prim['a'])-C)
         if q.kind==1:
-            q.b[:]=R@(np.asarray(prim['b'])-C); q.r1=prim['r1']; q.r2=prim['r2']
+            q.b[:]=R@(np.asarray(prim['b'])-C); q.r1=prim['r1']+tail_extra; q.r2=prim['r2']+tail_extra
         else:
-            q.b[:]=prim['b']; q.E[:]=(np.asarray(prim['E'])@R.T).ravel()
+            q.b[:]=np.asarray(prim['b'])+tail_extra; q.E[:]=(np.asarray(prim['E'])@R.T).ravel()
         S.socket_count+=1
     return S
