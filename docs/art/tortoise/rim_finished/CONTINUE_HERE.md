@@ -14,3 +14,6 @@ Nine natural heads and eight supernatural heads approved. Matthew rejected Cryst
 Read ATTACK_REVIEW_21_HANDOFF.md for the experimental bite, mirrored foreleg swipes, ground scratch and five presets. Keep prototype source, but do not treat attack animation as approved. Improve reachable trajectories, mouth cavity, balance and transitions; decapitation is planned, not implemented. Combat animations not integrated into gameplay.
 
 Remaining: skin relief, plastron, accessories and combat polish, subject to art direction. Review_16 notes preserve previous anatomy/material decisions; no gameplay changes.
+
+## Shell accessories approved
+Matthew approved all seven integrated shell accessories on 2026-12-18 (Review 29). Five rejected accessories remain removed. See ACCESSORY_REVIEW_29.md for implementation and compatibility checks. Next: independent head-local facial accessories; preserve eye visibility, jaw articulation and natural head silhouettes. Game integration and accessory probabilities remain open.

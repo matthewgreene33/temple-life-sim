@@ -38,11 +38,11 @@ def root_travel(profile, factor, t):
 
 
 def _carry_shell_accessory(rest, model):
-    """Rigidly transport existing tree geometry; never reroute roots per frame."""
+    """Rigidly transport existing shell accessory geometry; never reroute roots per frame."""
     if not rest.get('shell_center_accessory'): return
     a,b=rest['frames']['body'],model['frames']['body'];Q=b.R@a.R.T
     for p,owner in zip(rest['prims'],rest['owner']):
-        if not owner.startswith('plant_'): continue
+        if not (owner.startswith('plant_') or owner=='shell_accessory'): continue
         q=dict(p,a=b.c+Q@(p['a']-a.c),E=p['E']@Q.T,R=p['R']@Q.T)
         if p['kind']==1:q['b']=b.c+Q@(p['b']-a.c)
         model['prims'].append(q);model['owner'].append(owner)

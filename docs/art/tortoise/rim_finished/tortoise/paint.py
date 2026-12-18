@@ -120,7 +120,9 @@ def render(model, yaw, **kw):
         p=paint_fantasy_head(c,p,model)
     if model.get('shell_center_accessory'):
         from .plants import paint_plants
+        from .accessories import paint_accessory
         p=paint_plants(p,c,model)
+        p=paint_accessory(c,p,model)
     if model.get('jaw_open',0)>2 and model.get('face',{}).get('natural'):
         F=model['face']; q=c['loc']/model['D']; jc,jr=map(np.asarray,F['jaw_shape'])
         inner=c['cov']&(p['owner']=='jaw')&(q[...,1]>jc[1]+jr[1]*.42)&(q[...,2]>0)&~c['border']

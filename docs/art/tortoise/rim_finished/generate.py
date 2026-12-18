@@ -9,6 +9,7 @@ from tortoise.legs import LEGS, apply_legs
 from tortoise.claws import CLAWS
 from tortoise.eyes import EYES
 from tortoise.tails import TAILS, apply_tail
+from tortoise.accessories import OPTIONS, attach_accessory
 from tortoise import anatomy as A, shell as SH, engine as E, paint as P, materials as M
 
 ROOT=Path(__file__).resolve().parent
@@ -51,8 +52,7 @@ def build(body='A', shell='A', scutes='1', skin_material=None, shell_material=No
         socket_model=model if claws in (None,'natural') else A.build(replace(base,claw_profile=None))
         SH.fit_anatomical_sockets(result['shell'],socket_model,neck_margin=neck_margin)
     if shell_center_accessory:
-        from tortoise.plants import attach_plant
-        result=attach_plant(result,shell_center_accessory)
+        result=attach_accessory(result,shell_center_accessory)
     return result
 
 if __name__=='__main__':
@@ -69,7 +69,7 @@ if __name__=='__main__':
     p.add_argument('--claw-material',choices=M.claw_materials)
     for slot in ('shell','scute','rim'): p.add_argument(f'--{slot}-material',choices=M.shells)
     p.add_argument('--scute-texture',choices=['none','lunar_craters','lunar_basins','lunar_terrain'],default='none')
-    p.add_argument('--shell-center-accessory',choices=['lush_tree','ancient_grove','ancient_grove_thick','ancient_wagon_tree','ancient_sprite_tree'])
+    p.add_argument('--shell-center-accessory',choices=OPTIONS)
     p.add_argument('--neck-margin',type=float,default=5.0); p.add_argument('--rim',action='store_true'); p.add_argument('--rim-profile',choices=list(RIMS)); p.add_argument('--no-clearance',action='store_true',help='Historical replay without adaptive sockets'); p.add_argument('--out',type=Path,default=ROOT/'out')
     p.add_argument('--head',choices=A.HEADS); p.add_argument('--neck',choices=NECKS); p.add_argument('--wrinkles',choices=WRINKLES,default='ancient',help='Ancient full-body wrinkles by default; use none for smooth skin')
     for name, default in [('length',1.),('thickness',1.),('curvature',1.),('posture',0.)]: p.add_argument('--neck-'+name,type=float,default=default)
