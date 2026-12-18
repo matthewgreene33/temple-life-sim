@@ -175,6 +175,9 @@ Agreed 2026-12-18:
    (dodge, block, deflect), but **reacting cancels the team attack**
    (agreed 2026-12-18). So the player either takes the hit and keeps the combo,
    or defends and loses it.
+5. If the partner is **downed before their bar fills**, the team attack falls
+   through and the player simply **takes their turn right away**, choosing any
+   normal action (agreed 2026-12-18).
 
 Ideas (pitches, not decided): the offer could be refused based on the ally's
 mood, pride or grudges rather than only affection; a successful team attack
@@ -251,13 +254,12 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 26. How much extra ATB does guarding an ally cost? Is there a range limit?
 27. How much does a team attack deal, and can the enemy react to it like a normal
     attack?
-28. What happens if the ally is downed or crippled before their bar fills?
-29. Can NPCs offer team attacks to the player?
+28. Can NPCs offer team attacks to the player?
 
 **Scope**
-30. Group fights: how many combatants fit on screen per side, and how do NPC
+29. Group fights: how many combatants fit on screen per side, and how do NPC
     allies choose targets? Does the player control allies or only themselves?
-31. Do watched non-player fights pause for decisions, or are all choices made
+30. Do watched non-player fights pause for decisions, or are all choices made
     by the AI?
-32. Which existing combat features carry over: formations, blade powers
+31. Which existing combat features carry over: formations, blade powers
     (frost, thunder, etc.), stun, grapple, fortune, morale?
