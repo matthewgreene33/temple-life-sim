@@ -784,6 +784,7 @@ func _make_building_styles() -> void:
 
 func _new_day() -> void:
 	if combat.encounter != null:
+		combat.encounter.minds_new_day()
 		combat.encounter.check_pacts()
 		combat.encounter.check_contraband()   # before incense_lit resets: yesterday's incense counts
 	season.new_day()
