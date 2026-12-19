@@ -1296,7 +1296,8 @@ func _process(delta: float) -> void:
 		bark_left -= delta
 	if hit_flash > 0.0:
 		hit_flash -= delta
-	queue_redraw()
+	if not FlatView.hidden:
+		queue_redraw()
 
 
 func _draw() -> void:

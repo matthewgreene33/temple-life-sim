@@ -122,6 +122,8 @@ func _refresh() -> void:
 	_smoke.emitting = n > 0
 
 	# Burnt ground and rubble change rarely: rebuild only when the count of marked tiles moves.
+	# The counts use the arrays' built-in count(), so the check costs almost nothing; the tile
+	# lists are only walked when it moves.
 	var charred: PackedByteArray = env.charred
 	var count: int = charred.count(1) + env.mat.count(env.M_RUBBLE) * 100000
 	if count != _scorch_count:

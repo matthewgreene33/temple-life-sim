@@ -587,7 +587,8 @@ func _process(delta: float) -> void:
 	_map_redraw -= delta
 	if _map_redraw <= 0.0:
 		_map_redraw = 0.25
-		map.queue_redraw()
+		if not FlatView.hidden:
+			map.queue_redraw()
 	_ui_refresh -= delta
 	if _ui_refresh <= 0.0:
 		_ui_refresh = 0.2
