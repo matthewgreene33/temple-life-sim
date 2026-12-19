@@ -335,3 +335,41 @@ func test_structures_vary_between_temples() -> void:
 	assert_gte(terraced, 5, "some temples are terraced (%d)" % terraced)
 	assert_gte(pathed, 25, "most temples have worn paths (%d)" % pathed)
 	assert_gte(outlines.size(), 12, "outlines differ a lot (%d distinct)" % outlines.size())
+
+
+## Every tile the flat map draws has a floor type the diorama can texture too, and temples differ.
+func test_every_floor_tile_has_a_diorama_tile_and_temples_differ() -> void:
+	var gods: Array = Pantheon.generate(11)
+	var rng := RandomNumberGenerator.new()
+	var looks := {}
+	var used := {}
+	for i in 8:
+		rng.seed = 2000 + i
+		var L: Dictionary = TempleLayout.generate(rng, {"weights": Pantheon.temple_weights(gods[i]), "wealth": float(i) / 8.0})
+		if L.is_empty():
+			continue
+		var map := H.TempleMap.new(L)
+		var again := H.TempleMap.new(L)
+		assert_eq(map.floors, again.floors, "temple %d's floors come from its layout" % i)
+		again.free()
+		map.theme = ["stone", "grass", "dirt", "sand"][i % 4]
+		for y in map.temple_h:
+			for x in map.temple_w:
+				var t := Vector2i(x, y)
+				var f: String = map.floor_at(t)
+				if map.kind[map.idx(t)] == map.ROCK:
+					assert_eq(f, "", "the mountain has no floor")
+					continue
+				assert_has(Tiles.FLOOR_TYPES, f, "tile %s of temple %d" % [t, i])
+				used[f] = true
+		looks[[map.courtyard_floor, map.path_floor, map.floors.get("buddha_hall"), map.floors.get("west_dorm")]] = true
+		map.free()
+	assert_gte(looks.size(), 4, "temples are laid with different floors")
+	assert_gte(used.size(), 8, "many floor types turn up")
+	var images := Tiles.floor_tile_images()
+	for type in Tiles.FLOOR_TYPES.keys():
+		for v in (Tiles.FLOOR_TYPES[type]["tiles"] as Array).size():
+			var img: Image = images.get([type, v])
+			assert_not_null(img, "%s tile %d has pixels for the diorama" % [type, v])
+			if img != null:
+				assert_eq(img.get_size(), Vector2i(32, 32), "%s tile %d is one tile" % [type, v])
