@@ -23,7 +23,7 @@
    "log": "{who} loosens the head of {partner}'s practice staff.", "public": false},
   {"id": "blackmail", "name": "Blackmail someone with a secret", "cat": "ambition", "tags": ["scheming", "cruel", "greedy", "secret"], "where": "partner", "partner": "secret_target", "when": "free", "mins": 6,
    "req": {"max": {"honesty": 0.35}, "secret_on_partner": true}, "outcome": "blackmail", "secret": true,
-   "text": "Having a quiet word with {partner}", "cover": "Chatting", "lines": ["I know what you did. I also know you will do my chores. Forever.", "Such a secret. So heavy. I carry it for you... for a price."]},
+   "text": "Having a quiet word with {partner}", "cover": "Chatting", "lines": ["I know what you did. Silence costs coin. Every week.", "Such a secret. So heavy. I carry it for you... for a price."]},
   {"id": "frame_rival", "name": "Frame a rival", "cat": "ambition", "tags": ["scheming", "secret", "cruel", "forbidden"], "where": "partner_bed", "partner": "rival", "when": "day", "mins": 5,
    "req": {"rival_grudge": 0.55, "max": {"honesty": 0.3}}, "secret": true, "forbidden": true, "outcome": "frame",
    "text": "Planting a wine jar under {partner}'s bed", "cover": "Passing through the dormitory", "lines": ["Wine jar, meet your new owner."],

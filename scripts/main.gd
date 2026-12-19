@@ -911,7 +911,7 @@ func _on_env_event(kind: String, data: Dictionary) -> void:
 		"chimney_swept":
 			log_event("Someone sweeps the chimney clean.", true)
 		"object_burned":
-			log_event("The %s in the %s burns to ash." % [data.get("object", "thing"), room], true)
+			log_event("The %s in the %s burns to ash." % [str(data.get("object", "thing")).replace("_", " "), room], true)
 		"room_vented":
 			var by = data.get("by")
 			log_event("%s throws open the doors and windows of the %s." % [link(by) if by != null else "Someone", room], true)
@@ -1261,15 +1261,16 @@ func chat_finished(a, b) -> void:
 	a.bark("chat")
 	share_gossip(a, b)
 	share_gossip(b, a)
-	minds.gossip(a, b)
-	minds.gossip(b, a)
 	minds.share_story(a, b)
 
 
 ## Beliefs travel between people who eat and talk together (npc-minds.md §6).
+## Every place people talk passes on all three kinds of news: kitchen rumours, crime beliefs, mind rumours.
 func share_gossip(teller, listener) -> void:
 	kitchen.share_gossip(teller, listener)
 	crime.share_gossip(teller, listener)
+	if minds != null:
+		minds.gossip(teller, listener)
 
 
 # ---------------------------------------------------------------- theft (systems-map.md §14)

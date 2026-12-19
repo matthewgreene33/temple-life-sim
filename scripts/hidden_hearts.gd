@@ -1138,8 +1138,12 @@ func _revolt(h: Dictionary) -> void:
 			return
 		h["fate"] = "took the Prior's seat"
 		leader.rank = "Abbot (by schism)"
+		leader.role = "prior"   # the seat really changes hands: authority, the Hall and the rota go by role
+		leader.rank_level = 3
 		if prior != null:
 			prior.rank = "Disgraced Prior"
+			prior.role = "outer"
+			prior.rank_level = 0
 			prior.face -= 0.5
 		season.add_favour(-0.15, "the sect torn by schism")
 		sim.log_event("The faction wins the courtyard. %s takes the Prior's seat. The old Prior is sent to sweep the latrines." % leader.label(), true)

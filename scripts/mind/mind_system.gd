@@ -683,9 +683,8 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				if t.x >= 0:
 					sim.add_dust_credit(d, sim.map.dust_area(t, 0.9))
 		"gossip":
-			gossip(d, partner)
-			gossip(partner, d)
-			sim.share_gossip(d, partner)
+			sim.share_gossip(d, partner)   # all three kinds of news (and mind rumours)
+			sim.share_gossip(partner, d)
 		"joke":
 			if partner.tv("humour") > 0.45:
 				partner.mind.feel("joy", 0.3)
@@ -799,7 +798,9 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				sim.combat.issue_challenge(d, partner)
 		"breakthrough":
 			if rng.randf() < d.tv("piety") * 0.04:
-				sim.log_event("[b]%s has a real breakthrough in meditation.[/b] Their eyes are very clear." % sim.link(d), true)
+				sim.log_event("[b]%s has a moment of real clarity in meditation.[/b] Their eyes are very clear." % sim.link(d), true)
+				if sim.get("cultivation") != null:
+					sim.cultivation._meditate(d, 120.0)   # worth two good hours on the cushion (may sense qi or break through)
 				m.feel("awe", 0.8)
 				d.fame += 0.1
 				m.remember("Something opened, for one breath, during meditation.", 1.0, ["praised"], [], [], 1.0)
@@ -831,8 +832,12 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				m.remember("The kite did not fly. I did, briefly, downward.", 0.8, ["survived_fear"], ["kites"], [], -0.2)
 		"machine":
 			if rng.randf() < 0.3:
-				sim.log_event("%s's machine catches fire in the woodshed!" % sim.link(d), true)
-				notice_all(["fire"], "The woodshed machine caught fire.", 0.1)
+				var shed: Vector2i = sim.map.spot_in(["woodshed"], d.tile, 1)
+				if sim.start_fire(shed, d, "a homemade machine"):
+					sim.log_event("%s's machine catches fire in the woodshed!" % sim.link(d), true)
+					notice_all(["fire"], "The woodshed machine caught fire.", 0.1)
+				else:
+					sim.log_event("%s's machine smokes, bangs and stops. Nothing catches." % sim.link(d), true)
 		"novel":
 			m.novel_chapters += 1
 		"explore":
@@ -918,9 +923,11 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			partner.mind.feel("fear", 0.5)
 			partner.mind.feel("anger", 0.4)
 			partner.add_grudge(d, 0.3, "is blackmailing me")
-			d.chores_done = true
-			partner.mind.remember("%s knows my secret. I am doing their chores now." % d.short_name(), 0.8, ["humiliated"], [], [d.id], -0.8)
-			sim.log_event("%s blackmails %s into doing their chores." % [sim.link(d), sim.link(partner)], false)
+			var paid: int = mini(int(partner.coins), 3)
+			partner.coins = int(partner.coins) - paid
+			d.coins = int(d.coins) + paid
+			partner.mind.remember("%s knows my secret. I am paying for their silence." % d.short_name(), 0.8, ["humiliated"], [], [d.id], -0.8)
+			sim.log_event("%s blackmails %s for their silence (%d coins)." % [sim.link(d), sim.link(partner), paid], false)
 			return true
 		"frame":
 			var prior = choose_partner(d, "elder")
