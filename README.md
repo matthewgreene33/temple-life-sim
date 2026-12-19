@@ -145,6 +145,10 @@ menu) and play them where they stand.
 - **What it does:** listeners enjoy it (or don't), remember it and warm to the players; playing
   together builds friendships; practice improves your playing (beginners hit wrong notes); loud music
   at night wakes the dormitory and earns grudges.
+- **Background music.** Five peaceful pieces (dizi and erhu, xiao and guzheng, temple bells...) play
+  in a shuffle while the temple is at peace. A Great Beast, a duel or real fight, a fire, a panic, the
+  battle screens, or disciples playing real instruments fade it out; it comes back after a quiet
+  spell. They are rendered by `tools/render_calm_music.gd` into `assets/generated/music/calm_*.wav`.
 
 The code is in `scripts/music/` (see `music_system.gd` for the overview).
 
