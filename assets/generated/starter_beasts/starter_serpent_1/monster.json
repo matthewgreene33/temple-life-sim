@@ -1,0 +1,44 @@
+{
+ "game": {
+  "seed": 707919,
+  "starter": true,
+  "base": "serpent",
+  "name": "",
+  "art": "monsters/starter_serpent_1",
+  "id": "starter_serpent_1",
+  "come": true
+ },
+ "builder": {
+  "id": "starter_serpent_1",
+  "name": "",
+  "come": true,
+  "animal": "serpent",
+  "chimera": false,
+  "spec": {
+   "head": "blunt",
+   "neck": "plain",
+   "eye_style": "socket",
+   "material": "ruby",
+   "horns": "none",
+   "spines": "none",
+   "body_accessory": "sail",
+   "tail_tip": "stinger",
+   "belly": "belly_plates",
+   "stripes": "stripes_zigzag",
+   "spots": "spots_rosette",
+   "body_accessory_material": "inherit",
+   "tail_material": "inherit",
+   "mat_belly": "bronze",
+   "mat_stripes": "snake_spectacled_cobra",
+   "mat_spots": "ruby",
+   "marks": [
+    "mist"
+   ],
+   "per_part": true
+  },
+  "game": {
+   "seed": 707919,
+   "starter": true
+  }
+ }
+}

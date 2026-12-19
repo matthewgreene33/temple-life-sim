@@ -1,0 +1,42 @@
+{
+ "game": {
+  "seed": 715838,
+  "starter": true,
+  "base": "serpent",
+  "name": "",
+  "art": "monsters/starter_serpent_2",
+  "id": "starter_serpent_2",
+  "come": true
+ },
+ "builder": {
+  "id": "starter_serpent_2",
+  "name": "",
+  "come": true,
+  "animal": "serpent",
+  "chimera": false,
+  "spec": {
+   "head": "ossuary",
+   "neck": "hooded",
+   "eye_style": "mist",
+   "material": "natural_brown",
+   "horns": "none",
+   "spines": "none",
+   "body_accessory": "frills",
+   "tail_tip": "crystal",
+   "belly": "none",
+   "stripes": "stripes_bands",
+   "spots": "spots_blotch",
+   "body_accessory_material": "inherit",
+   "tail_material": "bronze",
+   "mat_belly": "inherit",
+   "mat_stripes": "natural_brown",
+   "mat_spots": "natural_brown",
+   "marks": [],
+   "per_part": true
+  },
+  "game": {
+   "seed": 715838,
+   "starter": true
+  }
+ }
+}

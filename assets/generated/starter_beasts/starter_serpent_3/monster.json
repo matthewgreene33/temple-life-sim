@@ -1,0 +1,42 @@
+{
+ "game": {
+  "seed": 723757,
+  "starter": true,
+  "base": "serpent",
+  "name": "",
+  "art": "monsters/starter_serpent_3",
+  "id": "starter_serpent_3",
+  "come": true
+ },
+ "builder": {
+  "id": "starter_serpent_3",
+  "name": "",
+  "come": true,
+  "animal": "serpent",
+  "chimera": false,
+  "spec": {
+   "head": "whip",
+   "neck": "plain",
+   "eye_style": "starburst",
+   "material": "snake_ball_python",
+   "horns": "horns",
+   "spines": "none",
+   "body_accessory": "none",
+   "tail_tip": "barb",
+   "belly": "belly_plates",
+   "stripes": "stripes_diamond",
+   "spots": "spots_speckle",
+   "body_accessory_material": "inherit",
+   "tail_material": "inherit",
+   "mat_belly": "snake_ball_python",
+   "mat_stripes": "snake_ball_python",
+   "mat_spots": "snake_diamondback",
+   "marks": [],
+   "per_part": true
+  },
+  "game": {
+   "seed": 723757,
+   "starter": true
+  }
+ }
+}
