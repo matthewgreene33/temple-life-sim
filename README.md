@@ -85,6 +85,7 @@ when you start a new Season.
 | **[** / **]** | Diorama: turn the camera 45° | Same |
 | **Shift+wheel** | Diorama: tilt, from almost level to straight down | Same |
 | **Home** | Diorama: back to the usual view from the south | Same |
+| **F3** | Frame-rate readout: FPS, average and worst frame time, 1% low, CPU time, draw calls | Same |
 | **C** | Camera back to you | |
 | Click a person | Inspect (only what you know) | Inspect (fair view, or everything with All-seeing) |
 | **F** | Follow the selected person | Follow |

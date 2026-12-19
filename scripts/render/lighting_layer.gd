@@ -44,7 +44,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if sim == null:
+	if sim == null or FlatView.hidden:
 		return
 	_t += delta
 	_cycle.minutes = fposmod(sim.total_minutes, 1440.0)

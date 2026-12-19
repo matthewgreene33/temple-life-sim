@@ -950,7 +950,7 @@ func step(m: float, people: Array = []) -> void:
 
 func _process(delta: float) -> void:
 	_redraw -= delta
-	if _redraw <= 0.0:
+	if _redraw <= 0.0 and not FlatView.hidden:
 		_redraw = 0.25
 		queue_redraw()
 		if _smoke_layer != null:

@@ -54,7 +54,9 @@ func _process(delta: float) -> void:
 			_pan(move.normalized() * pan_speed * delta * (distance / 16.0))
 	if follow and is_instance_valid(follow):
 		position = position.lerp(Vector3(follow.global_position.x, 0, follow.global_position.z), clampf(delta * 4.0, 0, 1))
-	yaw_degrees = lerpf(yaw_degrees, _yaw_target, clampf(delta * 8.0, 0, 1))
+	# The short way round: a target that wraps from 359° to 1° (the diorama's free camera
+	# passing due south) must not send the camera spinning back the long way for a frame.
+	yaw_degrees = rad_to_deg(lerp_angle(deg_to_rad(yaw_degrees), deg_to_rad(_yaw_target), clampf(delta * 8.0, 0, 1)))
 	distance = lerpf(distance, _dist_target, clampf(delta * 10.0, 0, 1))
 	_place()
 

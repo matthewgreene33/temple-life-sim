@@ -10,7 +10,7 @@ var _t := 0.0
 
 func _process(delta: float) -> void:
 	_t += delta
-	if _t >= 0.25:
+	if _t >= 0.25 and not FlatView.hidden:
 		_t = 0.0
 		queue_redraw()
 

@@ -93,6 +93,8 @@ func _process(delta: float) -> void:
 			_clock = 0.0
 			frame += 1
 	facing = want
+	if FlatView.hidden:
+		return
 	_refresh()
 	queue_redraw()
 
