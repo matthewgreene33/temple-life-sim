@@ -70,6 +70,12 @@ var _pulse := 0.0
 var _beat := {}                 # the attack being played out: {att, def, t0, phase, focus, dist}
 var _bars: Array = []           # the two letterbox bars
 var _cine: Control
+var _aim_layer: Control
+var _aim_tip: Label
+var _aim_zones_now: Array = []
+var _aim_hover := {}
+var _aim_cam := {}
+var aim_mouse = null             # tests and screenshots point here instead of the mouse
 var _flash_rect: ColorRect
 var _flash_k := 0.0
 var _bars_k := 0.0
@@ -113,6 +119,7 @@ func _ready() -> void:
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.color = Color(0.03, 0.02, 0.04, 0.35)
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_shade.gui_input.connect(_on_shade_input)
 	add_child(_shade)
 	_stage = Node2D.new()
 	add_child(_stage)
@@ -129,9 +136,24 @@ func _ready() -> void:
 	_plates.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_plates.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_plates)
+	_aim_layer = Control.new()
+	_aim_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_aim_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aim_layer.draw.connect(_draw_aim)
+	add_child(_aim_layer)
+	_aim_tip = H.label("", 15, H.GOLD)
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0.06, 0.02, 0.02, 0.9)
+	tsb.border_color = H.GOLD
+	tsb.set_border_width_all(1)
+	tsb.set_content_margin_all(5)
+	_aim_tip.add_theme_stylebox_override("normal", tsb)
+	_aim_tip.visible = false
+	_aim_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_battle_ui()
 	_build_setup()
 	_build_tuning()
+	add_child(_aim_tip)
 	visible = false
 
 
@@ -1012,6 +1034,7 @@ func _process(delta: float) -> void:
 	_update_my_atb()
 	_update_act_buttons()
 	_update_bars(delta)
+	_update_aim()
 	_place_barks()
 	if _beat.is_empty() and not _beat_keep.is_empty() and _ev_seen >= battle.events.size():
 		# a chained beat never came: pull the camera back out
@@ -1333,6 +1356,7 @@ func _auto_answer() -> void:
 
 
 func _resume() -> void:
+	_end_aim_camera()
 	need = {}
 	_clear_decide()
 	_end_clash()
@@ -1449,7 +1473,7 @@ func _draw_turn() -> void:
 			_opt_button(row, a["label"], sub, a["ok"], _pick_action.bind(a))
 		_opt_button(row, "Let the AI decide", "", true, _auto_answer)
 		return
-	var back = func(): _turn["step"] = "action"; _draw_turn()
+	var back = func(): _turn["step"] = "action"; _end_aim_camera(); _draw_turn()
 	if step == "partner":
 		_say_decide("Who do you call on?", 14, H.PAPER)
 		var row = _flow()
@@ -1461,7 +1485,7 @@ func _draw_turn() -> void:
 				_turn["step"] = "part" if _turn["foes"].size() == 1 else "target"
 				_draw_turn())
 	elif step == "target":
-		_say_decide("Strike at whom?", 14, H.PAPER)
+		_say_decide("Strike at whom?" + ("  Or point at a part of any foe and click it." if _live and _turn["type"] != "disarm" else ""), 14, H.PAPER)
 		var row = _flow()
 		for e in _turn["foes"]:
 			_opt_button(row, e.name, H.wound_word(e.hp / maxf(1.0, e.max_hp)), true, func():
@@ -1472,7 +1496,7 @@ func _draw_turn() -> void:
 		var tg = _turn["target"]
 		var parts: Array = battle.severable(tg) if _turn["type"] == "sever" else tg.parts.filter(func(p): return not p["severed"])
 		var extra: float = T.severBonusAim if _turn["type"] == "sever" else 0.0
-		_say_decide("Where on %s do you aim?" % tg.name, 14, H.PAPER)
+		_say_decide("Where on %s do you aim?%s" % [tg.name, "  Point at a part to light it up, then click it." if _live else ""], 14, H.PAPER)
 		var row = _flow()
 		for p in parts:
 			_opt_button(row, p["name"].capitalize(), "%s · %s" % [H.aim_word(R.aim_chance(f, tg, p, T, extra)), _part_state(p)], true, func():
@@ -1594,6 +1618,255 @@ func _draw_done(res: Dictionary) -> void:
 	_opt_button(row, "Change teams", "", true, _show_setup)
 
 
+# ================================================================ aiming with the mouse
+
+## While you choose where to strike, the part under the mouse lights up; click it to strike there.
+## Disciples' parts follow their skeleton (build_battle.py joints); a beast's are laid out over its
+## body by kind (head and eyes at the front, legs below, tail behind).
+func _aiming() -> bool:
+	return _live and not _turn.is_empty() and need.get("need", "") == "turn" and _turn.get("step", "") in ["target", "part"] \
+		and _turn.get("type", "") != "disarm"
+
+
+func _aim_candidates() -> Array:
+	if _turn.get("step", "") == "part":
+		return [_turn["target"]]
+	return _turn.get("foes", [])
+
+
+func _aim_parts(tg) -> Array:
+	if _turn.get("type", "") == "sever":
+		return battle.severable(tg)
+	return tg.parts.filter(func(p): return not p["severed"])
+
+
+func _aim_zones(tg) -> Array:
+	var e: Dictionary = _nodes.get(tg.id, {})
+	if not e.has("f3d") or not is_instance_valid(e["f3d"]):
+		return []
+	var dv = _diorama()
+	if dv == null or dv.rig == null or dv.rig.camera == null:
+		return []
+	var g: Dictionary = e["f3d"].aim_geometry(dv.rig.camera)
+	if g.is_empty():
+		return []
+	var out: Array = []
+	var px: float = g["px"]
+	var js: Dictionary = g.get("joints", {})
+	var by_kind := {}
+	var parts := _aim_parts(tg)
+	for p in parts:
+		by_kind[p["kind"]] = by_kind.get(p["kind"], 0) + 1
+	var seen := {}
+	for p in parts:
+		var k: String = p["kind"]
+		var i: int = seen.get(k, 0)
+		seen[k] = i + 1
+		var z := {"part": p, "f": tg, "segs": []}
+		if not js.is_empty() and tg.kind == "disciple":
+			var side := "L" if str(p["key"]).ends_with("_l") else "R"
+			match k:
+				"head":
+					z["segs"] = [[js["head"], js["head"], 4.6 * px]]
+				"neck":
+					z["segs"] = [[js["neck"], js["neck"].lerp(js["head"], 0.4), 1.9 * px]]
+				"body":
+					z["segs"] = [[js["chest"], js["pelvis"], 5.2 * px]]
+				"arm":
+					z["segs"] = [[js["shoulder" + side], js["elbow" + side], 2.3 * px], [js["elbow" + side], js["hand" + side], 2.3 * px]]
+				"leg":
+					z["segs"] = [[js["hip" + side], js["knee" + side], 2.7 * px], [js["knee" + side], js["ankle" + side], 2.7 * px]]
+		elif tg.kind == "beast" and e["f3d"].kind == "flat" and tg.src != null and is_instance_valid(tg.src) \
+				and tg.src.get("_art") == null and tg.src.has_method("_body_anchors"):
+			z["segs"] = _drawn_beast_zone(e["f3d"], tg.src, k, i, dv.rig.camera)
+		else:
+			var r: Rect2 = g["rect"]
+			var n: int = by_kind[k]
+			var lay: Dictionary = BEAST_LAYOUTS.get(str(tg.src.base_id) if tg.src != null and is_instance_valid(tg.src) else "", BEAST_LAYOUTS[""])
+			var spot: Vector3 = lay.get(k, lay["body"])     # u (from the front), v, radius (share of the box height)
+			match k:
+				"eye", "horn", "tusk":
+					spot += Vector3(0.05 * i, -0.03 * i, 0.0)
+				"arm":
+					spot += Vector3(0.05 * i, 0.12 * i, 0.0)
+				"leg":
+					spot.x = lay["leg"].x + (0.92 - 2.0 * lay["leg"].x + 0.0) * (float(i) / maxf(1.0, n - 1.0)) if n > 1 else spot.x
+				"head", "wing", "tail", "fin":
+					spot += Vector3(0.06 * i, -0.08 * i, 0.0)
+			var x: float = r.position.x + spot.x * r.size.x if float(g["front"]) < 0.0 else r.end.x - spot.x * r.size.x
+			var c := Vector2(x, r.position.y + spot.y * r.size.y)
+			z["segs"] = [[c, c, spot.z * r.size.y]]
+		if not z["segs"].is_empty():
+			out.append(z)
+	return out
+
+
+## Where each kind of part sits on a beast's battle art, by species: u (0 = the front, toward its
+## foe), v (0 = the top of its art), radius (share of the art's height).
+const BEAST_LAYOUTS := {
+	"": {"head": Vector3(0.14, 0.35, 0.13), "eye": Vector3(0.1, 0.3, 0.05), "neck": Vector3(0.28, 0.42, 0.08),
+		"body": Vector3(0.55, 0.55, 0.2), "arm": Vector3(0.22, 0.5, 0.08), "leg": Vector3(0.22, 0.88, 0.07),
+		"tail": Vector3(0.9, 0.6, 0.09), "wing": Vector3(0.5, 0.2, 0.12), "horn": Vector3(0.12, 0.18, 0.05),
+		"mouth": Vector3(0.08, 0.42, 0.05), "tusk": Vector3(0.08, 0.46, 0.04), "spines": Vector3(0.55, 0.25, 0.08),
+		"mane": Vector3(0.24, 0.3, 0.09), "fin": Vector3(0.5, 0.3, 0.08), "whiskers": Vector3(0.06, 0.4, 0.04),
+		"face": Vector3(0.12, 0.36, 0.08)},
+	"tortoise": {"head": Vector3(0.07, 0.8, 0.07), "eye": Vector3(0.05, 0.77, 0.03), "neck": Vector3(0.15, 0.83, 0.05),
+		"body": Vector3(0.5, 0.62, 0.2), "leg": Vector3(0.2, 0.95, 0.05), "tail": Vector3(0.95, 0.9, 0.04),
+		"arm": Vector3(0.2, 0.93, 0.05), "spines": Vector3(0.5, 0.42, 0.08), "horn": Vector3(0.05, 0.72, 0.03),
+		"mouth": Vector3(0.03, 0.84, 0.03)},
+	"mantis": {"head": Vector3(0.22, 0.12, 0.07), "eye": Vector3(0.18, 0.1, 0.03), "neck": Vector3(0.28, 0.24, 0.05),
+		"body": Vector3(0.6, 0.55, 0.15), "arm": Vector3(0.12, 0.36, 0.07), "leg": Vector3(0.3, 0.88, 0.05),
+		"tail": Vector3(0.9, 0.6, 0.07), "wing": Vector3(0.62, 0.38, 0.12)},
+	"serpent": {"head": Vector3(0.12, 0.3, 0.1), "eye": Vector3(0.08, 0.26, 0.04), "neck": Vector3(0.24, 0.45, 0.07),
+		"body": Vector3(0.5, 0.7, 0.16), "tail": Vector3(0.88, 0.78, 0.07)},
+}
+
+
+## A procedurally drawn beast's part from its own body anchors (beast.gd), exactly where it's drawn.
+func _drawn_beast_zone(n, b, k: String, i: int, cam: Camera3D) -> Array:
+	var a: Dictionary = b._body_anchors(0.0)
+	var sf: float = float(b.scale_f)
+	var face: float = float(b.face)
+	var pv: Vector2 = b.position if b.get_parent() is SubViewport else n.flat_pivot()
+	var ns: Vector2 = b.scale
+	var to := func(v: Vector2) -> Vector2: return n.cell_point(cam, pv + Vector2(v.x * face, v.y) * sf * ns)
+	var one_px: float = to.call(Vector2(10, 0)).distance_to(to.call(Vector2.ZERO)) / 10.0
+	var head: Vector2 = a["head"]
+	var hr: float = a["head_r"]
+	var pick := func(list: Array, j: int) -> Vector2: return list[j % list.size()] if not list.is_empty() else Vector2.ZERO
+	match k:
+		"head", "face", "mouth", "whiskers":
+			return [[to.call(head + Vector2(0, -i * 8.0)), to.call(head + Vector2(0, -i * 8.0)), hr * one_px]]
+		"eye":
+			var ep: Vector2 = head + Vector2(hr * 0.45 + i * 3.0, -hr * 0.3)
+			return [[to.call(ep), to.call(ep), 4.0 * one_px]]
+		"horn", "tusk":
+			var hp: Vector2 = head + Vector2(hr * 0.2 + i * 4.0, -hr * 0.9)
+			return [[to.call(hp), to.call(hp), 5.0 * one_px]]
+		"neck":
+			return [[to.call(a["center"].lerp(head, 0.55)), to.call(a["center"].lerp(head, 0.8)), hr * 0.5 * one_px]]
+		"arm":
+			var ap: Vector2 = pick.call(a["arms"], i)
+			return [[to.call(ap), to.call(ap + Vector2(8, 8)), 6.0 * one_px]]
+		"leg":
+			var lp: Vector2 = pick.call(a["legs"], i)
+			return [[to.call(lp), to.call(lp + Vector2(0, 10)), 5.0 * one_px]]
+		"tail":
+			return [[to.call(a["tail"]), to.call(a["tail"] + Vector2(-10, 0)), 6.0 * one_px]]
+		"wing", "spines", "mane", "fin":
+			return [[to.call(a["back"]), to.call(a["back"] + Vector2(0, -10)), 10.0 * one_px]]
+	return [[to.call(a["center"] + Vector2(-6, 0)), to.call(a["center"] + Vector2(6, 0)), 16.0 * one_px]]
+
+
+func _zone_dist(z: Dictionary, m: Vector2) -> float:
+	var best := INF
+	for s in z["segs"]:
+		var a: Vector2 = s[0]
+		var b: Vector2 = s[1]
+		var q := Geometry2D.get_closest_point_to_segment(m, a, b)
+		best = minf(best, m.distance_to(q) - float(s[2]))
+	return best
+
+
+func _zone_size(z: Dictionary) -> float:
+	var t := 0.0
+	for s in z["segs"]:
+		t += float(s[2]) * (float(s[2]) + (s[0] as Vector2).distance_to(s[1]))
+	return t
+
+
+func _update_aim() -> void:
+	var was = _aim_hover
+	_aim_zones_now = []
+	_aim_hover = {}
+	if _aiming():
+		for tg in _aim_candidates():
+			_aim_zones_now.append_array(_aim_zones(tg))
+		var m: Vector2 = aim_mouse if aim_mouse is Vector2 else get_viewport().get_mouse_position()
+		var best := INF
+		for z in _aim_zones_now:
+			if _zone_dist(z, m) <= 0.0:
+				var sz := _zone_size(z)       # the smallest part under the mouse wins (an eye over the head)
+				if sz < best:
+					best = sz
+					_aim_hover = z
+	if _aim_tip != null:
+		_aim_tip.visible = not _aim_hover.is_empty()
+		if _aim_tip.visible:
+			var p: Dictionary = _aim_hover["part"]
+			var tg = _aim_hover["f"]
+			var extra: float = T.severBonusAim if _turn.get("type", "") == "sever" else 0.0
+			_aim_tip.text = "%s%s  ·  %s  ·  %s" % ["" if _turn.get("step", "") == "part" else tg.name + "'s ", p["name"],
+				H.aim_word(R.aim_chance(_turn["f"], tg, p, T, extra)), _part_state(p)]
+			_aim_tip.position = (aim_mouse if aim_mouse is Vector2 else get_viewport().get_mouse_position()) + Vector2(18, 14)
+			_aim_tip.size = Vector2.ZERO
+	if was.get("part") != _aim_hover.get("part") and not _aim_hover.is_empty():
+		Sfx.play(self, "dodge", -18.0, 0.1)
+	_aim_layer.queue_redraw()
+
+
+func _draw_aim() -> void:
+	var t := Time.get_ticks_msec() * 0.006
+	for z in _aim_zones_now:
+		var hot: bool = not _aim_hover.is_empty() and z["part"] == _aim_hover["part"] and z["f"] == _aim_hover["f"]
+		var col := Color(1.0, 0.82, 0.35, 0.42 + 0.12 * sin(t))
+		for s in z["segs"]:
+			var a: Vector2 = s[0]
+			var b: Vector2 = s[1]
+			var r: float = s[2]
+			if not hot:
+				_aim_layer.draw_arc(a, r, 0, TAU, 20, Color(1.0, 0.85, 0.5, 0.22), 1.0)
+				continue
+			if a.distance_to(b) > 0.5:
+				_aim_layer.draw_line(a, b, col, r * 2.0)
+			_aim_layer.draw_circle(a, r, col)
+			_aim_layer.draw_circle(b, r, col)
+			if hot:
+				_aim_layer.draw_arc(a, r + 2.0, 0, TAU, 24, Color(1, 0.95, 0.7, 0.9), 2.0)
+				_aim_layer.draw_arc(b, r + 2.0, 0, TAU, 24, Color(1, 0.95, 0.7, 0.9), 2.0)
+
+
+func _on_shade_input(ev: InputEvent) -> void:
+	if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+		return
+	_update_aim()
+	if _aim_hover.is_empty():
+		return
+	_aim_pick(_aim_hover["f"], _aim_hover["part"])
+
+
+func _aim_pick(tg, part: Dictionary) -> void:
+	Sfx.play(self, "swing", -10.0)
+	battle.choose_turn({"type": _turn["type"], "target": tg, "part": part, "partner": _turn.get("partner")})
+	_resume()
+
+
+## While you aim, the camera closes in on the one you're aiming at.
+func _aim_camera(tg) -> void:
+	if not _live:
+		return
+	var e: Dictionary = _nodes.get(tg.id, {})
+	var dv = _diorama()
+	if not e.has("f3d") or dv == null:
+		return
+	if _aim_cam.is_empty():
+		_aim_cam = {"focus": dv.battle_focus, "dist": dv.battle_distance}
+	var n = e["f3d"]
+	if n.kind != "disciple":
+		return      # a beast already fills the frame
+	dv.battle_distance = CLASH_DISTANCE + (7.0 if n.kind != "disciple" else 0.0)
+
+
+func _end_aim_camera() -> void:
+	if _aim_cam.is_empty():
+		return
+	var dv = _diorama()
+	if dv != null:
+		dv.battle_focus = _aim_cam["focus"]
+		dv.battle_distance = _aim_cam["dist"]
+	_aim_cam = {}
+
+
 # ================================================================ film beats, letterbox, barks
 
 ## Each attack gets its moment (live view, Slow or Normal speed): the camera closes in on the two,
@@ -1676,7 +1949,7 @@ func _letterbox_h() -> float:
 
 
 func _update_bars(delta: float) -> void:
-	var want := 1.0 if (not _beat.is_empty() or not _clash.is_empty()) else 0.0
+	var want := 1.0 if (not _beat.is_empty() or not _clash.is_empty() or not _aim_cam.is_empty()) else 0.0
 	var rd := delta / maxf(0.05, Engine.time_scale)       # real time, so slow-mo doesn't drag them
 	_bars_k = move_toward(_bars_k, want, rd * 3.5)
 	_shake = maxf(0.0, _shake - rd)
