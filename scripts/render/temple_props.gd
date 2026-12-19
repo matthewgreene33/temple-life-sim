@@ -160,6 +160,25 @@ static func add(st: SurfaceTool, what: String, t: Vector2i, map) -> bool:
 			_box(st, o + Vector3(0.78, 0.62, 0.12), Vector3(0.16, 0.9, 0.16), Color(0.50, 0.33, 0.26))  # chimney
 		"burner":
 			_ding(st, o + Vector3(0.5, 0, 0.5), 0.3)
+		"dummy":   # mu ren zhuang: a post man with two arms and a leg, facing the practice tile (east)
+			_box(st, o + Vector3(0.22, 0, 0.22), Vector3(0.56, 0.08, 0.56), STONE_DARK)
+			_cyl(st, o + Vector3(0.5, 0.08, 0.5), 0.15, 1.25, WOOD, 10)
+			_cyl(st, o + Vector3(0.5, 1.33, 0.5), 0.16, 0.04, WOOD_DARK, 10)
+			for z in [0.4, 0.6]:   # the arms reach east, toward the practice tile
+				_cyl_x(st, o + Vector3(0.6, 1.02, z), 0.035, 0.4, WOOD_PALE, 6)
+			_cyl_x(st, o + Vector3(0.6, 0.78, 0.5), 0.035, 0.34, WOOD_PALE, 6)
+			_cyl_x(st, o + Vector3(0.6, 0.36, 0.5), 0.045, 0.32, WOOD_PALE, 6)
+			for y in [0.6, 1.2]:
+				_cyl(st, o + Vector3(0.5, y, 0.5), 0.155, 0.03, LACQUER_DARK, 10)   # iron bands
+		"plum_post":   # mei hua zhuang: a low post to stand on
+			_cyl(st, o + Vector3(0.5, 0, 0.5), 0.2, 0.18 + 0.02 * v, WOOD_DARK, 10)
+			_cyl(st, o + Vector3(0.5, 0.18 + 0.02 * v, 0.5), 0.17, 0.02, WOOD_PALE, 10)
+		"stone_lock":   # shi suo: a stone padlock weight beside the lifter
+			_box(st, o + Vector3(0.66, 0, 0.30), Vector3(0.26, 0.2, 0.18), STONE)
+			_box(st, o + Vector3(0.68, 0.2, 0.35), Vector3(0.04, 0.12, 0.08), STONE_DARK)
+			_box(st, o + Vector3(0.86, 0.2, 0.35), Vector3(0.04, 0.12, 0.08), STONE_DARK)
+			_box(st, o + Vector3(0.68, 0.3, 0.35), Vector3(0.22, 0.04, 0.08), STONE_DARK)
+			_box(st, o + Vector3(0.08, 0, 0.62), Vector3(0.22, 0.16, 0.16), STONE.darkened(0.1))
 		"pill_furnace":
 			_ding(st, o + Vector3(0.5, 0, 0.5), 0.38)
 			_cyl(st, o + Vector3(0.5, 0.95, 0.5), 0.2, 0.2, BRONZE.darkened(0.1), 8)

@@ -343,7 +343,8 @@ func test_playing_together_and_listening() -> void:
 	assert_true(float(mu.skill[p.id]) > s0, "playing is practice")
 	sim.mode.act("music", ["stop"])
 	assert_false(mu.is_playing(p), "the player stops")
-	assert_true(mu.ensembles.is_empty(), "when the leader stops, the music ends")
+	assert_false(mu.ensembles.has(e), "when the leader stops, the music ends")
+	assert_true(mu.ensemble_of(other).is_empty(), "and the NPC stops with them")
 	H.stop(sim)
 
 
