@@ -89,6 +89,73 @@ func test_f6_opens_it_over_the_temple_and_every_quick_setup_plays_out() -> void:
 	H.stop(sim)
 
 
+func test_a_cultivator_can_strike_before_the_bar_is_full() -> void:
+	var sim = H.start(tree, 778)
+	var bs = sim.battle_sim
+	bs.open()
+	bs._preset("core")
+	bs.start_fight()
+	var me = bs.battle.fighters.filter(func(f): return f.control == "player")[0]
+	assert_true(me.cap > 100.0, "a Core Formation bar holds more than 100 (%d)" % me.cap)
+	var struck := false
+	for i in 4000:
+		bs._process(0.1)
+		if not bs.need.is_empty():
+			if bs.need["need"] == "done":
+				break
+			bs._auto_answer()
+			continue
+		if bs._strike_btn.visible:
+			assert_true(me.atb >= 100.0 and me.atb < me.cap, "the button shows between 100 and a full bar (%d of %d)" % [me.atb, me.cap])
+			bs._unhandled_input(_key(KEY_SPACE))
+			assert_eq(bs.need.get("need", ""), "turn", "Space starts your move at once")
+			assert_true(bs.need.get("f") == me or bs._turn.get("f") == me, "it is your fighter's move")
+			struck = true
+			break
+	assert_true(struck, "the strike-now button appeared before the bar was full")
+	bs.close()
+	H.stop(sim)
+
+
+func test_with_qi_to_spare_you_may_chain_a_combo_or_pass() -> void:
+	var sim = H.start(tree, 779)
+	var bs = sim.battle_sim
+	bs.open()
+	bs._preset("core")
+	bs.start_fight()
+	var me = bs.battle.fighters.filter(func(f): return f.control == "player")[0]
+	var combos := 0
+	var passed := false
+	for i in 8000:
+		bs._process(0.1)
+		if bs.need.is_empty():
+			if me.atb >= 260.0 and bs._strike_btn.visible:
+				bs._strike_now()
+			continue
+		if bs.need["need"] == "done":
+			break
+		if bs.need["need"] == "turn" and bs._turn.get("step", "") == "combo":
+			combos += 1
+			assert_true(me.atb >= 100.0, "a combo is offered only with 100 qi left (%d)" % me.atb)
+			if combos == 1:
+				bs._unhandled_input(_key(KEY_SPACE))
+				assert_eq(bs._turn.get("step", ""), "action", "Space continues the combo into the move menu")
+				bs._auto_answer()
+			else:
+				var before: float = me.atb
+				bs._pass_turn()
+				assert_true(bs.need.is_empty(), "passing hands the fight back to the bars")
+				assert_eq(me.atb, before, "passing keeps the qi")
+				passed = true
+				break
+			continue
+		bs._auto_answer()
+	assert_true(combos >= 2, "a cultivator with a deep bar was offered a combo (%d)" % combos)
+	assert_true(passed, "and could pass")
+	bs.close()
+	H.stop(sim)
+
+
 func test_the_debug_menu_opens_it() -> void:
 	var sim = H.start(tree, 778)
 	assert_eq(sim.debug_menu.open_battle_sim(), "", "the F1 menu button works")

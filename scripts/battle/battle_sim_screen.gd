@@ -31,7 +31,7 @@ const STAT_TIPS := {"breathing": "ATB fill speed", "body": "Part HP and total HP
 const SPEEDS := [0.5, 1.0, 3.0, 10.0]
 ## Battle ticks a second at Normal speed. A fighter with base fill takes 100 / this seconds to
 ## fill a bar: slow enough to watch it come and feel the other side's bar racing yours.
-const TICKS_PER_SEC := 30.0
+const TICKS_PER_SEC := 22.0
 ## The close-up while you choose a reaction: how near the camera comes (battle_distance).
 const CLASH_DISTANCE := 5.0
 ## The beat each attack gets on screen (real seconds at Normal speed): the camera closes in and
@@ -69,6 +69,8 @@ var _target_mark: Label         # "TARGET · head" over whoever is about to be h
 var _my_atb: Control            # the big ATB bar for your own fighter
 var _my_atb_bar: ProgressBar
 var _my_atb_label: Label
+var _strike_btn: Button        # beside your qi bar: strike before it is full (cultivators' bars hold more than 100)
+var _notch: ColorRect           # the 100-qi mark on a bar that holds more
 var _pulse := 0.0
 var _beat := {}                 # the attack being played out: {att, def, t0, phase, focus, dist}
 var _bars: Array = []           # the two letterbox bars
@@ -326,6 +328,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			close()
 		else:
 			open()
+		get_viewport().set_input_as_handled()
+	elif visible and event.keycode == KEY_SPACE and _battle_ui.visible and (_strike_btn.visible or _turn.get("step", "") == "combo"):
+		if _turn.get("step", "") == "combo":
+			_continue_combo()
+		else:
+			_strike_now()
 		get_viewport().set_input_as_handled()
 	elif visible and event.keycode == KEY_ESCAPE:
 		if _tune_box.visible:
@@ -1386,8 +1394,8 @@ func _build_battle_ui() -> void:
 	# your own qi bar, big, just above the panels: when it fills, it's your move
 	_my_atb = VBoxContainer.new()
 	_my_atb.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_my_atb.offset_left = -290
-	_my_atb.offset_right = 290
+	_my_atb.offset_left = -330
+	_my_atb.offset_right = 330
 	_my_atb.offset_top = -276
 	_my_atb.offset_bottom = -218
 	_my_atb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1409,6 +1417,15 @@ func _build_battle_ui() -> void:
 	_my_atb_bar.custom_minimum_size = Vector2(0, 22)
 	H.bar_style(_my_atb_bar, H.QI)
 	ab.add_child(_my_atb_bar)
+	_notch = ColorRect.new()
+	_notch.color = H.GOLD
+	_notch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notch.size = Vector2(2, 30)
+	_my_atb_bar.add_child(_notch)
+	_strike_btn = H.button("出手 · Strike now  [Space]")
+	_strike_btn.visible = false
+	_strike_btn.pressed.connect(_strike_now)
+	ab.add_child(_strike_btn)
 	var bottom = HBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_top = -210
@@ -1473,6 +1490,9 @@ func _update_my_atb() -> void:
 		return
 	_my_atb_bar.max_value = me.cap
 	_my_atb_bar.value = maxf(0.0, me.atb)
+	_notch.visible = me.cap > T.attackCost
+	if _notch.visible:
+		_notch.position = Vector2(_my_atb_bar.size.x * T.attackCost / me.cap - 1.0, -4.0)
 	var ready: bool = me.atb >= T.attackCost
 	if ready and not _was_ready:
 		Sfx.play(self, "ready", -6.0, 0.0)
@@ -1481,7 +1501,8 @@ func _update_my_atb() -> void:
 	if ready:
 		var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
 		fill.bg_color = H.QI_READY.lerp(Color(1.0, 0.96, 0.75), k)
-		_my_atb_label.text = "%s  ·  READY TO STRIKE" % me.name
+		_my_atb_label.text = ("%s  ·  READY TO STRIKE" % me.name) if me.atb >= me.cap - 0.001 \
+			else ("%s  ·  ready: strike now, or keep gathering qi to defend" % me.name)
 		_my_atb_label.modulate.a = 0.75 + 0.25 * k
 	else:
 		fill.bg_color = H.QI
@@ -1526,7 +1547,7 @@ func _on_need(r: Dictionary) -> void:
 	need = r
 	match r["need"]:
 		"turn":
-			_turn = {"f": r["f"], "step": "action"}
+			_turn = {"f": r["f"], "step": "combo" if r.get("combo", false) else "action"}
 			_draw_turn()
 		"react":
 			_draw_react(r["pending"])
@@ -1631,10 +1652,43 @@ func _update_act_buttons() -> void:
 	_act_box.set_meta("key", key)
 	for c in _act_box.get_children():
 		c.queue_free()
+	var me = null
+	for g in battle.fighters:
+		if g.control == "player" and g.alive():
+			me = g
+			break
+	_strike_btn.visible = me != null and ok.has(me)
 	for f in ok:
+		if f == me:
+			continue
 		var b = H.button("出手 · Act now" if ok.size() == 1 else "出手 · %s acts now" % f.name)
 		b.pressed.connect(func(): battle.act_now(f); _on_need(battle.step(1)))
 		_act_box.add_child(b)
+
+
+func _continue_combo() -> void:
+	if _turn.get("step", "") == "combo":
+		_turn["step"] = "action"
+		_draw_turn()
+
+
+func _pass_turn() -> void:
+	if need.get("need", "") != "turn":
+		return
+	battle.choose_turn({"type": "wait"})
+	_turn = {}
+	_resume()
+
+
+func _strike_now() -> void:
+	if battle == null or not need.is_empty() or not battle.result.is_empty():
+		return
+	for f in battle.fighters:
+		if f.control == "player" and f.alive():
+			if f.atb >= T.attackCost and f.atb < f.cap:
+				battle.act_now(f)
+				_on_need(battle.step(1))
+			return
 
 
 ## A part's condition in words.
@@ -1651,6 +1705,12 @@ func _draw_turn() -> void:
 	var f = _turn["f"]
 	_head_decide("攻", "%s, your move%s" % [f.name, "  (your sword lies on the ground)" if f.disarmed else ""])
 	var step: String = _turn["step"]
+	if step == "combo":
+		_say_decide("Qi to spare: %d of %d. Chain another blow, or pass and keep the qi for defence." % [int(f.atb), int(f.cap)], 14, H.PAPER)
+		var crow = _flow()
+		_opt_button(crow, "連 · Continue the combo  [Space]", "", true, _continue_combo)
+		_opt_button(crow, "Pass", "back to gathering qi", true, _pass_turn)
+		return
 	if step == "action":
 		var row = _flow()
 		for a in battle.actions(f):
