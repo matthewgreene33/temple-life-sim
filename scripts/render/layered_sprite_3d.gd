@@ -47,6 +47,10 @@ var lean := 0.0:
 	set(v):
 		lean = v
 		_refresh_materials()
+## The way the sprite faces on the ground (x, z), set by face_towards(). While set, `facing` is
+## worked out from it and the camera every frame, so a person walking north shows their back
+## to a camera looking north and their front to one looking south.
+var world_dir := Vector3.ZERO
 var cast_shadows := true
 var blob_shadow := true
 
@@ -105,6 +109,8 @@ func _face_camera() -> void:
 	if Vector2(back.x, back.z).length_squared() < 0.0001:
 		return
 	var yaw := atan2(back.x, back.z)
+	if world_dir != Vector3.ZERO:
+		_pick_facing(Basis(Vector3.UP, -yaw) * world_dir)
 	var parent_yaw := 0.0
 	var p := get_parent() as Node3D
 	if p != null:
@@ -136,6 +142,18 @@ func show_frame(anim_name: String, n: int) -> void:
 func face_towards(dir: Vector3) -> void:
 	if dir.length_squared() < 0.0001:
 		return
+	world_dir = Vector3(dir.x, 0.0, dir.z).normalized()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null:
+		var back := cam.global_transform.basis.z
+		if Vector2(back.x, back.z).length_squared() > 0.0001:
+			_pick_facing(Basis(Vector3.UP, -atan2(back.x, back.z)) * world_dir)
+			return
+	_pick_facing(world_dir)
+
+
+## Picks one of the four drawn facings for a direction seen from the camera (+z toward it).
+func _pick_facing(dir: Vector3) -> void:
 	if absf(dir.x) > absf(dir.z):
 		facing = "right" if dir.x > 0.0 else "left"
 	else:

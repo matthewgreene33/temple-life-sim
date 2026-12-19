@@ -30,6 +30,7 @@ var container: SubViewportContainer
 var vp: SubViewport
 var rig
 var diorama
+var land                  # TempleSurroundings: the mountain round the map, or null
 var halls                 # TempleHalls: the curved roofs, or null if that script failed to load
 var cycle
 var sun: DirectionalLight3D
@@ -44,6 +45,15 @@ var battle_yaw := 0.0          # which side the camera looks from (0: from the s
 var battle_distance := 9.0
 var battle_hide_radius := 2.5 # the fighters' own overworld sprites near the spot step aside
 var _normal_pitch := -1.0
+
+# The free camera (always on in the diorama): the flat map's camera still says where you look
+# and how far away; these say from which side and how steeply. Middle-drag orbits and tilts,
+# [ and ] turn 45 degrees, Shift+wheel tilts, Home goes back to the usual view.
+const PITCH_MIN := 6.0         # nearly level: looking along the courtyard at people's faces
+const PITCH_MAX := 85.0        # nearly straight down
+const CAMERA_MIN_HEIGHT := 1.1
+var view_yaw := 0.0            # degrees; 0 looks north from the south, like the flat map
+var view_pitch := -1.0         # degrees above the ground; -1 until the rig gives its default
 
 
 func setup(p_sim) -> void:
@@ -103,7 +113,7 @@ func _build() -> void:
 		push_warning("Diorama: temple_halls.gd failed to load, showing no roofs.")
 	var land_script = load("res://scripts/render/temple_surroundings.gd")
 	if land_script != null and land_script.can_instantiate():
-		var land = land_script.new()
+		land = land_script.new()
 		vp.add_child(land)
 		land.build(sim.map)
 	else:
@@ -132,6 +142,7 @@ func _build() -> void:
 	rig = HD2DCamera.new()
 	rig.controls_enabled = false
 	rig.max_distance = 80.0
+	rig.min_distance = 2.5
 	vp.add_child(rig)
 	rig.make_current()
 	# A gentle tilt-shift: soften only what's far away. Blurring the near side as well made the
@@ -181,22 +192,88 @@ func _sync_camera(snap: bool) -> void:
 			rig.attributes.dof_blur_far_transition = battle_distance * 1.2
 			rig.attributes.dof_blur_amount = 0.08
 		return
-	if absf(rig.pitch_degrees - _normal_pitch) > 0.01:
-		rig.pitch_degrees = lerpf(rig.pitch_degrees, _normal_pitch, 1.0 if snap else clampf(get_process_delta_time() * 2.5, 0.0, 1.0))
-		if rig.attributes != null:
-			rig.attributes.dof_blur_amount = 0.05
-	if absf(rig.yaw_degrees) > 0.01:
-		rig._yaw_target = 0.0
-		rig.yaw_degrees = lerp_angle_deg(rig.yaw_degrees, 0.0, 1.0 if snap else clampf(get_process_delta_time() * 2.5, 0.0, 1.0))
+	if view_pitch < 0.0:
+		view_pitch = _normal_pitch
+	var k2 := 1.0 if snap else clampf(get_process_delta_time() * 8.0, 0.0, 1.0)
+	if absf(rig.pitch_degrees - view_pitch) > 0.01:
+		rig.pitch_degrees = lerpf(rig.pitch_degrees, view_pitch, k2)
+	if rig.attributes != null:
+		rig.attributes.dof_blur_amount = 0.05
+	rig._yaw_target = view_yaw
+	rig.yaw_degrees = lerp_angle_deg(rig.yaw_degrees, view_yaw, k2)
 	rig.position = Vector3(cam.position.x / TILE, 0.0, cam.position.y / TILE)
 	var d := clampf(DIST_AT_ZOOM_1 / maxf(cam.zoom.x, 0.05), rig.min_distance, rig.max_distance)
+	# Keep the camera at least head height off the ground: lower, the sunken walls in front
+	# of it would fill the view.
+	d = maxf(d, CAMERA_MIN_HEIGHT / maxf(sin(deg_to_rad(rig.pitch_degrees)), 0.05))
+	# Past the map's edge the mountain rises (a cliff behind some temples): lift the camera
+	# over it rather than letting it sink into the hillside.
+	if land != null and land.has_method("height"):
+		var yaw := deg_to_rad(rig.yaw_degrees)
+		var flat := cos(deg_to_rad(rig.pitch_degrees)) * d
+		var cx: float = rig.position.x + sin(yaw) * flat
+		var cz: float = rig.position.z + cos(yaw) * flat
+		var ground: float = maxf(land.height(cx, cz), land.height(rig.position.x + sin(yaw) * flat * 0.6, rig.position.z + cos(yaw) * flat * 0.6))
+		var need := ground + CAMERA_MIN_HEIGHT + 0.6
+		if d * sin(deg_to_rad(rig.pitch_degrees)) < need:
+			rig.pitch_degrees = clampf(rad_to_deg(asin(clampf(need / d, 0.0, 1.0))), rig.pitch_degrees, PITCH_MAX)
 	rig._dist_target = d
 	if snap:
 		rig.distance = d
-	# Blur only the far edge of the view, well past where the camera looks.
+	# Blur only the far edge of the view, well past where the camera looks. Low down, the
+	# ground runs off to the horizon, so the blur starts further out and comes in gently.
 	if rig.attributes != null:
-		rig.attributes.dof_blur_far_distance = rig.distance * 1.5
-		rig.attributes.dof_blur_far_transition = rig.distance * 0.8
+		var low := clampf(1.0 - (rig.pitch_degrees - PITCH_MIN) / 30.0, 0.0, 1.0)
+		rig.attributes.dof_blur_far_distance = rig.distance * lerpf(1.5, 2.5, low) + low * 6.0
+		rig.attributes.dof_blur_far_transition = rig.distance * lerpf(0.8, 2.0, low) + low * 10.0
+	_sync_walls()
+
+
+## Tells the walls which way the camera looks from, so the sides facing it sink.
+func _sync_walls() -> void:
+	if diorama == null or diorama.wall_material == null:
+		return
+	var y := deg_to_rad(rig.yaw_degrees)
+	diorama.wall_material.set_shader_parameter("camera_back", Vector2(sin(y), cos(y)))
+	# Low down, walls between the camera and the spot it looks at sink as well.
+	var m: ShaderMaterial = diorama.wall_material
+	if rig.pitch_degrees < 60.0 or battle_focus != null:
+		var f: Vector3 = battle_focus if battle_focus != null else rig.position
+		m.set_shader_parameter("focus", Vector3(f.x, 0.9, f.z))
+		m.set_shader_parameter("camera_pos", rig.camera.global_position)
+	else:
+		m.set_shader_parameter("focus", Vector3(0, -100, 0))
+
+
+## Middle-drag: sideways turns round the spot you look at, up and down tilts.
+func orbit(relative: Vector2) -> void:
+	view_yaw = fposmod(view_yaw - relative.x * 0.3, 360.0)
+	tilt(relative.y * 0.25)
+
+
+func turn(degrees: float) -> void:
+	# Snap to the 45-degree steps, so a few presses always land square on the temple again.
+	view_yaw = fposmod(snappedf(view_yaw + degrees, 45.0), 360.0)
+
+
+func tilt(degrees: float) -> void:
+	if view_pitch < 0.0:
+		view_pitch = rig.pitch_degrees if rig != null else 38.0
+	view_pitch = clampf(view_pitch + degrees, PITCH_MIN, PITCH_MAX)
+
+
+func reset_view() -> void:
+	view_yaw = 0.0
+	view_pitch = _normal_pitch
+
+
+## A direction on screen (x right, y down) as a direction on the ground, in flat-map axes. Panning
+## and walking with the keys go this way, so W is always "away from the camera".
+func screen_to_ground(v: Vector2) -> Vector2:
+	if rig == null:
+		return v
+	var w := Basis(Vector3.UP, deg_to_rad(rig.yaw_degrees)) * Vector3(v.x, 0.0, v.y)
+	return Vector2(w.x, w.z)
 
 
 func _sync_people(_delta: float) -> void:
@@ -271,7 +348,7 @@ func _sync_beast() -> void:
 	spr.visible = b.is_visible_in_tree()
 	var p: Vector2 = b.global_position
 	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
-	spr.facing = b.facing4
+	spr.facing = view_facing(b.facing4)
 	var af: Array = b.anim_frame()
 	if int(af[1]) >= 0:
 		spr.show_frame(af[0], int(af[1]))
@@ -294,7 +371,7 @@ func _sync_custom_beast(b) -> void:
 	spr.visible = b.is_visible_in_tree()
 	var p: Vector2 = b.global_position
 	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
-	spr.facing = b.facing4
+	spr.facing = view_facing(b.facing4)
 	var af: Array = b.anim_frame()
 	if int(af[1]) >= 0:
 		spr.show_frame(af[0], int(af[1]))
@@ -321,16 +398,20 @@ func _sync_roofs(delta: float) -> void:
 	var beast = sim.combat.beast
 	if is_instance_valid(beast) and beast.state != "gone":
 		open[halls.roof_id(m.room_at(beast.tile))] = true
-	if battle_focus != null:
-		# lift every roof between the low battle camera and the fight (the camera sits south)
-		var ft := Vector2i(int(floor(battle_focus.x)), int(floor(battle_focus.z)))
+	if battle_focus != null or rig.pitch_degrees < 50.0:
+		# Lift every roof between a low camera and what it looks at: the fight, or the spot
+		# the free camera turns round.
+		var focus: Vector3 = battle_focus if battle_focus != null else rig.position
+		var ft := Vector2i(int(floor(focus.x)), int(floor(focus.z)))
 		var yaw := deg_to_rad(rig.yaw_degrees)
-		var back := Vector2(sin(yaw), cos(yaw))      # from the fight toward the camera
-		for y in range(-16, 17):
-			for x in range(-16, 17):
+		var back := Vector2(sin(yaw), cos(yaw))      # from the focus toward the camera
+		var reach := 15.0 if battle_focus != null else clampf(rig.distance * cos(deg_to_rad(rig.pitch_degrees)), 4.0, 24.0)
+		var r := int(ceil(reach)) + 1
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
 				var v := Vector2(x, y)
 				var along := v.dot(back)
-				if along < -4.0 or along > 15.0 or absf(v.dot(Vector2(back.y, -back.x))) > 9.0:
+				if along < -4.0 or along > reach or absf(v.dot(Vector2(back.y, -back.x))) > 9.0:
 					continue
 				var rb: String = halls.roof_id(m.room_at(ft + Vector2i(x, y)))
 				if rb != "":
@@ -368,6 +449,19 @@ func screen_to_world(screen_pos: Vector2) -> Vector2:
 	var t := -from.y / dir.y
 	var hit := from + dir * t
 	return Vector2(hit.x * TILE, hit.z * TILE)
+
+
+const FACING_DIRS := {"down": Vector3(0, 0, 1), "up": Vector3(0, 0, -1), "left": Vector3(-1, 0, 0), "right": Vector3(1, 0, 0)}
+
+## A facing on the ground ("down" = south) turned into the facing seen from the camera, so a
+## beast heading north shows its back to a camera looking north.
+func view_facing(f: String) -> String:
+	if not FACING_DIRS.has(f) or rig == null:
+		return f
+	var v: Vector3 = Basis(Vector3.UP, -deg_to_rad(rig.yaw_degrees)) * FACING_DIRS[f]
+	if absf(v.x) > absf(v.z):
+		return "right" if v.x > 0.0 else "left"
+	return "down" if v.z > 0.0 else "up"
 
 
 static func lerp_angle_deg(a: float, b: float, t: float) -> float:

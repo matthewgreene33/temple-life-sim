@@ -21,6 +21,23 @@ tiles as pixel flames lit by one flickering light per 4x4 block, smoke as grey p
 ground and rubble; it only reads `environment_sim.gd`, so changes to the fire rules show up on
 their own. Not yet in 3D: animals, items on the ground, emotes and barks.
 
+**Free camera.** The flat map's camera still says where you look and how close (the wheel zooms
+right down to street level in the diorama); `diorama_view.gd` adds from which side and how
+steeply: middle-drag orbits and tilts, **[** / **]** turn 45°, Shift+wheel tilts, Home resets.
+WASD, drags and the player's walking keys turn with the camera (`main.view_dir()`), so W is
+always "away from the camera". What makes every angle work:
+- Walls are built full height on every side, and `shaders/hd2d/wall_cutaway.gdshader` sinks
+  whichever side of each building faces the camera (posts and the eave beam stay up, holding
+  the roof), plus any wall standing in the line of sight to the spot the camera looks at, and
+  hides walls right next to a low camera. Each wall vertex carries its outward direction and
+  its tile in CUSTOM0/CUSTOM1 (`temple_diorama.gd`).
+- Sprites remember the way they face on the ground (`LayeredSprite3D.world_dir`) and pick
+  their drawn facing from it and the camera each frame; beasts go through
+  `diorama_view.view_facing()`.
+- Roofs between a low camera and what it looks at fade, the camera never drops below head
+  height or into the hillside, plants dissolve right in front of it, and the mountains are
+  three rings all round the temple (`temple_surroundings.gd`).
+
 **Try it:** open `scenes/hd2d_demo.tscn` and press **F6**. Without `assets/generated/` it uses
 code-drawn placeholder parts, so it always runs.
 
