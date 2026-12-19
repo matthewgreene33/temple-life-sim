@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "scope": "generated looks only; manual and prior saved looks remain unchanged",
+  "quarantine": "needs_improvement/manifest.json",
+  "horn_occupied_heads": {
+    "crown_guardian": "built-in coronet/horns",
+    "river_drake": "built-in antlers and cheek points",
+    "abyssal_oracle": "cranial fin crests occupy horn mount",
+    "ossuary": "temple bone processes occupy horn mount"
+  },
+  "dorsal_spines_incompatible_with_any_body_accessory": true,
+  "aesthetic_limits": "removed at owner's request; remaining materials, patterns, marks and accent overrides roll independently without harmonization",
+  "archived_composition_policy": "random_quality_review/archive_v1/serpent_random_quality_rules_v1.json",
+  "hooded_neck_probability": 0.15
+}

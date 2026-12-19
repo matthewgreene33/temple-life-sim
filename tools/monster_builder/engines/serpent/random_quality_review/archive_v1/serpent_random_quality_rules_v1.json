@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "scope": "generated looks only; authored looks untouched",
+  "flat_hides": [
+    "natural",
+    "natural_black",
+    "natural_brown",
+    "natural_red",
+    "natural_slate",
+    "neutral"
+  ],
+  "horn_occupied_heads": {
+    "crown_guardian": "built-in coronet/horns",
+    "river_drake": "built-in antlers and cheek points",
+    "abyssal_oracle": "cranial fin crests occupy horn mount",
+    "ossuary": "temple bone processes occupy horn mount"
+  },
+  "dorsal_spines_incompatible_with_any_body_accessory": true,
+  "pattern_compatibility": {
+    "neutral": [
+      "neutral",
+      "natural",
+      "natural_brown",
+      "natural_black",
+      "natural_slate",
+      "jade",
+      "thicket",
+      "stone",
+      "bone",
+      "bronze",
+      "golden"
+    ],
+    "natural": [
+      "natural",
+      "neutral",
+      "natural_brown",
+      "natural_black",
+      "jade",
+      "thicket",
+      "stone",
+      "bone",
+      "golden"
+    ],
+    "natural_brown": [
+      "natural_brown",
+      "natural",
+      "neutral",
+      "natural_black",
+      "natural_red",
+      "stone",
+      "bone",
+      "bronze",
+      "golden"
+    ],
+    "natural_black": [
+      "natural_black",
+      "neutral",
+      "natural_slate",
+      "stone",
+      "bone",
+      "darkness",
+      "ink",
+      "ruby",
+      "sapphire",
+      "golden",
+      "jade",
+      "natural_red",
+      "vampire"
+    ],
+    "natural_red": [
+      "natural_red",
+      "natural_brown",
+      "natural_black",
+      "bronze",
+      "golden",
+      "ruby",
+      "vampire",
+      "bone",
+      "burning"
+    ],
+    "natural_slate": [
+      "natural_slate",
+      "natural_black",
+      "neutral",
+      "stone",
+      "bone",
+      "mist",
+      "frost",
+      "thunder",
+      "sapphire",
+      "darkness"
+    ]
+  },
+  "mark_compatibility": {
+    "neutral": [
+      "thicket",
+      "stone",
+      "bone",
+      "jade"
+    ],
+    "natural": [
+      "thicket",
+      "jade",
+      "plague"
+    ],
+    "natural_brown": [
+      "stone",
+      "bone",
+      "thicket",
+      "bronze",
+      "golden"
+    ],
+    "natural_black": [
+      "darkness",
+      "ink",
+      "mist",
+      "vampire"
+    ],
+    "natural_red": [
+      "vampire",
+      "burning",
+      "bronze",
+      "golden"
+    ],
+    "natural_slate": [
+      "frost",
+      "mist",
+      "thunder",
+      "stone",
+      "darkness"
+    ]
+  },
+  "max_secondary_accents": 1,
+  "max_extra_body_motifs": 1,
+  "belly_material": "primary",
+  "intrinsic_materials_have_no_added_body_patterns_or_marks": true,
+  "patterned_species_accessory_overrides": "inherit instead"
+}

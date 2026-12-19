@@ -8,7 +8,7 @@ art generators (animals.py) and can send them to the game, which loads them as G
 
 Nothing leaves your computer: the server only listens on 127.0.0.1.
 """
-import argparse, base64, io, json, os, re, sys, threading, time, traceback, uuid, webbrowser
+import argparse, base64, io, json, os, random, re, sys, threading, time, traceback, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 from PIL import Image
@@ -235,6 +235,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get('Content-Length', 0))
             req = json.loads(self.rfile.read(n) or b'{}')
+            if self.path == '/api/random':
+                animal = AN.animals()[req['animal']]
+                return self._send(200, {'spec': animal.random_spec(random.Random())})
             if self.path == '/api/preview':
                 return self._send(200, preview(req))
             if self.path == '/api/save':
@@ -277,3 +280,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

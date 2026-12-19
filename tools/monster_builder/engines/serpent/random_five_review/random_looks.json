@@ -1,0 +1,142 @@
+{
+  "seed": 7575763002578027369,
+  "count": 5,
+  "selection": "independent seeded RNG, first draw, no aesthetic rerolls",
+  "looks": [
+    {
+      "head": "blunt",
+      "neck": "plain",
+      "eye_style": "starburst",
+      "material": "bone",
+      "marks": [
+        "vampire"
+      ],
+      "parts": [],
+      "patterns": {
+        "stripes": [
+          "stripes_rings",
+          "snake_coral"
+        ]
+      },
+      "body_accessory": "razor",
+      "body_accessory_material": "inherit",
+      "tail_tip": "mace",
+      "tail_material": "inherit",
+      "mouth": true
+    },
+    {
+      "head": "blunt",
+      "neck": "plain",
+      "eye_style": "cross",
+      "material": "vampire",
+      "marks": [
+        "thicket"
+      ],
+      "parts": [
+        "horns"
+      ],
+      "patterns": {
+        "belly": [
+          "belly_checker",
+          "thunder"
+        ],
+        "stripes": [
+          "stripes_diamond",
+          "burning"
+        ],
+        "spots": [
+          "spots_blotch",
+          "vampire"
+        ]
+      },
+      "body_accessory": "none",
+      "body_accessory_material": "inherit",
+      "tail_tip": "crescent",
+      "tail_material": "inherit",
+      "mouth": true
+    },
+    {
+      "head": "cobra",
+      "neck": "hooded",
+      "eye_style": "frost",
+      "material": "ruby",
+      "marks": [],
+      "parts": [],
+      "patterns": {
+        "belly": [
+          "belly_plain",
+          "ruby"
+        ],
+        "stripes": [
+          "stripes_dorsal",
+          "bone"
+        ],
+        "spots": [
+          "spots_dots",
+          "bronze"
+        ]
+      },
+      "body_accessory": "none",
+      "body_accessory_material": "inherit",
+      "tail_tip": "mace",
+      "tail_material": "inherit",
+      "mouth": true
+    },
+    {
+      "head": "viper",
+      "neck": "hooded",
+      "eye_style": "spiral",
+      "material": "snake_diamondback",
+      "marks": [
+        "vampire"
+      ],
+      "parts": [],
+      "patterns": {
+        "stripes": [
+          "stripes_diamond",
+          "snake_tree_python"
+        ],
+        "spots": [
+          "spots_rosette",
+          "snake_diamondback"
+        ]
+      },
+      "body_accessory": "none",
+      "body_accessory_material": "inherit",
+      "tail_tip": "stinger",
+      "tail_material": "sapphire",
+      "mouth": true
+    },
+    {
+      "head": "cobra",
+      "neck": "hooded",
+      "eye_style": "frost",
+      "material": "snake_diamondback",
+      "marks": [
+        "darkness"
+      ],
+      "parts": [
+        "spines"
+      ],
+      "patterns": {
+        "belly": [
+          "belly_plates",
+          "frost"
+        ],
+        "stripes": [
+          "stripes_diamond",
+          "snake_diamondback"
+        ],
+        "spots": [
+          "spots_rosette",
+          "snake_diamondback"
+        ]
+      },
+      "body_accessory": "none",
+      "body_accessory_material": "inherit",
+      "tail_tip": "barb",
+      "tail_material": "inherit",
+      "mouth": true
+    }
+  ]
+}

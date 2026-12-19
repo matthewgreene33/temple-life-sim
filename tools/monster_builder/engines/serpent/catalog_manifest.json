@@ -1,0 +1,1228 @@
+{
+  "foundation": "E Ancient Colossus (approved)",
+  "animation": {
+    "idle": [
+      10,
+      7
+    ],
+    "move": [
+      8,
+      10
+    ],
+    "bite": [
+      8,
+      12
+    ],
+    "crush": [
+      6,
+      12
+    ]
+  },
+  "camera": {
+    "scale_px_per_unit": 1.4,
+    "pitch_deg": 24,
+    "yaw_deg": {
+      "battle": -25,
+      "down": 0,
+      "left": -90,
+      "right": 90,
+      "up": 180
+    },
+    "canvas": [
+      500,
+      288
+    ],
+    "pivot": [
+      250,
+      160
+    ]
+  },
+  "materials": [
+    "neutral",
+    "natural",
+    "darkness",
+    "vampire",
+    "jade",
+    "golden",
+    "burning",
+    "natural_brown",
+    "natural_black",
+    "natural_red",
+    "natural_slate",
+    "frost",
+    "bronze",
+    "stone",
+    "thicket",
+    "plague",
+    "mist",
+    "thunder",
+    "ink",
+    "bone",
+    "ghost",
+    "snake_diamondback",
+    "snake_gaboon",
+    "snake_ball_python",
+    "snake_coral",
+    "snake_kingsnake",
+    "snake_tree_python",
+    "snake_copperhead",
+    "snake_spectacled_cobra",
+    "ruby",
+    "sapphire"
+  ],
+  "eye_styles": [
+    "slit",
+    "round",
+    "compound",
+    "socket",
+    "glow",
+    "fire",
+    "frost",
+    "thunder",
+    "mist",
+    "jade",
+    "ink",
+    "plague",
+    "ringed",
+    "starburst",
+    "spiral",
+    "hourglass",
+    "cross",
+    "bloodshot",
+    "eclipse",
+    "opal"
+  ],
+  "legacy_layer_map": {
+    "body": {
+      "role": "approved Colossus spine",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_stone": {
+      "role": "legacy model-local surface shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bark": {
+      "role": "legacy model-local surface shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_metal": {
+      "role": "legacy model-local surface shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_ice": {
+      "role": "legacy model-local surface shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bone": {
+      "role": "legacy model-local surface shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_jade": {
+      "role": "legacy model-local surface shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_rot": {
+      "role": "legacy model-local surface shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "belly_plates": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "belly",
+      "status": "active"
+    },
+    "belly_plain": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "belly",
+      "status": "active"
+    },
+    "belly_wide": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "belly",
+      "status": "active"
+    },
+    "belly_checker": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "belly",
+      "status": "active"
+    },
+    "stripes_bands": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "stripes_dorsal": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "stripes_diamond": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "stripes_rings": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "stripes_zigzag": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "spots_blotch": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "spots_dots": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "spots_rosette": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "spots_speckle": {
+      "role": "legacy arc/twist pattern shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "cracks_stone": {
+      "role": "legacy material crack filler",
+      "head": null,
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bark": {
+      "role": "legacy material crack filler",
+      "head": null,
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_metal": {
+      "role": "legacy material crack filler",
+      "head": null,
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_ice": {
+      "role": "legacy material crack filler",
+      "head": null,
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bone": {
+      "role": "legacy material crack filler",
+      "head": null,
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_jade": {
+      "role": "legacy material crack filler",
+      "head": null,
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_rot": {
+      "role": "legacy material crack filler",
+      "head": null,
+      "palette": "fill",
+      "status": "active"
+    },
+    "ovl_frost": {
+      "role": "legacy model-local overlay shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_moss": {
+      "role": "legacy model-local overlay shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_gilt": {
+      "role": "legacy model-local overlay shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_inlay": {
+      "role": "legacy model-local overlay shader",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_veins": {
+      "role": "legacy model-local overlay shader",
+      "head": null,
+      "palette": "stripes",
+      "status": "active"
+    },
+    "ovl_eyes": {
+      "role": "legacy model-local overlay shader",
+      "head": null,
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "ovl_eyes_few": {
+      "role": "legacy model-local overlay shader",
+      "head": null,
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "ovl_rocks": {
+      "role": "attached SDF material geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_ribs": {
+      "role": "attached SDF material geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_boils": {
+      "role": "attached SDF material geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_icicles": {
+      "role": "attached SDF material geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "flames": {
+      "role": "attached SDF material geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "spines": {
+      "role": "articulated 3D part geometry",
+      "head": null,
+      "palette": "horns",
+      "status": "active"
+    },
+    "ovl_smoke": {
+      "role": "attached SDF material geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_sparks": {
+      "role": "attached SDF material geometry",
+      "head": null,
+      "palette": "belly",
+      "status": "active"
+    },
+    "head_blunt": {
+      "role": "head profile geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "head_viper": {
+      "role": "head profile geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "head_cobra": {
+      "role": "head profile geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "head_whip": {
+      "role": "head profile geometry",
+      "head": null,
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_stone__blunt": {
+      "role": "legacy model-local surface shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bark__blunt": {
+      "role": "legacy model-local surface shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_metal__blunt": {
+      "role": "legacy model-local surface shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_ice__blunt": {
+      "role": "legacy model-local surface shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bone__blunt": {
+      "role": "legacy model-local surface shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_jade__blunt": {
+      "role": "legacy model-local surface shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_rot__blunt": {
+      "role": "legacy model-local surface shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "cracks_stone__blunt": {
+      "role": "legacy material crack filler",
+      "head": "blunt",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bark__blunt": {
+      "role": "legacy material crack filler",
+      "head": "blunt",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_metal__blunt": {
+      "role": "legacy material crack filler",
+      "head": "blunt",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_ice__blunt": {
+      "role": "legacy material crack filler",
+      "head": "blunt",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bone__blunt": {
+      "role": "legacy material crack filler",
+      "head": "blunt",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_jade__blunt": {
+      "role": "legacy material crack filler",
+      "head": "blunt",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_rot__blunt": {
+      "role": "legacy material crack filler",
+      "head": "blunt",
+      "palette": "fill",
+      "status": "active"
+    },
+    "ovl_frost__blunt": {
+      "role": "legacy model-local overlay shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_moss__blunt": {
+      "role": "legacy model-local overlay shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_gilt__blunt": {
+      "role": "legacy model-local overlay shader",
+      "head": "blunt",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_veins__blunt": {
+      "role": "legacy model-local overlay shader",
+      "head": "blunt",
+      "palette": "stripes",
+      "status": "active"
+    },
+    "ovl_eyes__blunt": {
+      "role": "legacy model-local overlay shader",
+      "head": "blunt",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "ovl_eyes_few__blunt": {
+      "role": "legacy model-local overlay shader",
+      "head": "blunt",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "surf_stone__viper": {
+      "role": "legacy model-local surface shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bark__viper": {
+      "role": "legacy model-local surface shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_metal__viper": {
+      "role": "legacy model-local surface shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_ice__viper": {
+      "role": "legacy model-local surface shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bone__viper": {
+      "role": "legacy model-local surface shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_jade__viper": {
+      "role": "legacy model-local surface shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_rot__viper": {
+      "role": "legacy model-local surface shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "cracks_stone__viper": {
+      "role": "legacy material crack filler",
+      "head": "viper",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bark__viper": {
+      "role": "legacy material crack filler",
+      "head": "viper",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_metal__viper": {
+      "role": "legacy material crack filler",
+      "head": "viper",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_ice__viper": {
+      "role": "legacy material crack filler",
+      "head": "viper",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bone__viper": {
+      "role": "legacy material crack filler",
+      "head": "viper",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_jade__viper": {
+      "role": "legacy material crack filler",
+      "head": "viper",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_rot__viper": {
+      "role": "legacy material crack filler",
+      "head": "viper",
+      "palette": "fill",
+      "status": "active"
+    },
+    "ovl_frost__viper": {
+      "role": "legacy model-local overlay shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_moss__viper": {
+      "role": "legacy model-local overlay shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_gilt__viper": {
+      "role": "legacy model-local overlay shader",
+      "head": "viper",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_veins__viper": {
+      "role": "legacy model-local overlay shader",
+      "head": "viper",
+      "palette": "stripes",
+      "status": "active"
+    },
+    "ovl_eyes__viper": {
+      "role": "legacy model-local overlay shader",
+      "head": "viper",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "ovl_eyes_few__viper": {
+      "role": "legacy model-local overlay shader",
+      "head": "viper",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "surf_stone__cobra": {
+      "role": "legacy model-local surface shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bark__cobra": {
+      "role": "legacy model-local surface shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_metal__cobra": {
+      "role": "legacy model-local surface shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_ice__cobra": {
+      "role": "legacy model-local surface shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bone__cobra": {
+      "role": "legacy model-local surface shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_jade__cobra": {
+      "role": "legacy model-local surface shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_rot__cobra": {
+      "role": "legacy model-local surface shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "cracks_stone__cobra": {
+      "role": "legacy material crack filler",
+      "head": "cobra",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bark__cobra": {
+      "role": "legacy material crack filler",
+      "head": "cobra",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_metal__cobra": {
+      "role": "legacy material crack filler",
+      "head": "cobra",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_ice__cobra": {
+      "role": "legacy material crack filler",
+      "head": "cobra",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bone__cobra": {
+      "role": "legacy material crack filler",
+      "head": "cobra",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_jade__cobra": {
+      "role": "legacy material crack filler",
+      "head": "cobra",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_rot__cobra": {
+      "role": "legacy material crack filler",
+      "head": "cobra",
+      "palette": "fill",
+      "status": "active"
+    },
+    "ovl_frost__cobra": {
+      "role": "legacy model-local overlay shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_moss__cobra": {
+      "role": "legacy model-local overlay shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_gilt__cobra": {
+      "role": "legacy model-local overlay shader",
+      "head": "cobra",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_veins__cobra": {
+      "role": "legacy model-local overlay shader",
+      "head": "cobra",
+      "palette": "stripes",
+      "status": "active"
+    },
+    "ovl_eyes__cobra": {
+      "role": "legacy model-local overlay shader",
+      "head": "cobra",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "ovl_eyes_few__cobra": {
+      "role": "legacy model-local overlay shader",
+      "head": "cobra",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "surf_stone__whip": {
+      "role": "legacy model-local surface shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bark__whip": {
+      "role": "legacy model-local surface shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_metal__whip": {
+      "role": "legacy model-local surface shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_ice__whip": {
+      "role": "legacy model-local surface shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_bone__whip": {
+      "role": "legacy model-local surface shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_jade__whip": {
+      "role": "legacy model-local surface shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "surf_rot__whip": {
+      "role": "legacy model-local surface shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "cracks_stone__whip": {
+      "role": "legacy material crack filler",
+      "head": "whip",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bark__whip": {
+      "role": "legacy material crack filler",
+      "head": "whip",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_metal__whip": {
+      "role": "legacy material crack filler",
+      "head": "whip",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_ice__whip": {
+      "role": "legacy material crack filler",
+      "head": "whip",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_bone__whip": {
+      "role": "legacy material crack filler",
+      "head": "whip",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_jade__whip": {
+      "role": "legacy material crack filler",
+      "head": "whip",
+      "palette": "fill",
+      "status": "active"
+    },
+    "cracks_rot__whip": {
+      "role": "legacy material crack filler",
+      "head": "whip",
+      "palette": "fill",
+      "status": "active"
+    },
+    "ovl_frost__whip": {
+      "role": "legacy model-local overlay shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_moss__whip": {
+      "role": "legacy model-local overlay shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_gilt__whip": {
+      "role": "legacy model-local overlay shader",
+      "head": "whip",
+      "palette": "body",
+      "status": "active"
+    },
+    "ovl_veins__whip": {
+      "role": "legacy model-local overlay shader",
+      "head": "whip",
+      "palette": "stripes",
+      "status": "active"
+    },
+    "ovl_eyes__whip": {
+      "role": "legacy model-local overlay shader",
+      "head": "whip",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "ovl_eyes_few__whip": {
+      "role": "legacy model-local overlay shader",
+      "head": "whip",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "horn__blunt": {
+      "role": "articulated 3D part geometry",
+      "head": "blunt",
+      "palette": "horns",
+      "status": "active"
+    },
+    "horns__blunt": {
+      "role": "articulated 3D part geometry",
+      "head": "blunt",
+      "palette": "horns",
+      "status": "active"
+    },
+    "mouth__blunt": {
+      "role": "articulated 3D part geometry",
+      "head": "blunt",
+      "palette": "organics",
+      "status": "active"
+    },
+    "eyes_1__blunt": {
+      "role": "eye count geometry + style palette",
+      "head": "blunt",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "eyes_2__blunt": {
+      "role": "eye count geometry + style palette",
+      "head": "blunt",
+      "palette": "eyes",
+      "status": "fixed_two_eyes"
+    },
+    "eyes_3__blunt": {
+      "role": "eye count geometry + style palette",
+      "head": "blunt",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "eyes_6__blunt": {
+      "role": "eye count geometry + style palette",
+      "head": "blunt",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "horn__viper": {
+      "role": "articulated 3D part geometry",
+      "head": "viper",
+      "palette": "horns",
+      "status": "active"
+    },
+    "horns__viper": {
+      "role": "articulated 3D part geometry",
+      "head": "viper",
+      "palette": "horns",
+      "status": "active"
+    },
+    "mouth__viper": {
+      "role": "articulated 3D part geometry",
+      "head": "viper",
+      "palette": "organics",
+      "status": "active"
+    },
+    "eyes_1__viper": {
+      "role": "eye count geometry + style palette",
+      "head": "viper",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "eyes_2__viper": {
+      "role": "eye count geometry + style palette",
+      "head": "viper",
+      "palette": "eyes",
+      "status": "fixed_two_eyes"
+    },
+    "eyes_3__viper": {
+      "role": "eye count geometry + style palette",
+      "head": "viper",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "eyes_6__viper": {
+      "role": "eye count geometry + style palette",
+      "head": "viper",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "horn__cobra": {
+      "role": "articulated 3D part geometry",
+      "head": "cobra",
+      "palette": "horns",
+      "status": "active"
+    },
+    "horns__cobra": {
+      "role": "articulated 3D part geometry",
+      "head": "cobra",
+      "palette": "horns",
+      "status": "active"
+    },
+    "mouth__cobra": {
+      "role": "articulated 3D part geometry",
+      "head": "cobra",
+      "palette": "organics",
+      "status": "active"
+    },
+    "eyes_1__cobra": {
+      "role": "eye count geometry + style palette",
+      "head": "cobra",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "eyes_2__cobra": {
+      "role": "eye count geometry + style palette",
+      "head": "cobra",
+      "palette": "eyes",
+      "status": "fixed_two_eyes"
+    },
+    "eyes_3__cobra": {
+      "role": "eye count geometry + style palette",
+      "head": "cobra",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "eyes_6__cobra": {
+      "role": "eye count geometry + style palette",
+      "head": "cobra",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "horn__whip": {
+      "role": "articulated 3D part geometry",
+      "head": "whip",
+      "palette": "horns",
+      "status": "active"
+    },
+    "horns__whip": {
+      "role": "articulated 3D part geometry",
+      "head": "whip",
+      "palette": "horns",
+      "status": "active"
+    },
+    "mouth__whip": {
+      "role": "articulated 3D part geometry",
+      "head": "whip",
+      "palette": "organics",
+      "status": "active"
+    },
+    "eyes_1__whip": {
+      "role": "eye count geometry + style palette",
+      "head": "whip",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "eyes_2__whip": {
+      "role": "eye count geometry + style palette",
+      "head": "whip",
+      "palette": "eyes",
+      "status": "fixed_two_eyes"
+    },
+    "eyes_3__whip": {
+      "role": "eye count geometry + style palette",
+      "head": "whip",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    },
+    "eyes_6__whip": {
+      "role": "eye count geometry + style palette",
+      "head": "whip",
+      "palette": "eyes",
+      "status": "retired_preserved"
+    }
+  },
+  "eye_counts": [
+    "eyes_2"
+  ],
+  "retired_materials": [
+    "thousand_eye"
+  ],
+  "retired_eye_counts": [
+    "eyes_1",
+    "eyes_3",
+    "eyes_6",
+    "none"
+  ],
+  "new_natural_hides": {
+    "snake_diamondback": "Eastern Diamondback",
+    "snake_gaboon": "Gaboon Viper",
+    "snake_ball_python": "Ball Python",
+    "snake_coral": "Harlequin Coral Snake",
+    "snake_kingsnake": "California Kingsnake",
+    "snake_tree_python": "Green Tree Python",
+    "snake_copperhead": "Northern Copperhead",
+    "snake_spectacled_cobra": "Indian Spectacled Cobra"
+  },
+  "active_material_overrides": {
+    "ink": {
+      "surface": "Mantis wet_ink shader",
+      "primary": "ovl_ink + ink_pools",
+      "secondary": "wet rivulets + reduced liquid geometry",
+      "legacy_ovl_smoke": "converted only when old aspect is ink; darkness and mist keep smoke"
+    }
+  },
+  "chimera": {
+    "optional_look_key": "chimera_attachments",
+    "head_donors": [
+      "mantis_classic_head",
+      "tortoise_triceratops"
+    ],
+    "arm_donors": [
+      "mantis_classic_scythe"
+    ],
+    "reserved_body_sockets": [
+      "legs_front_left/right",
+      "legs_mid_left/right",
+      "legs_rear_left/right",
+      "wings_left/right",
+      "fins_left/right",
+      "tail",
+      "back",
+      "dorsal_fin"
+    ],
+    "head_children": [
+      "eye_left/right",
+      "jaw",
+      "horn_left/right",
+      "crown",
+      "muzzle",
+      "antenna_left/right (Mantis)"
+    ],
+    "runtime_integration": "pending",
+    "default_geometry": "unchanged"
+  },
+  "neck_profiles": {
+    "plain": {
+      "label": "Plain neck",
+      "hood": false
+    },
+    "hooded": {
+      "label": "Hooded neck",
+      "hood": true,
+      "movement": "folding hood, raised posture and power strike"
+    }
+  },
+  "neck_selection": "Independent of head. Old looks without neck are normalized once: cobra=hooded, others=plain. The serialized resolved neck is retained when head changes.",
+  "tail_tip_layer": {
+    "types": [
+      "none",
+      "rattle",
+      "stinger",
+      "mace",
+      "crescent",
+      "barb",
+      "crystal",
+      "fork"
+    ],
+    "material": "inherit or any catalog aspect",
+    "socket": "tail_tip",
+    "status": "approved by Matthew, Dec 18 2026",
+    "clearance": "design-specific last 30 model units, raised and outward curl; bare tail unchanged"
+  },
+  "body_accessory_layer": {
+    "types": [
+      "none",
+      "carapace",
+      "sail",
+      "razor",
+      "frills"
+    ],
+    "material": "inherit or any catalog aspect (surface and palette)",
+    "geometry": "spine-mounted posed SDF, independent of head, neck, tail and anatomy",
+    "status": "approved by Matthew on Dec 18 2026; River Dragon and Gilded Bastion specifically praised"
+  },
+  "animation_approval": {
+    "idle": "approved, Dec 18 2026",
+    "bite": "approved, Dec 18 2026",
+    "move": "approved restrained slither; unchanged",
+    "crush": "existing preserved; not newly reviewed"
+  },
+  "gemstone_material_port": {
+    "added": [
+      "ruby",
+      "sapphire"
+    ],
+    "source": "Great_Tortoise_Minor_Shell_Review_31_Source.zip tortoise/materials.py, GEMS and gem_body_tones",
+    "status": "Ruby B approved; comprehensive material and Sapphire review not completed",
+    "previous_jade_unchanged": true,
+    "slots": [
+      "material",
+      "body_accessory_material",
+      "tail_material"
+    ],
+    "ruby_revision": "APPROVED B: original Mantis indexed Ruby exact palette and slot function adapted to Serpent anatomy; deep crimson archived for optional future request"
+  },
+  "supernatural_head_review": {
+    "status": "owner approved including Ossuary cleanup on 2026-12-19",
+    "ids": [
+      "crown_guardian",
+      "river_drake",
+      "abyssal_oracle",
+      "ossuary"
+    ],
+    "module": "supernatural_heads.py",
+    "neck": "independent; plain or hooded",
+    "eye_count": 2,
+    "review": "supernatural_review/looks.json",
+    "rendered_facings": [
+      "battle",
+      "left"
+    ],
+    "ossuary_cleanup": "ossuary_cleanup_review; previous source preserved"
+  },
+  "stripe_review": {
+    "patterns": [
+      "stripes_bands",
+      "stripes_dorsal",
+      "stripes_diamond",
+      "stripes_rings",
+      "stripes_zigzag"
+    ],
+    "source": "legacy_shaders.py",
+    "material_override": "resolved look patterns.stripes [pattern_id, material_id]",
+    "geometry": "paint-only; uses normalized spine arc and local angle",
+    "status": "owner approved existing patterns in blanket cleanup approval 2026-12-19; known palette-only override caveat retained"
+  },
+  "approval_2026_12_19": {
+    "source": "owner explicitly approved all Great Serpent cleanup and work so far before five random examples",
+    "status": "approved art baseline",
+    "scope": [
+      "Colossus foundation",
+      "natural and supernatural heads",
+      "plain and smooth cobra hooded necks",
+      "two-eye layer and 20 eye styles",
+      "tail accessories",
+      "four silhouette-changing body accessory types",
+      "available approved materials including shared Ruby",
+      "existing stripe/spot/belly markings",
+      "full-body idle, move, bite, crush baseline"
+    ],
+    "excluded": [
+      "separate unapproved Chimera experiment",
+      "unimplemented universal material refactor",
+      "unimplemented full surface effects on stripes",
+      "live Godot integration not performed"
+    ],
+    "random_review": "random_five_review/random_looks.json"
+  },
+  "random_composition_quality": {
+    "version": 2,
+    "active_random_entrypoint": "serpent_randomizer.py",
+    "policy": "serpent_random_quality.py",
+    "rules_snapshot": "serpent_random_quality_rules.json",
+    "quarantine": "needs_improvement/manifest.json",
+    "aesthetic_constraints": "removed; archived v1 for reproducibility",
+    "structural_constraints": "occupied horn and dorsal attachment slots only",
+    "proof": "random_quarantine_review/README.md",
+    "authored_looks": "unchanged",
+    "live_godot_integration": false
+  },
+  "needs_improvement": {
+    "active_random_pool_exclusions": {
+      "materials": [
+        "thicket",
+        "vampire"
+      ],
+      "overlays": [
+        "ovl_moss",
+        "ovl_veins"
+      ]
+    },
+    "reason": "owner requests retirement of noisy effects and Thicket rework; Vampire temporarily withheld because primary applies veins",
+    "manifest": "needs_improvement/manifest.json",
+    "legacy_source_preserved": true
+  }
+}

@@ -9,7 +9,7 @@ Current animals (the ones in active art review): Great Tortoise, Mantis, Serpent
 Beta animals are the game's older hand-drawn bodies: they have no generated art yet, so the
 builder sets up their gameplay only and the game draws them its old way.
 """
-import os, sys, json, dataclasses, importlib
+import os, sys, json, dataclasses, importlib, subprocess, tempfile, time
 import numpy as np
 from PIL import Image
 
@@ -28,13 +28,13 @@ def _find(*candidates):
 # reviews keep them.
 TORTOISE_DIR = _find('engines/tortoise', '../../docs/art/tortoise/rim_finished')
 MANTIS_DIR = _find('engines/mantis', '../../docs/art/mantis/restored')
-SERPENT_DIR = _find('engines/serpent', '../../assets/generated/beasts/serpent')
+SERPENT_DIR = _find('engines/serpent')
 PALETTE_DIR = _find('engines/palettes', '../../assets/generated/palettes')
 
 FACINGS = ('down', 'left', 'right', 'up', 'battle')
 # The battle view (docs/battle-presentation-notes.md): turned 25 degrees from the front toward
 # the left, the angle the tortoise art reviews call "battle". The game mirrors it for a beast on
-# the player's side. Drawn-sheet animals (the serpent) have no battle row and use their side view.
+# the player's side. All three current SDF engines render the dedicated battle row.
 SIDES = FACINGS[:4]
 BATTLE_YAW = -25
 NICE = lambda s: str(s).replace('_', ' ').strip().capitalize() if s not in ('', None) else 'None'
@@ -273,145 +273,81 @@ class Mantis:
 # ============================================================ Serpent
 
 class Serpent:
-    """The serpent's art is already a layered sheet in the game (beast_snake.py). The builder
-    stacks those same layers with the game's palette rows, so every part can wear its own material."""
+    """Approved articulated 3D SDF engine, isolated from the other engines' imports."""
     id = 'serpent'
-    name = 'Serpent'
+    name = 'Great Serpent'
     status = 'current'
     game_base = 'serpent'
-    GROUPS = (('body', 'Body'), ('head', 'Head'), ('belly', 'Belly'), ('stripes', 'Stripes and spots'), ('horns', 'Horns and spines'), ('mouth', 'Mouth'))
+    cell = (500, 288)
+    pivot = (250, 160)
+    anims = {'idle': (10, 7), 'move': (8, 10), 'bite': (8, 12), 'crush': (6, 12)}
 
     def __init__(self):
-        self.sh = json.load(open(os.path.join(SERPENT_DIR, 'sheet.json')))
-        self.cell = tuple(self.sh['cell'])
-        self.pivot = tuple(self.sh['pivot'])
-        pj = json.load(open(os.path.join(PALETTE_DIR, 'palettes.json')))
-        self.rows = pj['rows'] if isinstance(pj['rows'], dict) else {n: i for i, n in enumerate(pj['rows'])}
-        self.glow = pj.get('glow', {})
-        self.pal = np.asarray(Image.open(os.path.join(PALETTE_DIR, 'palettes.png')).convert('RGBA'))
-        self._img = {}
-        self.mats = sorted({k.split('/')[1] for k in self.rows if k.startswith('beast/')})
+        if SERPENT_DIR is None:
+            raise RuntimeError('Great Serpent engine is missing')
+        self.worker = os.path.join(SERPENT_DIR, 'builder_worker.py')
+        # Generated from the same worker's catalog, not the obsolete layered sheet.
+        with open(os.path.join(SERPENT_DIR, 'builder_catalog.json')) as f:
+            self._options = json.load(f)
 
     def options(self):
-        sh = self.sh
-        mats = opts(self.mats)
-        eyes = sorted({k.split('/')[2][5:] for k in self.rows if k.startswith('beast/natural/eyes_')})
-        return {
-            'parts': [
-                {'key': 'head', 'label': 'Head', 'options': opts(sh['heads'])},
-                {'key': 'horns', 'label': 'Horns', 'options': opts(['horn', 'horns'], {'horn': 'One horn', 'horns': 'Two horns'}, none='None')},
-                {'key': 'spines', 'label': 'Spines', 'options': opts(['spines'], none='None')},
-                {'key': 'eyes', 'label': 'Eyes', 'options': opts(sh['eyes'], {'eyes_1': 'One', 'eyes_2': 'Two', 'eyes_3': 'Three', 'eyes_6': 'Six'})},
-                {'key': 'eye_style', 'label': 'Eye style', 'options': opts(eyes)},
-                {'key': 'belly', 'label': 'Belly', 'options': opts(sh['patterns']['belly'], none='None')},
-                {'key': 'stripes', 'label': 'Stripes', 'options': opts(sh['patterns']['stripes'], none='None')},
-                {'key': 'spots', 'label': 'Spots', 'options': opts(sh['patterns']['spots'], none='None')},
-            ],
-            'multi': [{'key': 'marks', 'label': 'Other materials on it', 'options': opts([m for m in self.sh['materials']])}],
-            'materials': [{'key': 'mat_' + g, 'label': lab, 'options': opts(self.mats, none='Same as body')} for g, lab in self.GROUPS],
-            'whole': mats,
-            'defaults': {'material': 'natural', 'head': 'viper', 'eyes': 'eyes_2', 'eye_style': 'slit', 'belly': 'belly_plates'},
-            'anims': ['idle', 'move', 'bite', 'crush'],
-        }
+        return self._options
 
-    def _layer(self, name):
-        if name not in self._img:
-            p = os.path.join(SERPENT_DIR, name + '.png')
-            self._img[name] = np.asarray(Image.open(p).convert('RGBA')) if os.path.exists(p) else None
-        return self._img[name]
+    def _call(self, mode, request, out=None, progress=None):
+        cmd = [sys.executable, self.worker, mode]
+        if out is not None:
+            cmd += ['--out', out]
+        if progress is None:
+            result = subprocess.run(cmd, input=json.dumps(request), text=True, capture_output=True, check=False)
+            if result.returncode:
+                raise RuntimeError(result.stderr.strip() or result.stdout.strip() or 'Serpent renderer failed')
+            return result.stdout
+        # For long sheets, poll completed files and show actual progress without
+        # filling stdout/stderr pipes. Keep the worker isolated on Windows as well.
+        total = sum(n for n, _ in self.anims.values()) * len(FACINGS)
+        with tempfile.TemporaryFile(mode='w+t') as log:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+            try:
+                proc.stdin.write(json.dumps(request))
+                proc.stdin.close()
+                while proc.poll() is None:
+                    progress(min(.99, len([f for f in os.listdir(out) if f.endswith('.png')]) / total))
+                    time.sleep(.5)
+                if proc.returncode:
+                    log.seek(0)
+                    raise RuntimeError(log.read()[-4000:] or 'Serpent renderer failed')
+                progress(1.0)
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait()
 
-    def layers(self, spec):
-        """[(layer, material, palette row)] in draw order, the game's own rule (beast_look.gd)."""
-        sh = self.sh
-        mat = spec.get('material') or 'natural'
-        per = bool(spec.get('per_part'))
-        mof = lambda g: (spec.get('mat_' + g) or mat) if per else mat
-        head = spec.get('head') or sh['heads'][0]
-        table = sh['materials']
-        marks = [m for m in spec.get('marks', []) if m in table and m != mat]
-        want = {'body': mof('body'), 'head_' + head: mof('head')}
-        for kind in ('belly', 'stripes', 'spots'):
-            if spec.get(kind):
-                want[spec[kind]] = mof('belly' if kind == 'belly' else 'stripes')
-        info = lambda m: table.get(m, {})
-        surface = info(mat).get('surface', '')
-        filler = next((m for m in marks if info(m).get('fills')), mat)
-
-        def both(layer, m, mh=None):
-            want[layer] = m
-            if layer in sh['head_looks']:
-                want[layer + '__' + head] = mh or m
-
-        if surface:
-            both('surf_' + surface, mof('body'), mof('head'))
-            both('cracks_' + surface, filler)
-        for m in [mat] + marks:
-            key = 'overlays' if m == mat else 'mark_overlays'
-            for o in info(m).get(key, info(m).get('overlays', [])):
-                both(o, m)
-        if mat == 'burning' or 'burning' in marks:
-            want['flames'] = 'burning'
-        if spec.get('horns'):
-            want[spec['horns'] + '__' + head] = mof('horns')
-        if spec.get('spines'):
-            want['spines'] = mof('horns')
-        want['mouth__' + head] = mof('mouth')
-        eyes = spec.get('eyes') or 'eyes_2'
-        want[eyes + '__' + head] = mof('head')
-        out = []
-        for L in sh['layers']:
-            if L not in want:
-                continue
-            row = sh['palette_layer'].get(L, L)
-            if row == 'eyes':
-                row = 'eyes_' + (spec.get('eye_style') or 'slit')
-            pal = 'beast/%s/%s' % (want[L], row)
-            if pal not in self.rows:
-                pal = 'beast/natural/%s' % row
-            out.append((L, pal))
-        return out
-
-    def _row_index(self, anim, facing):
-        for i, r in enumerate(self.sh['rows']):
-            if r['anim'] == anim and r['facing'] == facing:
-                return i
-        return 0
-
-    def compose(self, spec, anim, facing, frame):
-        w, h = self.cell
-        ri = self._row_index(anim, facing)
-        out = np.zeros((h, w, 4), np.uint8)
-        ghost = spec.get('material') == 'ghost' or 'ghost' in spec.get('marks', [])
-        for L, pal in self.layers(spec):
-            img = self._layer(L)
-            if img is None:
-                continue
-            tile = img[ri * h:(ri + 1) * h, frame * w:(frame + 1) * w]
-            on = tile[..., 3] >= 128
-            if not on.any():
-                continue
-            slot = (tile[..., 0].astype(int) // 16).clip(0, 15)
-            row = self.pal[self.rows[pal]]
-            col = row[slot][..., :3].astype(float)
-            g = np.asarray(self.glow.get(pal, [0] * 16), float)[slot] / 255.0
-            if not self.glow.get(pal):
-                g = (255 - row[slot][..., 3].astype(float)) / 255.0
-            lit = np.minimum(col * 1.9 + np.array([30, 20, 5]), 255)
-            col = col + (lit - col) * g[..., None]
-            out[on, :3] = col[on].astype(np.uint8)
-            out[on, 3] = 140 if ghost else 255
-        return out
+    def random_spec(self, rng):
+        return json.loads(self._call('random', {'seed': rng.getrandbits(64)}))
 
     def render(self, spec, facing='left'):
-        return self.compose(spec, 'idle', facing if facing in SIDES else 'left', 0)
+        with tempfile.TemporaryDirectory(prefix='serpent_preview_') as out:
+            self._call('preview', {'spec': spec, 'facing': facing}, out)
+            return np.array(Image.open(os.path.join(out, 'idle_%s_00.png' % facing)).convert('RGBA'))
 
     def sheet(self, spec, progress=None):
-        anims = ('idle', 'move', 'bite', 'crush')
-        out = {a: {fc: [self.compose(spec, a, fc, i) for i in range(self.sh['cols'])] for fc in FACINGS if fc in SIDES} for a in anims}
-        if progress:
-            progress(1.0)
-        fps = {r['anim']: r['fps'] for r in self.sh['rows']}
-        return {'anims': out, 'fps': fps}
+        with tempfile.TemporaryDirectory(prefix='serpent_sheet_') as out:
+            self._call('sheet', {'spec': spec}, out, progress)
+            frames = {a: {fc: [np.array(Image.open(os.path.join(out, '%s_%s_%02d.png' % (a, fc, i))).convert('RGBA'))
+                              for i in range(n)] for fc in FACINGS} for a, (n, _) in self.anims.items()}
+        return {'anims': frames, 'fps': {a: fps for a, (_, fps) in self.anims.items()}}
+
+    def battle_frames(self, spec):
+        with tempfile.TemporaryDirectory(prefix='serpent_depth_') as out:
+            self._call('depth', {'spec': spec}, out)
+            frames = {}
+            for a, (n, fps) in self.anims.items():
+                fs = []
+                for i in range(n):
+                    stem = os.path.join(out, '%s_battle_%02d' % (a, i))
+                    fs.append((np.array(Image.open(stem + '.png').convert('RGBA')), np.load(stem + '.npy')))
+                frames[a] = (fs, fps)
+            return frames
 
 
 # ============================================================ Betas (gameplay only)
@@ -456,3 +392,4 @@ def animals():
         for base, name in BETAS:
             _animals[base] = Beta(base, name)
     return _animals
+

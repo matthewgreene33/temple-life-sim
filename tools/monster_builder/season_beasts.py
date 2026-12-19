@@ -62,7 +62,8 @@ def main():
             r = random.Random('%d/%d/%d' % (a.seed, i, attempt))
             kind = r.choice(kinds)
             per_part = r.random() >= WHOLE_BODY_MATERIAL
-            spec = random_spec(r, AN.animals()[kind].options(), per_part)
+            animal = AN.animals()[kind]
+            spec = animal.random_spec(r) if hasattr(animal, 'random_spec') else random_spec(r, animal.options(), per_part)
             m = {'id': mid, 'name': '', 'come': True, 'animal': kind, 'chimera': False, 'spec': spec,
                  'game': {'seed': r.randint(1, 2000000000), 'season_beast': True}}
             print('rendering', mid, kind, 'try', attempt + 1, flush=True)
@@ -83,3 +84,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

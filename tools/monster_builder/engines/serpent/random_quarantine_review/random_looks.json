@@ -1,0 +1,288 @@
+{
+  "seed": 13287680883339279344,
+  "count": 5,
+  "mode": "open random v2; quarantine + structural slots only",
+  "draws": [
+    {
+      "rolled": {
+        "head": "crown_guardian",
+        "neck": "hooded",
+        "eye_style": "slit",
+        "material": "snake_spectacled_cobra",
+        "marks": [],
+        "parts": [],
+        "patterns": {
+          "belly": [
+            "belly_wide",
+            "snake_ball_python"
+          ],
+          "stripes": [
+            "stripes_bands",
+            "stone"
+          ],
+          "spots": [
+            "spots_rosette",
+            "snake_spectacled_cobra"
+          ]
+        },
+        "body_accessory": "none",
+        "body_accessory_material": "inherit",
+        "tail_tip": "mace",
+        "tail_material": "plague",
+        "mouth": true
+      },
+      "look": {
+        "head": "crown_guardian",
+        "neck": "hooded",
+        "eye_style": "slit",
+        "material": "snake_spectacled_cobra",
+        "marks": [],
+        "parts": [],
+        "patterns": {
+          "belly": [
+            "belly_wide",
+            "snake_ball_python"
+          ],
+          "stripes": [
+            "stripes_bands",
+            "stone"
+          ],
+          "spots": [
+            "spots_rosette",
+            "snake_spectacled_cobra"
+          ]
+        },
+        "body_accessory": "none",
+        "body_accessory_material": "inherit",
+        "tail_tip": "mace",
+        "tail_material": "plague",
+        "mouth": true
+      },
+      "changes": []
+    },
+    {
+      "rolled": {
+        "head": "abyssal_oracle",
+        "neck": "hooded",
+        "eye_style": "mist",
+        "material": "snake_gaboon",
+        "marks": [],
+        "parts": [],
+        "patterns": {
+          "belly": [
+            "belly_plates",
+            "snake_gaboon"
+          ],
+          "stripes": [
+            "stripes_diamond",
+            "frost"
+          ],
+          "spots": [
+            "spots_dots",
+            "snake_coral"
+          ]
+        },
+        "body_accessory": "razor",
+        "body_accessory_material": "ruby",
+        "tail_tip": "mace",
+        "tail_material": "inherit",
+        "mouth": true
+      },
+      "look": {
+        "head": "abyssal_oracle",
+        "neck": "hooded",
+        "eye_style": "mist",
+        "material": "snake_gaboon",
+        "marks": [],
+        "parts": [],
+        "patterns": {
+          "belly": [
+            "belly_plates",
+            "snake_gaboon"
+          ],
+          "stripes": [
+            "stripes_diamond",
+            "frost"
+          ],
+          "spots": [
+            "spots_dots",
+            "snake_coral"
+          ]
+        },
+        "body_accessory": "razor",
+        "body_accessory_material": "ruby",
+        "tail_tip": "mace",
+        "tail_material": "inherit",
+        "mouth": true
+      },
+      "changes": []
+    },
+    {
+      "rolled": {
+        "head": "blunt",
+        "neck": "hooded",
+        "eye_style": "hourglass",
+        "material": "snake_kingsnake",
+        "marks": [],
+        "parts": [
+          "horns"
+        ],
+        "patterns": {
+          "stripes": [
+            "stripes_diamond",
+            "snake_coral"
+          ],
+          "spots": [
+            "spots_speckle",
+            "natural_brown"
+          ]
+        },
+        "body_accessory": "carapace",
+        "body_accessory_material": "inherit",
+        "tail_tip": "crescent",
+        "tail_material": "natural_brown",
+        "mouth": true
+      },
+      "look": {
+        "head": "blunt",
+        "neck": "hooded",
+        "eye_style": "hourglass",
+        "material": "snake_kingsnake",
+        "marks": [],
+        "parts": [
+          "horns"
+        ],
+        "patterns": {
+          "stripes": [
+            "stripes_diamond",
+            "snake_coral"
+          ],
+          "spots": [
+            "spots_speckle",
+            "natural_brown"
+          ]
+        },
+        "body_accessory": "carapace",
+        "body_accessory_material": "inherit",
+        "tail_tip": "crescent",
+        "tail_material": "natural_brown",
+        "mouth": true
+      },
+      "changes": []
+    },
+    {
+      "rolled": {
+        "head": "river_drake",
+        "neck": "hooded",
+        "eye_style": "ringed",
+        "material": "snake_kingsnake",
+        "marks": [],
+        "parts": [
+          "spines"
+        ],
+        "patterns": {
+          "belly": [
+            "belly_checker",
+            "stone"
+          ],
+          "stripes": [
+            "stripes_zigzag",
+            "snake_kingsnake"
+          ]
+        },
+        "body_accessory": "none",
+        "body_accessory_material": "inherit",
+        "tail_tip": "stinger",
+        "tail_material": "darkness",
+        "mouth": true
+      },
+      "look": {
+        "head": "river_drake",
+        "neck": "hooded",
+        "eye_style": "ringed",
+        "material": "snake_kingsnake",
+        "marks": [],
+        "parts": [
+          "spines"
+        ],
+        "patterns": {
+          "belly": [
+            "belly_checker",
+            "stone"
+          ],
+          "stripes": [
+            "stripes_zigzag",
+            "snake_kingsnake"
+          ]
+        },
+        "body_accessory": "none",
+        "body_accessory_material": "inherit",
+        "tail_tip": "stinger",
+        "tail_material": "darkness",
+        "mouth": true
+      },
+      "changes": []
+    },
+    {
+      "rolled": {
+        "head": "river_drake",
+        "neck": "plain",
+        "eye_style": "starburst",
+        "material": "ruby",
+        "marks": [],
+        "parts": [
+          "horns"
+        ],
+        "patterns": {
+          "belly": [
+            "belly_checker",
+            "mist"
+          ],
+          "stripes": [
+            "stripes_dorsal",
+            "ruby"
+          ],
+          "spots": [
+            "spots_dots",
+            "natural"
+          ]
+        },
+        "body_accessory": "razor",
+        "body_accessory_material": "darkness",
+        "tail_tip": "fork",
+        "tail_material": "inherit",
+        "mouth": true
+      },
+      "look": {
+        "head": "river_drake",
+        "neck": "plain",
+        "eye_style": "starburst",
+        "material": "ruby",
+        "marks": [],
+        "parts": [],
+        "patterns": {
+          "belly": [
+            "belly_checker",
+            "mist"
+          ],
+          "stripes": [
+            "stripes_dorsal",
+            "ruby"
+          ],
+          "spots": [
+            "spots_dots",
+            "natural"
+          ]
+        },
+        "body_accessory": "razor",
+        "body_accessory_material": "darkness",
+        "tail_tip": "fork",
+        "tail_material": "inherit",
+        "mouth": true
+      },
+      "changes": [
+        "removed horns: built-in antlers and cheek points"
+      ]
+    }
+  ]
+}

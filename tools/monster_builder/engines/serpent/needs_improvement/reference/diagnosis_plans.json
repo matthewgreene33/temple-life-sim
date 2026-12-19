@@ -1,0 +1,550 @@
+[
+  {
+    "name": "base",
+    "view": "battle",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "neutral",
+      "marks": [],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "neutral",
+      "surface": "",
+      "fill": "neutral",
+      "overlays": {},
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "base",
+    "view": "left",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "neutral",
+      "marks": [],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "neutral",
+      "surface": "",
+      "fill": "neutral",
+      "overlays": {},
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "moss_only",
+    "view": "battle",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "neutral",
+      "marks": [
+        "thicket"
+      ],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "neutral",
+      "surface": "",
+      "fill": "thicket",
+      "overlays": {
+        "ovl_moss": "thicket"
+      },
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "moss_only",
+    "view": "left",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "neutral",
+      "marks": [
+        "thicket"
+      ],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "neutral",
+      "surface": "",
+      "fill": "thicket",
+      "overlays": {
+        "ovl_moss": "thicket"
+      },
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "thicket_full",
+    "view": "battle",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "thicket",
+      "marks": [],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "thicket",
+      "surface": "bark",
+      "fill": "thicket",
+      "overlays": {
+        "ovl_moss": "thicket"
+      },
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "thicket_full",
+    "view": "left",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "thicket",
+      "marks": [],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "thicket",
+      "surface": "bark",
+      "fill": "thicket",
+      "overlays": {
+        "ovl_moss": "thicket"
+      },
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "veins_only",
+    "view": "battle",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "neutral",
+      "marks": [
+        "vampire"
+      ],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "neutral",
+      "surface": "",
+      "fill": "vampire",
+      "overlays": {
+        "ovl_veins": "vampire"
+      },
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "veins_only",
+    "view": "left",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "neutral",
+      "marks": [
+        "vampire"
+      ],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "neutral",
+      "surface": "",
+      "fill": "vampire",
+      "overlays": {
+        "ovl_veins": "vampire"
+      },
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "vampire_full",
+    "view": "battle",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "vampire",
+      "marks": [],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "vampire",
+      "surface": "",
+      "fill": "vampire",
+      "overlays": {
+        "ovl_veins": "vampire"
+      },
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "vampire_full",
+    "view": "left",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "slit",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "vampire",
+      "marks": [],
+      "patterns": [],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "none",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "vampire",
+      "surface": "",
+      "fill": "vampire",
+      "overlays": {
+        "ovl_veins": "vampire"
+      },
+      "patterns": {},
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "briar_minus_moss",
+    "view": "battle",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "cross",
+      "horn": "horns",
+      "spines": false,
+      "mouth": true,
+      "material": "vampire",
+      "marks": [],
+      "patterns": [
+        "belly_checker",
+        "stripes_diamond",
+        "spots_blotch"
+      ],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "crescent",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "vampire",
+      "surface": "",
+      "fill": "vampire",
+      "overlays": {
+        "ovl_veins": "vampire"
+      },
+      "patterns": {
+        "belly": [
+          "belly_checker",
+          "thunder"
+        ],
+        "stripes": [
+          "stripes_diamond",
+          "burning"
+        ],
+        "spots": [
+          "spots_blotch",
+          "vampire"
+        ]
+      },
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "briar_minus_moss",
+    "view": "left",
+    "spec": {
+      "head": "blunt",
+      "eye_count": "eyes_2",
+      "eye_style": "cross",
+      "horn": "horns",
+      "spines": false,
+      "mouth": true,
+      "material": "vampire",
+      "marks": [],
+      "patterns": [
+        "belly_checker",
+        "stripes_diamond",
+        "spots_blotch"
+      ],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "left",
+      "attachments": [],
+      "neck": "plain",
+      "tail_tip": "crescent",
+      "tail_material": "inherit",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "vampire",
+      "surface": "",
+      "fill": "vampire",
+      "overlays": {
+        "ovl_veins": "vampire"
+      },
+      "patterns": {
+        "belly": [
+          "belly_checker",
+          "thunder"
+        ],
+        "stripes": [
+          "stripes_diamond",
+          "burning"
+        ],
+        "spots": [
+          "spots_blotch",
+          "vampire"
+        ]
+      },
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "viper_minus_veins",
+    "view": "battle",
+    "spec": {
+      "head": "viper",
+      "eye_count": "eyes_2",
+      "eye_style": "spiral",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "snake_diamondback",
+      "marks": [],
+      "patterns": [
+        "stripes_diamond",
+        "spots_rosette"
+      ],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "battle",
+      "attachments": [],
+      "neck": "hooded",
+      "tail_tip": "stinger",
+      "tail_material": "sapphire",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "snake_diamondback",
+      "surface": "",
+      "fill": "snake_diamondback",
+      "overlays": {},
+      "patterns": {
+        "stripes": [
+          "stripes_diamond",
+          "snake_tree_python"
+        ],
+        "spots": [
+          "spots_rosette",
+          "snake_diamondback"
+        ]
+      },
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  },
+  {
+    "name": "viper_minus_veins",
+    "view": "left",
+    "spec": {
+      "head": "viper",
+      "eye_count": "eyes_2",
+      "eye_style": "spiral",
+      "horn": "none",
+      "spines": false,
+      "mouth": true,
+      "material": "snake_diamondback",
+      "marks": [],
+      "patterns": [
+        "stripes_diamond",
+        "spots_rosette"
+      ],
+      "anim": "idle",
+      "frame": 0,
+      "facing": "left",
+      "attachments": [],
+      "neck": "hooded",
+      "tail_tip": "stinger",
+      "tail_material": "sapphire",
+      "body_accessory": "none",
+      "body_accessory_material": "inherit"
+    },
+    "plan": {
+      "hide": "snake_diamondback",
+      "surface": "",
+      "fill": "snake_diamondback",
+      "overlays": {},
+      "patterns": {
+        "stripes": [
+          "stripes_diamond",
+          "snake_tree_python"
+        ],
+        "spots": [
+          "spots_rosette",
+          "snake_diamondback"
+        ]
+      },
+      "unrepresented_marks": [],
+      "ghost": false
+    }
+  }
+]

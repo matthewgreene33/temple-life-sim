@@ -156,6 +156,10 @@ static func look_of(b) -> Dictionary:
 		mats.append(natural)
 	if el_mat != "" and not mats.has(el_mat):
 		mats.append(el_mat)
+	# The SDF randomizer quarantines these textures. Do the same for the old
+	# layered fallback while a Season's real SDF monster is still rendering.
+	if base_id == "serpent":
+		mats = mats.filter(func(m): return m not in ["thicket", "vampire"])
 	if mats.is_empty():
 		mats.append("natural")
 	var mat: String = mats[0]
@@ -173,7 +177,8 @@ static func look_of(b) -> Dictionary:
 	for m in mats:
 		var key := "overlays" if m == mat else "mark_overlays"
 		for o in info.call(m).get(key, info.call(m).get("overlays", [])):
-			overlays.append([o, m])
+			if base_id != "serpent" or o not in ["ovl_moss", "ovl_veins"]:
+				overlays.append([o, m])
 	var flames: bool = mats.has("burning")
 	# A losing material with nothing of its own to show colours a pattern instead.
 	var tinted: Array = marks.filter(func(m): return m != "ghost" and info.call(m).get("overlays", []).is_empty())
@@ -197,6 +202,12 @@ static func look_of(b) -> Dictionary:
 			patterns[kind] = [shape, m]
 	var heads: Array = sh.get("heads", [])
 	var head: String = heads[g.randi() % heads.size()] if not heads.is_empty() else ""
+	# The legacy atlas still couples the hood to the cobra head; match the new
+	# 15% independent-hood frequency as closely as this atlas allows.
+	if base_id == "serpent" and heads.has("cobra"):
+		var non_cobra: Array = heads.filter(func(h): return h != "cobra")
+		if not non_cobra.is_empty():
+			head = "cobra" if g.randf() < 0.15 else non_cobra[g.randi() % non_cobra.size()]
 	# Parts: shown while at least one of their kind is unbroken.
 	var parts: Array = []
 	# Horn and spine styles come from their own roll so every other roll keeps its result.
@@ -344,3 +355,4 @@ static func apply(s: Node3D, look: Dictionary) -> void:
 	s.scale = Vector3.ONE * float(look.get("scale", 1.0))
 	if not look["translucent"]:
 		s.bake()
+

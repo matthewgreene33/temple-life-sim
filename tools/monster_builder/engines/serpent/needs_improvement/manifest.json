@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "status": "needs_improvement",
+  "policy": "Excluded from new automatic random rolls. Legacy saved looks and deliberately authored review looks remain loadable. No source or prior artwork deleted.",
+  "materials": {
+    "thicket": {
+      "status": "quarantined",
+      "reason": "Thicket primary material needs a rework; its standalone moss is noisy and visually muddy. Remove both primary and secondary/random override eligibility.",
+      "source": "reference/sheet.json and legacy_shaders.py:s_bark,o_moss",
+      "reference": "reference/thicket_full_battle.png"
+    },
+    "vampire": {
+      "status": "quarantined_pending_vein_rework",
+      "reason": "The veins are not approved for random generation. Primary Vampire automatically installs the same vein overlay, so suspend its random entry and all random overrides until the effect is reworked. Preserve its underlying palette for deliberate/manual use.",
+      "source": "reference/sheet.json and legacy_shaders.py:o_veins",
+      "reference": "reference/vampire_full_battle.png"
+    }
+  },
+  "overlays": {
+    "ovl_moss": {
+      "status": "quarantined",
+      "reason": "Green patchy moss overlay resembles smeared pigment and competes with other materials.",
+      "reference": "reference/moss_only_battle.png"
+    },
+    "ovl_veins": {
+      "status": "quarantined",
+      "reason": "Red random vein network reads as scribbles instead of defined anatomy.",
+      "reference": "reference/veins_only_battle.png"
+    }
+  },
+  "reinstatement": "Rebuild each isolated layer on neutral base, show battle/side/native in chat, obtain owner review, then restore relevant entry to active random pool."
+}

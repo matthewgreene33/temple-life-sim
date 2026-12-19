@@ -317,12 +317,21 @@ function randomSpec(animal) {
   else if ((o.whole || []).length) s.material = rnd(o.whole.map(x => x.id));
   return s;
 }
-function randomize() {
+async function randomize() {
   if (M.chimera) {
     M.chimera.body = rnd(CAT.chimera.bodies).id; M.chimera.head = rnd(CAT.chimera.heads.filter(h => h.id !== M.chimera.body)).id; M.chimera.head_size = null;
     M.specs = { [M.chimera.body]: randomSpec(M.chimera.body), [M.chimera.head]: randomSpec(M.chimera.head) };
   } else {
-    M.spec = randomSpec(M.animal);
+    if (ANIMALS[M.animal].options.randomizer === 'serpent_sdf') {
+      const animal = M.animal;
+      try {
+        const rolled = await api('/api/random', {animal});
+        if (M.animal !== animal || M.chimera) return;
+        M.spec = rolled.spec;
+        $('perpart').checked = !!M.spec.per_part;
+        syncToggles();
+      } catch(e) { $('status').textContent = 'Randomize failed: ' + e.message; return; }
+    } else M.spec = randomSpec(M.animal);
   }
   drawLook(); changed();
 }
@@ -374,3 +383,4 @@ $('tab-game').onclick = () => { $('look').style.display = 'none'; $('game').styl
 </script>
 </body>
 </html>
+

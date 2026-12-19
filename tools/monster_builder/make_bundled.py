@@ -51,7 +51,8 @@ def main():
                      specs={k: random_spec(r, AN.animals()[k].options()) for k in kind})
             m['game']['head_base'] = head
         else:
-            m.update(animal=kind, chimera=False, spec=random_spec(r, AN.animals()[kind].options()))
+            animal = AN.animals()[kind]
+            m.update(animal=kind, chimera=False, spec=animal.random_spec(r) if hasattr(animal, 'random_spec') else random_spec(r, animal.options()))
         print('rendering', name, flush=True)
         MB.write_game_monster(m, {})
     dst = os.path.abspath(OUT)
@@ -63,3 +64,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

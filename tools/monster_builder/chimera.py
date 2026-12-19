@@ -7,7 +7,8 @@ so the donor head's centre sits where the body's own head was, scaled about that
 two are merged by depth, pixel by pixel. That is the same nearest-surface test a single march of
 both models would make; it is not a 2D paste.
 
-The Serpent's art is a stack of pre-drawn 2D layers without depth, so it cannot take part yet.
+The new Serpent engine uses a separate SDF rig and canvas. Grafting it in this
+builder is not enabled until its cross-engine attachment adapter is approved.
 """
 import copy, contextlib
 import numpy as np
@@ -22,7 +23,7 @@ def options():
     names = {k: AN.animals()[k].name for k in GRAFTABLE if k in AN.animals()}
     return {'bodies': [{'id': k, 'label': v} for k, v in names.items()],
             'heads': [{'id': k, 'label': v} for k, v in names.items()],
-            'note': 'Body and head each keep their own parts and materials. The Serpent is 2D layered art, so it cannot be grafted yet.'}
+            'note': 'Body and head each keep their own parts and materials. Serpent grafts are not enabled yet (independent rig integration pending).'}
 
 
 def _cfg(m):
@@ -183,3 +184,4 @@ def sheet(m, progress=None):
                 if progress:
                     progress(done / total)
     return {'anims': out, 'fps': {'idle': 5, 'move': 10, 'scythe': 10, 'praying': 10}}
+

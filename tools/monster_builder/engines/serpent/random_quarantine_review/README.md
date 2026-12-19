@@ -1,0 +1,11 @@
+# Open random pool / needs-improvement quarantine, December 19, 2026
+Matthew explicitly requested removal of artificial aesthetic composition rules and retirement, without deletion, of Thicket, moss overlay and Vampire veins. Vampire material is withheld from automatic rolls while the attached vein effect is unresolved. All original source/art/old look records remain valid, with a needs_improvement manifest, exact shader snapshots and isolated actual SDF PNGs. No approved geometry changed.
+- Removed full v1 accent cap, motif cap, compatible hue whitelist, flat-only marking rule, and natural material override restriction. Current serpent_random_quality.py excludes only quarantined materials/overlays and mutually occupied horn/dorsal attachment slots. Structural safety kept separate based on prior owner feedback. All else is random; keep every material and pattern selection, do not curate or reroll ugly results.
+- The old v1 restrictions are archived at random_quality_review/archive_v1; past original rolls and guarded diagnostic results reproducible using historical code. Use serpent_randomizer.py for new automatic draws.
+- Active pool: 29 primary materials; exact quarantine in needs_improvement/manifest.json. 3000 roll validation: zero quarantined material or overlay in random slots, zero occupied mount conflicts, all remaining catalog choices reachable; 1534 draws with three patterns. This checks rule logic, not 3000 visual renders.
+- Fresh random review: seed 13287680883339279344, exact independent first draws; only one generic horn pair suppressed on integral-horn River Drake. Five real battle and side SDF rest renders within canvas, native from identical gameplay pixels. Labels added after the draw; do not confuse review outcomes with aesthetic approval. Raw look records and plans in random_looks.json and raw PNG/JSON assets, normals, emission.
+Reproduce:
+    python serpent_randomizer.py --seed 13287680883339279344 --count 5 --out random_quarantine_review/random_looks.json --render random_quarantine_review/raw
+    python random_quarantine_review/validate.py
+    python random_quarantine_review/make_previews.py
+No GitHub push or live Godot integration was requested. Rework quarantined effects separately and show an isolated neutral-base review before reinstating.
