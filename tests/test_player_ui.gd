@@ -1101,6 +1101,8 @@ func test_action_beats_loop_and_pop_up_what_each_loop_earned() -> void:
 	var any_breathing := false
 	for t in texts:
 		any_breathing = any_breathing or ("Breathing" in t or "Qi" in t)
+	for t in texts:
+		assert_false("." in t, "pop-ups show whole numbers: %s" % t)
 	assert_true(any_breathing, "breathing practice reports breathing or qi gains: %s" % [texts])
 	b.update(p, 0.016, false, false)
 	assert_eq(b.act, "", "stopping clears the counter")
