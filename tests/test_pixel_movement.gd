@@ -109,8 +109,8 @@ func test_walking_up_to_someone_follows_them() -> void:
 	for d in sim.cast:
 		if d.get("controlled") == true:
 			continue
-		if d.down or d.dead or d.gone or d.asleep:
-			continue
+		if d.down or d.dead or d.gone or d.asleep or d.role != "outer":
+			continue   # outer disciples: no Elders' meeting to call them away mid-test
 		if a == null:
 			a = d
 		elif b == null:
@@ -134,12 +134,13 @@ func test_walking_up_to_someone_follows_them() -> void:
 	b._next_step()
 	a.think_timer = 999.0
 	b.think_timer = 999.0
+	var dist := 999
 	for i in 90:
 		H.advance(sim, 1)
 		a.think_timer = 999.0
 		b.think_timer = 999.0
-		if a.path.is_empty() and a._approach_in_range():
-			break
-	var dist: int = absi(a.tile.x - b.tile.x) + absi(a.tile.y - b.tile.y)
+		dist = absi(a.tile.x - b.tile.x) + absi(a.tile.y - b.tile.y)
+		if a.approach_target != b:
+			break   # the walk-up step ended: arrived (or gave up)
 	assert_true(dist <= 2, "caught up with them where they went (%d tiles apart, a at %s, b at %s)" % [dist, a.tile, b.tile])
 	H.stop(sim)
