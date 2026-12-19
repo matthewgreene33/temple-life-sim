@@ -35,8 +35,7 @@ func test_burned_main_hall_gets_the_fire_ending() -> void:
 	H.stop(sim)
 
 
-func test_a_theft_judged_by_an_elder_is_not_heard_again() -> void:
-	var sim := H.start(tree, 4242)
+func _theft(sim) -> Array:
 	H.advance(sim, 600)
 	var victim = null
 	for d in sim.cast:
@@ -48,12 +47,39 @@ func test_a_theft_judged_by_an_elder_is_not_heard_again() -> void:
 	thief.scheme = {"type": "steal", "target": victim.id}
 	sim.crime.do_theft(thief, victim, int(it["id"]))
 	sim.law.file_case(victim, thief, "theft", it, [{"kind": "witness", "text": "saw it", "weight": 3.0}], false)
-	var cs: Dictionary = sim.law.cases[-1]
-	# An Elder judges it first on a witness's word.
-	cs["rec"]["resolved"] = true
-	cs["status"] = "ready"
-	sim.law._hold_hearing(cs)
-	assert_eq(sim.law.sentences.get(thief.id, []).size(), 0, "no second sentence")
+	return [thief, victim, it, sim.law.cases[-1]]
+
+
+func test_a_theft_judged_by_an_elder_is_not_heard_again() -> void:
+	var sim := H.start(tree, 4242)
+	var t := _theft(sim)
+	var elder = null
+	for d in sim.cast:
+		if sim.word.is_authority(d):
+			elder = d
+			break
+	sim.word.witness(elder, t[0], "theft", "taking the thing", t[1], {"item_id": t[2]["id"]})
+	for i in 600:
+		if sim.law.sentences.get(t[0].id, []).size() > 0:
+			break
+		H.advance(sim, 1)
+	var after_elder: int = sim.law.sentences.get(t[0].id, []).size()
+	assert_eq(after_elder, 1, "the Elder punished the thief")
+	t[3]["status"] = "ready"
+	sim.law._hold_hearing(t[3])
+	assert_eq(sim.law.sentences.get(t[0].id, []).size(), after_elder, "no second sentence from the Hall")
+	H.stop(sim)
+
+
+func test_a_returned_item_still_gets_its_hearing() -> void:
+	var sim := H.start(tree, 4242)
+	var t := _theft(sim)
+	sim.crime.record_for(t[2])["resolved"] = true   # someone found the stash and gave it back; nobody was judged
+	var n: int = sim.feed.size()
+	t[3]["status"] = "ready"
+	sim.law._hold_hearing(t[3])
+	var joined := "\n".join(H.plain_feed(sim).slice(n))
+	assert_true("Hall of Discipline sits" in joined, "the hearing is held")
 	H.stop(sim)
 
 

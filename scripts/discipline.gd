@@ -718,7 +718,7 @@ func _hold_hearing(cs: Dictionary) -> void:
 	cs["status"] = "closed"
 	var accused = sim.by_id[cs["accused"]]
 	var accuser = sim.by_id[cs["accuser"]]
-	if bool(cs.get("rec", {}).get("resolved", false)):
+	if bool(cs.get("rec", {}).get("judged", false)):
 		# An Elder already judged this theft on a witness's word (word.gd): one crime, one punishment.
 		sim.log_event("The Hall sets aside %s's complaint against %s: an Elder has already judged the matter." % [sim.link(accuser), sim.link(accused)], true)
 		return
