@@ -146,10 +146,59 @@ func test_others_who_attack_the_beast_join_mid_fight() -> void:
 	bs.battle.minute = 5
 	bs._join_arrivals()
 	assert_true(bs.battle.fighters.any(func(f): return f.who == friend and f.side == "ally"), "runs in and joins your side")
-	assert_gt(bs.battle.side("ally").size(), before, "one more on your side")
+	assert_gte(bs.battle.side("ally").size(), before + 1, "one more on your side")
 	var n: int = bs.setup["allies"].size() + bs.setup["enemies"].size()
 	assert_eq(bs.battle.fighters.size(), n, "setup and fighters stay in step")
 	bs.close()
+	H.stop(sim)
+
+
+func test_npc_duels_and_spars_are_atb_battles() -> void:
+	var sim = H.start(tree, 4260)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	var a = sim.cast[2]
+	var b = sim.cast[3]
+	var ev := {"id": "duel_t", "a": a.id, "b": b.id, "kind": "duel"}
+	sim.combat.start_fight("duel", a, b, ev)
+	var f: Dictionary = sim.combat.fights[0]
+	assert_true(f.has("atb"), "the duel is an ATB battle")
+	var lb = f["atb"]
+	assert_eq(lb.battle.fighters.size(), 2, "the two duellists")
+	var h0: float = a.health() + b.health()
+	for i in 80:
+		if not sim.combat.fights.has(f):
+			break
+		sim.combat._fight_round(f)
+	assert_false(sim.combat.fights.has(f), "the duel ends")
+	assert_true(ev.get("resolved", false), "and is resolved")
+	assert_true(a.health() + b.health() < h0, "blows landed on the real duellists")
+	assert_true(a.fight == null and b.fight == null, "both leave the fight")
+	H.stop(sim)
+
+
+func test_npc_beast_fights_are_one_atb_battle_people_join() -> void:
+	var sim = H.start(tree, 4261)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	var c = sim.combat
+	c.summon_beast()
+	var beast = c.beast
+	var fighters: Array = [sim.cast[1], sim.cast[2]]
+	c._beast_battle_minute([fighters[0]])
+	assert_not_null(c.beast_battle, "fighting the beast starts a battle")
+	assert_true(c.beast_battle.has(beast) and c.beast_battle.has(fighters[0]), "with the beast and the first fighter")
+	c._beast_battle_minute(fighters)
+	assert_true(c.beast_battle.has(fighters[1]), "a second disciple joins the same battle")
+	var hb: float = beast.health()
+	var hd: float = fighters[0].health() + fighters[1].health()
+	for i in 40:
+		if c.beast_battle == null or c.beast_battle.over():
+			break
+		c._beast_battle_minute(fighters.filter(func(d): return not d.is_down()))
+	assert_true(beast.health() < hb or fighters[0].health() + fighters[1].health() < hd, "blows reach the real beast or people")
 	H.stop(sim)
 
 

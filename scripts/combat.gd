@@ -1,7 +1,10 @@
 extends RefCounted
-## Rudimentary combat: grudge duels, friendly sparring and beast fights.
-## Fights resolve automatically, one exchange of blows per game minute, using the
-## damage types and Down state from systems-map.md §6. Nobody dies yet.
+## Combat in the live Season: grudge duels, friendly sparring and beast fights.
+## Every fight is an ATB battle (scripts/battle/live_battle.gd over atb_battle.gd, the rules of
+## docs/battle-system-design.md), stepped one battle minute per game minute, with the result
+## written back onto the real people and beast each minute. When you fight, the battle view
+## (battle_sim_screen.gd) runs it instead and hands the outcome back. exchange() (one blow, the
+## older rules) is still how a hunting beast lashes out at bystanders who are not fighting it.
 
 const Beast = preload("res://scripts/beast.gd")
 const MA = preload("res://scripts/martial_arts.gd")
@@ -9,10 +12,11 @@ const Encounter = preload("res://scripts/beast_encounter.gd")
 const BD = preload("res://scripts/beast_data.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const BladeForge = preload("res://scripts/items/blade_forge.gd")
+const LiveBattle = preload("res://scripts/battle/live_battle.gd")
 
 const DUEL_START := 960      # Hour of the Monkey, 4:00 p.m.
 const DUEL_END := 1010
-const MAX_ROUNDS := 50   # one attacker per round: fighters take turns
+const MAX_ROUNDS := 60   # battle minutes before a duel or spar is called a draw
 
 ## Styles and signature moves live in martial_arts.gd. STYLES is kept as an alias for old callers.
 const STYLES := MA.STYLES
@@ -41,6 +45,7 @@ var sim
 var rng: RandomNumberGenerator
 var fights: Array = []          # {kind, a, b, yield_at, rounds, event}
 var beast = null
+var beast_battle = null         # live_battle.gd: everyone fighting the beast now, or null
 var pending_duels: Array = []   # duel events for future days
 var duel_count := 0
 var encounter = null            # beast_encounter.gd: omens, sealing, taming, bargaining, trophies
@@ -511,9 +516,19 @@ func _wrestle(att, def, kind: String, move: Dictionary) -> void:
 
 func start_fight(kind: String, a, b, ev: Dictionary) -> void:
 	var f := {"kind": kind, "a": a, "b": b, "yield_at": 0.7 if kind == "spar" else 0.35, "rounds": 0, "event": ev}
+	var lb = LiveBattle.new(self, kind, rng.randi())
+	lb.add(a, "ally")
+	lb.add(b, "enemy")
+	f["atb"] = lb
 	fights.append(f)
 	a.enter_fight(f, b)
 	b.enter_fight(f, a)
+	# Your own duel or spar plays in the battle view; it hands the result back (end_viewed_fight).
+	var me = sim.mode.get("player") if sim.get("mode") != null and sim.mode != null else null
+	var bs = sim.get("battle_sim")
+	if me != null and (a == me or b == me) and bs != null and bs.has_method("open_real_fight") and not bs.is_open():
+		f["viewed"] = true
+		bs.open_real_fight(kind, [me], [b if a == me else a], f)
 	if kind == "duel":
 		sim.log_event("[b]The duel begins![/b] %s (%s) faces %s (%s)." % [a.label(), a.style["name"], b.label(), b.style["name"]], true)
 	else:
@@ -528,22 +543,18 @@ func start_spar(a, b) -> bool:
 
 
 func _fight_round(f: Dictionary) -> void:
+	if f.get("viewed", false):
+		return      # the battle view is running it (end_viewed_fight)
 	var a = f["a"]
 	var b = f["b"]
-	# Fighters take turns, so blows (and the words over their heads) never land at once. The
-	# quicker footwork opens.
-	if not f.has("next"):
-		var fa: float = float(a.skills.get("footwork", 0.0)) if "skills" in a else 0.0
-		var fb: float = float(b.skills.get("footwork", 0.0)) if "skills" in b else 0.0
-		f["next"] = a if fa >= fb else b
-	var first = f["next"]
-	var second = b if first == a else a
-	exchange(first, second, f["kind"])
-	f["next"] = second
+	var lb = f["atb"]
+	lb.step_minute()
 	f["rounds"] += 1
-	var a_out: bool = a.is_down() or a.health() < f["yield_at"]
-	var b_out: bool = b.is_down() or b.health() < f["yield_at"]
-	if a_out or b_out or f["rounds"] >= MAX_ROUNDS:
+	if lb.over() or f["rounds"] >= MAX_ROUNDS:
+		var fa = lb.fighter_of(a)
+		var fb = lb.fighter_of(b)
+		var a_out: bool = fa == null or not fa.alive() or a.is_down()
+		var b_out: bool = fb == null or not fb.alive() or b.is_down()
 		var winner = null
 		var loser = null
 		if a_out and not b_out:
@@ -553,6 +564,21 @@ func _fight_round(f: Dictionary) -> void:
 			winner = a
 			loser = b
 		_end_fight(f, winner, loser)
+
+
+## The battle view finished your duel or spar: winner_side "ally" (you), "enemy" or "none".
+func end_viewed_fight(f: Dictionary, me, winner_side: String) -> void:
+	if not fights.has(f):
+		return
+	f["viewed"] = false
+	var other = f["b"] if f["a"] == me else f["a"]
+	match winner_side:
+		"ally":
+			_end_fight(f, me, other)
+		"enemy":
+			_end_fight(f, other, me)
+		_:
+			_end_fight(f, null, null)
 
 
 func _end_fight(f: Dictionary, winner, loser) -> void:
@@ -752,22 +778,34 @@ func _beast_round() -> void:
 		if not d.is_down() and _near(d.tile, beast.tile, 2):
 			near.append(d)
 	enc.round_start(beast, near)
+	# Those who came to fight join one ATB battle against the beast as they arrive (live_battle.gd);
+	# those sealing, taming, bargaining or using a weakness this minute do that instead.
+	var fighting: Array = []
 	for d in near:
 		if d.activity == "fight_beast":
 			beast.attackers[d.id] = true
 			if not enc.act(d, beast):
-				exchange(d, beast, "beast")
+				fighting.append(d)
 			if beast.state != "hunting" and beast.state != "fleeing":
 				break
+	if beast.state == "hunting" or beast.state == "fleeing":
+		_beast_battle_minute(fighting)
 	enc.process_severed(beast)
-	if beast.is_down():
+	if beast == null:
+		return
+	if beast.is_down() or (beast_battle != null and beast_battle.fighter_of(beast) != null and beast_battle.fighter_of(beast).out == "dead"):
 		_slay_beast()
 		return
 	if beast.state != "hunting" and beast.state != "fleeing":
 		return
-	var targets: Array = near.filter(func(d): return not d.is_down() and not enc.spares(beast, d))
+	if beast_battle != null and beast_battle.fighter_of(beast) != null and beast_battle.fighter_of(beast).out == "fled" and beast.state == "hunting":
+		beast.state = "fleeing"
+		beast.path.clear()
+		sim.log_event("The %s breaks off and turns back!" % beast.beast_name, true)
+	# Bystanders: while nobody is fighting it, the beast lashes out at whoever is in reach.
+	var targets: Array = near.filter(func(d): return not d.is_down() and not enc.spares(beast, d) and not fighting.has(d))
 	var aggression: float = BD.TEMPERAMENTS[beast.temperament]["aggression"]
-	if not targets.is_empty() and rng.randf() < aggression:
+	if fighting.is_empty() and not targets.is_empty() and rng.randf() < aggression:
 		var move: Dictionary = beast.pick_move(rng)
 		if move.get("swarm", false):
 			for t in targets:
@@ -809,7 +847,40 @@ func _pick_target(targets: Array):
 	return targets[rng.randi_range(0, targets.size() - 1)]
 
 
+## One minute of the beast battle: newcomers join, anyone who walked off or stopped fighting
+## leaves, then a battle minute is fought and written back (live_battle.gd).
+func _beast_battle_minute(fighting: Array) -> void:
+	if beast_battle != null and (beast_battle.over() or beast_battle.fighter_of(beast) == null or not beast_battle.fighter_of(beast).alive()):
+		beast_battle = null
+	if fighting.is_empty():
+		beast_battle = null
+		return
+	if beast_battle == null:
+		beast_battle = LiveBattle.new(self, "hunt", rng.randi())
+		beast_battle.add(beast, "enemy")
+	for f in beast_battle.battle.fighters:
+		var n = beast_battle.real.get(f.id)
+		if f.alive() and f.kind == "disciple" and not fighting.has(n):
+			f.out = "fled"     # walked away; no result
+	for d in fighting:
+		var f = beast_battle.fighter_of(d)
+		if f == null:
+			beast_battle.add(d, "ally")
+		elif not f.alive() and not d.is_down():
+			# back in after walking off: a fresh fighter
+			beast_battle.real.erase(f.id)
+			beast_battle.add(d, "ally")
+	beast_battle.step_minute()
+
+
+## The battle view took the beast fight over and wrote its result back: the live battle is
+## rebuilt from the real state next minute.
+func reset_beast_battle() -> void:
+	beast_battle = null
+
+
 func _remove_beast() -> void:
+	beast_battle = null
 	beast.queue_free()
 	beast = null
 
@@ -823,6 +894,7 @@ func _end_peacefully() -> void:
 
 
 func _slay_beast() -> void:
+	beast_battle = null
 	beast.state = "slain"
 	var heroes: Array = []
 	for id in beast.attackers.keys():

@@ -196,24 +196,39 @@ func _exit_tree() -> void:
 ## screen there is no team setup, and what happens counts: wounds, a slain or fleeing beast, a
 ## beaten side (_apply_real). play_mode.gd calls this when you choose to fight the beast.
 func open_real_beast_fight(beast, people: Array) -> void:
-	if visible or beast == null or people.is_empty():
+	if beast == null:
+		return
+	open_real_fight("hunt", people, [beast], {})
+
+
+## A real fight of any kind in the battle view: "hunt" (people against the beast), or your own
+## "duel" or "spar" (combat.gd start_fight passes its fight, and gets the winner back through
+## end_viewed_fight). allies and enemies are the real disciples (and beast).
+func open_real_fight(kind: String, allies_in: Array, enemies_in: Array, fight: Dictionary) -> void:
+	if visible or allies_in.is_empty() or enemies_in.is_empty():
 		return
 	_was_speed = -1
 	if sim != null and sim.get("speed_index") != null:
 		_was_speed = sim.speed_index
 		sim.speed_index = 0
-	real = {"beast": beast, "applied": false}
+	var beast = enemies_in[0] if kind == "hunt" else null
+	real = {"beast": beast, "applied": false, "mode": kind, "fight": fight}
 	await _grab_backdrop()
 	_builder = CustomMonsters.list()
 	var me = _player()
 	var allies: Array = []
-	for d in people:
+	for d in allies_in:
 		var spec := _disciple_spec("ally", d, "player" if d == me else "ai")
 		spec["affection"] = clampf(float(me.rel_to(d.id)["affection"]) if me != null and d != me and me.has_method("rel_to") else 0.5, 0.0, 1.0)
 		allies.append(spec)
-	setup = {"mode": "hunt", "terms": "any", "fire": false, "allies": allies,
-		"enemies": [{"kind": "beast", "side": "enemy", "real": beast}]}
-	real["joiners"] = _joiners(beast, people)
+	var enemies: Array = []
+	for e in enemies_in:
+		if kind == "hunt":
+			enemies.append({"kind": "beast", "side": "enemy", "real": e})
+		else:
+			enemies.append(_disciple_spec("enemy", e, "ai"))
+	setup = {"mode": kind, "terms": "any", "fire": false, "allies": allies, "enemies": enemies}
+	real["joiners"] = _joiners(beast, allies_in) if kind == "hunt" else []
 	visible = true
 	start_fight()
 
@@ -264,6 +279,10 @@ func _join_arrivals() -> void:
 		battle.fighters.insert(setup["allies"].size(), f)
 		setup["allies"].append(spec)
 		battle.say("%s runs in and joins the fight!" % f.name, "team")
+	# The stage is rebuilt with the newcomers; the beasts' nodes carry over, so take them off it first.
+	for f in battle.fighters:
+		if f.src != null and is_instance_valid(f.src) and f.src.get_parent() != null:
+			f.src.get_parent().remove_child(f.src)
 	_build_stage()
 
 
@@ -2684,8 +2703,15 @@ func _apply_real() -> void:
 	real["applied"] = true
 	var rb = real.get("beast")
 	var c = sim.get("combat") if sim != null else null
-	if rb == null or not is_instance_valid(rb) or c == null:
+	if c == null:
 		return
+	var kind: String = str(real.get("mode", "hunt"))
+	if kind != "hunt":
+		_apply_real_bout(c, kind)
+		return
+	if rb == null or not is_instance_valid(rb):
+		return
+	c.reset_beast_battle()
 	var heroes: Array = []
 	for f in battle.fighters:
 		if f.kind != "disciple" or f.who == null or not is_instance_valid(f.who):
@@ -2699,7 +2725,7 @@ func _apply_real() -> void:
 			extra = float(d.health()) + 0.05
 		if extra > 0.0 and not d.is_down():
 			d.take_hit("cut", extra)
-		if f.dealt > 0.0:
+		if f.dealt > 0.0 and f.side == "ally":
 			rb.attackers[d.id] = true
 			rb.wounders[d.id] = float(rb.wounders.get(d.id, 0.0)) + f.dealt
 			heroes.append(d)
@@ -2723,3 +2749,23 @@ func _apply_real() -> void:
 			sim.log_event("The %s is badly hurt and turns back!" % rb.beast_name, true)
 	if battle.result.get("winner", "") == "enemy":
 		sim.log_event("The %s beats back %s." % [rb.beast_name, ", ".join(PackedStringArray(battle.fighters.filter(func(f): return f.kind == "disciple").map(func(f): return f.name)))], true)
+
+
+## Your duel or spar from the battle view: everyone's wounds, then the winner back to combat.gd.
+func _apply_real_bout(c, kind: String) -> void:
+	for f in battle.fighters:
+		if f.kind != "disciple" or f.who == null or not is_instance_valid(f.who):
+			continue
+		var d = f.who
+		var now: float = clampf(f.hp / maxf(1.0, f.max_hp), 0.0, 1.0)
+		var extra: float = maxf(0.0, float(d.health()) - now)
+		if f.out in ["down", "dead"]:
+			extra = float(d.health()) + 0.05
+		if extra > 0.0 and not d.is_down():
+			if kind == "spar":
+				d.take_hit("bruise", extra / 0.6)
+			else:
+				d.take_hit("cut", extra)
+	var fight: Dictionary = real.get("fight", {})
+	if not fight.is_empty():
+		c.end_viewed_fight(fight, _player(), str(battle.result.get("winner", "none")))
