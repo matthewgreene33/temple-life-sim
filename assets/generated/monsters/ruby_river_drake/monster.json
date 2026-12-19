@@ -1,0 +1,34 @@
+{
+ "game": {
+  "seed": 947514,
+  "base": "serpent",
+  "name": "Ruby River Drake",
+  "art": "monsters/ruby_river_drake",
+  "id": "ruby_river_drake",
+  "come": true
+ },
+ "builder": {
+  "id": "ruby_river_drake",
+  "name": "Ruby River Drake",
+  "come": true,
+  "animal": "serpent",
+  "chimera": false,
+  "spec": {
+   "head": "river_drake",
+   "neck": "plain",
+   "material": "ruby",
+   "body_accessory": "sail",
+   "body_accessory_material": "sapphire",
+   "tail_tip": "crescent",
+   "tail_material": "jade",
+   "eye_style": "eclipse",
+   "belly": "belly_plates",
+   "stripes": "stripes_dorsal",
+   "mat_stripes": "inherit",
+   "per_part": true
+  },
+  "game": {
+   "seed": 947514
+  }
+ }
+}

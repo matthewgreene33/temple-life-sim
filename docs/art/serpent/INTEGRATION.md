@@ -39,3 +39,10 @@ and Tortoise chimeras are untouched.
 
 Run python tools/monster_builder/engines/serpent/random_quarantine_review/validate.py
 to recheck the approved random pool and hood frequency.
+
+## Included game-ready example
+Ruby River Drake (Ruby body, Sapphire River Dragon Sail, Jade crescent tail,
+Eclipse eyes) ships as an optional unticked New Game beast under
+assets/generated/monsters/ruby_river_drake. Its 160-frame full atlas and 32
+depth-battle frames use the same SDF worker and are reproducible with make_bundled.py.
+This is a fixed preview specimen, not an additional random-generation rule.

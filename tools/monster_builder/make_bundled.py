@@ -30,6 +30,7 @@ BEASTS = [  # (name, animal or (body, head))
     ('Blue Prayer Blade', 'mantis'),
     ('Shell of Many Blades', ('tortoise', 'mantis')),
     ('Snapping Mantis', ('mantis', 'tortoise')),
+    ('Ruby River Drake', 'serpent'),
 ]
 
 
@@ -52,7 +53,16 @@ def main():
             m['game']['head_base'] = head
         else:
             animal = AN.animals()[kind]
-            m.update(animal=kind, chimera=False, spec=animal.random_spec(r) if hasattr(animal, 'random_spec') else random_spec(r, animal.options()))
+            if kind == 'serpent':
+                # A known approved-layer combination, selectable immediately in
+                # New Game even before the background Season renderer finishes.
+                spec = dict(head='river_drake', neck='plain', material='ruby', body_accessory='sail',
+                            body_accessory_material='sapphire', tail_tip='crescent', tail_material='jade',
+                            eye_style='eclipse', belly='belly_plates', stripes='stripes_dorsal',
+                            mat_stripes='inherit', per_part=True)
+            else:
+                spec = random_spec(r, animal.options())
+            m.update(animal=kind, chimera=False, spec=spec)
         print('rendering', name, flush=True)
         MB.write_game_monster(m, {})
     dst = os.path.abspath(OUT)
