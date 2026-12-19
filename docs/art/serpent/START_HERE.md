@@ -1,3 +1,16 @@
+# Great Serpent — approved and game-integrated
+
+**Updated:** December 19, 2026. The approved Colossus SDF catalog is now integrated on main.
+
+- [Live integration, layer inventory, runtime and Windows packaging](INTEGRATION.md)
+- [Complete live SDF engine and current art handoff](../../../tools/monster_builder/engines/serpent/START_HERE.md)
+- [Actual approved SDF preview gallery](approved_previews/README.md)
+- [Universal materials policy](../UNIVERSAL_MATERIALS.md)
+
+Use the live engine for new work. The notes below are the original pre-rebuild handoff, retained for context; do not treat its pre-approval status or older paths as current.
+
+---
+
 # Great Serpent — 3D SDF anatomy rebuild handoff
 
 **Updated:** 2026-12-18  
