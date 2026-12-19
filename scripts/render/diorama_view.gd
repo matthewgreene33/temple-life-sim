@@ -67,6 +67,13 @@ func toggle() -> void:
 
 
 func show_view(on: bool) -> void:
+	# The flat map is hidden behind the diorama but still ran the GPU through every tile, prop
+	# and roof (about 6,500 draw calls a frame). Switch its drawing off at the renderer while the
+	# diorama is up. Only the drawing: the nodes stay "visible", so clicks, the sim and anything
+	# that asks is_visible_in_tree() work exactly as before. The UI lives on CanvasLayers, which
+	# are drawn separately, so it stays.
+	if sim is CanvasItem:
+		RenderingServer.canvas_item_set_visible(sim.get_canvas_item(), not on)
 	if on and not _built:
 		_build()
 	visible = on

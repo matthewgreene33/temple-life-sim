@@ -460,6 +460,7 @@ func _ready() -> void:
 	debug_menu = DebugMenu.new()
 	debug_menu.sim = self
 	add_child(debug_menu)
+	add_child(load("res://scripts/ui/fps_counter.gd").new())   # F3: frame rate
 	bug_note = BugNote.new()
 	bug_note.sim = self
 	add_child(bug_note)

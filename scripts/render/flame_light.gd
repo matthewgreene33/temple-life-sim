@@ -136,7 +136,10 @@ func _apply(_delta: float) -> void:
 	var f := 1.0 + n * fl * 2.0
 	light.light_energy = float(_spec["energy"]) * f * _level
 	light.visible = _level > 0.01
-	light.position.x = n * fl * 0.08
+	# Shadow-casting lights stay still: any movement makes Godot redraw their shadow maps
+	# every frame, which costs far more than the flicker is worth.
+	if not light.shadow_enabled:
+		light.position.x = n * fl * 0.08
 	(_halo.material_override as ShaderMaterial).set_shader_parameter("flicker", f * _level)
 	_halo.visible = _level > 0.01
 	if _flame:
