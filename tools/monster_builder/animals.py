@@ -206,6 +206,7 @@ class Mantis:
             sys.path.insert(0, MANTIS_DIR)
         from mantis import generator as G, rules as R, anatomy as A
         self.G, self.R, self.A = G, R, A
+        _use_gpu_for_mantis()
 
     def materials(self, all_=False):
         R = self.R
@@ -305,14 +306,52 @@ class Mantis:
         return {'anims': out, 'fps': {'idle': 5, 'move': 10, 'scythe': 10, 'praying': 10}}
 
 
+def _gpu_module():
+    """The Serpent engine's GPU marcher (engines/serpent/serpent_gpu), loaded by file so the
+    Serpent engine's other modules stay out of this process."""
+    if 'serpent_gpu' in sys.modules:
+        return sys.modules['serpent_gpu']
+    if SERPENT_DIR is None:
+        return None
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('serpent_gpu', os.path.join(SERPENT_DIR, 'serpent_gpu', '__init__.py'))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules['serpent_gpu'] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _use_gpu_for_mantis():
+    """The Mantis engine's C marcher is the same fr() as the Serpent's: on a machine with a GPU,
+    hand it the GPU version (same pixels). The engine itself is unchanged."""
+    try:
+        N = sys.modules['mantis.engine']
+        lib = N._load()
+        g = _gpu_module()
+        fr = g.renderer(N._DT) if (g and lib) else None
+        if fr:
+            class _Lib:
+                pass
+            proxy = _Lib(); proxy.fr = fr
+            N._lib = proxy
+    except Exception as e:
+        print('Mantis GPU renderer unavailable:', e, flush=True)
+
+
 def _quiet_worker():
     for k in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
         os.environ[k] = '1'
 
 
+_worker_mantis = None
+
+
 def _mantis_job(spec, job, pitch):
     """One Mantis frame in a worker process (spawned, so it loads the engines itself)."""
-    m = animals()['mantis']
+    global _worker_mantis
+    if _worker_mantis is None:      # only the Mantis engine: the worker needs nothing else
+        _worker_mantis = Mantis()
+    m = _worker_mantis
     kind, a, fc, i = job
     return m.G.rgba(m.frame(spec, fc, a, i)) if kind == 'sheet' else m.battle_frame(spec, a, i, pitch)
 

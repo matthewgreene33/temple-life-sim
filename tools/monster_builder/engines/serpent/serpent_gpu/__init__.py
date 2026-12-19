@@ -53,14 +53,14 @@ def pack(src, n):
     return pr
 
 
-def run(prims, w, h, pivot, scale, right, up, fwd, light):
+def run(prims, w, h, pivot, scale, right, up, fwd, light, n_main=None):
     """March one frame. Returns per-ray (hit, t, li, ncam, nw, ids) like the C fr fills them."""
     import wgpu
     dev, pipe = _device(), _state['pipe']
-    n = len(prims); rays = w * h * 4
+    n = int(n_main) if n_main is not None else len(prims); rays = w * h * 4
     params = np.array([n, w, h, pivot[0], pivot[1], scale, *right, *up, *fwd, *light], np.float32)
     S = wgpu.BufferUsage
-    b0 = dev.create_buffer_with_data(data=pack(prims, n).tobytes(), usage=S.STORAGE)
+    b0 = dev.create_buffer_with_data(data=pack(prims, len(prims)).tobytes(), usage=S.STORAGE)
     b1 = dev.create_buffer_with_data(data=params.tobytes(), usage=S.STORAGE)
     b2 = dev.create_buffer(size=rays * OUT * 4, usage=S.STORAGE | S.COPY_SRC)
     rb = dev.create_buffer(size=rays * OUT * 4, usage=S.MAP_READ | S.COPY_DST)
@@ -84,9 +84,14 @@ def renderer(dtype):
         return None
     addr = lambda p: ct.cast(p, ct.c_void_p).value
     def fr(A, n, w, h, pvx, pvy, sc, r, u, f, L, hit, t, li, nc, nw, ids):
-        src = np.ctypeslib.as_array((ct.c_char * (dtype.itemsize * n)).from_address(addr(A))).view(dtype)
+        view = lambda k: np.ctypeslib.as_array((ct.c_char * (dtype.itemsize * k)).from_address(addr(A))).view(dtype)
+        src = view(n)
+        # Cut prims (Mantis) are stored after the n main prims; carry them along.
+        end = int((src['cut0'] + src['ncut'])[src['ncut'] > 0].max()) if n and (src['ncut'] > 0).any() else n
+        if end > n:
+            src = view(end)
         v3 = lambda p: np.ctypeslib.as_array((ct.c_double * 3).from_address(addr(p)))
-        o = run(src, w, h, (pvx.value, pvy.value), sc.value, v3(r), v3(u), v3(f), v3(L))
+        o = run(src, w, h, (pvx.value, pvy.value), sc.value, v3(r), v3(u), v3(f), v3(L), n)
         N = w * h * 4
         arr = lambda p, typ, k=1: np.ctypeslib.as_array((typ * (N * k)).from_address(addr(p)))
         arr(hit, ct.c_uint8)[:] = o[:, 0].astype(np.uint8); arr(t, ct.c_double)[:] = o[:, 1]; arr(li, ct.c_double)[:] = o[:, 2]
