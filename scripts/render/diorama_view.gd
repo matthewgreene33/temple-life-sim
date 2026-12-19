@@ -37,6 +37,8 @@ var sun: DirectionalLight3D
 var people := {}          # disciple id -> {sprite, last: Vector3, look_hash}
 var beast_view := {}      # the Great Beast in the temple, if any: {beast, sprite, look_hash}
 var _built := false
+var _roof_timer := 0.0
+var _roof_open := {}
 ## The battle camera (docs/battle-presentation-notes.md): while a fight is shown, the camera flies
 ## down to the fight spot at a low angle so the fighters stand in the live temple. null = normal.
 var battle_focus = null       # Vector3 on the ground, or null
@@ -67,12 +69,31 @@ func toggle() -> void:
 
 
 func show_view(on: bool) -> void:
+	# The flat map is hidden behind the diorama but still ran the GPU through every tile, prop
+	# and roof (about 6,500 draw calls a frame). Switch its drawing off at the renderer while the
+	# diorama is up. Only the drawing: the nodes stay "visible", so clicks, the sim and anything
+	# that asks is_visible_in_tree() work exactly as before. The UI lives on CanvasLayers, which
+	# are drawn separately, so it stays.
+	if sim is CanvasItem:
+		RenderingServer.canvas_item_set_visible(sim.get_canvas_item(), not on)
+	# And skip the flat map's redraws on the CPU too (see FlatView).
+	FlatView.hidden = on
+	# The flat map's trees and lanterns are dozens of nodes that each checked for walkers every
+	# frame. Pause them outright; one added while the diorama is up returns early on FlatView.
+	if is_inside_tree():
+		get_tree().call_group("tall_props", "set_process", not on)
 	if on and not _built:
 		_build()
 	visible = on
 	if vp:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
+
+
+# The flag is static, so it would outlive this Season: leaving a Season with the diorama up
+# must not leave the next one's flat map frozen.
+func _exit_tree() -> void:
+	FlatView.hidden = false
 
 func _build() -> void:
 	_built = true
@@ -385,6 +406,26 @@ func _sync_custom_beast(b) -> void:
 func _sync_roofs(delta: float) -> void:
 	if halls == null:
 		return
+	# Which roofs should be open changes slowly (people walk, the camera turns), but working it
+	# out scans every person and a wide strip of tiles, so do that ten times a second and only
+	# run the fade every frame.
+	_roof_timer -= delta
+	if _roof_timer <= 0.0:
+		_roof_timer = 0.1
+		_roof_open = _roofs_to_open()
+	var open: Dictionary = _roof_open
+	var st = sim.get("structures")
+	for id in halls.roofs.keys():
+		var a: float = halls.roofs[id]["alpha"]
+		var target := 0.0 if open.has(id) else 1.0
+		if st != null and st.roofs.has(id) and st.roofs[id]["broken"]:
+			target = 0.0   # fallen in: open to the sky until someone re-tiles it
+		halls.set_alpha(id, move_toward(a, target, delta * ROOF_FADE_SPEED))
+
+
+## The roofs to lift: over anyone inside, the beast, the hovered hall, and between a low camera
+## and what it looks at.
+func _roofs_to_open() -> Dictionary:
 	var m = sim.map
 	var open := {}
 	for d in sim.cast:
@@ -419,13 +460,7 @@ func _sync_roofs(delta: float) -> void:
 	var hovered: String = halls.roof_id(m.room_at(m.world_to_tile(screen_to_world(get_viewport().get_mouse_position()))))
 	if hovered != "":
 		open[hovered] = true
-	var st = sim.get("structures")
-	for id in halls.roofs.keys():
-		var a: float = halls.roofs[id]["alpha"]
-		var target := 0.0 if open.has(id) else 1.0
-		if st != null and st.roofs.has(id) and st.roofs[id]["broken"]:
-			target = 0.0   # fallen in: open to the sky until someone re-tiles it
-		halls.set_alpha(id, move_toward(a, target, delta * ROOF_FADE_SPEED))
+	return open
 
 
 ## Same look as the flat map's sprite, so a person looks like themselves in both views.

@@ -203,6 +203,9 @@ func _look_for(d) -> Dictionary:
 func _process(delta: float) -> void:
 	if disciple == null or not is_instance_valid(disciple):
 		return
+	if FlatView.hidden:   # the diorama draws this person; nothing reads the flat sprite's pose
+		_last_pos = disciple.position
+		return
 	_t += delta
 	var move: Vector2 = disciple.position - _last_pos
 	_last_pos = disciple.position
@@ -593,11 +596,13 @@ func _apply_pose() -> void:
 	if _props != null:
 		_props.visible = pose != "bed_sleep"
 		_props.z_index = -1 if facing == "up" else 1
-		_props.queue_redraw()
+		if not FlatView.hidden:
+			_props.queue_redraw()
 	if _back != null:
 		_back.visible = pose != "bed_sleep"
 		_back.z_index = 1 if facing == "up" else 0
-		_back.queue_redraw()
+		if not FlatView.hidden:
+			_back.queue_redraw()
 
 
 ## The hand position for the facing direction, relative to the feet.

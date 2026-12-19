@@ -107,16 +107,16 @@ func _refresh() -> void:
 		mm.set_instance_color(k, col)
 
 	# Burnt ground and rubble change rarely: rebuild only when the count of marked tiles moves.
+	# The counts use the arrays' built-in count(), so the check costs almost nothing; the tile
+	# lists are only walked when it moves.
 	var charred: PackedByteArray = env.charred
-	var marks := 0
-	for c in charred:
-		marks += c
-	var rubble_tiles: Array = []
-	for i in W * H:
-		if env.mat[i] == env.M_RUBBLE:
-			rubble_tiles.append(i)
-	if marks + rubble_tiles.size() * 100000 != _scorch_count:
-		_scorch_count = marks + rubble_tiles.size() * 100000
+	var marks: int = charred.count(1) + env.mat.count(env.M_RUBBLE) * 100000
+	if marks != _scorch_count:
+		_scorch_count = marks
+		var rubble_tiles: Array = []
+		for i in W * H:
+			if env.mat[i] == env.M_RUBBLE:
+				rubble_tiles.append(i)
 		var burnt: Array = []
 		for i in W * H:
 			if charred[i] == 1 and env.mat[i] != env.M_RUBBLE:
