@@ -130,6 +130,12 @@ def get_lib():
 LIB=get_lib()
 # frc is fr with an exact bounding skip (same output, faster); older renderer builds only have fr.
 FR=getattr(LIB,'frc',None) or LIB.fr
+# On a machine with a real GPU the same marcher runs as a compute shader (serpent_gpu/), same pixels.
+try:
+    import serpent_gpu as _gpu
+    FR=_gpu.renderer(DT) or FR
+except Exception as _e:
+    print('GPU renderer unavailable:', _e, flush=True)
 def capture(m,yaw):
     cam=S.Camera(W,H,PIVOT,yaw=yaw,pitch=PITCH,scale=SCALE,ss=2)
     A=pack(m['pr']); n=W*H*4; hit=np.zeros(n,np.uint8); t=np.zeros(n); li=np.zeros(n); nc=np.zeros((n,3)); nw=np.zeros((n,3)); ids=np.zeros(n,np.int32)
