@@ -11,7 +11,7 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 MB="$OUT/MonsterBuilder"
 rm -rf "$MB"; mkdir -p "$MB/app/engines" "$MB/app/dll"
 cp -r "$PY" "$MB/python"
-cp "$REPO"/tools/monster_builder/{monster_builder.py,animals.py,chimera.py,add_battle_depth.py,ui.html,game_data.json} "$MB/app/"
+cp "$REPO"/tools/monster_builder/{monster_builder.py,animals.py,chimera.py,add_battle_depth.py,season_beasts.py,ui.html,game_data.json} "$MB/app/"
 cp "$DLL"/*.so "$MB/app/dll/"
 copy_engine() { cp -r "$1" "$MB/app/engines/$2"; find "$MB/app/engines/$2" -name __pycache__ -prune -exec rm -rf {} +; }
 copy_engine "$REPO/docs/art/tortoise/rim_finished" tortoise

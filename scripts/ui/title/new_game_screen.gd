@@ -594,8 +594,10 @@ func reload_monsters() -> void:
 		_monsters_box.add_child(Style.label("None yet. Open the Monster Builder and press Send to game.", 14, Color(1, 1, 1, 0.6)))
 	for m in monster_list:
 		var id: String = str(m["id"])
-		if not monsters_in.has(id) and bool(m.get("come", true)) and not _seen_monsters.has(id):
-			monsters_in[id] = true   # new monsters start ticked
+		# Your own new monsters marked "Comes in my next Season" start ticked; the ones that ship
+		# with the game are opt-in, so a Season's beasts are freshly generated unless you force some.
+		if not monsters_in.has(id) and not m.get("bundled", false) and bool(m.get("come", true)) and not _seen_monsters.has(id):
+			monsters_in[id] = true
 		_seen_monsters[id] = true
 		var inc := CheckBox.new()
 		var nm: String = str(m.get("name", "")) if str(m.get("name", "")) != "" else id

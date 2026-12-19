@@ -12,10 +12,7 @@ const D = preload("res://scripts/beast_data.gd")
 const Beast = preload("res://scripts/beast.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
-## How often a new random beast is one of the builder-made Great Beasts (the ones that ship with the
-## game, plus the player's own marked "comes in my next Season") instead of a generated Serpent.
-const BUILT_CHANCE := 0.65
-
+const SeasonBeasts = preload("res://scripts/season_beasts.gd")
 const OMEN_LEAD_MIN := 90.0          # first omen at least this long before arrival, if there's time
 const ABILITY_EVERY := 20.0
 const RETURN_CHANCE := 0.4
@@ -25,6 +22,9 @@ var rng: RandomNumberGenerator
 # combat.gd owns this. Reach it as sim.combat: a back-reference would be a RefCounted cycle (a leak).
 var _noted := {}          # combat notes ("passes through", ...) already explained this visit
 
+## Each new (not forced, not returning) beast after the first: the Season beast spec it used, or {}
+## for one from the game's own generator. Saved, so a replayed save meets the same beasts.
+var season_picks: Array = []
 var lore := {}            # seed -> {title, name, known:{}, disproved:{}, tame, visits, fate, pact, base, sealed_day}
 var chronicle: Array = [] # Chronicle entries: {day, text}
 var statues: Array = []   # names of beasts with a statue in the courtyard
@@ -187,15 +187,35 @@ func _choose_next() -> Dictionary:
 			returning.append(s)
 	if not returning.is_empty() and rng.randf() < RETURN_CHANCE:
 		return {"seed": int(returning[rng.randi_range(0, returning.size() - 1)]), "first": false}
+	# Every other beast is new, never drawn from a fixed list (built monsters only come when ticked
+	# on the New Game screen, above): this Season's own beasts, rendered from its seed by the
+	# Monster Builder (season_beasts.gd), else one from the game's own generator.
 	var first: bool = sim.beasts_seen == 0
+	var fallback_seed := rng.randi()
 	if not first:
-		var pool: Array = CustomMonsters.list().filter(func(m): return m.get("bundled", false) or m.get("come", true))
-		if not pool.is_empty() and rng.randf() < BUILT_CHANCE:
-			var m: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
-			customs[int(m["seed"])] = m
-			return {"seed": int(m["seed"]), "first": false}
-	# Otherwise a generated beast, from the bodies that have finished art (the rest are still betas).
-	return {"seed": rng.randi(), "first": first, "art_only": true}
+		var pick := _next_season_beast()
+		season_picks.append(pick)
+		if not pick.is_empty():
+			customs[int(pick["seed"])] = pick
+			return {"seed": int(pick["seed"]), "first": false}
+	return {"seed": fallback_seed, "first": first, "art_only": true}
+
+
+## The next of this Season's rendered beasts that hasn't come yet, or {} if none is ready. A
+## loaded save replays the picks it recorded instead of looking at what is on disk now.
+func _next_season_beast() -> Dictionary:
+	var recorded = sim.get("season_beast_replay")
+	if recorded is Array and season_picks.size() < recorded.size():
+		var r = recorded[season_picks.size()]
+		return r if r is Dictionary else {}
+	var used := {}
+	for p in season_picks:
+		if p is Dictionary and not p.is_empty():
+			used[str(p.get("id", ""))] = true
+	for spec in SeasonBeasts.ready_list(int(sim.season_seed)):
+		if not used.has(str(spec["id"])) and not lore.has(int(spec["seed"])):
+			return spec
+	return {}
 
 
 func _ensure_lore(b) -> void:

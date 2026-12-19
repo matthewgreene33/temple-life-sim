@@ -8,6 +8,7 @@ const TempleFeaturesScript = preload("res://scripts/temple_features.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Disciple = preload("res://scripts/disciple.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
+const SeasonBeasts = preload("res://scripts/season_beasts.gd")
 const TempleUI = preload("res://scripts/ui.gd")
 const PlayMode = preload("res://scripts/watch/play_mode.gd")
 const Lines = preload("res://scripts/lines.gd")
@@ -202,6 +203,7 @@ var world_memory               # what the world remembers between Seasons (scrip
 var world_memory_start := {}   # ... as it stood when this Season began (saved with the Season)
 var replay := {}               # the save being restored, while replaying
 var replaying := false
+var season_beast_replay: Array = []   # the save's Season beast picks (beast_encounter.gd season_picks)
 var elder_duties_enabled := true
 var fullplay_rules := true
 var carried_poison_rules := true
@@ -260,6 +262,7 @@ func _ready() -> void:
 		else:
 			GameSetup.reset()
 		s = int(replay["season_seed"])
+		season_beast_replay = replay.get("season_beast_picks", []) if replay.get("season_beast_picks") is Array else []
 		world_seed = int(replay.get("world_seed", world_seed))
 		generate_temple = bool(replay.get("generate_temple", generate_temple))
 		PlayMode.start_watch = bool(replay.get("start_watch", false))
@@ -267,6 +270,7 @@ func _ready() -> void:
 		s = randi() % 1000000 + 1
 	season_seed = s
 	rng.seed = s
+	SeasonBeasts.start(s)   # this Season's own beasts start rendering in the background
 
 	world = WorldGen.get_world(world_seed if world_seed != 0 else s)
 	if generate_temple:
