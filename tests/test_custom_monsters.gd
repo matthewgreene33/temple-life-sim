@@ -8,6 +8,7 @@ const D := preload("res://scripts/beast_data.gd")
 const GameSetup := preload("res://scripts/game_setup.gd")
 const CustomMonsters := preload("res://scripts/custom_monsters.gd")
 const CustomSprite2D := preload("res://scripts/render/custom_beast_sprite_2d.gd")
+const SeasonBeasts := preload("res://scripts/season_beasts.gd")
 
 const ID := "zz_test_fixture_monster"
 
@@ -119,4 +120,83 @@ func test_random_beasts_have_finished_art() -> void:
 		var drawn: bool = (b.custom and CustomMonsters.has_sheet(b.art_dir)) or (not b.custom and D.BASES.has(b.base_id) and preload("res://scripts/render/beast_look.gd").has_art(b.base_id))
 		assert_true(drawn, "random beast %s (%s) has finished art" % [b.beast_name, b.base_id])
 		b.free()
+	H.stop(sim)
+
+
+func test_unforced_beasts_never_come_from_the_built_list() -> void:
+	_write_fixture()   # a player-made monster marked "comes in my next Season", not ticked
+	var sim = H.start(tree, 4243)
+	if sim == null:
+		_remove_fixture()
+		fail("main scene did not start")
+		return
+	sim.beasts_seen = 1
+	var enc = sim.combat._get_encounter()
+	var built := {}
+	for m in CustomMonsters.list():
+		built[int(m["seed"])] = true
+	for i in 20:
+		var spec: Dictionary = enc._choose_next()
+		assert_false(built.has(int(spec["seed"])), "beast %d is freshly generated, not a built monster" % i)
+	H.stop(sim)
+	_remove_fixture()
+
+
+## A fake rendered Season beast in user://season_beasts/<seed>/, as tools/monster_builder/season_beasts.py writes it.
+func _write_season_beast(season_seed: int, i: int) -> String:
+	var id := "season_%d_%d" % [season_seed, i]
+	var dir := "%s/%s" % [SeasonBeasts.dir_for(season_seed), id]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var img := Image.create(16, 12, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.6, 0.5, 0.3, 1.0))
+	img.save_png(ProjectSettings.globalize_path(dir + "/sheet.png"))
+	var info := {"cell": [8, 6], "pivot": [4, 5], "cols": 2, "rows": [
+		{"anim": "idle", "facing": "left", "frames": 1, "fps": 1}, {"anim": "move", "facing": "left", "frames": 2, "fps": 4}]}
+	var f := FileAccess.open(dir + "/sheet.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(info))
+	f.close()
+	f = FileAccess.open(dir + "/monster.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"game": {"seed": 31337 + i, "base": "tortoise", "name": "", "art": "monsters/" + id,
+		"id": id, "come": true, "season_beast": true}, "builder": {}}))
+	f.close()
+	return id
+
+
+func test_season_beasts_come_in_order_then_the_generator_takes_over() -> void:
+	var s := 98765
+	SeasonBeasts._remove_tree(SeasonBeasts.dir_for(s))
+	var id0 := _write_season_beast(s, 0)
+	var id1 := _write_season_beast(s, 1)
+	var sim = H.start(tree, s)
+	if sim == null:
+		SeasonBeasts._remove_tree(SeasonBeasts.dir_for(s))
+		fail("main scene did not start")
+		return
+	sim.beasts_seen = 1
+	var enc = sim.combat._get_encounter()
+	var a: Dictionary = enc._choose_next()
+	var b = enc._build(a)
+	assert_true(b.custom and b.custom_id == id0, "the first rendered beast comes first")
+	assert_true(CustomMonsters.has_sheet(b.art_dir), "drawn from its rendered sheet")
+	assert_true(D.SIZES.has(b.size_id) and not b.aspect_ids.is_empty(), "size and aspects rolled for it")
+	b.free()
+	var c: Dictionary = enc._choose_next()
+	assert_eq(int(c["seed"]), 31338, "then the second")
+	var d: Dictionary = enc._choose_next()
+	assert_true(d.get("art_only", false), "none left: the game's own generator")
+	assert_eq(enc.season_picks.size(), 3, "every pick recorded for the save")
+	# A replay meets the same beasts even if nothing is on disk any more.
+	var picks: Array = enc.season_picks.duplicate(true)
+	H.stop(sim)
+	SeasonBeasts._remove_tree(SeasonBeasts.dir_for(s))
+	sim = H.start(tree, s)
+	if sim == null:
+		fail("main scene did not restart")
+		return
+	sim.season_beast_replay = picks
+	sim.beasts_seen = 1
+	enc = sim.combat._get_encounter()
+	assert_eq(int(enc._choose_next()["seed"]), 31337, "replay: the first recorded beast")
+	var e: Dictionary = enc._choose_next()
+	assert_eq(str(enc.custom_spec(int(e["seed"])).get("id", "")), id1, "replay: the second, from the save")
 	H.stop(sim)

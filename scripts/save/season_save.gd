@@ -56,6 +56,7 @@ static func snapshot(sim) -> Dictionary:
 		"camera": [sim.camera.position.x, sim.camera.position.y, sim.camera.zoom.x],
 		"check": fingerprint(sim),
 		"game_setup": GameSetup.to_dict() if GameSetup.active else {},
+		"season_beast_picks": sim.combat.encounter.season_picks.duplicate(true) if sim.combat != null and sim.combat.encounter != null else [],
 	}
 
 
