@@ -2725,9 +2725,10 @@ func _apply_real() -> void:
 			extra = float(d.health()) + 0.05
 		if extra > 0.0 and not d.is_down():
 			d.take_hit("cut", extra)
-		if f.dealt > 0.0 and f.side == "ally":
+		if f.side == "ally":
 			rb.attackers[d.id] = true
-			rb.wounders[d.id] = float(rb.wounders.get(d.id, 0.0)) + f.dealt
+			if f.dealt > 0.0:
+				rb.wounders[d.id] = float(rb.wounders.get(d.id, 0.0)) + f.dealt
 			heroes.append(d)
 	for f in battle.fighters:
 		if f.kind != "beast":
