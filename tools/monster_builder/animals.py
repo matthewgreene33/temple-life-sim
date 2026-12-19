@@ -40,6 +40,24 @@ BATTLE_YAW = -25
 NICE = lambda s: str(s).replace('_', ' ').strip().capitalize() if s not in ('', None) else 'None'
 
 
+def workers():
+    """Render processes per send: every core (the renderers are single-threaded C)."""
+    return max(1, os.cpu_count() or 1)
+
+
+# A send renders the sheet and then the battle depth frames for the same spec. Engines that can
+# render both in one parallel pass leave the depth frames here for add_battle_depth to pick up.
+_BATTLE_CACHE = {}
+
+
+def _key(kind, spec):
+    return kind + ':' + json.dumps(spec, sort_keys=True, default=str)
+
+
+def cached_battle_frames(kind, spec):
+    return _BATTLE_CACHE.pop(_key(kind, spec), None)
+
+
 def opts(ids, names=None, none=None):
     out = [{'id': '', 'label': none}] if none else []
     for i in ids:
@@ -59,12 +77,16 @@ class Tortoise:
     yaw = {'down': 0, 'left': -90, 'right': 90, 'up': 180, 'battle': BATTLE_YAW}
 
     def __init__(self):
-        if TORTOISE_DIR not in sys.path:
-            sys.path.insert(0, TORTOISE_DIR)
+        # First on the path: a worker process inherits a path where another engine's folder
+        # (which has its own generate.py) can come before this one.
+        if TORTOISE_DIR in sys.path:
+            sys.path.remove(TORTOISE_DIR)
+        sys.path.insert(0, TORTOISE_DIR)
         self.G = importlib.import_module('generate')
         from tortoise import necks, legs, claws, eyes, anatomy, materials, engine, paint, walk
         self.N, self.L, self.C, self.EY, self.A, self.M, self.E, self.P, self.W = necks, legs, claws, eyes, anatomy, materials, engine, paint, walk
         self.cat = self.G.CAT
+        _use_gpu_for_tortoise()
 
     def options(self):
         cat, A = self.cat, self.A
@@ -149,7 +171,18 @@ class Tortoise:
         model = model or self.model(spec)
         return self.P.render(model, self.yaw[facing])['rgba']
 
+    def phase_frames(self, spec, phase, pitch):
+        """Every facing of one walk phase (None = standing), plus its battle-view frame with depth."""
+        rest = self.model(spec)
+        model = rest if phase is None else self.W.model_at(rest, phase / 8, self.W.fit_gait(rest['spec']))
+        sides = {fc: self.render(spec, fc, model) for fc in FACINGS}
+        r = self.P.render(model, BATTLE_YAW, pitch=pitch)
+        cap = r['cap']
+        return sides, (r['rgba'], np.where(np.isfinite(cap['depth']), (cap['depth'] - 400.0) * cap['cam'].scale, np.inf))
+
     def sheet(self, spec, progress=None):
+        if _gpu_active('tortoise'):
+            return self._sheet_parallel(spec, progress)
         rest = self.model(spec)
         factor = self.W.fit_gait(rest['spec'])
         out = {'idle': {}, 'move': {}}
@@ -165,6 +198,26 @@ class Tortoise:
                     progress(done / total)
             out['move'][fc] = frames
         return {'anims': out, 'fps': {'idle': 1, 'move': 8 / 2.24}}
+
+    def _sheet_parallel(self, spec, progress=None):
+        """With the GPU doing the marching, the Python per frame (posing, painting) is the cost:
+        spread the walk phases over all cores. Same frames, same order."""
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        import multiprocessing as mp
+        from add_battle_depth import PITCH
+        phases = [None] + list(range(8))
+        res = {}
+        with ProcessPoolExecutor(max_workers=min(workers(), len(phases)), mp_context=mp.get_context('spawn'), initializer=_quiet_worker) as pool:
+            futs = {pool.submit(_tortoise_job, spec, ph, PITCH): ph for ph in phases}
+            for n, f in enumerate(as_completed(futs), 1):
+                res[futs[f]] = f.result()
+                if progress:
+                    progress(n / len(phases))
+        out = {'idle': {fc: [res[None][0][fc]] for fc in FACINGS},
+               'move': {fc: [res[i][0][fc] for i in range(8)] for fc in FACINGS}}
+        fps = {'idle': 1, 'move': 8 / 2.24}
+        _BATTLE_CACHE[_key('tortoise', spec)] = {'idle': ([res[None][1]], 1.0), 'move': ([res[i][1] for i in range(8)], 8 / 2.24)}
+        return {'anims': out, 'fps': fps}
 
     # Chimera: the frame each grafted part hangs from, in this body's world space.
     def anchors(self, model):
@@ -188,6 +241,7 @@ class Mantis:
             sys.path.insert(0, MANTIS_DIR)
         from mantis import generator as G, rules as R, anatomy as A
         self.G, self.R, self.A = G, R, A
+        _use_gpu_for_mantis()
 
     def materials(self, all_=False):
         R = self.R
@@ -254,20 +308,126 @@ class Mantis:
     def render(self, spec, facing='left'):
         return self.G.rgba(self.frame(spec, facing))
 
+    anims = {'idle': 5.0, 'move': 10.0, 'scythe': 10.0, 'praying': 10.0}
+
+    def battle_frame(self, spec, anim, i, pitch):
+        """A battle-view frame at the battle camera's pitch, with its depth (add_battle_depth)."""
+        N = sys.modules['mantis.engine']
+        saved, N.PITCH = N.PITCH, pitch
+        try:
+            fr = self.frame(spec, 'battle', anim, i)
+            return self.G.rgba(fr), np.where(np.isfinite(fr.depth), (fr.depth - 400.0) * N.SCALE, np.inf)
+        finally:
+            N.PITCH = saved
+
     def sheet(self, spec, progress=None):
-        anims = ('idle', 'move', 'scythe', 'praying')
-        out = {a: {} for a in anims}
-        total, done = len(anims) * len(FACINGS) * 6, 0
-        for a in anims:
-            for fc in FACINGS:
-                frames = []
-                for i in range(6):
-                    frames.append(self.G.rgba(self.frame(spec, fc, a, i)))
-                    done += 1
-                    if progress:
-                        progress(done / total)
-                out[a][fc] = frames
+        """Every frame, plus the battle depth frames, rendered across all cores at once.
+        Each frame is rendered exactly as before; only the order of work changes."""
+        from concurrent.futures import ProcessPoolExecutor
+        import multiprocessing as mp
+        from add_battle_depth import PITCH
+        jobs = [('sheet', a, fc, i) for a in self.anims for fc in FACINGS for i in range(6)] + \
+               [('battle', a, None, i) for a in self.anims for i in range(6)]
+        res = {}
+        with ProcessPoolExecutor(max_workers=workers(), mp_context=mp.get_context('spawn'), initializer=_quiet_worker) as pool:
+            futs = {pool.submit(_mantis_job, spec, j, PITCH): j for j in jobs}
+            from concurrent.futures import as_completed
+            for n, f in enumerate(as_completed(futs), 1):
+                res[futs[f]] = f.result()
+                if progress:
+                    progress(n / len(jobs))
+        out = {a: {fc: [res[('sheet', a, fc, i)] for i in range(6)] for fc in FACINGS} for a in self.anims}
+        _BATTLE_CACHE[_key('mantis', spec)] = {a: ([res[('battle', a, None, i)] for i in range(6)], fps) for a, fps in self.anims.items()}
         return {'anims': out, 'fps': {'idle': 5, 'move': 10, 'scythe': 10, 'praying': 10}}
+
+
+def _gpu_module():
+    """The Serpent engine's GPU marcher (engines/serpent/serpent_gpu), loaded by file so the
+    Serpent engine's other modules stay out of this process."""
+    if 'serpent_gpu' in sys.modules:
+        return sys.modules['serpent_gpu']
+    if SERPENT_DIR is None:
+        return None
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('serpent_gpu', os.path.join(SERPENT_DIR, 'serpent_gpu', '__init__.py'))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules['serpent_gpu'] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _use_gpu_for_tortoise():
+    """On a machine with a GPU, run the Tortoise engine's tr() marcher there (tortoise/gpu). The
+    engine's other C helpers (dome_y, shell_sample, ...) stay on the CPU. Engine code unchanged."""
+    try:
+        E = sys.modules['tortoise.engine']
+        import importlib.util
+        path = os.path.join(os.path.dirname(E.__file__), 'gpu', '__init__.py')
+        if not os.path.exists(path):
+            return
+        spec = importlib.util.spec_from_file_location('tortoise_gpu', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        tr = mod.renderer(E.DT)
+        if tr:
+            real = E.lib()
+
+            class _Lib:
+                def __getattr__(self, k):
+                    return getattr(real, k)
+            proxy = _Lib(); proxy.tr = tr
+            E._lib = proxy
+            _GPU_ON['tortoise'] = True
+    except Exception as e:
+        print('Tortoise GPU renderer unavailable:', e, file=sys.stderr, flush=True)
+
+
+def _use_gpu_for_mantis():
+    """The Mantis engine's C marcher is the same fr() as the Serpent's: on a machine with a GPU,
+    hand it the GPU version (same pixels). The engine itself is unchanged."""
+    try:
+        N = sys.modules['mantis.engine']
+        lib = N._load()
+        g = _gpu_module()
+        fr = g.renderer(N._DT) if (g and lib) else None
+        if fr:
+            class _Lib:
+                pass
+            proxy = _Lib(); proxy.fr = fr
+            N._lib = proxy
+    except Exception as e:
+        print('Mantis GPU renderer unavailable:', e, file=sys.stderr, flush=True)
+
+
+def _quiet_worker():
+    for k in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+        os.environ[k] = '1'
+
+
+_worker_mantis = None
+_worker_tortoise = None
+_GPU_ON = {}
+
+
+def _gpu_active(kind):
+    return bool(_GPU_ON.get(kind))
+
+
+def _tortoise_job(spec, phase, pitch):
+    global _worker_tortoise
+    if _worker_tortoise is None:
+        _worker_tortoise = Tortoise()
+    return _worker_tortoise.phase_frames(spec, phase, pitch)
+
+
+def _mantis_job(spec, job, pitch):
+    """One Mantis frame in a worker process (spawned, so it loads the engines itself)."""
+    global _worker_mantis
+    if _worker_mantis is None:      # only the Mantis engine: the worker needs nothing else
+        _worker_mantis = Mantis()
+    m = _worker_mantis
+    kind, a, fc, i = job
+    return m.G.rgba(m.frame(spec, fc, a, i)) if kind == 'sheet' else m.battle_frame(spec, a, i, pitch)
 
 
 # ============================================================ Serpent
@@ -304,14 +464,15 @@ class Serpent:
             return result.stdout
         # For long sheets, poll completed files and show actual progress without
         # filling stdout/stderr pipes. Keep the worker isolated on Windows as well.
-        total = sum(n for n, _ in self.anims.values()) * len(FACINGS)
+        total = sum(n for n, _ in self.anims.values()) * (len(FACINGS) + (mode == 'all'))
+        count = lambda d: len([f for f in os.listdir(d) if f.endswith('.png')]) if os.path.isdir(d) else 0
         with tempfile.TemporaryFile(mode='w+t') as log:
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
             try:
                 proc.stdin.write(json.dumps(request))
                 proc.stdin.close()
                 while proc.poll() is None:
-                    progress(min(.99, len([f for f in os.listdir(out) if f.endswith('.png')]) / total))
+                    progress(min(.99, (count(out) + count(os.path.join(out, 'depth'))) / total))
                     time.sleep(.5)
                 if proc.returncode:
                     log.seek(0)
@@ -331,23 +492,31 @@ class Serpent:
             return np.array(Image.open(os.path.join(out, 'idle_%s_00.png' % facing)).convert('RGBA'))
 
     def sheet(self, spec, progress=None):
+        # The sheet and the battle depth frames in one worker pass ('all'), so all cores stay busy.
         with tempfile.TemporaryDirectory(prefix='serpent_sheet_') as out:
-            self._call('sheet', {'spec': spec}, out, progress)
+            self._call('all', {'spec': spec}, out, progress)
             frames = {a: {fc: [np.array(Image.open(os.path.join(out, '%s_%s_%02d.png' % (a, fc, i))).convert('RGBA'))
                               for i in range(n)] for fc in FACINGS} for a, (n, _) in self.anims.items()}
+            _BATTLE_CACHE[_key('serpent', spec)] = self._read_depth(os.path.join(out, 'depth'))
         return {'anims': frames, 'fps': {a: fps for a, (_, fps) in self.anims.items()}}
 
+    def _read_depth(self, out):
+        frames = {}
+        for a, (n, fps) in self.anims.items():
+            fs = []
+            for i in range(n):
+                stem = os.path.join(out, '%s_battle_%02d' % (a, i))
+                fs.append((np.array(Image.open(stem + '.png').convert('RGBA')), np.load(stem + '.npy')))
+            frames[a] = (fs, fps)
+        return frames
+
     def battle_frames(self, spec):
+        cached = cached_battle_frames('serpent', spec)
+        if cached is not None:
+            return cached
         with tempfile.TemporaryDirectory(prefix='serpent_depth_') as out:
             self._call('depth', {'spec': spec}, out)
-            frames = {}
-            for a, (n, fps) in self.anims.items():
-                fs = []
-                for i in range(n):
-                    stem = os.path.join(out, '%s_battle_%02d' % (a, i))
-                    fs.append((np.array(Image.open(stem + '.png').convert('RGBA')), np.load(stem + '.npy')))
-                frames[a] = (fs, fps)
-            return frames
+            return self._read_depth(out)
 
 
 # ============================================================ Betas (gameplay only)
