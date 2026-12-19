@@ -5,7 +5,7 @@ extends RefCounted
 ## felt like nothing happened until the circle closed. But nearly every action already pays out
 ## minute by minute (a bowl fills you as you eat, practice adds skill every minute), so instead the
 ## counter loops: 一, 二, 三 light up with a small ding each, and every time 三 lights a tiny
-## "+3 Fed" / "+2 Breathing" floats up showing what that loop earned you.
+## "+3% Fed" / "+1 Breathing" floats up showing what that loop earned you.
 ##
 ## It runs on the smooth sim clock (whole minutes + the carried fraction), so it glides at any speed
 ## and pauses with the game. One loop is a whole number of sim minutes, so it always ends on the
@@ -17,9 +17,7 @@ const LOOP_REAL_SECS := 1.5        # at fast speeds a loop covers more sim minut
 const MIN_LOOP_MINUTES := 2.0      # at normal speed: ~1.25 s per ding
 const POPUP_SECS := 1.4
 const SHOW_AT := 1.0               # pop-ups are whole numbers only; smaller gains wait for the next loop
-## Skills and qi move slowly (a tenth of a point a loop on the 0-100 scale), so the pop-ups count
-## them in tenths: "+1 Breathing" is a tenth of a point on the character sheet.
-const FINE_SCALE := 1000.0
+const Cultivation := preload("res://scripts/cultivation.gd")
 const MAX_POPUPS_PER_LOOP := 3
 const SKILL_NAMES := {"stance": "Stance", "strength": "Strength", "striking": "Striking",
 	"footwork": "Footwork", "breathing": "Breathing", "scripture": "Scripture"}
@@ -121,8 +119,8 @@ func draw(ci: CanvasItem, at: Vector2) -> void:
 static func snapshot(d) -> Dictionary:
 	var s := {}
 	for k in SKILL_NAMES:
-		s[SKILL_NAMES[k]] = float(d.skills.get(k, 0.0)) * FINE_SCALE
-	s["Qi"] = float(d.qi) * FINE_SCALE
+		s[SKILL_NAMES[k]] = float(d.skills.get(k, 0.0)) * Cultivation.SKILL_DISPLAY   # the same points as the sheet
+	s["Qi"] = float(d.qi) * 100.0   # qi shows as a percent everywhere
 	s["Fed"] = (1.0 - float(d.hunger)) * 100.0
 	s["Rest"] = float(d.energy) * 100.0
 	if d.sim != null and d.sim.get("player_needs_effects") and d.mind != null:
@@ -149,7 +147,9 @@ func _payout(d) -> void:
 	for k in ready.slice(0, MAX_POPUPS_PER_LOOP):
 		var shown := floorf(float(_bucket[k]))
 		_bucket[k] = float(_bucket[k]) - shown
-		popups.append({"text": "+%d %s" % [int(shown), k], "age": 0.0, "slot": slot})
+		# Skills are points like the sheet; everything else (Fed, Rest, Qi, needs) is a percent there too.
+		var fmt := "+%d %s" if SKILL_NAMES.values().has(k) else "+%d%% %s"
+		popups.append({"text": fmt % [int(shown), k], "age": 0.0, "slot": slot})
 		slot += 1
 
 

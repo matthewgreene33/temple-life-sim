@@ -200,7 +200,7 @@ func test_finishing_training_tells_you_what_you_gained() -> void:
 	H.advance(sim, 35)
 	var joined := "\n".join(H.plain_feed(sim))
 	assert_true("You finish training" in joined, "the feed reports the training")
-	assert_true("Stance 20." in joined, "it names the skill and where it started")
+	assert_true("Stance 200 →" in joined, "it names the skill and where it started (points out of 1000)")
 	assert_true("full-stomach bonus" in joined, "and the full-stomach bonus")
 	H.stop(sim)
 

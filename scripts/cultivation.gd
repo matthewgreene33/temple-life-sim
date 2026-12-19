@@ -21,6 +21,9 @@ extends RefCounted
 
 const TempleMap = preload("res://scripts/temple_map.gd")
 
+## Skills are stored 0..1 (combat, learning and exams all read that). On screen they show as
+## whole points out of 1000, so a loop of practice reads "+1 Breathing" rather than "+0.1".
+const SKILL_DISPLAY := 1000.0
 const SKILLS := ["stance", "strength", "striking", "footwork", "breathing", "scripture"]
 const SKILL_NAMES := {"stance": "Stance", "strength": "Strength", "striking": "Striking",
 	"footwork": "Footwork", "breathing": "Breathing", "scripture": "Scripture"}
@@ -295,6 +298,11 @@ func practise(d, skill: String, amount: float) -> void:
 	d.skills[skill] = minf(1.0, before + gain)
 	if MARTIAL.has(skill):
 		d.fighting = minf(1.0, d.fighting + gain * 0.35)
+
+
+## A 0..1 skill as the whole number the player sees (0-1000).
+static func skill_points(v: float) -> int:
+	return int(floorf(v * SKILL_DISPLAY))
 
 
 ## Called every minute a disciple spends in an activity (disciple.gd _do_activity).

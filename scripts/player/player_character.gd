@@ -412,7 +412,7 @@ func _gain_snapshot() -> Dictionary:
 
 
 ## When you finish an action, the feed tells you what it did for you:
-## "Breathing 21.4 -> 22.9", qi progress, a new layer, a technique learned.
+## "Breathing 214 -> 229", qi progress, a new layer, a technique learned.
 func tick(m: float) -> void:
 	var uncomfortable: bool = activity == "meditate" and mind != null and mind.comfort_limits_meditation()
 	super.tick(m)
@@ -479,10 +479,10 @@ func gain_report(from: Dictionary, full_stomach := false, uncomfortable := false
 	var names: Dictionary = {"stance": "Stance", "strength": "Strength", "striking": "Striking",
 		"footwork": "Footwork", "breathing": "Breathing", "scripture": "Scripture"}
 	for k in names.keys():
-		var a: float = float(from["skills"].get(k, 0.0)) * 100.0
-		var b: float = float(skills.get(k, 0.0)) * 100.0
-		if b - a >= 0.05:
-			bits.append("%s %.1f → [b]%.1f[/b]" % [names[k], a, b])
+		var a := Cultivation.skill_points(float(from["skills"].get(k, 0.0)))
+		var b := Cultivation.skill_points(float(skills.get(k, 0.0)))
+		if b > a:
+			bits.append("%s %d → [b]%d[/b]" % [names[k], a, b])
 	if int(realm) != int(from["realm"]) or int(layer) != int(from["layer"]):
 		var cu = sim.get("cultivation")
 		bits.append("broke through to [b]%s[/b]" % (cu.realm_name(self) if cu != null else "a new layer"))

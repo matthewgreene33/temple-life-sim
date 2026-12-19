@@ -18,6 +18,7 @@ extends RefCounted
 
 const TempleMap = preload("res://scripts/temple_map.gd")
 const LectureTopics = preload("res://scripts/elders/lecture_topics.gd")
+const Cultivation = preload("res://scripts/cultivation.gd")
 
 const RANKS := ["Outer disciple", "Inner disciple", "Core disciple", "Elder"]
 ## Sash colours by rank (robe colours stay with the sprite system).
@@ -680,7 +681,7 @@ func path_status(d) -> Dictionary:
 		names.append(cult.SKILL_NAMES[k])
 	var rows: Array = [
 		{"label": "Merit", "have": d.merit, "need": need_merit, "done": d.merit >= need_merit},
-		{"label": "/".join(PackedStringArray(names)), "have": _avg(d, keys) * 100.0, "need": need_skill * 100.0, "done": _avg(d, keys) >= need_skill},
+		{"label": "/".join(PackedStringArray(names)), "have": floorf(_avg(d, keys) * Cultivation.SKILL_DISPLAY), "need": roundf(need_skill * Cultivation.SKILL_DISPLAY), "done": _avg(d, keys) >= need_skill},
 		{"label": "Days at this rank", "have": float(sim.day() - d.rank_since), "need": 2.0, "done": sim.day() - d.rank_since >= 2},
 	]
 	if lvl == 1:
@@ -1270,7 +1271,7 @@ func describe(d, all_seeing: bool) -> String:
 	var skills: Array = []
 	for k in cult.SKILLS:
 		if all_seeing:
-			skills.append("%s %.2f" % [cult.SKILL_NAMES[k], float(d.skills[k])])
+			skills.append("%s %d" % [cult.SKILL_NAMES[k], cult.skill_points(float(d.skills[k]))])
 		else:
 			skills.append("%s %s" % [cult.SKILL_NAMES[k], _word(float(d.skills[k]))])
 	s += "[b]Skills:[/b] %s\n" % ", ".join(PackedStringArray(skills))
