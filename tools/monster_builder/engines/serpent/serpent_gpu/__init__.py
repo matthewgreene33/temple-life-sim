@@ -8,7 +8,7 @@ against the C renderer on a GTX 1660 Ti and on lavapipe: 0 differing pixels in t
 
 TEMPLE_GPU=0 turns it off; TEMPLE_GPU=any also accepts a software (CPU) adapter, for tests.
 """
-import ctypes as ct, os
+import ctypes as ct, os, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,7 +35,7 @@ def _device():
         pipe = dev.create_compute_pipeline(layout='auto', compute={'module': mod, 'entry_point': 'main'})
         _state.update(dev=dev, pipe=pipe, name=info.get('device', '?'))
     except Exception as e:   # no wgpu, no adapter, driver trouble: the C renderer carries on
-        print('GPU renderer unavailable (%s: %s); using the CPU' % (type(e).__name__, e), flush=True)
+        print('GPU renderer unavailable (%s); using the CPU' % type(e).__name__, file=sys.stderr, flush=True)
         _state['dev'] = None
     return _state['dev']
 

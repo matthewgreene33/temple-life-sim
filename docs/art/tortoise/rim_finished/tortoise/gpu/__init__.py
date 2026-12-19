@@ -3,7 +3,7 @@
     tr = gpu.renderer()   # None without wgpu or a real GPU (TEMPLE_GPU=any allows a software one)
     tr(...)               # the same ctypes arguments as the C tr, fills the same arrays
 """
-import ctypes as ct, os
+import ctypes as ct, os, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +28,7 @@ def _device():
         _state.update(dev=dev, pipe=dev.create_compute_pipeline(layout='auto', compute={'module': mod, 'entry_point': 'main'}),
                       name=info.get('device', '?'))
     except Exception as e:
-        print('Tortoise GPU renderer unavailable (%s: %s); using the CPU' % (type(e).__name__, e), flush=True)
+        print('Tortoise GPU renderer unavailable (%s); using the CPU' % type(e).__name__, file=sys.stderr, flush=True)
         _state['dev'] = None
     return _state['dev']
 

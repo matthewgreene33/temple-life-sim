@@ -379,7 +379,7 @@ def _use_gpu_for_tortoise():
             E._lib = proxy
             _GPU_ON['tortoise'] = True
     except Exception as e:
-        print('Tortoise GPU renderer unavailable:', e, flush=True)
+        print('Tortoise GPU renderer unavailable:', e, file=sys.stderr, flush=True)
 
 
 def _use_gpu_for_mantis():
@@ -396,7 +396,7 @@ def _use_gpu_for_mantis():
             proxy = _Lib(); proxy.fr = fr
             N._lib = proxy
     except Exception as e:
-        print('Mantis GPU renderer unavailable:', e, flush=True)
+        print('Mantis GPU renderer unavailable:', e, file=sys.stderr, flush=True)
 
 
 def _quiet_worker():
