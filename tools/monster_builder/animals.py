@@ -83,6 +83,7 @@ class Tortoise:
         from tortoise import necks, legs, claws, eyes, anatomy, materials, engine, paint, walk
         self.N, self.L, self.C, self.EY, self.A, self.M, self.E, self.P, self.W = necks, legs, claws, eyes, anatomy, materials, engine, paint, walk
         self.cat = self.G.CAT
+        _use_gpu_for_tortoise()
 
     def options(self):
         cat, A = self.cat, self.A
@@ -319,6 +320,31 @@ def _gpu_module():
     sys.modules['serpent_gpu'] = mod
     spec.loader.exec_module(mod)
     return mod
+
+
+def _use_gpu_for_tortoise():
+    """On a machine with a GPU, run the Tortoise engine's tr() marcher there (tortoise/gpu). The
+    engine's other C helpers (dome_y, shell_sample, ...) stay on the CPU. Engine code unchanged."""
+    try:
+        E = sys.modules['tortoise.engine']
+        import importlib.util
+        path = os.path.join(os.path.dirname(E.__file__), 'gpu', '__init__.py')
+        if not os.path.exists(path):
+            return
+        spec = importlib.util.spec_from_file_location('tortoise_gpu', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        tr = mod.renderer(E.DT)
+        if tr:
+            real = E.lib()
+
+            class _Lib:
+                def __getattr__(self, k):
+                    return getattr(real, k)
+            proxy = _Lib(); proxy.tr = tr
+            E._lib = proxy
+    except Exception as e:
+        print('Tortoise GPU renderer unavailable:', e, flush=True)
 
 
 def _use_gpu_for_mantis():
