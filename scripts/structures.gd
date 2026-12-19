@@ -1113,7 +1113,8 @@ func end_in_ruin(key: String, text: String, blame: String) -> void:
 	if ruined:
 		return
 	ruined = true
-	sim.log_event("[b][color=#ff6060]RUIN.[/color][/b] %s" % text, true)
+	var said_by_season: bool = sim.season != null and not sim.season.ended   # the ending line names the culprit
+	sim.log_event("[b][color=#ff6060]RUIN.[/color][/b] %s%s" % [text, "" if said_by_season or blame == "" else " The Chronicle blames %s." % blame], true)
 	sim.end_season("ruin", key, blame)
 
 
