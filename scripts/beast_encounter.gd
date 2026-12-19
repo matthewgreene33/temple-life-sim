@@ -13,6 +13,7 @@ const Beast = preload("res://scripts/beast.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 const SeasonBeasts = preload("res://scripts/season_beasts.gd")
+const BeastMind = preload("res://scripts/beast_mind.gd")
 const OMEN_LEAD_MIN := 90.0          # first omen at least this long before arrival, if there's time
 const ABILITY_EVERY := 20.0
 const RETURN_CHANCE := 0.4
@@ -185,8 +186,17 @@ func _choose_next() -> Dictionary:
 	for s in lore.keys():
 		if lore[s]["fate"] == "escaped" or lore[s]["fate"] == "driven off":
 			returning.append(s)
-	if not returning.is_empty() and rng.randf() < RETURN_CHANCE:
-		return {"seed": int(returning[rng.randi_range(0, returning.size() - 1)]), "first": false}
+	if not returning.is_empty():
+		# A beast with a reason (a grudge, an empty belly) is likelier to come back, and first.
+		var best_s: int = int(returning[0])
+		var best_drive := -1.0
+		for s in returning:
+			var dr: float = BeastMind.drive(lore[s].get("mind", {}))
+			if dr > best_drive:
+				best_drive = dr
+				best_s = int(s)
+		if rng.randf() < RETURN_CHANCE + 0.3 * best_drive:
+			return {"seed": best_s, "first": false}
 	# Every other beast is new, never drawn from a fixed list (built monsters only come when ticked
 	# on the New Game screen, above): this Season's own beasts, rendered from its seed by the
 	# Monster Builder (season_beasts.gd), else one from the game's own generator.
@@ -221,7 +231,7 @@ func _next_season_beast() -> Dictionary:
 func _ensure_lore(b) -> void:
 	if not lore.has(b.seed_value):
 		lore[b.seed_value] = {"title": b.title, "name": b.beast_name, "known": {}, "disproved": {}, "believed": "",
-			"tame": 0.0, "visits": 0, "fate": "", "pact": "", "base": b.base_id}
+			"tame": 0.0, "visits": 0, "fate": "", "pact": "", "base": b.base_id, "mind": BeastMind.blank()}
 
 
 func road_beast(seed_value: int, rival_id: int, amount: float) -> String:
@@ -284,6 +294,11 @@ func take_pending_beast():
 		b.title = "%s, the one we almost sealed" % b.title
 	bargained_this_visit = false
 	_ability_acc = 0.0
+	# Its mind: what it has come for this time, from what it wants and what it remembers.
+	if not L.has("mind"):
+		L["mind"] = BeastMind.blank()
+	b.brain = BeastMind.new(b, L["mind"])
+	b.brain.choose_goal()
 	return b
 
 
@@ -298,7 +313,10 @@ func arrival_text(b) -> String:
 	var rival = sim.by_id.get(b.escort_rival)
 	if rival != null and not rival.dead and not rival.gone and sim.cast.has(rival):
 		again += " It sniffs the air, searching for %s." % rival.short_name()
-	return "[b]A %s %s![/b]%s %s" % [b.beast_name, how, again, b.description()]
+	var why := ""
+	if b.brain != null and b.brain.goal != "":
+		why = " It %s: %s." % [b.brain._looks_like(), b.brain.intent_text()]
+	return "[b]A %s %s![/b]%s %s%s" % [b.beast_name, how, again, b.description(), why]
 
 
 # ================================================================ during the fight
@@ -392,6 +410,12 @@ func _try_weakness(d, b) -> bool:
 		d.face -= 0.05
 		return true
 	b.stunned = 1
+	if b.brain != null:
+		b.brain.note_fear(w)
+		if b.brain.scared_of(w) and b.state == "hunting":
+			sim.log_event("The %s remembers %s from last time." % [b.beast_name, info["name"]], true)
+			drive_off(b, "%s, which it has learned to dread" % info["name"])
+			return true
 	var amount: float = 0.07 * float(info["mult"]) * (0.6 + d.combat_skill())
 	b.take_move_hit({"dmg": "internal", "signature": true}, amount, d)
 	sim.log_event("The %s %s." % [b.beast_name, info["flinch"]], true)
@@ -835,6 +859,8 @@ func _tame_step(d, b) -> void:
 	var t := float(D.TEMPERAMENTS[b.temperament]["tame"])
 	var gain: float = 0.01 + 0.05 * t * (d.tv("kindness") + d.tv("curiosity")) * (1.5 if b.health() < 0.7 else 1.0)
 	L["tame"] = minf(1.0, float(L["tame"]) + gain)
+	if b.brain != null:
+		b.brain.note_kindness(d)
 	if rng.randf() < 0.15:
 		var lines := ["%s offers the %s a steamed bun. It sniffs it.", "%s hums an old lullaby at the %s. It tilts its head.",
 			"%s scratches the %s behind where its ear would be. It lets them.", "%s sits down in front of the %s and just waits."]
@@ -1019,7 +1045,8 @@ func give_trophy(d, b, kind: String) -> Dictionary:
 	_trophy_id += 1
 	var value := int(float(TROPHY_VALUE.get(kind, 20)) * b.value * b.might)
 	var it := {"id": _trophy_id, "name": "%s of the %s" % [TROPHY_WORDS.get(kind, kind), b.beast_name], "value": value,
-		"owner": d.id, "mark": "beast blood", "location": "chest", "missed": false, "trophy": true, "kind": kind}
+		"owner": d.id, "mark": "beast blood", "location": "chest", "missed": false, "trophy": true, "kind": kind,
+		"beast_seed": b.seed_value}
 	d.items.append(it)
 	sim.items.append(it)
 	d.add_memory("Took the %s as a trophy." % it["name"], 0.7)
@@ -1044,6 +1071,8 @@ func drive_off(b, cause: String) -> void:
 
 func on_escaped(b) -> void:
 	var L: Dictionary = lore[b.seed_value]
+	if b.brain != null:
+		b.brain.remember_visit()
 	if b.seal_frac >= 0.25:
 		L["half_sealed"] = b.seal_frac
 		sim.log_event("The %s escapes with talismans still flapping on its hide. They will hold some of it, for a while." % b.beast_name, true)
@@ -1096,6 +1125,14 @@ func _guardian_beast_meets(b) -> bool:
 			drive_off(b, "the temple's own %s" % L["name"])
 			return true
 	return false
+
+
+## Called each morning: beasts out on the mountain get hungrier; old grudges fade a little.
+func minds_new_day() -> void:
+	for s in lore.keys():
+		var L: Dictionary = lore[s]
+		if L.has("mind") and L["fate"] in ["escaped", "driven off", "bargained", "on the road"]:
+			BeastMind.new_day(L["mind"])
 
 
 ## Called each morning: pacts made with beasts come due. Pay, or it comes back to collect.

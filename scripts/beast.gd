@@ -17,6 +17,7 @@ const BeastLook = preload("res://scripts/render/beast_look.gd")
 const BeastSprite2D = preload("res://scripts/render/beast_sprite_2d.gd")
 const CustomSprite2D = preload("res://scripts/render/custom_beast_sprite_2d.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
+const Disciple = preload("res://scripts/disciple.gd")
 
 const GATE := Vector2i(21, 28)
 
@@ -97,6 +98,8 @@ var bark_text := ""
 var bark_left := 0.0
 var _repath := 0.0
 var _t := 0.0
+var brain = null            # beast_mind.gd: what it came for, and what it remembers (set by the encounter)
+var _trail := PackedVector2Array()   # where this minute's walk started, then each tile reached
 ## Attack animation (combat view): one strike per base body, played by the anchors, so every
 ## part (horns, wings, extra heads, tails) follows the body's attack. See _attack_pose().
 const ATTACK_TIME := 0.6
@@ -701,14 +704,20 @@ func tick_minute() -> void:
 		return
 	if state != "hunting" and state != "fleeing":
 		return
+	# Where this minute's walk starts, for drawing it smoothly (see _process).
+	_trail = PackedVector2Array([map.tile_center(tile)])
 	if stunned > 0:
 		return
 	if slowed > 0:
 		slowed -= 1
 	minutes_here += 1.0
-	if state == "hunting" and minutes_here > float(D.TEMPERAMENTS[temperament]["stay"]):
+	if state == "hunting" and minutes_here > float(D.TEMPERAMENTS[temperament]["stay"]) * (1.5 if brain != null else 1.0):
 		state = "fleeing"
-		sim.log_event("The %s grows bored and turns away." % beast_name, true)
+		path.clear()
+		if brain != null and brain.goal != "":
+			sim.log_event("The %s gives up on what it came for and turns away." % beast_name, true)
+		else:
+			sim.log_event("The %s grows bored and turns away." % beast_name, true)
 	if state == "fleeing":
 		if can_fly():
 			state = "gone"
@@ -720,6 +729,14 @@ func tick_minute() -> void:
 			sim.log_event("The %s escapes %s. It may come back." % [beast_name, where], true)
 			return
 		if path.is_empty():
+			path = map.find_path(tile, exit_tile)
+	elif brain != null:
+		brain.think()   # walks to what it came for, and does it (beast_mind.gd)
+		if state != "hunting":
+			if can_fly():
+				state = "gone"
+				sim.log_event("The %s takes to the sky and is gone over the ridge." % beast_name, true)
+				return
 			path = map.find_path(tile, exit_tile)
 	else:
 		_repath -= 1.0
@@ -733,10 +750,15 @@ func tick_minute() -> void:
 	var steps := speed if slowed == 0 else maxi(1, speed - 1)
 	if seal_quarters() >= 2:
 		steps = maxi(1, steps - 1)
+	# A beast heading somewhere shoulders past people in its way, one step a minute; one that
+	# is after a person, or has no plan, stops to fight whoever is in reach.
+	var pushing: bool = brain != null and brain.wants_place()
+	if pushing and state == "hunting" and _someone_in_reach():
+		steps = mini(steps, 1)
 	for _i in steps:
 		if path.is_empty():
 			break
-		if state == "hunting" and _someone_in_reach():
+		if state == "hunting" and not pushing and _someone_in_reach():
 			break
 		var next: Vector2i = path.front()
 		if not map.walkable(next):
@@ -746,6 +768,7 @@ func tick_minute() -> void:
 		if not clear_step(next):
 			break
 		tile = path.pop_front()
+		_trail.append(map.tile_center(tile))
 
 
 ## Try to pass in the direction of travel. A blocked step costs the rest of
@@ -805,10 +828,21 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	var to: Vector2 = map.tile_center(tile) - position
-	if to.length() > 1.5 and not battle_pose:
+	# The sim moves in whole game minutes and a beast can cover several tiles in one, so it is
+	# drawn along the tiles it walked this minute, as far through it as the clock is through the
+	# next one (the same as disciples, disciple.gd _process), instead of hopping once a minute.
+	var p: Vector2 = map.tile_center(tile)
+	var carry = sim.get("_min_carry") if sim != null else null
+	if carry != null and _trail.size() > 0 and not battle_pose:
+		var pts := _trail.duplicate()
+		pts.append(p)
+		p = Disciple._along(pts, clampf(float(carry), 0.0, 1.0))
+	else:
+		p = position.lerp(p, minf(1.0, delta * 4.0))
+	var to: Vector2 = p - position
+	if to.length() > 0.4 and not battle_pose:
 		facing4 = dir4(to)
-	position = position.lerp(map.tile_center(tile), minf(1.0, delta * 4.0))
+	position = p
 	if not _art_tried:
 		_art_tried = true
 		if art_dir != "" and CustomMonsters.has_sheet(art_dir):
@@ -921,6 +955,9 @@ func traits_text() -> String:
 		if look_now.get("eyes", "") != "" or look_now.get("overlays", []).any(func(om): return str(om[0]).begins_with("ovl_eyes")):
 			var st: String = look_now.get("eye_style", "slit")
 			lines.append("Eyes: " + str(BeastLook.EYE_STYLE_WORDS.get(st, st)))
+	if brain != null:
+		lines.append("")
+		lines.append(brain.describe())
 	return "\n".join(PackedStringArray(lines))
 
 
@@ -1173,6 +1210,8 @@ func _draw_overlays(alive: bool) -> void:
 	draw_rect(Rect2(Vector2(-40, top), Vector2(80, 6)), Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(Vector2(-40, top), Vector2(80 * health(), 6)), Color(0.85, 0.2, 0.2))
 	draw_string(font, Vector2(-140, top - 6), beast_name, HORIZONTAL_ALIGNMENT_CENTER, 280, 13, Color(1, 0.85, 0.8))
+	if brain != null and (state == "hunting" or state == "fleeing"):
+		draw_string(font, Vector2(-140, top + 18), brain.short_text(), HORIZONTAL_ALIGNMENT_CENTER, 280, 11, Color(1, 0.95, 0.75, 0.85))
 	if bark_left > 0.0:
 		draw_string(font, Vector2(-160, top - 24), bark_text, HORIZONTAL_ALIGNMENT_CENTER, 320, 13, Color(1, 1, 0.85))
 
