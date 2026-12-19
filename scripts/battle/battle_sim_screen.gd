@@ -20,12 +20,27 @@ const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 const Beast = preload("res://scripts/beast.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
+const H = preload("res://scripts/battle/battle_hud_style.gd")
+const Sfx = preload("res://scripts/battle/battle_audio.gd")
+const HitFX = preload("res://scripts/combat_view/hit_fx.gd")
 
 const STAT_LABELS := {"breathing": "Breathing", "body": "Body hardening", "fighting": "Fighting",
 	"striking": "Striking", "footwork": "Footwork", "stance": "Stance"}
 const STAT_TIPS := {"breathing": "ATB fill speed", "body": "Part HP and total HP", "fighting": "Damage",
 	"striking": "Precision and a little damage", "footwork": "Evasiveness and dodging", "stance": "Blocking and starting ATB"}
 const SPEEDS := [0.5, 1.0, 3.0, 10.0]
+## Battle ticks a second at Normal speed. A fighter with base fill takes 100 / this seconds to
+## fill a bar: slow enough to watch it come and feel the other side's bar racing yours.
+const TICKS_PER_SEC := 30.0
+## The close-up while you choose a reaction: how near the camera comes (battle_distance).
+const CLASH_DISTANCE := 5.0
+## The beat each attack gets on screen (real seconds at Normal speed): the camera closes in and
+## the attacker holds the wind-up, swings, time slows through the impact, then it settles.
+const BEAT_WINDUP := 0.55
+const BEAT_IMPACT := 0.16       # after the release, when the blow lands
+const BEAT_SETTLE := 0.55       # after the impact, before the fight runs on
+const SLOWMO := 0.3             # Engine.time_scale through the impact
+const LETTERBOX := 0.1          # black bar height, as a share of the screen
 const SPEED_NAMES := ["Slow", "Normal", "Fast", "Very fast"]
 
 var sim                         # main.gd (may be null in tests that build it alone)
@@ -46,6 +61,29 @@ var _builder: Array = []        # Monster Builder specs
 var _batch := {}
 var _live := false              # the fight stands in the live 3D temple view
 var _live_nodes: Array = []     # its fighters (in the 3D view's world, not under this layer)
+var _clash := {}                # the close-up on an incoming blow: {att, def, focus, dist}
+var _target_mark: Label         # "TARGET · head" over whoever is about to be hit
+var _my_atb: Control            # the big ATB bar for your own fighter
+var _my_atb_bar: ProgressBar
+var _my_atb_label: Label
+var _pulse := 0.0
+var _beat := {}                 # the attack being played out: {att, def, t0, phase, focus, dist}
+var _bars: Array = []           # the two letterbox bars
+var _cine: Control
+var _aim_layer: Control
+var _aim_tip: Label
+var _aim_zones_now: Array = []
+var _aim_hover := {}
+var _aim_cam := {}
+var aim_mouse = null             # tests and screenshots point here instead of the mouse
+var _flash_rect: ColorRect
+var _flash_k := 0.0
+var _bars_k := 0.0
+var _shake := 0.0
+var _last_bark := {}            # fighter id -> msec of their last line
+var _music: AudioStreamPlayer
+var _was_ready := false
+var _last_move := {}            # attacker id -> the move of their latest attack (for hit effects)
 
 var _back: TextureRect
 var _shade: ColorRect
@@ -53,6 +91,8 @@ var _stage: Node2D
 var _setup_box: Control
 var _battle_ui: Control
 var _plates: Control
+var _roster: VBoxContainer   # the ranks panel: one row per fighter, never over the scene
+var _hover_id := -1           # the fighter whose row or marker the mouse is over
 var _decide: VBoxContainer
 var _log: RichTextLabel
 var _top_label: Label
@@ -81,16 +121,41 @@ func _ready() -> void:
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.color = Color(0.03, 0.02, 0.04, 0.35)
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_shade.gui_input.connect(_on_shade_input)
 	add_child(_shade)
 	_stage = Node2D.new()
 	add_child(_stage)
+	_cine = Control.new()          # the letterbox, under the name plates and the HUD
+	_cine.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_cine)
+	_flash_rect = ColorRect.new()
+	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash_rect.modulate.a = 0.0
+	_cine.add_child(_flash_rect)
 	_plates = Control.new()
 	_plates.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_plates.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_plates)
+	_aim_layer = Control.new()
+	_aim_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_aim_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aim_layer.draw.connect(_draw_aim)
+	add_child(_aim_layer)
+	_aim_tip = H.label("", 15, H.GOLD)
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0.06, 0.02, 0.02, 0.9)
+	tsb.border_color = H.GOLD
+	tsb.set_border_width_all(1)
+	tsb.set_content_margin_all(5)
+	_aim_tip.add_theme_stylebox_override("normal", tsb)
+	_aim_tip.visible = false
+	_aim_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_battle_ui()
 	_build_setup()
 	_build_tuning()
+	add_child(_aim_tip)
 	visible = false
 
 
@@ -122,6 +187,8 @@ func _exit_tree() -> void:
 
 
 func close() -> void:
+	Engine.time_scale = 1.0
+	_stop_music()
 	_clear_stage()
 	_end_live()
 	battle = null
@@ -362,10 +429,14 @@ func _preset(which: String) -> void:
 
 
 func _show_setup() -> void:
+	_stop_music()
 	_clear_stage()
 	_end_live()
 	battle = null
 	_battle_ui.visible = false
+	_bars_k = 0.0
+	for b in _bars:
+		b.visible = false
 	_setup_box.visible = true
 	_shade.color = Color(0.03, 0.02, 0.04, 0.35)
 	_refresh_setup()
@@ -560,17 +631,27 @@ func start_fight() -> void:
 	_log.clear()
 	_clear_decide()
 	_build_stage()
+	_start_music()
+	Sfx.play(self, "gong", -4.0, 0.0)
 
 
 func _clear_stage(free_beasts := true) -> void:
 	for c in _stage.get_children():
 		c.queue_free()
+	_clash = {}
+	_beat = {}
+	Engine.time_scale = 1.0
+	_target_mark = null     # it lives in _plates, freed just below
 	for n in _live_nodes:
 		if is_instance_valid(n):
 			n.queue_free()
 	_live_nodes.clear()
 	for c in _plates.get_children():
 		c.queue_free()
+	if _roster != null:
+		for c in _roster.get_children():
+			_roster.remove_child(c)     # at once: the next fight rebuilds the boxes by name
+			c.queue_free()
 	_nodes.clear()
 	# a beast the fight made but never put on the stage would outlive the screen
 	if battle != null and free_beasts:
@@ -721,6 +802,7 @@ func _build_live(dv) -> void:
 		var foes: Array = battle.foes(f)
 		if e.has("f3d") and not foes.is_empty() and _nodes.has(foes[0].id):
 			e["f3d"].face_toward(_nodes[foes[0].id]["f3d"].position)
+	_apply_frame(_frame(_live_nodes, WIDE_MIN_DIST, false))
 	_update_live_plates()
 
 
@@ -849,44 +931,51 @@ func _end_live() -> void:
 
 
 func _update_live_plates() -> void:
-	var dv = _diorama()
-	if dv == null or dv.rig == null or dv.rig.camera == null:
-		return
-	var cam: Camera3D = dv.rig.camera
+	_update_markers()
+
+
+## Head markers follow their fighters; the hovered (or targeted) one shows its name, and its
+## row in the ranks panel lights up.
+func _update_markers() -> void:
+	var mouse := get_viewport().get_mouse_position()
+	var hov := -1
 	for id in _nodes:
 		var e: Dictionary = _nodes[id]
-		if not e.has("f3d") or not is_instance_valid(e["f3d"]) or e.get("plate") == null:
+		if e.get("plate") != null and is_instance_valid(e["plate"]) and e["plate"].get_global_rect().has_point(mouse):
+			hov = id
+	for id in _nodes:
+		var e: Dictionary = _nodes[id]
+		if hov < 0 and e.get("marker") != null and is_instance_valid(e["marker"]) and e["marker"].visible \
+				and mouse.distance_to(e["marker"].position + Vector2(0, -10)) < 14.0:
+			hov = id
+	_hover_id = hov
+	var tid := int(_target_mark.get_meta("id", -1)) if _target_mark != null and is_instance_valid(_target_mark) and _target_mark.visible else -1
+	var actor := -1
+	if not _beat.is_empty() and _beat.get("att") != null and is_instance_valid(_beat["att"]):
+		for id in _nodes:
+			if _nodes[id].get("f3d") == _beat["att"]:
+				actor = id
+	for f in battle.fighters:
+		var e: Dictionary = _nodes.get(f.id, {})
+		if e.is_empty() or e.get("marker") == null or not is_instance_valid(e["marker"]):
 			continue
-		var n = e["f3d"]
-		if e["kind"] == "beast":
-			var feet := cam.unproject_position(n.global_position)
-			e["plate"].position = feet + Vector2(-75, 14)
-		else:
-			var head := cam.unproject_position(n.global_position + Vector3(0, n.head_height, 0))
-			e["plate"].position = head + Vector2(-70, -62)
-		e["spot"] = e["plate"].position
-	# a crowd's name plates would cover each other: lift each one clear of those already placed
-	var placed: Array = []
-	var order: Array = _nodes.values().filter(func(e): return e.has("f3d") and e.get("plate") != null)
-	order.sort_custom(func(a, b): return a["plate"].position.y > b["plate"].position.y)
-	for e in order:
-		var r := Rect2(e["plate"].position, e["plate"].size)
-		var moved := true
-		while moved:
-			moved = false
-			for q in placed:
-				if r.intersects(q):
-					r.position.y = q.position.y - r.size.y - 2.0
-					moved = true
-		e["plate"].position = r.position
-		placed.append(r)
-	# keep the stack on screen, under the top bar
-	var top := 1e9
-	for e in order:
-		top = minf(top, e["plate"].position.y)
-	if top < 48.0:
-		for e in order:
-			e["plate"].position.y += 48.0 - top
+		var mk: Control = e["marker"]
+		mk.visible = f.alive()
+		mk.position = _marker_at(e)
+		mk.position.y = maxf(mk.position.y, maxf(58.0, _letterbox_h()) + 22.0)   # a tall beast's stays on screen
+		var lit: bool = f.id == hov
+		mk.scale = Vector2.ONE * (1.35 if lit else 1.0)
+		e["tag"].visible = lit
+		if lit:
+			e["tag"].position = Vector2(-e["tag"].get_minimum_size().x * 0.5, -40)
+		var sb: StyleBoxFlat = e["row_box"]
+		var c: Color = e["col"]
+		if f.id == tid:
+			c = Color(1.0, 0.35, 0.25)
+		var on: bool = lit or f.id == tid or f.id == actor
+		sb.border_color = Color(c, 0.95 if on else 0.0)
+		sb.bg_color = Color(c, 0.16) if on else Color(0, 0, 0, 0)
+		e["plate"].modulate.a = 1.0 if f.alive() else 0.45
 
 
 ## The spec a fighter was made from (beasts are rebuilt for the stage from it).
@@ -897,59 +986,115 @@ func _spec_for(f) -> Dictionary:
 
 
 func _make_plate(f, entry: Dictionary, k: float) -> void:
-	var p = Style.panel(Color(0.05, 0.04, 0.04, 0.82))
-	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	var ally: bool = battle.fighters.find(f) < setup["allies"].size()
+	var col: Color = H.GOLD if f.control == "player" else (H.JADE if ally else H.VERMILION)
+	# the row in the ranks panel
+	# foes on top (there are usually fewer of them, so they never scroll out of sight), then yours
+	if _roster.get_child_count() == 0:
+		for nm_ in ["foes", "split", "ours"]:
+			var box: Control
+			if nm_ == "split":
+				box = H.label("— against —", 10, Color(H.PAPER, 0.5))
+				box.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			else:
+				box = VBoxContainer.new()
+				box.add_theme_constant_override("separation", 3)
+			box.name = nm_
+			_roster.add_child(box)
+	var row = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.border_color = Color(col, 0.0)
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(2)
+	sb.set_corner_radius_all(2)
+	row.add_theme_stylebox_override("panel", sb)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	p.add_child(v)
-	var nm = Style.label(f.name + (" (you)" if f.control == "player" else ""), 13, Style.GOLD if f.control == "player" else Color(1, 1, 1, 0.95))
+	v.add_theme_constant_override("separation", 0)
+	row.add_child(v)
+	# one line per fighter: marker colour, name, blood, qi; wounds on a second line when there are any
+	var line = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 5)
+	v.add_child(line)
+	line.add_child(H.label("◆", 10, col))
+	var nm = H.label(f.name + (" (you)" if f.control == "player" else ""), 12, H.GOLD if f.control == "player" else H.PAPER)
 	nm.clip_text = true
-	nm.custom_minimum_size = Vector2(130, 0)
-	v.add_child(nm)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.size_flags_stretch_ratio = 1.3
+	line.add_child(nm)
 	var hp = ProgressBar.new()
 	hp.show_percentage = false
-	hp.custom_minimum_size = Vector2(130, 8)
+	hp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hp.custom_minimum_size = Vector2(0, 6)
 	hp.max_value = f.max_hp
-	_bar_style(hp, Color(0.3, 0.7, 0.35))
-	v.add_child(hp)
+	_bar_style(hp, H.BLOOD)
+	line.add_child(hp)
 	var atb = ProgressBar.new()
 	atb.show_percentage = false
-	atb.custom_minimum_size = Vector2(130, 6)
+	atb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	atb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	atb.custom_minimum_size = Vector2(0, 6)
 	atb.max_value = f.cap
-	_bar_style(atb, Color(0.25, 0.55, 0.9))
-	v.add_child(atb)
-	var st = Style.label("", 11, Color(1, 1, 1, 0.7))
+	_bar_style(atb, H.QI)
+	line.add_child(atb)
+	var st = H.label("", 10, Color(H.PAPER, 0.7))
+	st.clip_text = true
+	st.visible = false
 	v.add_child(st)
-	_plates.add_child(p)
+	_roster.get_node("ours" if ally else "foes").add_child(row)
+	# a small marker over the head: no names, no bars, so a crowd can't build a tower of them
+	var mk = Control.new()
+	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var chev = H.label("▼", 13, col)
+	chev.add_theme_color_override("font_outline_color", Color.BLACK)
+	chev.add_theme_constant_override("outline_size", 4)
+	chev.position = Vector2(-6, -18)
+	mk.add_child(chev)
+	var tag = H.label(f.name, 12, H.PAPER)        # shown only while hovered
+	tag.add_theme_color_override("font_outline_color", Color.BLACK)
+	tag.add_theme_constant_override("outline_size", 5)
+	tag.visible = false
+	mk.add_child(tag)
+	_plates.add_child(mk)
 	var top = 90.0 if f.kind == "beast" else 30.0
 	if f.kind == "beast" and entry.get("beast") != null:
 		top *= float(entry["beast"].scale_f) * entry["beast"].scale.x
-	# disciples: a name plate over the head; beasts (whose heads may reach the top of the
-	# screen): under the feet
-	p.position = entry["spot"] * k + (Vector2(-75, 14) if f.kind == "beast" else Vector2(-70, -top * k - 62))
-	entry["plate"] = p
+	entry["head"] = top
+	entry["k"] = k
+	entry["plate"] = row
+	entry["row_box"] = sb
+	entry["col"] = col
+	entry["marker"] = mk
+	entry["tag"] = tag
 	entry["hp"] = hp
 	entry["atb"] = atb
 	entry["status"] = st
-	entry["head"] = top
+	mk.position = _marker_at(entry)
+
+
+## Where a fighter's head marker sits on screen.
+func _marker_at(e: Dictionary) -> Vector2:
+	if e.has("f3d") and is_instance_valid(e["f3d"]) and _live:
+		var dv = _diorama()
+		if dv != null and dv.rig != null and dv.rig.camera != null:
+			var n = e["f3d"]
+			return dv.rig.camera.unproject_position(n.global_position + Vector3(0, n.head_height * 1.04, 0))
+	var k: float = e.get("k", 1.0)
+	return e["spot"] * k + Vector2(0, -float(e.get("head", 40.0)) * k)
 
 
 func _bar_style(bar: ProgressBar, col: Color) -> void:
-	var bg = StyleBoxFlat.new()
-	bg.bg_color = Color(1, 1, 1, 0.15)
-	bg.set_corner_radius_all(3)
-	var fg = StyleBoxFlat.new()
-	fg.bg_color = col
-	fg.set_corner_radius_all(3)
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fg)
+	H.bar_style(bar, col)
 
 
 func _process(delta: float) -> void:
 	if not visible or battle == null or not _battle_ui.visible:
 		return
-	if running and need.is_empty():
-		_acc += SPEEDS[speed_i] * 60.0 * delta * 1.6
+	_run_beat(delta)
+	if running and need.is_empty() and _beat.is_empty():
+		_acc += SPEEDS[speed_i] * TICKS_PER_SEC * delta
 		var n = int(_acc)
 		_acc -= n
 		if n > 0:
@@ -958,9 +1103,20 @@ func _process(delta: float) -> void:
 				_on_need(r)
 	_flush_events()
 	_update_plates()
-	if _live:
-		_update_live_plates()
+	_update_markers()
+	_place_target()
+	_update_my_atb()
 	_update_act_buttons()
+	_update_bars(delta)
+	_update_aim()
+	_place_barks()
+	if _beat.is_empty() and not _beat_keep.is_empty() and _ev_seen >= battle.events.size():
+		# a chained beat never came: pull the camera back out
+		var dv = _diorama()
+		if dv != null:
+			dv.battle_focus = _beat_keep["focus"]
+			dv.battle_distance = _beat_keep["dist"]
+		_beat_keep = {}
 
 
 func _update_plates() -> void:
@@ -970,7 +1126,7 @@ func _update_plates() -> void:
 			continue
 		e["hp"].value = f.hp
 		e["atb"].value = maxf(0.0, f.atb)
-		(e["atb"].get_theme_stylebox("fill") as StyleBoxFlat).bg_color = Color(1, 0.8, 0.3) if f.atb >= 100.0 else Color(0.25, 0.55, 0.9)
+		(e["atb"].get_theme_stylebox("fill") as StyleBoxFlat).bg_color = H.QI_READY if f.atb >= T.attackCost else H.QI
 		var tags: Array = []
 		if f.out != "":
 			tags.append(f.out)
@@ -985,6 +1141,7 @@ func _update_plates() -> void:
 		if sev:
 			tags.append("%d severed" % sev)
 		e["status"].text = "  ".join(tags)
+		e["status"].visible = not tags.is_empty()
 		if e.has("f3d"):
 			if is_instance_valid(e["f3d"]):
 				if e["f3d"].out != f.out:
@@ -1001,19 +1158,33 @@ func _update_plates() -> void:
 
 func _flush_events() -> void:
 	while _ev_seen < battle.events.size():
+		if not _beat.is_empty() and _beat["phase"] != "settle":
+			return      # the blow hasn't landed on screen yet
 		var e: Dictionary = battle.events[_ev_seen]
 		_ev_seen += 1
+		if not _beat.is_empty() and e["kind"] in ["attack", "team"]:
+			_end_beat(true)
 		var col = {"attack": "#f0e6d0", "team": "#7fd6b8", "crit": "#ff7a5a", "sever": "#ff5a4a", "death": "#ff5a4a",
 			"cripple": "#f0a040", "crime": "#ff8a7a", "end": "#ffd24a", "miss": "#a8a090", "dodge": "#a8c8ff", "block": "#c8d0ff"}.get(e["kind"], "#d8d0c0")
-		_log.append_text("[color=#8a8070]%d′[/color] [color=%s]%s[/color]\n" % [e["t"], col, e["text"]])
+		_log.append_text("[color=#8a8070]%d′[/color] [color=%s]%s[/color]\n" % [e["t"], col, _story_text(e)])
+		_sound_for(e)
+		_bark_for(e)
 		if e.has("att") and e["kind"] in ["attack", "team"]:
+			_last_move[e["att"]] = e.get("move")
 			_animate_attack(e)
+			if _start_beat(e):
+				return
 		if e.has("target") and _nodes.has(e["target"]):
 			if e.get("miss", false):
 				_float(e["target"], "Dodged" if e["kind"] == "dodge" else "Miss", Color(0.8, 0.9, 1.0))
 			elif e.has("dmg"):
-				_float(e["target"], str(e["dmg"]), Color(1, 0.85, 0.3) if e["kind"] == "crit" else Color.WHITE)
+				var wf = _fighter(e["target"])
+				var frac: float = float(e["dmg"]) / maxf(1.0, wf.max_hp if wf != null else 100.0)
+				var word := "CRITICAL!" if e["kind"] == "crit" else ("Heavy blow!" if frac >= 0.2 else ("Hit!" if frac >= 0.07 else "Graze"))
+				_float(e["target"], word, Color(1, 0.75, 0.25) if e["kind"] == "crit" else (Color(1, 0.55, 0.45) if frac >= 0.2 else Color.WHITE))
 				_animate_hit(e)
+				_hit_fx(e)
+				_shake = 0.22 if e["kind"] == "crit" else 0.12
 
 
 func _animate_attack(e: Dictionary) -> void:
@@ -1021,6 +1192,8 @@ func _animate_attack(e: Dictionary) -> void:
 	var d: Dictionary = _nodes.get(e.get("def", -1), {})
 	if a.is_empty():
 		return
+	if speed_i <= 1 and _batch.is_empty():
+		Sfx.play(self, "swing", -8.0)
 	if a.has("f3d"):
 		if not d.is_empty() and d.has("f3d"):
 			a["f3d"].face_toward(d["f3d"].position)
@@ -1050,11 +1223,13 @@ func _animate_hit(e: Dictionary) -> void:
 
 func _float(id: int, text: String, col: Color) -> void:
 	var e: Dictionary = _nodes[id]
-	var l = Style.label(text, 22, col)
+	var l = H.label(text, 24, col)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 5)
-	l.position = e["plate"].position + Vector2(60, -40 - float(e.get("head", 50.0)) * _stage.scale.y * 0.9)
 	_plates.add_child(l)
+	var at: Vector2 = _head_screen(id)
+	l.position = at + Vector2(-l.get_minimum_size().x * 0.5, -20.0)
+	l.position.y = maxf(l.position.y, _letterbox_h() + 50.0)
 	var tw = create_tween()
 	tw.tween_property(l, "position:y", l.position.y - 40.0, 0.9)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9)
@@ -1068,31 +1243,70 @@ func _build_battle_ui() -> void:
 	_battle_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_battle_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_battle_ui)
+	# film letterbox: slides in for every close-up, under the rest of the HUD
+	for top_bar in [true, false]:
+		var b := ColorRect.new()
+		b.color = Color.BLACK
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.set_anchors_preset(Control.PRESET_TOP_WIDE if top_bar else Control.PRESET_BOTTOM_WIDE)
+		b.set_meta("top", top_bar)
+		_cine.add_child(b)
+		_bars.append(b)
 	var top = HBoxContainer.new()
 	top.position = Vector2(14, 10)
 	top.add_theme_constant_override("separation", 8)
 	_battle_ui.add_child(top)
-	var tp = Style.panel()
-	_top_label = Style.label("Minute 0", 14, Style.GOLD)
-	tp.add_child(_top_label)
+	var tp = H.frame(H.LACQUER, 8)
+	var th = HBoxContainer.new()
+	th.add_theme_constant_override("separation", 8)
+	th.add_child(H.seal("戰", 14))
+	_top_label = H.label("Minute 0", 15, H.GOLD)
+	th.add_child(_top_label)
+	tp.add_child(th)
 	top.add_child(tp)
-	_play_btn = Style.button("Pause", false)
+	_play_btn = H.button("Pause")
 	_play_btn.pressed.connect(func(): running = not running; _play_btn.text = "Pause" if running else "Play")
 	top.add_child(_play_btn)
-	_speed_btn = Style.button("Speed: Normal", false)
+	_speed_btn = H.button("Speed: Normal")
 	_speed_btn.pressed.connect(func(): speed_i = (speed_i + 1) % SPEEDS.size(); _speed_btn.text = "Speed: " + SPEED_NAMES[speed_i])
 	top.add_child(_speed_btn)
-	var again = Style.button("Restart", false)
+	var again = H.button("Restart")
 	again.pressed.connect(start_fight)
 	top.add_child(again)
-	var teams = Style.button("Change teams", false)
+	var teams = H.button("Change teams")
 	teams.pressed.connect(_show_setup)
 	top.add_child(teams)
-	var cl = Style.button("Close (F6)", false)
+	var cl = H.button("Close (F6)")
 	cl.pressed.connect(close)
 	top.add_child(cl)
 	_act_box = HBoxContainer.new()
 	top.add_child(_act_box)
+	# your own qi bar, big, just above the panels: when it fills, it's your move
+	_my_atb = VBoxContainer.new()
+	_my_atb.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_my_atb.offset_left = -290
+	_my_atb.offset_right = 290
+	_my_atb.offset_top = -276
+	_my_atb.offset_bottom = -218
+	_my_atb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_my_atb.add_theme_constant_override("separation", 3)
+	_battle_ui.add_child(_my_atb)
+	_my_atb_label = H.label("", 17, H.GOLD)
+	_my_atb_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_my_atb_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_my_atb_label.add_theme_constant_override("outline_size", 6)
+	_my_atb.add_child(_my_atb_label)
+	var ab = HBoxContainer.new()
+	ab.add_theme_constant_override("separation", 6)
+	_my_atb.add_child(ab)
+	ab.add_child(H.seal("氣", 16, Color(0.15, 0.3, 0.55)))
+	_my_atb_bar = ProgressBar.new()
+	_my_atb_bar.show_percentage = false
+	_my_atb_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_my_atb_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_my_atb_bar.custom_minimum_size = Vector2(0, 22)
+	H.bar_style(_my_atb_bar, H.QI)
+	ab.add_child(_my_atb_bar)
 	var bottom = HBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_top = -210
@@ -1101,7 +1315,7 @@ func _build_battle_ui() -> void:
 	bottom.offset_bottom = -10
 	bottom.add_theme_constant_override("separation", 10)
 	_battle_ui.add_child(bottom)
-	var dp = Style.panel(Color(0.06, 0.05, 0.05, 0.9))
+	var dp = H.frame()
 	dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dp.size_flags_stretch_ratio = 1.4
 	bottom.add_child(dp)
@@ -1110,16 +1324,67 @@ func _build_battle_ui() -> void:
 	dp.add_child(dsc)
 	_decide = VBoxContainer.new()
 	_decide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_decide.add_theme_constant_override("separation", 6)
+	_decide.add_theme_constant_override("separation", 8)
 	dsc.add_child(_decide)
-	var lp = Style.panel(Color(0.06, 0.05, 0.05, 0.9))
+	# the ranks: every fighter's blood and qi in one fixed panel, so nothing floats over the
+	# fight or piles up above a crowd
+	var rp = H.frame()
+	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rp.size_flags_stretch_ratio = 0.62
+	bottom.add_child(rp)
+	var rv = VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 4)
+	rp.add_child(rv)
+	rv.add_child(H.heading("陣", "Ranks", 14))
+	var rsc = ScrollContainer.new()
+	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rv.add_child(rsc)
+	_roster = VBoxContainer.new()
+	_roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roster.add_theme_constant_override("separation", 3)
+	rsc.add_child(_roster)
+	var lp = H.frame()
 	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(lp)
+	var lv = VBoxContainer.new()
+	lp.add_child(lv)
+	lv.add_child(H.heading("錄", "Chronicle", 14))
 	_log = Style.rich()
 	_log.scroll_following = true
 	_log.add_theme_font_size_override("normal_font_size", 13)
-	lp.add_child(_log)
+	_log.add_theme_color_override("default_color", H.PAPER)
+	lv.add_child(_log)
 	_battle_ui.visible = false
+
+
+func _update_my_atb() -> void:
+	if _my_atb == null:
+		return
+	var me = null
+	for f in battle.fighters:
+		if f.control == "player" and f.alive():
+			me = f
+			break
+	_my_atb.visible = me != null and battle.result.is_empty()
+	if me == null:
+		return
+	_my_atb_bar.max_value = me.cap
+	_my_atb_bar.value = maxf(0.0, me.atb)
+	var ready: bool = me.atb >= T.attackCost
+	if ready and not _was_ready:
+		Sfx.play(self, "ready", -6.0, 0.0)
+	_was_ready = ready
+	var fill := _my_atb_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if ready:
+		var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
+		fill.bg_color = H.QI_READY.lerp(Color(1.0, 0.96, 0.75), k)
+		_my_atb_label.text = "%s  ·  READY TO STRIKE" % me.name
+		_my_atb_label.modulate.a = 0.75 + 0.25 * k
+	else:
+		fill.bg_color = H.QI
+		_my_atb_label.text = "%s  ·  gathering qi" % me.name
+		_my_atb_label.modulate.a = 0.85
 
 
 func _clear_decide() -> void:
@@ -1127,11 +1392,15 @@ func _clear_decide() -> void:
 		c.queue_free()
 
 
-func _say_decide(text: String, size := 16, col := Style.GOLD) -> Label:
-	var l = Style.label(text, size, col)
+func _say_decide(text: String, size := 16, col := H.GOLD) -> Label:
+	var l = H.label(text, size, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_decide.add_child(l)
 	return l
+
+
+func _head_decide(ch: String, text: String) -> void:
+	_decide.add_child(H.heading(ch, text, 17))
 
 
 func _flow() -> HFlowContainer:
@@ -1143,7 +1412,7 @@ func _flow() -> HFlowContainer:
 
 
 func _opt_button(parent: Control, text: String, sub: String, ok: bool, cb: Callable) -> Button:
-	var b = Style.button(text + ("\n" + sub if sub != "" else ""), false)
+	var b = H.button(text + ("\n" + sub if sub != "" else ""))
 	b.disabled = not ok
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(cb)
@@ -1159,6 +1428,7 @@ func _on_need(r: Dictionary) -> void:
 			_draw_turn()
 		"react":
 			_draw_react(r["pending"])
+			_start_clash(r["pending"])
 		"done":
 			_draw_done(r["result"])
 
@@ -1179,8 +1449,73 @@ func _auto_answer() -> void:
 
 
 func _resume() -> void:
+	_end_aim_camera()
 	need = {}
 	_clear_decide()
+	_end_clash()
+
+
+## The blow is coming: the attacker freezes at the top of the swing and the camera closes in on
+## the two of them, with the target marked, while you choose how to answer it.
+func _start_clash(a: Dictionary) -> void:
+	_show_target(a)
+	if not _live:
+		return
+	var ae: Dictionary = _nodes.get(a["att"].id, {})
+	var de: Dictionary = _nodes.get(a["def"].id, {})
+	if not ae.has("f3d") or not de.has("f3d"):
+		return
+	var dv = _diorama()
+	var an = ae["f3d"]
+	var dn = de["f3d"]
+	an.face_toward(dn.position)
+	an.hold_windup(a.get("move") if a.get("move") is Dictionary else {"kind": a.get("kind", "")}, _rng)
+	_clash = {"att": an, "def": dn, "focus": dv.battle_focus, "dist": dv.battle_distance}
+	var mid: Vector3 = (an.position + dn.position) * 0.5
+	if _apply_frame(_frame([an, dn], CLOSE_MIN_DIST, true)):
+		return
+	dv.battle_focus = mid + Vector3(0, 0.5, 0)
+	var big: bool = an.kind == "beast" or dn.kind == "beast" or an.kind == "flat" or dn.kind == "flat"
+	dv.battle_distance = CLASH_DISTANCE + (2.5 if big else 0.0) + an.position.distance_to(dn.position) * 0.6
+
+
+func _end_clash() -> void:
+	if _target_mark != null and is_instance_valid(_target_mark):
+		_target_mark.visible = false
+	if _clash.is_empty():
+		return
+	var dv = _diorama()
+	if dv != null and _live:
+		dv.battle_focus = _clash["focus"]
+		dv.battle_distance = _clash["dist"]
+	if is_instance_valid(_clash["att"]):
+		_clash["att"].release_windup()
+	_clash = {}
+
+
+func _show_target(a: Dictionary) -> void:
+	if _target_mark == null or not is_instance_valid(_target_mark):
+		_target_mark = H.label("", 20, Color(1.0, 0.35, 0.25))
+		_target_mark.add_theme_color_override("font_outline_color", Color.BLACK)
+		_target_mark.add_theme_constant_override("outline_size", 6)
+		_plates.add_child(_target_mark)
+	var what: String = "THE SWORD" if a.get("disarm", false) else str(a["part"]["name"]).to_upper()
+	_target_mark.text = "▼ TARGET · %s" % what
+	_target_mark.set_meta("id", a["def"].id)
+	_target_mark.visible = true
+	_place_target()
+
+
+func _place_target() -> void:
+	if _target_mark == null or not is_instance_valid(_target_mark) or not _target_mark.visible:
+		return
+	var e: Dictionary = _nodes.get(int(_target_mark.get_meta("id", -1)), {})
+	if e.is_empty():
+		return
+	var p: Vector2 = _marker_at(e) + Vector2(0, -20)
+	_pulse += get_process_delta_time()
+	_target_mark.position = p + Vector2(-_target_mark.size.x * 0.5, -_target_mark.size.y - 4.0 - absf(sin(_pulse * 5.0)) * 6.0)
+	_target_mark.modulate.a = 0.75 + 0.25 * sin(_pulse * 10.0)
 
 
 func _update_act_buttons() -> void:
@@ -1188,35 +1523,36 @@ func _update_act_buttons() -> void:
 	if battle.result.is_empty() and need.is_empty():
 		ok = battle.fighters.filter(func(f): return f.control == "player" and f.alive() and f.atb >= T.attackCost and f.atb < f.cap \
 			and not (f.team != null and f.team.get("waiting", false)))
-	var key = ",".join(ok.map(func(f): return "%d:%d" % [f.id, int(f.atb / 10.0)]))
+	var key = ",".join(ok.map(func(f): return str(f.id)))
 	if _act_box.get_meta("key", "") == key:
 		return
 	_act_box.set_meta("key", key)
 	for c in _act_box.get_children():
 		c.queue_free()
 	for f in ok:
-		var b = Style.button("Act now (%d/%d)" % [int(f.atb), int(f.cap)], false)
+		var b = H.button("出手 · Act now" if ok.size() == 1 else "出手 · %s acts now" % f.name)
 		b.pressed.connect(func(): battle.act_now(f); _on_need(battle.step(1)))
 		_act_box.add_child(b)
 
 
+## A part's condition in words.
 func _part_state(p: Dictionary) -> String:
 	if p["severed"]:
 		return "severed"
 	if p["crippled"]:
 		return "crippled"
-	return "%d/%d" % [int(p["hp"]), int(p["max"])]
+	return H.wound_word(float(p["hp"]) / maxf(1.0, float(p["max"])))
 
 
 func _draw_turn() -> void:
 	_clear_decide()
 	var f = _turn["f"]
-	_say_decide("Your turn: %s   ATB %d / %d%s" % [f.name, int(f.atb), int(f.cap), "   (sword on the ground)" if f.disarmed else ""])
+	_head_decide("攻", "%s, your move%s" % [f.name, "  (your sword lies on the ground)" if f.disarmed else ""])
 	var step: String = _turn["step"]
 	if step == "action":
 		var row = _flow()
 		for a in battle.actions(f):
-			var sub = ("%d ATB" % int(a["cost"])) if a["cost"] > 0 else ""
+			var sub = ("%d qi" % int(a["cost"])) if a["cost"] > 0 else ""
 			if a.get("dishonour", false):
 				sub += " · breaks the duel's terms!"
 			if not a["ok"] and str(a.get("why", "")) != "":
@@ -1224,22 +1560,22 @@ func _draw_turn() -> void:
 			_opt_button(row, a["label"], sub, a["ok"], _pick_action.bind(a))
 		_opt_button(row, "Let the AI decide", "", true, _auto_answer)
 		return
-	var back = func(): _turn["step"] = "action"; _draw_turn()
+	var back = func(): _turn["step"] = "action"; _end_aim_camera(); _draw_turn()
 	if step == "partner":
-		_say_decide("Who do you ask?", 14, Color.WHITE)
+		_say_decide("Who do you call on?", 14, H.PAPER)
 		var row = _flow()
 		for g in battle.team_partners(f):
-			_opt_button(row, g.name, "likes you %.2f · ATB %d" % [g.affection, int(g.atb)], true, func():
+			_opt_button(row, g.name, H.bond_word(g.affection), true, func():
 				_turn["partner"] = g
 				_turn["foes"] = battle.foes(f)
 				_turn["target"] = _turn["foes"][0]
 				_turn["step"] = "part" if _turn["foes"].size() == 1 else "target"
 				_draw_turn())
 	elif step == "target":
-		_say_decide("Attack whom?", 14, Color.WHITE)
+		_say_decide("Strike at whom?" + ("  Or point at a part of any foe and click it." if _live and _turn["type"] != "disarm" else ""), 14, H.PAPER)
 		var row = _flow()
 		for e in _turn["foes"]:
-			_opt_button(row, e.name, "%d/%d HP · ATB %d" % [int(e.hp), int(e.max_hp), int(e.atb)], true, func():
+			_opt_button(row, e.name, H.wound_word(e.hp / maxf(1.0, e.max_hp)), true, func():
 				_turn["target"] = e
 				_turn["step"] = "confirm" if _turn["type"] == "disarm" else "part"
 				_draw_turn())
@@ -1247,28 +1583,26 @@ func _draw_turn() -> void:
 		var tg = _turn["target"]
 		var parts: Array = battle.severable(tg) if _turn["type"] == "sever" else tg.parts.filter(func(p): return not p["severed"])
 		var extra: float = T.severBonusAim if _turn["type"] == "sever" else 0.0
-		_say_decide("Aim at which part of %s? (chance to hit the part you aim at)" % tg.name, 14, Color.WHITE)
+		_say_decide("Where on %s do you aim?%s" % [tg.name, "  Point at a part to light it up, then click it." if _live else ""], 14, H.PAPER)
 		var row = _flow()
 		for p in parts:
-			_opt_button(row, "%s  %d%%" % [p["name"], int(R.aim_chance(f, tg, p, T, extra))], _part_state(p), true, func():
+			_opt_button(row, p["name"].capitalize(), "%s · %s" % [H.aim_word(R.aim_chance(f, tg, p, T, extra)), _part_state(p)], true, func():
 				_turn["part"] = p
 				_turn["step"] = "confirm"
 				_draw_turn())
 	elif step == "confirm":
 		var tg = _turn["target"]
 		if _turn["type"] == "disarm":
-			_say_decide("Strike at %s's sword. No damage, but a good roll knocks it out of their hand." % tg.name, 14, Color.WHITE)
+			_say_decide("Strike at %s's sword. It won't wound them, but a good blow sends it flying." % tg.name, 14, H.PAPER)
 		else:
-			var tab = R.odds_table(f, tg, _turn["part"], T, T.severBonusAim if _turn["type"] == "sever" else 0.0)
-			var rows: Array = tab["rows"].duplicate()
-			rows.sort_custom(func(a, b): return a["pct"] > b["pct"])
-			var txt = "Where the blow can land:   "
-			for r in rows:
-				txt += "%s%s %.1f%%   " % [r["part"]["name"], " (aimed)" if r["part"] == _turn["part"] else "", r["pct"] * 100.0]
-			txt += "full miss %.1f%%" % (tab["miss"] * 100.0)
-			_say_decide(txt, 14, Color.WHITE)
+			var p: Dictionary = _turn["part"]
+			var pct: float = R.aim_chance(f, tg, p, T, T.severBonusAim if _turn["type"] == "sever" else 0.0)
+			var txt := "%s's %s: %s." % [tg.name, p["name"], H.aim_word(pct)]
+			if pct < 65.0:
+				txt += " A blow that goes astray may land somewhere else, or miss outright."
+			_say_decide(txt, 14, H.PAPER)
 		var row = _flow()
-		var verb: String = "Ask %s" % _turn["partner"].name if _turn["type"] == "team" else ("Sever it" if _turn["type"] == "sever" else "Strike")
+		var verb: String = "Call on %s" % _turn["partner"].name if _turn["type"] == "team" else ("Sever it" if _turn["type"] == "sever" else "Strike")
 		_opt_button(row, verb, "", true, func():
 			battle.choose_turn({"type": _turn["type"], "target": _turn["target"], "part": _turn.get("part", _turn["target"].parts[0]), "partner": _turn.get("partner")})
 			_resume())
@@ -1308,7 +1642,7 @@ func _draw_react(a: Dictionary) -> void:
 	_clear_decide()
 	var def = a["def"]
 	var mine: bool = def.control == "player"
-	var est = int(battle.estimate(a))
+	var est := float(battle.estimate(a))
 	var verb = "strikes at"
 	if a["kind"] == "beast":
 		verb = str(a["move"].get("verb", "attacks"))
@@ -1318,29 +1652,28 @@ func _draw_react(a: Dictionary) -> void:
 		verb = "swings to sever"
 	elif a["kind"] == "disarm":
 		verb = "strikes at the sword of"
-	_say_decide("%s %s %s%s!" % [a["att"].name, verb, "you" if mine else def.name, "" if a["disarm"] else ", aiming at the " + str(a["part"]["name"])])
-	var note = "No damage, but the sword could fly." if a["disarm"] else "About %d damage if it lands clean." % est
+	_head_decide("守", "%s %s %s%s!" % [a["att"].name, verb, "you" if mine else def.name, "" if a["disarm"] else ", at the " + str(a["part"]["name"])])
+	var note = "It won't wound, but the sword could fly." if a["disarm"] else H.threat_word(est, def.hp)
 	if mine and def.team != null and def.team.get("waiting", false):
 		note += "  Defending will cancel your team attack."
-	_say_decide(note, 13, Color(1, 1, 1, 0.75))
+	_say_decide(note, 14, H.PAPER)
 	var row = _flow()
 	if mine:
 		for o in a["options"]:
-			var sub = ("%d ATB" % int(o["cost"])) if o["cost"] > 0 else "keep your bar"
+			var sub = ("%d qi" % int(o["cost"])) if o["cost"] > 0 else "keep your qi"
 			match o["type"]:
 				"dodge":
-					sub += " · %d%% to avoid it all; worse crits if it fails" % int(o["chance"])
+					sub += " · %s; if it fails, it hits harder" % H.chance_word(float(o["chance"]))
 				"block":
-					var m: float = T.blockVsSwordMult if a["kind"] in ["sword", "sever"] else T.blockMult
-					sub += " · take about %d, no crit" % int(est * m * (1.0 - def.stats.stance * T.stanceBlockBonus))
+					sub += " · softens it, no crit" if not (a["kind"] in ["sword", "sever"]) else " · blade meets blade, no crit"
 				"deflect":
-					sub += " · take about %d, no crit" % int(est * T.deflectMult * (1.0 - def.stats.stance * T.stanceBlockBonus))
+					sub += " · turns it aside, no crit"
 				"take":
-					sub += " · full damage"
-			_opt_button(row, o["label"], sub + ("" if o["ok"] else " · not enough ATB"), o["ok"], func(): battle.choose_reaction({"type": o["type"]}); _resume())
+					sub += " · take it full, strike back sooner"
+			_opt_button(row, o["label"], sub + ("" if o["ok"] else " · not enough qi"), o["ok"], func(): battle.choose_reaction({"type": o["type"]}); _resume())
 	for g in a["guards"]:
 		if g["f"].control == "player":
-			_opt_button(row, "Guard %s" % def.name, "%d ATB · block it for them" % int(g["cost"]), true,
+			_opt_button(row, "Guard %s" % def.name, "%d qi · step in and block for them" % int(g["cost"]), true,
 				func(): battle.choose_reaction({"type": "guard", "guard": g["f"]}); _resume())
 	if not mine:
 		_opt_button(row, "Let them handle it", "", true, func(): battle.choose_reaction(battle.ai_reaction(a)); _resume())
@@ -1353,20 +1686,709 @@ func _draw_done(res: Dictionary) -> void:
 	var fled: Array = battle.fighters.filter(func(f): return f.out == "fled").map(func(f): return f.name)
 	var dead: Array = battle.fighters.filter(func(f): return f.out == "dead").map(func(f): return f.name)
 	var head = "Nobody wins"
+	var ch = "和"
 	if res["winner"] == "ally":
 		head = "The beast is driven off" if not fled.is_empty() else "Your side wins"
+		ch = "勝"
 	elif res["winner"] == "enemy":
 		head = "Your side is beaten"
-	_say_decide(head, 20)
+		ch = "敗"
+	_head_decide(ch, head)
 	var txt = "%d minutes of fighting." % int(res["minutes"])
 	if not fled.is_empty():
 		txt += " Fled: %s." % ", ".join(fled)
 	if not dead.is_empty():
 		txt += " Dead: %s." % ", ".join(dead)
-	_say_decide(txt, 14, Color.WHITE)
+	_say_decide(txt, 14, H.PAPER)
 	var row = _flow()
 	_opt_button(row, "Fight again", "", true, start_fight)
 	_opt_button(row, "Change teams", "", true, _show_setup)
+
+
+# ================================================================ aiming with the mouse
+
+## While you choose where to strike, the part under the mouse lights up; click it to strike there.
+## Disciples' parts follow their skeleton (build_battle.py joints); a beast's are laid out over its
+## body by kind (head and eyes at the front, legs below, tail behind).
+func _aiming() -> bool:
+	return _live and not _turn.is_empty() and need.get("need", "") == "turn" and _turn.get("step", "") in ["target", "part"] \
+		and _turn.get("type", "") != "disarm"
+
+
+func _aim_candidates() -> Array:
+	if _turn.get("step", "") == "part":
+		return [_turn["target"]]
+	return _turn.get("foes", [])
+
+
+func _aim_parts(tg) -> Array:
+	if _turn.get("type", "") == "sever":
+		return battle.severable(tg)
+	return tg.parts.filter(func(p): return not p["severed"])
+
+
+func _aim_zones(tg) -> Array:
+	var e: Dictionary = _nodes.get(tg.id, {})
+	if not e.has("f3d") or not is_instance_valid(e["f3d"]):
+		return []
+	var dv = _diorama()
+	if dv == null or dv.rig == null or dv.rig.camera == null:
+		return []
+	var g: Dictionary = e["f3d"].aim_geometry(dv.rig.camera)
+	if g.is_empty():
+		return []
+	var out: Array = []
+	var px: float = g["px"]
+	var js: Dictionary = g.get("joints", {})
+	var by_kind := {}
+	var parts := _aim_parts(tg)
+	for p in parts:
+		by_kind[p["kind"]] = by_kind.get(p["kind"], 0) + 1
+	var seen := {}
+	for p in parts:
+		var k: String = p["kind"]
+		var i: int = seen.get(k, 0)
+		seen[k] = i + 1
+		var z := {"part": p, "f": tg, "segs": []}
+		if not js.is_empty() and tg.kind == "disciple":
+			var side := "L" if str(p["key"]).ends_with("_l") else "R"
+			match k:
+				"head":
+					z["segs"] = [[js["head"], js["head"], 4.6 * px]]
+				"neck":
+					z["segs"] = [[js["neck"], js["neck"].lerp(js["head"], 0.4), 1.9 * px]]
+				"body":
+					z["segs"] = [[js["chest"], js["pelvis"], 5.2 * px]]
+				"arm":
+					z["segs"] = [[js["shoulder" + side], js["elbow" + side], 2.3 * px], [js["elbow" + side], js["hand" + side], 2.3 * px]]
+				"leg":
+					z["segs"] = [[js["hip" + side], js["knee" + side], 2.7 * px], [js["knee" + side], js["ankle" + side], 2.7 * px]]
+		elif tg.kind == "beast" and e["f3d"].kind == "flat" and tg.src != null and is_instance_valid(tg.src) \
+				and tg.src.get("_art") == null and tg.src.has_method("_body_anchors"):
+			z["segs"] = _drawn_beast_zone(e["f3d"], tg.src, k, i, dv.rig.camera)
+		else:
+			var r: Rect2 = g["rect"]
+			var n: int = by_kind[k]
+			var lay: Dictionary = BEAST_LAYOUTS.get(str(tg.src.base_id) if tg.src != null and is_instance_valid(tg.src) else "", BEAST_LAYOUTS[""])
+			var spot: Vector3 = lay.get(k, lay["body"])     # u (from the front), v, radius (share of the box height)
+			match k:
+				"eye", "horn", "tusk":
+					spot += Vector3(0.05 * i, -0.03 * i, 0.0)
+				"arm":
+					spot += Vector3(0.05 * i, 0.12 * i, 0.0)
+				"leg":
+					spot.x = lay["leg"].x + (0.92 - 2.0 * lay["leg"].x + 0.0) * (float(i) / maxf(1.0, n - 1.0)) if n > 1 else spot.x
+				"head", "wing", "tail", "fin":
+					spot += Vector3(0.06 * i, -0.08 * i, 0.0)
+			var x: float = r.position.x + spot.x * r.size.x if float(g["front"]) < 0.0 else r.end.x - spot.x * r.size.x
+			var c := Vector2(x, r.position.y + spot.y * r.size.y)
+			z["segs"] = [[c, c, spot.z * r.size.y]]
+		if not z["segs"].is_empty():
+			out.append(z)
+	return out
+
+
+## Where each kind of part sits on a beast's battle art, by species: u (0 = the front, toward its
+## foe), v (0 = the top of its art), radius (share of the art's height).
+const BEAST_LAYOUTS := {
+	"": {"head": Vector3(0.14, 0.35, 0.13), "eye": Vector3(0.1, 0.3, 0.05), "neck": Vector3(0.28, 0.42, 0.08),
+		"body": Vector3(0.55, 0.55, 0.2), "arm": Vector3(0.22, 0.5, 0.08), "leg": Vector3(0.22, 0.88, 0.07),
+		"tail": Vector3(0.9, 0.6, 0.09), "wing": Vector3(0.5, 0.2, 0.12), "horn": Vector3(0.12, 0.18, 0.05),
+		"mouth": Vector3(0.08, 0.42, 0.05), "tusk": Vector3(0.08, 0.46, 0.04), "spines": Vector3(0.55, 0.25, 0.08),
+		"mane": Vector3(0.24, 0.3, 0.09), "fin": Vector3(0.5, 0.3, 0.08), "whiskers": Vector3(0.06, 0.4, 0.04),
+		"face": Vector3(0.12, 0.36, 0.08)},
+	"tortoise": {"head": Vector3(0.07, 0.8, 0.07), "eye": Vector3(0.05, 0.77, 0.03), "neck": Vector3(0.15, 0.83, 0.05),
+		"body": Vector3(0.5, 0.62, 0.2), "leg": Vector3(0.2, 0.95, 0.05), "tail": Vector3(0.95, 0.9, 0.04),
+		"arm": Vector3(0.2, 0.93, 0.05), "spines": Vector3(0.5, 0.42, 0.08), "horn": Vector3(0.05, 0.72, 0.03),
+		"mouth": Vector3(0.03, 0.84, 0.03)},
+	"mantis": {"head": Vector3(0.22, 0.12, 0.07), "eye": Vector3(0.18, 0.1, 0.03), "neck": Vector3(0.28, 0.24, 0.05),
+		"body": Vector3(0.6, 0.55, 0.15), "arm": Vector3(0.12, 0.36, 0.07), "leg": Vector3(0.3, 0.88, 0.05),
+		"tail": Vector3(0.9, 0.6, 0.07), "wing": Vector3(0.62, 0.38, 0.12)},
+	"serpent": {"head": Vector3(0.12, 0.3, 0.1), "eye": Vector3(0.08, 0.26, 0.04), "neck": Vector3(0.24, 0.45, 0.07),
+		"body": Vector3(0.5, 0.7, 0.16), "tail": Vector3(0.88, 0.78, 0.07)},
+}
+
+
+## A procedurally drawn beast's part from its own body anchors (beast.gd), exactly where it's drawn.
+func _drawn_beast_zone(n, b, k: String, i: int, cam: Camera3D) -> Array:
+	var a: Dictionary = b._body_anchors(0.0)
+	var sf: float = float(b.scale_f)
+	var face: float = float(b.face)
+	var pv: Vector2 = b.position if b.get_parent() is SubViewport else n.flat_pivot()
+	var ns: Vector2 = b.scale
+	var to := func(v: Vector2) -> Vector2: return n.cell_point(cam, pv + Vector2(v.x * face, v.y) * sf * ns)
+	var one_px: float = to.call(Vector2(10, 0)).distance_to(to.call(Vector2.ZERO)) / 10.0
+	var head: Vector2 = a["head"]
+	var hr: float = a["head_r"]
+	var pick := func(list: Array, j: int) -> Vector2: return list[j % list.size()] if not list.is_empty() else Vector2.ZERO
+	match k:
+		"head", "face", "mouth", "whiskers":
+			return [[to.call(head + Vector2(0, -i * 8.0)), to.call(head + Vector2(0, -i * 8.0)), hr * one_px]]
+		"eye":
+			var ep: Vector2 = head + Vector2(hr * 0.45 + i * 3.0, -hr * 0.3)
+			return [[to.call(ep), to.call(ep), 4.0 * one_px]]
+		"horn", "tusk":
+			var hp: Vector2 = head + Vector2(hr * 0.2 + i * 4.0, -hr * 0.9)
+			return [[to.call(hp), to.call(hp), 5.0 * one_px]]
+		"neck":
+			return [[to.call(a["center"].lerp(head, 0.55)), to.call(a["center"].lerp(head, 0.8)), hr * 0.5 * one_px]]
+		"arm":
+			var ap: Vector2 = pick.call(a["arms"], i)
+			return [[to.call(ap), to.call(ap + Vector2(8, 8)), 6.0 * one_px]]
+		"leg":
+			var lp: Vector2 = pick.call(a["legs"], i)
+			return [[to.call(lp), to.call(lp + Vector2(0, 10)), 5.0 * one_px]]
+		"tail":
+			return [[to.call(a["tail"]), to.call(a["tail"] + Vector2(-10, 0)), 6.0 * one_px]]
+		"wing", "spines", "mane", "fin":
+			return [[to.call(a["back"]), to.call(a["back"] + Vector2(0, -10)), 10.0 * one_px]]
+	return [[to.call(a["center"] + Vector2(-6, 0)), to.call(a["center"] + Vector2(6, 0)), 16.0 * one_px]]
+
+
+func _zone_dist(z: Dictionary, m: Vector2) -> float:
+	var best := INF
+	for s in z["segs"]:
+		var a: Vector2 = s[0]
+		var b: Vector2 = s[1]
+		var q := Geometry2D.get_closest_point_to_segment(m, a, b)
+		best = minf(best, m.distance_to(q) - float(s[2]))
+	return best
+
+
+func _zone_size(z: Dictionary) -> float:
+	var t := 0.0
+	for s in z["segs"]:
+		t += float(s[2]) * (float(s[2]) + (s[0] as Vector2).distance_to(s[1]))
+	return t
+
+
+func _update_aim() -> void:
+	var was = _aim_hover
+	_aim_zones_now = []
+	_aim_hover = {}
+	if _aiming():
+		for tg in _aim_candidates():
+			_aim_zones_now.append_array(_aim_zones(tg))
+		var m: Vector2 = aim_mouse if aim_mouse is Vector2 else get_viewport().get_mouse_position()
+		var best := INF
+		for z in _aim_zones_now:
+			if _zone_dist(z, m) <= 0.0:
+				var sz := _zone_size(z)       # the smallest part under the mouse wins (an eye over the head)
+				if sz < best:
+					best = sz
+					_aim_hover = z
+	if _aim_tip != null:
+		_aim_tip.visible = not _aim_hover.is_empty()
+		if _aim_tip.visible:
+			var p: Dictionary = _aim_hover["part"]
+			var tg = _aim_hover["f"]
+			var extra: float = T.severBonusAim if _turn.get("type", "") == "sever" else 0.0
+			_aim_tip.text = "%s%s  ·  %s  ·  %s" % ["" if _turn.get("step", "") == "part" else tg.name + "'s ", p["name"],
+				H.aim_word(R.aim_chance(_turn["f"], tg, p, T, extra)), _part_state(p)]
+			_aim_tip.position = (aim_mouse if aim_mouse is Vector2 else get_viewport().get_mouse_position()) + Vector2(18, 14)
+			_aim_tip.size = Vector2.ZERO
+	if was.get("part") != _aim_hover.get("part") and not _aim_hover.is_empty():
+		Sfx.play(self, "dodge", -18.0, 0.1)
+	_aim_layer.queue_redraw()
+
+
+func _draw_aim() -> void:
+	var t := Time.get_ticks_msec() * 0.006
+	for z in _aim_zones_now:
+		var hot: bool = not _aim_hover.is_empty() and z["part"] == _aim_hover["part"] and z["f"] == _aim_hover["f"]
+		var col := Color(1.0, 0.82, 0.35, 0.42 + 0.12 * sin(t))
+		for s in z["segs"]:
+			var a: Vector2 = s[0]
+			var b: Vector2 = s[1]
+			var r: float = s[2]
+			if not hot:
+				_aim_layer.draw_arc(a, r, 0, TAU, 20, Color(1.0, 0.85, 0.5, 0.22), 1.0)
+				continue
+			if a.distance_to(b) > 0.5:
+				_aim_layer.draw_line(a, b, col, r * 2.0)
+			_aim_layer.draw_circle(a, r, col)
+			_aim_layer.draw_circle(b, r, col)
+			if hot:
+				_aim_layer.draw_arc(a, r + 2.0, 0, TAU, 24, Color(1, 0.95, 0.7, 0.9), 2.0)
+				_aim_layer.draw_arc(b, r + 2.0, 0, TAU, 24, Color(1, 0.95, 0.7, 0.9), 2.0)
+
+
+func _on_shade_input(ev: InputEvent) -> void:
+	if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+		return
+	_update_aim()
+	if _aim_hover.is_empty():
+		return
+	_aim_pick(_aim_hover["f"], _aim_hover["part"])
+
+
+func _aim_pick(tg, part: Dictionary) -> void:
+	Sfx.play(self, "swing", -10.0)
+	battle.choose_turn({"type": _turn["type"], "target": tg, "part": part, "partner": _turn.get("partner")})
+	_resume()
+
+
+## While you aim, the camera closes in on the one you're aiming at.
+func _aim_camera(tg) -> void:
+	if not _live:
+		return
+	var e: Dictionary = _nodes.get(tg.id, {})
+	var dv = _diorama()
+	if not e.has("f3d") or dv == null:
+		return
+	if _aim_cam.is_empty():
+		_aim_cam = {"focus": dv.battle_focus, "dist": dv.battle_distance}
+	var n = e["f3d"]
+	if n.kind != "disciple":
+		return      # a beast already fills the frame
+	dv.battle_distance = CLASH_DISTANCE + (7.0 if n.kind != "disciple" else 0.0)
+
+
+func _end_aim_camera() -> void:
+	if _aim_cam.is_empty():
+		return
+	var dv = _diorama()
+	if dv != null:
+		dv.battle_focus = _aim_cam["focus"]
+		dv.battle_distance = _aim_cam["dist"]
+	_aim_cam = {}
+
+
+# ================================================================ framing
+
+const CLOSE_MIN_DIST := 7.5     # the closest a close-up gets (a one-on-one between disciples)
+const WIDE_MIN_DIST := 9.0      # the closest the whole-fight view gets
+
+
+## Frames the given fighters' nodes as tight as they fit inside the safe part of the screen
+## (under the top bar and the name plates, above the panels), never closer than min_dist.
+## Returns {focus, dist}, or {} when the camera isn't there to frame with.
+func _frame(nodes: Array, min_dist: float, cine: bool) -> Dictionary:
+	var dv = _diorama()
+	if dv == null or dv.rig == null or dv.rig.camera == null or nodes.is_empty():
+		return {}
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	var cam: Camera3D = dv.rig.camera
+	var b := Basis(Vector3.UP, deg_to_rad(dv.battle_yaw)) * Basis(Vector3.RIGHT, deg_to_rad(-dv.battle_pitch))
+	var right := b.x
+	var up := b.y
+	# every corner of every fighter's art, as it will stand to this camera (the art faces it)
+	var pts: Array = []
+	var centre := Vector3.ZERO
+	for n in nodes:
+		if not is_instance_valid(n):
+			continue
+		var g: Dictionary = n.art_box()
+		if g.is_empty():
+			continue
+		var bx: Rect2 = g["box"]
+		var pv: Vector2 = g["pivot"]
+		var px: float = g["px"]
+		for c in [bx.position, Vector2(bx.end.x, bx.position.y), Vector2(bx.position.x, bx.end.y), bx.end]:
+			pts.append(n.global_position + right * (c.x - pv.x) * px + up * (pv.y - c.y) * px)
+		centre += n.global_position
+	if pts.is_empty():
+		return {}
+	centre /= float(nodes.size())
+	# the safe box, in normalised device coordinates
+	var top := maxf((vs.y * LETTERBOX if cine else 0.0) + 30.0, 58.0)   # head markers; the top buttons
+	var bottom := vs.y - 290.0                                # the qi bar and the panels
+	var xm := 24.0
+	var nx0 := (xm / vs.x) * 2.0 - 1.0
+	var nx1 := ((vs.x - xm) / vs.x) * 2.0 - 1.0
+	var ny0 := 1.0 - (bottom / vs.y) * 2.0       # NDC y is up
+	var ny1 := 1.0 - (top / vs.y) * 2.0
+	var t := tan(deg_to_rad(cam.fov) * 0.5)
+	var aspect := vs.x / vs.y
+	var u: Array = []
+	for p in pts:
+		u.append(b.transposed() * (p - centre))
+	var fit := func(d: float):
+		var sx0 := -INF
+		var sx1 := INF
+		var sy0 := -INF
+		var sy1 := INF
+		for v in u:
+			var depth: float = d - v.z
+			if depth <= 0.5:
+				return null
+			var wx: float = depth * t * aspect
+			var wy: float = depth * t
+			sx0 = maxf(sx0, v.x - nx1 * wx)
+			sx1 = minf(sx1, v.x - nx0 * wx)
+			sy0 = maxf(sy0, v.y - ny1 * wy)
+			sy1 = minf(sy1, v.y - ny0 * wy)
+		if sx0 > sx1 or sy0 > sy1:
+			return null
+		return Vector2((sx0 + sx1) * 0.5, (sy0 + sy1) * 0.5)
+	var lo := min_dist
+	var hi := 60.0
+	var at = fit.call(lo)
+	if at == null:
+		if fit.call(hi) == null:
+			return {"focus": centre, "dist": hi}
+		for k in 24:
+			var mid := (lo + hi) * 0.5
+			if fit.call(mid) == null:
+				lo = mid
+			else:
+				hi = mid
+		lo = hi
+		at = fit.call(lo)
+	var s2: Vector2 = at
+	return {"focus": centre + right * s2.x + up * s2.y, "dist": lo}
+
+
+func _apply_frame(fr: Dictionary) -> bool:
+	if fr.is_empty():
+		return false
+	var dv = _diorama()
+	dv.battle_focus = fr["focus"]
+	dv.battle_distance = fr["dist"]
+	return true
+
+
+# ================================================================ film beats, letterbox, barks
+
+## Each attack gets its moment (live view, Slow or Normal speed): the camera closes in on the two,
+## the attacker holds the wind-up, swings, time slows as it lands, then the fight runs on.
+func _start_beat(e: Dictionary) -> bool:
+	if not _live or speed_i > 1 or not _batch.is_empty():
+		return false
+	if not need.is_empty():
+		return false        # an incoming blow you answer: the clash close-up covers it
+	var ae: Dictionary = _nodes.get(e["att"], {})
+	var de: Dictionary = _nodes.get(e.get("def", -1), {})
+	if not ae.has("f3d") or not de.has("f3d"):
+		return false
+	var dv = _diorama()
+	if dv == null:
+		return false
+	var an = ae["f3d"]
+	var dn = de["f3d"]
+	an.hold_windup(e.get("move") if e.get("move") is Dictionary else {}, _rng)
+	var keep: Dictionary = _beat_keep if not _beat_keep.is_empty() else {"focus": dv.battle_focus, "dist": dv.battle_distance}
+	_beat_keep = {}
+	_beat = {"att": an, "def": dn, "t0": Time.get_ticks_msec(), "phase": "windup",
+		"focus": keep["focus"], "dist": keep["dist"], "slow": 2.0 if speed_i == 0 else 1.0}
+	if not _apply_frame(_frame([an, dn], CLOSE_MIN_DIST, true)):
+		var big: bool = an.kind != "disciple" or dn.kind != "disciple"
+		dv.battle_focus = (an.position + dn.position) * 0.5 + Vector3(0, 0.5, 0)
+		dv.battle_distance = CLASH_DISTANCE + (2.5 if big else 0.0) + an.position.distance_to(dn.position) * 0.6
+	Sfx.play(self, "whoosh_in", -3.0, 0.03)
+	return true
+
+
+func _run_beat(delta: float) -> void:
+	if _beat.is_empty():
+		Engine.time_scale = 1.0
+		return
+	_beat["t"] = float(_beat.get("t", 0.0)) + delta / maxf(0.05, Engine.time_scale)   # real seconds
+	var t: float = float(_beat["t"]) / float(_beat["slow"])
+	match _beat["phase"]:
+		"windup":
+			if t >= BEAT_WINDUP:
+				if is_instance_valid(_beat["att"]):
+					_beat["att"].release_windup()
+				_beat["phase"] = "swing"
+		"swing":
+			if t >= BEAT_WINDUP + BEAT_IMPACT:
+				Engine.time_scale = SLOWMO
+				_beat["phase"] = "settle"     # lets the events (the hit itself) through
+		"settle":
+			if t >= BEAT_WINDUP + BEAT_IMPACT + 0.3:
+				Engine.time_scale = 1.0
+			if t >= BEAT_WINDUP + BEAT_IMPACT + BEAT_SETTLE:
+				_end_beat(false)
+	if _shake > 0.0 and _beat.has("focus"):
+		var dv = _diorama()
+		if dv != null and dv.battle_focus != null:
+			dv.battle_focus += Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)) * _shake * 0.35
+
+
+## next: another attack follows at once, so the camera stays in close.
+func _end_beat(next: bool) -> void:
+	if _beat.is_empty():
+		return
+	Engine.time_scale = 1.0
+	if is_instance_valid(_beat["att"]):
+		_beat["att"].release_windup()
+	var dv = _diorama()
+	if not next and dv != null:
+		dv.battle_focus = _beat["focus"]
+		dv.battle_distance = _beat["dist"]
+	var keep := {"focus": _beat["focus"], "dist": _beat["dist"]}
+	_beat = {}
+	if next:
+		_beat_keep = keep
+
+
+var _beat_keep := {}
+
+
+func _letterbox_h() -> float:
+	return get_viewport().get_visible_rect().size.y * LETTERBOX * ease(_bars_k, -2.0)
+
+
+func _update_bars(delta: float) -> void:
+	var want := 1.0 if (not _beat.is_empty() or not _clash.is_empty() or not _aim_cam.is_empty()) else 0.0
+	var rd := delta / maxf(0.05, Engine.time_scale)       # real time, so slow-mo doesn't drag them
+	_bars_k = move_toward(_bars_k, want, rd * 3.5)
+	_shake = maxf(0.0, _shake - rd)
+	_flash_k = maxf(0.0, _flash_k - rd * 3.0)
+	_flash_rect.modulate.a = _flash_k * 0.6
+	var h: float = _letterbox_h()
+	for b in _bars:
+		if b.get_meta("top"):
+			b.offset_top = 0.0
+			b.offset_bottom = h
+		else:
+			b.offset_top = -h
+			b.offset_bottom = 0.0
+		b.visible = h > 0.5
+
+
+# ---------------------------------------------------------------- barks
+
+const BARKS := {
+	"sword": ["Taste my blade!", "Falling Plum Strike!", "Your guard is full of holes!", "Hah!", "This ends now!",
+		"Eighteen Swallows Sword!", "Don't blink.", "Behold, the temple's sword!"],
+	"kungfu": ["Palm of the Iron Ox!", "Hyaa!", "Feel my qi!", "Crane Spreads Its Wings!", "Too slow!", "Taste my fist!"],
+	"beast": ["*ROARS*", "*a hiss like a kettle*", "*shrieks*", "*bellows*", "*snarls*"],
+	"team": ["Together, now!", "Brother, with me!", "As one!", "Now, sister!"],
+	"sever": ["Your limb is mine!", "Say farewell to that arm!"],
+	"hurt": ["Argh!", "Ngh...!", "Cursed...!", "You'll pay for that!", "Just a scratch!"],
+	"crit": ["Aaargh!", "Impossible...!", "My bones...!"],
+	"dodge": ["Too slow!", "Hmph. Predictable.", "Missed me!", "Is that all?"],
+	"block": ["Is that all?", "Steel meets steel!", "Weak!", "You'll have to do better."],
+	"sever_hit": ["MY ARM!", "Nooo...!", "Aaaaagh!"],
+	"flee": ["Retreat!", "This isn't over!"],
+	"beast_hurt": ["*howls*", "*screeches in pain*", "*roars in fury*"],
+}
+
+
+func _fighter(id) -> Object:
+	for f in battle.fighters:
+		if f.id == id:
+			return f
+	return null
+
+
+func _bark_for(e: Dictionary) -> void:
+	if not _batch.is_empty():
+		return
+	var k: String = e["kind"]
+	var who = null
+	var pool := ""
+	var always := false
+	match k:
+		"attack":
+			who = _fighter(e.get("att", -1))
+			if who != null:
+				var mv = e.get("move")
+				if who.kind == "beast":
+					pool = "beast"
+				elif mv is Dictionary and str(mv.get("kind", "")) == "kungfu":
+					pool = "kungfu"
+				else:
+					pool = "sword" if R.has_sword(who) else "kungfu"
+				if e["text"].find("sever") >= 0:
+					pool = "sever"
+					always = true
+		"team":
+			who = _fighter(e.get("att", -1))
+			pool = "team"
+			always = true
+		"crit", "cripple":
+			who = _fighter(e.get("target", -1))
+			pool = "crit"
+			always = true
+		"sever":
+			who = _fighter(e.get("target", -1))
+			pool = "sever_hit"
+			always = true
+		"dodge":
+			if e.get("miss", false):
+				who = _fighter(e.get("target", -1))
+				pool = "dodge"
+		"block":
+			who = _fighter(e.get("target", -1))
+			pool = "block"
+		_:
+			if e.has("dmg"):
+				who = _fighter(e.get("target", -1))
+				pool = "hurt"
+	if who == null or pool == "" or not who.alive() and pool != "sever_hit":
+		return
+	if who.kind == "beast" and pool in ["hurt", "crit", "sever_hit", "block", "dodge"]:
+		pool = "beast_hurt" if pool in ["hurt", "crit", "sever_hit"] else ""
+		if pool == "":
+			return
+	var now := Time.get_ticks_msec()
+	if not always and (_rng.randf() > 0.55 or now - int(_last_bark.get(who.id, -99999)) < 2500):
+		return
+	_last_bark[who.id] = now
+	var lines: Array = BARKS[pool]
+	_bark(who.id, lines[_rng.randi() % lines.size()])
+
+
+func _head_screen(id) -> Vector2:
+	var e: Dictionary = _nodes.get(id, {})
+	if e.is_empty():
+		return Vector2(-1000, -1000)
+	if e.has("f3d") and is_instance_valid(e["f3d"]):
+		var dv = _diorama()
+		if dv != null and dv.rig != null and dv.rig.camera != null:
+			var n = e["f3d"]
+			return dv.rig.camera.unproject_position(n.global_position + Vector3(0, n.head_height + 0.3, 0))
+	return _marker_at(e) + Vector2(0, -16)
+
+
+func _bark(id, text: String) -> void:
+	if not _nodes.has(id):
+		return
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(H.PAPER, 0.95)
+	sb.border_color = Color(0.35, 0.1, 0.06)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", sb)
+	var l := H.label(text, 16, Color(0.18, 0.06, 0.04))
+	p.add_child(l)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.set_meta("id", id)
+	p.set_meta("bark", true)
+	_plates.add_child(p)
+	p.modulate.a = 0.0
+	_place_bark(p)
+	var tw = create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.12)
+	tw.tween_interval(1.5)
+	tw.tween_property(p, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(p.queue_free)
+
+
+func _place_bark(p: Control) -> void:
+	var id = p.get_meta("id")
+	var at := _head_screen(id)
+	var lift := 14.0
+	p.position = at + Vector2(-p.size.x * 0.5, -p.size.y - lift)
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	p.position.x = clampf(p.position.x, 8.0, vs.x - p.size.x - 8.0)
+	p.position.y = clampf(p.position.y, maxf(56.0, _letterbox_h() + 4.0), vs.y - p.size.y - 220.0)
+
+
+func _place_barks() -> void:
+	for c in _plates.get_children():
+		if c.has_meta("bark") and is_instance_valid(c):
+			_place_bark(c)
+
+
+# ---------------------------------------------------------------- sound, effects, words
+
+func _start_music() -> void:
+	_stop_music()
+	if not _batch.is_empty():
+		return
+	_music = Sfx.music(self, _rng.randi())
+	if _music != null:
+		_music.volume_db = -40.0
+		_music.play()
+		create_tween().tween_property(_music, "volume_db", Sfx.MUSIC_DB, 1.5)
+
+
+func _stop_music() -> void:
+	if _music != null and is_instance_valid(_music):
+		var m := _music
+		var tw: Tween = create_tween()
+		tw.tween_property(m, "volume_db", -40.0, 0.6)
+		tw.tween_callback(m.queue_free)
+	_music = null
+
+
+func _sound_for(e: Dictionary) -> void:
+	if not _batch.is_empty() or speed_i > 2:
+		return
+	match e["kind"]:
+		"hit":
+			Sfx.play(self, "hit")
+		"crit":
+			if e.has("dmg"):
+				Sfx.play(self, "crit")
+		"sever":
+			Sfx.play(self, "sever")
+		"block":
+			Sfx.play(self, "clang")
+		"dodge":
+			if e.get("miss", false):
+				Sfx.play(self, "dodge")
+		"miss":
+			Sfx.play(self, "clang" if e["text"].find("blade") >= 0 or e["text"].find("grip") >= 0 else "dodge", -4.0)
+		"disarm":
+			Sfx.play(self, "clang")
+		"team":
+			if e.has("att"):
+				Sfx.play(self, "gong", -10.0, 0.0)
+
+
+var _num_re := RegEx.create_from_string("\\s*\\([^)]*\\d[^)]*\\)")
+
+
+## The chronicle tells the story, not the sums.
+func _story_text(e: Dictionary) -> String:
+	if e.has("dmg") and e["kind"] in ["hit", "crit"]:
+		var f = _fighter(e["target"])
+		var frac: float = float(e["dmg"]) / maxf(1.0, f.max_hp if f != null else 100.0)
+		var how := "a crushing blow" if frac >= 0.3 else ("a heavy blow" if frac >= 0.18 else ("a clean hit" if frac >= 0.07 else "a graze"))
+		var who: String = e["text"].split(" takes ")[0]
+		return "%s takes %s.%s" % [who, how, "  CRITICAL!" if e["kind"] == "crit" else ""]
+	return _num_re.sub(e["text"], "", true)
+
+
+## A pixelfx burst where the blow lands: a slash for blades, a bruise for fists, a claw for beasts,
+## a crit flash on top of a crushing blow.
+func _hit_fx(e: Dictionary) -> void:
+	if not _batch.is_empty():
+		return
+	var at := _chest_screen(e["target"])
+	if at.x < -500.0:
+		return
+	var att = _fighter(e.get("att", -1))
+	var mv = _last_move.get(e.get("att", -1))
+	var fx := "bruise"
+	if att != null:
+		if att.kind == "beast":
+			fx = "cut"
+		elif not (mv is Dictionary and str(mv.get("kind", "")) == "kungfu") and R.has_sword(att):
+			fx = "slash"
+	var names: Array = [fx]
+	if e["kind"] == "crit":
+		names.append("crit")
+	var flip: bool = att != null and att.side == "enemy"
+	for n in names:
+		var s = HitFX.spawn(_plates, n, at, flip, 1.0)
+		if s != null:
+			s.scale = Vector2(2.2, 2.2)
+			s.modulate = Color(1.6, 1.5, 1.4) if n != "crit" else Color(1.8, 1.2, 1.0)
+	_flash_k = 0.55 if e["kind"] == "crit" else 0.22
+	_flash_rect.color = Color(1.0, 0.85, 0.75) if e["kind"] == "crit" else Color(1, 1, 1)
+
+
+func _chest_screen(id) -> Vector2:
+	var e: Dictionary = _nodes.get(id, {})
+	if e.is_empty():
+		return Vector2(-1000, -1000)
+	if e.has("f3d") and is_instance_valid(e["f3d"]):
+		var dv = _diorama()
+		if dv != null and dv.rig != null and dv.rig.camera != null:
+			var n = e["f3d"]
+			return dv.rig.camera.unproject_position(n.global_position + Vector3(0, n.head_height * (0.55 if n.kind == "disciple" else 0.35), 0))
+	return _marker_at(e) + Vector2(0, float(e.get("head", 40.0)) * float(e.get("k", 1.0)) * 0.45)
 
 
 # ================================================================ many fights

@@ -167,6 +167,10 @@ func _material(kind: String) -> StandardMaterial3D:
 	m.alpha_scissor_threshold = 0.5
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	# Plants right in front of a low free camera dissolve instead of filling the view.
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	m.distance_fade_min_distance = 2.0
+	m.distance_fade_max_distance = 5.0
 	m.roughness = 0.9
 	return m
 

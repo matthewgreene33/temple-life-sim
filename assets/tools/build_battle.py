@@ -125,6 +125,7 @@ def build_body(name, verbose=True):
                 rows=[dict(anim=a, facing=s, frames=NF, fps=12) for a, s in ROWS],
                 layers=sorted(keys), sword=[a for a in ANIMS if a in D.SWORD_ATTACKS or a in D.STANCES])
     meta['grips'] = grips(name)
+    meta['joints'] = joints(name)
     json.dump(meta, open(os.path.join(out, 'sheet.json'), 'w'), indent=1)
     return out
 
@@ -154,10 +155,35 @@ def grips(name):
     return out
 
 
+JOINTS = ['head', 'neck', 'chest', 'pelvis', 'shoulderL', 'elbowL', 'handL', 'shoulderR', 'elbowR', 'handR',
+          'hipL', 'kneeL', 'ankleL', 'hipR', 'kneeR', 'ankleR']
+
+
+def joints(name):
+    """Where the skeleton's joints sit on every battle frame, for aiming at a body part with the
+    mouse: {anim: {side: [{joint: [x, y, depth]}, ...]}} in sprite pixels from the model's
+    origin, in the battle camera's view (as grips). Also cheap: poses only."""
+    from sdf3d import Camera
+    shape, build = name.rsplit('_', 1)
+    b = D.body_shape(shape, build)
+    out = {}
+    for anim in ANIMS:
+        for side, yaw in SIDES.items():
+            cam = Camera(W, H, PIVOT, yaw=yaw, pitch=PITCH)
+            fr = []
+            for f in range(NF):
+                J = D.pose(b, anim, f, NF)
+                fr.append({j: [round(float(np.asarray(J[j]) @ v * (cam.scale if k < 2 else cam.scale)), 2)
+                               for k, v in enumerate((cam.right, cam.up, cam.fwd))] for j in JOINTS})
+            out.setdefault(anim, {})[side] = fr
+    return out
+
+
 def add_grips(name):
     path = os.path.join(BD.OUT, name, 'battle', 'sheet.json')
     meta = json.load(open(path))
     meta['grips'] = grips(name)
+    meta['joints'] = joints(name)
     json.dump(meta, open(path, 'w'), indent=1)
 
 
