@@ -39,7 +39,8 @@ func _process(delta: float) -> void:
 		w.flash = maxf(0.0, w.flash - delta)
 	_flash_rect.color = Color(1, 1, 0.95, minf(0.55, w.flash))
 	_label.text = w.summary() + ("  ·  QUARANTINE" if outdoors.medicine.quarantine else "")
-	queue_redraw()
+	if not FlatView.hidden:
+		queue_redraw()
 
 
 func _draw() -> void:
