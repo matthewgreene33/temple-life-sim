@@ -26,6 +26,7 @@ func _place(sim, t: Vector2i) -> void:
 	var p = sim.mode.player
 	p._abort()
 	p.tile = t
+	p.pos = sim.map.tile_center(t)
 	p.facing = Vector2i(0, 1)
 
 
@@ -194,7 +195,7 @@ func test_player_joins_the_cast() -> void:
 	H.stop(sim)
 
 
-func test_four_way_walking() -> void:
+func test_free_walking() -> void:
 	var sim = _start()
 	if sim == null:
 		return
@@ -202,15 +203,46 @@ func test_four_way_walking() -> void:
 	var p = sim.mode.player
 	_place(sim, sim.map.BOARD_FRONT + Vector2i(0, 1))
 	var start: Vector2i = p.tile
-	p.drive(Vector2i(1, 0), 0.0, 4.0)
-	p.drive(Vector2i(1, 0), 0.5, 4.0)    # finish the step
+	var start_px: Vector2 = p.pos
+	p.drive(Vector2(1, 0), 0.0, 4.0)
+	assert_eq(p.pos, start_px, "no time, no walking")
+	p.drive(Vector2(1, 0), 0.125, 4.0)   # half a tile
+	assert_between(p.pos.x, start_px.x + 15.99, start_px.x + 16.01, "walks in pixels, not whole tiles")
+	p.drive(Vector2(1, 0), 0.125, 4.0)
 	assert_eq(p.tile, start + Vector2i(1, 0), "walked one tile east")
 	assert_eq(p.facing, Vector2i(1, 0), "faces east")
+	# Diagonals: two keys at once.
+	var before: Vector2 = p.pos
+	p.drive(Vector2(1, 1).normalized(), 0.05, 4.0)
+	assert_true(p.pos.x > before.x and p.pos.y > before.y, "walks diagonally")
 	# Walls stop you.
 	_place(sim, Vector2i(1, 15))
-	p.drive(Vector2i(-1, 0), 0.0, 4.0)
-	p.drive(Vector2i(-1, 0), 0.5, 4.0)
+	p.drive(Vector2(-1, 0), 0.5, 4.0)
 	assert_eq(p.tile, Vector2i(1, 15), "can't walk into the outer wall")
+	H.stop(sim)
+
+
+func test_player_cannot_walk_through_people() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	_to_minute(sim, 330.0)
+	var p = sim.mode.player
+	var at: Vector2i = sim.map.BOARD_FRONT + Vector2i(0, 1)
+	_place(sim, at)
+	var who = null
+	for c in sim.cast:
+		if c != p and not c.is_down() and not c.dead and not c.gone and sim.map.walkable(at + Vector2i(1, 0)):
+			who = c
+			break
+	if who == null:
+		fail("no one to bump into")
+		return
+	who._abort()
+	who.tile = at + Vector2i(1, 0)
+	who.pos = sim.map.tile_center(who.tile)
+	p.drive(Vector2(1, 0), 0.5, 4.0)
+	assert_true(p.pos.distance_to(who.pos) >= who.BODY_GAP - 0.01, "stopped at their shoulder (%.1f px apart)" % p.pos.distance_to(who.pos))
 	H.stop(sim)
 
 
@@ -227,7 +259,7 @@ func test_context_orders_walk_and_pray() -> void:
 	m._order({"kind": "walk", "tile": goal})
 	var guard := 0
 	while (not m._pending.is_empty() or p.tile != goal) and guard < 40:
-		var dir: Vector2i = m._auto_direction()
+		var dir: Vector2 = m._auto_direction()
 		p.drive(dir, 1.0, 4.0)
 		guard += 1
 	assert_eq(p.tile, goal, "click-to-walk arrives")

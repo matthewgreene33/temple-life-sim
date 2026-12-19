@@ -33,10 +33,15 @@ static func plan_for(d, key: String) -> Array:
 		"fight_fire":
 			var well := _well(d.map)
 			var plan: Array = []
+			# Pick each spot only when setting off for it, from the ones nobody has taken yet, so a
+			# bucket line spreads round the well and the fire instead of stacking on one tile.
 			if well.x >= 0:
-				plan.append({"walk": well, "text": "Running to the well for a bucket"})
+				plan.append({"call": func() -> Array:
+					return [{"walk": _spread(d, well, Callable()), "text": "Running to the well for a bucket"}]})
 				plan.append({"act": "fetch_water", "mins": 1.0, "text": "Hauling up a bucket of water"})
-			plan.append({"walk": stand, "text": "Carrying water to the fire in the %s" % j["room"]})
+			var not_burning := func(c: Vector2i) -> bool: return not env.is_burning(c)
+			plan.append({"call": func() -> Array:
+				return [{"walk": _spread(d, stand, not_burning), "text": "Carrying water to the fire in the %s" % j["room"]}]})
 			plan.append({"act": "douse", "mins": 1.0, "text": "Throwing water on the flames", "done": work})
 			return plan
 		"vent_room":
@@ -49,6 +54,10 @@ static func plan_for(d, key: String) -> Array:
 			return [{"walk": stand, "text": "Carrying tools to a broken wall"},
 				{"act": "repair", "mins": 20.0, "text": "Mending a broken wall", "done": work}]
 	return []
+
+
+static func _spread(d, t: Vector2i, ok: Callable) -> Vector2i:
+	return d.free_spot_near(t, 2, ok) if d.has_method("free_spot_near") else t
 
 
 static func _well(map) -> Vector2i:
