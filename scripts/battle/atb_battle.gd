@@ -20,6 +20,7 @@ var minute := 0
 var events: Array = []    # {t, text, kind, att, target, dmg, miss}
 var pending = null        # an attack waiting on a reaction
 var wait_turn = null      # a player fighter whose turn it is
+var combo_f = null        # a player fighter whose attack just landed with qi to spare: offer the next blow
 var result := {}
 var queue: Array = []
 
@@ -70,6 +71,12 @@ func step(max_ticks := 1000000) -> Dictionary:
 			return {"need": "react", "pending": pending}
 		if wait_turn != null:
 			return {"need": "turn", "f": wait_turn}
+		if combo_f != null:
+			var cf = combo_f
+			combo_f = null
+			if cf.alive() and cf.atb >= T.attackCost and not (cf.team != null and cf.team.get("waiting", false)):
+				wait_turn = cf
+				return {"need": "turn", "f": cf, "combo": true}
 		var ready := fighters.filter(func(f): return f.alive() and wants_to_act(f))
 		if not ready.is_empty():
 			ready.sort_custom(func(a, b): return a.atb > b.atb if a.atb != b.atb else a.stats.footwork > b.stats.footwork)
@@ -182,6 +189,8 @@ func do_turn(f, c: Dictionary) -> void:
 			f.dishonour += 1
 			say("%s breaks the duel's terms! Everyone saw it. (A crime under temple law.)" % f.name, "crime")
 	f.atb -= T.attackCost
+	if f.control == "player" and f.atb >= T.attackCost:
+		combo_f = f     # once this blow is done, they may chain another (or pass and keep the qi)
 	declare(f, c)
 
 ## Declare an attack; pause for any reaction the player can make.

@@ -19,23 +19,20 @@ func _duel(sim) -> Dictionary:
 	return sim.combat.fights[sim.combat.fights.size() - 1]
 
 
-func test_fighters_take_turns() -> void:
+func test_duel_blows_come_from_the_duellists_on_atb_turns() -> void:
 	var sim := H.start(tree, 4242)
 	var got: Array = []
 	sim.combat.blow.connect(func(info): got.append(info))
 	var f := _duel(sim)
-	for i in 12:
+	var atts := {}
+	for i in 30:
 		if not sim.combat.fights.has(f):
 			break
-		got.clear()
-		var before = f.get("next", null)
 		sim.combat._fight_round(f)
-		var atts := {}
-		for g in got:
-			atts[g["att"]] = true
-		assert_true(atts.size() <= 1, "only one fighter acts per round")
-		if before != null:
-			assert_true(f["next"] != before, "the turn passes to the other fighter")
+	for g in got:
+		assert_true(g["att"] == f["a"] or g["att"] == f["b"], "only the duellists strike")
+		atts[g["att"]] = true
+	assert_eq(atts.size(), 2, "both get their turns as their qi fills")
 	H.stop(sim)
 
 
