@@ -4,10 +4,13 @@ extends Node3D
 ## all stay in environment_sim.gd, so changes to the fire rules show up here on their own.
 ##
 ##   * Each burning tile gets a pixel-art flame card (the flame shader the lanterns use), sized
-##     by how hard it burns.
+##     by how hard it burns. All the flames are one MultiMesh, so a burning hall is one draw
+##     call, not one per tile; each flame's own seed and speed ride in its instance data.
 ##   * Burning tiles are grouped into 4x4 blocks, each lit by one flickering light, so a big
 ##     blaze doesn't add hundreds of lights.
-##   * Smoke is soft grey puffs, one per smoky tile, darker and thicker the denser it is.
+##   * Smoke is soft grey puffs rising from the smoky tiles, darker and thicker the denser it is.
+##     The puffs are GPU particles: the script only hands over where the smoke is (an emission
+##     texture, five times a second) and the graphics card spawns, lifts and fades them.
 ##   * Burnt ground is darkened, rubble shows as broken stone.
 
 const FLAME_SHADER := preload("res://shaders/hd2d/flame.gdshader")
@@ -17,12 +20,18 @@ const UPDATE_EVERY := 0.2      # seconds between reads of the sim
 const BLOCK := 4               # tiles per side of one fire light's area
 const MAX_LIGHTS := 16
 const SMOKE_MIN := 0.04        # lighter smoke than this isn't drawn (the flat map's cut-off is similar)
+const SMOKE_MAX_PUFFS := 1500  # GPU particle budget for all the smoke on the map
+const SMOKE_LIFE := 3.5        # seconds a puff lives
 
 var env
 var _t := 0.0
-var _flames := {}              # tile index -> MeshInstance3D
+var _flames: MultiMeshInstance3D   # every flame on the map
 var _lights := {}              # block Vector2i -> OmniLight3D
-var _smoke: MultiMeshInstance3D
+var _smoke: GPUParticles3D
+var _smoke_points: Image       # emission positions (RGBF), packed at the front
+var _smoke_cols: Image         # emission tint and opacity, same order
+var _smoke_points_tex: ImageTexture
+var _smoke_cols_tex: ImageTexture
 var _scorch: MultiMeshInstance3D
 var _rubble: MultiMeshInstance3D
 var _scorch_count := -1
@@ -33,7 +42,9 @@ var _clock := 0.0
 func build(p_env) -> void:
 	env = p_env
 	_noise.frequency = 2.0
-	_smoke = _multimesh(_smoke_mesh())
+	_flames = _multimesh(_flame_mesh())
+	_flames.multimesh.use_custom_data = true
+	_smoke = _make_smoke()
 	_scorch = _multimesh(_ground_mesh(Color(0.06, 0.045, 0.035, 0.7)))
 	_rubble = _multimesh(_rubble_mesh())
 	_refresh()
@@ -62,64 +73,65 @@ func _refresh() -> void:
 	# Flames and the lights over each block of burning tiles.
 	var heat := {}                 # block -> summed fire intensity
 	var centre := {}               # block -> summed position (for the light's spot)
-	var seen := {}
-	if env._active_fire > 0 or not _flames.is_empty():
+	var fmm := _flames.multimesh
+	if env._active_fire > 0 or fmm.instance_count > 0:
+		var burning := PackedInt32Array()
 		for i in W * H:
+			if fire[i] > 0.0:
+				burning.append(i)
+		fmm.instance_count = burning.size()
+		for k in burning.size():
+			var i: int = burning[k]
 			var f: float = fire[i]
-			if f <= 0.0:
-				continue
-			seen[i] = true
 			var t := Vector2i(i % W, i / W)
-			var m: MeshInstance3D = _flames.get(i)
-			if m == null:
-				m = _make_flame(t)
-				_flames[i] = m
 			var s := 0.55 + f * 0.65
-			m.scale = Vector3(s, s, s)
+			# A little jitter so a burning hall doesn't look like a grid of identical flames.
+			var h := (t.x * 73856093) ^ (t.y * 19349663)
+			var pos := Vector3(t.x + 0.5 + float(h % 7 - 3) * 0.05, 0.0, t.y + 0.5 + float((h >> 3) % 7 - 3) * 0.05)
+			fmm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(s, s, s)), pos))
+			# Seed and speed from the tile, so a flame keeps its own flicker from one read to the next.
+			fmm.set_instance_custom_data(k, Color(float(h & 1023) / 1023.0, 0.8 + float((h >> 10) & 255) / 255.0 * 0.45, 0, 0))
 			var b := Vector2i(t.x / BLOCK, t.y / BLOCK)
 			heat[b] = float(heat.get(b, 0.0)) + f
 			centre[b] = (centre.get(b, Vector3.ZERO) as Vector3) + Vector3(t.x + 0.5, 0.0, t.y + 0.5) * f
-	for i in _flames.keys():
-		if not seen.has(i):
-			_flames[i].queue_free()
-			_flames.erase(i)
 	_place_lights(heat, centre)
 
-	# Smoke: rebuilt each read, it moves every minute of sim time.
-	var puffs: Array = []
+	# Smoke: where it is now goes to the GPU, which spawns, lifts and fades the puffs.
+	var n := 0
 	if env._smoke_total >= 0.0005:
 		for i in W * H:
 			var d: float = smoke[i]
-			if d >= SMOKE_MIN:
-				puffs.append([i, d])
-	var mm := _smoke.multimesh
-	mm.instance_count = puffs.size()
-	for k in puffs.size():
-		var i: int = puffs[k][0]
-		var d: float = puffs[k][1]
-		var dark := clampf(d, 0.0, 1.0)
-		var col := Color(0.6, 0.58, 0.55).lerp(Color(0.13, 0.12, 0.11), dark)
-		col.a = clampf(d * 0.7, 0.08, 0.8)
-		var size := 1.3 + clampf(d, 0.0, 1.5) * 0.5
-		var h := 0.9 + clampf(d, 0.0, 1.5) * 0.9 + float((i * 7919) % 5) * 0.08
-		var pos := Vector3(i % W + 0.5, h, i / W + 0.5)
-		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(size, size, size)), pos))
-		mm.set_instance_color(k, col)
+			if d < SMOKE_MIN:
+				continue
+			var dark := clampf(d, 0.0, 1.0)
+			var col := Color(0.6, 0.58, 0.55).lerp(Color(0.13, 0.12, 0.11), dark)
+			col.a = clampf(d * 0.7, 0.08, 0.8)
+			var h := 0.6 + clampf(d, 0.0, 1.5) * 0.6 + float((i * 7919) % 5) * 0.08
+			_smoke_points.set_pixel(n, 0, Color(i % W + 0.5, h, i / W + 0.5))
+			_smoke_cols.set_pixel(n, 0, col)
+			n += 1
+	var pm := _smoke.process_material as ParticleProcessMaterial
+	if n > 0:
+		_smoke_points_tex.update(_smoke_points)
+		_smoke_cols_tex.update(_smoke_cols)
+		pm.emission_point_count = n
+		# About one and a half puffs alive over each smoky tile, more where it's thick.
+		_smoke.amount_ratio = clampf(float(n) * 1.5 / SMOKE_MAX_PUFFS, 0.0, 1.0)
+		var w := wind_drift()
+		pm.direction = Vector3(w.x, 1.0, w.y)
+	_smoke.emitting = n > 0
 
 	# Burnt ground and rubble change rarely: rebuild only when the count of marked tiles moves.
 	var charred: PackedByteArray = env.charred
-	var marks := 0
-	for c in charred:
-		marks += c
-	var rubble_tiles: Array = []
-	for i in W * H:
-		if env.mat[i] == env.M_RUBBLE:
-			rubble_tiles.append(i)
-	if marks + rubble_tiles.size() * 100000 != _scorch_count:
-		_scorch_count = marks + rubble_tiles.size() * 100000
+	var count: int = charred.count(1) + env.mat.count(env.M_RUBBLE) * 100000
+	if count != _scorch_count:
+		_scorch_count = count
+		var rubble_tiles: Array = []
 		var burnt: Array = []
 		for i in W * H:
-			if charred[i] == 1 and env.mat[i] != env.M_RUBBLE:
+			if env.mat[i] == env.M_RUBBLE:
+				rubble_tiles.append(i)
+			elif charred[i] == 1:
 				burnt.append(i)
 		_fill_tiles(_scorch.multimesh, burnt, 0.025, W)
 		_fill_tiles(_rubble.multimesh, rubble_tiles, 0.0, W)
@@ -161,24 +173,75 @@ func _flicker() -> void:
 		l.light_energy = float(l.get_meta("base", 2.0)) * (1.0 + n * 0.5)
 
 
-func _make_flame(t: Vector2i) -> MeshInstance3D:
+## The flame card every burning tile shares (the lanterns' flame shader, batched).
+func _flame_mesh() -> Mesh:
 	var fm := QuadMesh.new()
 	fm.size = Vector2(0.9, 1.35)
 	fm.center_offset = Vector3(0, 0.675, 0)
-	var m := MeshInstance3D.new()
-	m.mesh = fm
 	var mat := ShaderMaterial.new()
 	mat.shader = FLAME_SHADER
-	mat.set_shader_parameter("seed", randf())
+	mat.set_shader_parameter("batched", true)
 	mat.set_shader_parameter("pixels", 14.0)
-	mat.set_shader_parameter("speed", randf_range(0.8, 1.25))
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# A little jitter so a burning hall doesn't look like a grid of identical flames.
-	var h := (t.x * 73856093) ^ (t.y * 19349663)
-	m.position = Vector3(t.x + 0.5 + float(h % 7 - 3) * 0.05, 0.0, t.y + 0.5 + float((h >> 3) % 7 - 3) * 0.05)
-	add_child(m)
-	return m
+	fm.material = mat
+	return fm
+
+
+## Which way the wind pushes the smoke (x, z), from the weather, gently.
+func wind_drift() -> Vector2:
+	if env.has_method("wind_vector") and env.has_method("wind"):
+		var v: Vector2i = env.wind_vector()
+		return Vector2(v.x, v.y) * clampf(float(env.wind()) * 0.08, 0.0, 0.6)
+	return Vector2.ZERO
+
+
+## The smoke: GPU particles spawned at the points the script hands over in _refresh.
+func _make_smoke() -> GPUParticles3D:
+	var n: int = maxi(env.W * env.H, 1)
+	_smoke_points = Image.create(n, 1, false, Image.FORMAT_RGBF)
+	_smoke_cols = Image.create(n, 1, false, Image.FORMAT_RGBA8)
+	_smoke_points_tex = ImageTexture.create_from_image(_smoke_points)
+	_smoke_cols_tex = ImageTexture.create_from_image(_smoke_cols)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINTS
+	pm.emission_point_texture = _smoke_points_tex
+	pm.emission_color_texture = _smoke_cols_tex
+	pm.emission_point_count = 0
+	pm.direction = Vector3.UP
+	pm.spread = 12.0
+	pm.initial_velocity_min = 0.25
+	pm.initial_velocity_max = 0.45
+	pm.gravity = Vector3.ZERO
+	pm.damping_min = 0.02
+	pm.damping_max = 0.05
+	pm.scale_min = 1.3
+	pm.scale_max = 2.0
+	var grow := Curve.new()          # puffs swell as they rise
+	grow.add_point(Vector2(0.0, 0.6))
+	grow.add_point(Vector2(1.0, 1.0))
+	var gt := CurveTexture.new()
+	gt.curve = grow
+	pm.scale_curve = gt
+	var fade := Gradient.new()       # fade in, hold, fade out
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.15, Color(1, 1, 1, 1))
+	fade.add_point(0.6, Color(1, 1, 1, 0.85))
+	var ft := GradientTexture1D.new()
+	ft.gradient = fade
+	pm.color_ramp = ft
+	var p := GPUParticles3D.new()
+	p.process_material = pm
+	p.draw_pass_1 = _smoke_mesh()
+	p.amount = SMOKE_MAX_PUFFS
+	p.amount_ratio = 0.0
+	p.lifetime = SMOKE_LIFE
+	p.randomness = 0.3
+	p.local_coords = false
+	p.emitting = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-2, -1, -2), Vector3(env.W + 4, 10, env.H + 4))
+	add_child(p)
+	return p
 
 
 func _multimesh(mesh: Mesh) -> MultiMeshInstance3D:
@@ -202,7 +265,7 @@ func _fill_tiles(mm: MultiMesh, tiles: Array, y: float, W: int) -> void:
 
 
 ## A soft round puff that always faces the camera (shaders/hd2d/smoke_puff.gdshader: the
-## standard billboard mode ignores each MultiMesh instance's position).
+## standard billboard mode ignores each particle's own position).
 func _smoke_mesh() -> Mesh:
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
