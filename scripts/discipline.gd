@@ -338,7 +338,7 @@ func punish_offence(d, tier: String, why: String, expel := false) -> bool:
 	d.mood = maxf(-1.0, d.mood - {"minor": 0.15, "serious": 0.3, "grave": 0.5}[tier])
 	var out := false
 	if expel:
-		L["merit"] = int(L["merit"]) - 5
+		_dock(d, 5)
 		d.face -= 0.4
 		sim.log_event("Sentence for %s (%s): [b]expulsion down the mountain[/b]." % [sim.link(d), why], true)
 		sentences[d.id] = [{"kind": "expel", "mins": 0.0, "text": "expulsion down the mountain"}]
@@ -382,17 +382,23 @@ func start_sentence(d) -> void:
 		sim.ui.toast("Your sentence: %s." % sentences[d.id][0]["text"], 7.0)
 
 
+## A merit penalty lands in the Ledger and on the merit rank exams use (progression.gd).
+func _dock(d, n: int) -> void:
+	ledger[d.id]["merit"] = int(ledger[d.id]["merit"]) - n
+	d.merit = maxf(0.0, d.merit - float(n))
+
+
 func _sentence(d, tier: String, why: String, mercy := false, counts := true) -> void:
 	var L: Dictionary = ledger[d.id]
 	if tier == "serious" and counts:
 		L["serious"] = int(L["serious"]) + 1
-		L["merit"] = int(L["merit"]) - 2
+		_dock(d, 2)
 		if int(L["serious"]) >= int(rules["serious_to_grave"]):
 			L["serious"] = 0
 			sim.log_event("%s has too many serious faults. The Hall treats it as grave." % sim.link(d), true)
 			tier = "grave"
 	if tier == "grave":
-		L["merit"] = int(L["merit"]) - 5
+		_dock(d, 5)
 	var pun: Dictionary = punish[tier].duplicate()
 	if mercy and float(pun["mins"]) > 0.0:
 		pun["mins"] = float(pun["mins"]) * 0.5
@@ -526,7 +532,8 @@ func file_case(accuser, accused, charge: String, it, evidence: Array, false_clai
 		charge_text = "sleeping through chores"
 	var dnum: int = sim.day() + (1 if sim.minute_of_day() > HEARING_START - 90.0 else 0)
 	var c := {"id": _case_id, "charge": charge, "charge_text": charge_text, "accuser": accuser.id, "accused": accused.id, "item": it,
-		"evidence": evidence.duplicate(true), "status": "investigating", "day": dnum, "searched": false, "false": false_claim, "found": false}
+		"evidence": evidence.duplicate(true), "status": "investigating", "day": dnum, "searched": false, "false": false_claim, "found": false,
+		"rec": sim.crime.record_for(it) if it != null else {}}   # word.gd may settle this theft first
 	cases.append(c)
 	ledger[accused.id]["status"] = "accused"
 	accuser.say("I bring this to the Hall.")
@@ -711,6 +718,10 @@ func _hold_hearing(cs: Dictionary) -> void:
 	cs["status"] = "closed"
 	var accused = sim.by_id[cs["accused"]]
 	var accuser = sim.by_id[cs["accuser"]]
+	if bool(cs.get("rec", {}).get("resolved", false)):
+		# An Elder already judged this theft on a witness's word (word.gd): one crime, one punishment.
+		sim.log_event("The Hall sets aside %s's complaint against %s: an Elder has already judged the matter." % [sim.link(accuser), sim.link(accused)], true)
+		return
 	var it = cs["item"]
 	var rec: Dictionary = sim.crime.record_for(it) if it != null else {}
 	var truly_guilty: bool = (not rec.is_empty() and int(rec["thief"]) == accused.id) and not cs["false"]
@@ -800,7 +811,7 @@ func _hold_hearing(cs: Dictionary) -> void:
 			sim.crime._return_item(it, sim.by_id[it["owner"]], "The Hall returns the %s to %s." % [it["name"], sim.link(sim.by_id[it["owner"]])])
 		elif it != null and not cs["found"]:
 			sim.log_event("The %s is not found. %s must repay its worth from their merit." % [it["name"], sim.link(accused)], true)
-			ledger[accused.id]["merit"] = int(ledger[accused.id]["merit"]) - int(it["value"])
+			_dock(accused, int(it["value"]))
 		if not rec.is_empty() and truly_guilty:
 			rec["resolved"] = true
 		accused.scheme = {}

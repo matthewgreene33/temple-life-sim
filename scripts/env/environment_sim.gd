@@ -1125,7 +1125,8 @@ func _check_ruin() -> void:
 		blame = last_culprit.short_name()
 	_emit("ruin", {"cause": cause_text, "blame": blame}, "")
 	if sim != null and sim.has_method("end_season"):
-		sim.end_season("ruin", cause_text, blame)
+		sim.log_event("[b]%s[/b]" % cause_text, true)
+		sim.end_season("ruin", "fire", blame)   # the RUINS key, so the fire ending and scorched ruins follow
 
 
 func _room_name(rid: String) -> String:

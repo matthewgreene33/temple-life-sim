@@ -254,12 +254,17 @@ func sabotage(i: int, amount: float, by = null) -> void:
 
 func _break_seal(i: int) -> void:
 	var where := "The Guardian Array" if i < 0 else "The %s" % nodes[i]["name"]
-	var cause := "%s fails. The seal breaks, and %s rises from beneath the temple." % [where, sealed_thing]
-	structures.end_in_ruin(cause, _blame())
+	var b := _blame()
+	structures.end_in_ruin("seal", "%s fails. The seal breaks, and %s rises from beneath the temple. %s" % [where, sealed_thing, b[1]], b[0])
 
 
-## The Chronicle wants a name.
-func _blame() -> String:
+## The Chronicle wants a name: [who, why]. A saboteur who chipped the stones (hidden_hearts.gd)
+## comes before a neglectful Master of Works.
+func _blame() -> Array:
+	var season = sim.get("season")
+	var villain: String = season.hearts.blame_for("seal") if season != null and season.hearts != null else ""
+	if villain != "":
+		return [villain, "Someone chipped at the stones in the dark."]
 	var m_o = structures.master_of_works()
 	var now: float = sim.total_minutes
 	var recent := 0.0
@@ -268,10 +273,10 @@ func _blame() -> String:
 	if m_o != null:
 		var n := int(tended_by.get(m_o.id, 0))
 		if n == 0:
-			return "The Chronicle blames %s, Master of Works, who never once tended the Array." % m_o.full_title()
+			return [m_o.full_title(), "The Master of Works never once tended the Array."]
 		if now - recent > 2880.0:
-			return "The Chronicle blames %s, Master of Works, for letting the nodes go untended for days." % m_o.full_title()
-	return "The Chronicle blames the whole temple: everyone thought somebody else would see to it."
+			return [m_o.full_title(), "The Master of Works let the stones go untended for days."]
+	return ["the whole temple", "Everyone thought somebody else would see to it."]
 
 
 # ---------------------------------------------------------------- inspect and drawing

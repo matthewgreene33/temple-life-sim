@@ -1108,30 +1108,13 @@ func describe_tile(t: Vector2i) -> String:
 
 # ---------------------------------------------------------------- Ruin
 
-func end_in_ruin(cause: String, blame: String) -> void:
+## key is a season.gd RUINS key ("seal"); text is the feed line; blame is a name or "".
+func end_in_ruin(key: String, text: String, blame: String) -> void:
 	if ruined:
 		return
 	ruined = true
-	sim.log_event("[b][color=#ff6060]RUIN.[/color][/b] %s %s" % [cause, blame], true)
-	if sim.has_method("end_season"):
-		sim.end_season("ruin", cause, blame)
-		return
-	sim.set_speed(0)
-	var shade := ColorRect.new()
-	shade.color = Color(0.15, 0.02, 0.02, 0.72)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay.add_child(shade)
-	var l := Label.new()
-	l.text = "The Season ends in Ruin\n\n%s\n%s\n\nDay %d. Press R for a new Season." % [cause, blame, sim.day()]
-	l.add_theme_font_size_override("font_size", 26)
-	l.add_theme_color_override("font_color", Color(1, 0.85, 0.7))
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay.add_child(l)
+	sim.log_event("[b][color=#ff6060]RUIN.[/color][/b] %s" % text, true)
+	sim.end_season("ruin", key, blame)
 
 
 # ---------------------------------------------------------------- drawing (placeholder art)
