@@ -908,7 +908,7 @@ func _on_env_event(kind: String, data: Dictionary) -> void:
 		"chimney_swept":
 			log_event("Someone sweeps the chimney clean.", true)
 		"object_burned":
-			log_event("The %s in the %s burns to ash." % [data.get("object", "thing"), room], true)
+			log_event("The %s in the %s burns to ash." % [str(data.get("object", "thing")).replace("_", " "), room], true)
 		"room_vented":
 			var by = data.get("by")
 			log_event("%s throws open the doors and windows of the %s." % [link(by) if by != null else "Someone", room], true)

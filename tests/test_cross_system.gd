@@ -80,6 +80,8 @@ func test_a_returned_item_still_gets_its_hearing() -> void:
 	sim.law._hold_hearing(t[3])
 	var joined := "\n".join(H.plain_feed(sim).slice(n))
 	assert_true("Hall of Discipline sits" in joined, "the hearing is held")
+	assert_false("did not do it" in joined, "the real thief is not called innocent")
+	assert_false("walks free." in joined and not "(They did it.)" in joined, "an acquittal still knows the truth")
 	H.stop(sim)
 
 

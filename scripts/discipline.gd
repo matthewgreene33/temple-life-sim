@@ -723,7 +723,8 @@ func _hold_hearing(cs: Dictionary) -> void:
 		sim.log_event("The Hall sets aside %s's complaint against %s: an Elder has already judged the matter." % [sim.link(accuser), sim.link(accused)], true)
 		return
 	var it = cs["item"]
-	var rec: Dictionary = sim.crime.record_for(it) if it != null else {}
+	# The theft as it was when filed: a stash found and returned since then closes the record, not the truth.
+	var rec: Dictionary = cs.get("rec", {}) if not cs.get("rec", {}).is_empty() else (sim.crime.record_for(it) if it != null else {})
 	var truly_guilty: bool = (not rec.is_empty() and int(rec["thief"]) == accused.id) and not cs["false"]
 	var j = judge
 	sim.log_event("[b]The Hall of Discipline sits.[/b] %s is accused of %s by %s." % [sim.link(accused), cs["charge_text"], sim.link(accuser)], true)
