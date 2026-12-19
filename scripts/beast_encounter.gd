@@ -166,6 +166,16 @@ func _build(spec: Dictionary):
 func custom_spec(seed_in: int) -> Dictionary:
 	if customs.has(seed_in):
 		return customs[seed_in]
+	# A ready-made new-art serpent (season_beasts.gd starters), e.g. after loading a save.
+	if sim != null and sim.get("season_seed") != null:
+		var fb := SeasonBeasts.first_beast(int(sim.season_seed))
+		if not fb.is_empty() and int(fb["seed"]) == seed_in:
+			customs[seed_in] = fb
+			return fb
+		for st in SeasonBeasts.starters(int(sim.season_seed)):
+			if int(st["seed"]) == seed_in:
+				customs[seed_in] = st
+				return st
 	if GameSetup.active:
 		for m in GameSetup.monsters:
 			if int(m.get("seed", 0)) == seed_in:
@@ -192,13 +202,42 @@ func _choose_next() -> Dictionary:
 	# Monster Builder (season_beasts.gd), else one from the game's own generator.
 	var first: bool = sim.beasts_seen == 0
 	var fallback_seed := rng.randi()
-	if not first:
+	if first:
+		# The first beast is always a small serpent, drawn in the new art from the start.
+		var fb := SeasonBeasts.first_beast(int(sim.season_seed))
+		if not fb.is_empty():
+			customs[int(fb["seed"])] = fb
+			return {"seed": int(fb["seed"]), "first": false}
+	else:
 		var pick := _next_season_beast()
 		season_picks.append(pick)
 		if not pick.is_empty():
 			customs[int(pick["seed"])] = pick
 			return {"seed": int(pick["seed"]), "first": false}
+		# Nothing of this Season's is ready yet: a serpent wears one of the ready-made new-art
+		# serpents instead of the old drawing (other bodies keep the game's own generator).
+		var st := _unused_starter_if_serpent(fallback_seed)
+		if not st.is_empty():
+			customs[int(st["seed"])] = st
+			return {"seed": int(st["seed"]), "first": false}
 	return {"seed": fallback_seed, "first": first, "art_only": true}
+
+
+## If the game's own generator would make a serpent from this seed, a ready-made new-art serpent
+## that hasn't come this Season, else {}. Depends only on the seed and the lore, so a loaded save
+## chooses the same.
+func _unused_starter_if_serpent(seed_value: int) -> Dictionary:
+	var probe = Beast.new()
+	probe.generate_from(seed_value, false, true)
+	var is_serpent: bool = probe.base_id == "serpent"
+	probe.free()
+	if not is_serpent:
+		return {}
+	var first_seed := int(SeasonBeasts.first_beast(int(sim.season_seed)).get("seed", -1))
+	for st in SeasonBeasts.starters(int(sim.season_seed)):
+		if int(st["seed"]) != first_seed and not lore.has(int(st["seed"])):
+			return st
+	return {}
 
 
 ## The next of this Season's rendered beasts that hasn't come yet, or {} if none is ready. A

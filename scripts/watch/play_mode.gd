@@ -211,9 +211,30 @@ func _beast_bout(how: String) -> void:
 	var b = c.beast
 	if b.tile != player.tile:
 		player.facing = (b.tile - player.tile).sign()
+	# Fighting it opens the battle view: you, and whoever else is already fighting it close by,
+	# against the real beast. Taming, sealing and bargaining keep their bouts.
+	if how == "fight" and _open_real_battle(b):
+		return
 	var words := {"fight": "Fighting", "tame": "Calming", "seal": "Sealing", "bargain": "Bargaining with"}
 	player._start("fight_beast", 2.0, "%s the %s" % [words.get(how, "Fighting"), b.beast_name],
 		func(): _beast_again(how))
+
+
+## Opens the battle view (battle_sim_screen.gd open_real_beast_fight) on the real beast, unless
+## there is no battle screen (tests that build play mode alone). True if it opened.
+func _open_real_battle(b) -> bool:
+	var bs = sim.get("battle_sim")
+	if bs == null or not bs.has_method("open_real_beast_fight") or bs.is_open():
+		return false
+	var people: Array = [player]
+	for d in sim.cast:
+		if d != player and not d.is_down() and d.activity == "fight_beast" and people.size() < 5 \
+				and absi(d.tile.x - b.tile.x) + absi(d.tile.y - b.tile.y) <= 3:
+			people.append(d)
+	player.activity = ""
+	player.goal_text = "Fighting the %s" % b.beast_name
+	bs.open_real_beast_fight(b, people)
+	return true
 
 
 func _beast_again(how: String) -> void:

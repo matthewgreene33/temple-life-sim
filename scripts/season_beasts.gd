@@ -13,6 +13,10 @@ const D = preload("res://scripts/beast_data.gd")
 const Beast = preload("res://scripts/beast.gd")
 
 const ROOT := "user://season_beasts"
+## Serpents rendered with the new engine that ship with the game (make_starter_serpents.py): the
+## first beast of a Season, and any serpent that comes before this Season's own beasts are ready,
+## wear one of these instead of the old layered sprite.
+const STARTERS := "res://assets/generated/starter_beasts"
 ## How many beasts to render per Season (a Season sees two to four new ones).
 const COUNT := 6
 ## Seasons whose rendered beasts are kept on disk; older ones are deleted when a Season starts.
@@ -96,6 +100,50 @@ static func load_spec(season_seed: int, id: String) -> Dictionary:
 	g["season_beast"] = true
 	g["seed"] = int(g.get("seed", absi(hash(id)) % 2000000000 + 1))
 	_roll_stats(g)
+	return g
+
+
+## This Season's ready-made serpents: [{game spec}], one per bundled starter, each with its own
+## seed (so its name and fight stats) derived from the Season's seed. The art is shared by every
+## Season; the beast wearing it is not.
+static func starters(season_seed: int) -> Array:
+	var out: Array = []
+	var d := DirAccess.open(STARTERS)
+	if d == null:
+		return out
+	var subs: Array = Array(d.get_directories())
+	subs.sort()
+	for i in subs.size():
+		var dir := "%s/%s" % [STARTERS, subs[i]]
+		var p := dir + "/monster.json"
+		if not FileAccess.file_exists(p):
+			continue
+		var data = JSON.parse_string(FileAccess.get_file_as_string(p))
+		if not (data is Dictionary) or not (data.get("game") is Dictionary):
+			continue
+		var g: Dictionary = (data["game"] as Dictionary).duplicate(true)
+		g["id"] = "starter_%d_%s" % [season_seed, subs[i]]
+		g["art"] = dir
+		g["base"] = "serpent"
+		g["season_beast"] = true
+		g["starter"] = true
+		g["seed"] = absi(hash("%d/%s" % [season_seed, subs[i]])) % 2000000000 + 1
+		_roll_stats(g)
+		out.append(g)
+	return out
+
+
+## The ready-made serpent for this Season's first beast: small, dull and with one aspect, like the
+## old generator's first beast, so players learn the shape. {} if no starter ships.
+static func first_beast(season_seed: int) -> Dictionary:
+	var all := starters(season_seed)
+	if all.is_empty():
+		return {}
+	var g: Dictionary = all[absi(season_seed) % all.size()]
+	g["size"] = D.SIZES.keys()[0]
+	g["intelligence"] = "dumb"
+	g["aspects"] = (g["aspects"] as Array).slice(0, 1)
+	g["first"] = true
 	return g
 
 
