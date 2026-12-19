@@ -1,0 +1,865 @@
+{
+  "frame_count": 70,
+  "frame_tests": [
+    {
+      "frame": "idle_00_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        225,
+        149
+      ]
+    },
+    {
+      "frame": "idle_00_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        261,
+        141
+      ]
+    },
+    {
+      "frame": "idle_01_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        217,
+        149
+      ]
+    },
+    {
+      "frame": "idle_01_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        263,
+        141
+      ]
+    },
+    {
+      "frame": "idle_02_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        58,
+        213,
+        149
+      ]
+    },
+    {
+      "frame": "idle_02_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        264,
+        141
+      ]
+    },
+    {
+      "frame": "idle_03_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        58,
+        216,
+        149
+      ]
+    },
+    {
+      "frame": "idle_03_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        264,
+        141
+      ]
+    },
+    {
+      "frame": "idle_04_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        59,
+        222,
+        149
+      ]
+    },
+    {
+      "frame": "idle_04_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        264,
+        141
+      ]
+    },
+    {
+      "frame": "idle_05_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        225,
+        149
+      ]
+    },
+    {
+      "frame": "idle_05_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        262,
+        141
+      ]
+    },
+    {
+      "frame": "idle_06_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        59,
+        225,
+        149
+      ]
+    },
+    {
+      "frame": "idle_06_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        261,
+        141
+      ]
+    },
+    {
+      "frame": "idle_07_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        226,
+        149
+      ]
+    },
+    {
+      "frame": "idle_07_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        259,
+        141
+      ]
+    },
+    {
+      "frame": "idle_08_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        228,
+        149
+      ]
+    },
+    {
+      "frame": "idle_08_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        257,
+        141
+      ]
+    },
+    {
+      "frame": "idle_09_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        232,
+        149
+      ]
+    },
+    {
+      "frame": "idle_09_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        254,
+        141
+      ]
+    },
+    {
+      "frame": "idle_10_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        235,
+        149
+      ]
+    },
+    {
+      "frame": "idle_10_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        252,
+        141
+      ]
+    },
+    {
+      "frame": "idle_11_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        233,
+        149
+      ]
+    },
+    {
+      "frame": "idle_11_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        256,
+        141
+      ]
+    },
+    {
+      "frame": "swipe_00_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        225,
+        149
+      ]
+    },
+    {
+      "frame": "swipe_00_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        261,
+        141
+      ]
+    },
+    {
+      "frame": "swipe_01_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        222,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_01_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        73,
+        70,
+        262,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_02_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        59,
+        219,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_02_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        75,
+        71,
+        263,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_03_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        58,
+        216,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_03_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        76,
+        71,
+        264,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_04_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        58,
+        216,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_04_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        74,
+        72,
+        265,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_05_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        61,
+        224,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_05_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        69,
+        70,
+        262,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_06_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        98,
+        60,
+        231,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_06_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        65,
+        70,
+        253,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_07_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        61,
+        231,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_07_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        66,
+        70,
+        253,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_08_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        228,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_08_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        69,
+        70,
+        257,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_09_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        226,
+        148
+      ]
+    },
+    {
+      "frame": "swipe_09_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        71,
+        70,
+        259,
+        140
+      ]
+    },
+    {
+      "frame": "swipe_10_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        225,
+        149
+      ]
+    },
+    {
+      "frame": "swipe_10_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        260,
+        141
+      ]
+    },
+    {
+      "frame": "swipe_11_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        225,
+        149
+      ]
+    },
+    {
+      "frame": "swipe_11_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        261,
+        141
+      ]
+    },
+    {
+      "frame": "bite_00_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        225,
+        149
+      ]
+    },
+    {
+      "frame": "bite_00_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        261,
+        141
+      ]
+    },
+    {
+      "frame": "bite_01_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        61,
+        221,
+        149
+      ]
+    },
+    {
+      "frame": "bite_01_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        78,
+        72,
+        263,
+        141
+      ]
+    },
+    {
+      "frame": "bite_02_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        59,
+        217,
+        149
+      ]
+    },
+    {
+      "frame": "bite_02_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        80,
+        72,
+        264,
+        141
+      ]
+    },
+    {
+      "frame": "bite_03_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        59,
+        216,
+        149
+      ]
+    },
+    {
+      "frame": "bite_03_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        80,
+        72,
+        264,
+        141
+      ]
+    },
+    {
+      "frame": "bite_04_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        61,
+        223,
+        149
+      ]
+    },
+    {
+      "frame": "bite_04_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        66,
+        70,
+        262,
+        141
+      ]
+    },
+    {
+      "frame": "bite_05_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        230,
+        149
+      ]
+    },
+    {
+      "frame": "bite_05_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        59,
+        70,
+        255,
+        141
+      ]
+    },
+    {
+      "frame": "bite_06_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        232,
+        149
+      ]
+    },
+    {
+      "frame": "bite_06_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        58,
+        70,
+        253,
+        141
+      ]
+    },
+    {
+      "frame": "bite_07_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        61,
+        230,
+        149
+      ]
+    },
+    {
+      "frame": "bite_07_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        62,
+        70,
+        256,
+        141
+      ]
+    },
+    {
+      "frame": "bite_08_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        61,
+        227,
+        149
+      ]
+    },
+    {
+      "frame": "bite_08_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        69,
+        71,
+        259,
+        141
+      ]
+    },
+    {
+      "frame": "bite_09_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        226,
+        149
+      ]
+    },
+    {
+      "frame": "bite_09_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        71,
+        70,
+        260,
+        141
+      ]
+    },
+    {
+      "frame": "bite_10_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        100,
+        60,
+        225,
+        149
+      ]
+    },
+    {
+      "frame": "bite_10_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        72,
+        70,
+        261,
+        141
+      ]
+    }
+  ],
+  "pose_checks": {
+    "max_planted_paw_drift": 0.0,
+    "max_tail_length_drift": 3.552713678800501e-14
+  },
+  "exact_attack_loop_endpoints": true,
+  "exact_idle_start_pose": true,
+  "crops": {
+    "battle": [
+      93,
+      53,
+      240,
+      154
+    ],
+    "side": [
+      53,
+      65,
+      270,
+      146
+    ]
+  }
+}

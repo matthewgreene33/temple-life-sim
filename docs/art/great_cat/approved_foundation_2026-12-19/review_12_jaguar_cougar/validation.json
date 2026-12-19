@@ -1,0 +1,306 @@
+{
+  "frames": 48,
+  "tests": [
+    {
+      "frame": "jaguar_00_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_00_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_01_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_01_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_02_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_02_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_03_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_03_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_04_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_04_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_05_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_05_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_06_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_06_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_07_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_07_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_08_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_08_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_09_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_09_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_10_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_10_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_11_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "jaguar_11_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_00_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_00_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_01_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_01_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_02_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_02_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_03_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_03_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_04_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_04_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_05_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_05_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_06_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_06_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_07_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_07_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_08_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_08_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_09_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_09_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_10_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_10_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_11_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    },
+    {
+      "frame": "cougar_11_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu"
+    }
+  ],
+  "pose_checks": {
+    "jaguar": {
+      "max_paw_drift": 0,
+      "max_chain_length_drift": 7.105427357601002e-15,
+      "sockets": 51
+    },
+    "cougar": {
+      "max_paw_drift": 0,
+      "max_chain_length_drift": 7.105427357601002e-15,
+      "sockets": 51
+    }
+  },
+  "all_gif_frames_exact": true
+}

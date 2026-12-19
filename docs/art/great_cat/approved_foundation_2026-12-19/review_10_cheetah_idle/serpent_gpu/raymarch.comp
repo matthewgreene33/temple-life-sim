@@ -1,0 +1,54 @@
+#version 450
+// GPU port of reference/raymarch.c fr(): one invocation per sub-pixel ray (2x2 per pixel).
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+const int PS = 25; // floats per prim: kind a3 b3 r1 r2 blend hasx X9 c3 cut0 ncut
+layout(set = 0, binding = 0, std430) readonly buffer Prims { float p[]; } pb;
+layout(set = 0, binding = 1, std430) readonly buffer Params { float v[]; } pm; // n W H pvx pvy scale right3 up3 fwd3 L3
+layout(set = 0, binding = 2, std430) buffer Out { float o[]; } ob;   // per ray: hit t li nc3 nw3 id  (10)
+float P(int i, int k){ return pb.p[i*PS+k]; }
+vec3 P3(int i, int k){ return vec3(P(i,k),P(i,k+1),P(i,k+2)); }
+float ell(vec3 p, vec3 c, vec3 r){ vec3 q=(p-c)/r; float k0=length(q); float k1=length(q/r); return k0*(k0-1.0)/(k1>1e-6?k1:1e-6); }
+float sgn(float x){ return float(x>0.0)-float(x<0.0); }
+float cone(vec3 p, vec3 a, vec3 b, float r1, float r2){
+  vec3 ba=b-a; float l2=dot(ba,ba); vec3 pa=p-a;
+  if(l2<1e-9) return length(pa)-max(r1,r2);
+  float rr=r1-r2, a2=l2-rr*rr, il2=1.0/l2; float y=dot(pa,ba), z=y-l2;
+  vec3 v=pa*l2-y*ba; float x2=dot(v,v), y2=y*y*l2, z2=z*z*l2; float k=sgn(rr)*rr*rr*x2;
+  if(sgn(z)*a2*z2>k) return sqrt(x2+z2)*il2-r2;
+  if(sgn(y)*a2*y2<k) return sqrt(x2+y2)*il2-r1;
+  return (sqrt(x2*a2*il2)+y*rr)*il2-r1; }
+float flatcone(vec3 p, int i){ vec3 a=P3(i,1), b=P3(i,4); vec3 r=p-a, x=b-a; float L=length(x), f=P(i,20);
+  vec3 q=vec3(dot(r,P3(i,11)), dot(r,P3(i,14))/f, dot(r,x)/L); return cone(q,vec3(0),vec3(0,0,L),P(i,7),P(i,8))*f; }
+float prim0(int i, vec3 p){ // without cuts
+  int kind=int(P(i,0)); if(kind==2) return flatcone(p,i);
+  vec3 q=p; if(P(i,10)>0.5){ vec3 c=P3(i,20); vec3 d=p-c; q=vec3(dot(d,vec3(P(i,11),P(i,14),P(i,17))),dot(d,vec3(P(i,12),P(i,15),P(i,18))),dot(d,vec3(P(i,13),P(i,16),P(i,19))))+c; }
+  return kind==0 ? ell(q,P3(i,1),P3(i,4)) : cone(q,P3(i,1),P3(i,4),P(i,7),P(i,8)); }
+float prim(int i, vec3 p){ float d=prim0(i,p); int c0=int(P(i,23)), nc=int(P(i,24)); for(int j=0;j<nc;j++){ float e=-prim0(c0+j,p); if(e>d)d=e; } return d; }
+float layer(int n, vec3 p, out int id){ float d=0.0; int ix=0; for(int i=0;i<n;i++){ float di=prim(i,p); if(i==0){d=di;} else { float nd; float k=P(i,9); if(k>0.0){ float h=clamp(.5+.5*(di-d)/k,0.0,1.0); nd=di*(1.0-h)+d*h-k*h*(1.0-h);} else nd=min(di,d); if(di<d) ix=i; d=nd; } } id=ix; return d; }
+void main(){
+  int n=int(pm.v[0]), W=int(pm.v[1]), H=int(pm.v[2]); float pvx=pm.v[3], pvy=pm.v[4], scale=pm.v[5];
+  vec3 right=vec3(pm.v[6],pm.v[7],pm.v[8]), up=vec3(pm.v[9],pm.v[10],pm.v[11]), fwd=vec3(pm.v[12],pm.v[13],pm.v[14]), L=vec3(pm.v[15],pm.v[16],pm.v[17]);
+  int k=int(gl_GlobalInvocationID.x); if(k>=W*H*4) return;
+  int s=k&3, x=(k>>2)%W, y=(k>>2)/W; int o=k*10;
+  float px=float(x)+(float(s&1)+.5)/2.0, py=float(y)+(float(s>>1)+.5)/2.0; float cx=(px-pvx)/scale, cy=(pvy-py)/scale;
+  float bl=0.0; for(int i=0;i<n;i++) bl=max(bl,P(i,9));
+  bool near=false;
+  for(int i=0;i<n&&!near;i++){ vec3 a, b; float r; int kind=int(P(i,0));
+    if(kind==0){ vec3 rad=P3(i,4); r=max(max(rad.x,rad.y),rad.z); a=P3(i,1); if(P(i,10)>0.5){ vec3 c=P3(i,20); vec3 d=a-c; a=vec3(dot(P3(i,11),d),dot(P3(i,14),d),dot(P3(i,17),d))+c; } b=a; }
+    else { r=max(P(i,7),P(i,8)); a=P3(i,1); b=P3(i,4); if(P(i,10)>0.5) r+=1e3; }
+    float ax=dot(a,right), ay=dot(a,up), bx=dot(b,right)-ax, by=dot(b,up)-ay; float l=bx*bx+by*by; float R=r+.06+P(i,9); if(bl>0.0) R=R+bl;
+    float dx=cx-ax, dy=cy-ay; float u=l>1e-12?(dx*bx+dy*by)/l:0.0; u=clamp(u,0.0,1.0); dx-=u*bx; dy-=u*by; near=dx*dx+dy*dy<=R*R; }
+  ob.o[o]=0.0; ob.o[o+1]=800.0; for(int j=2;j<10;j++) ob.o[o+j]=0.0;
+  if(!near) return;
+  vec3 org=cx*right+cy*up-fwd*400.0; float t=260.0; bool h=false; int idd;
+  for(int it=0;it<110;it++){ vec3 p=org+fwd*t; float d=layer(n,p,idd); if(d<.01) h=true; t+=max(d,.02)*.8; if(h) break; if(t>800.0) break; }
+  ob.o[o]=h?1.0:0.0; ob.o[o+1]=t; if(!h) return;
+  vec3 p=org+fwd*t; vec3 g; float e=.25;
+  for(int j=0;j<3;j++){ vec3 dv=vec3(0); dv[j]=e; g[j]=layer(n,p+dv,idd)-layer(n,p-dv,idd); }
+  float gl=max(length(g),1e-6); g/=gl;
+  float c0=dot(g,right), c1=dot(g,up), c2=-dot(g,fwd);
+  float vv=clamp(.52+.62*(c0*L.x+c1*L.y+c2*L.z),0.0,1.0); if(c1<0.0) vv-=.14*-c1; if(c2>.7) vv+=.06*(c2-.7);
+  ob.o[o+2]=vv; ob.o[o+3]=c0; ob.o[o+4]=c1; ob.o[o+5]=c2; ob.o[o+6]=g.x; ob.o[o+7]=g.y; ob.o[o+8]=g.z;
+  layer(n,p,idd); ob.o[o+9]=float(idd);
+}
+

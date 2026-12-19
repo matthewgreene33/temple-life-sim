@@ -1,0 +1,4 @@
+numpy
+scipy
+Pillow
+# Optional GPU renderer: wgpu (requires functional Vulkan/Metal/DX12 backend).

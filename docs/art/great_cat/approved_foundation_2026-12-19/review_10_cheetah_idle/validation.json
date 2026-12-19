@@ -1,0 +1,311 @@
+{
+  "frame_count": 24,
+  "frame_tests": [
+    {
+      "frame": "cheetah_00_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        57,
+        225,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_00_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        78,
+        66,
+        259,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_01_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        55,
+        216,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_01_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        78,
+        66,
+        261,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_02_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        53,
+        213,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_02_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        79,
+        66,
+        262,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_03_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        53,
+        216,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_03_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        79,
+        66,
+        262,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_04_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        54,
+        221,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_04_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        79,
+        66,
+        262,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_05_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        56,
+        224,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_05_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        79,
+        65,
+        261,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_06_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        56,
+        225,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_06_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        79,
+        65,
+        259,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_07_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        56,
+        225,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_07_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        79,
+        65,
+        257,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_08_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        56,
+        228,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_08_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        79,
+        66,
+        255,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_09_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        56,
+        232,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_09_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        79,
+        66,
+        252,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_10_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        57,
+        234,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_10_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        78,
+        66,
+        250,
+        139
+      ]
+    },
+    {
+      "frame": "cheetah_11_battle",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        109,
+        57,
+        232,
+        147
+      ]
+    },
+    {
+      "frame": "cheetah_11_side",
+      "connected": true,
+      "sockets": 51,
+      "backend": "cpu",
+      "bbox": [
+        78,
+        66,
+        254,
+        139
+      ]
+    }
+  ],
+  "pose_checks": {
+    "max_paw_drift": 0,
+    "max_chain_length_drift": 7.105427357601002e-15
+  },
+  "crops": {
+    "battle": [
+      104,
+      48,
+      239,
+      152
+    ],
+    "side": [
+      73,
+      60,
+      267,
+      144
+    ]
+  }
+}

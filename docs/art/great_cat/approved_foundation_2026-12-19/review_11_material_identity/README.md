@@ -1,0 +1,12 @@
+# Great Cat — material identity review 11
+
+Three original SDF cats (lion, tiger, cheetah), still at the existing stalking idle pose. This is an isolated art candidate; no existing engine, GitHub or Godot files changed.
+
+- Increased transverse fore/hind limb width/depth by 14% lion, 16% tiger and 13% cheetah; paw/toe width/depth increases 70% as much, preserving height. All 51 attachment sockets match the respective previous anatomy exactly. No body scale changes.
+- Fresh SDF geometry and normal/depth buffers from the GPU-first/CPU fallback renderer. GPU unavailable in this environment. Comparison follows game yaw −25° (local +25°), pitch 18°; side +90°; native scale 1.4. Battle preview includes an illustrative actual disciple sprite.
+- Three looks: existing natural coat; actual shared Ruby shader copied byte-for-byte from the project at main (blob 836271a6b33130b41993aa86ca3314f857992443, tools/monster_builder/shared_materials/ruby.py); original Mantis Silver ramp and METAL reflection formula adapted from docs/art/mantis/restored/mantis/materials.py. Silver is a Mantis material candidate, not yet a canonical universal material.
+- Independent pattern/feature masking uses original natural material classification on actual SDF ray samples. Stripes, spots and tail bands are separately shaded dark contrast finishes; mane has its own darker finish, preserving geometry and shape. Cream areas are assigned brighter main-material base tones. Eyes, teeth, mouth, lip, nose and ears preserve their natural detail where appropriate. Material color resolved from ray hit samples; not a PNG recoloring pass. Separate cheetah pure Ruby comparison disables coat-pattern and undercoat contrast, still retains facial eye/mouth detail.
+- Contrast finishes are provisional art direction, not approved new universal materials. Independent fully configurable override catalog, arbitrary cross-species accessory fit, production shader integration and animated material stability remain unverified. Only stills were rendered in this review.
+- Six original geometry passes and 14 material renders share exact alpha silhouettes across finishes; original socket names and positions unchanged by leg widening.
+ 
+Reproduce on Linux: install NumPy, SciPy, Pillow; compile CPU reference with gcc -O3 -shared -fPIC reference/raymarch.c -o reference/raymarch.so -lm; run python identity_materials.py and python build_previews.py. Optional wgpu for GPU-first. Includes all raw SDF hit/depth/normal/ownership buffers, exact source and comparison stills.
