@@ -19,6 +19,9 @@ extends RefCounted
 ## Per-person state lives on the disciple (skills, realm, layer, qi, meridians, techniques,
 ## deviation) so the inspect panel and other systems can read it. This object holds the rules.
 
+const TrainingStations = preload("res://scripts/training_stations.gd")
+## Training at the Elder's chosen station while they lead the drill (elders.gd under_drill).
+const DRILL_BONUS := 1.5
 const TempleMap = preload("res://scripts/temple_map.gd")
 
 const SKILLS := ["stance", "strength", "striking", "footwork", "breathing", "scripture"]
@@ -267,6 +270,8 @@ func learn_mult(d, act: String) -> float:
 		mult *= 1.3
 	if act == "train" and training_partner(d) != null:
 		mult *= 1.25   # someone to match your stance against: training together sticks better
+	if act == "train" and sim.get("elders") != null and sim.elders.stations_on() and sim.elders.under_drill(d):
+		mult *= DRILL_BONUS   # at today's station while the Elder leads the drill
 	return mult
 
 
@@ -302,6 +307,8 @@ func on_activity(d, act: String, m: float) -> void:
 	var weights: Dictionary = {}
 	if act == "job":
 		weights = JOB_PRACTICE.get(d.job, {})
+	elif act == "train" and str(d.get("train_kind")) not in ["", "stances", "<null>"]:
+		weights = TrainingStations.skills_for(str(d.train_kind))   # dummies, posts, weights
 	else:
 		weights = PRACTICE.get(act, {})
 	if TRAIN_HUNGER.has(act):

@@ -83,6 +83,7 @@ var paths := {}              # Vector2i -> true: worn stone paths (drawn, walkab
 var steps: Array = []        # stairs through terrace retaining walls
 var terraces: Array = []
 var training_spots: Array = []
+var training_stations: Array = []   # {kind, spots, objects, face, tiles}: dummies, posts, weights (training_stations.gd)
 var courtyard_tiles: Array = []
 var theme := "stone"          # courtyard ground: stone, grass, dirt or sand (set by the god's character)
 var floors := {}             # room id -> floor type (VectoraithTiles.FLOOR_TYPES), from FloorStyles
@@ -591,6 +592,8 @@ func _key_tiles() -> Array:
 	out.append_array(seats)
 	out.append_array(cushions)
 	out.append_array(training_spots)
+	for st in training_stations:
+		out.append_array(st["spots"])
 	for b in beds + elder_beds:
 		out.append(b["tile"])
 	if not prior_bed.is_empty():
@@ -1032,6 +1035,20 @@ func _draw() -> void:
 		draw_string(font, Vector2(lt.x * TILE, lt.y * TILE + 20), lb["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(lb.get("size", 13)), lc)
 
 
+## A wooden dummy: a post man whose arms and leg reach east, toward its practice tile.
+func _draw_dummy(p: Vector2) -> void:
+	draw_rect(Rect2(p + Vector2(8, 26), Vector2(16, 4)), Color(0, 0, 0, 0.25))
+	draw_rect(Rect2(p + Vector2(11, -6), Vector2(10, 33)), Color(0.47, 0.29, 0.16))
+	draw_rect(Rect2(p + Vector2(11, -6), Vector2(10, 33)), Color(0.25, 0.15, 0.08), false, 1.0)
+	for y in [2.0, 17.0]:
+		draw_rect(Rect2(p + Vector2(10, y), Vector2(12, 2)), Color(0.42, 0.08, 0.07))
+	var arm := Color(0.66, 0.50, 0.32)
+	draw_line(p + Vector2(20, 4), p + Vector2(30, 2), arm, 3.0)
+	draw_line(p + Vector2(20, 8), p + Vector2(30, 7), arm, 3.0)
+	draw_line(p + Vector2(20, 13), p + Vector2(28, 13), arm, 3.0)
+	draw_line(p + Vector2(20, 21), p + Vector2(29, 25), arm, 3.5)
+
+
 ## A brass inlay identifies a practice tile against any of the courtyard ground textures.
 func _draw_training_mark(tile_rect: Rect2) -> void:
 	var inlay := tile_rect.grow(-3.0)
@@ -1095,6 +1112,21 @@ func _draw_object(t: Vector2i, what: String) -> void:
 	var p := Vector2(t.x * TILE, t.y * TILE)
 	var c := tile_center(t)
 	match what:
+		"dummy":
+			_draw_dummy(p)
+			return
+		"plum_post":
+			draw_circle(c + Vector2(0, 3), 9, Color(0, 0, 0, 0.22))
+			draw_circle(c, 9, Color(0.30, 0.18, 0.10))
+			draw_circle(c + Vector2(0, -2), 7.5, Color(0.62, 0.46, 0.28))
+			draw_arc(c + Vector2(0, -2), 4.5, 0, TAU, 16, Color(0.45, 0.31, 0.17), 1.0)
+			return
+		"stone_lock":
+			draw_rect(Rect2(p + Vector2(19, 14), Vector2(11, 9)), Color(0.58, 0.57, 0.54))
+			draw_rect(Rect2(p + Vector2(19, 14), Vector2(11, 9)), Color(0.35, 0.34, 0.33), false, 1.0)
+			draw_arc(p + Vector2(24.5, 14), 4, PI, TAU, 8, Color(0.35, 0.34, 0.33), 2.0)
+			draw_rect(Rect2(p + Vector2(2, 21), Vector2(8, 7)), Color(0.50, 0.49, 0.47))
+			return
 		"statue":
 			_draw_focus(t, p)
 		"altar":

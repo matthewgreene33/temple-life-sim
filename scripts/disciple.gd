@@ -8,6 +8,7 @@ extends Node2D
 ##   3. make_plan() turns the goal into steps: walk somewhere, do something for a while,
 ##      or call a function that decides the next steps on arrival (e.g. picking a seat).
 
+const TrainingStations = preload("res://scripts/training_stations.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
@@ -714,6 +715,7 @@ func _do_activity(m: float) -> void:
 
 
 var held_stance := "horse"
+var train_kind := "stances"   # which station the current training is at (training_stations.gd)
 
 
 func _next_step() -> void:
@@ -731,6 +733,7 @@ func _next_step() -> void:
 		activity = step["act"]
 		if activity == "train":
 			held_stance = str(step.get("stance", "horse"))
+			train_kind = str(step.get("station", "stances"))
 		var mins: float = step.get("mins", 0.0)
 		if step.has("until"):
 			mins = float(step["until"]) - sim.minute_of_day()
@@ -1024,6 +1027,8 @@ func make_plan(key: String) -> Array:
 			return [{"walk": near, "text": "Going to spar with %s" % partner.short_name()},
 				{"call": _try_spar.bind(partner)}]
 		"train":
+			if sim.elders.stations_on():
+				return _plan_station_training()
 			var spot: Vector2i = map.training_spots[(id * 7 + sim.day()) % map.training_spots.size()]
 			return [{"walk": spot, "text": "Heading to the training yard"},
 				{"act": "train", "mins": 30.0, "text": "Practising horse stance", "bark": "train", "done": _trained}]
@@ -1217,6 +1222,37 @@ func _slacked() -> void:
 	mood = minf(1.0, mood + 0.1)
 	energy = minf(1.0, energy + 0.1)
 	sim.log_event("%s napped instead of dusting the %s." % [sim.link(self), map.room_name(duty_room)], true)
+
+
+## Free training: go to a station. The keen go where today's drill is; others follow their own
+## weakest skill, or just their feet.
+func _plan_station_training() -> Array:
+	var kinds: Array = TrainingStations.kinds_here(map)
+	if kinds.is_empty():
+		return []
+	var kind: String = kinds[(id * 7 + sim.day()) % kinds.size()]
+	var today: String = sim.elders.today_kind()
+	if not sim.elders.today_drill.is_empty() and kinds.has(today) and rng.randf() < 0.35 + 0.5 * tv("diligence"):
+		kind = today
+	elif rng.randf() < 0.5:
+		var worst := 2.0
+		for k in kinds:
+			var v: float = float(skills.get(str(TrainingStations.KINDS[k]["primary"]), 0.0))
+			if v < worst:
+				worst = v
+				kind = k
+	var spot: Vector2i = TrainingStations.free_spot(sim, kind, tile, self)
+	if spot.x < 0:
+		kind = "stances"
+		spot = TrainingStations.free_spot(sim, kind, tile, self)
+	if spot.x < 0:
+		return []
+	var stance := ""
+	if kind == "stances":
+		var drilled: bool = sim.elders.drill_active() and sim.elders.drill_kind() == "stances"
+		stance = str(sim.elders.drill["stance"]) if drilled else ["horse", "bow", "empty"][(id + sim.day()) % 3]
+	return [{"walk": spot, "text": "Heading to %s" % TrainingStations.name_of(kind)},
+		{"call": func(): return [sim.elders.station_step(self, kind, stance)] if tile == spot else []}]
 
 
 func _trained() -> void:

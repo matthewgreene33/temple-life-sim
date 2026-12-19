@@ -12,6 +12,7 @@ extends Node
 ##   _ready (create), speed()/set_speed() (skip and cap), _move_camera(), _unhandled_input(),
 ##   log_event() (on_event + entry_visible), set_all_seeing() (allows_all_seeing).
 
+const TrainingStations = preload("res://scripts/training_stations.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
 const SeasonSave = preload("res://scripts/save/season_save.gd")
@@ -1149,6 +1150,16 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				if sim.elders.is_elder(player):
 					add.call("Training ground", "Call " + label, func(): _order({"kind": "call", "tile": t, "cmd": ["call_drill", stance]}))
 			add.call("Training ground", "Do breathing exercises", func(): _order({"kind": "call", "tile": t, "cmd": ["breathe"]}))
+		var station: Dictionary = TrainingStations.station_at(map, t)
+		if not station.is_empty():
+			var skind: String = station["kind"]
+			var sname: String = TrainingStations.KINDS[skind]["short"]
+			var sspot: Vector2i = t if t in station["spots"] else TrainingStations.free_spot(sim, skind, player.tile, player)
+			if sspot.x >= 0:
+				var today: bool = sim.elders.today_kind() == skind and not sim.elders.today_drill.is_empty()
+				add.call(sname, "Train here%s" % (" (today's drill)" if today else ""), func(): _order({"kind": "call", "tile": sspot, "cmd": ["station", skind]}))
+				if sim.elders.is_elder(player):
+					add.call(sname, "Call a drill here", func(): _order({"kind": "call", "tile": sspot, "cmd": ["call_drill", skind]}))
 		if map.is_indoor_floor(t) and map.dust[map.idx(t)] > 0.12:
 			if player.has_tool("broom"):
 				add.call("Floor", "Dust here", func(): _order({"kind": "dust", "tile": t}))
@@ -2959,9 +2970,11 @@ func _exec(c: String, a: Array):
 			_do_breathe()
 		"stance":
 			player.practise_stance(str(a[0]))
+		"station":
+			player.practise_station(str(a[0]))
 		"call_drill":
 			if not sim.elders.call_drill(player, str(a[0])):
-				_toast("You need to be in the yard, with no drill already underway.")
+				_toast("You need to be at the training station, with no drill already underway.")
 		"post_rota":
 			if not sim.progression.post_rota(player, a[0]):
 				_toast("The rota can be posted at the notice board before chores start.")

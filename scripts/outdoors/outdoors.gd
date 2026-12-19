@@ -241,6 +241,8 @@ func _connected() -> bool:
 				seen[n] = true
 				queue.append(n)
 	var need: Array = _fixed_spots() + map.seats + map.cushions + map.training_spots
+	for st in map.training_stations:
+		need.append_array(st["spots"])
 	for b in map.beds:
 		need.append(b["tile"])
 	for id in map.rooms.keys():

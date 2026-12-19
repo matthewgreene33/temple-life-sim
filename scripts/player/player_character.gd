@@ -226,6 +226,11 @@ func available_action() -> Dictionary:
 		return {"label": "Sit by the well", "kind": "well"}
 	if tile in map.training_spots:
 		return {"label": "Practise horse stance", "kind": "train"}
+	var station_kind: String = TrainingStations.kind_at(map, tile)
+	if station_kind != "":
+		var today: bool = sim.elders.drill_active() and sim.elders.drill_kind() == station_kind
+		return {"label": "Train: %s%s" % [TrainingStations.KINDS[station_kind]["text"].to_lower(), " (the Elder's drill)" if today else ""],
+			"kind": "station", "station": station_kind}
 	if map.is_indoor_floor(tile) and map.dust[map.idx(tile)] > 0.12 and has_tool("broom"):
 		var duty: bool = map.room_at(tile) == duty_room and _in_chores()
 		return {"label": "Dust here" + (" (your duty)" if duty else ""), "kind": "dust"}
@@ -265,6 +270,8 @@ func interact() -> String:
 			_start("sit", 20.0, "Sitting by the well", _rested)
 		"train":
 			practise_stance("horse")
+		"station":
+			practise_station(a["station"])
 		"garden":
 			sim.outdoors.start_player_garden_work(self, a["job"], tile)
 		"dust":
@@ -291,6 +298,16 @@ func practise_stance(stance: String) -> void:
 	if not controlled or down or fight != null or not tile in map.training_spots or not sim.elders.STANCES.has(stance):
 		return
 	var step: Dictionary = sim.elders.stance_step(self, stance)
+	_abort()
+	plan = [step]
+	_next_step()
+
+
+## A set at the station you stand on: the wooden dummy, the plum-blossom posts, the stone weights.
+func practise_station(kind: String) -> void:
+	if not controlled or down or fight != null or TrainingStations.kind_at(map, tile) != kind:
+		return
+	var step: Dictionary = sim.elders.station_step(self, kind)
 	_abort()
 	plan = [step]
 	_next_step()
