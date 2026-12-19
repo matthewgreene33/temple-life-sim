@@ -34,6 +34,9 @@ def save_depth(path, d, alpha):
 
 
 def tortoise_frames(a, spec):
+    cached = AN.cached_battle_frames('tortoise', spec)
+    if cached is not None:
+        return cached
     rest = a.model(spec)
     factor = a.W.fit_gait(rest['spec'])
     out = {}

@@ -77,8 +77,11 @@ class Tortoise:
     yaw = {'down': 0, 'left': -90, 'right': 90, 'up': 180, 'battle': BATTLE_YAW}
 
     def __init__(self):
-        if TORTOISE_DIR not in sys.path:
-            sys.path.insert(0, TORTOISE_DIR)
+        # First on the path: a worker process inherits a path where another engine's folder
+        # (which has its own generate.py) can come before this one.
+        if TORTOISE_DIR in sys.path:
+            sys.path.remove(TORTOISE_DIR)
+        sys.path.insert(0, TORTOISE_DIR)
         self.G = importlib.import_module('generate')
         from tortoise import necks, legs, claws, eyes, anatomy, materials, engine, paint, walk
         self.N, self.L, self.C, self.EY, self.A, self.M, self.E, self.P, self.W = necks, legs, claws, eyes, anatomy, materials, engine, paint, walk
@@ -168,7 +171,18 @@ class Tortoise:
         model = model or self.model(spec)
         return self.P.render(model, self.yaw[facing])['rgba']
 
+    def phase_frames(self, spec, phase, pitch):
+        """Every facing of one walk phase (None = standing), plus its battle-view frame with depth."""
+        rest = self.model(spec)
+        model = rest if phase is None else self.W.model_at(rest, phase / 8, self.W.fit_gait(rest['spec']))
+        sides = {fc: self.render(spec, fc, model) for fc in FACINGS}
+        r = self.P.render(model, BATTLE_YAW, pitch=pitch)
+        cap = r['cap']
+        return sides, (r['rgba'], np.where(np.isfinite(cap['depth']), (cap['depth'] - 400.0) * cap['cam'].scale, np.inf))
+
     def sheet(self, spec, progress=None):
+        if _gpu_active('tortoise'):
+            return self._sheet_parallel(spec, progress)
         rest = self.model(spec)
         factor = self.W.fit_gait(rest['spec'])
         out = {'idle': {}, 'move': {}}
@@ -184,6 +198,26 @@ class Tortoise:
                     progress(done / total)
             out['move'][fc] = frames
         return {'anims': out, 'fps': {'idle': 1, 'move': 8 / 2.24}}
+
+    def _sheet_parallel(self, spec, progress=None):
+        """With the GPU doing the marching, the Python per frame (posing, painting) is the cost:
+        spread the walk phases over all cores. Same frames, same order."""
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        import multiprocessing as mp
+        from add_battle_depth import PITCH
+        phases = [None] + list(range(8))
+        res = {}
+        with ProcessPoolExecutor(max_workers=min(workers(), len(phases)), mp_context=mp.get_context('spawn'), initializer=_quiet_worker) as pool:
+            futs = {pool.submit(_tortoise_job, spec, ph, PITCH): ph for ph in phases}
+            for n, f in enumerate(as_completed(futs), 1):
+                res[futs[f]] = f.result()
+                if progress:
+                    progress(n / len(phases))
+        out = {'idle': {fc: [res[None][0][fc]] for fc in FACINGS},
+               'move': {fc: [res[i][0][fc] for i in range(8)] for fc in FACINGS}}
+        fps = {'idle': 1, 'move': 8 / 2.24}
+        _BATTLE_CACHE[_key('tortoise', spec)] = {'idle': ([res[None][1]], 1.0), 'move': ([res[i][1] for i in range(8)], 8 / 2.24)}
+        return {'anims': out, 'fps': fps}
 
     # Chimera: the frame each grafted part hangs from, in this body's world space.
     def anchors(self, model):
@@ -343,6 +377,7 @@ def _use_gpu_for_tortoise():
                     return getattr(real, k)
             proxy = _Lib(); proxy.tr = tr
             E._lib = proxy
+            _GPU_ON['tortoise'] = True
     except Exception as e:
         print('Tortoise GPU renderer unavailable:', e, flush=True)
 
@@ -370,6 +405,19 @@ def _quiet_worker():
 
 
 _worker_mantis = None
+_worker_tortoise = None
+_GPU_ON = {}
+
+
+def _gpu_active(kind):
+    return bool(_GPU_ON.get(kind))
+
+
+def _tortoise_job(spec, phase, pitch):
+    global _worker_tortoise
+    if _worker_tortoise is None:
+        _worker_tortoise = Tortoise()
+    return _worker_tortoise.phase_frames(spec, phase, pitch)
 
 
 def _mantis_job(spec, job, pitch):
