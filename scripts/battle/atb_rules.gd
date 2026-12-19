@@ -181,6 +181,7 @@ class Fighter:
 	var moves: Array = []
 	var flies := false
 	var who = null             # the temple disciple this fighter stands for, if any
+	var prefer = null          # a foe it goes after first (a live beast's grudge, beast_mind.gd)
 
 	func alive() -> bool:
 		return out == ""
