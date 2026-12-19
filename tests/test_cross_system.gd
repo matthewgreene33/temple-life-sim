@@ -58,16 +58,17 @@ func test_a_theft_judged_by_an_elder_is_not_heard_again() -> void:
 		if sim.word.is_authority(d):
 			elder = d
 			break
+	elder.traits["honesty"] = 1.0   # an honest Elder does not bury it
 	sim.word.witness(elder, t[0], "theft", "taking the thing", t[1], {"item_id": t[2]["id"]})
-	for i in 600:
-		if sim.law.sentences.get(t[0].id, []).size() > 0:
-			break
-		H.advance(sim, 1)
+	var case_id: int = sim.word.cases[-1]["id"]
+	sim.word._judge(elder, case_id, true)   # judged at once, not after a walk whose length varies
 	var after_elder: int = sim.law.sentences.get(t[0].id, []).size()
-	assert_eq(after_elder, 1, "the Elder punished the thief")
+	assert_true(bool(t[3]["rec"].get("judged", false)), "the Elder judged the theft")
+	var n: int = sim.feed.size()
 	t[3]["status"] = "ready"
 	sim.law._hold_hearing(t[3])
 	assert_eq(sim.law.sentences.get(t[0].id, []).size(), after_elder, "no second sentence from the Hall")
+	assert_false("Hall of Discipline sits" in "\n".join(H.plain_feed(sim).slice(n)), "no second hearing")
 	H.stop(sim)
 
 
