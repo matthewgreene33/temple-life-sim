@@ -5,6 +5,7 @@ extends Node2D
 ## Oblique view: the camera squashes the vertical axis by this much (a ~38 degree tilt), and
 ## anything that should stand upright (people, trees, buildings' fronts) scales back by 1/OBLIQUE_Y.
 const TempleLayout = preload("res://scripts/worldgen/temple_layout.gd")
+const FloorStyles = preload("res://scripts/worldgen/floor_styles.gd")
 const OBLIQUE_Y := 0.78
 const TILE := 32
 const WALL_HEIGHT := 2.3  # world units from floor to roof support
@@ -84,6 +85,10 @@ var terraces: Array = []
 var training_spots: Array = []
 var courtyard_tiles: Array = []
 var theme := "stone"          # courtyard ground: stone, grass, dirt or sand (set by the god's character)
+var floors := {}             # room id -> floor type (VectoraithTiles.FLOOR_TYPES), from FloorStyles
+var area_floors := {}        # outdoor area id -> floor type, for areas laid differently from the courtyard
+var courtyard_floor := "flagstone"   # the courtyard's paving when the theme is "stone"
+var path_floor := "stone_brick"      # worn paths across the courtyard
 var building_styles := {}   # room id -> {wall, tint, roof_tint, gold}: generated per building by main.gd
 var ponds: Array = []
 var bridges: Array = []        # Rect2i spans of stone bridges across ponds
@@ -292,6 +297,47 @@ func area_at(t: Vector2i) -> String:
 		if (a["rect"] as Rect2i).has_point(t):
 			return a["id"]
 	return ""
+
+
+## The floor type laid on a tile (a key of VectoraithTiles.FLOOR_TYPES), or "" for the mountain.
+## The flat map and the diorama both draw from this, so the two always agree.
+func floor_at(t: Vector2i) -> String:
+	if not in_bounds(t):
+		return ""
+	var i := idx(t)
+	var k := kind[i]
+	if k == ROCK:
+		return ""
+	if k == WATER or bridge_tiles.has(t):
+		return "water"
+	var rid: String = room_ids[i]
+	if rooms.has(rid) and rid != "courtyard":
+		return floors.get(rid, "brick")
+	if rid != "courtyard":
+		return "dirt" if theme == "dirt" else "grass"   # outside the walls, as the scenery draws it
+	if paths.has(t):
+		return path_floor
+	var a := area_at(t)
+	if area_floors.has(a):
+		return area_floors[a]
+	return courtyard_floor if theme == "stone" else theme
+
+
+## How a floor tile is tinted: a room's stone or wood takes a little of the room's floor colour,
+## so halls laid with the same floor still differ; the courtyard and outdoor ground stay as drawn.
+func floor_tint(t: Vector2i) -> Color:
+	var rid: String = room_ids[idx(t)]
+	if rid == "courtyard" or not rooms.has(rid):
+		return Color.WHITE
+	var col = rooms[rid].get("floor", null)
+	if not (col is Color):
+		return Color.WHITE
+	return Color.WHITE.lerp((col as Color).lightened(0.35), 0.45)
+
+
+## Which of a floor type's tiles a tile shows, so a floor doesn't repeat one tile exactly.
+static func floor_variant(t: Vector2i) -> int:
+	return posmod(t.x * 3 + t.y * 5 + (t.x / 3) * 7, 4)
 
 
 # ---------------------------------------------------------------- building
@@ -578,6 +624,7 @@ func _all_reachable(need: Array) -> bool:
 
 
 func _finish() -> void:
+	FloorStyles.assign(self)
 	courtyard_tiles.clear()
 	for y in temple_h:
 		for x in temple_w:
@@ -903,26 +950,22 @@ func _draw() -> void:
 				col = rooms[rid]["floor"]
 			if k != ROCK:   # the mountain outside the walls is drawn by the scenery layer
 				draw_rect(r, COURTYARD_A if (k == WATER and _in_pond(t)) else col)
+			# Every walkable tile is drawn from its floor type (floor_at), the same tiles the diorama uses.
+			var fv := floor_variant(t)
 			if bridge_tiles.has(t):
-				VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4)
+				VectoraithTiles.draw_floor_type(self, r, "water", fv)
 			elif k == WATER and _in_pond(t):
 				# ground under the corners of the pack's octagonal pond sprite, drawn over it below
-				VectoraithTiles.draw_terrain(self, r, "grass" if theme == "stone" else theme, (x * 7 + y * 11 + x / 2) % 4)
-			elif k == WATER and VectoraithTiles.draw_terrain(self, r, "water", (x * 5 + y * 3) % 4):
+				var under := "grass" if theme == "stone" else theme
+				VectoraithTiles.draw_floor_type(self, r, under, fv)
+			elif k == WATER and VectoraithTiles.draw_floor_type(self, r, "water", fv):
 				_draw_pond_rim(t, r)
-			elif rid == "courtyard" and theme != "stone" and (k == GROUND or k == FLOOR) and not paths.has(t) \
-					and VectoraithTiles.draw_terrain(self, r, theme, (x * 7 + y * 11 + x / 2) % 4):
-				pass
 			elif k != WALL and k != ROCK and k != WATER and not (rid == "" and k == GROUND):
-				var stone_tint := Color.WHITE if rid == "courtyard" else Color(1, 1, 1).lerp(col.lightened(0.35), 0.75)
-				VectoraithTiles.draw_floor(self, r, (x * 3 + y * 5 + (x / 3) * 7) % 4, stone_tint)
+				VectoraithTiles.draw_floor_type(self, r, floor_at(t), fv, floor_tint(t))
 			if k == WALL:
-				var wall_floor := Color.WHITE.lerp(col.lightened(0.35), 0.75) if rooms.has(rid) else Color.WHITE
-				VectoraithTiles.draw_floor(self, r, (x * 3 + y * 5 + (x / 3) * 7) % 4, wall_floor)
+				VectoraithTiles.draw_floor_type(self, r, floor_at(t), fv, floor_tint(t))
 				if not VectoraithTiles.draw_wall(self, r, wall_connections(t)):
 					draw_rect(r, WALL_COLOR)
-			if k == GROUND and paths.has(t):
-				draw_rect(r.grow(-1.0), col.darkened(0.14))
 			if k == FLOOR and rid != "courtyard" and dust[i] > 0.02:
 				var dc := DUST_COLOR
 				dc.a = dust[i] * 0.55

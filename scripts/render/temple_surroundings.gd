@@ -2,7 +2,8 @@ extends Node3D
 ## The land beyond the map's edge for the HD-2D diorama (diorama_view.gd), so the temple sits
 ## on a mountain instead of floating in grey: slopes that climb behind and beside the temple and
 ## fall away in front (the temple stands on a ledge), pines and bamboo on those slopes, and
-## three ridges of distant mountains fading into the haze.
+## three rings of distant mountains fading into the haze all round, so the free camera finds
+## land and peaks whichever way it looks.
 ##
 ## Built from the map's size alone, with nothing hand-placed, so any generated temple gets it.
 
@@ -10,7 +11,8 @@ const TempleMap = preload("res://scripts/temple_map.gd")
 const TempleProps = preload("res://scripts/render/temple_props.gd")
 
 const REACH := 46          # how far past the map's edge the slopes run
-const CELL := 2.0          # slope mesh resolution, in tiles
+const SLOPE_REACH := 96    # the slopes run on this far, so a low camera sees land to the haze
+const CELL := 3.0          # slope mesh resolution, in tiles
 const MOSS := Color(0.33, 0.42, 0.27)
 const SCREE := Color(0.46, 0.46, 0.42)
 
@@ -174,10 +176,10 @@ func _house(st: SurfaceTool, at: Vector3, rng: RandomNumberGenerator) -> void:
 func _build_slopes() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var x0 := -REACH
-	var x1 := TempleMap.W + REACH
-	var z0 := -REACH
-	var z1 := TempleMap.H + REACH * 0.6
+	var x0 := -SLOPE_REACH
+	var x1 := TempleMap.W + SLOPE_REACH
+	var z0 := -SLOPE_REACH
+	var z1 := TempleMap.H + SLOPE_REACH
 	var x := float(x0)
 	while x < x1:
 		var z := float(z0)
@@ -248,31 +250,43 @@ func _build_trees() -> void:
 	f.finish()
 
 
-## Distant mountains: flat, jagged silhouettes in three layers, paler with distance.
+## Distant mountains: jagged silhouettes in three rings round the temple, paler with distance.
+## Each ring is a band of upright panels facing the middle, so it reads the same from any side.
 func _build_ridges() -> void:
+	var centre := Vector3(TempleMap.W * 0.5, 0.0, TempleMap.H * 0.5)
 	var layers := [
-		{"z": -60.0, "base": 4.0, "peak": 26.0, "col": Color(0.36, 0.44, 0.42), "seed": 3},
-		{"z": -85.0, "base": 6.0, "peak": 40.0, "col": Color(0.48, 0.54, 0.58), "seed": 7},
-		{"z": -115.0, "base": 8.0, "peak": 56.0, "col": Color(0.62, 0.66, 0.72), "seed": 11},
+		{"r": 125.0, "base": 4.0, "peak": 26.0, "col": Color(0.36, 0.44, 0.42), "seed": 3},
+		{"r": 155.0, "base": 6.0, "peak": 40.0, "col": Color(0.48, 0.54, 0.58), "seed": 7},
+		{"r": 190.0, "base": 8.0, "peak": 56.0, "col": Color(0.62, 0.66, 0.72), "seed": 11},
 	]
 	for L in layers:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(L["seed"])
-		var z: float = L["z"]
-		var x := -140.0
-		var prev := Vector3(x, float(L["base"]) + rng.randf() * float(L["peak"]) * 0.5, z)
-		while x < TempleMap.W + 140.0:
-			x += rng.randf_range(6.0, 16.0)
-			var top := Vector3(x, float(L["base"]) + pow(rng.randf(), 1.6) * float(L["peak"]), z)
-			var a := Vector3(prev.x, -30.0, z)
-			var b := Vector3(top.x, -30.0, z)
-			for p in [a, prev, top, a, top, b]:
+		var r: float = L["r"]
+		var at := func(ang: float, h: float) -> Vector3:
+			return centre + Vector3(sin(ang) * r, h, -cos(ang) * r)
+		var ang := 0.0
+		var first_h := float(L["base"]) + rng.randf() * float(L["peak"]) * 0.5
+		var prev_h := first_h
+		while ang < TAU - 0.001:
+			var step := rng.randf_range(6.0, 16.0) / r
+			var next := minf(ang + step, TAU)
+			var h: float = first_h if next >= TAU else float(L["base"]) + pow(rng.randf(), 1.6) * float(L["peak"])
+			var p0: Vector3 = at.call(ang, -30.0)
+			var p1: Vector3 = at.call(ang, prev_h)
+			var p2: Vector3 = at.call(next, h)
+			var p3: Vector3 = at.call(next, -30.0)
+			var n := (centre - (p0 + p3) * 0.5)
+			n.y = 0.0
+			n = n.normalized()
+			for p in [p0, p1, p2, p0, p2, p3]:
 				st.set_color(L["col"])
-				st.set_normal(Vector3.BACK)
+				st.set_normal(n)
 				st.add_vertex(p)
-			prev = top
+			prev_h = h
+			ang = next
 		var mi := MeshInstance3D.new()
 		mi.name = "Ridge"
 		mi.mesh = st.commit()

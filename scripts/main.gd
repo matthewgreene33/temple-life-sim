@@ -35,6 +35,7 @@ const Structures = preload("res://scripts/structures.gd")
 const ItemWorld = preload("res://scripts/items/item_world.gd")
 const Gear = preload("res://scripts/items/gear.gd")
 const MusicSystem = preload("res://scripts/music/music_system.gd")
+const BackgroundMusic = preload("res://scripts/music/background_music.gd")
 const SwordHall = preload("res://scripts/items/sword_hall.gd")
 const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
 const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
@@ -162,6 +163,7 @@ var bug_note                   # F2: write a bug report or note, saved with a sc
 var standing                   # face, secret societies and gambling consequences (scripts/standing.gd)
 var animals                    # pets, temple cats and visiting animals (scripts/animals.gd)
 var music                      # instruments, playing, listening (scripts/music/music_system.gd)
+var background_music           # calm tracks while nothing stressful is happening (scripts/music/background_music.gd)
 var authority                  # who can scold or punish whom (scripts/authority.gd)
 var _to_bury: Array = []       # the newly dead, taken out of the cast at the start of the next step
 
@@ -438,6 +440,9 @@ func _ready() -> void:
 	music = MusicSystem.new()
 	add_child(music)
 	music.setup(self, season_seed * 43 + 7)
+	background_music = BackgroundMusic.new()
+	add_child(background_music)
+	background_music.setup(self)
 	word = Word.new()
 	word.setup(self)
 	_new_day()
@@ -1330,7 +1335,7 @@ func _move_camera(delta: float) -> void:
 		dir.y += 1
 	if dir != Vector2.ZERO:
 		follow = false
-		camera.position += dir * 600.0 * delta / camera.zoom
+		camera.position += view_dir(dir) * 600.0 * delta / camera.zoom
 	elif follow and selected != null:
 		camera.position = camera.position.lerp(selected.position, minf(1.0, delta * 5.0))
 
@@ -1350,16 +1355,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_UP:
 				if _mouse_over_panel():
 					return
-				var zz: float = clampf(camera.zoom.x * 1.1, 0.4, 3.0)
+				if _diorama_shown() and event.shift_pressed:
+					diorama_view.tilt(4.0)
+					return
+				var zz: float = clampf(camera.zoom.x * 1.1, 0.4, _max_zoom())
 				camera.zoom = Vector2(zz, zz * TempleMap.OBLIQUE_Y)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if _mouse_over_panel():
 					return
-				var zz2: float = clampf(camera.zoom.x / 1.1, 0.4, 3.0)
+				if _diorama_shown() and event.shift_pressed:
+					diorama_view.tilt(-4.0)
+					return
+				var zz2: float = clampf(camera.zoom.x / 1.1, 0.4, _max_zoom())
 				camera.zoom = Vector2(zz2, zz2 * TempleMap.OBLIQUE_Y)
+	elif event is InputEventMouseMotion and _diorama_shown() and (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0:
+		diorama_view.orbit(event.relative)
 	elif event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0:
 		follow = false
-		camera.position -= event.relative / camera.zoom
+		camera.position -= view_dir(event.relative) / camera.zoom
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:
@@ -1404,6 +1417,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				chronicle.open_archive()
 			KEY_O:
 				toggle_diorama()
+			KEY_BRACKETLEFT:
+				if _diorama_shown():
+					diorama_view.turn(-45.0)
+			KEY_BRACKETRIGHT:
+				if _diorama_shown():
+					diorama_view.turn(45.0)
+			KEY_HOME:
+				if _diorama_shown():
+					diorama_view.reset_view()
 			KEY_ESCAPE:
 				if selected == null and info.is_empty() and not ui.board.visible:
 					game_menu.open()
@@ -1426,6 +1448,21 @@ func toggle_diorama() -> void:
 		diorama_view.setup(self)
 	diorama_view.show_view(not diorama_view.visible)
 	diorama_on = diorama_view.visible
+
+
+func _diorama_shown() -> bool:
+	return diorama_view != null and diorama_view.visible
+
+
+## The diorama's free camera can come right down among the people; the flat map stops sooner.
+func _max_zoom() -> float:
+	return 10.0 if _diorama_shown() else 3.0
+
+
+## A direction on screen as a direction on the map: the same on the flat map, turned with the
+## camera in the diorama, so W, drags and arrow keys always go "away from the camera".
+func view_dir(v: Vector2) -> Vector2:
+	return diorama_view.screen_to_ground(v) if _diorama_shown() else v
 
 
 ## Where the mouse points in the flat world, in pixels. In the diorama view the 3D camera's ray

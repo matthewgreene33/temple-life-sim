@@ -1,7 +1,8 @@
 extends Node3D
 ## Builds the temple grounds from TempleMap as a 3D diorama for the HD-2D view: pixel
-## textured floors and courtyard stone, cutaway walls (the south walls of each building are
-## kept low so you can see in), simple props, and the lights: lanterns at every door,
+## textured floors and courtyard stone, see-through walls (whichever side of a building faces
+## the camera fades so you can see in, from any direction: shaders/hd2d/wall_cutaway.gdshader),
+## simple props, and the lights: lanterns at every door,
 ## braziers round the training yard, candles on the altar, the kitchen stove's fire.
 ##
 ## One map tile = one world unit = 32 sprite pixels. Tile (x, y) sits at (x + 0.5, 0, y + 0.5).
@@ -11,6 +12,8 @@ const TempleProps = preload("res://scripts/render/temple_props.gd")
 const TempleTraits = preload("res://scripts/worldgen/temple_traits.gd")
 const FlameLight = preload("res://scripts/render/flame_light.gd")
 const NormalMapGen = preload("res://scripts/render/normal_map_gen.gd")
+const WALL_SHADER := preload("res://shaders/hd2d/wall_cutaway.gdshader")
+const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 
 const WALL_H := TempleMap.WALL_HEIGHT            # tall enough that the halls' roofs sit on walls, not on the ground
 const CUTAWAY_H := 0.35
@@ -20,6 +23,7 @@ const WALL_TOP := Color(0.20, 0.21, 0.24)
 
 var map
 var lights: Array = []
+var wall_material: ShaderMaterial    # set camera_back on it to choose which walls fade
 var _door_lights := {}
 var structures
 var _walls_dirty := false
@@ -61,7 +65,11 @@ static func tile_pos(t: Vector2i) -> Vector3:
 
 # ---------------------------------------------------------------- ground
 
+## Every tile's floor comes from TempleMap.floor_at(), the same floor type the flat map draws, and
+## is textured with that type's own pixel tile from the pack (a shared atlas of every floor type).
 func _build_ground() -> void:
+	var atlas := _floor_atlas()
+	var cells: Dictionary = atlas["cells"]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -73,32 +81,20 @@ func _build_ground() -> void:
 			var k: int = map.kind[i]
 			if k == TempleMap.ROCK:
 				continue    # the mountain is built as raised rock in _build_walls()
-			var rid: String = map.room_ids[i]
-			var indoor: bool = map.rooms.has(rid) and k != TempleMap.WATER
+			var type: String = map.floor_at(t)
 			var gy := 0.0
-			var col: Color
-			if k == TempleMap.WATER:
-				col = TempleMap.WATER_COLOR
+			var col: Color = map.floor_tint(t)
+			if type == "water":
 				gy = -0.12
 				if map.area_at(t) == "hot_spring":
-					col = Color(0.50, 0.74, 0.72)   # milky, mineral water
+					col = Color(0.82, 0.98, 0.92)   # milky, mineral water
 					gy = -0.08
-			elif indoor:
-				var fc = map.rooms[rid].get("floor", Color(0.55, 0.42, 0.30))
-				col = (fc as Color).lightened(0.1) if fc is Color else Color(0.55, 0.42, 0.30)
-			elif rid == "courtyard":
-				# Worn stone paths in the courtyard's own ground colour from the layout's palette.
-				col = Color(0.62, 0.60, 0.56) if map.paths.has(t) else map.COURTYARD_A
-			else:
-				col = Color(0.34, 0.44, 0.27)   # outside the walls: mountain grass
-			col = col.darkened(rng.randf_range(0.0, 0.08))
-			# The UV picks the left half (stone) or right half (wood planks) of the atlas.
-			var u0 := 0.5 if indoor else 0.0
-			var flip := rng.randi() % 2 == 0
+			# A touch darker than the flat map's tiles: the diorama's sun and haze brighten the ground.
+			col = col.darkened(rng.randf_range(0.16, 0.22))
+			var tiles: Array = VectoraithTiles.FLOOR_TYPES.get(type, VectoraithTiles.FLOOR_TYPES["brick"])["tiles"]
+			var cell: Rect2 = cells.get([type, posmod(TempleMap.floor_variant(t), tiles.size())], cells.get(["brick", 0], Rect2(0, 0, 1, 1)))
 			var corners := [Vector3(x, gy, y), Vector3(x + 1, gy, y), Vector3(x + 1, gy, y + 1), Vector3(x, gy, y + 1)]
-			var uvs := [Vector2(u0, 0), Vector2(u0 + 0.5, 0), Vector2(u0 + 0.5, 1), Vector2(u0, 1)]
-			if flip and not indoor:
-				uvs = [uvs[1], uvs[0], uvs[3], uvs[2]]
+			var uvs := [cell.position, Vector2(cell.end.x, cell.position.y), cell.end, Vector2(cell.position.x, cell.end.y)]
 			for vi in [0, 1, 2, 0, 2, 3]:
 				st.set_color(col)
 				st.set_normal(Vector3.UP)
@@ -109,10 +105,9 @@ func _build_ground() -> void:
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
-	var atlas := _ground_atlas()
-	m.albedo_texture = ImageTexture.create_from_image(atlas)
+	m.albedo_texture = atlas["albedo"]
 	m.normal_enabled = true
-	m.normal_texture = ImageTexture.create_from_image(_atlas_normal)
+	m.normal_texture = atlas["normal"]
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.9
@@ -121,38 +116,70 @@ func _build_ground() -> void:
 	add_child(mi)
 
 
-## A 64x32 pixel atlas: flagstones (left) and wooden planks (right), in grey so the vertex
-## colour tints it, with grey-index-style shading so the normal generator can bevel it.
-func _ground_atlas() -> Image:
-	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
+## One texture holding every tile of every floor type (8 tiles to a row), with a normal map made
+## from each tile's dark seams so stones and boards catch the light.
+## cells: [type, variant] -> UV rect.
+static func _floor_atlas() -> Dictionary:
+	var images := VectoraithTiles.floor_tile_images()
+	var entries: Array = []
+	for type in VectoraithTiles.FLOOR_TYPES.keys():
+		for v in (VectoraithTiles.FLOOR_TYPES[type]["tiles"] as Array).size():
+			entries.append([type, v])
+	var cols := 8
+	var rows := ceili(float(entries.size()) / cols)
+	var albedo := Image.create(cols * 32, rows * 32, false, Image.FORMAT_RGBA8)
+	var normal := Image.create(cols * 32, rows * 32, false, Image.FORMAT_RGBA8)
+	albedo.fill(Color(0.6, 0.6, 0.6))
+	normal.fill(Color(0.5, 0.5, 1.0))
+	var cells := {}
+	var size := Vector2(cols * 32, rows * 32)
+	for n in entries.size():
+		var e: Array = entries[n]
+		var at := Vector2i((n % cols) * 32, (n / cols) * 32)
+		var tile: Image = images.get(e)
+		if tile == null:
+			tile = _fallback_tile(e[0])
+		albedo.blit_rect(tile, Rect2i(0, 0, 32, 32), at)
+		normal.blit_rect(_tile_normal(tile, e[0]), Rect2i(0, 0, 32, 32), at)
+		# Inset a hair so nearest sampling never reaches the neighbouring tile.
+		var inset := Vector2(0.02, 0.02)
+		cells[e] = Rect2((Vector2(at) + inset) / size, (Vector2(32, 32) - inset * 2.0) / size)
+	return {"albedo": ImageTexture.create_from_image(albedo), "normal": ImageTexture.create_from_image(normal), "cells": cells}
+
+
+## A tile's normal map: the darkest pixels (grout, board seams) are treated as gaps so the pieces
+## between them get a bevel. Soft ground (grass, earth, sand, water) only gets a gentle shade.
+## Worked out on the tile repeated 3x3 so the bevel wraps round seamlessly.
+static func _tile_normal(tile: Image, type: String) -> Image:
+	var soft: bool = type in ["grass", "lush_grass", "meadow", "moss", "dirt", "sand", "water"]
+	var big := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	var lum := PackedFloat32Array()
+	lum.resize(1024)
+	var mean := 0.0
 	for y in 32:
 		for x in 32:
-			# Flagstones: 2x2 offset slabs with 1px dark grout.
-			var row := y / 16
-			var sx := (x + (8 if row % 2 == 1 else 0)) % 16
-			var grout := (y % 16 == 0) or sx == 0
-			var v := 0.25 if grout else 0.86 + rng.randf_range(-0.06, 0.04)
-			img.set_pixel(x, y, Color(v, v, v, 1.0 if not grout else 0.0))
-			# Planks: 4 boards across, with a seam every so often.
-			var board := x / 8
-			var seam := x % 8 == 0 or (y + board * 11) % 32 == 0
-			var w := 0.35 if seam else 0.80 + 0.06 * sin(float(y) * 0.7 + board * 2.0) + rng.randf_range(-0.03, 0.03)
-			img.set_pixel(32 + x, y, Color(w, w, w, 0.0 if seam else 1.0))
-	# The normal generator reads alpha as coverage; restore alpha after it runs.
-	var n := NormalMapGen.generate(img, 2.0, 1.2, 0.0)
-	var out := Image.create(64, 32, false, Image.FORMAT_RGBA8)
-	for y in 32:
-		for x in 64:
-			var c := img.get_pixel(x, y)
-			c.a = 1.0
-			out.set_pixel(x, y, c)
-	_atlas_normal = n
-	return out
+			var c := tile.get_pixel(x, y)
+			lum[y * 32 + x] = c.get_luminance()
+			mean += c.get_luminance()
+	mean /= 1024.0
+	for y in 96:
+		for x in 96:
+			var l := lum[(y % 32) * 32 + (x % 32)]
+			var gap := not soft and l < mean - 0.16
+			big.set_pixel(x, y, Color(l, l, l, 0.0 if gap else 1.0))
+	var n := NormalMapGen.generate(big, 2.0, 0.6 if soft else 1.2, 0.5 if soft else 0.15)
+	return n.get_region(Rect2i(32, 32, 32, 32))
 
 
-var _atlas_normal: Image
+## Used only if the tileset pack is missing: a plain tile in the floor's rough colour.
+static func _fallback_tile(type: String) -> Image:
+	var c: Color = {"grass": Color(0.42, 0.6, 0.32), "lush_grass": Color(0.38, 0.62, 0.28), "meadow": Color(0.4, 0.62, 0.3),
+		"moss": Color(0.55, 0.7, 0.35), "dirt": Color(0.5, 0.4, 0.27), "sand": Color(0.85, 0.78, 0.6),
+		"water": Color(0.5, 0.78, 0.82), "planks": Color(0.5, 0.33, 0.2), "planks_long": Color(0.45, 0.3, 0.18),
+		"sandstone": Color(0.86, 0.78, 0.6)}.get(type, Color(0.72, 0.72, 0.7))
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(c)
+	return img
 
 
 # ---------------------------------------------------------------- walls
@@ -176,11 +203,15 @@ func _door_frame_intact(def: Dictionary) -> bool:
 func _build_walls() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom(1, Color(-999, -999, 0, 0))
 	for y in TempleMap.H:
 		for x in TempleMap.W:
 			var t := Vector2i(x, y)
 			var k: int = map.kind[map.idx(t)]
 			if k == TempleMap.ROCK:
+				st.set_custom(0, Color(0, 0, 0, 0))
 				# The mountain outside the walls: mossy rock in uneven steps.
 				var rh := 0.35 + float((x * 7 + y * 13) % 5) * 0.12
 				_box(st, Vector3(x, 0, y), Vector3(1, rh, 1), Color(0.36, 0.42, 0.30).darkened(float((x + y * 3) % 4) * 0.04))
@@ -188,7 +219,7 @@ func _build_walls() -> void:
 			if k != TempleMap.WALL:
 				continue
 			_wall_tile(st, t, _wall_height(t))
-	# The beam carries on over the doors in a hall's open front.
+	# A lintel over every door of a hall, so the eave beam runs on across the doorway.
 	for id in map.rooms.keys():
 		var def: Dictionary = map.rooms[id]
 		if id == "courtyard" or not def.has("rect") or not def.has("doors"):
@@ -201,11 +232,16 @@ func _build_walls() -> void:
 				_door_lights[dt].visible = intact
 			if not intact:
 				continue
-			if dt.y == rect.end.y - 1:
-				_front_beam(st, float(dt.x), float(dt.y))
+			var dout := _outward(dt)
+			st.set_custom(0, Color(dout.x, dout.y, 0, WALL_H + 0.17))   # fades with its wall
+			st.set_custom(1, Color(dt.x + 0.5, dt.y + 0.5, 0, 0))
+			var along_x := dt.y == rect.position.y or dt.y == rect.end.y - 1
+			_front_beam(st, float(dt.x), float(dt.y), along_x)
 	# The mountain gate: two red pillars and a lintel over the wall's gap, just south of the
 	# tile inside the gate.
 	var g: Vector2i = map.GATE_INSIDE
+	st.set_custom(0, Color(0, 0, 1, 0))
+	st.set_custom(1, Color(-999, -999, 0, 0))
 	for gx in [g.x - 0.35, g.x + 1.05]:
 		_box(st, Vector3(gx, 0, g.y + 1.3), Vector3(0.3, 2.4, 0.4), _theme_colour("pillar", Color(0.72, 0.14, 0.10)))
 	_box(st, Vector3(g.x - 0.65, 2.4, g.y + 1.2), Vector3(2.3, 0.3, 0.6), WALL_TOP)
@@ -215,10 +251,10 @@ func _build_walls() -> void:
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.85
-	mi.material_override = m
+	wall_material = ShaderMaterial.new()
+	wall_material.shader = WALL_SHADER
+	wall_material.set_shader_parameter("solid_height", CUTAWAY_H)
+	mi.material_override = wall_material
 	mi.name = "Walls"
 	add_child(mi)
 
@@ -238,6 +274,11 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 	var along_z := (u or d) and not (l or r)
 	var tall := h >= WALL_H - 0.01
 	var plinth := minf(0.22, h * 0.6)
+	var out := _outward(t)
+	st.set_custom(1, Color(x + 0.5, y + 0.5, 0, 0))
+	var cut := Color(out.x, out.y, 0, h + 0.17)    # the wall fades when this side faces the camera
+	var keep := cut   # the eave beam fades with its wall
+	st.set_custom(0, cut)
 	_box(st, Vector3(x, 0, y), Vector3(1, plinth, 1), Color(0.40, 0.39, 0.37).darkened(0.05 if (t.x + t.y) % 2 == 0 else 0.0))
 	_box(st, Vector3(x, plinth, y), Vector3(1, h - plinth, 1), col)
 	# Posts: wood-brown on red walls, red lacquer on pale ones.
@@ -254,15 +295,13 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 		_box(st, Vector3(x - 0.03, plinth, y - 0.03), Vector3(1.06, h - plinth, 1.06), post_col)
 	elif tall and straight and (t.x + t.y) % 3 == 1 and map.rooms.has(map.room_ids[map.idx(t)]):
 		_window(st, x, y, along_x)
-	# The open front of a hall (its low south wall, so the camera sees in): lacquered columns
-	# every other tile and a beam under the eaves, so the roof stands on something.
+	# A beam under the eaves along every hall wall (hidden inside a solid wall; it shows the
+	# eave line where the wall meets a doorway).
 	var rid: String = map.room_ids[map.idx(t)]
-	if h <= CUTAWAY_H + 0.01 and rid != "courtyard" and map.rooms.has(rid) and map.rooms[rid].has("rect"):
-		var rr: Rect2i = map.rooms[rid]["rect"]
-		if (t.x - rr.position.x) % 2 == 0 or t.x == rr.end.x - 1:
-			_box(st, Vector3(x + 0.36, h, y + 0.36), Vector3(0.28, 0.12, 0.28), Color(0.45, 0.44, 0.42))
-			_box(st, Vector3(x + 0.39, h, y + 0.39), Vector3(0.22, WALL_H - h, 0.22), style.get("pillar", Color(0.62, 0.14, 0.10)))
-		_front_beam(st, x, y)
+	if tall and rid != "courtyard" and map.rooms.has(rid) and map.rooms[rid].has("rect"):
+		st.set_custom(0, keep)
+		_front_beam(st, x, y, not along_z)
+		st.set_custom(0, cut)
 	# Coping: dark tiles overhanging both faces, with a ridge along the run.
 	_box(st, Vector3(x - 0.1, h, y - 0.1), Vector3(1.2, 0.1, 1.2), WALL_TOP)
 	if along_z:
@@ -271,12 +310,38 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 		_box(st, Vector3(x, h + 0.1, y + 0.38), Vector3(1.0, 0.07, 0.24), WALL_TOP.darkened(0.25))
 
 
-## The beam along a hall's open front, just under the eaves.
-func _front_beam(st: SurfaceTool, x: float, y: float) -> void:
+## The beam under a hall's eaves, with a painted band below it, running along x or along z.
+func _front_beam(st: SurfaceTool, x: float, y: float, along_x := true) -> void:
 	var style := _style_at(Vector2i(int(x), int(y)))
 	var beam: Color = Color(style["pillar"]).darkened(0.2) if style.has("pillar") else Color(0.48, 0.10, 0.08)
-	_box(st, Vector3(x, WALL_H - 0.22, y + 0.34), Vector3(1.0, 0.3, 0.32), beam)
-	_box(st, Vector3(x, WALL_H - 0.36, y + 0.4), Vector3(1.0, 0.1, 0.2), style.get("band", Color(0.30, 0.42, 0.40)))   # painted band
+	var band: Color = style.get("band", Color(0.30, 0.42, 0.40))
+	if along_x:
+		_box(st, Vector3(x, WALL_H - 0.22, y + 0.34), Vector3(1.0, 0.3, 0.32), beam)
+		_box(st, Vector3(x, WALL_H - 0.36, y + 0.4), Vector3(1.0, 0.1, 0.2), band)
+	else:
+		_box(st, Vector3(x + 0.34, WALL_H - 0.22, y), Vector3(0.32, 0.3, 1.0), beam)
+		_box(st, Vector3(x + 0.4, WALL_H - 0.36, y), Vector3(0.2, 0.1, 1.0), band)
+
+
+## Which way a wall tile's outside faces, on the ground (x, z). A hall's wall faces away from
+## its room; the temple's outer wall faces away from the temple's middle.
+func _outward(t: Vector2i) -> Vector2:
+	var rid: String = map.room_ids[map.idx(t)]
+	if map.rooms.has(rid) and map.rooms[rid].has("rect") and rid != "courtyard":
+		var r: Rect2i = map.rooms[rid]["rect"]
+		var n := Vector2.ZERO
+		if t.x == r.position.x: n.x -= 1.0
+		if t.x == r.end.x - 1: n.x += 1.0
+		if t.y == r.position.y: n.y -= 1.0
+		if t.y == r.end.y - 1: n.y += 1.0
+		if n != Vector2.ZERO:
+			return n.normalized()
+	var c := Vector2(TempleMap.W, TempleMap.H) * 0.5
+	var d := Vector2(t) + Vector2(0.5, 0.5) - c
+	# Snap to the wall's side: compare against the map's shape, not just the larger offset.
+	if absf(d.x) / float(TempleMap.W) > absf(d.y) / float(TempleMap.H):
+		return Vector2(signf(d.x), 0)
+	return Vector2(0, signf(d.y))
 
 
 ## The building style (temple colours) of the room a tile belongs to, or {} for the outer wall.
@@ -336,16 +401,12 @@ func _wall_col_at(t: Vector2i) -> Color:
 	return Color(0.86, 0.83, 0.76) * tint
 
 
+## Full height everywhere: the side facing the camera is faded by the wall shader instead.
 func _wall_height(t: Vector2i) -> float:
 	var rid: String = map.room_ids[map.idx(t)]
-	if not map.rooms.has(rid) or not map.rooms[rid].has("rect"):
-		# The temple's outer wall: low along the south (the courtyard to its north) so the
-		# camera sees over it.
-		var n := t + Vector2i(0, -1)
-		var inside_north: bool = map.in_bounds(n) and map.room_ids[map.idx(n)] == "courtyard"
-		return CUTAWAY_H if t.y == TempleMap.H - 1 or inside_north else OUTER_H
-	var r: Rect2i = map.rooms[rid]["rect"]
-	return CUTAWAY_H if t.y == r.end.y - 1 else WALL_H
+	if not map.rooms.has(rid) or not map.rooms[rid].has("rect") or rid == "courtyard":
+		return OUTER_H
+	return WALL_H
 
 
 static func _box(st: SurfaceTool, origin: Vector3, size: Vector3, col: Color) -> void:

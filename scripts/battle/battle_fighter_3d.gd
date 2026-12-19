@@ -35,6 +35,7 @@ var _anim := ""
 var _t := 0.0
 var _strike := ""
 var _strike_t := 0.0
+var _held := false              # frozen at the wind-up while the defender picks a reaction
 var _flash := 0.0
 var _recoil := Vector3.ZERO
 var _toward := Vector3.ZERO     # unit vector toward the foe, on the ground
@@ -43,6 +44,11 @@ var _flat_vp: SubViewport
 var _beast                      # the Beast node a flat fighter films (and plays attacks on)
 var _grips := {}                # anim -> [[x, y, depth, dx, dy, dz] per frame] (build_battle.py grips)
 var _grip: Array = []           # the current frame's
+var _joints := {}               # anim -> [{joint: [x, y, depth]} per frame] (build_battle.py joints)
+var _cur_anim := ""
+var _cur_frame := 0
+var _quad := {}                 # {cell, pivot, px}: the billboard, for where the art is on screen
+var _bbox := {}                 # anim -> [Rect2 of the opaque pixels, in cell pixels, per frame]
 var sword: MeshInstance3D       # the blade in hand, drawn from its recipe
 var _sword_vp: SubViewport
 var _sword_guard := Vector2.ZERO   # where the guard sits on the sword's quad, in world units from its centre
@@ -84,6 +90,11 @@ func setup_disciple(body: String, layers: Array, fighter_side: String, has_sword
 		for a in g:
 			if (g[a] as Dictionary).has(side):
 				_grips[a] = g[a][side]
+	var jt = meta.get("joints", {})
+	if jt is Dictionary:
+		for a in jt:
+			if (jt[a] as Dictionary).has(side):
+				_joints[a] = jt[a][side]
 	if armed and not sword_spec.is_empty() and not _grips.is_empty():
 		_make_sword(sword_spec)
 	elif armed:
@@ -145,6 +156,7 @@ func setup_beast(art_dir: String, scale: float, fighter_side: String, beast = nu
 	# the frames are turned toward the lower left; a beast on the player's side is mirrored
 	m.set_shader_parameter("flip_h", side == "ally")
 	_add_quad(m, cell, pivot, PX * scale)
+	_beast_bboxes(art_dir.path_join("battle3d.png"), cell)
 	head_height = pivot.y * PX * scale * 0.8
 	set_stance("idle")
 	return true
@@ -265,6 +277,10 @@ func _place_sword() -> void:
 	if y.length() < 0.05:
 		y = up.cross(d)
 	y = y.normalized()
+	# the edge faces the foe on both sides (the far side's card would otherwise show the blade's
+	# back toward them, as if held the wrong way round)
+	if _toward != Vector3.ZERO and y.dot(_toward) > 0.0:
+		y = -y
 	var z: Vector3 = d.cross(y).normalized()
 	sword.global_transform = Transform3D(Basis(d, y, z), at)
 
@@ -277,6 +293,7 @@ func _material() -> ShaderMaterial:
 
 
 func _add_quad(m: ShaderMaterial, cell: Vector2, pivot: Vector2, px: float) -> void:
+	_quad = {"cell": cell, "pivot": pivot, "px": px}
 	var q := QuadMesh.new()
 	q.size = cell * px
 	q.center_offset = Vector3(cell.x * 0.5 - pivot.x, pivot.y - cell.y * 0.5, 0.0) * px
@@ -313,6 +330,7 @@ func _play(anim: String) -> void:
 
 ## Plays one strike, then goes back to the stance. move: the battle event's move ({kind...}).
 func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
+	_held = false
 	var anim := ""
 	if kind == "disciple":
 		var sword: bool = armed and str(move.get("kind", "")) != "kungfu"
@@ -337,6 +355,29 @@ func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
 	return anim
 
 
+## Freezes the strike under way (or starts one) at the wind-up, just before the blow lands,
+## for the close-up while the defender chooses a reaction.
+func hold_windup(move: Dictionary, rng: RandomNumberGenerator) -> void:
+	var anim := _strike if _strike != "" else strike(move, rng)
+	_held = anim != ""
+	if _held:
+		_strike_t = _windup_time(anim)
+
+
+## Lets a held wind-up swing through.
+func release_windup() -> void:
+	_held = false
+
+
+func _windup_time(anim: String) -> float:
+	var r: Dictionary = _rows.get(anim, {})
+	if r.is_empty():
+		return 0.0
+	# about 40% through the strike: arm drawn back, weight shifted, not yet swinging through
+	var f := int(floor(float(r["frames"]) * 0.4))
+	return (float(f) + 0.5) / float(r["fps"])
+
+
 func hit(strength: float) -> void:
 	_flash = 0.25
 	_recoil = -_toward * 0.35 * clampf(strength, 0.2, 1.0)
@@ -358,6 +399,8 @@ func _show(anim: String, frame: int) -> void:
 	var r: Dictionary = _rows.get(anim, {})
 	if r.is_empty():
 		return
+	_cur_anim = anim
+	_cur_frame = frame
 	var rect := Vector4(float(frame) / _cols, float(r["row"]) / _row_count, 1.0 / _cols, 1.0 / _row_count)
 	var gr: Array = _grips.get(anim, [])
 	if frame < gr.size():
@@ -377,7 +420,8 @@ func _process(delta: float) -> void:
 	var step := Vector3.ZERO
 	if _strike != "":
 		var r: Dictionary = _rows[_strike]
-		_strike_t += delta
+		if not _held:
+			_strike_t += delta
 		var f := int(_strike_t * float(r["fps"]))
 		var n: int = r["frames"]
 		if f >= n:
@@ -401,3 +445,134 @@ func _process(delta: float) -> void:
 		_flash = maxf(0.0, _flash - delta)
 		for p in _parts:
 			(p.material_override as ShaderMaterial).set_shader_parameter("flash", _flash * 2.0)
+
+
+# ---------------------------------------------------------------- aiming with the mouse
+
+## The opaque box of every frame of a beast's battle sheet, so the aim zones sit on the beast.
+func _beast_bboxes(png: String, cell: Vector2) -> void:
+	var img: Image = null
+	if ResourceLoader.exists(png):
+		var t = load(png)
+		if t is Texture2D:
+			img = t.get_image()
+	elif FileAccess.file_exists(ProjectSettings.globalize_path(png)) or FileAccess.file_exists(png):
+		img = Image.load_from_file(ProjectSettings.globalize_path(png))
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	for anim in _rows:
+		var r: Dictionary = _rows[anim]
+		var list: Array = []
+		for f in int(r["frames"]):
+			var sub := img.get_region(Rect2i(int(f * cell.x), int(int(r["row"]) * cell.y), int(cell.x), int(cell.y)))
+			list.append(Rect2(sub.get_used_rect()))
+		_bbox[anim] = list
+
+
+## Where this fighter is on screen, for aiming: {"joints": {name: Vector2} (disciples), "px": screen
+## pixels per sprite pixel, "rect": the art's box on screen, "front": +1 if it faces right}.
+func aim_geometry(cam: Camera3D) -> Dictionary:
+	if cam == null or _quad.is_empty():
+		return {}
+	var b := cam.global_transform.basis
+	var right := b.x.normalized()
+	var up := b.y.normalized()
+	var fwd := -b.z.normalized()
+	var px: float = _quad["px"]
+	var o := global_position
+	var s0 := cam.unproject_position(o)
+	var s1 := cam.unproject_position(o + right * px)
+	var out := {"px": s0.distance_to(s1)}
+	var cell: Vector2 = _quad["cell"]
+	var pivot: Vector2 = _quad["pivot"]
+	var box := Rect2(Vector2.ZERO, cell)
+	var bl: Array = _bbox.get(_cur_anim, [])
+	if _cur_frame < bl.size() and (bl[_cur_frame] as Rect2).has_area():
+		box = bl[_cur_frame]
+	if kind == "beast" and side == "ally":
+		box.position.x = cell.x - box.end.x      # the sheet is mirrored for the player's side
+	if kind == "flat":
+		var ar := _flat_art_rect()
+		if ar.has_area():
+			box = ar
+	var a := cam.unproject_position(o + right * (box.position.x - pivot.x) * px + up * (pivot.y - box.position.y) * px)
+	var c := cam.unproject_position(o + right * (box.end.x - pivot.x) * px + up * (pivot.y - box.end.y) * px)
+	out["rect"] = Rect2(a, c - a).abs()
+	out["front"] = (-1.0 if side == "enemy" else 1.0) if kind != "flat" or _beast == null else signf(float(_beast.get("face")) if _beast.get("face") != null else -1.0)
+	var fr: Array = _joints.get(_cur_anim, [])
+	if _cur_frame < fr.size():
+		var js := {}
+		var jd: Dictionary = fr[_cur_frame]
+		for j in jd:
+			var v: Array = jd[j]
+			js[j] = cam.unproject_position(o + (right * float(v[0]) + up * float(v[1]) + fwd * float(v[2])) * px)
+		out["joints"] = js
+	return out
+
+
+## A point on this fighter's art (cell pixels, as drawn on the sheet) on screen.
+func cell_point(cam: Camera3D, p: Vector2) -> Vector2:
+	if cam == null or _quad.is_empty():
+		return Vector2(-1000, -1000)
+	var b := cam.global_transform.basis
+	var px: float = _quad["px"]
+	var cell: Vector2 = _quad["cell"]
+	var pivot: Vector2 = _quad["pivot"]
+	if kind == "beast" and side == "ally":
+		p.x = cell.x - p.x
+	return cam.unproject_position(global_position + b.x.normalized() * (p.x - pivot.x) * px + b.y.normalized() * (pivot.y - p.y) * px)
+
+
+## The flat beast's drawing pivot in its viewport (cell pixels).
+func flat_pivot() -> Vector2:
+	return _quad.get("pivot", Vector2.ZERO)
+
+
+## A flat beast's sprite art, in its viewport's pixels (= cell pixels): every sprite it is drawn
+## from; or, failing that, a box of a beast's usual size over its feet.
+func _flat_art_rect() -> Rect2:
+	if _beast == null or not is_instance_valid(_beast):
+		return Rect2()
+	var out := Rect2()
+	var stack: Array = [_beast]
+	while not stack.is_empty():
+		var nd = stack.pop_back()
+		for c in nd.get_children():
+			stack.append(c)
+		if nd is Sprite2D and nd.visible and nd.texture != null:
+			var r: Rect2 = nd.get_global_transform() * nd.get_rect()
+			out = r if not out.has_area() else out.merge(r)
+		elif nd is AnimatedSprite2D and nd.visible and nd.sprite_frames != null:
+			var t: Texture2D = nd.sprite_frames.get_frame_texture(nd.animation, nd.frame)
+			if t != null:
+				var sz := t.get_size()
+				var r2 := Rect2(-sz * 0.5 if nd.centered else Vector2.ZERO, sz)
+				r2 = nd.get_global_transform() * r2
+				out = r2 if not out.has_area() else out.merge(r2)
+	if out.has_area():
+		return out
+	var sf: float = float(_beast.get("scale_f")) if _beast.get("scale_f") != null else 1.0
+	var at: Vector2 = _beast.get_global_transform().origin
+	return Rect2(at + Vector2(-55, -70) * sf, Vector2(110, 85) * sf)
+
+
+## The art's box on its sheet (cell pixels) and how it stands, for framing the camera:
+## {box: Rect2, pivot, px}. Disciples: the middle of the cell (the sword can reach its edges).
+func art_box() -> Dictionary:
+	if _quad.is_empty():
+		return {}
+	var cell: Vector2 = _quad["cell"]
+	var box := Rect2(Vector2(10, 2), Vector2(cell.x - 20, cell.y - 2)) if kind == "disciple" else Rect2(Vector2.ZERO, cell)
+	if kind == "beast":
+		var bl: Array = _bbox.get(_cur_anim, [])
+		if _cur_frame < bl.size() and (bl[_cur_frame] as Rect2).has_area():
+			box = bl[_cur_frame]
+			if side == "ally":
+				box.position.x = cell.x - box.end.x
+	elif kind == "flat":
+		var ar := _flat_art_rect()
+		if ar.has_area():
+			box = ar
+	return {"box": box, "pivot": _quad["pivot"], "px": _quad["px"]}

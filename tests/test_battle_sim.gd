@@ -70,13 +70,19 @@ func test_f6_opens_it_over_the_temple_and_every_quick_setup_plays_out() -> void:
 			else:
 				assert_true(node is Node2D and node.beast_name != "", "%s: the beast is a real generated Beast" % which)
 		var done := false
+		var aimed := false
 		for i in 4000:
 			bs._process(0.25)
 			if not bs.need.is_empty():
 				if bs.need["need"] == "done":
 					done = true
 					break
+				if bs.need["need"] == "turn" and not aimed:
+					aimed = true
+					_aim_with_the_mouse(bs, which)
+					continue
 				bs._auto_answer()
+		assert_true(aimed, "%s: the player got a turn to aim" % which)
 		assert_true(done, "%s: the fight reaches an end" % which)
 	bs._unhandled_input(_key(KEY_F6))
 	assert_false(bs.visible, "F6 closes it")
@@ -119,14 +125,50 @@ func test_with_the_3d_view_on_the_fight_stands_in_the_live_temple() -> void:
 				var s: String = n.strike({"kind": "sword"} if n.armed else {"kind": "kungfu"}, rng)
 				assert_true(s in (["slash", "thrust"] if n.armed else ["punch", "kick"]), "%s: %s strikes (%s)" % [which, f.name, s])
 		var done := false
+		var aimed := false
 		for i in 4000:
 			bs._process(0.25)
 			if not bs.need.is_empty():
 				if bs.need["need"] == "done":
 					done = true
 					break
+				if bs.need["need"] == "turn" and not aimed:
+					aimed = true
+					_aim_with_the_mouse(bs, which)
+					continue
 				bs._auto_answer()
+		assert_true(aimed, "%s: the player got a turn to aim" % which)
 		assert_true(done, "%s: the fight reaches an end" % which)
 	bs._unhandled_input(_key(KEY_F6))
 	assert_true(dv.battle_focus == null, "closing sends the camera back")
 	H.stop(sim)
+
+
+## Point at a part of the foe: it is the one picked out, and a click strikes there.
+func _aim_with_the_mouse(bs, which: String) -> void:
+	if not bs._live:
+		bs._auto_answer()
+		return
+	var acts: Array = bs.battle.actions(bs._turn["f"]).filter(func(x): return x["type"] in ["sword", "kungfu"] and x["ok"])
+	assert_false(acts.is_empty(), "%s: a strike is on offer" % which)
+	bs._pick_action(acts[0])
+	if bs._turn["step"] == "target":
+		bs._turn["target"] = bs._turn["foes"][0]
+		bs._turn["step"] = "part"
+		bs._draw_turn()
+	var tg = bs._turn["target"]
+	var zones: Array = bs._aim_zones(tg)
+	assert_eq(zones.size(), bs._aim_parts(tg).size(), "%s: every part of %s can be pointed at" % [which, tg.name])
+	var z: Dictionary = zones.filter(func(q): return q["part"]["kind"] == "head")[0]
+	bs.aim_mouse = z["segs"][0][0].lerp(z["segs"][0][1], 0.5)
+	bs._update_aim()
+	assert_eq(bs._aim_hover.get("part"), z["part"], "%s: the part under the mouse lights up" % which)
+	assert_true(bs._aim_tip.visible and bs._aim_tip.text.find(z["part"]["name"]) >= 0, "%s: and the tip names it" % which)
+	bs.aim_mouse = Vector2(-500, -500)
+	bs._update_aim()
+	assert_true(bs._aim_hover.is_empty(), "%s: nothing lights up away from the foe" % which)
+	bs.aim_mouse = z["segs"][0][0]
+	bs._update_aim()
+	bs._aim_pick(bs._aim_hover["f"], bs._aim_hover["part"])
+	assert_true(bs.need.is_empty(), "%s: a click strikes and the fight runs on" % which)
+	bs.aim_mouse = null

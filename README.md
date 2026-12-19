@@ -81,6 +81,10 @@ when you start a new Season.
 | **G** | | Auto-director: the camera cuts between highlights, with "meanwhile" shots between |
 | **Tab** | | All-seeing (traits, schemes, secret feed lines) |
 | **O** | Switch between the diorama view (the lit HD-2D temple, on by default) and the flat map | Same |
+| **Middle-drag** | Diorama: turn the camera round the spot you look at, and tilt it | Same |
+| **[** / **]** | Diorama: turn the camera 45° | Same |
+| **Shift+wheel** | Diorama: tilt, from almost level to straight down | Same |
+| **Home** | Diorama: back to the usual view from the south | Same |
 | **C** | Camera back to you | |
 | Click a person | Inspect (only what you know) | Inspect (fair view, or everything with All-seeing) |
 | **F** | Follow the selected person | Follow |
@@ -141,6 +145,10 @@ menu) and play them where they stand.
 - **What it does:** listeners enjoy it (or don't), remember it and warm to the players; playing
   together builds friendships; practice improves your playing (beginners hit wrong notes); loud music
   at night wakes the dormitory and earns grudges.
+- **Background music.** Five peaceful pieces (dizi and erhu, xiao and guzheng, temple bells...) play
+  in a shuffle while the temple is at peace. A Great Beast, a duel or real fight, a fire, a panic, the
+  battle screens, or disciples playing real instruments fade it out; it comes back after a quiet
+  spell. They are rendered by `tools/render_calm_music.gd` into `assets/generated/music/calm_*.wav`.
 
 The code is in `scripts/music/` (see `music_system.gd` for the overview).
 

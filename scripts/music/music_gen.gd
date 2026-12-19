@@ -23,6 +23,7 @@ const MOODS := {
 	"festive": {"modes": ["zhi", "gong"], "bpm": [120, 140], "busy": 0.75},
 	"solemn": {"modes": ["gong", "shang"], "bpm": [48, 60], "busy": 0.15},
 	"eerie": {"modes": ["jue", "yu"], "bpm": [50, 62], "busy": 0.25},
+	"battle": {"modes": ["yu", "shang", "jue"], "bpm": [136, 150], "busy": 0.9},
 }
 
 const SLOW_CELLS := [[2.0], [1.5, 0.5], [1.0, 1.0], [3.0, 1.0], [1.0, 0.5, 0.5], [0.5, 0.5, 1.0], [2.0, 1.0, 1.0]]
@@ -129,6 +130,15 @@ static func compose(seed_value: int, opts: Dictionary = {}):
 		if bar % 2 == 0:
 			p_drone["notes"].append({"t": t, "dur": 7.6 * beat, "note": root_note + 24, "vel": 60})
 			p_drone["notes"].append({"t": t, "dur": 7.6 * beat, "note": fifth_note + 24, "vel": 54})
+		if mood == "battle":
+			# a driving gallop on the big drum, the opera drum rattling on top, a gong every four bars
+			for b3 in [0.0, 0.75, 1.5, 2.0, 2.75, 3.5]:
+				p_perc["notes"].append({"t": t + b3 * beat, "dur": 0.15, "note": 40, "vel": 112 if b3 == 0.0 or b3 == 2.0 else 92})
+			for b3 in range(8):
+				p_perc["notes"].append({"t": t + b3 * 0.5 * beat, "dur": 0.08, "note": 72, "vel": 80 if b3 % 2 == 0 else 58})
+			if bar % 4 == 0:
+				p_perc["notes"].append({"t": t, "dur": 1.5, "note": 36, "vel": 118})
+			continue
 		# Percussion: a low stroke on the downbeat, light strokes on the beats (off-beats when lively).
 		p_perc["notes"].append({"t": t, "dur": 0.2, "note": 40, "vel": 100})
 		for b2 in range(1, 4):

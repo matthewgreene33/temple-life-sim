@@ -31,6 +31,26 @@ const TERRAIN_FILL := {
 	"water": [Rect2(320, 576, 32, 32), Rect2(320, 576, 32, 32), Rect2(320, 832, 32, 32), Rect2(320, 576, 32, 32)],
 	"planks": [Rect2(1600, 288, 32, 32)],
 }
+## Every floor a temple can be laid with: type -> {name, sheet ("terrain" or "sheet0"), tiles}.
+## The flat map draws these tiles and the diorama textures its ground with the very same pixels
+## (floor_tile_image), so a floor looks the same in both views. Pick a type per tile with
+## TempleMap.floor_at(); FloorStyles decides which types a temple uses.
+const FLOOR_TYPES := {
+	"brick": {"name": "grey brick", "sheet": "sheet0", "tiles": [Rect2i(0, 128, 32, 32), Rect2i(32, 128, 32, 32), Rect2i(64, 128, 32, 32)]},
+	"flagstone": {"name": "flagstones", "sheet": "sheet0", "tiles": [Rect2i(96, 0, 32, 32), Rect2i(128, 0, 32, 32), Rect2i(0, 224, 32, 32), Rect2i(32, 224, 32, 32), Rect2i(64, 224, 32, 32)]},
+	"cobble": {"name": "cobbles", "sheet": "terrain", "tiles": [Rect2i(704, 64, 32, 32)]},
+	"stone_brick": {"name": "dressed stone", "sheet": "terrain", "tiles": [Rect2i(1088, 64, 32, 32), Rect2i(1088, 192, 32, 32)]},
+	"sandstone": {"name": "sandstone paving", "sheet": "terrain", "tiles": [Rect2i(960, 288, 32, 32), Rect2i(864, 288, 32, 32)]},
+	"planks": {"name": "floorboards", "sheet": "terrain", "tiles": [Rect2i(1632, 288, 32, 32), Rect2i(1632, 320, 32, 32), Rect2i(1632, 352, 32, 32)]},
+	"planks_long": {"name": "long boards", "sheet": "terrain", "tiles": [Rect2i(1600, 416, 32, 32), Rect2i(1632, 416, 32, 32), Rect2i(1664, 416, 32, 32), Rect2i(1568, 416, 32, 32)]},
+	"dirt": {"name": "packed earth", "sheet": "terrain", "tiles": [Rect2i(320, 192, 32, 32)]},
+	"sand": {"name": "raked sand", "sheet": "terrain", "tiles": [Rect2i(320, 64, 32, 32)]},
+	"grass": {"name": "grass", "sheet": "terrain", "tiles": [Rect2i(320, 320, 32, 32)]},
+	"lush_grass": {"name": "long grass", "sheet": "terrain", "tiles": [Rect2i(1472, 64, 32, 32)]},
+	"meadow": {"name": "flowering grass", "sheet": "terrain", "tiles": [Rect2i(2624, 64, 32, 32)]},
+	"moss": {"name": "moss", "sheet": "terrain", "tiles": [Rect2i(1472, 192, 32, 32)]},
+	"water": {"name": "water", "sheet": "terrain", "tiles": [Rect2i(320, 576, 32, 32)]},
+}
 const DOORS := "res://assets/third_party/vectoraith_medieval_chinese/doors_32x32.png"
 const DOOR_CROP := Rect2(0, 15, 32, 37)        # left leaf of the closed red double door
 const WINDOW_CROP := Rect2(290, 15, 32, 37)    # white lattice window
@@ -175,6 +195,43 @@ static func draw_floor(ci: CanvasItem, rect: Rect2, variant: int, tint := Color.
 		return false
 	ci.draw_texture_rect_region(_floor_tex, rect, FLOORS[posmod(variant, FLOORS.size())], tint)
 	return true
+
+
+## One tile of a floor type from FLOOR_TYPES; `variant` picks among the type's tiles.
+static func draw_floor_type(ci: CanvasItem, rect: Rect2, type: String, variant: int, tint := Color.WHITE) -> bool:
+	texture()
+	var def: Dictionary = FLOOR_TYPES.get(type, {})
+	if def.is_empty():
+		return false
+	var tex: Texture2D = _terrain_tex if def["sheet"] == "terrain" else _floor_tex
+	if tex == null:
+		return false
+	var tiles: Array = def["tiles"]
+	ci.draw_texture_rect_region(tex, rect, Rect2(tiles[posmod(variant, tiles.size())]), tint)
+	return true
+
+
+## The 32x32 pixels of every floor tile, for the diorama's ground texture:
+## {[type, variant]: Image}, null where the pack is missing. Read fresh each call (nothing kept).
+static func floor_tile_images() -> Dictionary:
+	texture()
+	var sheets := {}
+	for sheet in ["terrain", "sheet0"]:
+		var tex: Texture2D = _terrain_tex if sheet == "terrain" else _floor_tex
+		var img: Image = tex.get_image() if tex else null
+		if img:
+			if img.is_compressed():
+				img.decompress()
+			img.convert(Image.FORMAT_RGBA8)
+		sheets[sheet] = img
+	var out := {}
+	for type in FLOOR_TYPES.keys():
+		var def: Dictionary = FLOOR_TYPES[type]
+		var src: Image = sheets[def["sheet"]]
+		var tiles: Array = def["tiles"]
+		for v in tiles.size():
+			out[[type, v]] = src.get_region(tiles[v]) if src else null
+	return out
 
 
 static func draw_stone_steps(ci: CanvasItem, rect: Rect2) -> bool:

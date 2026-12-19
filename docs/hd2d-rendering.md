@@ -16,8 +16,27 @@ one only loses that layer. Walls have a stone plinth, lacquered posts, tiled cop
 props come from `temple_props.gd` (beds with quilts, tables, cabinets, a bronze ding, stone
 lanterns, guardian lions, a lotus-throne statue and about fifty more). `temple_surroundings.gd`
 adds the mountain past the map's edge: slopes with pines and bamboo, a drop in front of the
-ledge, and distant ridges in the haze. Not yet in 3D: animals, items on the ground, smoke,
-emotes and barks.
+ledge, and distant ridges in the haze. `diorama_fire.gd` reads the fire sim and shows burning
+tiles as pixel flames lit by one flickering light per 4x4 block, smoke as grey puffs, and burnt
+ground and rubble; it only reads `environment_sim.gd`, so changes to the fire rules show up on
+their own. Not yet in 3D: animals, items on the ground, emotes and barks.
+
+**Free camera.** The flat map's camera still says where you look and how close (the wheel zooms
+right down to street level in the diorama); `diorama_view.gd` adds from which side and how
+steeply: middle-drag orbits and tilts, **[** / **]** turn 45°, Shift+wheel tilts, Home resets.
+WASD, drags and the player's walking keys turn with the camera (`main.view_dir()`), so W is
+always "away from the camera". What makes every angle work:
+- Walls are built full height on every side, and `shaders/hd2d/wall_cutaway.gdshader` fades
+  whichever side of each building faces the camera to a see-through ghost (a dithered fade;
+  the foot of the wall stays solid), plus any wall in the line of sight to
+  the spot the camera looks at, and hides walls right next to a low camera. Each wall vertex carries its outward direction and
+  its tile in CUSTOM0/CUSTOM1 (`temple_diorama.gd`).
+- Sprites remember the way they face on the ground (`LayeredSprite3D.world_dir`) and pick
+  their drawn facing from it and the camera each frame; beasts go through
+  `diorama_view.view_facing()`.
+- Roofs between a low camera and what it looks at fade, the camera never drops below head
+  height or into the hillside, plants dissolve right in front of it, and the mountains are
+  three rings all round the temple (`temple_surroundings.gd`).
 
 **Try it:** open `scenes/hd2d_demo.tscn` and press **F6**. Without `assets/generated/` it uses
 code-drawn placeholder parts, so it always runs.
