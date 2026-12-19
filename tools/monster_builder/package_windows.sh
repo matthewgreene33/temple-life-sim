@@ -2,7 +2,8 @@
 # Assemble the Windows Monster Builder folder (no Python install needed on the player's PC).
 #   tools/monster_builder/package_windows.sh OUT_DIR PYTHON_DIR DLL_DIR
 # PYTHON_DIR: the "tools" folder of the nuget "python" package (3.12, Windows x64) with numpy, scipy,
-#             pillow and threadpoolctl Windows wheels unzipped into Lib/site-packages.
+#             pillow and threadpoolctl Windows wheels unzipped into Lib/site-packages, plus wgpu,
+#             cffi, pycparser and rendercanvas for the GPU Serpent renderer (without them it uses the CPU).
 # DLL_DIR:    the engines' raymarch.c files cross-compiled with x86_64-w64-mingw32-gcc, named the way
 #             each engine looks for them (tortoise_raymarch_<sha1[:12]>_0.so, mantis_raymarch_<sha1[:12]>_0.so).
 set -euo pipefail

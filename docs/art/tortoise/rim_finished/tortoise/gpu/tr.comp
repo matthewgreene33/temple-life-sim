@@ -1,0 +1,213 @@
+#version 450
+// GPU port of tortoise/core/raymarch.c tr(): one thread per sub-pixel ray. Same steps, same rules;
+// 32-bit floats. Buffers: prims (36 floats each), shell (3297 floats, CShell field order with
+// ints as floats), params, and per-ray output (18 floats: hit t li ncam3 ao grp id loc3 sc6).
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+layout(set = 0, binding = 0, std430) readonly buffer Prims { float v[]; } PB;
+layout(set = 0, binding = 1, std430) readonly buffer ShellB { float v[]; } SB;
+layout(set = 0, binding = 2, std430) readonly buffer Params { float v[]; } PM;
+layout(set = 0, binding = 3, std430) buffer Out { float v[]; } OB;
+const int PS = 36; const int MS = 64; const int MAXW = 16; // up to 512 prims
+float A(int i, int k){ return PB.v[i*PS+k]; }
+vec3 A3(int i, int k){ return vec3(A(i,k),A(i,k+1),A(i,k+2)); }
+int KIND(int i){ return int(A(i,32)); } int GRP(int i){ return int(A(i,33)); } int PAT(int i){ return int(A(i,34)); }
+float S(int k){ return SB.v[k]; }
+vec3 S3(int k){ return vec3(SB.v[k],SB.v[k+1],SB.v[k+2]); }
+// shell scalar offsets
+const int oW=12,oLf=13,oLb=14,oH=15,on=16,oa=17,ob=18,oegg=19,oshift=20,oflare=21,ofh=22,oliftf=23,oliftb=24,olfs=25,olbs=26,othick=27,oskirt=28,olegarch=29,omw=30,
+ obulge=31,ogroove=32,ogw=33,opyr=34,opyroff=35,oring=36,oringsp=37,oserr=38,okeel=39,olkeel=40,owear=41,oscutes=42,orimseg=43,otiered=44,oshingle=45,oblade_width=46,oblade_tooth=47,oblade_count=48,oblade_half=49,oblade_sweep=50,oblade_bevel=51,
+ oni=52,onm=53,os=54,ow=246,oinr=310,oneck_count=374,oneck_a=375,oneck_b=471,oneck_r1=567,oneck_r2=599,osocket_count=631,osocket_margin=632,oneck_margin=633,osockets=634,ocrater_count=3066,ocrater_strength=3067,ocraters=3068,
+ opond_rx=3292,opond_rz=3293,opond_cx=3294,opond_cz=3295,opond_floor=3296;
+const float PI=3.141592653589793;
+struct Sc{ float e; int id; float cen, ring, rim, yl, rho; };
+float cl(float x){ return x<0.0?0.0:x>1.0?1.0:x; }
+float ss(float a,float b,float x){ x=cl((x-a)/(b-a)); return x*x*(3.0-2.0*x); }
+float ell(vec3 p, vec3 r){ vec3 q=p/r; float k0=length(q); vec3 s=q/r; float k1=length(s); return k0*(k0-1.0)/(k1>1e-6?k1:1e-6); }
+float sgn(float x){ return float(x>0.0)-float(x<0.0); }
+float cone(vec3 p, vec3 a, vec3 b, float r1, float r2){
+  vec3 ba=b-a; float l2=dot(ba,ba); vec3 pa=p-a;
+  if(l2<1e-9) return length(pa)-max(r1,r2);
+  float rr=r1-r2, a2=l2-rr*rr, il2=1.0/l2; float y=dot(pa,ba), z=y-l2;
+  vec3 v=pa*l2-y*ba; float x2=dot(v,v), y2=y*y*l2, z2=z*z*l2; float k=sgn(rr)*rr*rr*x2;
+  if(sgn(z)*a2*z2>k) return sqrt(x2+z2)*il2-r2;
+  if(sgn(y)*a2*y2<k) return sqrt(x2+y2)*il2-r1;
+  return (sqrt(x2*a2*il2)+y*rr)*il2-r1; }
+vec3 rotP(int i, int k, vec3 v){ return vec3(dot(A3(i,k),v),dot(A3(i,k+3),v),dot(A3(i,k+6),v)); }
+vec3 rotS(int k, vec3 v){ return vec3(dot(S3(k),v),dot(S3(k+3),v),dot(S3(k+6),v)); }
+float powp(float x, float y){ return x==0.0 ? (y>0.0?0.0:(y==0.0?1.0:3.0e38)) : pow(x,y); } // C pow for x>=0
+float prd(int i, vec3 p){
+  int kind=KIND(i); if(kind==1) return cone(p,A3(i,0),A3(i,3),A(i,6),A(i,7));
+  vec3 q=rotP(i,9,p-A3(i,0)); vec3 b=A3(i,3);
+  if(kind==2){ float h=b.y, rad=length(vec2(q.x,q.z)), phase=atan(q.z,q.x);
+    float f=cl((q.y+h)/(2.0*h)),base=b.x,top=A(i,6);
+    float radius=top+(base-top)*powp(1.0-f,1.40);
+    radius+=.65*cos(7.0*phase+.35*f)+.38*sin(11.0*phase-2.0*f);
+    float slope=1.40*(base-top)/(2.0*h);
+    float outer=max((rad-radius)/sqrt(1.0+slope*slope),max(q.y-h,-h-q.y));
+    float depth=min(7.0,h), bottom=h-depth, taper=cl((q.y-bottom)/depth);
+    float cavity=max((rad-A(i,7)*(.65+.35*taper))*.75,bottom-q.y);
+    return max(outer,-cavity)*.68; }
+  if(kind==3){ float x=abs(q.x)-b.x,y=abs(q.y)-b.y,z=abs(q.z)-b.z;
+    return sqrt(max(x,0.0)*max(x,0.0)+max(y,0.0)*max(y,0.0)+max(z,0.0)*max(z,0.0))+min(max(x,max(y,z)),0.0)-A(i,6); }
+  if(kind==4){ float h=b.y,t=cl((q.y+h)/(2.0*h)),rad=max(abs(q.x),.5*abs(q.x)+.8660254*abs(q.z));
+    float width=b.x*(1.0-.88*max(0.0,(t-.66)/.34));
+    return max((rad-width)*.7,max(q.y-h,-q.y-h))*.72; }
+  if(kind==5){ float rx=b.x,rz=b.z,h=b.y,m=min(rx,rz);
+    float rad=length(vec2(q.x/rx,q.z/rz)),f=cl((q.y+h)/(2.0*h));
+    float radius=1.12-.24*f;
+    float ang=atan(q.z/rz,q.x/rx); float ripple=.038*cos(7.0*ang)+.025*sin(5.0*ang);
+    float outer=max((rad-radius-ripple)*m*.75,max(q.y-h,-h-q.y));
+    float cavity=max((rad-A(i,6))*m*.85,h-A(i,7)-q.y);
+    return max(outer,-cavity)*.8; }
+  return ell(q,b); }
+vec3 restp(int i, vec3 p){ return rotP(i,18,p-A3(i,0))+A3(i,27); }
+uint hs(int x,int y,int z){ uint h=uint(x)*374761393u+uint(y)*668265263u+uint(z)*2147483647u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
+float scales(vec3 q, float size, out uint c){ vec3 p=q/size; ivec3 b=ivec3(floor(p)); float f1=9.0,f2=9.0; uint id=0u;
+  for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)for(int k=-1;k<2;k++){ int X=b.x+i,Y=b.y+j,Z=b.z+k; uint h=hs(X,Y,Z);
+    float dx=float(X)+.5+(float(h&255u)/255.0-.5)*.6-p.x, dy=float(Y)+.5+(float((h>>8)&255u)/255.0-.5)*.6-p.y, dz=float(Z)+.5+(float((h>>16)&255u)/255.0-.5)*.6-p.z;
+    float d=dx*dx+dy*dy+dz*dz; if(d<f1){f2=f1;f1=d;id=h;} else if(d<f2) f2=d; }
+  c=id; return (sqrt(f2)-sqrt(f1))*size; }
+float skinrelief(int i, vec3 p){ int pat=PAT(i); if(pat==0) return 0.0; vec3 q=restp(i,p); float pamp=A(i,30), psize=A(i,31);
+  if(pat>=6 && pat<=10){ float x=q.x,y=q.y,z=q.z,u,mask=1.0,a=psize;
+    if(pat==6){u=z+.24*y+.63*sin(x*.46+z*.15)+.37*sin(z*.61);mask=.52+.48*ss(-.6,.55,cos(x*.29+z*.19));}
+    else if(pat==7){u=z+.38*y+.68*sin(x*.49+z*.19)+.34*cos(y*.57);mask=.55+.45*ss(-.5,.6,sin(x*.31+y*.28+z*.23));}
+    else if(pat==8){u=y+.22*z+.48*sin(z*.64+x*.32);mask=(1.0-.90*ss(1.0,4.5,z))*(.55+.45*ss(-.3,.8,cos(z*.56+x*.35)));}
+    else if(pat==9){u=z+.32*y+.35*sin(x*.65+z*.23);mask=.80;}
+    else {u=z+.24*y+.65*sin(x*.33+z*.19);mask=.8;}
+    float w=abs(sin(PI*u/a)); float primary=1.0-ss(.04,.51,w);
+    float secondary=(1.0-ss(.02,.34,abs(sin(PI*(u/a+.42)))))*.26*ss(.05,.85,cos(x*.48+z*.36+y*.23));
+    return -pamp*mask*(primary+secondary); }
+  if(pat==5){ float u=(q.z+.36*q.y+.7*sin(q.x*.38+q.z*.13)+.35*sin(q.z*.52))/psize; float w=abs(sin(PI*u)); return pamp*(ss(.02,.63,w)-.76)*(1.0-.82*ss(0.0,6.0,q.y)); }
+  if(pat==1||pat>=3){ uint c; float e=scales(q,psize,c); return pamp*(ss(0.0,psize*.55,e)-.6); }
+  if(pat==2){ float u=(q.z+.45*q.y+1.1*sin(q.x*.33+q.z*.21))/psize; float w=abs(sin(3.14159265*u)); return pamp*(ss(0.0,.55,w)-.75)*(1.0-ss(1.0,6.0,q.y)); }
+  return 0.0; }
+// ---------------------------------------------------------------- shell
+float lift(float z){ float f=z>0.0?cl((z/S(oLf)-S(olfs))/(1.0-S(olfs))):0.0, b=z<0.0?cl((-z/S(oLb)-S(olbs))/(1.0-S(olbs))):0.0; return S(oliftf)*f*f*(1.0+.0*f)+S(oliftb)*b*b; }
+float shq(vec3 p, out float rho_, out float yl_){
+  float y=p.y-lift(p.z); float H=S(oH); float yy=y>0.0?y/H:0.0; float z=p.z+S(oshift)*H*yy*yy;
+  float fl=1.0+S(oflare)*(y>0.0?exp(-(y/S(ofh))*(y/S(ofh))):1.0); float zz=z/((z>0.0?S(oLf):S(oLb))*fl); float ez=zz>1.0?1.0:zz<-1.0?-1.0:zz; float u=abs(p.x)/(S(oW)*(1.0+S(oegg)*ez)*fl); zz=abs(zz);
+  float n=S(on); float rho=n==2.0?sqrt(u*u+zz*zz):powp(powp(u,n)+powp(zz,n),1.0/n); rho_=rho; yl_=y;
+  float a=S(oa), b=S(ob); float m=.5*(a+b); if(yy<=0.0) return powp(rho,a/m);
+  if(S(otiered)>0.0){ float h=.16*yy+.36*ss(.20,.39,yy)+.30*ss(.53,.72,yy)+.18*powp(yy,5.0); return powp(powp(rho,a)+h,1.0/m); }
+  return powp(powp(rho,a)+powp(yy,b),1.0/m); }
+float shbase(vec3 p, out float rho, out float yl){ float q=shq(p,rho,yl),e=.2; vec3 g; float t1,t2;
+  for(int i=0;i<3;i++){ vec3 r=p; r[i]+=e; g[i]=(shq(r,t1,t2)-q)/e; }
+  float l=length(g); float lo=.6/(S(oLf)>S(oH)?S(oLf):S(oH)); return (q-1.0)/(l>lo?l:lo); }
+void scute(vec3 p, float rho, float yl, out Sc o){
+  float L=.5*(S(oW)+.5*(S(oLf)+S(oLb))); float dr=(1.0-rho)*L; if(dr<0.0) dr=0.0; float yp=yl>0.0?yl:0.0; float rim=sqrt(dr*dr+yp*yp); o.rim=rim; o.yl=yl; o.rho=rho;
+  bool rs=S(orimseg)>0.0; float mw=rs?S(omw):-1e3; bool inn=rim>mw; int ni=int(S(oni)), nm=int(S(onm));
+  if(inn && !(S(oscutes)>0.0)){ o.e=rs?rim-mw:1e3; o.id=90; o.cen=0.0; o.ring=0.0; return; }
+  int lo=inn?0:ni, hi=inn?ni:ni+nm, best=lo; float bd=1e18; float pw[MS];
+  for(int i=lo;i<hi;i++){ vec3 d=p-S3(os+i*3); pw[i]=dot(d,d)-S(ow+i); if(pw[i]<bd){bd=pw[i];best=i;} }
+  float band=rs?abs(rim-mw):1e3; float e=band, c=inn?cl((rs?rim-mw:rim+2.5)/S(oinr+best)):1.0;
+  for(int i=lo;i<hi;i++) if(i!=best){ vec3 d=S3(os+best*3)-S3(os+i*3); float L2=dot(d,d), f=(pw[i]-bd)/(2.0*sqrt(L2)), r=(pw[i]-bd)/(L2+S(ow+best)-S(ow+i)); if(f<e)e=f; if(inn&&r<c)c=r; }
+  if(!inn){ float a=e<band?e/S(oinr+best):1.0; c=a; }
+  o.e=e; o.id=best; o.cen=cl(c); o.ring=c*S(oringsp); }
+float shrelief(vec3 p, Sc c){ float h=0.0,e=c.e,s=c.cen; float gw=S(ogw); if(c.id==90) return -S(ogroove)*exp(-(e/gw)*(e/gw)); int ni=int(S(oni)); bool inn=c.id<ni;
+  h-=S(ogroove)*exp(-(e/gw)*(e/gw));
+  float k=inn?1.0:.55; h+=k*S(obulge)*(1.0-(1.0-s)*(1.0-s));
+  if(inn){ vec3 q=S3(os+c.id*3); float dx=p.x-q.x,dy=p.y-q.y;
+    if(S(oshingle)!=0.0){ float dz=(p.z-q.z); h+=S(oshingle)*ss(-7.0,5.0,-dz)*ss(0.0,.30,s); }
+    h+=S(opyr)*powp(s,1.15);
+    if(S(okeel)>0.0&&c.id<5){ float kx=abs(p.x)/4.5; if(kx<1.0) h+=S(okeel)*(1.0-kx)*(1.0-kx)*ss(.02,.5,s); }
+    if(S(olkeel)>0.0&&c.id>=5){ float kx=abs(dx*q.y-dy*q.x)/sqrt(q.x*q.x+q.y*q.y)/4.5; if(kx<1.0) h+=S(olkeel)*(1.0-kx)*(1.0-kx)*ss(.02,.5,s); } }
+  if(inn){ float outer=ss(.06,.16,s)*(1.0-ss(.50,.62,s)); h+=S(oring)*outer*cos(6.2831853*c.ring); }
+  if(!inn) h+=S(oserr)*(s-.35)*(1.0-ss(0.0,S(omw),c.rim));
+  return h; }
+float crater_relief(vec3 p, float yl){
+  int cc=int(S(ocrater_count)); if(cc==0 || yl<2.0) return 0.0; float h=0.0; float cs=S(ocrater_strength);
+  for(int i=0;i<cc;i++){ int b=ocraters+i*7; vec3 q=S3(b); float r=S(b+3); vec3 nn=S3(b+4); vec3 d=p-q;
+    float dn=dot(d,nn); if(abs(dn)>9.0) continue; float d2=max(0.0,dot(d,d)-dn*dn)/(r*r); if(d2>1.44) continue;
+    float t=sqrt(d2); float bowl=1.0-ss(.20,.88,t); float lip=ss(.58,.87,t)*(1.0-ss(.87,1.17,t));
+    if(cs>1.6){ float pit=1.0-ss(.12,.93,t); float ridge=ss(.68,.88,t)*(1.0-ss(.88,1.16,t)); h+=r*(-.43*pit+.085*ridge)*(1.0-ss(5.0,9.0,abs(dn))); }
+    else h+=r*(-.46*bowl+.22*lip)*(1.0-ss(5.0,9.0,abs(dn))); }
+  return h*cs*ss(2.0,6.0,yl); }
+vec3 toshell(vec3 w){ return rotS(0,w-S3(9)); }
+float blade(vec3 p, out float edge){
+  float r=length(vec2(p.x,p.z)); edge=1.0; if(r<1e-5) return 20.0;
+  float t=atan(p.x,p.z), sn=sin(t), cs=cos(t); float L=cs>0.0?S(oLf):S(oLb); float n=S(on);
+  float k=powp(powp(abs(sn),n)+powp(abs(cs),n),-1.0/n);
+  float X=sn*k*S(oW)*(1.0+S(oegg)*cs*k)*(1.0+S(oflare)), Z=cs*k*L*(1.0+S(oflare));
+  float radius=length(vec2(X,Z)), u=(t+PI)*S(oblade_count)/6.283185307179586;
+  float f=u-floor(u), a=S(oblade_sweep); float wave=f<a?f/a:(1.0-f)/(1.0-a);
+  float protect=1.0-.80*powp(abs(cs),12.0);
+  float outer=radius+S(oblade_width)*protect+S(oblade_tooth)*wave*protect;
+  float inner=radius-4.0, y=p.y-lift(Z)-.65;
+  float bevel=cl((outer-r)/S(oblade_bevel)); edge=bevel;
+  float h=S(oblade_half)*(.25+.75*bevel);
+  float d=max(max(inner-r,r-outer),abs(y)-h); return d*.48; }
+float shell(vec3 w, bool wantc, out Sc c){ vec3 p=toshell(w);
+  c.e=0.0; c.id=0; c.cen=0.0; c.ring=0.0; c.rim=0.0; c.yl=0.0; c.rho=0.0;
+  float extra=S(oblade_width)+S(oblade_tooth); float m=S(oLf)>S(oLb)?S(oLf):S(oLb);
+  vec3 R=vec3(S(oW)*(1.0+S(oegg))*(1.0+S(oflare))+6.0+extra, S(oH)+S(oliftf)+S(oliftb)+9.0, m*(1.0+S(oflare))+6.0+extra);
+  float bx=abs(p.x)-R.x,by=abs(p.y)-R.y,bz=abs(p.z)-R.z; float far=bx>by?bx:by; far=far>bz?far:bz; if(far>4.0&&!wantc) return far;
+  float rho,yl; float db=shbase(p,rho,yl); float d=db; if(db>12.0&&!wantc) d=db-9.0; else { Sc t; scute(p,rho,yl,t); d=db-shrelief(p,t); if(wantc) c=t; }
+  float cr=crater_relief(p,yl); d-=cr;
+  float under=-(yl+S(oskirt)); { float k=1.6,h=cl(.5+.5*(under-d)/k); d=under*h+d*(1.0-h)+k*h*(1.0-h); }
+  float inn=-(db-cr+S(othick)); float k=1.2,h=cl(.5+.5*(inn-d)/k); d=inn*h+d*(1.0-h)+k*h*(1.0-h);
+  if(S(oblade_width)>0.0){ float edge=1.0; float b=blade(p,edge); if(b<d){ d=b; if(wantc){ c.id=int(S(oni)); c.cen=.7; c.e=2.0; c.ring=0.0; c.yl=1.0; c.rim=-1.0-edge; } } }
+  int nc=int(S(oneck_count));
+  if(nc>0 && p.z>S(oLf)*.58 && abs(p.x)<S(oW)*.60){ float cut=1e9;
+    for(int j=0;j<nc;j++) cut=min(cut,cone(p,S3(oneck_a+j*3),S3(oneck_b+j*3),S(oneck_r1+j),S(oneck_r2+j)));
+    cut=max(cut,S(oLf)*.60-p.z); d=max(d,-cut); }
+  int sc=int(S(osocket_count));
+  if(sc>0){ float gate[3]; gate[0]=max(S(oW)*.40-abs(p.x),yl-7.5); gate[1]=max(p.z+S(oLb)*.60,abs(p.x)-S(oW)*.60); gate[2]=max(S(oLf)*.60-p.z,abs(p.x)-S(oW)*.60);
+    float cut=1e9;
+    for(int j=0;j<sc;j++){ int b=osockets+j*19; int region=int(S(b+18)); float g=gate[region];
+      if(g>3.0 || g>=cut) continue; float v;
+      if(int(S(b+17))==1) v=cone(p,S3(b),S3(b+3),S(b+6),S(b+7));
+      else { vec3 delta=p-S3(b); vec3 r=rotS(b+8,delta); vec3 bb=S3(b+3); v=ell(r,bb); if(abs(r.x)+abs(r.y)+abs(r.z)<1e-8) v=-min(bb.x,min(bb.y,bb.z)); }
+      cut=min(cut,max(v-(region==2?S(oneck_margin):S(osocket_margin)),g)); }
+    d=max(d,-cut); }
+  if(S(opond_rx)>0.0 && S(opond_rz)>0.0){ float x=(p.x-S(opond_cx))/S(opond_rx),z=(p.z-S(opond_cz))/S(opond_rz);
+    float cut=max((length(vec2(x,z))-1.0)*min(S(opond_rx),S(opond_rz))*.8,S(opond_floor)-p.y); d=max(d,-cut); }
+  return d; }
+// ---------------------------------------------------------------- scene
+uint mask[MAXW]; int NP;
+bool cand(int i, bool all){ return all || ((mask[i>>5]>>(i&31))&1u)!=0u; }
+float grpd(vec3 p, int g, bool all, out int id){ float d=1e9; int b=-1;
+  for(int i=0;i<NP;i++){ if(!cand(i,all)||GRP(i)!=g) continue; float di=prd(i,p); if(b<0){d=di;b=i;continue;} float nd; float bl=A(i,8);
+    if(bl>0.0){ float h=cl(.5+.5*(di-d)/bl); nd=di*(1.0-h)+d*h-bl*h*(1.0-h);} else nd=di<d?di:d; if(di<d) b=i; d=nd; }
+  id=b; return d; }
+float scene(vec3 p, int ng, bool us, bool all, out int G, out int I){ float d=1e9; G=-1; I=-1;
+  for(int g=0;g<ng;g++){ int b; float e=grpd(p,g,all,b); if(b<0) continue; if(e<2.5&&PAT(b)!=0) e-=skinrelief(b,p); if(e<d){d=e;G=g;I=b;} }
+  if(us){ Sc c; float e=shell(p,false,c); if(e<d){d=e;G=99;I=-1;} }
+  return d; }
+void main(){
+  int n=int(PM.v[0]), ng=int(PM.v[1]), W=int(PM.v[2]), H=int(PM.v[3]); bool useshell=PM.v[4]>0.5;
+  float pvx=PM.v[5], pvy=PM.v[6], scale=PM.v[7]; vec3 right=vec3(PM.v[8],PM.v[9],PM.v[10]), up=vec3(PM.v[11],PM.v[12],PM.v[13]), fwd=vec3(PM.v[14],PM.v[15],PM.v[16]), L=vec3(PM.v[17],PM.v[18],PM.v[19]); float aok=PM.v[20];
+  int k=int(gl_GlobalInvocationID.x); NP=n;
+  if(PM.v[21]>0.5){ // test mode: scene distance at given points (all prims)
+    int npt=int(PM.v[22]); if(k>=npt) return; vec3 q=vec3(PM.v[23+3*k],PM.v[24+3*k],PM.v[25+3*k]); int G,I;
+    OB.v[k*18]=scene(q,ng,useshell,true,G,I); OB.v[k*18+1]=float(G); OB.v[k*18+2]=float(I); return; }
+  if(k>=W*H*4) return;
+  int s=k&3, x=(k>>2)%W, y=(k>>2)/W; int o=k*18;
+  for(int j=0;j<18;j++) OB.v[o+j]=0.0; OB.v[o+1]=800.0;
+  float cx=(float(x)+(float(s&1)+.5)/2.0-pvx)/scale, cy=(pvy-(float(y)+(float(s>>1)+.5)/2.0))/scale;
+  float bl=0.0; for(int i=0;i<n;i++) bl=max(bl,A(i,8));
+  for(int w=0;w<MAXW;w++) mask[w]=0u; int m=0;
+  for(int i=0;i<n;i++){ int kind=KIND(i); vec3 b=A3(i,3); float r=kind==1?max(A(i,6),A(i,7)):max(b.x,max(b.y,b.z)); if(kind>=2) r=length(b)+(kind==3?A(i,6):1.0);
+    vec3 a=A3(i,0), bb=kind==1?b:a; float ax=dot(a,right), ay=dot(a,up), ex=dot(bb,right)-ax, ey=dot(bb,up)-ay; float l=ex*ex+ey*ey; float R=r+1.2+bl;
+    float dx=cx-ax, dy=cy-ay; float u=l>1e-12?(dx*ex+dy*ey)/l:0.0; u=cl(u); dx-=u*ex; dy-=u*ey; if(dx*dx+dy*dy<=R*R){ mask[i>>5]|=1u<<(i&31); m++; } }
+  vec3 sc3=S3(9); float sx=dot(sc3,right), sy=dot(sc3,up); float SR=max(S(oLf),max(S(oLb),S(oW)))*(1.0+S(oflare))+S(oH)*.6+10.0+S(oblade_width)+S(oblade_tooth);
+  bool us=useshell&&((cx-sx)*(cx-sx)+(cy-sy)*(cy-sy)<SR*SR);
+  if(m==0&&!us) return;
+  vec3 org=cx*right+cy*up-fwd*400.0; float t=260.0; bool h=false; int G,I;
+  for(int it=0;it<260;it++){ vec3 p=org+fwd*t; float d=scene(p,ng,us,false,G,I); if(d<.01){h=true;break;} t+=d>.02?(d<3.0?d*.6:d*.8):.015; if(t>560.0) break; }
+  OB.v[o]=h?1.0:0.0; OB.v[o+1]=t; if(!h) return;
+  vec3 p=org+fwd*t; vec3 g; float e=.25;
+  for(int j=0;j<3;j++){ vec3 dv=vec3(0); dv[j]=e; g[j]=scene(p+dv,ng,us,false,G,I)-scene(p-dv,ng,us,false,G,I); }
+  float gl=length(g); if(gl<1e-6) gl=1e-6; g/=gl;
+  float c0=dot(g,right), c1=dot(g,up), c2=-dot(g,fwd); OB.v[o+3]=c0; OB.v[o+4]=c1; OB.v[o+5]=c2;
+  float v=.52+.62*(c0*L.x+c1*L.y+c2*L.z); v=v<0.0?0.0:v>1.0?1.0:v; if(c1<0.0) v-=.14*-c1; if(c2>.7) v+=.06*(c2-.7);
+  float ao=0.0, wt=0.0; float D[5]=float[5](1.6,3.5,6.5,10.5,16.0);
+  for(int j=0;j<5;j++){ vec3 q=p+(g*.75+vec3(0.0,.5,0.0))*D[j]; float d=scene(q,ng,useshell,true,G,I); float w=1.0/(1.0+float(j)*.35); ao+=w*(1.0-cl(d/(D[j]*.8))); wt+=w; }
+  OB.v[o+6]=ao/wt; v-=aok*ss(.12,.95,ao/wt); OB.v[o+2]=v;
+  scene(p,ng,us,false,G,I); OB.v[o+7]=float(G); OB.v[o+8]=float(I);
+  if(G==99){ Sc c; shell(p,true,c); vec3 q=toshell(p); OB.v[o+9]=q.x; OB.v[o+10]=q.y; OB.v[o+11]=q.z;
+    OB.v[o+12]=float(c.id); OB.v[o+13]=c.e; OB.v[o+14]=c.cen; OB.v[o+15]=c.ring; OB.v[o+16]=c.rim; OB.v[o+17]=c.yl; }
+  else { vec3 q=restp(I,p); OB.v[o+9]=q.x; OB.v[o+10]=q.y; OB.v[o+11]=q.z; uint cc=0u; OB.v[o+12]=-1.0; int pat=PAT(I);
+    if(pat==1||(pat==3||pat==4)){ OB.v[o+13]=scales(q,A(I,31),cc); OB.v[o+14]=float(cc&65535u); }
+    else if(pat==2){ OB.v[o+13]=abs(skinrelief(I,p)/A(I,30)-.5); OB.v[o+14]=0.0; }
+    else { OB.v[o+13]=9.0; OB.v[o+14]=0.0; } }
+}
