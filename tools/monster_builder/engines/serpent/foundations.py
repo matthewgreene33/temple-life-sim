@@ -128,12 +128,14 @@ def get_lib():
     return ct.CDLL(str(dll))
 
 LIB=get_lib()
+# frc is fr with an exact bounding skip (same output, faster); older renderer builds only have fr.
+FR=getattr(LIB,'frc',None) or LIB.fr
 def capture(m,yaw):
     cam=S.Camera(W,H,PIVOT,yaw=yaw,pitch=PITCH,scale=SCALE,ss=2)
     A=pack(m['pr']); n=W*H*4; hit=np.zeros(n,np.uint8); t=np.zeros(n); li=np.zeros(n); nc=np.zeros((n,3)); nw=np.zeros((n,3)); ids=np.zeros(n,np.int32)
     P=lambda x:x.ctypes.data_as(ct.c_void_p); D=ct.c_double
     r,u,f,L=[np.ascontiguousarray(a,dtype=float) for a in (cam.right,cam.up,cam.fwd,S.LIGHT)]
-    LIB.fr(P(A),len(A),W,H,D(PIVOT[0]),D(PIVOT[1]),D(SCALE),P(r),P(u),P(f),P(L),P(hit),P(t),P(li),P(nc),P(nw),P(ids))
+    FR(P(A),len(A),W,H,D(PIVOT[0]),D(PIVOT[1]),D(SCALE),P(r),P(u),P(f),P(L),P(hit),P(t),P(li),P(nc),P(nw),P(ids))
     h4=hit.astype(bool).reshape(H,W,4); cnt=h4.sum(-1); cov=cnt>=3; safe=np.maximum(cnt,1)
     depth=np.where(cov,np.where(h4,t.reshape(H,W,4),0).sum(-1)/safe,np.inf)
     near=np.where(h4,t.reshape(H,W,4),np.inf).argmin(-1)

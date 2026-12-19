@@ -40,6 +40,24 @@ BATTLE_YAW = -25
 NICE = lambda s: str(s).replace('_', ' ').strip().capitalize() if s not in ('', None) else 'None'
 
 
+def workers():
+    """Render processes per send: every core (the renderers are single-threaded C)."""
+    return max(1, os.cpu_count() or 1)
+
+
+# A send renders the sheet and then the battle depth frames for the same spec. Engines that can
+# render both in one parallel pass leave the depth frames here for add_battle_depth to pick up.
+_BATTLE_CACHE = {}
+
+
+def _key(kind, spec):
+    return kind + ':' + json.dumps(spec, sort_keys=True, default=str)
+
+
+def cached_battle_frames(kind, spec):
+    return _BATTLE_CACHE.pop(_key(kind, spec), None)
+
+
 def opts(ids, names=None, none=None):
     out = [{'id': '', 'label': none}] if none else []
     for i in ids:
@@ -254,20 +272,49 @@ class Mantis:
     def render(self, spec, facing='left'):
         return self.G.rgba(self.frame(spec, facing))
 
+    anims = {'idle': 5.0, 'move': 10.0, 'scythe': 10.0, 'praying': 10.0}
+
+    def battle_frame(self, spec, anim, i, pitch):
+        """A battle-view frame at the battle camera's pitch, with its depth (add_battle_depth)."""
+        N = sys.modules['mantis.engine']
+        saved, N.PITCH = N.PITCH, pitch
+        try:
+            fr = self.frame(spec, 'battle', anim, i)
+            return self.G.rgba(fr), np.where(np.isfinite(fr.depth), (fr.depth - 400.0) * N.SCALE, np.inf)
+        finally:
+            N.PITCH = saved
+
     def sheet(self, spec, progress=None):
-        anims = ('idle', 'move', 'scythe', 'praying')
-        out = {a: {} for a in anims}
-        total, done = len(anims) * len(FACINGS) * 6, 0
-        for a in anims:
-            for fc in FACINGS:
-                frames = []
-                for i in range(6):
-                    frames.append(self.G.rgba(self.frame(spec, fc, a, i)))
-                    done += 1
-                    if progress:
-                        progress(done / total)
-                out[a][fc] = frames
+        """Every frame, plus the battle depth frames, rendered across all cores at once.
+        Each frame is rendered exactly as before; only the order of work changes."""
+        from concurrent.futures import ProcessPoolExecutor
+        import multiprocessing as mp
+        from add_battle_depth import PITCH
+        jobs = [('sheet', a, fc, i) for a in self.anims for fc in FACINGS for i in range(6)] + \
+               [('battle', a, None, i) for a in self.anims for i in range(6)]
+        res = {}
+        with ProcessPoolExecutor(max_workers=workers(), mp_context=mp.get_context('spawn'), initializer=_quiet_worker) as pool:
+            futs = {pool.submit(_mantis_job, spec, j, PITCH): j for j in jobs}
+            from concurrent.futures import as_completed
+            for n, f in enumerate(as_completed(futs), 1):
+                res[futs[f]] = f.result()
+                if progress:
+                    progress(n / len(jobs))
+        out = {a: {fc: [res[('sheet', a, fc, i)] for i in range(6)] for fc in FACINGS} for a in self.anims}
+        _BATTLE_CACHE[_key('mantis', spec)] = {a: ([res[('battle', a, None, i)] for i in range(6)], fps) for a, fps in self.anims.items()}
         return {'anims': out, 'fps': {'idle': 5, 'move': 10, 'scythe': 10, 'praying': 10}}
+
+
+def _quiet_worker():
+    for k in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+        os.environ[k] = '1'
+
+
+def _mantis_job(spec, job, pitch):
+    """One Mantis frame in a worker process (spawned, so it loads the engines itself)."""
+    m = animals()['mantis']
+    kind, a, fc, i = job
+    return m.G.rgba(m.frame(spec, fc, a, i)) if kind == 'sheet' else m.battle_frame(spec, a, i, pitch)
 
 
 # ============================================================ Serpent
@@ -304,14 +351,15 @@ class Serpent:
             return result.stdout
         # For long sheets, poll completed files and show actual progress without
         # filling stdout/stderr pipes. Keep the worker isolated on Windows as well.
-        total = sum(n for n, _ in self.anims.values()) * len(FACINGS)
+        total = sum(n for n, _ in self.anims.values()) * (len(FACINGS) + (mode == 'all'))
+        count = lambda d: len([f for f in os.listdir(d) if f.endswith('.png')]) if os.path.isdir(d) else 0
         with tempfile.TemporaryFile(mode='w+t') as log:
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
             try:
                 proc.stdin.write(json.dumps(request))
                 proc.stdin.close()
                 while proc.poll() is None:
-                    progress(min(.99, len([f for f in os.listdir(out) if f.endswith('.png')]) / total))
+                    progress(min(.99, (count(out) + count(os.path.join(out, 'depth'))) / total))
                     time.sleep(.5)
                 if proc.returncode:
                     log.seek(0)
@@ -331,23 +379,31 @@ class Serpent:
             return np.array(Image.open(os.path.join(out, 'idle_%s_00.png' % facing)).convert('RGBA'))
 
     def sheet(self, spec, progress=None):
+        # The sheet and the battle depth frames in one worker pass ('all'), so all cores stay busy.
         with tempfile.TemporaryDirectory(prefix='serpent_sheet_') as out:
-            self._call('sheet', {'spec': spec}, out, progress)
+            self._call('all', {'spec': spec}, out, progress)
             frames = {a: {fc: [np.array(Image.open(os.path.join(out, '%s_%s_%02d.png' % (a, fc, i))).convert('RGBA'))
                               for i in range(n)] for fc in FACINGS} for a, (n, _) in self.anims.items()}
+            _BATTLE_CACHE[_key('serpent', spec)] = self._read_depth(os.path.join(out, 'depth'))
         return {'anims': frames, 'fps': {a: fps for a, (_, fps) in self.anims.items()}}
 
+    def _read_depth(self, out):
+        frames = {}
+        for a, (n, fps) in self.anims.items():
+            fs = []
+            for i in range(n):
+                stem = os.path.join(out, '%s_battle_%02d' % (a, i))
+                fs.append((np.array(Image.open(stem + '.png').convert('RGBA')), np.load(stem + '.npy')))
+            frames[a] = (fs, fps)
+        return frames
+
     def battle_frames(self, spec):
+        cached = cached_battle_frames('serpent', spec)
+        if cached is not None:
+            return cached
         with tempfile.TemporaryDirectory(prefix='serpent_depth_') as out:
             self._call('depth', {'spec': spec}, out)
-            frames = {}
-            for a, (n, fps) in self.anims.items():
-                fs = []
-                for i in range(n):
-                    stem = os.path.join(out, '%s_battle_%02d' % (a, i))
-                    fs.append((np.array(Image.open(stem + '.png').convert('RGBA')), np.load(stem + '.npy')))
-                frames[a] = (fs, fps)
-            return frames
+            return self._read_depth(out)
 
 
 # ============================================================ Betas (gameplay only)

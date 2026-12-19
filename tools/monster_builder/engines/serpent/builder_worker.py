@@ -116,9 +116,9 @@ def frame_job(job):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('mode',choices=('options','random','preview','sheet','depth'))
+    parser.add_argument('mode',choices=('options','random','preview','sheet','depth','all'))
     parser.add_argument('--out',type=Path)
-    parser.add_argument('--workers',type=int,default=min(4, os.cpu_count() or 1))
+    parser.add_argument('--workers',type=int,default=os.cpu_count() or 1)
     args=parser.parse_args()
     req=json.load(sys.stdin)
     if args.mode=='options': print(json.dumps(options()));return
@@ -127,8 +127,14 @@ def main():
     look=to_look(req['spec'])
     if args.mode=='preview':
         frame_job((look,'idle',req['facing'],0,args.out,'sheet')); return
-    facings=FACINGS if args.mode=='sheet' else ('battle',)
-    jobs=[(look,a,f,i,args.out,args.mode) for a,(n,_) in S.ANIMS.items() for f in facings for i in range(n)]
+    # 'all' is a sheet and its battle depth frames in one pool (written to out/ and out/depth/),
+    # so a send starts the worker processes once and keeps every core busy to the end.
+    jobs=[]
+    if args.mode in ('sheet','all'):
+        jobs+=[(look,a,f,i,args.out,'sheet') for a,(n,_) in S.ANIMS.items() for f in FACINGS for i in range(n)]
+    if args.mode in ('depth','all'):
+        d=args.out/'depth' if args.mode=='all' else args.out; d.mkdir(exist_ok=True)
+        jobs+=[(look,a,'battle',i,d,'depth') for a,(n,_) in S.ANIMS.items() for i in range(n)]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for path in pool.map(frame_job,jobs): print(path,flush=True)
 
