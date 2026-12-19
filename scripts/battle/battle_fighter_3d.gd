@@ -277,6 +277,10 @@ func _place_sword() -> void:
 	if y.length() < 0.05:
 		y = up.cross(d)
 	y = y.normalized()
+	# the edge faces the foe on both sides (the far side's card would otherwise show the blade's
+	# back toward them, as if held the wrong way round)
+	if _toward != Vector3.ZERO and y.dot(_toward) > 0.0:
+		y = -y
 	var z: Vector3 = d.cross(y).normalized()
 	sword.global_transform = Transform3D(Basis(d, y, z), at)
 
@@ -552,3 +556,23 @@ func _flat_art_rect() -> Rect2:
 	var sf: float = float(_beast.get("scale_f")) if _beast.get("scale_f") != null else 1.0
 	var at: Vector2 = _beast.get_global_transform().origin
 	return Rect2(at + Vector2(-55, -70) * sf, Vector2(110, 85) * sf)
+
+
+## The art's box on its sheet (cell pixels) and how it stands, for framing the camera:
+## {box: Rect2, pivot, px}. Disciples: the middle of the cell (the sword can reach its edges).
+func art_box() -> Dictionary:
+	if _quad.is_empty():
+		return {}
+	var cell: Vector2 = _quad["cell"]
+	var box := Rect2(Vector2(10, 2), Vector2(cell.x - 20, cell.y - 2)) if kind == "disciple" else Rect2(Vector2.ZERO, cell)
+	if kind == "beast":
+		var bl: Array = _bbox.get(_cur_anim, [])
+		if _cur_frame < bl.size() and (bl[_cur_frame] as Rect2).has_area():
+			box = bl[_cur_frame]
+			if side == "ally":
+				box.position.x = cell.x - box.end.x
+	elif kind == "flat":
+		var ar := _flat_art_rect()
+		if ar.has_area():
+			box = ar
+	return {"box": box, "pivot": _quad["pivot"], "px": _quad["px"]}

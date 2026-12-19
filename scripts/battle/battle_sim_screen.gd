@@ -796,6 +796,7 @@ func _build_live(dv) -> void:
 		var foes: Array = battle.foes(f)
 		if e.has("f3d") and not foes.is_empty() and _nodes.has(foes[0].id):
 			e["f3d"].face_toward(_nodes[foes[0].id]["f3d"].position)
+	_apply_frame(_frame(_live_nodes, WIDE_MIN_DIST, false))
 	_update_live_plates()
 
 
@@ -1379,6 +1380,8 @@ func _start_clash(a: Dictionary) -> void:
 	an.hold_windup(a.get("move") if a.get("move") is Dictionary else {"kind": a.get("kind", "")}, _rng)
 	_clash = {"att": an, "def": dn, "focus": dv.battle_focus, "dist": dv.battle_distance}
 	var mid: Vector3 = (an.position + dn.position) * 0.5
+	if _apply_frame(_frame([an, dn], CLOSE_MIN_DIST, true)):
+		return
 	dv.battle_focus = mid + Vector3(0, 0.5, 0)
 	var big: bool = an.kind == "beast" or dn.kind == "beast" or an.kind == "flat" or dn.kind == "flat"
 	dv.battle_distance = CLASH_DISTANCE + (2.5 if big else 0.0) + an.position.distance_to(dn.position) * 0.6
@@ -1867,6 +1870,100 @@ func _end_aim_camera() -> void:
 	_aim_cam = {}
 
 
+# ================================================================ framing
+
+const CLOSE_MIN_DIST := 7.5     # the closest a close-up gets (a one-on-one between disciples)
+const WIDE_MIN_DIST := 9.0      # the closest the whole-fight view gets
+
+
+## Frames the given fighters' nodes as tight as they fit inside the safe part of the screen
+## (under the top bar and the name plates, above the panels), never closer than min_dist.
+## Returns {focus, dist}, or {} when the camera isn't there to frame with.
+func _frame(nodes: Array, min_dist: float, cine: bool) -> Dictionary:
+	var dv = _diorama()
+	if dv == null or dv.rig == null or dv.rig.camera == null or nodes.is_empty():
+		return {}
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	var cam: Camera3D = dv.rig.camera
+	var b := Basis(Vector3.UP, deg_to_rad(dv.battle_yaw)) * Basis(Vector3.RIGHT, deg_to_rad(-dv.battle_pitch))
+	var right := b.x
+	var up := b.y
+	# every corner of every fighter's art, as it will stand to this camera (the art faces it)
+	var pts: Array = []
+	var centre := Vector3.ZERO
+	for n in nodes:
+		if not is_instance_valid(n):
+			continue
+		var g: Dictionary = n.art_box()
+		if g.is_empty():
+			continue
+		var bx: Rect2 = g["box"]
+		var pv: Vector2 = g["pivot"]
+		var px: float = g["px"]
+		for c in [bx.position, Vector2(bx.end.x, bx.position.y), Vector2(bx.position.x, bx.end.y), bx.end]:
+			pts.append(n.global_position + right * (c.x - pv.x) * px + up * (pv.y - c.y) * px)
+		centre += n.global_position
+	if pts.is_empty():
+		return {}
+	centre /= float(nodes.size())
+	# the safe box, in normalised device coordinates
+	var top := (vs.y * LETTERBOX if cine else 0.0) + 74.0     # name plates ride above the heads
+	var bottom := vs.y - 290.0                                # the qi bar and the panels
+	var xm := 24.0
+	var nx0 := (xm / vs.x) * 2.0 - 1.0
+	var nx1 := ((vs.x - xm) / vs.x) * 2.0 - 1.0
+	var ny0 := 1.0 - (bottom / vs.y) * 2.0       # NDC y is up
+	var ny1 := 1.0 - (top / vs.y) * 2.0
+	var t := tan(deg_to_rad(cam.fov) * 0.5)
+	var aspect := vs.x / vs.y
+	var u: Array = []
+	for p in pts:
+		u.append(b.transposed() * (p - centre))
+	var fit := func(d: float):
+		var sx0 := -INF
+		var sx1 := INF
+		var sy0 := -INF
+		var sy1 := INF
+		for v in u:
+			var depth: float = d - v.z
+			if depth <= 0.5:
+				return null
+			var wx: float = depth * t * aspect
+			var wy: float = depth * t
+			sx0 = maxf(sx0, v.x - nx1 * wx)
+			sx1 = minf(sx1, v.x - nx0 * wx)
+			sy0 = maxf(sy0, v.y - ny1 * wy)
+			sy1 = minf(sy1, v.y - ny0 * wy)
+		if sx0 > sx1 or sy0 > sy1:
+			return null
+		return Vector2((sx0 + sx1) * 0.5, (sy0 + sy1) * 0.5)
+	var lo := min_dist
+	var hi := 60.0
+	var at = fit.call(lo)
+	if at == null:
+		if fit.call(hi) == null:
+			return {"focus": centre, "dist": hi}
+		for k in 24:
+			var mid := (lo + hi) * 0.5
+			if fit.call(mid) == null:
+				lo = mid
+			else:
+				hi = mid
+		lo = hi
+		at = fit.call(lo)
+	var s2: Vector2 = at
+	return {"focus": centre + right * s2.x + up * s2.y, "dist": lo}
+
+
+func _apply_frame(fr: Dictionary) -> bool:
+	if fr.is_empty():
+		return false
+	var dv = _diorama()
+	dv.battle_focus = fr["focus"]
+	dv.battle_distance = fr["dist"]
+	return true
+
+
 # ================================================================ film beats, letterbox, barks
 
 ## Each attack gets its moment (live view, Slow or Normal speed): the camera closes in on the two,
@@ -1890,9 +1987,10 @@ func _start_beat(e: Dictionary) -> bool:
 	_beat_keep = {}
 	_beat = {"att": an, "def": dn, "t0": Time.get_ticks_msec(), "phase": "windup",
 		"focus": keep["focus"], "dist": keep["dist"], "slow": 2.0 if speed_i == 0 else 1.0}
-	var big: bool = an.kind != "disciple" or dn.kind != "disciple"
-	dv.battle_focus = (an.position + dn.position) * 0.5 + Vector3(0, 0.5, 0)
-	dv.battle_distance = CLASH_DISTANCE + (2.5 if big else 0.0) + an.position.distance_to(dn.position) * 0.6
+	if not _apply_frame(_frame([an, dn], CLOSE_MIN_DIST, true)):
+		var big: bool = an.kind != "disciple" or dn.kind != "disciple"
+		dv.battle_focus = (an.position + dn.position) * 0.5 + Vector3(0, 0.5, 0)
+		dv.battle_distance = CLASH_DISTANCE + (2.5 if big else 0.0) + an.position.distance_to(dn.position) * 0.6
 	Sfx.play(self, "whoosh_in", -3.0, 0.03)
 	return true
 
