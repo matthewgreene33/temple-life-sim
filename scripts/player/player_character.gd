@@ -125,16 +125,15 @@ func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool) -> vo
 		goal_text = "Walking"
 
 
-var _act_total := 0.0   # for the progress ring
+const ActionBeats := preload("res://scripts/player/action_beats.gd")
+var beats := ActionBeats.new()   # the 一 二 三 counter and "+3 Fed" pop-ups over your head
 
 
 func _process(delta: float) -> void:
 	super._process(delta)
 	you_pulse = fmod(you_pulse + delta, 1.2)
-	if activity == "" or activity == "sleep":
-		_act_total = 0.0
-	else:
-		_act_total = maxf(_act_total, activity_left)   # longest remaining time seen = the action's full length
+	var counting: bool = activity != "" and activity != "sleep" and not down
+	beats.update(self, delta, counting, controlled and sim != null and not sim.replaying)
 	queue_redraw()
 	if controlled and (rescue_patient == null or is_dragging()) and rescuer == null:
 		# No per-person spread for the player: the spread NPCs get while idle made the player
@@ -150,13 +149,7 @@ func _draw() -> void:
 	var bob := sin(you_pulse / 1.2 * TAU) * 2.0
 	var top := Vector2(0, -66 + bob)
 	draw_colored_polygon(PackedVector2Array([top + Vector2(-5, -6), top + Vector2(5, -6), top]), Color(1, 0.82, 0.3))
-	if _act_total > 0.0 and not down:
-		# Progress ring above-left: faint full circle, gold arc filling as the action completes.
-		var c := Vector2(-42, -44)
-		var frac := clampf(1.0 - activity_left / _act_total, 0.0, 1.0)
-		draw_arc(c, 7.0, 0.0, TAU, 24, Color(0, 0, 0, 0.45), 4.0)
-		if frac > 0.0:
-			draw_arc(c, 7.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 24, Color(1, 0.82, 0.3), 3.0)
+	beats.draw(self, Vector2(0, -80))   # 一 二 三 over your head while you act (action_beats.gd)
 	if controlled and not down:
 		var f := Vector2(facing) * 13.0
 		draw_line(f * 0.6, f, Color(1, 0.82, 0.3, 0.8), 2.0)

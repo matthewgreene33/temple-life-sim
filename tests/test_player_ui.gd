@@ -1068,3 +1068,40 @@ func test_player_can_do_assigned_hall_work() -> void:
 			break
 	assert_gte(player.job_count, 1, "copying sutras credits the same duty counter as NPC work")
 	H.stop(sim)
+
+
+func test_action_beats_loop_and_pop_up_what_each_loop_earned() -> void:
+	var sim = _start()
+	if sim == null:
+		return
+	var p = sim.mode.player
+	p._abort()
+	p.activity = "breathe"
+	p.activity_left = 120.0
+	var b = p.beats
+	b.update(p, 0.016, true, false)   # starts counting
+	assert_eq(b.act, "breathe", "the counter follows the current action")
+	var popped := 0
+	var dings := 0
+	var last_flash: Array = b.flash.duplicate()
+	for i in 12:
+		H.advance(sim, 1)
+		p.activity_left = 120.0   # keep the session going
+		b.update(p, 0.016, true, false)
+		for k in 3:
+			if b.flash[k] < last_flash[k]:
+				dings += 1
+		last_flash = b.flash.duplicate()
+		for q in b.popups:
+			if float(q["age"]) == 0.0:
+				popped += 1
+	assert_true(dings >= 6, "the numerals light one after another, every sim minute or so (%d)" % dings)
+	assert_true(popped >= 1, "a finished loop pops up what it earned")
+	var texts: Array = b.popups.map(func(q): return q["text"])
+	var any_breathing := false
+	for t in texts:
+		any_breathing = any_breathing or ("Breathing" in t or "Qi" in t)
+	assert_true(any_breathing, "breathing practice reports breathing or qi gains: %s" % [texts])
+	b.update(p, 0.016, false, false)
+	assert_eq(b.act, "", "stopping clears the counter")
+	H.stop(sim)
