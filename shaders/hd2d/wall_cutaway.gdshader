@@ -1,25 +1,32 @@
-// Walls that step down on whichever side faces the camera, so you can see into every building
-// from any direction (diorama free camera). temple_diorama.gd stores per vertex, in CUSTOM0:
-//   xy: the wall's outward direction on the ground (x, z); zero for things that never cut
-//   z:  1 for parts that stay up when the wall drops (posts, the eave beam, door lintels)
+// Walls that fade see-through on whichever side faces the camera, so you can see into every
+// building from any direction (diorama free camera). temple_diorama.gd stores per vertex, in
+// CUSTOM0:
+//   xy: the wall's outward direction on the ground (x, z); zero for things that never fade
+//   z:  1 for parts that never fade (the mountain gate)
 //   w:  the wall's full height
-// and in CUSTOM1.xy the middle of its tile (x, z), so a whole tile sinks together.
+// and in CUSTOM1.xy the middle of its tile (x, z), so a whole tile fades together.
 // camera_back is the camera's horizontal direction from the scene toward the camera, set
-// each frame by diorama_view.gd. A wall whose outside faces the camera sinks to cut_height.
-// So does any wall standing in the line of sight from the camera to the spot it looks at
-// (focus), which matters when the camera comes down low among the buildings.
+// each frame by diorama_view.gd. A wall whose outside faces the camera fades to `ghost`
+// opacity above solid_height (the foot of the wall stays, so you still see where it stands). So does any wall in the line of sight from the camera to the spot it looks at
+// (focus), and walls right next to a low camera vanish altogether.
+//
+// The fade is dithered (a 4x4 ordered pattern in screen pixels) rather than alpha-blended:
+// it suits the pixel art, keeps depth sorting exact inside the one big wall mesh, and keeps
+// the walls in the depth prepass so fog, SSAO and depth of field still see them.
 shader_type spatial;
 render_mode cull_back;
 
 uniform vec2 camera_back = vec2(0.0, 1.0);
-uniform float cut_height = 0.35;
+uniform float solid_height = 0.35;
+uniform float ghost = 0.12;                    // opacity of a fully faded wall
 uniform float roughness_value = 0.85;
 uniform vec3 focus = vec3(0.0, -100.0, 0.0);   // y below -50: no line-of-sight test
 uniform vec3 camera_pos = vec3(0.0);
 uniform float sight_width = 2.6;               // tiles either side of the line of sight
 
-varying float v_cut;
-varying float v_hide;   // sunk walls right by a low camera are left out: up close they're just dark slabs
+varying float v_fade;   // 0 solid .. 1 faded to ghost
+varying float v_hide;   // 1: gone (right by a low camera)
+varying float v_y;
 
 // 1 when this tile stands between the camera and the focus and is taller than the sight line.
 float in_the_way(vec2 tile, float top) {
@@ -44,32 +51,37 @@ float in_the_way(vec2 tile, float top) {
 
 void vertex() {
 	vec2 n = CUSTOM0.xy;
-	v_cut = 0.0;
+	v_fade = 0.0;
 	v_hide = 0.0;
-	float block = 0.0;
-	if (CUSTOM0.w > cut_height) {
-		block = in_the_way(CUSTOM1.xy, CUSTOM0.w);
-		// Anything tall right by a low camera goes too, even if the camera just sees over it.
-		if (focus.y > -50.0) {
-			block = max(block, 1.0 - smoothstep(5.0, 8.0, distance(CUSTOM1.xy, camera_pos.xz)));
+	v_y = VERTEX.y;
+	if (CUSTOM0.w > solid_height && CUSTOM0.z < 0.5) {
+		if (dot(n, n) > 0.01) {
+			float facing = dot(normalize(n), normalize(camera_back));
+			v_fade = smoothstep(0.25, 0.6, facing);
 		}
-	}
-	if (block > 0.0) {
-		VERTEX.y *= mix(1.0, cut_height / CUSTOM0.w, block);
-		v_cut = block;
-		v_hide = block * (1.0 - smoothstep(5.0, 8.0, distance(CUSTOM1.xy, camera_pos.xz)));
-	} else if (dot(n, n) > 0.01 && CUSTOM0.z < 0.5 && CUSTOM0.w > cut_height) {
-		float facing = dot(normalize(n), normalize(camera_back));
-		float k = smoothstep(0.25, 0.6, facing);
-		float squash = mix(1.0, cut_height / CUSTOM0.w, k);
-		VERTEX.y *= squash;
-		v_cut = k;
+		v_fade = max(v_fade, in_the_way(CUSTOM1.xy, CUSTOM0.w));
+		if (focus.y > -50.0) {
+			// Anything tall right by a low camera: fade, and right up close, gone.
+			float d = distance(CUSTOM1.xy, camera_pos.xz);
+			v_fade = max(v_fade, 1.0 - smoothstep(5.0, 8.0, d));
+			v_hide = 1.0 - smoothstep(3.0, 5.0, d);
+		}
 	}
 }
 
+float bayer4(vec2 p) {
+	ivec2 i = ivec2(mod(p, 4.0));
+	int idx = i.x + i.y * 4;
+	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return (float(m[idx]) + 0.5) / 16.0;
+}
+
 void fragment() {
-	if (v_hide > 0.5) {
-		discard;
+	if (v_y > solid_height + 0.01 && (v_fade > 0.001 || v_hide > 0.001)) {
+		float opacity = mix(1.0, ghost, clamp(v_fade, 0.0, 1.0)) * (1.0 - clamp(v_hide, 0.0, 1.0));
+		if (opacity < bayer4(FRAGCOORD.xy)) {
+			discard;
+		}
 	}
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = roughness_value;

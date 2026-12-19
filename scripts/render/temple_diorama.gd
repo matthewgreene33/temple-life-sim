@@ -1,7 +1,7 @@
 extends Node3D
 ## Builds the temple grounds from TempleMap as a 3D diorama for the HD-2D view: pixel
-## textured floors and courtyard stone, cutaway walls (whichever side of a building faces the
-## camera sinks low so you can see in, from any direction: shaders/hd2d/wall_cutaway.gdshader),
+## textured floors and courtyard stone, see-through walls (whichever side of a building faces
+## the camera fades so you can see in, from any direction: shaders/hd2d/wall_cutaway.gdshader),
 ## simple props, and the lights: lanterns at every door,
 ## braziers round the training yard, candles on the altar, the kitchen stove's fire.
 ##
@@ -22,7 +22,7 @@ const WALL_TOP := Color(0.20, 0.21, 0.24)
 
 var map
 var lights: Array = []
-var wall_material: ShaderMaterial    # set camera_back on it to choose which walls sink
+var wall_material: ShaderMaterial    # set camera_back on it to choose which walls fade
 var _door_lights := {}
 var structures
 var _walls_dirty := false
@@ -208,7 +208,8 @@ func _build_walls() -> void:
 				_door_lights[dt].visible = intact
 			if not intact:
 				continue
-			st.set_custom(0, Color(0, 0, 1, WALL_H))
+			var dout := _outward(dt)
+			st.set_custom(0, Color(dout.x, dout.y, 0, WALL_H + 0.17))   # fades with its wall
 			st.set_custom(1, Color(dt.x + 0.5, dt.y + 0.5, 0, 0))
 			var along_x := dt.y == rect.position.y or dt.y == rect.end.y - 1
 			_front_beam(st, float(dt.x), float(dt.y), along_x)
@@ -228,7 +229,7 @@ func _build_walls() -> void:
 	mi.mesh = st.commit()
 	wall_material = ShaderMaterial.new()
 	wall_material.shader = WALL_SHADER
-	wall_material.set_shader_parameter("cut_height", CUTAWAY_H)
+	wall_material.set_shader_parameter("solid_height", CUTAWAY_H)
 	mi.material_override = wall_material
 	mi.name = "Walls"
 	add_child(mi)
@@ -251,9 +252,8 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 	var plinth := minf(0.22, h * 0.6)
 	var out := _outward(t)
 	st.set_custom(1, Color(x + 0.5, y + 0.5, 0, 0))
-	var cut := Color(out.x, out.y, 0, h + 0.17)    # the wall sinks when this side faces the camera
-	# Posts and beams of a hall stay up, holding the roof; the low outer wall just sinks whole.
-	var keep := Color(out.x, out.y, 1 if tall else 0, h + 0.17)
+	var cut := Color(out.x, out.y, 0, h + 0.17)    # the wall fades when this side faces the camera
+	var keep := cut   # the eave beam fades with its wall
 	st.set_custom(0, cut)
 	_box(st, Vector3(x, 0, y), Vector3(1, plinth, 1), Color(0.40, 0.39, 0.37).darkened(0.05 if (t.x + t.y) % 2 == 0 else 0.0))
 	_box(st, Vector3(x, plinth, y), Vector3(1, h - plinth, 1), col)
@@ -268,14 +268,11 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 	var straight := along_x or along_z
 	var post := h > 0.6 and (not straight or (t.x + t.y) % 3 == 0)
 	if post:
-		st.set_custom(0, keep)
 		_box(st, Vector3(x - 0.03, plinth, y - 0.03), Vector3(1.06, h - plinth, 1.06), post_col)
-		st.set_custom(0, cut)
 	elif tall and straight and (t.x + t.y) % 3 == 1 and map.rooms.has(map.room_ids[map.idx(t)]):
 		_window(st, x, y, along_x)
-	# A beam under the eaves along every hall wall. Inside a standing wall it's hidden; when the
-	# wall sinks toward the camera it stays, so the roof rests on posts and beam, like an open
-	# hall front.
+	# A beam under the eaves along every hall wall (hidden inside a solid wall; it shows the
+	# eave line where the wall meets a doorway).
 	var rid: String = map.room_ids[map.idx(t)]
 	if tall and rid != "courtyard" and map.rooms.has(rid) and map.rooms[rid].has("rect"):
 		st.set_custom(0, keep)
@@ -380,7 +377,7 @@ func _wall_col_at(t: Vector2i) -> Color:
 	return Color(0.86, 0.83, 0.76) * tint
 
 
-## Full height everywhere: the side facing the camera is lowered by the wall shader instead.
+## Full height everywhere: the side facing the camera is faded by the wall shader instead.
 func _wall_height(t: Vector2i) -> float:
 	var rid: String = map.room_ids[map.idx(t)]
 	if not map.rooms.has(rid) or not map.rooms[rid].has("rect") or rid == "courtyard":

@@ -203,8 +203,8 @@ func _sync_camera(snap: bool) -> void:
 	rig.yaw_degrees = lerp_angle_deg(rig.yaw_degrees, view_yaw, k2)
 	rig.position = Vector3(cam.position.x / TILE, 0.0, cam.position.y / TILE)
 	var d := clampf(DIST_AT_ZOOM_1 / maxf(cam.zoom.x, 0.05), rig.min_distance, rig.max_distance)
-	# Keep the camera at least head height off the ground: lower, the sunken walls in front
-	# of it would fill the view.
+	# Keep the camera at least head height off the ground: lower, the feet of the faded walls
+	# in front of it would fill the view.
 	d = maxf(d, CAMERA_MIN_HEIGHT / maxf(sin(deg_to_rad(rig.pitch_degrees)), 0.05))
 	# Past the map's edge the mountain rises (a cliff behind some temples): lift the camera
 	# over it rather than letting it sink into the hillside.
@@ -229,13 +229,13 @@ func _sync_camera(snap: bool) -> void:
 	_sync_walls()
 
 
-## Tells the walls which way the camera looks from, so the sides facing it sink.
+## Tells the walls which way the camera looks from, so the sides facing it fade.
 func _sync_walls() -> void:
 	if diorama == null or diorama.wall_material == null:
 		return
 	var y := deg_to_rad(rig.yaw_degrees)
 	diorama.wall_material.set_shader_parameter("camera_back", Vector2(sin(y), cos(y)))
-	# Low down, walls between the camera and the spot it looks at sink as well.
+	# Low down, walls between the camera and the spot it looks at fade as well.
 	var m: ShaderMaterial = diorama.wall_material
 	if rig.pitch_degrees < 60.0 or battle_focus != null:
 		var f: Vector3 = battle_focus if battle_focus != null else rig.position

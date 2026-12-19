@@ -26,10 +26,10 @@ right down to street level in the diorama); `diorama_view.gd` adds from which si
 steeply: middle-drag orbits and tilts, **[** / **]** turn 45°, Shift+wheel tilts, Home resets.
 WASD, drags and the player's walking keys turn with the camera (`main.view_dir()`), so W is
 always "away from the camera". What makes every angle work:
-- Walls are built full height on every side, and `shaders/hd2d/wall_cutaway.gdshader` sinks
-  whichever side of each building faces the camera (posts and the eave beam stay up, holding
-  the roof), plus any wall standing in the line of sight to the spot the camera looks at, and
-  hides walls right next to a low camera. Each wall vertex carries its outward direction and
+- Walls are built full height on every side, and `shaders/hd2d/wall_cutaway.gdshader` fades
+  whichever side of each building faces the camera to a see-through ghost (a dithered fade;
+  the foot of the wall stays solid), plus any wall in the line of sight to
+  the spot the camera looks at, and hides walls right next to a low camera. Each wall vertex carries its outward direction and
   its tile in CUSTOM0/CUSTOM1 (`temple_diorama.gd`).
 - Sprites remember the way they face on the ground (`LayeredSprite3D.world_dir`) and pick
   their drawn facing from it and the camera each frame; beasts go through
