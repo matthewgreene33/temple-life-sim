@@ -91,6 +91,8 @@ var _stage: Node2D
 var _setup_box: Control
 var _battle_ui: Control
 var _plates: Control
+var _roster: VBoxContainer   # the ranks panel: one row per fighter, never over the scene
+var _hover_id := -1           # the fighter whose row or marker the mouse is over
 var _decide: VBoxContainer
 var _log: RichTextLabel
 var _top_label: Label
@@ -646,6 +648,10 @@ func _clear_stage(free_beasts := true) -> void:
 	_live_nodes.clear()
 	for c in _plates.get_children():
 		c.queue_free()
+	if _roster != null:
+		for c in _roster.get_children():
+			_roster.remove_child(c)     # at once: the next fight rebuilds the boxes by name
+			c.queue_free()
 	_nodes.clear()
 	# a beast the fight made but never put on the stage would outlive the screen
 	if battle != null and free_beasts:
@@ -925,45 +931,51 @@ func _end_live() -> void:
 
 
 func _update_live_plates() -> void:
-	var dv = _diorama()
-	if dv == null or dv.rig == null or dv.rig.camera == null:
-		return
-	var cam: Camera3D = dv.rig.camera
+	_update_markers()
+
+
+## Head markers follow their fighters; the hovered (or targeted) one shows its name, and its
+## row in the ranks panel lights up.
+func _update_markers() -> void:
+	var mouse := get_viewport().get_mouse_position()
+	var hov := -1
 	for id in _nodes:
 		var e: Dictionary = _nodes[id]
-		if not e.has("f3d") or not is_instance_valid(e["f3d"]) or e.get("plate") == null:
+		if e.get("plate") != null and is_instance_valid(e["plate"]) and e["plate"].get_global_rect().has_point(mouse):
+			hov = id
+	for id in _nodes:
+		var e: Dictionary = _nodes[id]
+		if hov < 0 and e.get("marker") != null and is_instance_valid(e["marker"]) and e["marker"].visible \
+				and mouse.distance_to(e["marker"].position + Vector2(0, -10)) < 14.0:
+			hov = id
+	_hover_id = hov
+	var tid := int(_target_mark.get_meta("id", -1)) if _target_mark != null and is_instance_valid(_target_mark) and _target_mark.visible else -1
+	var actor := -1
+	if not _beat.is_empty() and _beat.get("att") != null and is_instance_valid(_beat["att"]):
+		for id in _nodes:
+			if _nodes[id].get("f3d") == _beat["att"]:
+				actor = id
+	for f in battle.fighters:
+		var e: Dictionary = _nodes.get(f.id, {})
+		if e.is_empty() or e.get("marker") == null or not is_instance_valid(e["marker"]):
 			continue
-		var n = e["f3d"]
-		if e["kind"] == "beast":
-			var feet := cam.unproject_position(n.global_position)
-			e["plate"].position = feet + Vector2(-75, 14)
-		else:
-			var head := cam.unproject_position(n.global_position + Vector3(0, n.head_height, 0))
-			e["plate"].position = head + Vector2(-70, -62)
-		e["spot"] = e["plate"].position
-	# a crowd's name plates would cover each other: lift each one clear of those already placed
-	var placed: Array = []
-	var order: Array = _nodes.values().filter(func(e): return e.has("f3d") and e.get("plate") != null)
-	order.sort_custom(func(a, b): return a["plate"].position.y > b["plate"].position.y)
-	for e in order:
-		var r := Rect2(e["plate"].position, e["plate"].size)
-		var moved := true
-		while moved:
-			moved = false
-			for q in placed:
-				if r.intersects(q):
-					r.position.y = q.position.y - r.size.y - 2.0
-					moved = true
-		e["plate"].position = r.position
-		placed.append(r)
-	# keep the stack on screen, under the top bar
-	var top := 1e9
-	for e in order:
-		top = minf(top, e["plate"].position.y)
-	var floor_y := maxf(48.0, _letterbox_h() + 6.0)
-	if top < floor_y:
-		for e in order:
-			e["plate"].position.y += floor_y - top
+		var mk: Control = e["marker"]
+		mk.visible = f.alive()
+		mk.position = _marker_at(e)
+		mk.position.y = maxf(mk.position.y, maxf(58.0, _letterbox_h()) + 22.0)   # a tall beast's stays on screen
+		var lit: bool = f.id == hov
+		mk.scale = Vector2.ONE * (1.35 if lit else 1.0)
+		e["tag"].visible = lit
+		if lit:
+			e["tag"].position = Vector2(-e["tag"].get_minimum_size().x * 0.5, -40)
+		var sb: StyleBoxFlat = e["row_box"]
+		var c: Color = e["col"]
+		if f.id == tid:
+			c = Color(1.0, 0.35, 0.25)
+		var on: bool = lit or f.id == tid or f.id == actor
+		sb.border_color = Color(c, 0.95 if on else 0.0)
+		sb.bg_color = Color(c, 0.16) if on else Color(0, 0, 0, 0)
+		e["plate"].modulate.a = 1.0 if f.alive() else 0.45
 
 
 ## The spec a fighter was made from (beasts are rebuilt for the stage from it).
@@ -974,41 +986,103 @@ func _spec_for(f) -> Dictionary:
 
 
 func _make_plate(f, entry: Dictionary, k: float) -> void:
-	var p = H.frame(Color(0.07, 0.03, 0.03, 0.86), 7)
-	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	var ally: bool = battle.fighters.find(f) < setup["allies"].size()
+	var col: Color = H.GOLD if f.control == "player" else (H.JADE if ally else H.VERMILION)
+	# the row in the ranks panel
+	# foes on top (there are usually fewer of them, so they never scroll out of sight), then yours
+	if _roster.get_child_count() == 0:
+		for nm_ in ["foes", "split", "ours"]:
+			var box: Control
+			if nm_ == "split":
+				box = H.label("— against —", 10, Color(H.PAPER, 0.5))
+				box.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			else:
+				box = VBoxContainer.new()
+				box.add_theme_constant_override("separation", 3)
+			box.name = nm_
+			_roster.add_child(box)
+	var row = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.border_color = Color(col, 0.0)
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(2)
+	sb.set_corner_radius_all(2)
+	row.add_theme_stylebox_override("panel", sb)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	p.add_child(v)
-	var nm = H.label(f.name + (" (you)" if f.control == "player" else ""), 13, H.GOLD if f.control == "player" else H.PAPER)
+	v.add_theme_constant_override("separation", 0)
+	row.add_child(v)
+	# one line per fighter: marker colour, name, blood, qi; wounds on a second line when there are any
+	var line = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 5)
+	v.add_child(line)
+	line.add_child(H.label("◆", 10, col))
+	var nm = H.label(f.name + (" (you)" if f.control == "player" else ""), 12, H.GOLD if f.control == "player" else H.PAPER)
 	nm.clip_text = true
-	nm.custom_minimum_size = Vector2(130, 0)
-	v.add_child(nm)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.size_flags_stretch_ratio = 1.3
+	line.add_child(nm)
 	var hp = ProgressBar.new()
 	hp.show_percentage = false
-	hp.custom_minimum_size = Vector2(130, 8)
+	hp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hp.custom_minimum_size = Vector2(0, 6)
 	hp.max_value = f.max_hp
 	_bar_style(hp, H.BLOOD)
-	v.add_child(hp)
+	line.add_child(hp)
 	var atb = ProgressBar.new()
 	atb.show_percentage = false
-	atb.custom_minimum_size = Vector2(130, 10)
+	atb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	atb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	atb.custom_minimum_size = Vector2(0, 6)
 	atb.max_value = f.cap
 	_bar_style(atb, H.QI)
-	v.add_child(atb)
-	var st = H.label("", 11, Color(H.PAPER, 0.75))
+	line.add_child(atb)
+	var st = H.label("", 10, Color(H.PAPER, 0.7))
+	st.clip_text = true
+	st.visible = false
 	v.add_child(st)
-	_plates.add_child(p)
+	_roster.get_node("ours" if ally else "foes").add_child(row)
+	# a small marker over the head: no names, no bars, so a crowd can't build a tower of them
+	var mk = Control.new()
+	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var chev = H.label("▼", 13, col)
+	chev.add_theme_color_override("font_outline_color", Color.BLACK)
+	chev.add_theme_constant_override("outline_size", 4)
+	chev.position = Vector2(-6, -18)
+	mk.add_child(chev)
+	var tag = H.label(f.name, 12, H.PAPER)        # shown only while hovered
+	tag.add_theme_color_override("font_outline_color", Color.BLACK)
+	tag.add_theme_constant_override("outline_size", 5)
+	tag.visible = false
+	mk.add_child(tag)
+	_plates.add_child(mk)
 	var top = 90.0 if f.kind == "beast" else 30.0
 	if f.kind == "beast" and entry.get("beast") != null:
 		top *= float(entry["beast"].scale_f) * entry["beast"].scale.x
-	# disciples: a name plate over the head; beasts (whose heads may reach the top of the
-	# screen): under the feet
-	p.position = entry["spot"] * k + (Vector2(-75, 14) if f.kind == "beast" else Vector2(-70, -top * k - 62))
-	entry["plate"] = p
+	entry["head"] = top
+	entry["k"] = k
+	entry["plate"] = row
+	entry["row_box"] = sb
+	entry["col"] = col
+	entry["marker"] = mk
+	entry["tag"] = tag
 	entry["hp"] = hp
 	entry["atb"] = atb
 	entry["status"] = st
-	entry["head"] = top
+	mk.position = _marker_at(entry)
+
+
+## Where a fighter's head marker sits on screen.
+func _marker_at(e: Dictionary) -> Vector2:
+	if e.has("f3d") and is_instance_valid(e["f3d"]) and _live:
+		var dv = _diorama()
+		if dv != null and dv.rig != null and dv.rig.camera != null:
+			var n = e["f3d"]
+			return dv.rig.camera.unproject_position(n.global_position + Vector3(0, n.head_height * 1.04, 0))
+	var k: float = e.get("k", 1.0)
+	return e["spot"] * k + Vector2(0, -float(e.get("head", 40.0)) * k)
 
 
 func _bar_style(bar: ProgressBar, col: Color) -> void:
@@ -1029,8 +1103,7 @@ func _process(delta: float) -> void:
 				_on_need(r)
 	_flush_events()
 	_update_plates()
-	if _live:
-		_update_live_plates()
+	_update_markers()
 	_place_target()
 	_update_my_atb()
 	_update_act_buttons()
@@ -1068,6 +1141,7 @@ func _update_plates() -> void:
 		if sev:
 			tags.append("%d severed" % sev)
 		e["status"].text = "  ".join(tags)
+		e["status"].visible = not tags.is_empty()
 		if e.has("f3d"):
 			if is_instance_valid(e["f3d"]):
 				if e["f3d"].out != f.out:
@@ -1153,7 +1227,7 @@ func _float(id: int, text: String, col: Color) -> void:
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 5)
 	_plates.add_child(l)
-	var at: Vector2 = _head_screen(id) if e.has("f3d") else e["plate"].position + Vector2(60, -40 - float(e.get("head", 50.0)) * _stage.scale.y * 0.9)
+	var at: Vector2 = _head_screen(id)
 	l.position = at + Vector2(-l.get_minimum_size().x * 0.5, -20.0)
 	l.position.y = maxf(l.position.y, _letterbox_h() + 50.0)
 	var tw = create_tween()
@@ -1252,6 +1326,24 @@ func _build_battle_ui() -> void:
 	_decide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_decide.add_theme_constant_override("separation", 8)
 	dsc.add_child(_decide)
+	# the ranks: every fighter's blood and qi in one fixed panel, so nothing floats over the
+	# fight or piles up above a crowd
+	var rp = H.frame()
+	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rp.size_flags_stretch_ratio = 0.62
+	bottom.add_child(rp)
+	var rv = VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 4)
+	rp.add_child(rv)
+	rv.add_child(H.heading("陣", "Ranks", 14))
+	var rsc = ScrollContainer.new()
+	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rv.add_child(rsc)
+	_roster = VBoxContainer.new()
+	_roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roster.add_theme_constant_override("separation", 3)
+	rsc.add_child(_roster)
 	var lp = H.frame()
 	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(lp)
@@ -1420,15 +1512,7 @@ func _place_target() -> void:
 	var e: Dictionary = _nodes.get(int(_target_mark.get_meta("id", -1)), {})
 	if e.is_empty():
 		return
-	var p: Vector2
-	if e.has("f3d") and _live:
-		var cam: Camera3D = _diorama().rig.camera
-		var n = e["f3d"]
-		p = cam.unproject_position(n.global_position + Vector3(0, n.head_height * 1.05, 0))
-	else:
-		p = e["spot"] * _stage.scale.x + Vector2(0, -float(e.get("head", 40.0)) * _stage.scale.y)
-	if e.get("plate") != null and is_instance_valid(e["plate"]) and e["kind"] != "beast":
-		p = e["plate"].position + Vector2(e["plate"].size.x * 0.5, 0.0)
+	var p: Vector2 = _marker_at(e) + Vector2(0, -20)
 	_pulse += get_process_delta_time()
 	_target_mark.position = p + Vector2(-_target_mark.size.x * 0.5, -_target_mark.size.y - 4.0 - absf(sin(_pulse * 5.0)) * 6.0)
 	_target_mark.modulate.a = 0.75 + 0.25 * sin(_pulse * 10.0)
@@ -1907,7 +1991,7 @@ func _frame(nodes: Array, min_dist: float, cine: bool) -> Dictionary:
 		return {}
 	centre /= float(nodes.size())
 	# the safe box, in normalised device coordinates
-	var top := (vs.y * LETTERBOX if cine else 0.0) + 74.0     # name plates ride above the heads
+	var top := maxf((vs.y * LETTERBOX if cine else 0.0) + 30.0, 58.0)   # head markers; the top buttons
 	var bottom := vs.y - 290.0                                # the qi bar and the panels
 	var xm := 24.0
 	var nx0 := (xm / vs.x) * 2.0 - 1.0
@@ -2157,7 +2241,7 @@ func _head_screen(id) -> Vector2:
 		if dv != null and dv.rig != null and dv.rig.camera != null:
 			var n = e["f3d"]
 			return dv.rig.camera.unproject_position(n.global_position + Vector3(0, n.head_height + 0.3, 0))
-	return e["plate"].position + Vector2(70, -10)
+	return _marker_at(e) + Vector2(0, -16)
 
 
 func _bark(id, text: String) -> void:
@@ -2192,11 +2276,7 @@ func _bark(id, text: String) -> void:
 func _place_bark(p: Control) -> void:
 	var id = p.get_meta("id")
 	var at := _head_screen(id)
-	var lift := 64.0
-	var e: Dictionary = _nodes.get(id, {})
-	if e.get("plate") != null and is_instance_valid(e["plate"]) and e.get("kind", "") != "beast":
-		at = e["plate"].position + Vector2(e["plate"].size.x * 0.5, 0.0)
-		lift = 4.0
+	var lift := 14.0
 	p.position = at + Vector2(-p.size.x * 0.5, -p.size.y - lift)
 	var vs: Vector2 = get_viewport().get_visible_rect().size
 	p.position.x = clampf(p.position.x, 8.0, vs.x - p.size.x - 8.0)
@@ -2308,7 +2388,7 @@ func _chest_screen(id) -> Vector2:
 		if dv != null and dv.rig != null and dv.rig.camera != null:
 			var n = e["f3d"]
 			return dv.rig.camera.unproject_position(n.global_position + Vector3(0, n.head_height * (0.55 if n.kind == "disciple" else 0.35), 0))
-	return e["plate"].position + Vector2(70, 60)
+	return _marker_at(e) + Vector2(0, float(e.get("head", 40.0)) * float(e.get("k", 1.0)) * 0.45)
 
 
 # ================================================================ many fights
