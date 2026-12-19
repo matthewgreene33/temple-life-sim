@@ -89,6 +89,12 @@ func show_view(on: bool) -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
 
+
+# The flag is static, so it would outlive this Season: leaving a Season with the diorama up
+# must not leave the next one's flat map frozen.
+func _exit_tree() -> void:
+	FlatView.hidden = false
+
 func _build() -> void:
 	_built = true
 	container = SubViewportContainer.new()
