@@ -715,11 +715,15 @@ func tick_minute() -> void:
 		state = "fleeing"
 		path.clear()
 		if brain != null and brain.goal != "":
+			brain.leaving_calmly = true
 			sim.log_event("The %s gives up on what it came for and turns away." % beast_name, true)
 		else:
 			sim.log_event("The %s grows bored and turns away." % beast_name, true)
 	if state == "fleeing":
-		if can_fly():
+		# A beast that got what it came for walks out the way it came, so people can still
+		# catch it; a hurt or frightened flyer takes to the sky.
+		var strolling: bool = brain != null and brain.leaving_calmly and health() >= 0.5
+		if can_fly() and not strolling:
 			state = "gone"
 			sim.log_event("The %s takes to the sky and is gone over the ridge. It may come back." % beast_name, true)
 			return
@@ -733,10 +737,6 @@ func tick_minute() -> void:
 	elif brain != null:
 		brain.think()   # walks to what it came for, and does it (beast_mind.gd)
 		if state != "hunting":
-			if can_fly():
-				state = "gone"
-				sim.log_event("The %s takes to the sky and is gone over the ridge." % beast_name, true)
-				return
 			path = map.find_path(tile, exit_tile)
 	else:
 		_repath -= 1.0
@@ -748,6 +748,8 @@ func tick_minute() -> void:
 				if not path.is_empty():
 					path.pop_back()   # stop next to them, not on top
 	var steps := speed if slowed == 0 else maxi(1, speed - 1)
+	if state == "fleeing" and brain != null and brain.leaving_calmly and health() >= 0.5:
+		steps = 1   # full and content, it ambles out: anyone who wants a fight can still catch it
 	if seal_quarters() >= 2:
 		steps = maxi(1, steps - 1)
 	# A beast heading somewhere shoulders past people in its way, one step a minute; one that

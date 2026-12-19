@@ -52,6 +52,7 @@ var explore_rooms: Array = []
 var angry_at := -1          # someone who provoked it, chased for a few minutes
 var angry_left := 0.0
 var _started := false
+var leaving_calmly := false  # it got what it came for (or gave up) and is walking out
 var _calm_until := 0.0     # no new flare of temper before this (minutes_here)
 var _last_wounds := {}      # id -> wound total at the last minute, to spot who just hit it
 
@@ -505,6 +506,7 @@ func _satisfied(why: String) -> void:
 	if goal == "feed":
 		mem["hunger"] = 0.0
 	b.state = "fleeing"
+	leaving_calmly = true
 	b.path.clear()
 	b.sim.log_event("The %s turns for the way out, %s." % [b.beast_name, why], true)
 
