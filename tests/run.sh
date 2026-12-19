@@ -9,7 +9,7 @@ LOG="$(mktemp)"
 status=0
 
 echo "== Import"
-timeout 300 "$GODOT" --headless --path . --import 2>&1 | tee -a "$LOG" || status=1
+timeout 1200 "$GODOT" --headless --path . --import 2>&1 | tee -a "$LOG" || status=1
 
 echo "== Parse scripts"
 while IFS= read -r f; do

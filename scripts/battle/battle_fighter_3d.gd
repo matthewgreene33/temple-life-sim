@@ -144,6 +144,11 @@ func setup_beast(art_dir: String, scale: float, fighter_side: String, beast = nu
 	var pivot := Vector2(meta["pivot"][0], meta["pivot"][1])
 	_cols = int(meta["cols"])
 	var rows: Array = meta["rows"]
+	var dep_tex := SpriteSheet._load_tex(art_dir.path_join("battle3d_d.png"))
+	# the renderers leave a few pixels of air under some bodies (a serpent's belly sat ~4 px up,
+	# about 15 screen pixels at its size): lower the frames until the lowest point of the
+	# standing pose touches the floor
+	pivot.y -= _ground_gap(dep_tex, cell, pivot, rows) / cos(deg_to_rad(PITCH))
 	_row_count = rows.size()
 	for r in rows.size():
 		_rows[rows[r]["anim"]] = {"row": r, "frames": int(rows[r]["frames"]), "fps": float(rows[r].get("fps", 6))}
@@ -151,7 +156,7 @@ func setup_beast(art_dir: String, scale: float, fighter_side: String, beast = nu
 	m.set_shader_parameter("use_palette", false)
 	m.set_shader_parameter("use_normal", false)
 	m.set_shader_parameter("albedo_tex", SpriteSheet._load_tex(art_dir.path_join("battle3d.png")))
-	m.set_shader_parameter("depth_tex", SpriteSheet._load_tex(art_dir.path_join("battle3d_d.png")))
+	m.set_shader_parameter("depth_tex", dep_tex)
 	m.set_shader_parameter("world_per_px", PX * scale)
 	# the frames are turned toward the lower left; a beast on the player's side is mirrored
 	m.set_shader_parameter("flip_h", side == "ally")
@@ -160,6 +165,51 @@ func setup_beast(art_dir: String, scale: float, fighter_side: String, beast = nu
 	head_height = pivot.y * PX * scale * 0.8
 	set_stance("idle")
 	return true
+
+
+## How far (in sprite pixels, straight up) the lowest point of a beast's standing frames floats
+## above the floor its pivot stands on, from the depth image (+ = air under it). Scans up from
+## the bottom of each column, where the lowest points are.
+static var _gap_cache := {}
+
+static func _ground_gap(dep_tex: Texture2D, cell: Vector2, pivot: Vector2, rows: Array) -> float:
+	if dep_tex == null:
+		return 0.0
+	var key := "%s|%s" % [dep_tex.resource_path if dep_tex.resource_path != "" else str(dep_tex.get_rid()), pivot]
+	if _gap_cache.has(key):
+		return _gap_cache[key]
+	var img := dep_tex.get_image()
+	if img == null:
+		return 0.0
+	if img.is_compressed():
+		img.decompress()
+	var cp := cos(deg_to_rad(PITCH))
+	var sp := sin(deg_to_rad(PITCH))
+	var low := INF
+	for r in rows.size():
+		if not str(rows[r].get("anim", "")) in ["idle", "move"]:
+			continue        # strikes may dip a claw into the ground; standing and walking set the height
+		for f in int(rows[r]["frames"]):
+			var ox := int(f * cell.x)
+			var oy := int(r * cell.y)
+			if ox + cell.x > img.get_width() or oy + cell.y > img.get_height():
+				continue
+			var used := img.get_region(Rect2i(ox, oy, int(cell.x), int(cell.y))).get_used_rect()
+			for x in range(used.position.x, used.end.x):
+				var seen := 0
+				var y := used.end.y - 1
+				while y >= 0 and seen < 16:
+					var c := img.get_pixel(ox + x, oy + y)
+					if c.a > 0.5:
+						var d := (roundf(c.r * 255.0) * 256.0 + roundf(c.g * 255.0)) / 16.0 - 1024.0
+						low = minf(low, (pivot.y - y) * cp - d * sp)
+						seen += 1
+					elif seen > 0:
+						break
+					y -= 1
+	var gap := 0.0 if low == INF else clampf(low, -4.0, 24.0)
+	_gap_cache[key] = gap
+	return gap
 
 
 ## Any other beast: its flat-map art (beast.gd and its sprites, in the battle pose) filmed in a
