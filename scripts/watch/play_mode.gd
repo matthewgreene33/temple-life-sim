@@ -581,8 +581,8 @@ func _process(delta: float) -> void:
 		_toast("Now: %s" % skip_reason)
 	# The player walks in real time, a bit quicker when the sim runs faster.
 	if not watch and not paused and player.rescuer == null:
-		var dir := _held_direction()
-		if dir != Vector2i.ZERO:
+		var dir: Vector2 = _held_direction()
+		if dir != Vector2.ZERO:
 			if not player.is_dragging():
 				_interrupt_rescue()
 			_interrupt_inspection()
@@ -591,7 +591,7 @@ func _process(delta: float) -> void:
 			if _chore != "":
 				_chore_stop("")
 		else:
-			dir = _auto_direction()
+			dir = _auto_direction()   # an offset in pixels: drive() walks up to it, never past
 			if _chore != "" and _pending.is_empty() and _walk_path.is_empty() and player.activity == "" \
 					and not player.is_stepping() and not player.is_down():
 				if _chore.begins_with("garden"):
@@ -601,14 +601,19 @@ func _process(delta: float) -> void:
 		var rate: float = 3.5 * sqrt(maxf(1.0, float(sim.speed()))) * player.burden_mult()
 		var b_tile: Vector2i = player.tile
 		var b_face: Vector2i = player.facing
-		var b_tgt: Vector2i = player.step_target
+		var b_moving: bool = player.moving
 		var b_act: String = player.activity
 		player.drive(dir, delta, rate)
-		if player.tile != b_tile or player.facing != b_face or player.step_target != b_tgt or player.activity != b_act:
-			# Walking happens in real time; the journal keeps where it left the sim (for loading).
+		if player.tile != b_tile or player.facing != b_face or player.moving != b_moving or player.activity != b_act:
+			# Walking happens in real time; the journal keeps where it left the sim (for loading):
+			# the tile, and the spot in pixels that the NPCs steer round.
+			var at := Vector2i(roundi(player.pos.x), roundi(player.pos.y))
+			player.pos = Vector2(at)
+			player.journal_pos = player.pos
 			_record("mv", [player.tile.x, player.tile.y, player.facing.x, player.facing.y,
-				player.step_target.x, player.step_target.y, b_act != "" and player.activity == ""])
-		if dir != Vector2i.ZERO:
+				PlayerCharacter.NO_STEP.x, PlayerCharacter.NO_STEP.y, b_act != "" and player.activity == "",
+				at.x, at.y, player.moving])
+		if dir != Vector2.ZERO:
 			detached = false
 			sim.follow = false
 	if not watch and not paused:
@@ -617,24 +622,22 @@ func _process(delta: float) -> void:
 	_check_reminders()
 
 
-func _held_direction() -> Vector2i:
-	# One axis at a time: 4-way movement, the most recent axis wins ties by order here.
-	var v := Vector2i.ZERO
+func _held_direction() -> Vector2:
+	# Free movement: any of eight ways (two keys at once walk diagonally), in pixels.
+	var v := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		v = Vector2i(0, -1)
-	elif Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		v = Vector2i(0, 1)
-	elif Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		v = Vector2i(-1, 0)
-	elif Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		v = Vector2i(1, 0)
-	if v == Vector2i.ZERO:
+		v.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		v.y += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		v.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		v.x += 1.0
+	if v == Vector2.ZERO:
 		return v
-	# Turned with the diorama's camera, then back to the nearest of the four map directions.
-	var g: Vector2 = sim.view_dir(Vector2(v)) if sim.has_method("view_dir") else Vector2(v)
-	if absf(g.x) > absf(g.y):
-		return Vector2i(int(signf(g.x)), 0)
-	return Vector2i(0, int(signf(g.y)))
+	# Turned with the diorama's camera, so "up" is always up the screen.
+	var g: Vector2 = sim.view_dir(v) if sim.has_method("view_dir") else v
+	return g.normalized()
 
 
 ## Called by main._move_camera every frame, paused or not (§24a: the camera never freezes).
@@ -1363,20 +1366,11 @@ func _plan_path() -> void:
 		_walk_path.pop_back()   # stop next to them, not on them
 
 
-## Direction for this frame while following a clicked destination.
-func _auto_direction() -> Vector2i:
+## Where to head this frame while following a clicked destination: the offset in pixels to the
+## next waypoint (the middle of the next tile on the path), or zero.
+func _auto_direction() -> Vector2:
 	if _pending.is_empty():
-		return Vector2i.ZERO
-	if player.is_stepping():
-		# Mid-step: hand drive() the direction of the step AFTER this one, so it chains straight on
-		# instead of idling for a frame at every tile.
-		while not _walk_path.is_empty() and _walk_path[0] == player.tile:
-			_walk_path.pop_front()
-		if _walk_path.size() >= 2 and _walk_path[0] == player.step_target:
-			var nd: Vector2i = _walk_path[1] - _walk_path[0]
-			if absi(nd.x) + absi(nd.y) == 1:
-				return nd
-		return Vector2i.ZERO
+		return Vector2.ZERO
 	if _pending.has("who"):
 		var o = _pending["who"]
 		if absi(o.tile.x - player.tile.x) + absi(o.tile.y - player.tile.y) <= 1:
@@ -1384,26 +1378,30 @@ func _auto_direction() -> Vector2i:
 		elif _walk_path.is_empty() or _pending.get("seen", o.tile) != o.tile:
 			_pending["seen"] = o.tile   # they moved: chase their current tile
 			_plan_path()
-	while not _walk_path.is_empty() and _walk_path[0] == player.tile:
+	# A tile on the way counts as reached once we are on it (corners get cut); the last one once we
+	# are at its middle.
+	while not _walk_path.is_empty() and _walk_path[0] == player.tile \
+			and (_walk_path.size() > 1 or player.pos.distance_to(sim.map.tile_center(_walk_path[0])) < 1.5):
 		_walk_path.pop_front()
 	if _pending.has("who") and _walk_path.is_empty():
 		var w = _pending["who"]
 		if absi(w.tile.x - player.tile.x) + absi(w.tile.y - player.tile.y) > 1:
 			_plan_path()   # stale path ran out but they have moved on
 			if not _walk_path.is_empty():
-				return Vector2i.ZERO
+				return Vector2.ZERO
 			if _pending.is_empty():
-				return Vector2i.ZERO
+				return Vector2.ZERO
 	if not _walk_path.is_empty():
 		var d: Vector2i = _walk_path[0] - player.tile
-		if absi(d.x) + absi(d.y) == 1:
-			return d
+		if absi(d.x) + absi(d.y) <= 1:
+			return sim.map.tile_center(_walk_path[0]) - player.pos
 		_plan_path()   # knocked off course
-		return Vector2i.ZERO
+		return Vector2.ZERO
 	var o := _pending
 	_pending = {}
+	player.moving = false   # arrived: standing, not walking
 	_arrive(o)
-	return Vector2i.ZERO
+	return Vector2.ZERO
 
 
 func _arrive(o: Dictionary) -> void:
@@ -2899,7 +2897,9 @@ func _exec(c: String, a: Array):
 		return
 	match c:
 		"mv":
-			player.apply_move(Vector2i(int(a[0]), int(a[1])), Vector2i(int(a[2]), int(a[3])), Vector2i(int(a[4]), int(a[5])), bool(a[6]))
+			var at := Vector2(float(a[7]), float(a[8])) if a.size() >= 9 else Vector2(INF, INF)
+			player.apply_move(Vector2i(int(a[0]), int(a[1])), Vector2i(int(a[2]), int(a[3])), Vector2i(int(a[4]), int(a[5])), bool(a[6]),
+				at, a.size() >= 10 and bool(a[9]))
 		"interact":
 			player.facing = Vector2i(int(a[0]), int(a[1]))
 			return player.interact()

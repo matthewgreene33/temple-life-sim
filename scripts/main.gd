@@ -624,6 +624,7 @@ func _sim_step(m: float) -> void:
 	outdoors.step(m)
 	for d in cast:
 		d.tick(m)
+	Disciple.settle_crowd(cast)   # nobody ends the minute standing on anybody
 	combat.step(m)
 	cultivation.step(m)
 	if lineage != null:

@@ -1205,7 +1205,7 @@ func make_plan(d, key: String) -> Array:
 			var near: Vector2i = k.tile + Vector2i(0, -1)
 			if not map.walkable(near):
 				near = k.tile
-			return [{"walk": near, "text": "Wandering into the kitchen, sniffing"},
+			return [d._approach_step(near, k, "Wandering into the kitchen, sniffing"),
 				{"act": "chat", "mins": 6.0, "text": "Sweet-talking the cook", "done": _begged.bind(d)}]
 		"kitchen:sort":
 			return [{"walk": PANTRY_SPOT, "text": "Checking the stores"},

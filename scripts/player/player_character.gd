@@ -4,7 +4,7 @@ extends "res://scripts/disciple.gd"
 ## A normal Disciple in every way the simulation cares about: they sit in the cast, get hungry,
 ## get a duty on the rota, earn Fortune at prayer, make friends at breakfast, can be stolen
 ## from or challenged. The difference is who decides what they do:
-##   controlled = true   the player walks them tile by tile (4-way) and acts with Interact.
+##   controlled = true   the player walks them freely (8 ways, in pixels) and acts with Interact.
 ##   controlled = false  "autopilot": the ordinary utility-AI mind drives them (watch mode).
 ##
 ## Interactions reuse the Disciple's own step callbacks (_finish_prayer, _finish_meal,
@@ -14,10 +14,7 @@ const NO_STEP := Vector2i(-9999, -9999)
 
 var controlled := true
 var facing := Vector2i(0, 1)
-var step_target := NO_STEP
-var step_progress := 0.0
 var you_pulse := 0.0
-var _carry := 0.0   # step progress carried over from the step that just ended
 
 
 func _ready() -> void:
@@ -34,8 +31,7 @@ func set_controlled(on: bool) -> void:
 	if rescuer != null and rescuer.is_dragging():
 		return
 	_abort()
-	step_target = NO_STEP
-	step_progress = 0.0
+	moving = false
 	goal_key = ""
 	if on:
 		goal_text = "Standing, deciding what to do"
@@ -55,8 +51,7 @@ func reconsider() -> void:
 
 func _abort() -> void:
 	super._abort()
-	step_target = NO_STEP
-	step_progress = 0.0
+	moving = false
 
 
 func is_busy() -> bool:
@@ -64,43 +59,104 @@ func is_busy() -> bool:
 
 
 func is_stepping() -> bool:
-	return step_target != NO_STEP
+	return moving
 
 
-## Called every frame by the play mode with the held direction (one axis only).
-## tiles_per_sec is real time, so walking feels the same at every sim speed.
-func drive(dir: Vector2i, delta: float, tiles_per_sec: float) -> void:
+const BODY_R := 7.0   # half the player's footprint, for walls (people use BODY_GAP)
+var moving := false   # walked this frame
+var _stuck_s := 0.0   # real seconds the walk has been blocked
+var _squeeze := false
+## Where the others see the player standing: the spot last written to the journal, so a loaded
+## Season steers its NPCs round the player exactly as they did when it was played.
+var journal_pos := Vector2(INF, INF)
+
+
+func block_pos() -> Vector2:
+	if controlled and journal_pos.is_finite() and journal_pos.distance_to(map.tile_center(tile)) <= LEASH_PX + 1.0:
+		return journal_pos
+	sync_pos()
+	return pos
+
+
+func _can_be_nudged() -> bool:
+	return not controlled and super._can_be_nudged()
+
+
+## Called every frame by the play mode with the held direction (a unit vector, any of 8 ways), or
+## with an offset in pixels to a click-walk waypoint (longer than 1): then they walk up to it and
+## never past. tiles_per_sec is real time, so walking feels the same at every sim speed. The
+## player moves in pixels, slides along walls, is eased into doorways, and can't walk through people.
+func drive(dir: Vector2, delta: float, tiles_per_sec: float) -> void:
+	moving = false
 	if not controlled or down or fight != null or (rescue_patient != null and not is_dragging()) or rescuer != null:
 		return
 	if sim.mode._discipline_holds_player():
 		return
-	if is_stepping():
-		step_progress += delta * tiles_per_sec
-		if step_progress >= 1.0:
-			tile = step_target
-			step_target = NO_STEP
-			_carry = fmod(step_progress, 1.0)   # keep the overshoot so speed stays even
-			step_progress = 0.0
-			_arrived_on_foot()
-		else:
-			return
-	if dir == Vector2i.ZERO:
+	sync_pos()
+	if dir.length() < 0.01:
 		return
-	facing = dir
+	var max_px: float = dir.length() if dir.length() > 1.0001 else INF
+	dir = dir.normalized()
+	facing = Vector2i(int(signf(dir.x)), 0) if absf(dir.x) > absf(dir.y) + 0.01 else Vector2i(0, int(signf(dir.y)))
 	if activity != "":
 		if activity == "fight":
 			return
 		_abort()
 		goal_text = "Walking"
-	var next: Vector2i = tile + dir
-	if map.walkable(next):
-		step_target = next
-		step_progress = _carry
-		_carry = 0.0
-		if not is_dragging():
-			goal_text = "Walking"
+	var step: Vector2 = dir * minf(tiles_per_sec * float(map.TILE) * delta, max_px)
+	var n: int = maxi(1, int(ceil(step.length() / 4.0)))
+	var start: Vector2 = pos
+	# Click-walking that has been stuck behind people for a moment squeezes past them (as NPCs
+	# do), so a crowd can't trap an order; walking with the keys never goes through anyone.
+	_squeeze = max_px < INF and _stuck_s > 0.75
+	for k in n:
+		var s: Vector2 = step / float(n)
+		var mx := _try_move(Vector2(s.x, 0.0))
+		var my := _try_move(Vector2(0.0, s.y))
+		if not mx and absf(s.x) > absf(s.y):
+			_ease_to_lane(false, absf(s.x))   # blocked going sideways: line up with the row
+		if not my and absf(s.y) >= absf(s.x):
+			_ease_to_lane(true, absf(s.y))    # blocked going up/down: line up with the column
+	moving = pos.distance_to(start) > 0.01
+	_stuck_s = 0.0 if moving else _stuck_s + delta
+	var nt: Vector2i = map.world_to_tile(pos)
+	if nt != tile and map.walkable(nt):
+		tile = nt
+		_arrived_on_foot()
+	if moving and not is_dragging():
+		goal_text = "Walking"
+
+
+## The player's footprint fits at p: its four corners all on walkable ground.
+func _body_fits(p: Vector2) -> bool:
+	for c in [Vector2(-BODY_R, -BODY_R), Vector2(BODY_R, -BODY_R), Vector2(-BODY_R, BODY_R), Vector2(BODY_R, BODY_R)]:
+		if not map.walkable(map.world_to_tile(p + c)):
+			return false
+	return true
+
+
+func _try_move(v: Vector2) -> bool:
+	if v.length() < 0.0001:
+		return false
+	var c: Vector2 = pos + v
+	if not _body_fits(c) or (not _squeeze and _crowded(pos, c)):
+		return false
+	pos = c
+	return true
+
+
+## Walking into a wall a little off a doorway: slide across toward the middle of the tile lane
+## so the door is easy to hit (the old one-tile steps never missed a door).
+func _ease_to_lane(vertical: bool, amount: float) -> void:
+	var c: Vector2 = map.tile_center(map.world_to_tile(pos))
+	if vertical:
+		var dx: float = c.x - pos.x
+		if absf(dx) > 0.5:
+			_try_move(Vector2(clampf(dx, -amount, amount), 0.0))
 	else:
-		_carry = 0.0
+		var dy: float = c.y - pos.y
+		if absf(dy) > 0.5:
+			_try_move(Vector2(0.0, clampf(dy, -amount, amount)))
 
 
 func _arrived_on_foot() -> void:
@@ -110,18 +166,21 @@ func _arrived_on_foot() -> void:
 
 
 ## Replays one recorded drive() result (Season loading): the same changes, in the same order.
-func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool) -> void:
+## `target` is the old one-tile step (older saves); `p` the spot in pixels (newer ones).
+func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool, p := Vector2(INF, INF), walking := false) -> void:
 	if t != tile:
 		tile = t
-		step_target = NO_STEP
-		step_progress = 0.0
 		_arrived_on_foot()
 	if aborted and activity != "":
 		_abort()
 		goal_text = "Walking"
 	facing = f
-	step_target = target
-	if target != NO_STEP and not is_dragging():
+	if p.is_finite():
+		pos = p
+	sync_pos()
+	journal_pos = pos
+	moving = walking or target != NO_STEP
+	if moving and not is_dragging():
 		goal_text = "Walking"
 
 
@@ -136,11 +195,8 @@ func _process(delta: float) -> void:
 	beats.update(self, delta, counting, controlled and sim != null and not sim.replaying)
 	queue_redraw()
 	if controlled and (rescue_patient == null or is_dragging()) and rescuer == null:
-		# No per-person spread for the player: the spread NPCs get while idle made the player
-		# jump a few pixels at the start and end of every step.
-		position = map.tile_center(tile)
-		if is_stepping():
-			position = position.lerp(map.tile_center(step_target), clampf(step_progress, 0.0, 1.0))
+		sync_pos()
+		position = pos
 
 
 func _draw() -> void:

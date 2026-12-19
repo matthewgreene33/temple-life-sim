@@ -599,7 +599,7 @@ func plan_for(d, key: String) -> Array:
 			var near: Vector2i = target.tile + Vector2i(1, 0)
 			if not sim.map.walkable(near):
 				near = target.tile
-			return [{"walk": near, "text": "Seeking out %s for a quiet word" % target.short_name()},
+			return [d._approach_step(near, target, "Seeking out %s for a quiet word" % target.short_name()),
 				{"act": "whisper", "mins": 15.0, "text": "Whispering to %s that the Prior has strayed from the Way" % target.short_name(),
 					"cover": "Chatting with %s" % target.short_name(), "done": _recruit.bind(h, d, target)}]
 		"season:h:breathe":
@@ -896,7 +896,7 @@ func _approach_raider(d) -> Array:
 			break
 	if d.blade != null and rng.randf() < 0.3:
 		d.say("%s, wake up!" % d.blade["name"])
-	return [{"walk": target, "text": "Charging %s" % best.short_name()},
+	return [d._approach_step(target, best, "Charging %s" % best.short_name(), 1),
 		{"act": "fight_raider", "mins": 2.0, "text": "Fighting %s" % best.short_name()}]
 
 

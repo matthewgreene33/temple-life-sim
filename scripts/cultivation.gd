@@ -746,7 +746,7 @@ func make_plan(d, key: String) -> Array:
 			var near: Vector2i = p.tile + Vector2i(1, 0)
 			if not map.walkable(near):
 				near = p.tile
-			return [{"walk": near, "text": "Going to treat %s" % p.short_name()},
+			return [d._approach_step(near, p, "Going to treat %s" % p.short_name(), 1),
 				{"act": "treat", "mins": 15.0, "text": "Pushing qi into %s's back" % p.short_name(),
 					"done": Callable(self, "_finish_treat").bind(d, p)}]
 		"rampage":
@@ -790,7 +790,7 @@ func _rampage_plan(d) -> Array:
 			if map.walkable(v.tile + off):
 				near = v.tile + off
 				break
-		steps.append({"walk": near, "text": "Rampaging toward %s" % v.short_name()})
+		steps.append(d._approach_step(near, v, "Rampaging toward %s" % v.short_name(), 1))
 	steps.append({"act": "rampage", "mins": 1.0, "text": "Rampaging, eyes like embers",
 		"done": Callable(self, "_rampage_strike").bind(d, v)})
 	return steps
