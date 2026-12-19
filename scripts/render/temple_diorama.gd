@@ -13,6 +13,7 @@ const TempleTraits = preload("res://scripts/worldgen/temple_traits.gd")
 const FlameLight = preload("res://scripts/render/flame_light.gd")
 const NormalMapGen = preload("res://scripts/render/normal_map_gen.gd")
 const WALL_SHADER := preload("res://shaders/hd2d/wall_cutaway.gdshader")
+const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 
 const WALL_H := TempleMap.WALL_HEIGHT            # tall enough that the halls' roofs sit on walls, not on the ground
 const CUTAWAY_H := 0.35
@@ -64,7 +65,11 @@ static func tile_pos(t: Vector2i) -> Vector3:
 
 # ---------------------------------------------------------------- ground
 
+## Every tile's floor comes from TempleMap.floor_at(), the same floor type the flat map draws, and
+## is textured with that type's own pixel tile from the pack (a shared atlas of every floor type).
 func _build_ground() -> void:
+	var atlas := _floor_atlas()
+	var cells: Dictionary = atlas["cells"]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -76,32 +81,20 @@ func _build_ground() -> void:
 			var k: int = map.kind[i]
 			if k == TempleMap.ROCK:
 				continue    # the mountain is built as raised rock in _build_walls()
-			var rid: String = map.room_ids[i]
-			var indoor: bool = map.rooms.has(rid) and k != TempleMap.WATER
+			var type: String = map.floor_at(t)
 			var gy := 0.0
-			var col: Color
-			if k == TempleMap.WATER:
-				col = TempleMap.WATER_COLOR
+			var col: Color = map.floor_tint(t)
+			if type == "water":
 				gy = -0.12
 				if map.area_at(t) == "hot_spring":
-					col = Color(0.50, 0.74, 0.72)   # milky, mineral water
+					col = Color(0.82, 0.98, 0.92)   # milky, mineral water
 					gy = -0.08
-			elif indoor:
-				var fc = map.rooms[rid].get("floor", Color(0.55, 0.42, 0.30))
-				col = (fc as Color).lightened(0.1) if fc is Color else Color(0.55, 0.42, 0.30)
-			elif rid == "courtyard":
-				# Worn stone paths in the courtyard's own ground colour from the layout's palette.
-				col = Color(0.62, 0.60, 0.56) if map.paths.has(t) else map.COURTYARD_A
-			else:
-				col = Color(0.34, 0.44, 0.27)   # outside the walls: mountain grass
-			col = col.darkened(rng.randf_range(0.0, 0.08))
-			# The UV picks the left half (stone) or right half (wood planks) of the atlas.
-			var u0 := 0.5 if indoor else 0.0
-			var flip := rng.randi() % 2 == 0
+			# A touch darker than the flat map's tiles: the diorama's sun and haze brighten the ground.
+			col = col.darkened(rng.randf_range(0.16, 0.22))
+			var tiles: Array = VectoraithTiles.FLOOR_TYPES.get(type, VectoraithTiles.FLOOR_TYPES["brick"])["tiles"]
+			var cell: Rect2 = cells.get([type, posmod(TempleMap.floor_variant(t), tiles.size())], cells.get(["brick", 0], Rect2(0, 0, 1, 1)))
 			var corners := [Vector3(x, gy, y), Vector3(x + 1, gy, y), Vector3(x + 1, gy, y + 1), Vector3(x, gy, y + 1)]
-			var uvs := [Vector2(u0, 0), Vector2(u0 + 0.5, 0), Vector2(u0 + 0.5, 1), Vector2(u0, 1)]
-			if flip and not indoor:
-				uvs = [uvs[1], uvs[0], uvs[3], uvs[2]]
+			var uvs := [cell.position, Vector2(cell.end.x, cell.position.y), cell.end, Vector2(cell.position.x, cell.end.y)]
 			for vi in [0, 1, 2, 0, 2, 3]:
 				st.set_color(col)
 				st.set_normal(Vector3.UP)
@@ -112,10 +105,9 @@ func _build_ground() -> void:
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
-	var atlas := _ground_atlas()
-	m.albedo_texture = ImageTexture.create_from_image(atlas)
+	m.albedo_texture = atlas["albedo"]
 	m.normal_enabled = true
-	m.normal_texture = ImageTexture.create_from_image(_atlas_normal)
+	m.normal_texture = atlas["normal"]
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.9
@@ -124,38 +116,70 @@ func _build_ground() -> void:
 	add_child(mi)
 
 
-## A 64x32 pixel atlas: flagstones (left) and wooden planks (right), in grey so the vertex
-## colour tints it, with grey-index-style shading so the normal generator can bevel it.
-func _ground_atlas() -> Image:
-	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
+## One texture holding every tile of every floor type (8 tiles to a row), with a normal map made
+## from each tile's dark seams so stones and boards catch the light.
+## cells: [type, variant] -> UV rect.
+static func _floor_atlas() -> Dictionary:
+	var images := VectoraithTiles.floor_tile_images()
+	var entries: Array = []
+	for type in VectoraithTiles.FLOOR_TYPES.keys():
+		for v in (VectoraithTiles.FLOOR_TYPES[type]["tiles"] as Array).size():
+			entries.append([type, v])
+	var cols := 8
+	var rows := ceili(float(entries.size()) / cols)
+	var albedo := Image.create(cols * 32, rows * 32, false, Image.FORMAT_RGBA8)
+	var normal := Image.create(cols * 32, rows * 32, false, Image.FORMAT_RGBA8)
+	albedo.fill(Color(0.6, 0.6, 0.6))
+	normal.fill(Color(0.5, 0.5, 1.0))
+	var cells := {}
+	var size := Vector2(cols * 32, rows * 32)
+	for n in entries.size():
+		var e: Array = entries[n]
+		var at := Vector2i((n % cols) * 32, (n / cols) * 32)
+		var tile: Image = images.get(e)
+		if tile == null:
+			tile = _fallback_tile(e[0])
+		albedo.blit_rect(tile, Rect2i(0, 0, 32, 32), at)
+		normal.blit_rect(_tile_normal(tile, e[0]), Rect2i(0, 0, 32, 32), at)
+		# Inset a hair so nearest sampling never reaches the neighbouring tile.
+		var inset := Vector2(0.02, 0.02)
+		cells[e] = Rect2((Vector2(at) + inset) / size, (Vector2(32, 32) - inset * 2.0) / size)
+	return {"albedo": ImageTexture.create_from_image(albedo), "normal": ImageTexture.create_from_image(normal), "cells": cells}
+
+
+## A tile's normal map: the darkest pixels (grout, board seams) are treated as gaps so the pieces
+## between them get a bevel. Soft ground (grass, earth, sand, water) only gets a gentle shade.
+## Worked out on the tile repeated 3x3 so the bevel wraps round seamlessly.
+static func _tile_normal(tile: Image, type: String) -> Image:
+	var soft: bool = type in ["grass", "lush_grass", "meadow", "moss", "dirt", "sand", "water"]
+	var big := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	var lum := PackedFloat32Array()
+	lum.resize(1024)
+	var mean := 0.0
 	for y in 32:
 		for x in 32:
-			# Flagstones: 2x2 offset slabs with 1px dark grout.
-			var row := y / 16
-			var sx := (x + (8 if row % 2 == 1 else 0)) % 16
-			var grout := (y % 16 == 0) or sx == 0
-			var v := 0.25 if grout else 0.86 + rng.randf_range(-0.06, 0.04)
-			img.set_pixel(x, y, Color(v, v, v, 1.0 if not grout else 0.0))
-			# Planks: 4 boards across, with a seam every so often.
-			var board := x / 8
-			var seam := x % 8 == 0 or (y + board * 11) % 32 == 0
-			var w := 0.35 if seam else 0.80 + 0.06 * sin(float(y) * 0.7 + board * 2.0) + rng.randf_range(-0.03, 0.03)
-			img.set_pixel(32 + x, y, Color(w, w, w, 0.0 if seam else 1.0))
-	# The normal generator reads alpha as coverage; restore alpha after it runs.
-	var n := NormalMapGen.generate(img, 2.0, 1.2, 0.0)
-	var out := Image.create(64, 32, false, Image.FORMAT_RGBA8)
-	for y in 32:
-		for x in 64:
-			var c := img.get_pixel(x, y)
-			c.a = 1.0
-			out.set_pixel(x, y, c)
-	_atlas_normal = n
-	return out
+			var c := tile.get_pixel(x, y)
+			lum[y * 32 + x] = c.get_luminance()
+			mean += c.get_luminance()
+	mean /= 1024.0
+	for y in 96:
+		for x in 96:
+			var l := lum[(y % 32) * 32 + (x % 32)]
+			var gap := not soft and l < mean - 0.16
+			big.set_pixel(x, y, Color(l, l, l, 0.0 if gap else 1.0))
+	var n := NormalMapGen.generate(big, 2.0, 0.6 if soft else 1.2, 0.5 if soft else 0.15)
+	return n.get_region(Rect2i(32, 32, 32, 32))
 
 
-var _atlas_normal: Image
+## Used only if the tileset pack is missing: a plain tile in the floor's rough colour.
+static func _fallback_tile(type: String) -> Image:
+	var c: Color = {"grass": Color(0.42, 0.6, 0.32), "lush_grass": Color(0.38, 0.62, 0.28), "meadow": Color(0.4, 0.62, 0.3),
+		"moss": Color(0.55, 0.7, 0.35), "dirt": Color(0.5, 0.4, 0.27), "sand": Color(0.85, 0.78, 0.6),
+		"water": Color(0.5, 0.78, 0.82), "planks": Color(0.5, 0.33, 0.2), "planks_long": Color(0.45, 0.3, 0.18),
+		"sandstone": Color(0.86, 0.78, 0.6)}.get(type, Color(0.72, 0.72, 0.7))
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(c)
+	return img
 
 
 # ---------------------------------------------------------------- walls
