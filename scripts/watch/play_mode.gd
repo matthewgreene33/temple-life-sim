@@ -597,15 +597,22 @@ func _process(delta: float) -> void:
 
 func _held_direction() -> Vector2i:
 	# One axis at a time: 4-way movement, the most recent axis wins ties by order here.
+	var v := Vector2i.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		return Vector2i(0, -1)
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		return Vector2i(0, 1)
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		return Vector2i(-1, 0)
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		return Vector2i(1, 0)
-	return Vector2i.ZERO
+		v = Vector2i(0, -1)
+	elif Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		v = Vector2i(0, 1)
+	elif Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		v = Vector2i(-1, 0)
+	elif Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		v = Vector2i(1, 0)
+	if v == Vector2i.ZERO:
+		return v
+	# Turned with the diorama's camera, then back to the nearest of the four map directions.
+	var g: Vector2 = sim.view_dir(Vector2(v)) if sim.has_method("view_dir") else Vector2(v)
+	if absf(g.x) > absf(g.y):
+		return Vector2i(int(signf(g.x)), 0)
+	return Vector2i(0, int(signf(g.y)))
 
 
 ## Called by main._move_camera every frame, paused or not (§24a: the camera never freezes).
@@ -628,7 +635,7 @@ func update_camera(delta: float) -> void:
 			detached = true
 			sim.follow = false
 			director.user_hold = 8.0
-			cam.position += dir * PAN_SPEED * delta / cam.zoom
+			cam.position += sim.view_dir(dir) * PAN_SPEED * delta / cam.zoom
 			return
 	var target = director.camera_target()
 	if target == null and sim.follow and sim.selected != null:
@@ -698,7 +705,10 @@ func handle_input(event: InputEvent) -> bool:
 			return true
 	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and event.position.distance_to(_rc_pos) > 6.0:
 		_rc_dragged = true
-	if event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0:
+	if event is InputEventMouseMotion and ((event.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 \
+			or ((event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 and not sim._diorama_shown())):
+		# (In the diorama, middle-drag turns the camera round the same spot: that doesn't
+		# let go of the person it's following.)
 		detached = true
 		director.user_hold = 8.0
 		return false
