@@ -210,8 +210,10 @@ func declare(att, c: Dictionary) -> void:
 			if part == null:
 				part = def.parts[0]
 		var roll: float = 1.0 + T.dmgRoll * (rng.randf() + rng.randf() - 1.0)
+		var hidden: bool = rng.randf() * 100.0 < T.hiddenChance
+		var blind: bool = rng.randf() * 100.0 < T.blindSpotChance
 		queue.append({"att": att, "def": def, "part": part, "kind": kind, "move": move, "area": area, "team": team,
-			"roll": roll, "sever": kind == "sever", "disarm": kind == "disarm"})
+			"roll": roll, "hidden": hidden, "blind": blind, "sever": kind == "sever", "disarm": kind == "disarm"})
 	var t0 = targets[0]
 	var ev := {"att": att.id, "def": t0.id, "team": team.id if team != null else 0, "area": area, "move": move}
 	var pn: String = c["part"]["name"] if c.get("part") != null else "body"
@@ -245,8 +247,9 @@ func next_in_queue() -> void:
 ## [{type, label, cost, ok, chance}]
 func reactions(def, a: Dictionary) -> Array:
 	var out: Array = []
-	var dodge_cost := R.react_cost(def, "footwork", T)
-	var block_cost := R.react_cost(def, "stance", T)
+	var bx: float = 1.0 + T.blindSpotCost if a.get("blind", false) else 1.0
+	var dodge_cost: float = roundf(R.react_cost(def, "footwork", T) * bx)
+	var block_cost: float = roundf(R.react_cost(def, "stance", T) * bx)
 	var pct: float = clampf(T.dodgeBase + (R.evasiveness(def) - R.precision(a["att"])) * T.dodgeStatScale - R.crippled_legs(def) * T.dodgeLegPenalty, 5.0, 95.0)
 	out.append({"type": "dodge", "label": "Dodge roll", "cost": dodge_cost, "ok": def.atb >= dodge_cost, "chance": pct})
 	if def.kind == "beast" or R.working_arms(def) > 0:
@@ -268,8 +271,24 @@ func guards(a: Dictionary) -> Array:
 func estimate(a: Dictionary) -> float:
 	return raw_damage(a["att"], a["def"], a["part"], a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0) * float(a.get("roll", 1.0))
 
-## How the coming blow reads to the defender: {tier: "fatal"|"fierce"|"fair"|"wimpy", text}. Crits are not counted.
+## Damage the defender can read off the blow: the average roll when they can't make it out.
+func seen_estimate(a: Dictionary) -> float:
+	if a.get("hidden", false):
+		var b := a.duplicate()
+		b["roll"] = 1.0
+		return estimate(b)
+	return estimate(a)
+
+## How the coming blow reads to the defender: {tier: "fatal"|"hidden"|"fierce"|"fair"|"wimpy", text, blind}.
+## Killing intent shows even on a blow they can't make out. Crits are not counted.
 func blow_word(a: Dictionary) -> Dictionary:
+	var w := _blow_tier(a)
+	w["blind"] = a.get("blind", false)
+	if w["blind"]:
+		w["text"] += "  It comes at your blind spot: reacting costs %d%% more." % roundi(T.blindSpotCost * 100.0)
+	return w
+
+func _blow_tier(a: Dictionary) -> Dictionary:
 	if a["disarm"]:
 		return {"tier": "fair", "text": "It won't wound, but the sword could fly."}
 	var def = a["def"]
@@ -287,6 +306,8 @@ func blow_word(a: Dictionary) -> Dictionary:
 			return {"tier": "fatal", "text": "A finishing blow! It would end the fight for you."}
 	elif est >= def.hp:
 		return {"tier": "fatal", "text": "A finishing blow!"}
+	if a.get("hidden", false):
+		return {"tier": "hidden", "text": "You can't make out much about it."}
 	if roll >= T.fierceRoll:
 		return {"tier": "fierce", "text": "A fierce blow!"}
 	if roll <= T.wimpyRoll:
@@ -303,7 +324,7 @@ func choose_reaction(r: Dictionary) -> void:
 
 func ai_reaction(a: Dictionary) -> Dictionary:
 	var def = a["def"]
-	var threat := estimate(a) / maxf(1.0, def.hp)
+	var threat := seen_estimate(a) / maxf(1.0, def.hp)
 	# A blow that would finish them is always worth answering.
 	if blow_word(a)["tier"] == "fatal":
 		threat = maxf(1.0, threat)

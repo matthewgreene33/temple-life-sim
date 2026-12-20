@@ -65,6 +65,9 @@ const TUNING_DEFS = {
   dmgRoll:          [0.4,  "Damage roll: up to this much above or below (two dice, rolled when the blow is announced)", "Damage"],
   fierceRoll:       [1.2,  "Roll at or above this reads as a fierce blow", "Damage"],
   wimpyRoll:        [0.8,  "Roll at or below this reads as a wimpy blow", "Damage"],
+  hiddenChance:     [15,   "% of blows you can't make out (no fierce/fair/wimpy hint)", "Reactions"],
+  blindSpotChance:  [10,   "% of blows that come at your blind spot", "Reactions"],
+  blindSpotCost:    [0.35, "Blind spot: extra reaction cost (x)", "Reactions"],
   crippledArmMult:  [0.7,  "Damage with a crippled attacking arm", "Damage"],
   teamMult:         [2.2,  "Team attack damage multiplier", "Damage"],
   severBonusAim:    [15,   "Aim % bonus when severing a crippled limb", "Damage"],
@@ -408,7 +411,8 @@ class Battle {
     const attacks = targets.map((def) => {
       const part = area ? this.rng.pick(partsOf(def, "body").concat(partsOf(def, "leg"), partsOf(def, "arm"))) || def.parts[0] : c.part;
       const roll = 1 + T.dmgRoll * (this.rng() + this.rng() - 1);
-      return { att, def, part, kind, move, area, team, roll, sever: kind === "sever", disarm: kind === "disarm" };
+      const hidden = this.rng() * 100 < T.hiddenChance, blind = this.rng() * 100 < T.blindSpotChance;
+      return { att, def, part, kind, move, area, team, roll, hidden, blind, sever: kind === "sever", disarm: kind === "disarm" };
     });
     this.queue = attacks;
     const what = kind === "beast" ? `${att.name} ${move.verb}` : kind === "disarm" ? `${att.name} strikes at ${targets[0].name}'s sword` :
@@ -439,7 +443,8 @@ class Battle {
   reactions(def, a) {
     const T = this.T, out = [];
     const legs = crippledLegs(def);
-    const dodgeCost = reactCost(def, "footwork", T), blockCost = reactCost(def, "stance", T);
+    const bx = a.blind ? 1 + T.blindSpotCost : 1;
+    const dodgeCost = Math.round(reactCost(def, "footwork", T) * bx), blockCost = Math.round(reactCost(def, "stance", T) * bx);
     const dodgePct = Math.max(5, Math.min(95, T.dodgeBase + (evasiveness(def) - precision(a.att)) * T.dodgeStatScale - legs * T.dodgeLegPenalty));
     out.push({ type: "dodge", label: "Dodge roll", cost: dodgeCost, ok: def.atb >= dodgeCost, chance: dodgePct });
     if (def.kind === "beast" || workingArms(def) > 0)
@@ -461,8 +466,20 @@ class Battle {
     return this.rawDamage(a.att, a.def, a.part, a.kind, a.move, a.team) * (a.area ? this.T.areaMult : 1) * (a.roll || 1);
   }
 
-  /** How the coming blow reads to the defender: {tier: "fatal"|"fierce"|"fair"|"wimpy", text}. Crits are not counted. */
+  /** Damage the defender can read off the blow: the average roll when they can't make it out. */
+  seenEstimate(a) {
+    return a.hidden ? this.estimate(Object.assign({}, a, { roll: 1 })) : this.estimate(a);
+  }
+
+  /** How the coming blow reads to the defender: {tier: "fatal"|"hidden"|"fierce"|"fair"|"wimpy", text, blind}.
+   *  Killing intent shows even on a blow they can't make out. Crits are not counted. */
   blowWord(a) {
+    const w = this.blowTier(a);
+    if (a.blind) { w.blind = true; w.text += ` It comes at your blind spot: reacting costs ${Math.round(this.T.blindSpotCost * 100)}% more.`; }
+    return w;
+  }
+
+  blowTier(a) {
     const T = this.T, def = a.def, est = this.estimate(a), roll = a.roll || 1;
     if (a.disarm) return { tier: "fair", text: "No damage, but the sword could fly." };
     const part = a.part, headish = part && (part.group === "neck" || (part.group === "head" && def.kind === "disciple"));
@@ -472,6 +489,7 @@ class Battle {
       const y = this.mode === "spar" ? T.yieldSpar : T.yieldDuel;
       if (est >= def.hp || (def.hp - est) / def.maxHp < y || (headish && est >= part.hp)) return { tier: "fatal", text: "A finishing blow! It would end the fight for you." };
     } else if (est >= def.hp) return { tier: "fatal", text: "A finishing blow!" };
+    if (a.hidden) return { tier: "hidden", text: "You can't make out much about it." };
     if (roll >= T.fierceRoll) return { tier: "fierce", text: "A fierce blow!" };
     if (roll <= T.wimpyRoll) return { tier: "wimpy", text: "A wimpy blow." };
     return { tier: "fair", text: "A fair blow." };
@@ -485,7 +503,7 @@ class Battle {
   }
 
   aiReaction(a) {
-    const def = a.def, est = this.estimate(a);
+    const def = a.def, est = this.seenEstimate(a);
     // A blow that would finish them is always worth answering.
     const threat = this.blowWord(a).tier === "fatal" ? Math.max(1, est / Math.max(1, def.hp)) : est / Math.max(1, def.hp);
     // Guard a hurt friend if they're in real danger.

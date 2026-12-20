@@ -1823,7 +1823,7 @@ func _draw_react(a: Dictionary) -> void:
 	_clear_decide()
 	var def = a["def"]
 	var mine: bool = def.control == "player"
-	var est := float(battle.estimate(a))
+	var est := float(battle.seen_estimate(a))
 	var verb = "strikes at"
 	if a["kind"] == "beast":
 		verb = str(a["move"].get("verb", "attacks"))
@@ -1836,7 +1836,7 @@ func _draw_react(a: Dictionary) -> void:
 	_head_decide("守", "%s %s %s%s!" % [a["att"].name, verb, "you" if mine else def.name, "" if a["disarm"] else ", at the " + str(a["part"]["name"])])
 	var blow: Dictionary = battle.blow_word(a)
 	var note: String = blow["text"]
-	if not a["disarm"] and blow["tier"] != "fatal":
+	if not a["disarm"] and not (blow["tier"] in ["fatal", "hidden"]):
 		note += "  About %d%% of %s health." % [roundi(100.0 * est / maxf(1.0, def.hp)), "your" if mine else "their"]
 	if mine and def.team != null and def.team.get("waiting", false):
 		note += "  Defending will cancel your team attack."
