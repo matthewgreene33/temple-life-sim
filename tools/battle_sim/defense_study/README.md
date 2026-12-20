@@ -42,3 +42,16 @@ Policies add `spare_only` (react only if a full attack stays banked) and `big_hi
 - Skipping small hits loses too: five small hits add up. The game AI does this and wins 0-5% in duel mode.
 - Only against hopeless foes (realm 2 at 0.9 vs realm 0 at 0.1) does it hardly matter (93% vs 100%).
 - A realm 0 fighter can't beat five, even at 0.9 against 0.1. Five at one realm below, with stats 0.5, beat even realm 3 at 0.9.
+
+## Why defending dominates, and tuning ideas (`defense_tuning.js`, `results_tuning.md`)
+
+Cause: the ATB exchange rate. At stats 0.5 a sword blow does about 26. A deflect costs about 23 ATB and saves about 21 HP
+(0.9 HP per ATB). A 100-ATB attack lands about 24 on someone who takes it but about 5 on someone who deflects
+(0.05 to 0.24 HP per ATB). So ATB spent defending is worth 4 to 18 times ATB spent attacking, and the more both sides
+defend, the weaker attacks get. Crits are not the cause: turning crits and clean-hit disarms off moves duels by 0-4 points.
+They matter only in 1v5 (7% to 29%), because each clean hit has about a 10% crit chance and a crit breaks a limb outright.
+
+Tested (take / defend everything / defend only hits over 15% of HP; opponents use the game AI under the same rules):
+reaction cost x1.5 to x3, weaker reduction, both, guard fatigue (+15 cost per reaction until you attack),
+momentum (+30 ATB when you take a clean hit), and mixes. Pick: cost x1.5 + weaker reduction
+(reactCost 45, reactCostMin 23, blockMult 0.75, blockVsSwordMult 0.7, deflectMult 0.5, stanceBlockBonus 0.15).
