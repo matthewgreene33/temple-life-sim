@@ -42,6 +42,7 @@ const Pantheon = preload("res://scripts/worldgen/pantheon.gd")
 const RoofLayer = preload("res://scripts/render/roof_layer.gd")
 const LightingLayer = preload("res://scripts/render/lighting_layer.gd")
 const PropPlacer = preload("res://scripts/worldgen/prop_placer.gd")
+const TrainingStations = preload("res://scripts/training_stations.gd")
 const SceneryLayer = preload("res://scripts/render/scenery_layer.gd")
 const TallProp = preload("res://scripts/render/tall_prop.gd")
 const ObjectLabels = preload("res://scripts/object_labels.gd")
@@ -220,6 +221,7 @@ var conversations_enabled := true
 var witness_conversations_enabled := true
 var interest_conversations_enabled := true
 var social_threads_enabled := true
+var training_stations_enabled := true   # dummies, posts and weights round the grounds; off for saves made before them
 var temple_resilience_enabled := true
 var player_needs_effects := true
 var live_confrontations := true
@@ -252,6 +254,7 @@ func _ready() -> void:
 		witness_conversations_enabled = bool(replay.get("witness_conversations_enabled", false))
 		interest_conversations_enabled = bool(replay.get("interest_conversations_enabled", false))
 		social_threads_enabled = bool(replay.get("social_threads_enabled", false))
+		training_stations_enabled = bool(replay.get("training_stations_enabled", false))
 		temple_resilience_enabled = bool(replay.get("temple_resilience_enabled", false))
 		player_needs_effects = bool(replay.get("player_needs_effects", false))
 		live_confrontations = bool(replay.get("live_confrontations", false))
@@ -283,6 +286,8 @@ func _ready() -> void:
 		focus = FOCI[rng.randi_range(0, FOCI.size() - 1)]
 	add_child(map)
 	map.seed_dust(rng)
+	if training_stations_enabled:
+		TrainingStations.place(map, s)   # dummies, plum-blossom posts, stone weights round the grounds
 	_apply_courtyard_theme()
 	_make_building_styles()
 	rituals = Rituals.new()   # drawn just above the map, below people

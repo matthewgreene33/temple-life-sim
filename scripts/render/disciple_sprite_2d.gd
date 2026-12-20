@@ -56,6 +56,7 @@ const ATTACK_PIVOT := Vector2(22, 60)
 var attack := ""                # the attack playing now, or ""
 var _sword_frame := {}          # {anim, frame, facing} while a made sword is drawn in an attack or stance frame
 var attack_t := 0.0
+var _dummy_t := 0.0             # time since the last strike at a wooden dummy
 var attack_facing := "right"
 var _attack_parts := {}         # part name -> attack sheet part ({} if missing)
 var _dir := ""
@@ -240,6 +241,8 @@ func _process(delta: float) -> void:
 	pose = "" if _moving_for > 0.0 or disciple.asleep else String(ACT_POSE.get(disciple.activity, ""))
 	if _moving_for <= 0.0 and not disciple.asleep and disciple.activity == "train":
 		pose = "stance_" + disciple.held_stance
+		if str(disciple.get("train_kind")) == "dummy":
+			_strike_dummy(delta)
 	var in_bed: bool = disciple.asleep and disciple.activity == "sleep" and disciple.tile == disciple.bed_tile \
 		and disciple.map != null and disciple.map.objects.get(disciple.tile) == "bed"
 	if in_bed:
@@ -284,6 +287,22 @@ func _process(delta: float) -> void:
 		sprite.visible = not cell.is_empty()
 		if sprite.visible:
 			_set_frame(sprite, part, cell, Vector2(-16, -34))
+
+
+## Working the wooden dummy: a strike at it every second or so, toward the dummy's side.
+func _strike_dummy(delta: float) -> void:
+	if attack != "" or _dir == "" or not has_attacks(_dir):
+		return
+	_dummy_t += delta
+	if _dummy_t < 1.1 + 0.2 * float(disciple.id % 3):
+		return
+	_dummy_t = 0.0
+	attack = UNARMED[(int(_t * 7.0) + int(disciple.id)) % UNARMED.size()]
+	attack_t = 0.0
+	attack_target = null
+	var fp = disciple.face_point() if disciple.has_method("face_point") else null
+	attack_facing = "left" if fp != null and fp.x < disciple.position.x else "right"
+	facing = attack_facing
 
 
 ## Left or right, whichever way the opponent is (fight frames are drawn side-on).
@@ -590,6 +609,12 @@ func _apply_pose() -> void:
 			rot = -0.08 if dv.x >= 0.0 else 0.08
 		"fight":
 			off = dv * maxf(0.0, sin(ph * 5.0)) * 3.0
+	if pose.begins_with("stance_") and disciple.activity == "train":
+		match str(disciple.get("train_kind")):
+			"posts":
+				off.y -= 5.0 + absf(sin(ph * 1.3)) * 1.0      # up on a post, wavering
+			"stones":
+				off.y -= absf(sin(ph * 2.2)) * 2.0           # heaving the weight up
 	position = off
 	scale = sc
 	rotation = rot

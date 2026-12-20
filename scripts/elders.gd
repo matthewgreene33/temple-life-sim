@@ -33,6 +33,8 @@ const SUMMONS_WAIT := 90.0       # minutes a summoned person has before it count
 const COURT_RANGE := 4           # tiles from the board that count as "standing before the Elder"
 
 const EscortAgendas = preload("res://scripts/elders/escorts.gd")
+const Stations = preload("res://scripts/training_stations.gd")
+const TRAINING_START := 780.0    # the afternoon training block opens (main.gd ROUTINE): the Elder picks today's drill
 
 var sim
 var rng: RandomNumberGenerator
@@ -49,6 +51,9 @@ var caught_today := 0
 var drill := {}
 var drill_number := 0
 var npc_drill_started := false
+var today_drill := {}            # {kind, stance, teacher, why}: what the Elder picked at training time
+var drill_history: Array = []    # the kinds drilled on earlier days, oldest first
+var drill_rng: RandomNumberGenerator
 var meeting := {}
 var meeting_opened := false
 
@@ -204,6 +209,7 @@ func announce() -> void:
 
 func new_day() -> void:
 	drill.clear()
+	today_drill = {}
 	npc_drill_started = false
 	meeting_opened = false
 	if escorts != null:
@@ -229,6 +235,9 @@ func new_day() -> void:
 func step(_m: float) -> void:
 	if not drill.is_empty() and not drill_active():
 		drill.clear()
+	if today_drill.is_empty() and stations_on() and sim.elder_duties_enabled and sim.season.state == "living" \
+			and sim.minute_of_day() >= TRAINING_START and sim.minute_of_day() < DRILL_START + 22.0:
+		decide_today()
 	if sim.elder_duties_enabled and not meeting_opened and sim.minute_of_day() >= MEETING_START and sim.minute_of_day() < MEETING_END:
 		for elder in elders:
 			if available(elder) and sim.map.room_at(elder.tile) == "elders_court":
@@ -292,14 +301,15 @@ func make_plan(d, key: String) -> Array:
 			if drill_active() and d.id == drill["teacher"]:
 				return [{"act": "lead_drill", "mins": float(drill["end"]) - sim.total_minutes,
 					"text": "Leading the yard drill"}]
-			var spot := yard_spot(d)
+			var kind := today_kind()
+			var spot := drill_spot(d, kind)
 			if spot.x < 0:
 				return []
-			return [{"walk": spot, "text": "Walking to lead a yard drill"},
+			return [{"walk": spot, "text": "Walking to lead the drill at %s" % Stations.name_of(kind)},
 				{"act": "wait_drill", "until": DRILL_START, "text": "Waiting for the yard drill",
 					"done": _npc_call_drill.bind(d)}]
 		"elders:join_drill":
-			var spot := yard_spot(d)
+			var spot := drill_spot(d, drill_kind())
 			if spot.x < 0:
 				return []
 			return [{"walk": spot, "text": "Going to join the yard drill"}, {"call": _begin_drill_hold.bind(d)}]
@@ -327,6 +337,15 @@ func meeting_plan(d) -> Array:
 		{"act": "elder_meeting", "until": MEETING_END, "text": "Attending the Elders' meeting"}]
 
 
+## Where to stand for the drill: a free tile of today's station (the Elder: beside it).
+func drill_spot(d, kind: String) -> Vector2i:
+	if not stations_on():
+		return yard_spot(d)
+	if is_elder(d):
+		return Stations.lead_spot(sim, kind, d)
+	return Stations.free_spot(sim, kind, d.tile, d)
+
+
 func yard_spot(d) -> Vector2i:
 	var best := Vector2i(-1, -1)
 	var distance := INF
@@ -349,59 +368,152 @@ func drill_active() -> bool:
 	if drill.is_empty() or sim.total_minutes >= float(drill["end"]) or sim.combat.beast_active():
 		return false
 	var teacher = sim.by_id.get(drill["teacher"])
-	return available(teacher) and not teacher.asleep and teacher.tile in sim.map.training_spots
+	return available(teacher) and not teacher.asleep and Stations.is_at(sim.map, teacher.tile, drill_kind())
 
 
 func can_join_drill(d) -> bool:
 	return drill_active() and available(d) and not d.asleep and sim.total_minutes + HOLD_MINUTES < float(drill["end"])
 
 
+## Training stations round the grounds (training_stations.gd); off on saves made before them.
+func stations_on() -> bool:
+	return sim.get("training_stations_enabled") == true
+
+
+## Training time: the Elder who will lead the drill decides what everyone trains at today, says
+## so, and pins it on the board. Whoever trains there while the Elder leads the drill gets the bonus.
+func decide_today() -> void:
+	var teacher = drill_teacher()
+	if teacher == null:
+		return
+	if drill_rng == null:
+		drill_rng = RandomNumberGenerator.new()
+		drill_rng.seed = hash([int(sim.season_seed), "elder drills"])
+	var pick: Dictionary = Stations.choose_drill(sim, teacher, drill_history, drill_rng)
+	if pick.is_empty():
+		return
+	today_drill = pick
+	today_drill["teacher"] = teacher.id
+	drill_history.append(pick["kind"])
+	var what := drill_label(pick["kind"], pick["stance"])
+	teacher.say(str(Stations.KINDS[pick["kind"]]["call"]))
+	sim.log_event("[b]Today's training:[/b] %s chooses %s, because %s. Train there while the Elder leads the drill (from %s) for a bonus." \
+		% [sim.link(teacher), what, pick["why"], _clock(DRILL_START)], true)
+	if sim.get("notices") != null:
+		sim.notices.append({"kind": "progress", "title": "TODAY'S TRAINING", "by": teacher.full_title(),
+			"text": "Today all disciples train at %s. %s leads the drill from %s.\nWho trains there under the Elder's eye learns faster and earns merit." \
+				% [what, teacher.short_name(), _clock(DRILL_START)], "expires": sim.day() + 1})
+		sim.notices_version += 1
+
+
+func _clock(minute: float) -> String:
+	return "%d:%02d" % [int(minute) / 60, int(minute) % 60]
+
+
+## "the wooden dummies", or "Bow Stance on the stance ground".
+func drill_label(kind: String, stance: String) -> String:
+	if kind == "stances" and STANCES.has(stance):
+		return "%s on the stance ground" % STANCES[stance]
+	return Stations.name_of(kind)
+
+
+## The kind of station the day's drill is at ("stances" until an Elder picks otherwise).
+func today_kind() -> String:
+	return str(today_drill.get("kind", "stances"))
+
+
 func _npc_call_drill(d) -> void:
 	if d != drill_teacher() or npc_drill_started:
+		return
+	if not today_drill.is_empty():
+		call_drill(d, today_drill["stance"] if today_drill["kind"] == "stances" else today_drill["kind"])
 		return
 	var ids := STANCES.keys()
 	call_drill(d, ids[(sim.day() - 1) % ids.size()])
 
 
-func call_drill(d, stance: String) -> bool:
-	if not sim.elder_duties_enabled or not is_elder(d) or not available(d) or d.asleep or not d.tile in sim.map.training_spots \
-		or not STANCES.has(stance) or drill_active() or sim.combat.beast_active() or sim.season.state != "living":
+## Call a drill: a stance ("horse", "bow", "empty") on the stance ground, or a station kind
+## ("dummy", "posts", "stones"). The Elder has to be standing at it.
+func call_drill(d, what: String) -> bool:
+	var kind := "stances" if STANCES.has(what) else what
+	var stance: String = what if STANCES.has(what) else str(Stations.KINDS.get(kind, {}).get("pose", ""))
+	if not sim.elder_duties_enabled or not is_elder(d) or not available(d) or d.asleep \
+		or not Stations.KINDS.has(kind) or not Stations.is_at(sim.map, d.tile, kind) \
+		or drill_active() or sim.combat.beast_active() or sim.season.state != "living":
 		return false
 	drill_number += 1
 	npc_drill_started = true
-	drill = {"id": drill_number, "teacher": d.id, "stance": stance,
+	drill = {"id": drill_number, "teacher": d.id, "stance": stance, "kind": kind,
 		"end": sim.total_minutes + DRILL_MINUTES, "completed": {}}
-	d.say("%s. Hold it steady!" % STANCES[stance])
-	sim.log_event("%s calls %s in the Training Yard." % [sim.link(d), STANCES[stance]], true)
+	if kind == "stances":
+		d.say("%s. Hold it steady!" % STANCES[stance])
+		sim.log_event("%s calls %s in the Training Yard." % [sim.link(d), STANCES[stance]], true)
+	else:
+		d.say(str(Stations.KINDS[kind]["call"]))
+		sim.log_event("%s leads a drill at %s." % [sim.link(d), Stations.name_of(kind)], true)
 	if d.get("controlled") != true:
-		d.plan = [{"act": "lead_drill", "mins": DRILL_MINUTES, "text": "Leading the yard drill"}]
+		d.plan = [{"act": "lead_drill", "mins": DRILL_MINUTES, "text": "Leading the drill at %s" % Stations.name_of(kind)}]
 	return true
 
 
+func drill_kind() -> String:
+	return str(drill.get("kind", "stances"))
+
+
+## Training at the drill's station, in its stance, while the Elder leads it: the bonus applies.
+func under_drill(d) -> bool:
+	if not drill_active() or d.id == drill["teacher"] or d.activity != "train":
+		return false
+	var kind := drill_kind()
+	if str(d.train_kind) != kind:
+		return false
+	if kind == "stances" and d.held_stance != drill["stance"]:
+		return false
+	return Stations.kind_at(sim.map, d.tile) == kind
+
+
 func _begin_drill_hold(d) -> Array:
-	if not can_join_drill(d) or not d.tile in sim.map.training_spots:
+	if not can_join_drill(d) or Stations.kind_at(sim.map, d.tile) != drill_kind():
 		return []
-	return [stance_step(d, drill["stance"])]
+	return [station_step(d, drill_kind(), drill["stance"])]
 
 
 func stance_step(d, stance: String) -> Dictionary:
+	return station_step(d, "stances", stance)
+
+
+## One set at a station: a held stance, a round on the dummy, a turn on the posts, a set of lifts.
+## A set that matches the Elder's drill is a short one that counts for the drill reward.
+func station_step(d, kind: String, stance: String = "") -> Dictionary:
+	var info_k: Dictionary = Stations.KINDS.get(kind, Stations.KINDS["stances"])
+	if stance == "":
+		stance = str(info_k["pose"])
 	var call_id := -1
-	if can_join_drill(d) and d.id != drill["teacher"] and stance == drill["stance"] \
-		and not drill["completed"].has(d.id):
+	if can_join_drill(d) and d.id != drill["teacher"] and kind == drill_kind() \
+		and (kind != "stances" or stance == drill["stance"]) and not drill["completed"].has(d.id):
 		call_id = int(drill["id"])
-	return {"act": "train", "mins": HOLD_MINUTES if call_id >= 0 else 30.0, "stance": stance,
-		"text": "Practising %s" % STANCES[stance], "done": _finish_stance.bind(d, stance, call_id)}
+	var text: String = "Practising %s" % STANCES[stance] if kind == "stances" and STANCES.has(stance) else str(info_k["text"])
+	var step := {"act": "train", "mins": HOLD_MINUTES if call_id >= 0 else 30.0, "stance": stance, "station": kind,
+		"text": text, "done": _finish_stance.bind(d, stance, call_id, kind)}
+	var face: Vector2i = Stations.face_of(sim.map, d.tile)
+	if face.x >= 0:
+		step["face"] = face
+	return step
 
 
-func _finish_stance(d, stance: String, call_id: int) -> void:
+func _finish_stance(d, stance: String, call_id: int, kind: String = "stances") -> void:
 	d._trained()
-	if call_id < 0 or not drill_active() or call_id != drill["id"] or stance != drill["stance"] \
-		or not available(d) or not d.tile in sim.map.training_spots or drill["completed"].has(d.id):
+	if call_id < 0 or not drill_active() or call_id != drill["id"] or kind != drill_kind() \
+		or (kind == "stances" and stance != drill["stance"]) \
+		or not available(d) or Stations.kind_at(sim.map, d.tile) != kind or drill["completed"].has(d.id):
 		return
 	drill["completed"][d.id] = true
 	d.merit += 1.0
-	sim.cultivation.practise(d, "stance", 0.035)
-	sim.log_event("%s completes the %s drill." % [sim.link(d), STANCES[stance]], true)
+	sim.cultivation.practise(d, str(Stations.KINDS[kind]["primary"]), 0.035)
+	if kind == "stances":
+		sim.log_event("%s completes the %s drill." % [sim.link(d), STANCES[stance]], true)
+	else:
+		sim.log_event("%s completes the drill at %s." % [sim.link(d), Stations.name_of(kind)], true)
 
 
 func _court_tile(slot: int) -> Vector2i:

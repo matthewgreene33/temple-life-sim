@@ -39,6 +39,7 @@ static func snapshot(sim) -> Dictionary:
 		"witness_conversations_enabled": sim.witness_conversations_enabled,
 		"interest_conversations_enabled": sim.interest_conversations_enabled,
 		"social_threads_enabled": sim.social_threads_enabled,
+		"training_stations_enabled": sim.training_stations_enabled,
 		"temple_resilience_enabled": sim.temple_resilience_enabled,
 		"player_needs_effects": sim.player_needs_effects,
 		"live_confrontations": sim.live_confrontations,
