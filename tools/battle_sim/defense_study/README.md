@@ -30,3 +30,15 @@ mixed (dodge when odds >= X%, else parry), low_hp, big_hits, game_ai (engine's o
 - At realm 0, equal Breathing makes both bars fill in step, so who can afford a reaction depends on starting order;
   small stat changes swing mirror results a lot. The varied-opponent sweeps (`defense_sim2.js`) smooth this out.
 - Not tested: guarding an ally, team attacks.
+
+## One vs five weaker foes (`defense_sim_1v5.js`, `results_1v5_*.md`)
+
+Foes use the game AI with affection 0.5 (they can guard each other); their stats vary by 0.1 around the level shown.
+Policies add `spare_only` (react only if a full attack stays banked) and `big_hits` (react only to blows over 10% of HP).
+
+- Defending every blow is what makes 1v5 winnable: realm 3 (0.7) vs five realm 0 (0.3) wins 100% vs 9% for never reacting.
+  Realm 2 (0.9) vs five realm 0 (0.3): 100% vs 2%. Realm 1 (0.9) vs five realm 0 (0.1): 100% vs 2%.
+- Saving ATB for attacks loses: `spare_only` wins 15-38% where defending everything wins 100%.
+- Skipping small hits loses too: five small hits add up. The game AI does this and wins 0-5% in duel mode.
+- Only against hopeless foes (realm 2 at 0.9 vs realm 0 at 0.1) does it hardly matter (93% vs 100%).
+- A realm 0 fighter can't beat five, even at 0.9 against 0.1. Five at one realm below, with stats 0.5, beat even realm 3 at 0.9.
