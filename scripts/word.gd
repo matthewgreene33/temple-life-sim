@@ -852,13 +852,13 @@ func _judge(a, case_id: int, absent: bool, spoken := false) -> String:
 	# Stolen things go home.
 	if off == "theft" and inc["extra"].has("item_id"):
 		var it = sim.crime._item_by_id(int(inc["extra"]["item_id"]))
+		var rec: Dictionary = sim.crime.record_for(it) if it != null else {}   # before the return can close it
 		if it != null and it["location"] != "chest" and it["location"] != "worn":
 			var owner = sim.by_id[it["owner"]]
 			sim.crime._return_item(it, owner, "%s makes %s hand back %s's %s." % [sim.link(a), sim.link(c), sim.link(owner), it["name"]])
-		if it != null:
-			var rec: Dictionary = sim.crime.record_for(it)
-			if not rec.is_empty():
-				rec["resolved"] = true
+		if not rec.is_empty():
+			rec["resolved"] = true
+			rec["judged"] = true   # discipline.gd will not hear this theft again
 		c.scheme = {}
 	var expel: bool = bool(o.get("expel", false))
 	var earlier: int = sim.law.sentences.get(c.id, []).size()
