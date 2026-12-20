@@ -461,6 +461,7 @@ func _ready() -> void:
 	debug_menu.sim = self
 	add_child(debug_menu)
 	add_child(load("res://scripts/ui/fps_counter.gd").new())   # F3: frame rate
+	add_child(load("res://scripts/ui/graphics_toggles.gd").new())   # F4: switch graphics effects off and on
 	bug_note = BugNote.new()
 	bug_note.sim = self
 	add_child(bug_note)
