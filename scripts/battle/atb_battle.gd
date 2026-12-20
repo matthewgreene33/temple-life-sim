@@ -564,6 +564,8 @@ func ai_choice(f) -> Dictionary:
 		return {"type": "wait"}
 	fs.sort_custom(func(a, b): return a.hp / a.max_hp < b.hp / b.max_hp)
 	var tgt = fs[0] if rng.randf() < 0.7 else pick(fs)
+	if f.prefer != null and fs.has(f.prefer):
+		tgt = f.prefer      # the one it is angry with, or came for (live Seasons only)
 	if f.kind == "beast":
 		var usable: Array = f.moves.filter(func(m): return str(m.get("needs", "")) == "" or f.parts.any(func(p): return p["kind"] == m["needs"] and not p["crippled"] and not p["severed"]))
 		var move = pick(usable) if not usable.is_empty() else {"name": "thrash", "verb": "thrashes at", "power": 0.8}

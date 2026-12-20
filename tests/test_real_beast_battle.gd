@@ -207,3 +207,30 @@ func _esc() -> InputEventKey:
 	k.keycode = KEY_ESCAPE
 	k.pressed = true
 	return k
+
+
+func test_a_beast_in_a_battle_goes_after_the_one_it_is_angry_with() -> void:
+	var sim = H.start(tree, 4271)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	var c = sim.combat
+	c.summon_beast()
+	var beast = c.beast
+	if beast.brain == null:
+		fail("the beast has no mind")
+		H.stop(sim)
+		return
+	var fighters: Array = [sim.cast[1], sim.cast[2], sim.cast[3]]
+	c._beast_battle_minute(fighters)
+	beast.brain.angry_at = fighters[2].id
+	c.beast_battle._aim_beasts()
+	var bf = c.beast_battle.fighter_of(beast)
+	assert_eq(bf.prefer, c.beast_battle.fighter_of(fighters[2]), "the beast's grudge carries into the battle")
+	var picked := 0
+	for i in 20:
+		var choice: Dictionary = c.beast_battle.battle.ai_choice(bf)
+		if choice.get("target") == bf.prefer:
+			picked += 1
+	assert_eq(picked, 20, "it goes after that person every time")
+	H.stop(sim)

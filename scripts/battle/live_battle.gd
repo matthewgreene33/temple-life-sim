@@ -104,6 +104,7 @@ func over() -> bool:
 
 ## One game minute of fighting, then the result written back to the real fighters.
 func step_minute() -> void:
+	_aim_beasts()
 	# Someone Down for another reason (fire, a stray blow) is out of the fight.
 	for f in battle.fighters:
 		var n = real.get(f.id)
@@ -198,3 +199,25 @@ func _tell() -> void:
 			else:
 				info["how"] = "dodge"
 			combat.blow.emit(info)
+
+
+## A beast with a mind (beast_mind.gd) goes after whoever it is angry with, or came for, when
+## they are in the fight; otherwise the battle's own AI picks, as in the battle view.
+func _aim_beasts() -> void:
+	for f in battle.fighters:
+		if f.kind != "beast" or not f.alive():
+			continue
+		f.prefer = null
+		var b = real.get(f.id)
+		if b == null or not is_instance_valid(b) or b.get("brain") == null:
+			continue
+		for want in [b.brain.angry_at, b.brain.target_id]:
+			if int(want) < 0:
+				continue
+			for g in battle.fighters:
+				var n = real.get(g.id)
+				if g.side != f.side and g.alive() and n != null and is_instance_valid(n) and n.get("id") == int(want):
+					f.prefer = g
+					break
+			if f.prefer != null:
+				break
