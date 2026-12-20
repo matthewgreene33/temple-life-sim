@@ -106,7 +106,7 @@ func test_friendly_invitation_can_reach_someone_mid_step() -> void:
 	var sim := H.start(tree, 41)
 	var player = sim.mode.player
 	var caller = _ready_pair(sim, player)
-	player.step_target = player.tile + Vector2i.DOWN
+	player.moving = true   # walking: pixel movement has no step target, only "walked this frame"
 	assert_true(sim.conversations.begin(caller, player), "a nearby speaker can start a conversation while the player moves")
 	assert_not_null(sim.mode._conversation_panel, "the invitation is visible")
 	sim.mode.act("conversation_leave")

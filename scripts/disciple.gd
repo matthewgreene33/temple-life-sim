@@ -640,25 +640,63 @@ var approach_destination := Vector2i(-1, -1)
 var approach_case: Dictionary = {}
 
 
+const APPROACH_PATIENCE_MIN := 60.0   # how long someone keeps following a person who walks off
+var approach_give_up := 0.0
+var approach_reach := 2   # how close (in tiles) an approach stops: 1 for touching, 2 for talking
+
+
+## The approach target is still there to walk up to: a person not dead or gone, or a beast still
+## at large. Beasts and raiders have no dead/gone flags, so those are read with get().
+func _approach_live() -> bool:
+	if not is_instance_valid(approach_target):
+		return false
+	if approach_target.get("dead") == true or approach_target.get("gone") == true:
+		return false
+	if approach_target.has_method("active") and not approach_target.active():   # a raider
+		return false
+	var st = approach_target.get("state")   # a beast
+	return not (st is String and st in ["slain", "gone", "sealed", "tamed", "bargained"])
+
+
 func _approach_in_range() -> bool:
-	if not is_instance_valid(approach_target) or approach_target.dead or approach_target.gone:
+	if not _approach_live():
 		return false
 	var delta: Vector2i = approach_target.tile - tile
-	return absi(delta.x) + absi(delta.y) <= 2 and map.in_view(tile, approach_target.tile)
+	return absi(delta.x) + absi(delta.y) <= approach_reach and map.in_view(tile, approach_target.tile)
 
 
 func _walk(m: float) -> void:
-	var pursuing: bool = is_instance_valid(approach_target) and not approach_target.dead and not approach_target.gone
-	if pursuing and map.in_view(tile, approach_target.tile) and approach_target.tile != approach_destination:
-		approach_destination = approach_target.tile
-		if not approach_case.is_empty():
-			approach_case["last_seen"] = approach_destination
-		path = map.find_path(tile, approach_destination)
+	var pursuing: bool = _approach_live()
+	if pursuing and approach_target.tile != approach_destination:
+		var sees: bool = map.in_view(tile, approach_target.tile)
+		if sees:
+			approach_destination = approach_target.tile
+			if not approach_case.is_empty():
+				approach_case["last_seen"] = approach_destination
+			path = map.find_path(tile, approach_destination)
+		elif approach_case.is_empty():
+			# Walking up to someone (a chat, a treatment, a spar) rather than hunting them: people
+			# know where a temple-mate went, so follow them to where they are now instead of
+			# where they stood when the plan was made. Re-plan once they have moved a couple of
+			# tiles, not on every step. A hunt (approach_case set) still goes to the last place seen.
+			var moved: int = absi(approach_target.tile.x - approach_destination.x) + absi(approach_target.tile.y - approach_destination.y)
+			if moved >= 2 or path.is_empty():
+				approach_destination = approach_target.tile
+				var fresh: Array = map.find_path(tile, approach_destination)
+				if not fresh.is_empty():
+					path = fresh
 	var hurry := 1.35 if pursuing and not approach_case.is_empty() and map.in_view(tile, approach_target.tile) else 1.0
 	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry
 	if burden != "" and sim.get("cultivation") != null:
 		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
-	while move_progress >= 1.0 and not path.is_empty() and not _approach_in_range():
+	# Walk in pixels along the tile path, steering round other people (see _step_toward). The
+	# tile only changes as each waypoint is reached, so everything that reads .tile still works.
+	sync_pos()
+	var budget: float = move_progress * float(map.TILE)
+	var walked_any := false
+	var guard := 0
+	while budget > 0.01 and not path.is_empty() and not _approach_in_range() and guard < 400:
+		guard += 1
 		if rescue_patient != null and goal_key.begins_with("w:evacuate:") and not sim.outdoors.evacuation_passable(path[0]):
 			sim.outdoors.route_evacuation(self)
 			return
@@ -672,18 +710,157 @@ func _walk(m: float) -> void:
 				path.clear()
 				_abort()
 				return
-		move_progress -= 1.0
-		tile = path.pop_front()
-		if rescue_patient != null:
-			rescue_patient.tile = tile
-		_trail.append(map.tile_center(tile))
-		sim.on_step(self, tile)
+		var goal: Vector2 = map.tile_center(path[0])
+		var last: bool = path.size() == 1
+		var to: Vector2 = goal - pos
+		var dist: float = to.length()
+		# Corners are cut a little (10 px) on the way; the last tile is walked to its middle.
+		if dist <= (1.0 if last else 10.0):
+			_reach_waypoint()
+			continue
+		var want: float = minf(minf(budget, WALK_SUBSTEP_PX), dist)
+		if _step_toward(to / dist, want):
+			budget -= want
+			walked_any = true
+			_trail.append(pos)
+		elif last and dist <= LEASH_PX:
+			_reach_waypoint()   # someone is standing on the spot: stand beside them instead
+		else:
+			break   # blocked by people for now; wait (see _blocked_min)
+	_blocked_min = 0.0 if walked_any or path.is_empty() else _blocked_min + m
+	move_progress = budget / float(map.TILE) if not path.is_empty() and walked_any else 0.0
 	if _approach_in_range():
 		path.clear()
 		if not plan.is_empty():
 			_next_step()
+	elif path.is_empty() and pursuing and approach_case.is_empty() and sim.total_minutes < approach_give_up \
+			and approach_target.tile != tile:
+		# Got to where they were, but they have walked on: keep after them (for a while).
+		approach_destination = approach_target.tile
+		path = map.find_path(tile, approach_destination)
 	if path.is_empty():
 		move_progress = 0.0
+
+
+# ---------------------------------------------------------------- moving in pixels
+
+const BODY_GAP := 14.0          # px between two people's middles: nobody stands on anybody
+								# (small enough to pass between two people on tiles side by side)
+const WALK_SUBSTEP_PX := 6.0    # one minute's walk is cut into steps this long to steer
+const LEASH_PX := 23.0          # how far from the middle of their tile someone may stand
+const GHOST_AFTER_MIN := 3.0    # stuck this long behind people: squeeze past (no deadlocks)
+
+var pos := Vector2(INF, INF)    # where they stand, in map pixels; .tile is the tile they are on
+var _blocked_min := 0.0
+
+
+## Keep pos with .tile: anything that moved them by tile (a drag, a load, a teleport) snaps them
+## to the middle of their new tile.
+func sync_pos() -> void:
+	if map == null:
+		return
+	var c: Vector2 = map.tile_center(tile)
+	if not pos.is_finite() or pos.distance_to(c) > LEASH_PX + 1.0 \
+			or (map.world_to_tile(pos) != tile and not map.walkable(map.world_to_tile(pos))):
+		pos = c
+
+
+## Does this person take up room that others walk round?
+func blocks_walkers() -> bool:
+	return not dead and not gone and not down and rescuer == null and map != null
+
+
+## Where others see them standing (the player overrides this with the journaled spot).
+func block_pos() -> Vector2:
+	sync_pos()
+	return pos
+
+
+## Someone other than us (and who we drag or are dragged by) within BODY_GAP of p, who we would
+## be getting closer to by moving there from `from`.
+func _crowded(from: Vector2, p: Vector2) -> bool:
+	if sim == null:
+		return false
+	for o in sim.cast:
+		if o == self or o == rescue_patient or o == rescuer or not o.blocks_walkers():
+			continue
+		var op: Vector2 = o.block_pos()
+		var dn: float = op.distance_to(p)
+		if dn < BODY_GAP and dn < op.distance_to(from) - 0.01:
+			return true
+	return false
+
+
+func _spot_ok(p: Vector2) -> bool:
+	var t: Vector2i = map.world_to_tile(p)
+	if not map.walkable(t):
+		return false
+	# Stay near the tile path: within the leash of the tile they are on or the next one.
+	var near_tile: bool = p.distance_to(map.tile_center(tile)) <= LEASH_PX
+	var near_next: bool = not path.is_empty() and p.distance_to(map.tile_center(path[0])) <= LEASH_PX
+	return near_tile or near_next
+
+
+## One small step of `len` px in direction `dir`, or a little to either side of it to get round
+## someone. False if every way is blocked.
+func _step_toward(dir: Vector2, length: float) -> bool:
+	var ghost: bool = _blocked_min >= GHOST_AFTER_MIN
+	var side := 1.0 if id % 2 == 0 else -1.0   # half pass on the left, half on the right
+	for a in [0.0, 0.6, -0.6, 1.2, -1.2]:
+		var c: Vector2 = pos + dir.rotated(a * side) * length
+		if not _spot_ok(c):
+			continue
+		if not ghost and _crowded(pos, c):
+			continue
+		pos = c
+		return true
+	return false
+
+
+func _reach_waypoint() -> void:
+	tile = path.pop_front()
+	if rescue_patient != null:
+		rescue_patient.tile = tile
+	sim.on_step(self, tile)
+
+
+## Nudge people who are standing still apart, so nobody ends a minute on top of anybody.
+## Called once per game minute after everyone has moved. Deterministic (cast order).
+static func settle_crowd(cast: Array) -> void:
+	for i in range(cast.size()):
+		var a = cast[i]
+		if not a.blocks_walkers():
+			continue
+		for j in range(i + 1, cast.size()):
+			var b = cast[j]
+			if not b.blocks_walkers() or a.rescue_patient == b or b.rescue_patient == a:
+				continue
+			var ap: Vector2 = a.block_pos()
+			var bp: Vector2 = b.block_pos()
+			var gap: float = ap.distance_to(bp)
+			if gap >= BODY_GAP:
+				continue
+			var away: Vector2 = (bp - ap) / gap if gap > 0.01 else Vector2.RIGHT.rotated(float(a.id * 7 + b.id) * 0.9)
+			var push: float = (BODY_GAP - gap) * 0.5 + 0.5
+			var a_moves: bool = a._can_be_nudged()
+			var b_moves: bool = b._can_be_nudged()
+			if a_moves and b_moves:
+				a._nudge(-away * push)
+				b._nudge(away * push)
+			elif b_moves:
+				b._nudge(away * push * 2.0)
+			elif a_moves:
+				a._nudge(-away * push * 2.0)
+
+
+func _can_be_nudged() -> bool:
+	return path.is_empty()
+
+
+func _nudge(v: Vector2) -> void:
+	var c: Vector2 = pos + v
+	if map.walkable(map.world_to_tile(c)) and c.distance_to(map.tile_center(tile)) <= LEASH_PX:
+		pos = c
 
 
 func _do_activity(m: float) -> void:
@@ -722,6 +899,8 @@ func _next_step() -> void:
 	var step: Dictionary = plan.pop_front()
 	approach_target = step.get("approach")
 	approach_case = step.get("case", {})
+	approach_reach = int(step.get("reach", 2))
+	approach_give_up = sim.total_minutes + APPROACH_PATIENCE_MIN
 	if step.has("walk"):
 		approach_destination = step["walk"]
 		face_tile = Vector2i(-1, -1)
@@ -1024,7 +1203,7 @@ func make_plan(key: String) -> Array:
 			var near: Vector2i = partner.tile + Vector2i(1, 0)
 			if not map.walkable(near):
 				near = partner.tile
-			return [{"walk": near, "text": "Going to spar with %s" % partner.short_name()},
+			return [_approach_step(near, partner, "Going to spar with %s" % partner.short_name()),
 				{"call": _try_spar.bind(partner)}]
 		"train":
 			if sim.elders.stations_on():
@@ -1045,7 +1224,7 @@ func make_plan(key: String) -> Array:
 					step["approach"] = friend
 				return [step,
 					{"call": sim.conversations.approach.bind(self, friend)}]
-			return [{"walk": near, "text": "Looking for %s to chat" % friend.short_name()},
+			return [_approach_step(near, friend, "Looking for %s to chat" % friend.short_name()),
 				{"act": "chat", "mins": 10.0, "text": "Chatting with %s" % friend.short_name(), "face_who": friend,
 					"done": Callable(sim, "chat_finished").bind(self, friend)}]
 		"board":
@@ -1128,6 +1307,48 @@ func _plan_dust() -> Array:
 		{"act": "dust", "mins": mins, "text": how, "bark": "dust", "done": _dusted.bind(t)}]
 
 
+## A walk step that follows a person (or beast) who moves while you walk, instead of heading
+## for where they stood when the plan was made. Stops within `reach` tiles of them, in view.
+## Replays recorded before live confrontations keep the old fixed walk.
+func _approach_step(walk: Vector2i, who, text: String, reach := 2) -> Dictionary:
+	var step := {"walk": walk, "text": text}
+	if sim != null and sim.live_confrontations and who != null:
+		step["approach"] = who
+		step["reach"] = reach
+	return step
+
+
+## The nearest free tile to `t` (within `radius`, in view of it) that nobody else stands on or is
+## already heading for, so a crowd at the well or a fire spreads round it instead of piling onto
+## one tile. `ok` can rule tiles out (say, ones on fire). Falls back to `t` if all are taken.
+func free_spot_near(t: Vector2i, radius := 2, ok := Callable()) -> Vector2i:
+	var taken := {}
+	for o in sim.cast:
+		if o == self or o.dead or o.gone:
+			continue
+		taken[o.tile] = true
+		if not o.path.is_empty():
+			taken[o.path[-1]] = true
+		if not o.plan.is_empty() and o.plan[0].has("walk"):
+			taken[o.plan[0]["walk"]] = true
+	for r in range(0, radius + 1):
+		var ring: Array = []
+		for dy in range(-r, r + 1):
+			var dx: int = r - absi(dy)
+			ring.append(t + Vector2i(dx, dy))
+			if dx != 0:
+				ring.append(t + Vector2i(-dx, dy))
+		for c in ring:
+			if taken.has(c) or not map.walkable(c) or not map.in_view(t, c):
+				continue
+			if ok.is_valid() and not ok.call(c):
+				continue
+			if c != tile and map.find_path(tile, c).is_empty():
+				continue
+			return c
+	return t
+
+
 # ---------------------------------------------------------------- step callbacks
 
 func _approach_beast() -> Array:
@@ -1141,7 +1362,7 @@ func _approach_beast() -> Array:
 			break
 	if blade != null and rng.randf() < 0.3:
 		say("%s, wake up!" % blade["name"])
-	return [{"walk": target, "text": "Charging the %s" % b.beast_name},
+	return [_approach_step(target, b, "Charging the %s" % b.beast_name, 1),
 		{"act": "fight_beast", "mins": 2.0, "text": "Fighting the %s" % b.beast_name}]
 
 
@@ -1283,12 +1504,10 @@ func get_portrait(expression: String) -> Texture2D:
 	return _art.get_portrait(expression) if is_instance_valid(_art) else null
 
 
-## Where the sim has this person right now (tile, plus part of the way to the next one).
+## Where the sim has this person right now.
 func _sim_pos() -> Vector2:
-	var p: Vector2 = map.tile_center(tile)
-	if not path.is_empty():
-		p = p.lerp(map.tile_center(path[0]), clampf(move_progress, 0.0, 1.0))
-	return p
+	sync_pos()
+	return pos
 
 
 ## The point a fraction t of the way along a polyline (by length).
@@ -1324,8 +1543,7 @@ func _process(delta: float) -> void:
 		var pts := _trail.duplicate()
 		pts.append(p)
 		p = _along(pts, clampf(float(carry), 0.0, 1.0))
-	# Spread people on the same tile a little so they don't stack perfectly.
-	position = p + Vector2((id % 3) - 1, (id % 2)) * 3.0
+	position = p
 	if rescuer != null:
 		position = rescuer.position + Vector2(8, -8)
 	if bark_left > 0.0:

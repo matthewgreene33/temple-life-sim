@@ -526,7 +526,10 @@ func make_plan(key: String) -> Array:
 	if dom != "":
 		adverb = ", " + str(MindData.personality()["emotions"][dom]["adverb"])
 	var act: String = a.get("activity", "mind")
-	return [{"walk": tile, "text": "Off to: " + fill(a["name"], partner).to_lower()},
+	var go := {"walk": tile, "text": "Off to: " + fill(a["name"], partner).to_lower()}
+	if partner != null and str(a["where"]) in ["partner", "near_partner"]:
+		go = d._approach_step(tile, partner, go["text"])
+	return [go,
 		{"call": _begin.bind(key, pid)},
 		{"act": act, "mins": float(a["mins"]), "text": text + adverb, "cover": fill(a["cover"], partner),
 			"face_who": partner, "done": _finish.bind(key, pid)}]
