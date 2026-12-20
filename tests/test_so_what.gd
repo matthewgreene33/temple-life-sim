@@ -220,13 +220,27 @@ func test_the_player_can_attack_a_great_beast() -> void:
 	sim.set_speed(1)
 	var m = sim.mode
 	m.engage_beast("fight")
+	var bs = sim.battle_sim
 	var fought := [false]
 	for i in 90:
 		for k in 4:
 			p.drive(m._auto_direction(), 1.0, 4.0)
 		H.advance(sim, 1)
-		if sim.combat.beast != null and sim.combat.beast.attackers.has(p.id):
-			fought[0] = true
+		if bs.is_real():
+			break
+	assert_true(bs.is_real() and bs.visible, "fighting the beast opens the battle view")
+	# Fight it out (the AI answers for you), then back to the temple.
+	for i in 6000:
+		if not bs.visible:
+			break
+		bs._process(0.25)
+		if not bs.need.is_empty():
+			if bs.need["need"] == "done":
+				bs.close()
+				break
+			bs._auto_answer()
+	assert_false(bs.visible, "the fight ends and the view closes")
+	fought[0] = b.attackers.has(p.id) if is_instance_valid(b) else true
 	assert_true(fought[0], "the player joined the fight against the beast")
 	var after: float = b.health() if is_instance_valid(b) else 0.0
 	assert_true(after < hp0 or sim.combat.beast == null, "the beast got hurt (%.2f -> %.2f)" % [hp0, after])

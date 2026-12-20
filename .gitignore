@@ -10,3 +10,4 @@ Thumbs.db
 *.import
 __pycache__/
 tools/monster_builder/my_monsters/
+tools/monster_builder/engines/serpent/reference/raymarch.so
