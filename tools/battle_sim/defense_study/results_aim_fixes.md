@@ -179,3 +179,27 @@
 | arms | 73% | 76% | 82% | 84% | 71% |
 | head | 57% | 63% | 55% | 86% | 98% |
 | neck | 75% | 75% | 90% | 86% | 96% |
+
+## Legs first, then neck (1000 fights each)
+
+### current rules
+| aim | Sword duel r0 | Sword duel r1 | Death match r0 | 1v5 r3 vs r0 | Beast r3 |
+|---|---|---|---|---|---|
+| game AI mix | 52% | 50% | 51% | 78% | 84% |
+| body | 50% | 52% | 47% | 73% | 67% |
+| arms | 70% | 74% | 78% | 75% | 67% |
+| head | 95% | 95% | 98% | 79% | 97% |
+| neck | 95% | 97% | 98% | 80% | 98% |
+| one leg, then neck | 65% | 69% | 80% | 73% | 92% |
+| both legs, then neck | 48% | 49% | 51% | 73% | 92% |
+
+### neck HP 30% + neck/head whiff + head stuns
+| aim | Sword duel r0 | Sword duel r1 | Death match r0 | 1v5 r3 vs r0 | Beast r3 |
+|---|---|---|---|---|---|
+| game AI mix | 51% | 51% | 50% | 83% | 86% |
+| body | 52% | 54% | 52% | 83% | 71% |
+| arms | 73% | 76% | 82% | 84% | 71% |
+| head | 57% | 63% | 55% | 86% | 98% |
+| neck | 66% | 67% | 86% | 86% | 96% |
+| one leg, then neck | 54% | 55% | 63% | 83% | 94% |
+| both legs, then neck | 49% | 50% | 52% | 82% | 94% |

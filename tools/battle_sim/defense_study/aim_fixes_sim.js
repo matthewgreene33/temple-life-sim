@@ -53,6 +53,8 @@ const AIM = {
   "arms": (t) => first(grp(t, "arm", true)) || body(t),
   "head": (t) => first(grp(t, "head", true)) || body(t),
   "neck": (t) => first(grp(t, "neck")) || body(t),
+  "one leg, then neck": (t) => { const legs = grp(t, "leg"); return (legs.length && !legs.some((p) => p.crippled)) ? legs[0] : first(grp(t, "neck"), grp(t, "head", true)) || body(t); },
+  "both legs, then neck": (t) => { const legs = grp(t, "leg"); const down = legs.filter((p) => p.crippled).length; return (legs.length && down < Math.min(2, legs.length)) ? first(legs.filter((p) => !p.crippled)) : first(grp(t, "neck"), grp(t, "head", true)) || body(t); },
 };
 const SC = {
   "Sword duel r0": { mode: "duel", terms: "any", make: (E, T, i, r) => [E.makeDisciple({ name: "A", side: "ally", stats: flat(0.5), realm: 0 }, T), E.makeDisciple({ name: "B", side: "enemy", stats: varied(r, 0.3, 0.7), realm: 0 }, T)] },
