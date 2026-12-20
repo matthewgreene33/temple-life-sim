@@ -828,6 +828,11 @@ func _pick_target(targets: Array):
 	for target in targets:
 		if target.id == beast.escort_rival:
 			return target
+	# Whoever it is angry with, or came for, if they are in reach (beast_mind.gd).
+	if beast.brain != null:
+		for target in targets:
+			if target.id == beast.brain.angry_at or target.id == beast.brain.target_id:
+				return target
 	if beast.temperament == "vengeful":
 		var best = null
 		var best_w := 0.0
