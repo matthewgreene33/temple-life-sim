@@ -25,6 +25,7 @@ const SC = {
   "Sword duel r1": { mode: "duel", terms: "any", make: (T, i, r) => [E.makeDisciple({ name: "A", side: "ally", stats: flat(0.5), realm: 1 }, T), E.makeDisciple({ name: "B", side: "enemy", stats: varied(r, 0.3, 0.7), realm: 1 }, T)] },
   "Sword duel r3": { mode: "duel", terms: "any", make: (T, i, r) => [E.makeDisciple({ name: "A", side: "ally", stats: flat(0.5), realm: 3 }, T), E.makeDisciple({ name: "B", side: "enemy", stats: varied(r, 0.3, 0.7), realm: 3 }, T)] },
   "Kung fu duel r0": { mode: "duel", terms: "kungfu", make: (T, i, r) => [E.makeDisciple({ name: "A", side: "ally", stats: flat(0.5), realm: 0 }, T), E.makeDisciple({ name: "B", side: "enemy", stats: varied(r, 0.3, 0.7), realm: 0 }, T)] },
+  "Duel r3 vs r0": { mode: "duel", terms: "any", make: (T, i, r) => [E.makeDisciple({ name: "A", side: "ally", stats: flat(0.5), realm: 3 }, T), E.makeDisciple({ name: "B", side: "enemy", stats: varied(r, 0.3, 0.7), realm: 0 }, T)] },
   "Beast, solo r3": { mode: "hunt", make: (T, i) => [E.makeDisciple({ name: "A", side: "ally", stats: flat(0.6), realm: 3 }, T), E.makeBeast(D.beasts[i % D.beasts.length], T, "enemy")] },
   "1v5 r3 vs r0": { mode: "duel", terms: "any", make: (T, i, r) => [E.makeDisciple({ name: "A", side: "ally", stats: flat(0.7), realm: 3 }, T)].concat([0, 1, 2, 3, 4].map((k) => E.makeDisciple({ name: "E" + k, side: "enemy", stats: varied(r, 0.2, 0.4), realm: 0, affection: 0.5 }, T))) },
 };
@@ -46,9 +47,21 @@ const V = {
   "realm full vs disciples + soft crits": { scale: 1, discOnly: true, softCrit: true },
   "realm half vs disciples + soft crits": { scale: 0.5, discOnly: true, softCrit: true },
   "realm 0.75 vs disciples + soft crits": { scale: 0.75, discOnly: true, softCrit: true },
+  "attacker realm (half) + soft crits": { atkScale: 0.5, softCrit: true },
+  "attacker realm (0.75) + soft crits": { atkScale: 0.75, softCrit: true },
+  "attacker realm (full) + soft crits": { atkScale: 1, softCrit: true },
 };
 
 function hook(b, v) {
+  if (v.atkScale) {
+    // Cost follows the attacker's realm: a master's blow costs more to answer, whoever answers it. Beasts count as bar 100.
+    const reactions = b.reactions.bind(b);
+    b.reactions = (def, a) => reactions(def, a).map((o) => {
+      if (o.type === "take") return o;
+      const c = Math.round(o.cost * Math.pow(a.att.cap / 100, v.atkScale));
+      return Object.assign({}, o, { cost: c, ok: def.atb >= c });
+    });
+  }
   if (v.scale) {
     const reactions = b.reactions.bind(b);
     b.reactions = (def, a) => reactions(def, a).map((o) => {
