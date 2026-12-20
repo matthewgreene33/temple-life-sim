@@ -29,6 +29,8 @@ func _process(delta: float) -> void:
 	if map.objects.get(tile, "") != object_name:   # burned down, cut, or otherwise gone
 		queue_free()
 		return
+	if FlatView.hidden:
+		return
 	var joined := _lantern_joined()
 	if joined != _joined:
 		_joined = joined

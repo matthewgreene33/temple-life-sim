@@ -46,7 +46,7 @@ func _collect_figures() -> void:
 
 
 func _process(delta: float) -> void:
-	if sim == null or sim.map == null:
+	if sim == null or sim.map == null or FlatView.hidden:
 		return
 	_collect_figures()
 	var mouse: Vector2 = get_local_mouse_position()
