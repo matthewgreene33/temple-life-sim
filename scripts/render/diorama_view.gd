@@ -58,6 +58,10 @@ var view_yaw := 0.0            # degrees; 0 looks north from the south, like the
 var view_pitch := -1.0         # degrees above the ground; -1 until the rig gives its default
 
 
+var beats_overlay: Control
+const BEATS_HEIGHT := 1.3      # world units above the feet: just over a disciple's head
+
+
 func setup(p_sim) -> void:
 	sim = p_sim
 	layer = 1             # over the flat world, under the UI (layer 2) and the menus
@@ -183,6 +187,13 @@ func _build() -> void:
 	vig.material = vm
 	add_child(vig)
 
+	# The player's 一 二 三 action counter and "+3 Fed" pop-ups, over their head in this view too.
+	beats_overlay = Control.new()
+	beats_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	beats_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	beats_overlay.draw.connect(_draw_player_beats)
+	add_child(beats_overlay)
+
 
 func _process(delta: float) -> void:
 	if not visible or sim == null or not _built:
@@ -191,6 +202,8 @@ func _process(delta: float) -> void:
 	_sync_people(delta)
 	_sync_beast()
 	_sync_roofs(delta)
+	if beats_overlay != null:
+		beats_overlay.queue_redraw()
 
 
 ## The 3D camera looks where the flat map's camera looks, at a distance set by its zoom.
@@ -337,6 +350,19 @@ func _sync_people(_delta: float) -> void:
 		if not seen.has(id):
 			people[id]["sprite"].queue_free()
 			people.erase(id)
+
+
+func _draw_player_beats() -> void:
+	var p = sim.mode.player if sim.get("mode") != null else null
+	if p == null or not is_instance_valid(p) or p.get("beats") == null or rig == null or rig.camera == null:
+		return
+	var e: Dictionary = people.get(int(p.id), {})
+	if e.is_empty() or not e["sprite"].visible:
+		return
+	var head: Vector3 = e["sprite"].position + Vector3(0, BEATS_HEIGHT, 0)
+	if rig.camera.is_position_behind(head):
+		return
+	p.beats.draw(beats_overlay, rig.camera.unproject_position(head))
 
 
 ## The Great Beast, as the same layered sprite the flat map shows (beast_look.gd). Bodies

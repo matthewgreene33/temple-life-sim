@@ -198,7 +198,7 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	if cult != null:
 		for k in cult.SKILLS:
 			var v: float = float(d.skills.get(k, 0.0))
-			sr.append([cult.SKILL_NAMES[k], v, Color(0.85, 0.75, 0.4), ("%.2f" % v) if all_seeing else _practice_word(v)])
+			sr.append([cult.SKILL_NAMES[k], v, Color(0.85, 0.75, 0.4), str(cult.skill_points(v)) if all_seeing else _practice_word(v)])
 	sk += "\n[b]Practice[/b]\n" + _rows(sr)
 	if m != null and not m.techniques.is_empty():
 		sk += "[b]Invented:[/b] %s\n" % ", ".join(PackedStringArray(m.techniques))
