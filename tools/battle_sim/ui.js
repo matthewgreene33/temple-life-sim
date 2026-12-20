@@ -403,7 +403,7 @@ function showReact(a) {
   const mine = a.def.control === "player";
   const what = a.disarm ? `strikes at ${esc(a.def.name)}'s sword` : `${a.kind === "beast" ? esc(a.move.verb) : a.kind === "kungfu" ? "throws a kung fu strike at" : a.kind === "sever" ? "swings to sever" : "slashes at"} ${mine ? "you" : esc(a.def.name)}`;
   let html = `<h3>${esc(a.att.name)} ${what}${a.disarm ? "" : `, aiming at the ${esc(a.part.name)}`}!</h3>
-    <p class="muted">${a.disarm ? "No damage, but you could lose your sword." : `About ${est} damage if it lands clean.`}${mine && a.def.team && a.def.team.waiting ? " Defending will cancel your team attack." : ""}</p>`;
+    <p class="muted">${a.disarm ? "No damage, but you could lose your sword." : `<b>${esc(battle.blowWord(a).text)}</b> About ${est} damage if it lands clean.`}${mine && a.def.team && a.def.team.waiting ? " Defending will cancel your team attack." : ""}</p>`;
   const opts = [];
   if (mine) for (const o of a.options) {
     let sub = o.cost ? `${o.cost} ATB` : "keep your bar";

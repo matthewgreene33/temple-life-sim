@@ -1834,7 +1834,10 @@ func _draw_react(a: Dictionary) -> void:
 	elif a["kind"] == "disarm":
 		verb = "strikes at the sword of"
 	_head_decide("守", "%s %s %s%s!" % [a["att"].name, verb, "you" if mine else def.name, "" if a["disarm"] else ", at the " + str(a["part"]["name"])])
-	var note = "It won't wound, but the sword could fly." if a["disarm"] else H.threat_word(est, def.hp)
+	var blow: Dictionary = battle.blow_word(a)
+	var note: String = blow["text"]
+	if not a["disarm"] and blow["tier"] != "fatal":
+		note += "  About %d%% of %s health." % [roundi(100.0 * est / maxf(1.0, def.hp)), "your" if mine else "their"]
 	if mine and def.team != null and def.team.get("waiting", false):
 		note += "  Defending will cancel your team attack."
 	_say_decide(note, 14, H.PAPER)

@@ -22,17 +22,17 @@ const TUNING_DEFS = {
   ticksPerMinute:   [100,  "Ticks per game minute", "ATB"],
 
   // Reactions
-  reactCost:        [30,   "Block / deflect / dodge cost (novice)", "Reactions"],
-  reactCostMin:     [15,   "Reaction cost at max stat", "Reactions"],
+  reactCost:        [45,   "Block / deflect / dodge cost (novice)", "Reactions"],
+  reactCostMin:     [23,   "Reaction cost at max stat", "Reactions"],
   guardCost:        [45,   "Guard an ally cost", "Reactions"],
   dodgeBase:        [50,   "Dodge success % (equal footwork vs striking)", "Reactions"],
   dodgeStatScale:   [40,   "Dodge % per point of footwork over striking", "Reactions"],
   dodgeLegPenalty:  [20,   "Dodge % lost per crippled leg", "Reactions"],
   dodgeFailCritX:   [3,    "Crit chance multiplier when hit mid-dodge", "Reactions"],
-  blockMult:        [0.5,  "Damage taken when blocking", "Reactions"],
-  blockVsSwordMult: [0.4,  "Damage taken when blocking a sword", "Reactions"],
-  deflectMult:      [0.25, "Damage taken when deflecting (blade on blade)", "Reactions"],
-  stanceBlockBonus: [0.3,  "Stance: extra damage cut on block (at max)", "Reactions"],
+  blockMult:        [0.75, "Damage taken when blocking", "Reactions"],
+  blockVsSwordMult: [0.7,  "Damage taken when blocking a sword", "Reactions"],
+  deflectMult:      [0.5,  "Damage taken when deflecting (blade on blade)", "Reactions"],
+  stanceBlockBonus: [0.15, "Stance: extra damage cut on block (at max)", "Reactions"],
 
   // Aiming (design doc: aiming and misses)
   aimBody:          [85,   "Aim % body", "Aiming"],
@@ -62,6 +62,9 @@ const TUNING_DEFS = {
   critBase:         [5,    "Crit % base", "Damage"],
   critStriking:     [10,   "Crit % from striking at max", "Damage"],
   critMult:         [1.6,  "Crit damage multiplier", "Damage"],
+  dmgRoll:          [0.4,  "Damage roll: up to this much above or below (two dice, rolled when the blow is announced)", "Damage"],
+  fierceRoll:       [1.2,  "Roll at or above this reads as a fierce blow", "Damage"],
+  wimpyRoll:        [0.8,  "Roll at or below this reads as a wimpy blow", "Damage"],
   crippledArmMult:  [0.7,  "Damage with a crippled attacking arm", "Damage"],
   teamMult:         [2.2,  "Team attack damage multiplier", "Damage"],
   severBonusAim:    [15,   "Aim % bonus when severing a crippled limb", "Damage"],
@@ -404,7 +407,8 @@ class Battle {
     const targets = area ? this.foes(att) : [c.target];
     const attacks = targets.map((def) => {
       const part = area ? this.rng.pick(partsOf(def, "body").concat(partsOf(def, "leg"), partsOf(def, "arm"))) || def.parts[0] : c.part;
-      return { att, def, part, kind, move, area, team, sever: kind === "sever", disarm: kind === "disarm" };
+      const roll = 1 + T.dmgRoll * (this.rng() + this.rng() - 1);
+      return { att, def, part, kind, move, area, team, roll, sever: kind === "sever", disarm: kind === "disarm" };
     });
     this.queue = attacks;
     const what = kind === "beast" ? `${att.name} ${move.verb}` : kind === "disarm" ? `${att.name} strikes at ${targets[0].name}'s sword` :
@@ -454,7 +458,23 @@ class Battle {
 
   /** Estimated damage of an attack, for reaction prompts and AI. */
   estimate(a) {
-    return this.rawDamage(a.att, a.def, a.part, a.kind, a.move, a.team) * (a.area ? this.T.areaMult : 1);
+    return this.rawDamage(a.att, a.def, a.part, a.kind, a.move, a.team) * (a.area ? this.T.areaMult : 1) * (a.roll || 1);
+  }
+
+  /** How the coming blow reads to the defender: {tier: "fatal"|"fierce"|"fair"|"wimpy", text}. Crits are not counted. */
+  blowWord(a) {
+    const T = this.T, def = a.def, est = this.estimate(a), roll = a.roll || 1;
+    if (a.disarm) return { tier: "fair", text: "No damage, but the sword could fly." };
+    const part = a.part, headish = part && (part.group === "neck" || (part.group === "head" && def.kind === "disciple"));
+    if (this.lethal()) {
+      if (est >= def.hp || (headish && est >= part.hp)) return { tier: "fatal", text: "You sense killing intent! A fatal blow." };
+    } else if (def.kind === "disciple") {
+      const y = this.mode === "spar" ? T.yieldSpar : T.yieldDuel;
+      if (est >= def.hp || (def.hp - est) / def.maxHp < y || (headish && est >= part.hp)) return { tier: "fatal", text: "A finishing blow! It would end the fight for you." };
+    } else if (est >= def.hp) return { tier: "fatal", text: "A finishing blow!" };
+    if (roll >= T.fierceRoll) return { tier: "fierce", text: "A fierce blow!" };
+    if (roll <= T.wimpyRoll) return { tier: "wimpy", text: "A wimpy blow." };
+    return { tier: "fair", text: "A fair blow." };
   }
 
   chooseReaction(r) {
@@ -466,7 +486,8 @@ class Battle {
 
   aiReaction(a) {
     const def = a.def, est = this.estimate(a);
-    const threat = est / Math.max(1, def.hp);
+    // A blow that would finish them is always worth answering.
+    const threat = this.blowWord(a).tier === "fatal" ? Math.max(1, est / Math.max(1, def.hp)) : est / Math.max(1, def.hp);
     // Guard a hurt friend if they're in real danger.
     if (a.guards.length && threat > 0.35 && def.kind === "disciple") {
       const g = a.guards.find((x) => x.f.control !== "player" && x.f.affection > 0.4);
@@ -543,7 +564,7 @@ class Battle {
       this.say(`${target.name} dodges too late!`, "dodge");
     }
     // Damage.
-    let dmg = this.rawDamage(att, target, hitPart, a.kind, a.move, a.team) * (a.area ? T.areaMult : 1) * (0.85 + rng() * 0.3);
+    let dmg = this.rawDamage(att, target, hitPart, a.kind, a.move, a.team) * (a.area ? T.areaMult : 1) * (a.roll || 1);
     let crit = false;
     if (reaction === "block" || reaction === "deflect") {
       const swordish = a.kind === "sword" || a.kind === "sever";

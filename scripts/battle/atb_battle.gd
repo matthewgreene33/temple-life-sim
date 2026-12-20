@@ -209,8 +209,9 @@ func declare(att, c: Dictionary) -> void:
 			part = pick(R.parts_of(def, "body") + R.parts_of(def, "leg") + R.parts_of(def, "arm"))
 			if part == null:
 				part = def.parts[0]
+		var roll: float = 1.0 + T.dmgRoll * (rng.randf() + rng.randf() - 1.0)
 		queue.append({"att": att, "def": def, "part": part, "kind": kind, "move": move, "area": area, "team": team,
-			"sever": kind == "sever", "disarm": kind == "disarm"})
+			"roll": roll, "sever": kind == "sever", "disarm": kind == "disarm"})
 	var t0 = targets[0]
 	var ev := {"att": att.id, "def": t0.id, "team": team.id if team != null else 0, "area": area, "move": move}
 	var pn: String = c["part"]["name"] if c.get("part") != null else "body"
@@ -265,7 +266,32 @@ func guards(a: Dictionary) -> Array:
 	return out
 
 func estimate(a: Dictionary) -> float:
-	return raw_damage(a["att"], a["def"], a["part"], a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0)
+	return raw_damage(a["att"], a["def"], a["part"], a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0) * float(a.get("roll", 1.0))
+
+## How the coming blow reads to the defender: {tier: "fatal"|"fierce"|"fair"|"wimpy", text}. Crits are not counted.
+func blow_word(a: Dictionary) -> Dictionary:
+	if a["disarm"]:
+		return {"tier": "fair", "text": "It won't wound, but the sword could fly."}
+	var def = a["def"]
+	var est := estimate(a)
+	var roll := float(a.get("roll", 1.0))
+	var part = a["part"]
+	var headish: bool = part != null and (part["group"] == "neck" or (part["group"] == "head" and def.kind == "disciple"))
+	var part_falls: bool = headish and est >= float(part["hp"])
+	if lethal():
+		if est >= def.hp or part_falls:
+			return {"tier": "fatal", "text": "You sense killing intent! A fatal blow."}
+	elif def.kind == "disciple":
+		var y: float = T.yieldSpar if mode == "spar" else T.yieldDuel
+		if est >= def.hp or (def.hp - est) / maxf(1.0, def.max_hp) < y or part_falls:
+			return {"tier": "fatal", "text": "A finishing blow! It would end the fight for you."}
+	elif est >= def.hp:
+		return {"tier": "fatal", "text": "A finishing blow!"}
+	if roll >= T.fierceRoll:
+		return {"tier": "fierce", "text": "A fierce blow!"}
+	if roll <= T.wimpyRoll:
+		return {"tier": "wimpy", "text": "A wimpy blow."}
+	return {"tier": "fair", "text": "A fair blow."}
 
 func choose_reaction(r: Dictionary) -> void:
 	var a = pending
@@ -278,6 +304,9 @@ func choose_reaction(r: Dictionary) -> void:
 func ai_reaction(a: Dictionary) -> Dictionary:
 	var def = a["def"]
 	var threat := estimate(a) / maxf(1.0, def.hp)
+	# A blow that would finish them is always worth answering.
+	if blow_word(a)["tier"] == "fatal":
+		threat = maxf(1.0, threat)
 	if not a["guards"].is_empty() and threat > 0.35 and def.kind == "disciple":
 		for g in a["guards"]:
 			if g["f"].control != "player" and g["f"].affection > 0.4:
@@ -381,7 +410,7 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 			return
 		crit_x = T.dodgeFailCritX
 		say("%s dodges too late!" % target.name, "dodge")
-	var dmg: float = raw_damage(att, target, hit_part, a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0) * (0.85 + rng.randf() * 0.3)
+	var dmg: float = raw_damage(att, target, hit_part, a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0) * float(a.get("roll", 1.0))
 	var crit := false
 	if reaction == "block" or reaction == "deflect":
 		var swordish: bool = a["kind"] in ["sword", "sever"]
