@@ -239,3 +239,18 @@ func _aim_with_the_mouse(bs, which: String) -> void:
 	bs._aim_pick(bs._aim_hover["f"], bs._aim_hover["part"])
 	assert_true(bs.need.is_empty(), "%s: a click strikes and the fight runs on" % which)
 	bs.aim_mouse = null
+
+
+func test_sever_is_precision_not_extra_damage_and_reports_resolved_part() -> void:
+	var T := R.default_tuning()
+	var a = R.make_disciple(_even_disciple("ally", 1), T)
+	var d = R.make_disciple(_even_disciple("enemy", 2), T)
+	var b = Battle.new({"fighters":[a,d],"mode":"hunt","terms":"any","fire":false,"tuning":T,"seed":912})
+	var leg: Dictionary = d.parts.filter(func(p): return p.kind == "leg").front()
+	var swing: float = b.raw_damage(a,d,leg,"sword",null,null)
+	var cut: float = b.raw_damage(a,d,leg,"sever",null,null)
+	assert_between(cut/swing,0.649,0.651,"sever uses less raw damage")
+	b.damage(a,d,leg,5.0,{"kind":"sword"})
+	var event = b.events.filter(func(e): return e.has("dmg")).back()
+	assert_eq(event.part_key,leg.key)
+	assert_eq(event.dmg,5)

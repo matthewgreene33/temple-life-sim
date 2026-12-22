@@ -45,7 +45,9 @@ var battle_focus = null       # Vector3 on the ground, or null
 var battle_pitch := 18.0
 var battle_yaw := 0.0          # which side the camera looks from (0: from the south)
 var battle_distance := 9.0
-var battle_hide_radius := 2.5 # the fighters' own overworld sprites near the spot step aside
+var battle_hide_radius := 2.5
+var battle_actor_ids := {}
+var battle_beast = null
 var _normal_pitch := -1.0
 
 # The free camera (always on in the diorama): the flat map's camera still says where you look
@@ -335,7 +337,7 @@ func _sync_people(_delta: float) -> void:
 			continue
 		var p: Vector2 = d.global_position
 		var pos := Vector3(p.x / TILE, 0.0, p.y / TILE)
-		if battle_focus != null and pos.distance_to(battle_focus) < battle_hide_radius:
+		if battle_focus != null and battle_actor_ids.has(id):
 			s.visible = false
 			continue
 		var last: Vector3 = e["last"]
@@ -398,7 +400,7 @@ func _sync_beast() -> void:
 		BeastLook.apply(beast_view["sprite"], look)
 		beast_view["look_hash"] = h
 	var spr = beast_view["sprite"]
-	spr.visible = b.is_visible_in_tree()
+	spr.visible = b.is_visible_in_tree() and b != battle_beast
 	var p: Vector2 = b.global_position
 	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
 	spr.facing = view_facing(b.facing4)
@@ -421,7 +423,8 @@ func _sync_custom_beast(b) -> void:
 		s.setup(b.art_dir, float(b.scale_f))
 		beast_view = {"beast": b, "sprite": s, "look_hash": 0}
 	var spr = beast_view["sprite"]
-	spr.visible = b.is_visible_in_tree()
+	spr.set_injuries(b.parts)
+	spr.visible = b.is_visible_in_tree() and b != battle_beast
 	var p: Vector2 = b.global_position
 	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
 	spr.facing = view_facing(b.facing4)

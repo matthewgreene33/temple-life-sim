@@ -12,6 +12,7 @@ var sprite: Sprite2D
 var anim := "idle"
 var frame := 0
 var _clock := 0.0
+var _injuries: Array = []
 
 
 func setup(b) -> void:
@@ -28,7 +29,7 @@ func setup(b) -> void:
 
 
 func rebuild() -> void:
-	pass   # the rendered frames already show every part; broken parts show as wounds
+	_refresh_injuries()
 
 
 ## True when the sheet has rows drawn from this direction (older sheets have no "battle" row).
@@ -62,7 +63,17 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _refresh_injuries() -> void:
+	if beast == null or sprite == null or sheet.is_empty():
+		return
+	var keys: Array = CustomMonsters.severed_keys(beast.parts)
+	if keys != _injuries:
+		_injuries = keys
+		sprite.texture = CustomMonsters.injury_texture(str(beast.art_dir), keys)
+
+
 func _refresh() -> void:
+	_refresh_injuries()
 	if sheet.is_empty():
 		return
 	var s: float = float(beast.scale_f) if beast != null else 1.0
@@ -90,3 +101,14 @@ func _draw() -> void:
 		draw_circle(c, 44.0 + sin(float(beast._t) * 3.0) * 3.0, beast.aura)
 	if beast.glow.a > 0.0:
 		draw_circle(c, 36.0, beast.glow)
+
+
+func anatomical_region(key: String) -> Dictionary:
+	if sprite == null or beast == null:
+		return {"supported":false}
+	var region: Dictionary = CustomMonsters.anatomical_region(str(beast.art_dir), anim, beast.facing4, frame, key)
+	if region.get("supported",false) and region.rect.has_area():
+		var box: Rect2 = region.rect
+		box.position += sprite.get_rect().position
+		region.rect = sprite.get_global_transform() * box
+	return region

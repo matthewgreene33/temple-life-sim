@@ -49,7 +49,7 @@ func _ready() -> void:
 	heading.add_child(_leave)
 
 	_transcript = Style.rich()
-	_transcript.custom_minimum_size.y = clampf(viewport.y - 410.0, 106.0, 220.0)
+	_transcript.custom_minimum_size.y = clampf(viewport.y - 470.0, 90.0, 190.0)
 	_transcript.scroll_following = true
 	column.add_child(_transcript)
 	_prompt = Style.label("",15,Style.GOLD)
@@ -94,21 +94,74 @@ func refresh() -> void:
 	for child in _choices.get_children():
 		_choices.remove_child(child)
 		child.queue_free()
+	var fields: Array = system.Composer.form_fields(system)
+	for i in fields.size():
+		_add_field(i, fields[i])
+	var controls := HBoxContainer.new()
+	_choices.add_child(controls)
 	for choice in system.panel_choices():
+		if choice[0] not in ["compose:say","compose:cancel"]:
+			continue
 		var response := Button.new()
 		response.text = choice[1]
-		response.tooltip_text = choice[1]
+		response.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if response.text.begins_with("[LIE]") or response.text.begins_with("[BLUFF]"):
 			response.add_theme_color_override("font_color", Color("#ffbd83"))
-		response.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		response.clip_text = true
-		response.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var id: String = choice[0]
 		response.pressed.connect(func(): mode.act("conversation_choice", [id]))
-		_choices.add_child(response)
-	_choice_scroll.custom_minimum_size.y = minf(_choices.get_child_count() * 36.0, 184.0)
-	_choice_scroll.scroll_vertical = 0
-	if _choices.get_child_count() == 0:
+		controls.add_child(response)
+	_choice_scroll.custom_minimum_size.y = minf(maxf(40.0, fields.size() * 42.0 + (36.0 if controls.get_child_count() else 0.0)), clampf(get_viewport_rect().size.y - 300.0, 140.0, 370.0))
+	if fields.is_empty():
 		_leave.grab_focus()
-	else:
-		_choices.get_child(0).grab_focus()
+
+
+func _add_field(index: int, field: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	_choices.add_child(row)
+	var prompt := Style.label(str(field.prompt).get_slice("  ›  ", str(field.prompt).get_slice_count("  ›  ") - 1), 13)
+	prompt.custom_minimum_size.x = 110
+	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(prompt)
+	var select := OptionButton.new()
+	select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	select.clip_text = true
+	select.add_item("Choose…")
+	select.set_item_disabled(0, true)
+	var ids: Array = [""]
+	var chosen := 0
+	for choice in field.rows:
+		select.add_item(choice[1])
+		ids.append(choice[0])
+		if choice[0] == field.selected:
+			chosen = ids.size() - 1
+	select.select(chosen)
+	select.tooltip_text = select.get_item_text(chosen)
+	row.add_child(select)
+	select.item_selected.connect(func(i): _edit_field.call_deferred(index, ids[i]))
+
+
+func _edit_field(index: int, id: String) -> void:
+	var system = mode.sim.conversations
+	if system.active.is_empty() or id == "":
+		return
+	var history: Array = system.active.get("compose_history", [])
+	if index < 0 or index > history.size():
+		return
+	var keep := {}
+	for i in range(index+1, history.size()):
+		var previous: String = history[i].get("_field",{}).get("selected","")
+		if previous.begins_with("compose:tone:") or previous.begins_with("compose:volume:"):
+			keep[previous.get_slice(":",1)] = previous
+	while system.active.get("compose_history", []).size() > index:
+		var before: int = system.active.get("compose_history", []).size()
+		mode.act("conversation_choice", ["compose:back"])
+		if system.active.get("compose_history", []).size() >= before:
+			return
+	if not system.panel_choices().any(func(r): return r[0] == id):
+		return
+	mode.act("conversation_choice", [id])
+	# Keep independent delivery choices when they still apply. Never replay an offer,
+	# recipient, evidence selection, or Say button from a replaced branch.
+	for kind in ["tone","volume"]:
+		if keep.has(kind) and system.panel_choices().any(func(r): return r[0] == keep[kind]):
+			mode.act("conversation_choice", [keep[kind]])

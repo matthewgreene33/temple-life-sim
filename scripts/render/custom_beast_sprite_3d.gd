@@ -15,9 +15,12 @@ var playing := true
 var tint := Color(1, 1, 1, 1)
 var sprite: Sprite3D
 var _clock := 0.0
+var _art := ""
+var _injuries: Array = []
 
 
 func setup(art: String, s: float) -> void:
+	_art = art
 	sheet = CustomMonsters.sheet(art)
 	sprite = Sprite3D.new()
 	sprite.centered = false
@@ -48,6 +51,13 @@ func setup(art: String, s: float) -> void:
 	blob.position = Vector3(0, 0.01, 0)
 	add_child(blob)
 	_refresh()
+
+
+func set_injuries(parts: Array) -> void:
+	var keys: Array = CustomMonsters.severed_keys(parts)
+	if keys != _injuries and sprite != null:
+		_injuries = keys
+		sprite.texture = CustomMonsters.injury_texture(_art, keys)
 
 
 func play(anim_name: String, restart := false) -> void:

@@ -401,7 +401,7 @@ func leak(b, listener, deliberate := false, preview_only := false, volume := 1) 
 	return ""
 
 func summary(p) -> String:
-	var lines := []
+	var lines: Array = sim.outdoors.social_care_summary(p)
 	for j in jobs.values():
 		if j.helper == p.id and j.state == "active" and j.has("silence_incident"):
 			lines.append("Dust the %s for %s by %s" % [sim.map.room_name(j.room),sim.by_id[j.asker].short_name(),sim.conversations.threads.time_label(j.until)])

@@ -1106,6 +1106,14 @@ func candidates() -> Array:
 func reconsider() -> void:
 	if down or fight != null or gone or rescue_patient != null or rescuer != null:
 		return
+	if sim.env != null and sim.env.fire_count() > 0:
+		var emergency: String = sim.env.emergency_goal(self)
+		if emergency != "":
+			if goal_key != emergency:
+				switch_goal(emergency)
+			elif activity == "" and path.is_empty() and plan.is_empty():
+				plan = make_plan(emergency)
+			return
 	if sim.live_confrontations and sim.law.serving_sentence(self):
 		return
 	if goal_key in ["enforce_chores", "favour:ask"] and (not path.is_empty() or not plan.is_empty()):
@@ -1332,11 +1340,15 @@ func _plan_event(ev: Dictionary) -> Array:
 		return [{"walk": c, "text": "Walking to morning prayer"},
 			{"act": "pray", "until": ev["end"], "text": "Praying at dawn", "bark": "pray", "done": _finish_prayer.bind(ev)}]
 	# Meals: walk to the door, then pick a seat based on who is already sitting where.
+	if not sim.kitchen.serving_location_usable():
+		return []
 	return [{"walk": map.REFECTORY_ENTRY, "text": "Walking to %s" % ev["name"].to_lower()},
 		{"call": _choose_seat.bind(ev)}]
 
 
 func _choose_seat(ev: Dictionary) -> Array:
+	if not sim.kitchen.serving_location_usable():
+		return []
 	var eat_for := minf(18.0 + 10.0 * rng.randf(), float(ev["end"]) - sim.minute_of_day())
 	var s: Vector2i = sim.choose_seat(self)
 	if s.x < 0:

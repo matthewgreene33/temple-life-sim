@@ -163,7 +163,7 @@ func begin_favour(a, player, f: Dictionary) -> bool:
 	session["favour"] = f
 	cooldowns[_pair(a, player)] = sim.total_minutes + COOLDOWN
 	active = session
-	_line(session, a, str(f["ask"]))
+	_line(session, a, str(f["ask"]) + " Please finish by " + sim.fmt_time(fmod(float(f["until"]),1440.0)) + ".")
 	sim.mode.show_conversation()
 	return true
 
@@ -273,10 +273,14 @@ func choices() -> Array:
 			return [["warm", "Answer warmly"], ["listen", "Give a simple answer"], ["direct", "Keep it private"]]
 		for i in TONES.size():
 			out.append([TONES[i], FOLLOW_UPS[active["pending"]][i]])
+		if active.pending == "check_in" and active.get("care_disclosed",false) and sim.outdoors.can_promise_care(sim.mode.player,partner()):
+			out.append(["support:promise", "Offer to notify the physician"])
 		if sim.interest_conversations_enabled and active["pending"] == "interests":
 			out.append_array(_interest_choices(active, sim.mode.player, partner()))
 		# On an approach, let the player answer or leave before changing the subject.
 		return out
+	for id in sim.outdoors.care_to_report(sim.mode.player,partner()):
+		out.append(["support:notify:%d" % id,"Tell the physician about " + sim.by_id[id].short_name()])
 	for id in TOPICS:
 		if not active["used"].has(id):
 			out.append([id, TOPICS[id]])
@@ -336,6 +340,8 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
+	if id.begins_with("support:"):
+		return resolve_support(player,other,id)
 	if id.begins_with("case:"):
 		return encounters.resolve(self,active,id.trim_prefix("case:"))
 	if id.begins_with("trade:"):
@@ -409,6 +415,27 @@ func choose(id: String) -> bool:
 			_respond(active, player, other, id)
 	else:
 		_ask(active, player, other, id)
+	return true
+
+
+func support_words(id: String) -> String:
+	var patient = sim.by_id.get(int(id.get_slice(":",2)))
+	return "Please examine %s. I promised to tell you they need help." % patient.short_name() if patient != null else ""
+
+
+func resolve_support(player, other, id: String) -> bool:
+	if id == "support:promise":
+		_line(active,player,Composer.REPLIES[id])
+		var agrees: bool = other.rel_to(player.id).grudge < 0.3 and sim.outdoors.promise_care(player,other)
+		_line(active,other,"Thank you. Please tell them." if agrees else "No, I’d rather not ask.")
+		_connect(active,player,other,0.025 if agrees else 0.0)
+	else:
+		var patient_id := int(id.get_slice(":",2))
+		_line(active,player,support_words(id))
+		var notified: bool = sim.outdoors.notify_care(player,other,patient_id)
+		_line(active,other,"I’ll examine them when I can. I can’t promise a cure." if notified else "I can’t arrange that examination now.")
+		_connect(active,player,other,0.01 if notified else 0.0)
+	_end_exchange(active)
 	return true
 
 
@@ -786,6 +813,8 @@ func _question(session: Dictionary, speaker, topic: String) -> void:
 func _ask(session: Dictionary, asker, listener, topic: String) -> void:
 	_question(session, asker, topic)
 	_line(session, listener, _answer(listener, asker, topic))
+	if topic == "check_in":
+		session.care_disclosed = listener.rel_to(asker.id).grudge <= 0.25 and sim.outdoors.medicine.needs_care(listener)
 	session["pending"] = topic
 	var amount := 0.012
 	if session.has("_delivery"):
@@ -848,6 +877,7 @@ func _follow_up(session: Dictionary, speaker, other, tone: String) -> void:
 
 func _end_exchange(session: Dictionary) -> void:
 	session["pending"] = ""
+	session.erase("care_disclosed")
 	session["exchanges"] += 1
 
 
@@ -929,8 +959,10 @@ func _answer(speaker, listener, topic: String, preview_only := false) -> String:
 		"check_in":
 			if guarded:
 				return "I’m managing. I’ll leave it at that."
-			if float(speaker.wounds.get("sick", 0.0)) > 0.04:
+			if float(speaker.wounds.get("sick", 0.0)) > 0.04 or sim.outdoors.medicine.is_sick(speaker):
 				return "I’ve been feeling unwell. I could use some rest."
+			if sim.outdoors.medicine.needs_care(speaker):
+				return "I’m not doing well. I could use the physician’s help."
 			if speaker.mood < -0.25:
 				return "It’s been a hard day. Thank you for asking."
 			if speaker.energy < 0.3:

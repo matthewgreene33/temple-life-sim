@@ -30,6 +30,7 @@ var hall_rect := Rect2i()
 var hall_door := Vector2i(-1, -1)
 var cots: Array = []
 var cot_occ := {}                 # Vector2i -> disciple id
+var social_care := {}              # patient id -> {speaker, doctor, state, until}
 var care_requests := {}           # disciple id -> Medicine Hall cot
 var cabinet := Vector2i(-1, -1)
 var furnace := Vector2i(-1, -1)
@@ -350,6 +351,7 @@ func step(m: float) -> void:
 	if not plot_tiles.is_empty():
 		garden.step(m)
 	medicine.step(m)
+	_step_social_care()
 	for t in cot_occ.keys():
 		var d = sim.by_id.get(cot_occ[t])
 		if d != null and sim.rescue_transport_enabled:
@@ -366,6 +368,79 @@ func step(m: float) -> void:
 		var cot: Vector2i = care_requests[id]
 		if cot_occ.get(cot) != id or sim.by_id[id].tile != cot:
 			care_requests.erase(id)
+
+
+func can_promise_care(speaker, patient) -> bool:
+	var doc = sim.by_id.get(physician_id)
+	return speaker != patient and doc != null and doc != patient and doc != speaker \
+		and not doc.dead and not doc.gone and not patient.dead and not patient.gone \
+		and medicine.needs_care(patient) and not social_care.get(patient.id, {}).get("state","") in ["promised","notified"]
+
+
+func promise_care(speaker, patient) -> bool:
+	if not can_promise_care(speaker, patient):
+		return false
+	social_care[patient.id] = {"speaker":speaker.id,"doctor":physician_id,"state":"promised","until":sim.total_minutes + 1440.0}
+	speaker.add_memory("Promised to tell the physician about %s." % patient.short_name(),0.7)
+	sim.log_event("%s promises to tell the physician about %s." % [sim.link(speaker),sim.link(patient)],true)
+	return true
+
+
+func care_to_report(speaker, doc) -> Array:
+	var out := []
+	if doc.id != physician_id or doc.dead or doc.gone:
+		return out
+	for id in social_care:
+		var entry: Dictionary = social_care[id]
+		var patient = sim.by_id.get(id)
+		if entry.state == "promised" and entry.speaker == speaker.id and patient != null and not patient.dead and not patient.gone and medicine.needs_care(patient) and sim.total_minutes < entry.until:
+			out.append(id)
+	return out
+
+
+func notify_care(speaker, doc, id: int) -> bool:
+	if id not in care_to_report(speaker,doc):
+		return false
+	var entry: Dictionary = social_care[id]
+	entry.state = "notified"
+	entry.doctor = doc.id
+	doc.think_timer = 0.0
+	doc.add_memory("%s asked me to examine %s." % [speaker.short_name(),sim.by_id[id].short_name()],0.7)
+	sim.log_event("%s informed the physician about %s; treatment is still pending." % [sim.link(speaker),sim.link(sim.by_id[id])],true)
+	return true
+
+
+func notified_care(id: int) -> bool:
+	return social_care.get(id, {}).get("state","") == "notified"
+
+
+func social_care_summary(speaker) -> Array:
+	var lines := []
+	for id in social_care:
+		var entry: Dictionary = social_care[id]
+		if entry.speaker != speaker.id or not sim.by_id.has(id):
+			continue
+		if entry.state == "promised":
+			lines.append("Tell the physician about %s" % sim.by_id[id].short_name())
+		elif entry.state == "notified":
+			lines.append("Physician notified about %s; awaiting examination" % sim.by_id[id].short_name())
+	return lines
+
+
+func _step_social_care() -> void:
+	for id in social_care:
+		var entry: Dictionary = social_care[id]
+		if entry.state not in ["promised","notified"]:
+			continue
+		var patient = sim.by_id.get(id)
+		if patient == null or patient.dead or patient.gone or not medicine.needs_care(patient):
+			entry.state = "no_longer_needed"
+		elif sim.total_minutes >= entry.until:
+			entry.state = "expired"
+		else:
+			continue
+		if sim.by_id.has(id):
+			sim.log_event("Care promise for %s: %s." % [sim.link(patient), "expired" if entry.state == "expired" else "no longer needed"], true)
 
 
 func _process(delta: float) -> void:
@@ -471,7 +546,7 @@ func candidates(d, night: bool, in_chores: bool) -> Array:
 func _doctor_candidates(d, c: Array, night: bool, in_chores: bool) -> void:
 	var patient = _next_patient(d, night)
 	if patient != null:
-		var urgent: bool = patient.down or care_requests.has(patient.id)
+		var urgent: bool = patient.down or care_requests.has(patient.id) or notified_care(patient.id)
 		c.append({"key": "w:treat:%d" % patient.id, "score": 1.05 if urgent else (0.9 if night else 1.0)})
 	if night:
 		return
@@ -507,14 +582,14 @@ func _next_patient(doc, night: bool):
 				continue
 		elif d == doc or d.rescuer != null or not medicine.needs_care(d):
 			continue
-		if night and not d.down and not care_requests.has(d.id):
+		if night and not d.down and not care_requests.has(d.id) and not notified_care(d.id):
 			continue
 		var score: float = (2.0 if d.down else 0.0) + (1.0 - d.health())
-		if care_requests.has(d.id):
+		if care_requests.has(d.id) or notified_care(d.id):
 			score += 1.0
 		if has_hall() and map.room_at(d.tile) == "medicine_hall":
 			score += 0.5
-		elif not d.down and d.health() > 0.4 and medicine.ill(d).is_empty():
+		elif not d.down and d.health() > 0.4 and medicine.ill(d).is_empty() and not notified_care(d.id):
 			continue   # walking wounded come to the hall themselves
 		if score > best_score:
 			best_score = score
@@ -1292,6 +1367,9 @@ func _treated(doc, p) -> void:
 		return
 	care_requests.erase(p.id)
 	sim.log_event(medicine.treat(doc, p), true)
+	if notified_care(p.id):
+		social_care[p.id].state = "examined"
+		sim.log_event("The physician has examined %s. See the treatment report for the outcome." % sim.link(p),true)
 
 
 func _rested(d) -> void:

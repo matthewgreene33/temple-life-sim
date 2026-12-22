@@ -64,6 +64,7 @@ const TUNING_DEFS := {
 	"crippledArmMult": [0.7, "Damage with a crippled arm", "Damage"],
 	"teamMult": [2.2, "Team attack damage x", "Damage"],
 	"severBonusAim": [15.0, "Aim % bonus when severing", "Damage"],
+	"severDamageMult": [0.65, "Sever attempt damage multiplier", "Damage"],
 	"discipleHp": [120.0, "Disciple HP (no body hardening)", "Health"],
 	"bodyHardHp": [1.5, "Body hardening: extra HP at max (x)", "Health"],
 	"realmHp": [0.5, "HP bonus per realm", "Health"],
@@ -269,6 +270,50 @@ static func make_beast(b, T: Dictionary, side := "enemy") -> Fighter:
 		p["max"] = maxf(8.0, roundf(p["size"] * T.beastHpPerPart))
 		p["hp"] = p["max"]
 	return f
+
+
+## Shared by watched and player-controlled battles. The synthetic neck has no
+## world part; real parts retain their source identity and irreversible sever flag.
+static func _world_part_keys(beast) -> Dictionary:
+	var by_key := {}
+	var counts := {}
+	for source in beast.parts:
+		var kind: String = source.kind
+		counts[kind] = counts.get(kind,0) + 1
+		by_key["%s%d" % [kind,counts[kind]]] = source
+	return by_key
+
+
+static func carry_beast_parts(f, beast) -> void:
+	var sources := _world_part_keys(beast)
+	for part in f.parts:
+		if not part.has("src") or not sources.has(part.key):
+			continue
+		var source: Dictionary = sources[part.key]
+		if source.get("broken",false) or source.get("severed",false):
+			part.hp = 0.0
+			part.crippled = true
+			part.severed = source.get("severed",false)
+		elif float(source.get("max",0.0)) > 0.0:
+			part.hp = clampf(roundf(float(part.max) * float(source.hp) / float(source.max)),1.0,float(part.max))
+
+
+static func write_beast_parts(f, beast) -> void:
+	var sources := _world_part_keys(beast)
+	for part in f.parts:
+		if not part.has("src") or not sources.has(part.key):
+			continue
+		var source: Dictionary = sources[part.key]
+		var was_broken: bool = source.get("broken",false)
+		var was_severed: bool = source.get("severed",false)
+		if part.crippled or part.severed or was_severed:
+			source.broken = true
+			source.severed = was_severed or bool(part.severed)
+			source.hp = 0.0
+			if not was_broken and beast.has_method("_on_part_broken"):
+				beast._on_part_broken(source)
+		elif not was_broken and float(part.max) > 0.0:
+			source.hp = minf(float(source.hp),float(source.max) * clampf(float(part.hp)/float(part.max),0.0,1.0))
 
 
 static func cap_of(f: Fighter, T: Dictionary) -> float:

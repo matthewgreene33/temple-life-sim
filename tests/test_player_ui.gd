@@ -312,15 +312,24 @@ func test_talk_follows_a_moving_target() -> void:
 	who.mood = -0.5
 	var social := float(p.mind.needs["social"])
 	for caption in ["Ask a question","How they’re feeling","Polite","Normal","Say it"]:
-		var buttons = m._conversation_panel._choices.get_children().filter(func(button): return button.text == caption)
-		assert_eq(buttons.size(),1,caption)
-		if buttons.is_empty():
-			H.stop(sim)
-			return
+		var panel = m._conversation_panel
 		assert_true(sim.conversations.active.lines.is_empty())
 		if caption == "Say it":
-			assert_true("How are you holding up?" in m._conversation_panel._transcript.get_parsed_text())
-		buttons.front().pressed.emit()
+			assert_true("How are you holding up?" in panel._transcript.get_parsed_text())
+			var button = panel._choices.get_child(panel._choices.get_child_count()-1).get_child(0)
+			assert_eq(button.text, caption)
+			button.pressed.emit()
+			continue
+		var fields: Array = sim.conversations.Composer.form_fields(sim.conversations)
+		var select: OptionButton = panel._choices.get_child(fields.size()-1).get_child(1)
+		var rows: Array = fields.back().rows
+		var matching := rows.filter(func(row): return row[1] == caption)
+		assert_eq(matching.size(),1,caption)
+		if matching.is_empty():
+			H.stop(sim)
+			return
+		assert_eq(select.get_item_text(rows.find(matching[0])+1),caption)
+		panel._edit_field(fields.size()-1,matching[0][0])
 	assert_true("hard day" in sim.conversations.active["lines"][1]["text"], "the reply reflects the person's mood")
 	m.act("conversation_choice", ["warm"])
 	m.act("conversation_choice", ["training"])

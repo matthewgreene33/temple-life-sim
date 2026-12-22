@@ -37,7 +37,7 @@ If something fails, include the source commit in `BUILD.txt`, the Season seed, y
 
 ## Repeatable chest encounter
 
-Use `Play_Talk_To.bat` beside the Windows game or at the root of the source checkout with a Godot 4.8 editor executable. Pick 1 to steal, 2 to witness a theft, or 3 for the normal game. In the editor, run `scenes/talk_playtest.tscn` directly for the thief role. On the command line use `godot res://scenes/talk_playtest.tscn -- witness` for the other side.
+Use `Play_Talk_To.bat` beside the Windows game or at the root of the source checkout with a Godot 4.8 editor executable. Pick 1 to steal, 2 to witness a theft, or 3 for the normal game. In the editor, run `scenes/talk_playtest.tscn` directly for the thief role. For the exported executable, the launcher passes user arguments (`-- talk_thief` or `-- talk_witness`) to the title scene rather than trying to override the exported startup scene. In the editor, the direct scene route `godot res://scenes/talk_playtest.tscn -- witness` still works.
 
 The two scenarios use seed 4242 and disable Season persistence. They stage a friendly relationship, place both disciples by an actual chest, and guarantee notice for one theft. The conversation uses the regular incident, inventory, report and relationship systems. Leaving without a deal preserves the witness's decision. Returning a keepsake does not guarantee silence. An accusation that has already reached an Elder cannot be undone by buying the witness's silence.
 
@@ -52,3 +52,12 @@ The two scenarios use seed 4242 and disable Season persistence. They stage a fri
 - A personal chest has 16 spaces shared by spare robes, their contents, gear and valuables. Store an item from your active hand, then retrieve it. A chest stays anchored at the bed.
 - Empty a dirty robe into the chest to make it available for laundry duty. To wash it yourself, take the emptied robe, right-click the well, wash for eight minutes and return it to the chest. A rotating outer disciple also collects laundry.
 - Use the optional `--movement` flag with `tools/watch_season.gd` for a per-minute record of location, activity and goals.
+
+
+## First post-playtest implementation pass
+
+- Use the one-screen composer: select a subject, tone and volume, then change an earlier dropdown. The exact preview should update. Only **Say it** speaks; **Start over** cancels. Favor invitations should display the exact completion deadline.
+- Ask an unwell disciple how they feel, offer to notify the physician, and cancel once at the preview. Accept and find the actual physician; the care promise should remain pending until you tell them in person. The physician's examination and treatment report, not the promise, records what happens.
+- In a temple fire, observe a witness raising the alarm, nearby people moving clear, and a responder actually obtaining a bucket, filling it at the well and dousing reachable flames. No bucket or a blocked route must not produce a douse.
+- Compare breakfast after minor versus severe refectory damage. A lightly scorched but usable hall can serve normally. An unsafe hall explicitly cancels normal service and only offers emergency rations if the kitchen shelf is safe. Relocating a cooked meal is still future work.
+- Sever an eye or limb, let the same beast flee, then return to combat. Its severed target should remain unavailable. In a diorama live battle, actual combatants should be hidden from the overworld view rather than duplicated; unrelated disciples remain visible. Visual loss of individual procedural body parts and GPU camera quality still need a graphical playtest.

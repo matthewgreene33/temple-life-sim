@@ -285,6 +285,51 @@ func setup() -> void:
 
 # ---------------------------------------------------------------- the clock
 
+## Cooking and dining require real usable spaces. Scorched floors by themselves
+## do not cancel a meal; active danger, a collapsed roof, or substantial wall loss do.
+func room_usable(room: String) -> bool:
+	if not map.rooms.has(room):
+		return false
+	var rect: Rect2i = map.rooms[room].rect
+	var walls := 0
+	var broken := 0
+	for y in range(rect.position.y,rect.end.y):
+		for x in range(rect.position.x,rect.end.x):
+			var tile := Vector2i(x,y)
+			if not map.in_bounds(tile):
+				continue
+			if sim.env != null and (sim.env.is_burning(tile) or sim.env.smoke_at(tile) >= sim.env.SMOKE_THICK):
+				return false
+			if sim.structures != null:
+				var part: Dictionary = sim.structures.parts.get(tile,{})
+				if part.get("kind","") in ["wall","screen"]:
+					walls += 1
+					if part.get("broken",false):
+						broken += 1
+	if sim.structures != null and sim.structures.roof_frac(room) < 0.35:
+		return false
+	return walls == 0 or float(broken) / float(walls) < 0.4
+
+
+func serving_location_usable() -> bool:
+	return room_usable("refectory") and not _serving_tables().is_empty()
+
+
+func ration_location_safe() -> bool:
+	return room_usable(map.room_at(SHELF_SPOT)) and map.walkable(SHELF_SPOT)
+
+
+func seat_usable(seat: Vector2i) -> bool:
+	var table := _table_tile(seat)
+	if table.x < 0 or not map.walkable(seat):
+		return false
+	if sim.structures != null and (sim.structures.hp_frac(seat) <= 0.0 or sim.structures.hp_frac(table) <= 0.0):
+		return false
+	if sim.env != null and (sim.env.is_burning(seat) or sim.env.smoke_at(seat) >= sim.env.SMOKE_THICK):
+		return false
+	return true
+
+
 func step(m: float) -> void:
 	var mod: float = sim.minute_of_day()
 	if sim.day() != _last_day and mod >= 240.0:
@@ -298,6 +343,9 @@ func step(m: float) -> void:
 		if ev["kind"] != "meal":
 			continue
 		var key := "%d:%s" % [sim.day(), ev["id"]]
+		if mod >= float(ev["start"]) and mod < float(ev["end"]) and not served.has(key) and not serving_location_usable():
+			_cancel_service(ev,key,"The refectory is unsafe or has no usable tables.")
+			continue
 		if mod >= float(ev["start"]) - 60.0 and mod < float(ev["end"]) and not served.has(key):
 			var c = _at_the_stove(ev)
 			if sim.temple_resilience_enabled and c == null and mod >= float(ev["start"]) - 45.0 and int(mod) % 5 == 0:
@@ -542,7 +590,7 @@ func _assign_deputy(ev: Dictionary, key: String, minute: float) -> void:
 
 
 func _cooking_here(d) -> bool:
-	return d != null and not d.down and not d.gone and not d.dead and not d.asleep and d.activity == "cook" and d.tile == map.COOK_SPOT
+	return d != null and not d.down and not d.gone and not d.dead and not d.asleep and d.activity == "cook" and d.tile == map.COOK_SPOT and room_usable(map.room_at(map.COOK_SPOT)) and (sim.structures == null or sim.structures.hp_frac(map.COOK_SPOT) > 0.0)
 
 
 ## Whoever is actively at the stove. A cooking goal alone doesn't prepare food.
@@ -587,7 +635,7 @@ func request_bowl_inspection(d, ev: Dictionary) -> bool:
 	return true
 
 
-func _cancel_service(ev: Dictionary, key: String) -> void:
+func _cancel_service(ev: Dictionary, key: String, reason := "The stove wasn’t ready in time.") -> void:
 	meal = {"key": key, "ev": ev["id"], "dish": "no cooked meal", "quality": 0.0, "grade": "missed",
 		"available": false, "cook": -1, "extra": [], "sick": []}
 	served[key] = meal
@@ -596,12 +644,18 @@ func _cancel_service(ev: Dictionary, key: String) -> void:
 	if order.get("ev", "") == ev["id"]:
 		order.clear()
 	promised.clear()
-	sim.log_event("Today's %s was not served. The stove wasn't ready in time." % ev["name"].to_lower(), true)
+	sim.log_event("Today's %s was not served. %s" % [ev["name"].to_lower(),reason], true)
 	if sim.temple_resilience_enabled:
 		_offer_rations(ev, sim.minute_of_day())
 
 
 func _check_meal_service(ev: Dictionary, minute: float) -> void:
+	if not serving_location_usable():
+		meal["available"] = false
+		if _once("unsafe_tables:" + str(ev.id)):
+			sim.log_event("Serving stops: the refectory is unsafe.",true)
+			_offer_rations(ev,minute)
+		return
 	if meal["plated"].size() >= meal["tables"].size() and not meal["tables"].is_empty():
 		return
 	if minute >= float(ev["end"]) - 12.0 and _once("late_tables:" + str(ev["id"])):
@@ -627,8 +681,8 @@ func _check_meal_service(ev: Dictionary, minute: float) -> void:
 func _offer_rations(ev: Dictionary, minute: float) -> void:
 	meal["ration_until"] = sim.total_minutes + float(ev["end"]) - minute + RATION_GRACE
 	meal["rations_taken"] = {}
-	var note := "Emergency rations are at the kitchen shelf." if _ration_ingredient() != "" \
-		else "There is no fresh food for emergency rations."
+	var note := "Emergency rations are at the kitchen shelf." if _ration_ingredient() != "" and ration_location_safe() \
+		else "Emergency rations are unavailable: no safe shelf access or fresh food."
 	sim.log_event(note, true)
 
 
@@ -658,7 +712,7 @@ func _active_ration_meal() -> Dictionary:
 
 
 func _ration_meal(d) -> Dictionary:
-	if not sim.temple_resilience_enabled or d.dead or d.down or d.gone or d.hunger < 0.45:
+	if not sim.temple_resilience_enabled or d.dead or d.down or d.gone or d.hunger < 0.45 or not ration_location_safe():
 		return {}
 	var batch := _active_ration_meal()
 	if batch.is_empty() or batch["rations_taken"].has(d.id) or batch.get("diners", {}).has(d.id):
@@ -712,6 +766,8 @@ func table_group(tile: Vector2i) -> Vector2i:
 func _serving_tables() -> Dictionary:
 	var tables := {}
 	for seat in map.seats:
+		if not seat_usable(seat):
+			continue
 		var table := table_group(_table_tile(seat))
 		if table.x >= 0:
 			tables.get_or_add(table, []).append(seat)
@@ -719,7 +775,7 @@ func _serving_tables() -> Dictionary:
 
 
 func food_for(d) -> bool:
-	if not food_is_out():
+	if not food_is_out() or not serving_location_usable():
 		return false
 	if d.seat.x < 0:
 		return map.room_at(d.tile) == "refectory"
@@ -750,7 +806,7 @@ func take_meal_tray(d) -> bool:
 
 func serve_meal_table(d, tile: Vector2i) -> bool:
 	var distance := absi(d.tile.x - tile.x) + absi(d.tile.y - tile.y)
-	if distance != 1 or d.gone or d.dead or d.down or d.fight != null or not has_tray(d) or not table_needs_service(tile):
+	if not serving_location_usable() or distance != 1 or d.gone or d.dead or d.down or d.fight != null or not has_tray(d) or not table_needs_service(tile):
 		return false
 	var table := table_group(tile)
 	meal["trays"].erase(d.id)

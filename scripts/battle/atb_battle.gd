@@ -406,6 +406,10 @@ func raw_damage(att, def, part, kind: String, move, team) -> float:
 			base *= float(move.power)
 		if att.parts.any(func(p): return p["group"] == "arm" and (p["crippled"] or p["severed"])):
 			base *= T.crippledArmMult
+	# Severing is the precision action to disable an already crippled part;
+	# a normal full-strength strike remains better for raw health damage.
+	if kind == "sever":
+		base *= float(T.get("severDamageMult", 0.65))
 	if part != null and part["group"] == "neck":
 		base *= T.neckMult
 	if part != null and part["group"] == "head":
@@ -540,7 +544,7 @@ func damage(att, f, part: Dictionary, dmg: float, o: Dictionary) -> void:
 	if not o.get("fire", false):
 		var extra := " (+%d%% to the limb)" % int(roundf((limb_x - 1.0) * 100.0)) if limb_x > 1.0 else ""
 		say("%s's %s takes %d%s.%s" % [f.name, part["name"], int(dmg), extra, " CRITICAL!" if o.get("crit", false) else ""],
-			"crit" if o.get("crit", false) else "hit", {"target": f.id, "wound": o.get("wound", "cut"), "technique": o.get("technique", "strike"), "dmg": int(dmg), "att": att.id if att != null else 0})
+			"crit" if o.get("crit", false) else "hit", {"target": f.id, "wound": o.get("wound", "cut"), "technique": o.get("technique", "strike"), "dmg": int(dmg), "part_key": part["key"], "part_kind": part["kind"], "att": att.id if att != null else 0})
 	var cripple_now: bool = before > 0.0 and part["hp"] <= 0.0
 	if o.get("crit", false) and part["kind"] in R.LIMBS and not part["crippled"]:
 		part["hp"] = 0.0

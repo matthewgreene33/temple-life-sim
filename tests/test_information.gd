@@ -197,15 +197,20 @@ func test_information_trade_no_cash() -> void:
 func test_information_bluff_button_and_transcript() -> void:
 	var panel = s.mode._conversation_panel
 	for caption in ["Information, silence","Threaten exposure","[BLUFF]","Blunt","Normal"]:
-		var buttons = panel._choices.get_children().filter(func(button): return button.text.begins_with(caption))
-		assert_eq(buttons.size(),1,caption)
-		if buttons.is_empty():
+		var fields: Array = c.Composer.form_fields(c)
+		var select: OptionButton = panel._choices.get_child(fields.size()-1).get_child(1)
+		var rows: Array = fields.back().rows
+		var matching := rows.filter(func(row): return row[1].begins_with(caption))
+		assert_eq(matching.size(),1,caption)
+		if matching.is_empty():
 			return
-		buttons.front().pressed.emit()
+		assert_eq(select.get_item_text(rows.find(matching[0])+1),matching[0][1])
+		panel._edit_field(fields.size()-1,matching[0][0])
 		assert_true(c.information.demands.is_empty())
 	assert_true(panel._transcript.get_parsed_text().contains("[BLUFF]"))
-	assert_true(panel._choices.get_child(0).text.begins_with("[BLUFF]"))
-	panel._choices.get_child(0).pressed.emit()
+	var controls = panel._choices.get_child(panel._choices.get_child_count()-1)
+	assert_true(controls.get_child(0).text.begins_with("[BLUFF]"))
+	controls.get_child(0).pressed.emit()
 	assert_true(panel._transcript.get_parsed_text().contains("[BLUFF]"))
 	assert_false(c.information.demands.back().words.contains("[BLUFF]"))
 

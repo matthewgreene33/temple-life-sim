@@ -6,8 +6,8 @@ echo 1. You stole something. A friend saw you.
 echo 2. You saw a thief. They want your silence.
 echo 3. Launch the normal game.
 choice /c 123 /n /m "Choose 1, 2 or 3: "
-set "scenario=res://scenes/talk_playtest.tscn"
-if errorlevel 2 set "scenario=res://scenes/talk_playtest.tscn -- witness"
+set "scenario=-- talk_thief"
+if errorlevel 2 set "scenario=-- talk_witness"
 if errorlevel 3 set "scenario="
 if exist TempleLifeSim.exe (
     start "" TempleLifeSim.exe %scenario%

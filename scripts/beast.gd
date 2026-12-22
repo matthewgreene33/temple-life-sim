@@ -104,6 +104,7 @@ var _trail := PackedVector2Array()   # where this minute's walk started, then ea
 ## part (horns, wings, extra heads, tails) follows the body's attack. See _attack_pose().
 const ATTACK_TIME := 0.6
 var attack_left := 0.0
+var attack_held := false
 var face := 1.0               # 1 = head to the right, -1 = mirrored toward a target on the left
 ## The layered sprite (render/beast_sprite_2d.gd), for bodies whose art exists. Bodies without
 ## art yet still use the hand-drawn shapes in _draw().
@@ -344,7 +345,7 @@ func generate_custom(spec: Dictionary) -> void:
 func _add_part(kind: String) -> void:
 	var pk: Dictionary = D.PART_KINDS[kind]
 	var hp: float = float(pk["hp"]) * might
-	parts.append({"kind": kind, "name": pk["name"], "hp": hp, "max": hp, "broken": false, "by": -1})
+	parts.append({"kind": kind, "name": pk["name"], "hp": hp, "max": hp, "broken": false, "severed": false, "by": -1})
 
 
 func _apply_layer(layer: Dictionary) -> void:
@@ -865,7 +866,7 @@ func _process(delta: float) -> void:
 		_art.position = Vector2.ZERO if base_id in ["mantis", "cat"] else _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
 	if hit_flash > 0.0:
 		hit_flash -= delta
-	if attack_left > 0.0:
+	if attack_left > 0.0 and not attack_held:
 		attack_left = maxf(0.0, attack_left - delta)
 	if bark_left > 0.0:
 		bark_left -= delta
@@ -889,6 +890,7 @@ func mantis_arms() -> Array:
 
 ## Start the body type's attack toward a target (anything with a position).
 func play_attack(target = null, _move: Dictionary = {}) -> void:
+	attack_held = false
 	attack_left = ATTACK_TIME
 	var fallback := "bite" if str(_move.get("needs", "head")) in ["head", "mouth"] else "crush"
 	attack_anim = _move.get("anim", fallback)
@@ -961,6 +963,17 @@ func traits_text() -> String:
 		lines.append("")
 		lines.append(brain.describe())
 	return "\n".join(PackedStringArray(lines))
+
+
+## For a live reaction prompt, a flat SDF beast holds its pre-impact
+## animation pose just like the battle-depth sprites.
+func hold_attack() -> void:
+	attack_held = true
+	attack_left = ATTACK_TIME * 0.62
+
+
+func release_attack() -> void:
+	attack_held = false
 
 
 ## Which animation the layered sprite should show, and the frame if the moment picks it:

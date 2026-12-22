@@ -240,3 +240,26 @@ func test_a_beast_in_a_battle_goes_after_the_one_it_is_angry_with() -> void:
 			picked += 1
 	assert_eq(picked, 20, "it goes after that person every time")
 	H.stop(sim)
+
+func test_severed_eye_stays_severed_across_new_battle() -> void:
+	var sim = H.start(tree, 4250)
+	var r = _real_fight(sim)
+	var bs = r[0]
+	var beast = r[1]
+	var bf = bs.battle.fighters.filter(func(f): return f.kind == "beast").front()
+	var part: Dictionary = bf.parts.filter(func(p): return p.kind == "eye").front()
+	var key: String = part.key
+	part.crippled = true
+	part.severed = true
+	part.hp = 0.0
+	bs.battle.out_of(bf,"fled","")
+	bs.battle.check_end()
+	bs.close()
+	assert_true(beast.parts.any(func(p): return p.kind == "eye" and p.get("severed",false)))
+	bs.open_real_beast_fight(beast,[r[2]])
+	bf = bs.battle.fighters.filter(func(f): return f.kind == "beast").front()
+	part = bf.parts.filter(func(p): return p.key == key).front()
+	assert_true(part.severed,"the same eye is not just crippled again")
+	assert_eq(part.hp,0.0)
+	assert_false(bs.battle.severable(bf).has(part))
+	H.stop(sim)

@@ -157,6 +157,8 @@ var _job_seq := 0
 var _event_cooldown := {}
 var _redraw := 0.0
 var _active_fire := 0
+var fire_alerted := {} # actual witnesses and people warned within earshot
+var _fire_alarm_announced := false
 var _smoke_total := 0.0
 var _smoke_layer: Node2D
 var last_cause := ""          # what started the most recent fire
@@ -944,6 +946,8 @@ func step(m: float, people: Array = []) -> void:
 	if _jobs_timer <= 0.0 or _active_fire > 0:
 		_jobs_timer = 5.0
 		_update_jobs()
+	if sim != null and not people.is_empty():
+		_update_fire_alarm(people)
 	if not people.is_empty():
 		apply_to_people(people, m)
 
@@ -1687,7 +1691,7 @@ func suggest_for(p) -> Dictionary:
 		match j["type"]:
 			"fight_fire":
 				var brave := 0.6 * courage + 0.25 * hp + (0.2 if role == "prior" else 0.0) + (0.15 if builder else 0.0)
-				if brave >= 0.5 and hp > 0.4 and not asleep:
+				if brave >= 0.5 and hp > 0.4 and not asleep and (sim == null or fire_alerted.has(p.get("id"))) and (sim == null or fire_stand(p,j).x >= 0):
 					score = 1.1 + near + (brave - 0.5) * 0.2
 			"repair":
 				if (builder or diligence > 0.75) and _active_fire == 0 and not asleep:
@@ -1696,11 +1700,103 @@ func suggest_for(p) -> Dictionary:
 				if (builder or role == "incense" or role == "cook" or diligence > 0.8) and not asleep:
 					score = 0.45 + (0.25 if builder else 0.0) + near
 			"vent_room":
-				if not asleep and hp > 0.3:
+				if not asleep and hp > 0.3 and _active_fire == 0:
 					score = 0.9 + 0.1 * courage + near
 		if score > float(best.get("score", -1.0)):
 			best = {"key": "env:%d" % j["id"], "score": score, "job": j}
 	return best
+
+
+## Fire awareness travels from witnesses to nearby people, not from the global job list.
+func _update_fire_alarm(people: Array) -> void:
+	if _active_fire <= 0:
+		fire_alerted.clear()
+		_fire_alarm_announced = false
+		return
+	for p in people:
+		if p.dead or p.gone or p.down or p.asleep or fire_alerted.has(p.id):
+			continue
+		for job in jobs:
+			if job.type == "fight_fire" and p.tile.distance_to(job.tile) <= 7.0 and map.in_view(p.tile,job.tile):
+				fire_alerted[p.id] = true
+				if not _fire_alarm_announced:
+					_fire_alarm_announced = true
+					p.say("Fire! Tell everyone!")
+					sim.log_event("%s raises the alarm: fire in the %s." % [sim.link(p),job.room],true)
+				break
+	var warned := []
+	for p in people:
+		if p.dead or p.gone or p.down or fire_alerted.has(p.id):
+			continue
+		for q in people:
+			if q.dead or q.gone or q.down or not fire_alerted.has(q.id):
+				continue
+			if p.tile.distance_to(q.tile) <= 6.0 and map.in_view(p.tile,q.tile):
+				warned.append(p)
+				break
+	for p in warned:
+		fire_alerted[p.id] = true
+		if p.asleep:
+			p.asleep = false
+			p.activity_left = 0.0
+		p.think_timer = 0.0
+
+
+func reachable_clear(from: Vector2i, to: Vector2i) -> bool:
+	if to.x < 0 or not map.walkable(to) or is_burning(to):
+		return false
+	if from == to:
+		return true
+	var path: Array = map.find_path(from,to)
+	return not path.is_empty() and not path.any(func(t): return is_burning(t))
+
+
+func fire_stand(p, job: Dictionary) -> Vector2i:
+	var stand: Vector2i = stand_tile_for(job.tile)
+	var well: Vector2i = map.WELL_SIDE
+	if not reachable_clear(p.tile,well) or not reachable_clear(well,stand):
+		return Vector2i(-1,-1)
+	if sim == null or sim.get("gear") == null:
+		return stand
+	var gear = sim.gear
+	if gear.holding(p,"bucket"):
+		return stand
+	if gear.hand_of(p) != null or gear.offhand_of(p) != null:
+		return Vector2i(-1,-1)
+	var fetch: Array = gear.plan_fetch(p,"bucket")
+	if fetch.is_empty():
+		return Vector2i(-1,-1)
+	var tile: Vector2i = fetch[0].walk
+	return stand if reachable_clear(p.tile,tile) and reachable_clear(tile,well) else Vector2i(-1,-1)
+
+
+func emergency_goal(p) -> String:
+	if _active_fire <= 0 or p.dead or p.gone or p.down:
+		return ""
+	var carries_water: bool = p.goal_key.begins_with("env:") and sim.gear.holding(p,"bucket") and sim.gear.hand_of(p).get("fire_water",false)
+	if smoke_at(p.tile) >= SMOKE_THICK or is_burning(p.tile) or (_fire_within(p.tile,2) and not carries_water):
+		return "env_flee"
+	if not fire_alerted.has(p.id):
+		return ""
+	# A responder already executing a safe water trip should finish it.
+	if p.goal_key.begins_with("env:") and (p.activity != "" or not p.plan.is_empty() or not p.path.is_empty()):
+		var current := job_by_id(int(p.goal_key.substr(4)))
+		if current.get("type","") == "fight_fire":
+			return p.goal_key
+	var best: Dictionary = {}
+	var best_dist := INF
+	var brave: float = 0.6*p.tv("courage") + 0.25*p.health() + (0.2 if p.role == "prior" else 0.0) + (0.15 if "Works" in p.hall else 0.0)
+	if brave >= 0.5 and p.health() > 0.4:
+		for job in jobs:
+			if job.type != "fight_fire" or is_burning(job.tile) == false or fire_stand(p,job).x < 0:
+				continue
+			var distance: float = p.tile.distance_to(job.tile)
+			if distance < best_dist:
+				best_dist = distance
+				best = job
+	if not best.is_empty():
+		return "env:%d" % best.id
+	return "env_wait_fire"
 
 
 func _fire_within(t: Vector2i, r: int) -> bool:
@@ -1727,7 +1823,7 @@ func safe_tile_near(t: Vector2i) -> Vector2i:
 			if smoke[i] > SMOKE_HAZE or _fire_within(n, 3):
 				continue
 			var s := float(absi(x - t.x) + absi(y - t.y)) + (0.0 if roof[i] == 0 else 8.0)
-			if s < best_s:
+			if s < best_s and reachable_clear(t,n):
 				best_s = s
 				best = n
 	return best

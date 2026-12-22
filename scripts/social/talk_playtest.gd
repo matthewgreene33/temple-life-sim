@@ -10,7 +10,7 @@ func _ready() -> void:
 	var others: Array = sim.cast.filter(func(d): return d != p and d.role == "outer" and d.items.any(func(it): return it.location == "chest"))
 	var n = others[0]
 	var owner = others[1]
-	var witness := "witness" in OS.get_cmdline_user_args()
+	var witness := "witness" in OS.get_cmdline_user_args() or "talk_witness" in OS.get_cmdline_user_args()
 	var a = n if witness else p
 	var b = p if witness else n
 	for d in [a,b]:

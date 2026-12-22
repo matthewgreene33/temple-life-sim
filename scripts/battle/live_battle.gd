@@ -50,14 +50,7 @@ static func disciple_fighter(d, side: String, T: Dictionary):
 static func beast_fighter(b, side: String, T: Dictionary):
 	var f = R.make_beast(b, T, side)
 	f.hp = maxf(1.0, roundf(f.max_hp * float(b.health())))
-	for i in mini(b.parts.size(), f.parts.size()):
-		var rp: Dictionary = b.parts[i]
-		var p: Dictionary = f.parts[i]
-		if bool(rp.get("broken", false)):
-			p["hp"] = 0.0
-			p["crippled"] = true
-		elif float(rp.get("max", 0.0)) > 0.0:
-			p["hp"] = maxf(1.0, roundf(float(p["max"]) * float(rp["hp"]) / float(rp["max"])))
+	R.carry_beast_parts(f,b)
 	return f
 
 
@@ -144,10 +137,7 @@ func sync() -> void:
 		if f.kind == "beast":
 			if lost > 0.0:
 				n.wounds["cut"] = float(n.wounds.get("cut", 0.0)) + lost * float(n.toughness)
-			for i in mini(n.parts.size(), f.parts.size()):
-				if (f.parts[i]["crippled"] or f.parts[i]["severed"]) and not bool(n.parts[i]["broken"]):
-					n.parts[i]["broken"] = true
-					n.parts[i]["hp"] = 0.0
+			R.write_beast_parts(f,n)
 			continue
 		if lost > 0.0 and not n.is_down():
 			R.apply_wounds(f, n, lost, mode == "spar")

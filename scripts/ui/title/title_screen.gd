@@ -31,6 +31,10 @@ func _ready() -> void:
 	if not Settings.loaded:
 		Settings.load_settings()
 	Settings.apply(get_tree())
+	var args := OS.get_cmdline_user_args()
+	if "talk_thief" in args or "talk_witness" in args:
+		get_tree().call_deferred("change_scene_to_file","res://scenes/talk_playtest.tscn")
+		return
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	backdrop = Backdrop.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)

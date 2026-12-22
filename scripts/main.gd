@@ -1086,7 +1086,7 @@ func roll(d, chance_good: float) -> bool:
 # ---------------------------------------------------------------- refectory seating
 
 func choose_seat(d) -> Vector2i:
-	if d.fav_seat.x >= 0:
+	if d.fav_seat.x >= 0 and kitchen.seat_usable(d.fav_seat):
 		if not seat_occ.has(d.fav_seat):
 			_take_seat(d, d.fav_seat)
 			return d.fav_seat
@@ -1099,7 +1099,7 @@ func choose_seat(d) -> Vector2i:
 	var best_score := -INF
 	var soc: float = d.tv("sociability")
 	for s in map.seats:
-		if seat_occ.has(s):
+		if not kitchen.seat_usable(s) or seat_occ.has(s):
 			continue
 		var score := rng.randf() * 0.1
 		var neighbours: Array = []
