@@ -1716,14 +1716,26 @@ func _update_fire_alarm(people: Array) -> void:
 	for p in people:
 		if p.dead or p.gone or p.down or p.asleep or fire_alerted.has(p.id):
 			continue
-		for job in jobs:
-			if job.type == "fight_fire" and p.tile.distance_to(job.tile) <= 7.0 and map.in_view(p.tile,job.tile):
-				fire_alerted[p.id] = true
-				if not _fire_alarm_announced:
-					_fire_alarm_announced = true
-					p.say("Fire! Tell everyone!")
-					sim.log_event("%s raises the alarm: fire in the %s." % [sim.link(p),job.room],true)
+		# The job list samples burning tiles per region. Witnesses see actual
+		# flames, including a new front that has no assigned job yet.
+		var seen := Vector2i(-1,-1)
+		for y in range(maxi(0,p.tile.y-7),mini(H,p.tile.y+8)):
+			for x in range(maxi(0,p.tile.x-7),mini(W,p.tile.x+8)):
+				if fire[y*W+x] <= 0.0:
+					continue
+				var t := Vector2i(x,y)
+				if p.tile.distance_squared_to(t) <= 49 and map.in_view(p.tile,t):
+					seen = t
+					break
+			if seen.x >= 0:
 				break
+		if seen.x >= 0:
+			fire_alerted[p.id] = true
+			p.think_timer = 0.0
+			if not _fire_alarm_announced:
+				_fire_alarm_announced = true
+				p.say("Fire! Tell everyone!")
+				sim.log_event("%s raises the alarm: fire in the %s." % [sim.link(p),_room_label(seen)],true)
 	var warned := []
 	for p in people:
 		if p.dead or p.gone or p.down or fire_alerted.has(p.id):
@@ -1777,9 +1789,20 @@ func throw_spot(from: Vector2i, target: Vector2i) -> Vector2i:
 		return Vector2i(-1,-1)
 	if from.distance_to(target)<=4 and not is_burning(from) and smoke_at(from)<SMOKE_THICK and map.in_view(from,target):
 		return from
-	var stand := stand_tile_for(target)
-	if stand.x>=0 and stand.distance_to(target)<=4 and smoke_at(stand)<SMOKE_THICK and map.in_view(stand,target) and reachable_clear(from,stand):
-		return stand
+	# A generic repair spot can be across the fire or on the wrong side of a
+	# wall. Try safe throwing positions from the carrier's side first.
+	var options: Array[Vector2i] = []
+	for y in range(target.y-4,target.y+5):
+		for x in range(target.x-4,target.x+5):
+			var spot := Vector2i(x,y)
+			if spot.distance_squared_to(target)>16 or not map.walkable(spot) or is_burning(spot):
+				continue
+			if smoke_at(spot)<SMOKE_THICK and map.in_view(spot,target):
+				options.append(spot)
+	options.sort_custom(func(a,b): return from.distance_squared_to(a)<from.distance_squared_to(b))
+	for spot in options:
+		if reachable_clear(from,spot):
+			return spot
 	return Vector2i(-1,-1)
 
 

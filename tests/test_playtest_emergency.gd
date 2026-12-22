@@ -204,3 +204,17 @@ func test_player_bucket_water_is_shared_and_the_throw_checks_identity() -> void:
 	assert_true(env.fire[sim.map.idx(tile)]<before)
 	assert_false(env.pour_bucket(p,tile,bucket.uid))
 	H.stop(sim)
+
+
+func test_visible_fire_alerts_before_a_job_is_listed() -> void:
+	var sim = H.start(tree,4242)
+	var witness = sim.cast.filter(func(d): return d != sim.mode.player).front()
+	witness._abort()
+	witness.tile = sim.map.WELL_SIDE
+	var env = sim.env
+	assert_true(env.ignite(witness.tile,"test",true))
+	assert_false(env.jobs.any(func(j): return j.type == "fight_fire"))
+	env._update_fire_alarm([witness])
+	assert_true(env.fire_alerted.has(witness.id))
+	assert_eq(witness.think_timer,0.0)
+	H.stop(sim)
