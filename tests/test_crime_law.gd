@@ -63,12 +63,16 @@ func test_hearing_convicts_on_found_item() -> void:
 		pass   # caught in the act is also a valid ending
 	else:
 		thief.scheme["stash"] = {"id": "mattress:%d" % thief.id, "name": "under the mattress", "tile": thief.bed_tile, "far": 0.1}
+		thief.tile = thief.bed_tile
 		sim.crime.hide_loot(thief)
 		assert_eq(it["stash"], "mattress:%d" % thief.id, "stashed under the thief's mattress")
 	sim.law.rules["search_needs_seal"] = false
 	sim.law.file_case(victim, thief, "theft", it, [{"kind": "witness", "text": "saw it", "weight": 1.0, "who": thief.id}], false)
 	var cs: Dictionary = sim.law.cases[-1]
-	sim.law._search_accused(sim.law.investigator if sim.law.investigator != thief else sim.law.judge, cs)
+	var inv = sim.law.investigator if sim.law.investigator != thief else sim.law.judge
+	inv.tile = thief.bed_tile
+	inv.asleep = false
+	sim.law._search_accused(inv, cs)
 	sim.law._hold_hearing(cs)
 	assert_eq(cs["status"], "closed", "hearing held")
 	assert_gte(int(sim.law.stats["guilty"]) + int(sim.law.stats["acquitted"]), 1, "a verdict")
@@ -105,5 +109,154 @@ func test_search_cannot_find_item_in_absent_suspects_pouch() -> void:
 	victim.tile=suspect.bed_tile
 	sim.crime._search_spot(victim,stash,"under the mattress")
 	assert_true(sim.crime.pursuits.has(victim.id),"actual evidence can be found at its location")
+	assert_eq(victim.carrying,it, "recovered item remains in pouch until carried to chest")
+	victim.tile = victim.bed_tile
+	sim.crime._deliver_ground_valuable(victim, victim, it.id)
 	assert_eq(it.location,"chest")
+	H.stop(sim)
+
+
+func test_hall_search_requires_presence_and_real_stash_custody() -> void:
+	var sim = H.start(tree, 7)
+	var inv = sim.law.judge
+	var people: Array = sim.cast.filter(func(d): return d != inv)
+	var owner = people[0]
+	var suspect = people[1]
+	var witness = people[2]
+	var it: Dictionary = owner.items[0]
+	var st: Dictionary = sim.crime.stashes[0]
+	sim.law.rules.search_needs_seal = false
+	inv.traits["honesty"] = 1.0
+	inv.asleep = false
+	witness.asleep = false
+	sim.crime._new_record(suspect, owner, it, "empty_room")
+	assert_true(sim.item_world.move(it.item_id, sim.item_world.pouch_of(suspect.id), suspect.id, "steal"))
+	it.location = "carried by " + suspect.short_name()
+	it.stash = ""
+	suspect.carrying = it
+	sim.law.file_case(owner, suspect, "theft", it, [], false)
+	var cs: Dictionary = sim.law.cases.back()
+	inv.tile = sim.map.GATE_INSIDE
+	sim.law._search_accused(inv, cs)
+	assert_false(cs.searched, "remote search does not finish a case")
+	inv.tile = suspect.bed_tile
+	suspect.tile = sim.map.GATE_INSIDE
+	sim.law._search_accused(inv, cs)
+	assert_false(cs.found, "absent suspect's pouch is not bedding")
+	assert_eq(suspect.carrying, it)
+	var container: String = "stash:" + st.id
+	sim.item_world.add_container(container, "hidden")
+	assert_true(sim.item_world.move(it.item_id, container, suspect.id, "hide"))
+	it.stash = st.id
+	it.location = "hidden"
+	suspect.carrying = null
+	witness.beliefs["stash:%d" % it.id] = {"kind": "stash", "stash": st.id, "who": suspect.id, "where": st.name, "source": "saw it"}
+	witness.tile = sim.map.GATE_INSIDE
+	sim.law._interview(inv, cs, witness)
+	assert_true(cs.leads.is_empty(), "a remote witness cannot provide a lead")
+	witness.tile = inv.tile
+	sim.law._interview(inv, cs, witness)
+	assert_eq(cs.leads.size(), 1)
+	var lead: Dictionary = cs.leads[0]
+	sim.law._search_lead(inv, cs, lead, st)
+	assert_false(cs.found, "a clue is not a discovery")
+	inv.tile = st.tile
+	sim.law._search_lead(inv, cs, lead, st)
+	assert_true(cs.found)
+	assert_eq(cs.discovery.container, container)
+	assert_eq(cs.discovery.tile, st.tile)
+	assert_eq(inv.carrying, it)
+	assert_eq(sim.item_world.get_item(it.item_id).owner_id, owner.id, "confiscation preserves title")
+	sim.law._hold_hearing(cs)
+	assert_eq(inv.carrying, it, "verdict cannot teleport evidence")
+	sim.crime._deliver_ground_valuable(inv, owner, it.id)
+	assert_eq(inv.carrying, it, "remote restitution cannot deposit evidence")
+	inv.tile = owner.bed_tile
+	var filler: Array = []
+	while sim.wardrobe.used(owner) < sim.wardrobe.CAPACITY:
+		var gear_item: Dictionary = sim.gear.make("robe")
+		sim.wardrobe.stored[owner.id].append(gear_item)
+		filler.append(gear_item)
+	sim.crime._deliver_ground_valuable(inv, owner, it.id)
+	assert_eq(inv.carrying, it, "a full chest cannot accept the recovered item")
+	assert_true(sim.crime.keepsake_at(it, sim.item_world.pouch_of(inv.id)))
+	sim.wardrobe.stored[owner.id].erase(filler.pop_back())
+	sim.crime._deliver_ground_valuable(inv, owner, it.id)
+	assert_eq(inv.carrying, null)
+	assert_true(sim.crime.keepsake_at(it, sim.item_world.chest_of(owner.id)))
+	H.stop(sim)
+
+
+func test_hall_full_pouch_records_discovery_without_confiscation() -> void:
+	var sim = H.start(tree, 7)
+	var inv = sim.law.judge
+	var people: Array = sim.cast.filter(func(d): return d != inv)
+	var owner = people[0]
+	var suspect = people[1]
+	var it: Dictionary = owner.items[0]
+	var holder: String = "stash:mattress:%d" % suspect.id
+	sim.item_world.add_container(holder, "hidden")
+	assert_true(sim.item_world.move(it.item_id, holder, suspect.id, "hide"))
+	it.location = "hidden"
+	it.stash = "mattress:%d" % suspect.id
+	var occupied: Dictionary = inv.items[0] if not inv.items.is_empty() else people[2].items[0]
+	assert_true(sim.item_world.move(occupied.item_id, sim.item_world.pouch_of(inv.id), inv.id, "carry"))
+	occupied.location = "carried by " + inv.short_name()
+	occupied.stash = ""
+	inv.carrying = occupied
+	inv.tile = suspect.bed_tile
+	inv.asleep = false
+	inv.traits["honesty"] = 1.0
+	sim.law.rules.search_needs_seal = false
+	sim.law.file_case(owner, suspect, "theft", it, [], false)
+	var cs: Dictionary = sim.law.cases.back()
+	sim.law._search_accused(inv, cs)
+	assert_true(cs.found)
+	assert_true(sim.crime.keepsake_at(it, holder))
+	assert_false(sim.crime.ground_returns.has(inv.id))
+	assert_eq(inv.carrying, occupied)
+	H.stop(sim)
+
+
+func test_hall_stale_lead_and_wrong_object_do_not_create_evidence() -> void:
+	var sim = H.start(tree, 7)
+	var inv = sim.law.judge
+	var cast: Array = sim.cast.filter(func(d): return d != inv)
+	var owner = cast[0]
+	var suspect = cast[1]
+	var other = cast[2]
+	var it: Dictionary = owner.items[0]
+	var wrong: Dictionary = other.items[0]
+	var st: Dictionary = sim.crime.stashes[0]
+	var container: String = "stash:" + st.id
+	sim.item_world.add_container(container, "hidden")
+	assert_true(sim.item_world.move(it.item_id, container, suspect.id, "hide"))
+	it.stash = st.id
+	it.location = "hidden"
+	sim.law.file_case(owner, suspect, "theft", it, [], false)
+	var cs: Dictionary = sim.law.cases.back()
+	cs.searched = true
+	var lead := {"stash": st.id, "who": suspect.id, "witness": other.id, "minute": sim.total_minutes}
+	cs.leads.append(lead)
+	# The accused moves the original while the investigator is on the way;
+	# another keepsake at the old spot is not the reported object.
+	assert_true(sim.item_world.move(it.item_id, sim.item_world.pouch_of(suspect.id), suspect.id, "carry"))
+	suspect.carrying = it
+	it.stash = ""
+	it.location = "carried by " + suspect.short_name()
+	assert_true(sim.item_world.move(wrong.item_id, container, other.id, "hide"))
+	wrong.stash = st.id
+	wrong.location = "hidden"
+	inv.tile = st.tile
+	inv.asleep = true
+	sim.law._search_lead(inv, cs, lead, st)
+	assert_true(cs.checked_stashes.is_empty(), "interrupted search is not a completed inspection")
+	inv.asleep = false
+	sim.law._search_lead(inv, cs, lead, st)
+	assert_eq(cs.checked_stashes, [st.id])
+	assert_false(cs.found)
+	assert_true(cs.discovery.is_empty())
+	assert_eq(inv.carrying, null)
+	assert_eq(suspect.carrying, it)
+	assert_true(sim.crime.keepsake_at(wrong, container))
 	H.stop(sim)

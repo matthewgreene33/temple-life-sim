@@ -2173,13 +2173,14 @@ func _reclaim(who,it: Dictionary) -> bool:
 	if it.owner != player.id or who.carrying != it or player.carrying != null:
 		_toast("You need a free keepsake pouch to take it back.")
 		return false
+	if not sim.crime.keepsake_at(it, sim.item_world.pouch_of(who.id)) or not sim.item_world.move(it.item_id, sim.item_world.pouch_of(player.id), player.id, "recover"):
+		return false
 	who.carrying = null
 	who.scheme = {}
 	player.carrying = it
 	it.location = "carried by " + player.short_name()
 	it.stash = ""
 	it.missed = false
-	sim.item_world.locate_keepsake(it,sim.item_world.pouch_of(player.id),player.id,"recover")
 	var rec: Dictionary = sim.crime.record_for(it)
 	if not rec.is_empty():
 		rec.resolved = true
@@ -2241,6 +2242,9 @@ func _put_in_own_chest(item_id: int) -> void:
 	if sim.wardrobe.used(player) >= sim.wardrobe.CAPACITY:
 		_toast("Your chest is full.")
 		return
+	if not sim.crime.keepsake_at(item, sim.item_world.pouch_of(player.id)) or not sim.item_world.move(item.item_id, sim.item_world.chest_of(player.id), player.id, "store"):
+		_toast("The item cannot be stored.")
+		return
 	if item["owner"] == player.id:
 		if item.get("trophy",false):
 			item.stored_once=true
@@ -2250,7 +2254,6 @@ func _put_in_own_chest(item_id: int) -> void:
 	else:
 		item["location"] = "stored in %s's chest" % player.short_name()
 		item["stash"] = "chest:%d" % player.id
-	sim.item_world.locate_keepsake(item,sim.item_world.chest_of(player.id),player.id,"store")
 	player.carrying = null
 	player.scheme = {}
 
@@ -2262,8 +2265,8 @@ func _take_from_chest(owner, item_id: int) -> void:
 	if item == null or not chest_contents(owner).has(item):
 		return
 	if owner == player:
-		player.carrying = item
-		sim.item_world.locate_keepsake(item,sim.item_world.pouch_of(player.id),player.id,"carry")
+		if not sim.crime.collect_keepsake(player, item, sim.item_world.chest_of(owner.id)):
+			return
 		item["stash"] = ""
 		item["location"] = "carried by " + player.short_name()
 	elif item["owner"] == owner.id:
@@ -2351,33 +2354,35 @@ func _do_return(owner) -> void:
 
 
 func _do_hide() -> void:
-	if player.carrying == null:
+	if player.carrying == null or not _can_move_items():
 		return
-	if not player.scheme.has("target"):
-		player.scheme = {"type": "steal", "target": player.carrying["owner"], "stage": "carrying"}
-	player.scheme["stash"] = {"id": "log", "name": "a hollow log in the Woodshed", "tile": player.tile, "far": 0.9}   # where you are standing
-	sim.hide_loot(player)
-	_toast("The loot is in the hollow log.")
+	for st in sim.crime.stashes:
+		if st.id == "log" and player.tile == st.tile:
+			if not player.scheme.has("target"):
+				player.scheme = {"type": "steal", "target": player.carrying.owner, "stage": "carrying"}
+			player.scheme.stash = st
+			sim.hide_loot(player)
+			if player.carrying == null:
+				_toast("The loot is in the hollow log.")
+			return
 
 
 func _do_search_log() -> void:
-	var found: Array = []
-	for d in sim.cast:
-		for it in d.items:
-			if it.get("stash","")=="log" and String(it["location"]).begins_with("hidden in"):
-				found.append(it)
-	if found.is_empty():
+	if not _can_move_items():
+		return
+	for st in sim.crime.stashes:
+		if st.id != "log" or player.tile != st.tile:
+			continue
+		for it in sim.items:
+			if not sim.crime.keepsake_at(it, "stash:log"):
+				continue
+			if sim.crime.collect_keepsake(player, it, "stash:log"):
+				_toast("You take the %s (%s) from the log." % [it.name, it.mark])
+			else:
+				_toast("You found a keepsake but cannot carry it.")
+			return
 		_toast("Only beetles in the hollow log.")
 		return
-	var it: Dictionary = found[0]
-	if player.carrying != null:
-		_toast("You see a %s in the log, but your hands are full." % it["name"])
-		return
-	it["location"] = "carried by " + player.short_name()
-	player.carrying = it
-	it.stash = ""
-	sim.item_world.locate_keepsake(it,sim.item_world.pouch_of(player.id),player.id,"carry")
-	_toast("You take the %s (%s) from the log. It belongs to %s." % [it["name"], it["mark"], sim.by_id[it["owner"]].short_name()])
 
 
 # ---------------------------------------------------------------- misdeeds (word.gd: anyone who sees can run to an Elder)

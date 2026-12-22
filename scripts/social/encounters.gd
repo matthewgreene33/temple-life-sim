@@ -255,7 +255,8 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 		"restore":
 			# Move the original object, even if the witness still refuses silence.
 			var item = a.carrying
-			sim.crime._return_item(item,sim.by_id[inc.victim],"%s puts back the %s." % [sim.link(a),e.item])
+			if not sim.crime.deposit_return(a,sim.by_id[inc.victim],item,"%s puts back the %s." % [sim.link(a),e.item]):
+				return false
 			a.scheme = {}
 			quiet = p == b or trust + 0.55 >= resistance
 			reply = "It’s back. I’ll hold you to your word." if p == b else ("It’s back where it belongs. I’ll keep quiet." if quiet else "You put it back, but I’m still telling an Elder.")

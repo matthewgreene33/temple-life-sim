@@ -277,13 +277,20 @@ func drop_valuable(d, item_id: int) -> Dictionary:
 	var item = d.carrying
 	if item == null or int(item["id"]) != item_id:
 		return {"ok": false, "text": "That item is no longer in your pouch."}
+	var source: String = sim.item_world.pouch_of(d.id)
+	var destination: String = "ground:" + str(d.tile)
+	if not sim.crime.keepsake_at(item, source):
+		return {"ok": false, "text": "That item is not in your pouch."}
+	if not sim.item_world.containers.has(destination):
+		sim.item_world.add_container(destination, "ground")
+	if not sim.item_world.move(item.item_id, destination, d.id, "drop"):
+		return {"ok": false, "text": "The item cannot be set down."}
 	var dropped := make("keepsake")
 	dropped["name"] = item["name"]
 	dropped["valuable"] = item
 	item["location"] = "on the ground"
 	item["stash"] = ""
 	item["set_down_by"] = d.id
-	sim.item_world.locate_keepsake(item,"ground:" + str(d.tile),d.id,"drop")
 	d.carrying = null
 	d.scheme = {}
 	_to_ground(d.tile, dropped)
@@ -471,14 +478,13 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 		if d.carrying != null:
 			list.append(it)
 			return {"ok": false, "text": "Your keepsake pouch is full."}
-		if item.get("trophy", false) and d.tile != t:
+		if d.tile != t:
 			list.append(it)
-			return {"ok": false, "text": "You need to stand by the trophy."}
-		if item.get("trophy",false):
-			var physical = sim.item_world.get_item(item.get("item_id",""))
-			if physical == null or not sim.item_world.move(physical.id,sim.item_world.pouch_of(d.id),d.id,"carry"):
-				list.append(it)
-				return {"ok":false,"text":"The trophy cannot fit in your pouch."}
+			return {"ok": false, "text": "You need to stand by the keepsake."}
+		var physical = sim.item_world.get_item(item.get("item_id",""))
+		if physical == null or physical.holder != "ground:" + str(t) or not sim.item_world.move(physical.id,sim.item_world.pouch_of(d.id),d.id,"carry"):
+			list.append(it)
+			return {"ok":false,"text":"The keepsake cannot fit in your pouch or is no longer there."}
 		if list.is_empty():
 			ground.erase(t)
 		item["location"] = "carried by " + d.short_name()

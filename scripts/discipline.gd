@@ -267,7 +267,7 @@ func _minute() -> void:
 			_release(sim.by_id[id])
 	# Hearings.
 	for c in cases:
-		if c["status"] in ["investigating", "ready"] and int(c["day"]) == sim.day() and mod >= HEARING_START + 8.0 and mod < HEARING_END:
+		if c["status"] in ["investigating", "ready"] and int(c["day"]) == sim.day() and mod >= HEARING_START + 8.0 and mod < HEARING_END and _present(judge):
 			_hold_hearing(c)
 	if int(now) % 5 != 0:
 		return
@@ -514,7 +514,9 @@ func caught_red_handed(thief, catcher, victim, it: Dictionary) -> void:
 func file_case(accuser, accused, charge: String, it, evidence: Array, false_claim: bool) -> void:
 	for c in cases:
 		if c["status"] in ["investigating", "ready"] and c["accused"] == accused.id and c["charge"] == charge and c["item"] == it:
-			c["evidence"].append_array(evidence)
+			for e in evidence:
+				if e not in c.evidence:
+					c.evidence.append(e.duplicate(true))
 			return
 	_case_id += 1
 	stats["cases"] += 1
@@ -533,7 +535,7 @@ func file_case(accuser, accused, charge: String, it, evidence: Array, false_clai
 	var dnum: int = sim.day() + (1 if sim.minute_of_day() > HEARING_START - 90.0 else 0)
 	var c := {"id": _case_id, "charge": charge, "charge_text": charge_text, "accuser": accuser.id, "accused": accused.id, "item": it,
 		"evidence": evidence.duplicate(true), "status": "investigating", "day": dnum, "searched": false, "false": false_claim, "found": false,
-		"rec": sim.crime.record_for(it) if it != null else {}}   # word.gd may settle this theft first
+		"rec": sim.crime.latest_record(it) if it != null else {}, "interviewed": [], "leads": [], "checked_stashes": [], "discovery": {}}   # word.gd may settle this theft first
 	cases.append(c)
 	ledger[accused.id]["status"] = "accused"
 	accuser.say("I bring this to the Hall.")
@@ -581,7 +583,7 @@ func false_accusation(d, target) -> void:
 	d.scheme = {}
 	d.add_memory("Reported %s to the Hall. Let them sweat." % target.short_name(), 0.8)
 	sim.log_event("%s decides to accuse %s of something they never did." % [sim.link(d), sim.link(target)], false)
-	file_case(d, target, charge, null, [{"kind": "testimony", "text": "%s says they saw it" % d.short_name(), "weight": 0.8, "who": target.id}], true)
+	file_case(d, target, charge, null, [{"kind": "testimony", "text": "%s says they saw it" % d.short_name(), "weight": 0.8, "who": target.id, "witness": d.id}], true)
 
 
 ## Someone who believes a rumour may take it to the Hall themselves (an honest, mistaken accuser).
@@ -619,7 +621,7 @@ func candidates(d, night: bool) -> Array:
 	var inv = investigator if investigator != null and not investigator.get("gone") else judge
 	if d == inv and not night:
 		for cs in cases:
-			if cs["status"] == "investigating" and not cs["searched"] and cs["charge"] == "theft":
+			if cs["status"] == "investigating" and cs["charge"] == "theft":
 				c.append({"key": "law_investigate:%d" % cs["id"], "score": 0.99})
 				break
 	# Hearings.
@@ -643,9 +645,7 @@ func make_plan(d, key: String) -> Array:
 		var cs := _case_by_id(int(key.split(":")[1]))
 		if cs.is_empty():
 			return []
-		var accused = sim.by_id[cs["accused"]]
-		return [{"walk": accused.bed_tile, "text": "Going to search %s's things" % accused.short_name()},
-			{"act": "search", "mins": 6.0, "text": "Searching %s's chest and bedding" % accused.short_name(), "done": _search_accused.bind(d, cs)}]
+		return _investigation_plan(d, cs)
 	if key.begins_with("law_hearing:"):
 		var cs := _case_by_id(int(key.split(":")[1]))
 		if cs.is_empty():
@@ -675,47 +675,134 @@ func _left_hearing(_d) -> void:
 	pass
 
 
-func _search_accused(inv, cs: Dictionary) -> void:
-	if cs["searched"]:
+## Investigations are separate map actions. A recollection is a lead, not a
+## search result, and discovery survives later changes in the object's custody.
+func _ready_actor(d) -> bool:
+	return d != null and sim.crime.active(d) and not d.asleep and d.fight == null
+
+
+func _present(d) -> bool:
+	if not _ready_actor(d) or not _ready_actor(judge):
+		return false
+	if d == judge:
+		return sim.crime.dist(d.tile, JUDGE_SPOT) <= 1
+	return sim.crime.dist(d.tile, judge.tile) <= 6 and sim.map.in_view(d.tile, judge.tile)
+
+
+func _investigation_plan(inv, cs: Dictionary) -> Array:
+	var accused = sim.by_id[cs.accused]
+	if not cs.searched:
+		if rules.search_needs_seal and inv != judge and not cs.get("seal_granted", false):
+			if not _ready_actor(judge):
+				return []
+			return [inv._approach_step(judge.tile, judge, "Requesting the search seal", 1),
+				{"act": "chat", "mins": 2.0, "text": "Requesting authorization", "done": _request_seal.bind(inv, cs)}]
+		return [{"walk": accused.bed_tile, "text": "Going to search " + accused.short_name() + "'s things"},
+			{"act": "search", "mins": 6.0, "text": "Searching chest and bedding", "done": _search_accused.bind(inv, cs)}]
+	for lead in cs.leads:
+		if lead.stash in cs.checked_stashes:
+			continue
+		for st in sim.crime.stashes:
+			if st.id == lead.stash:
+				return [{"walk": st.tile, "text": "Following a witness's lead"},
+					{"act": "search", "mins": 5.0, "text": "Searching " + st.name, "done": _search_lead.bind(inv, cs, lead, st)}]
+	# Approach people, not a global scan for someone with the answer.
+	var nearest = null
+	for o in sim.cast:
+		if o == inv or o.id == cs.accused or o.id in cs.interviewed or not _ready_actor(o):
+			continue
+		if nearest == null or sim.crime.dist(inv.tile, o.tile) < sim.crime.dist(inv.tile, nearest.tile):
+			nearest = o
+	if nearest == null or cs.interviewed.size() >= 6:
+		cs.status = "ready"
+		return []
+	return [inv._approach_step(nearest.tile, nearest, "Asking about the missing keepsake", 1),
+		{"act": "chat", "mins": 2.0, "text": "Interviewing " + nearest.short_name(), "done": _interview.bind(inv, cs, nearest)}]
+
+
+func _interview(inv, cs: Dictionary, witness) -> void:
+	if cs.status != "investigating" or witness.id in cs.interviewed or not _ready_actor(inv) or not _ready_actor(witness):
 		return
-	cs["searched"] = true
-	var accused = sim.by_id[cs["accused"]]
-	# A search may need the Elder's seal; a judge who likes the accused may refuse.
-	if rules["search_needs_seal"] and judge != null and inv != judge:
-		var fond: float = float(judge.rel_to(accused.id)["affection"]) - float(judge.rel_to(cs["accuser"])["affection"])
-		if rng.randf() < 0.15 + fond:
-			sim.log_event("%s refuses to seal a search of %s's things. (Favouritism?)" % [sim.link(judge), sim.link(accused)], true)
-			cs["status"] = "ready"
+	if sim.crime.dist(inv.tile, witness.tile) > 1 or not sim.map.in_view(inv.tile, witness.tile):
+		return
+	cs.interviewed.append(witness.id)
+	var it = cs.item
+	if it == null:
+		return
+	var testimony: Dictionary = witness.beliefs.get("theft:%d" % it.id, {})
+	if testimony.get("source", "") == "saw it":
+		var subject: int = testimony.thief
+		if not cs.evidence.any(func(e): return e.get("witness", -1) == witness.id):
+			cs.evidence.append({"kind": "testimony", "who": subject, "witness": witness.id, "weight": 1.0 if subject == cs.accused else -1.0, "text": "%s said they saw %s take the item" % [witness.short_name(), sim.by_id[subject].short_name()]})
+	var b: Dictionary = witness.beliefs.get("stash:%d" % it.id, {})
+	if b.is_empty() or b.get("source") != "saw it":
+		return
+	if not sim.crime.stashes.any(func(st): return st.id == b.get("stash", "")):
+		return
+	cs.leads.append({"stash": b.stash, "who": b.who, "witness": witness.id, "minute": sim.total_minutes})
+	sim.log_event("%s tells %s they saw %s near %s." % [sim.link(witness), sim.link(inv), sim.by_id[b.who].short_name(), b.where], true)
+
+
+func _request_seal(inv, cs: Dictionary) -> void:
+	if cs.status != "investigating" or cs.searched or cs.get("seal_granted", false) or not _ready_actor(inv) or not _ready_actor(judge):
+		return
+	if sim.crime.dist(inv.tile, judge.tile) > 1 or not sim.map.in_view(inv.tile, judge.tile):
+		return
+	var accused = sim.by_id[cs.accused]
+	var fond: float = float(judge.rel_to(accused.id).affection) - float(judge.rel_to(cs.accuser).affection)
+	if rng.randf() < 0.15 + fond:
+		sim.log_event("%s refuses to seal a search of %s's things." % [sim.link(judge), sim.link(accused)], true)
+		cs.status = "ready"
+		return
+	cs.seal_granted = true
+	sim.log_event("%s authorizes %s to search %s's things." % [sim.link(judge), sim.link(inv), sim.link(accused)], true)
+
+
+func _search_accused(inv, cs: Dictionary) -> void:
+	var accused = sim.by_id[cs.accused]
+	if cs.searched or cs.status != "investigating" or not _ready_actor(inv) or inv.tile != accused.bed_tile:
+		return
+	if rules.search_needs_seal and inv != judge and not cs.get("seal_granted", false):
+		return
+	cs.searched = true
+	var it = cs.item
+	for spot in ["chest:%d" % accused.id, "mattress:%d" % accused.id]:
+		var container: String = spot if spot.begins_with("chest:") else "stash:" + spot
+		if it != null and sim.crime.keepsake_at(it, container):
+			_discover(inv, cs, container, accused.bed_tile, 3.0, accused.id)
 			return
-	inv.say(pick("investigate"))
-	var it = cs["item"]
-	var rec: Dictionary = sim.crime.record_for(it) if it != null else {}
-	var corrupt: bool = inv.id == cs["accused"] or (not rec.is_empty() and int(rec["thief"]) == inv.id) or (inv.tv("honesty") < 0.25 and float(inv.rel_to(accused.id)["affection"]) > 0.3)
-	var where := ""
-	if it != null:
-		if str(it.get("stash", "")) == "chest:%d" % accused.id or str(it.get("stash", "")) == "mattress:%d" % accused.id or accused.carrying == it:
-			where = "in %s's own things" % accused.short_name()
-	if where != "" and corrupt:
-		sim.log_event("%s finds the %s in %s's things... and says nothing. (Corrupt!)" % [sim.link(inv), it["name"], sim.link(accused)], false)
-		cs["evidence"].append({"kind": "search", "text": "the Investigator searched and found nothing", "weight": -0.8})
-	elif where != "":
-		sim.log_event("%s searches %s's things and finds the %s, marked with %s!" % [sim.link(inv), sim.link(accused), it["name"], it["mark"]], true)
-		cs["evidence"].append({"kind": "found", "text": "the %s was found %s" % [it["name"], where], "weight": 3.0})
-		cs["found"] = true
+	sim.log_event("%s searches %s's chest and bedding and finds no matching item." % [sim.link(inv), sim.link(accused)], true)
+	cs.evidence.append({"kind": "search", "text": "no matching item in the accused's chest or bedding", "weight": 0.0})
+
+
+func _search_lead(inv, cs: Dictionary, lead: Dictionary, st: Dictionary) -> void:
+	if cs.status != "investigating" or not _ready_actor(inv) or inv.tile != st.tile or lead not in cs.leads or st.id in cs.checked_stashes:
+		return
+	cs.checked_stashes.append(st.id)
+	var container: String = "stash:" + st.id
+	if cs.item != null and sim.crime.keepsake_at(cs.item, container):
+		_discover(inv, cs, container, st.tile, 2.0 if lead.who == cs.accused else 0.0, lead.who)
 	else:
-		sim.log_event("%s searches %s's things and finds nothing." % [sim.link(inv), sim.link(accused)], true)
-		cs["evidence"].append({"kind": "search", "text": "a search of the accused's things found nothing", "weight": -0.5})
-		# Ask around: anyone seen near a hiding place?
-		if it != null:
-			for o in sim.cast:
-				var b: Dictionary = o.beliefs.get("stash:%d" % it["id"], {})
-				if not b.is_empty() and str(it.get("stash", "")) == b["stash"] and not corrupt:
-					sim.log_event("%s hears %s saw %s near %s, goes to look, and finds the %s!" % [sim.link(inv), sim.link(o), sim.link(sim.by_id[b["who"]]), b["where"], it["name"]], true)
-					cs["evidence"].append({"kind": "found", "text": "found in %s, where %s was seen" % [b["where"], sim.by_id[b["who"]].short_name()],
-						"weight": 2.0 if int(b["who"]) == accused.id else -1.0})
-					cs["found"] = true
-					break
-	cs["status"] = "ready"
+		sim.log_event("%s searches %s and finds no matching item." % [sim.link(inv), st.name], true)
+
+
+func _discover(inv, cs: Dictionary, container: String, tile: Vector2i, weight: float, subject: int) -> void:
+	var it = cs.item
+	var accused = sim.by_id[cs.accused]
+	var corrupt: bool = inv.id == accused.id or (not cs.rec.is_empty() and cs.rec.thief == inv.id) or (inv.tv("honesty") < 0.25 and float(inv.rel_to(accused.id).affection) > 0.3)
+	cs.status = "ready"
+	if corrupt:
+		sim.log_event("%s finds the %s and conceals the discovery. (Corrupt!)" % [sim.link(inv), it.name], false)
+		return
+	cs.discovery = {"item_id": it.item_id, "container": container, "tile": tile, "minute": sim.total_minutes, "investigator": inv.id, "subject": subject}
+	cs.found = weight > 0.0
+	cs.evidence.append({"kind": "found" if weight > 0.0 else "search", "text": "the matching %s was found at %s" % [it.name, container], "weight": weight, "discovery": cs.discovery.duplicate()})
+	sim.log_event("%s finds the marked %s at the search site." % [sim.link(inv), it.name], true)
+	if sim.crime.collect_keepsake(inv, it, container):
+		sim.crime.ground_returns[inv.id] = it.id
+		sim.log_event("%s takes the recovered %s into their pouch for return." % [sim.link(inv), it.name], true)
+	else:
+		sim.log_event("%s leaves the %s at the search site; it was not confiscated." % [sim.link(inv), it.name], true)
 
 
 # ---------------------------------------------------------------- the hearing
@@ -736,19 +823,24 @@ func _hold_hearing(cs: Dictionary) -> void:
 	sim.log_event("[b]The Hall of Discipline sits.[/b] %s is accused of %s by %s." % [sim.link(accused), cs["charge_text"], sim.link(accuser)], true)
 	var score := 0.0
 	var voices := 0
+	var spoken_by := []
 	for e in cs["evidence"]:
 		var w: float = float(e.get("weight", 0.5))
-		if e["kind"] in ["witness", "testimony", "hearsay"] and e.has("who") and int(e["who"]) != accused.id:
+		if e["kind"] in ["witness", "testimony", "hearsay"] and e.has("who") and int(e["who"]) != accused.id and w >= 0.0:
 			continue   # points at someone else
+		if e.has("witness"):
+			if e.witness in spoken_by:
+				continue
+			spoken_by.append(e.witness)
 		score += w
-		if e["kind"] in ["witness", "testimony", "found", "flour", "confession"]:
+		if w > 0.0 and e["kind"] in ["witness", "testimony", "found", "flour", "confession"]:
 			voices += 1
 		sim.log_event("  Evidence: %s." % e["text"], true)
 	# Witnesses speak.
 	if it != null:
 		for o in sim.cast:
 			var b: Dictionary = o.beliefs.get("theft:%d" % it["id"], {})
-			if b.is_empty() or o == accuser or o.id == cs["accused"] or o.get("gone"):
+			if b.is_empty() or o == accuser or o.id == cs["accused"] or not _present(o) or o.id in spoken_by:
 				continue
 			if int(b["thief"]) != accused.id:
 				if b["source"] == "saw it":
@@ -762,22 +854,24 @@ func _hold_hearing(cs: Dictionary) -> void:
 			var w2: float = 1.0 if b["source"] == "saw it" else 0.4
 			score += w2
 			voices += 1 if w2 >= 1.0 else 0
-			sim.log_event("  %s testifies: %s (%s)." % [sim.link(o), "I saw %s at the chest" % accused.given_name, b["source"]], true)
+			sim.log_event("  %s %s: %s." % [sim.link(o), "testifies" if w2 >= 1.0 else "repeats hearsay", "I saw %s take it" % accused.given_name if w2 >= 1.0 else "I heard %s took it" % accused.given_name], true)
 	# The accused speaks: guilty people may confess; the framed protest.
 	var confessed := false
-	var plea: String = str(cs.get("plea", ""))
+	if not _present(accused):
+		sim.log_event("  The accused is not present; no plea is heard.", true)
+	var plea: String = str(cs.get("plea", "")) if _present(accused) else ""
 	if plea != "":
 		confessed = plea == "confess"   # the player chose
 		if confessed:
 			accused.say(pick("confess"))
 			sim.log_event("  %s confesses." % sim.link(accused), true)
-	elif truly_guilty:
+	elif truly_guilty and _present(accused):
 		var c: float = accused.tv("honesty") * 0.5 + (0.3 if score >= 2.5 else 0.0) + accused.tv("piety") * 0.2 - accused.tv("pride") * 0.2
 		if rng.randf() < c:
 			confessed = true
 			accused.say(pick("confess"))
 			sim.log_event("  %s confesses." % sim.link(accused), true)
-	if not confessed:
+	if not confessed and _present(accused):
 		accused.say(pick("accused_plead"))
 		sim.log_event("  %s denies everything." % sim.link(accused), true)
 	# The judge's heart (§12): who they like, who they respect, who has face.
@@ -791,7 +885,7 @@ func _hold_hearing(cs: Dictionary) -> void:
 		need += 0.8
 	if rng.randf() < accused.fortune * 2.0:
 		score -= 0.4
-	var absent: bool = accused.get("gone") or accused.is_down()
+	var absent: bool = not _present(accused)
 	if absent:
 		score += 0.3
 	var guilty: bool = confessed or (score + bias >= need)
@@ -814,13 +908,12 @@ func _hold_hearing(cs: Dictionary) -> void:
 			fault(accused, "lying", "lied to the Hall")
 		ledger[accused.id]["status"] = "guilty"
 		_sentence(accused, tier, cs["charge_text"], confessed and rules["mercy"])
-		if it != null and int(it["owner"]) != accused.id and it["location"] != "chest" and it["location"] != "worn" and cs["found"]:
-			sim.crime._return_item(it, sim.by_id[it["owner"]], "The Hall returns the %s to %s." % [it["name"], sim.link(sim.by_id[it["owner"]])])
-		elif it != null and not cs["found"]:
-			sim.log_event("The %s is not found. %s must repay its worth from their merit." % [it["name"], sim.link(accused)], true)
-			_dock(accused, int(it["value"]))
+		# A verdict never moves an object. Only a real recovery/return action does.
+		if it != null and not cs.found and not sim.crime.keepsake_at(it, sim.item_world.chest_of(it.owner)) and not sim.crime.keepsake_at(it, sim.item_world.worn_by(it.owner)):
+			sim.log_event("The Hall orders %s to repay the missing %s's worth in merit." % [sim.link(accused), it.name], true)
+			_dock(accused, int(it.value))
 		if not rec.is_empty() and truly_guilty:
-			rec["resolved"] = true
+			rec["judged"] = true
 		accused.scheme = {}
 	else:
 		stats["acquitted"] += 1

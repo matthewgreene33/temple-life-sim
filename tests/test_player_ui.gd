@@ -90,6 +90,7 @@ func test_stolen_valuable_can_move_between_sleeve_ground_and_chest() -> void:
 	var item: Dictionary = owner.items[0]
 	item["location"] = "carried by " + player.short_name()
 	player.carrying = item
+	assert_true(sim.item_world.move(item.item_id, sim.item_world.pouch_of(player.id), player.id, "carry"))
 	sim.speed_index = 1
 	var drop_tile: Vector2i = sim.map.BOARD_FRONT
 	_place(sim, drop_tile)
@@ -139,6 +140,7 @@ func test_ground_valuable_reactions_depend_on_finder_and_witnesses() -> void:
 	item["mark"] = "their name brushed underneath"
 	item["location"] = "carried by " + player.short_name()
 	player.carrying = item
+	assert_true(sim.item_world.move(item.item_id, sim.item_world.pouch_of(player.id), player.id, "carry"))
 	var drop_tile: Vector2i = sim.map.BOARD_FRONT
 	_place(sim, drop_tile)
 	sim.gear.drop_valuable(player, int(item["id"]))
@@ -167,7 +169,7 @@ func test_ground_valuable_reactions_depend_on_finder_and_witnesses() -> void:
 	assert_true(not plan.is_empty() and plan[0].has("walk"), "the handoff requires travel")
 	sim.crime._deliver_ground_valuable(helper, owner, int(item["id"]))
 	assert_eq(helper.carrying, item, "the pendant cannot be returned remotely")
-	helper.tile = owner.tile
+	helper.tile = owner.bed_tile
 	sim.crime._deliver_ground_valuable(helper, owner, int(item["id"]))
 	assert_eq(helper.carrying, null, "the handoff frees the finder's sleeve")
 	assert_eq(item["location"], "chest", "the pendant is back with the owner")
@@ -609,10 +611,12 @@ func test_context_theft_actions() -> void:
 	m._do_steal(victim)
 	H.advance(sim, 5)
 	assert_not_null(p.carrying, "stole an item")
+	_place(sim, sim.map.HIDE_SPOT)
 	m._do_hide()
 	assert_true(p.carrying == null, "hid it in the log")
 	m._do_search_log()
 	assert_not_null(p.carrying, "found it in the log again")
+	_place(sim, victim.bed_tile)
 	m._do_return(victim)
 	assert_eq(victim.items[0]["location"], "chest", "returned to the chest")
 	m._do_own_chest()

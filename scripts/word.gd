@@ -851,6 +851,8 @@ func _judge(a, case_id: int, absent: bool, spoken := false) -> String:
 	# Every other open report against them for the same deed is settled with this one.
 	for other in incidents:
 		if other["culprit"] == c.id and other["offence"] == inc["offence"] and not other["judged"]:
+			if inc.offence == "theft" and (other.extra.get("item_id", -1) != inc.extra.get("item_id", -1) or other.extra.get("theft_id", -1) != inc.extra.get("theft_id", -1)):
+				continue
 			other["judged"] = true
 	var off: String = inc["offence"]
 	var o: Dictionary = OFFENCES.get(off, {"tier": "minor", "name": off})
@@ -864,12 +866,13 @@ func _judge(a, case_id: int, absent: bool, spoken := false) -> String:
 	# Stolen things go home.
 	if off == "theft" and inc["extra"].has("item_id"):
 		var it = sim.crime._item_by_id(int(inc["extra"]["item_id"]))
-		var rec: Dictionary = sim.crime.record_for(it) if it != null else {}   # before the return can close it
-		if it != null and it["location"] != "chest" and it["location"] != "worn":
-			var owner = sim.by_id[it["owner"]]
-			sim.crime._return_item(it, owner, "%s makes %s hand back %s's %s." % [sim.link(a), sim.link(c), sim.link(owner), it["name"]])
+		var rec: Dictionary = sim.crime.latest_record(it) if it != null else {}
+		if not rec.is_empty() and (rec.thief != c.id or inc.extra.get("theft_id", rec.id) != rec.id):
+			rec = {}
+		if it != null and c.carrying == it and sim.crime.keepsake_at(it, sim.item_world.pouch_of(c.id)):
+			sim.crime.ground_returns[c.id] = it.id
+			sim.log_event("%s orders %s to return the %s to its owner's chest." % [sim.link(a), sim.link(c), it.name], true)
 		if not rec.is_empty():
-			rec["resolved"] = true
 			rec["judged"] = true   # discipline.gd will not hear this theft again
 		c.scheme = {}
 	var expel: bool = bool(o.get("expel", false))

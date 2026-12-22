@@ -9,7 +9,7 @@ func _init(world) -> void:
 
 func carrying(a, inc: Dictionary) -> bool:
 	var it = a.carrying
-	if it == null or it.id != inc.extra.item_id or it.owner != inc.victim:
+	if it == null or it.id != inc.extra.item_id or it.owner != inc.victim or not sim.crime.keepsake_at(it, sim.item_world.pouch_of(a.id)):
 		return false
 	var rec: Dictionary = sim.crime.record_for(it)
 	return rec.get("id",-1) == inc.extra.get("theft_id",-2) and rec.get("thief",-1) == a.id
@@ -133,10 +133,11 @@ func at_chest(d, owner, item_id: int) -> Array:
 			if sim.word._is_player(d):
 				sim.mode._toast("The chest is full.")
 			return []
+		if not sim.crime.deposit_return(d, owner, it, "%s puts the %s back in %s’s chest." % [sim.link(d),it.name,sim.link(owner)]):
+			return []
 		for r in cases.values():
-			if r.thief == d.id and r.item == item_id and r.kind == "return" and _live(r) and carrying(d,sim.word.incident_by_id(r.incident)):
+			if r.thief == d.id and r.item == item_id and r.kind == "return" and _live(r):
 				r.placed = true
-		sim.crime._return_item(it,owner,"%s puts the %s back in %s’s chest." % [sim.link(d),it.name,sim.link(owner)])
 		d.scheme = {}
 	if item_id < 0 or not sim.word._is_player(d):
 		for r in cases.values():

@@ -138,6 +138,14 @@ func setup(s) -> void:
 		if not sim.map.walkable(t):
 			continue
 		stashes.append(st)
+	# The map's interactive log must also be a registered hiding place.
+	if not stashes.any(func(st): return st.id == "log"):
+		for st in pool:
+			if st.id == "log":
+				if stashes.size() >= 4:
+					stashes.pop_back()
+				stashes.append(st)
+				break
 	# Some precious things are worn, not kept in the chest: they can be picked from a sleeve.
 	for d in sim.cast:
 		for it in d.items:
@@ -562,6 +570,13 @@ func record_for(it: Dictionary) -> Dictionary:
 	return {}
 
 
+func latest_record(it: Dictionary) -> Dictionary:
+	for i in range(thefts.size() - 1, -1, -1):
+		if thefts[i].item == it:
+			return thefts[i]
+	return {}
+
+
 func do_theft(thief, victim, selected_id := -1) -> void:
 	if thief.carrying != null:
 		return
@@ -580,10 +595,11 @@ func do_theft(thief, victim, selected_id := -1) -> void:
 	var method: String = thief.scheme.get("method", "empty_room")
 	if method == "" or method == "pickpocket":
 		method = "empty_room"
+	if not keepsake_at(best, sim.item_world.chest_of(victim.id)) or not sim.item_world.move(best.item_id, sim.item_world.pouch_of(thief.id), thief.id, "steal"):
+		return
 	var rec := _new_record(thief, victim, best, method)
 	best["location"] = "carried by " + thief.short_name()
 	thief.carrying = best
-	sim.item_world.locate_keepsake(best,sim.item_world.pouch_of(thief.id),thief.id,"steal")
 	thief.scheme["stage"] = "carrying"
 	thief.scheme["item_id"] = best["id"]
 	thief.add_memory("Took %s's %s from their chest." % [victim.short_name(), best["name"]], 0.9)
@@ -660,9 +676,11 @@ func _pickpocket(thief, victim) -> void:
 
 ## Caught red-handed (§14 point 4): the item goes straight back and the Hall skips the trial.
 func _caught_in_act(thief, catcher, victim, it: Dictionary, rec: Dictionary) -> void:
+	var destination: String = sim.item_world.worn_by(victim.id) if rec.method == "pickpocket" else sim.item_world.chest_of(victim.id)
+	if not keepsake_at(it, destination) and not sim.item_world.move(it.item_id, destination, victim.id, "recover"):
+		return
 	stats["caught"] += 1
 	it["location"] = "worn" if rec["method"] == "pickpocket" else "chest"
-	sim.item_world.locate_keepsake(it,sim.item_world.worn_by(victim.id) if it.location=="worn" else sim.item_world.chest_of(victim.id),victim.id,"recover")
 	rec["resolved"] = true
 	rec["discovered"] = true
 	thief.scheme = {}
@@ -700,10 +718,16 @@ func hide_loot(thief) -> void:
 	if it == null:
 		return
 	var sc: Dictionary = thief.scheme
-	var st: Dictionary = sc.get("stash", _choose_stash(thief))
+	var st: Dictionary = sc.get("stash", {})
+	if st.is_empty() or thief.tile != st.tile or not keepsake_at(it, sim.item_world.pouch_of(thief.id)):
+		return
+	var container: String = "stash:" + str(st.id)
+	if not sim.item_world.containers.has(container):
+		sim.item_world.add_container(container, "hidden")
+	if not sim.item_world.move(it.item_id, container, thief.id, "hide"):
+		return
 	it["location"] = "hidden in " + st["name"] if not str(st["id"]).begins_with("mattress") else "hidden " + st["name"]
 	it["stash"] = st["id"]
-	sim.item_world.locate_keepsake(it,"stash:" + str(st.id),thief.id,"hide")
 	thief.carrying = null
 	sc["stage"] = "done"
 	stats["stashed"] += 1
@@ -716,9 +740,9 @@ func hide_loot(thief) -> void:
 	sim.log_event("%s hides the %s in %s. Grudge eases." % [sim.link(thief), it["name"], st["name"]], false)
 	# Someone may have seen them poking around there.
 	for o in sim.cast:
-		if o != thief and active(o) and not o.asleep and dist(o.tile, thief.tile) <= 5 and sim.map.in_view(o.tile, thief.tile) and rng.randf() < 0.25 + 0.3 * o.tv("curiosity") - thief.fortune:
+		if o != thief and active(o) and not o.asleep and dist(o.tile, thief.tile) <= 2 and sim.map.in_view(o.tile, thief.tile) and rng.randf() < 0.25 + 0.3 * o.tv("curiosity") - thief.fortune:
 			o.beliefs["stash:%d" % it["id"]] = {"kind": "stash", "who": thief.id, "stash": st["id"], "where": st["name"], "source": "saw it"}
-			sim.log_event("%s notices %s poking around %s." % [sim.link(o), sim.link(thief), st["name"]], false)
+			sim.log_event("%s sees %s hide the %s at %s." % [sim.link(o), sim.link(thief), it.name, st.name], false)
 	thief.scheme = {}
 
 
@@ -727,10 +751,13 @@ func _plant(thief, target) -> void:
 	if it == null:
 		thief.scheme = {}
 		return
+	if thief.tile != target.bed_tile or not keepsake_at(it, sim.item_world.pouch_of(thief.id)):
+		return
 	if sim.wardrobe.used(target) >= sim.wardrobe.CAPACITY:
 		thief.scheme = {"type":"steal","stage":"carrying","target":it.owner,"owner":it.owner}
 		return
-	sim.item_world.locate_keepsake(it,sim.item_world.chest_of(target.id),thief.id,"plant")
+	if not sim.item_world.move(it.item_id, sim.item_world.chest_of(target.id), thief.id, "plant"):
+		return
 	it["location"] = "planted in %s's chest" % target.short_name()
 	it["stash"] = "chest:%d" % target.id
 	thief.carrying = null
@@ -898,7 +925,7 @@ func _investigate(victim, it: Dictionary) -> void:
 	if victim.beliefs.has(key):
 		var b: Dictionary = victim.beliefs[key]
 		add.call(int(b["thief"]), 2.0 if b["source"] == "saw it" else 1.5)
-		clues.append({"kind": "witness", "text": "%s (%s)" % [sim.by_id[b["thief"]].short_name(), b["source"]], "who": b["thief"], "weight": 1.0})
+		clues.append({"kind": "witness" if b.source == "saw it" else "hearsay", "text": "%s (%s)" % [sim.by_id[b["thief"]].short_name(), b["source"]], "who": b["thief"], "witness": victim.id, "weight": 1.0 if b.source == "saw it" else 0.4})
 	# Footprints in the dust that don't belong to anyone who sleeps in this room.
 	var p0 := _foreign_prints(victim)
 	if not p0.is_empty():
@@ -1099,11 +1126,13 @@ func _confront(d, s) -> Array:
 		var cave: float = (1.0 - s.tv("courage")) * 0.4 + s.tv("honesty") * 0.4 + minf(float(p["conf"]), 3.0) * 0.1
 		if rng.randf() < cave:
 			say(s, "confess")
-			_return_item(it, d, "%s hands back the %s, red to the ears." % [sim.link(s), it["name"]])
+			if s.carrying == it and keepsake_at(it, sim.item_world.pouch_of(s.id)):
+				s.scheme = {}
+				ground_returns[s.id] = it.id
+				sim.log_event("%s agrees to take the %s back to its chest." % [sim.link(s), it.name], true)
 			s.face -= 0.2
 			var r: Dictionary = d.rel_to(s.id)
 			r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.3)
-			rec["resolved"] = true
 			if d.tv("kindness") < 0.5 and rng.randf() < 0.5:
 				sim.law.file_case(d, s, "theft", it, p["clues"] + [{"kind": "confession", "text": "confessed to me", "weight": 3.0}], false)
 			return []
@@ -1133,18 +1162,55 @@ func brawl(a, b, audience: Array) -> void:
 	sim.law.brawl(a, b, audience)
 
 
-func _return_item(it: Dictionary, owner, line: String) -> void:
-	if it["location"] == "on the ground" and sim.gear != null:
-		sim.gear.remove_ground_valuable(it)
+## Verify both the ledger holder and its container membership.
+func keepsake_at(it: Dictionary, container: String) -> bool:
+	var physical = sim.item_world.get_item(it.get("item_id", ""))
+	return physical != null and not physical.destroyed and physical.holder == container and sim.item_world.containers.has(container) and physical.id in sim.item_world.containers[container].items
+
+
+## Call only after a physical search/inspection at the source.
+func collect_keepsake(d, it: Dictionary, container: String) -> bool:
+	if not active(d) or d.asleep or d.fight != null or d.carrying != null or not keepsake_at(it, container):
+		return false
+	var source_tile := Vector2i(-1, -1)
+	if container.begins_with("chest:") or container.begins_with("stash:mattress:"):
+		var who = sim.by_id.get(int(container.get_slice(":", container.get_slice_count(":") - 1)))
+		if who != null:
+			source_tile = who.bed_tile
+	elif container.begins_with("stash:"):
+		for st in stashes:
+			if "stash:" + st.id == container:
+				source_tile = st.tile
+				break
+	if source_tile != d.tile:
+		return false
+	if not sim.item_world.move(it.item_id, sim.item_world.pouch_of(d.id), d.id, "recover"):
+		return false
+	d.carrying = it
+	it.location = "carried by " + d.short_name()
+	it.stash = ""
 	it.erase("set_down_by")
-	it["location"] = "worn" if WORN_ITEMS.has(it["name"]) and record_method(it) == "pickpocket" else "chest"
-	it["stash"] = ""
-	it["missed"] = false
-	sim.item_world.locate_keepsake(it,sim.item_world.worn_by(owner.id) if it.location=="worn" else sim.item_world.chest_of(owner.id),owner.id,"return")
-	for o in sim.cast:
-		if o.carrying == it:
-			o.carrying = null
-	_finish_return(it,owner,line)
+	return true
+
+
+## Deposit a carried object into its owner's anchored chest, never a remote
+## chest. Capacity and actual source custody are checked before any mutation.
+func deposit_return(d, owner, it: Dictionary, line: String) -> bool:
+	if not active(d) or d.asleep or d.fight != null or dist(d.tile, owner.bed_tile) > 1 or not sim.map.in_view(d.tile, owner.bed_tile):
+		return false
+	if d.carrying != it or it.owner != owner.id or not keepsake_at(it, sim.item_world.pouch_of(d.id)):
+		return false
+	if sim.wardrobe.used(owner) >= sim.wardrobe.CAPACITY:
+		return false
+	if not sim.item_world.move(it.item_id, sim.item_world.chest_of(owner.id), d.id, "return"):
+		return false
+	d.carrying = null
+	it.location = "chest"
+	it.stash = ""
+	it.missed = false
+	it.erase("set_down_by")
+	_finish_return(it, owner, line)
+	return true
 
 
 func _finish_return(it: Dictionary,owner,line: String) -> void:
@@ -1211,6 +1277,9 @@ func _search_spot(d, spot_id: String, spot_name: String) -> void:
 	for it in found:
 		var owner = sim.by_id[it["owner"]]
 		if owner == d:
+			if not collect_keepsake(d, it, container_id):
+				continue
+			ground_returns[d.id] = it.id
 			stats["found"] += 1
 			say(d, "found_own", {"item": it["name"]})
 			var stealth: bool = not p.is_empty() and p["action"] == "steal_back"
@@ -1218,11 +1287,11 @@ func _search_spot(d, spot_id: String, spot_name: String) -> void:
 			if stealth:
 				stats["stolen_back"] += 1
 				sim.log_event("%s quietly takes their %s back from %s." % [sim.link(d), it["name"], spot_name], false)
-				_return_item(it, d, "%s has their %s back. Nobody knows how." % [sim.link(d), it["name"]])
+				sim.log_event("%s pockets their missing %s." % [sim.link(d), it.name], false)
 				if not rec.is_empty():
 					sim.by_id[rec["thief"]].set_meta("lost_loot", it["id"])
 			else:
-				_return_item(it, d, "%s finds their missing %s in %s!" % [sim.link(d), it["name"], spot_name])
+				sim.log_event("%s recovers their missing %s in %s!" % [sim.link(d), it.name, spot_name], true)
 				# Found in someone's things: that is evidence.
 				if spot_id.begins_with("chest:") or spot_id.begins_with("mattress:"):
 					var sid := int(spot_id.split(":")[1])
@@ -1252,7 +1321,8 @@ func notice_ground_valuable(d, tile: Vector2i) -> void:
 			_collect_trophy(d,tile,int(entry.uid))
 			return
 		if d == owner:
-			_return_item(item, owner, "%s spots their missing %s on the ground and takes it back." % [sim.link(d), item["name"]])
+			if d.tile == tile and sim.gear.pick_up(d, tile, int(entry.uid)).ok:
+				ground_returns[d.id] = item.id
 			return
 		var reaction := _ground_reaction(d, owner, item, tile)
 		if reaction == "leave":
@@ -1342,15 +1412,16 @@ func _plan_ground_return(finder) -> Array:
 	if item == null or item["id"] != ground_returns.get(finder.id, -1):
 		return []
 	var owner = sim.by_id[item["owner"]]
-	var target: Vector2i = owner.bed_tile if owner.gone or owner.dead else owner.tile
-	var stop_range := 0 if owner.gone or owner.dead else 1
+	var to_chest: bool = not item.get("trophy", false) or owner.gone or owner.dead
+	var target: Vector2i = owner.bed_tile if to_chest else owner.tile
+	var stop_range := 0 if to_chest else 1
 	if dist(finder.tile, target) <= stop_range:
 		if item.get("trophy",false) and not owner.gone and not owner.dead and (owner.asleep or owner.is_down() or owner.fight!=null or owner.carrying!=null):
 			return []
 		return [{"act": "return_valuable", "mins": 2.0, "text": "Returning the " + item["name"],
 			"done": _deliver_ground_valuable.bind(finder, owner, int(item["id"]))}]
 	var best: Array = []
-	var stops: Array = [Vector2i.ZERO] if owner.gone or owner.dead else [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	var stops: Array = [Vector2i.ZERO] if to_chest else [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 	for offset in stops:
 		var path: Array = sim.map.find_path(finder.tile, target + offset)
 		if not path.is_empty() and (best.is_empty() or path.size() < best.size()):
@@ -1362,8 +1433,11 @@ func _plan_ground_return(finder) -> Array:
 
 func _deliver_ground_valuable(finder, owner, item_id: int) -> void:
 	var item = finder.carrying
-	var target: Vector2i = owner.bed_tile if owner.gone or owner.dead else owner.tile
-	if item == null or int(item["id"]) != item_id or dist(finder.tile, target) > (0 if owner.gone or owner.dead else 1):
+	if item == null:
+		return
+	var to_chest: bool = not item.get("trophy", false) or owner.gone or owner.dead
+	var target: Vector2i = owner.bed_tile if to_chest else owner.tile
+	if item == null or int(item["id"]) != item_id or dist(finder.tile, target) > (0 if to_chest else 1):
 		return
 	if item.get("trophy",false):
 		if finder.asleep or not active(finder) or finder.fight!=null:
@@ -1390,7 +1464,8 @@ func _deliver_ground_valuable(finder, owner, item_id: int) -> void:
 		item.erase("set_down_by")
 		_finish_return(item,owner,"%s brings %s's %s back." % [sim.link(finder),sim.link(owner),item.name])
 	else:
-		_return_item(item, owner, "%s brings %s's %s back." % [sim.link(finder), sim.link(owner), item["name"]])
+		if not deposit_return(finder, owner, item, "%s deposits %s's %s in their chest." % [sim.link(finder), sim.link(owner), item.name]):
+			return
 	ground_returns.erase(finder.id)
 	owner.add_affection(finder, 0.15)
 	owner.add_memory("%s brought back my %s." % [finder.short_name(), item["name"]], 0.65)
@@ -1408,14 +1483,16 @@ func _maybe_stumble_on_stash(d) -> void:
 		for s in stashes:
 			if s["id"] == sid:
 				st = s
-		if st.is_empty() or dist(d.tile, st["tile"]) > 1:
+		if st.is_empty() or d.tile != st["tile"] or d.carrying != null or not keepsake_at(it, "stash:" + sid):
 			continue
 		var rec := record_for(it)
 		if not rec.is_empty() and int(rec["thief"]) == d.id:
 			continue
 		if rng.randf() < 0.04 + 0.08 * d.tv("curiosity"):
 			if int(it["owner"]) == d.id:
-				_return_item(it, d, "%s stumbles on their own missing %s in %s!" % [sim.link(d), it["name"], st["name"]])
+				if collect_keepsake(d, it, "stash:" + sid):
+					ground_returns[d.id] = it.id
+					sim.log_event("%s recovers their missing %s in %s." % [sim.link(d), it.name, st.name], true)
 			else:
 				_found_other(d, it, st["name"])
 
@@ -1427,21 +1504,18 @@ func _found_other(d, it: Dictionary, where: String) -> void:
 	var rec := record_for(it)
 	if rec.is_empty():
 		return
-	if knows and (d.tv("honesty") > 0.45 or d.tv("greed") < 0.4):
-		_return_item(it, owner, "%s finds %s's %s hidden in %s and gives it back." % [sim.link(d), sim.link(owner), it["name"], where])
-		owner.add_affection(d, 0.3)
-		d.face += 0.1
-		# The find is a clue: who was seen near that place?
-		d.beliefs["found:%d" % it["id"]] = {"kind": "stash", "who": rec["thief"], "stash": it.get("stash", ""), "where": where, "source": "found it"}
+	var sid: String = it.stash
+	var container: String = sid if sid.begins_with("chest:") else "stash:" + sid
+	if not collect_keepsake(d, it, container):
 		return
-	# Finders keepers: now the finder is a thief too.
-	var nrec := _new_record(d, owner, it, "found")
-	rec["resolved"] = true
-	it["location"] = "hidden under %s's mattress" % d.short_name()
-	it["stash"] = "mattress:%d" % d.id
-	sim.item_world.locate_keepsake(it,"stash:" + it.stash,d.id,"hide")
-	nrec["clues"].append({"kind": "scent", "tag": scents_of(d, 240.0)[-1], "t": sim.total_minutes})
-	sim.log_event("%s finds a %s in %s and keeps it." % [sim.link(d), it["name"], where], false)
+	if knows and (d.tv("honesty") > 0.45 or d.tv("greed") < 0.4):
+		ground_returns[d.id] = it.id
+		sim.log_event("%s recovers %s's %s in %s and intends to return it." % [sim.link(d), sim.link(owner), it.name, where], true)
+		return
+	rec.resolved = true
+	_new_record(d, owner, it, "found")
+	d.scheme = {"type": "steal", "target": owner.id, "owner": owner.id, "stage": "carrying"}
+	sim.log_event("%s picks up a %s in %s and intends to keep it." % [sim.link(d), it.name, where], true)
 
 
 # ---------------------------------------------------------------- inspect text

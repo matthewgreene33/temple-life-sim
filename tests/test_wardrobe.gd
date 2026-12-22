@@ -95,10 +95,15 @@ func test_hollow_log_does_not_loot_a_different_stash() -> void:
 	var it = p.items.front()
 	it.location = "hidden in a rice jar"
 	it.stash = "rice_jar"
+	s.item_world.add_container("stash:rice_jar", "hidden")
+	assert_true(s.item_world.move(it.item_id, "stash:rice_jar", p.id, "hide"))
+	p.tile = s.map.HIDE_SPOT
 	s.mode._do_search_log()
 	assert_eq(p.carrying,null)
 	it.location = "hidden in a hollow log"
 	it.stash = "log"
+	s.item_world.add_container("stash:log", "hidden")
+	assert_true(s.item_world.move(it.item_id, "stash:log", p.id, "hide"))
 	s.mode._do_search_log()
 	assert_eq(p.carrying,it)
 	assert_eq(it.stash,"")
