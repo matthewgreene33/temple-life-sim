@@ -303,6 +303,10 @@ func test_talk_follows_a_moving_target() -> void:
 		if not moved and p.tile != start:
 			moved = true
 			who.tile = start + Vector2i(4, 3)   # they wander off mid-walk
+			m._auto_direction()
+			assert_false(m._walk_path.is_empty(), "still en route")
+			if not m._walk_path.is_empty():
+				assert_eq(sim.crime.dist(m._walk_path.back(),who.tile),1,"reroute immediately, before reaching the old tile")
 		guard += 1
 	assert_eq(sim.conversations.partner(), who, "the player catches up to the selected person")
 	assert_not_null(m._conversation_panel, "the conversation UI opens")

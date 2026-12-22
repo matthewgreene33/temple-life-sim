@@ -1383,6 +1383,7 @@ func _plan_path() -> void:
 			goal = _pending["goal"]
 	elif _pending.has("who"):
 		goal = _pending["who"].tile
+		_pending["seen"] = goal   # Track the target tile used for this route, including the first one.
 	elif _pending.has("tile"):
 		goal = _pending["tile"]
 	if _pending.get("near", false) and not _pending.has("goal"):
@@ -1406,8 +1407,7 @@ func _auto_direction() -> Vector2:
 		var o = _pending["who"]
 		if absi(o.tile.x - player.tile.x) + absi(o.tile.y - player.tile.y) <= 1:
 			_walk_path.clear()
-		elif _walk_path.is_empty() or _pending.get("seen", o.tile) != o.tile:
-			_pending["seen"] = o.tile   # they moved: chase their current tile
+		elif _walk_path.is_empty() or _pending.get("seen") != o.tile:
 			_plan_path()
 	# A tile on the way counts as reached once we are on it (corners get cut); the last one once we
 	# are at its middle.
