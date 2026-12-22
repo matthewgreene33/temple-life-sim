@@ -50,6 +50,7 @@ func test_simulated_season() -> void:
 	assert_true(bad.is_empty(), "invariants broken: %s" % str(bad.keys().slice(0, 8)))
 	assert_eq(sim.day(), DAYS + 1, "clock reached the next day")
 	var away: int = sim.kin.away.size() + sim.kin.gone.size() + sim.kin.dead.size() if sim.get("kin") != null else 0
+	away += H.on_escort(sim).size()   # off the map on an Elders' escort, still alive and in the Season
 	assert_eq(sim.cast.size() + away, 13, "nobody vanished (people leave by letter or die, and both are accounted for)")
 	assert_gte(sim.beasts_seen, 1, "the day-2 beast came through the gate")
 	assert_gte(sim.notices.size(), 1, "notices were pinned on the board")
