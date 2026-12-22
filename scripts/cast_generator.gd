@@ -14,7 +14,7 @@ const GIVEN := ["Wen", "Jun", "Mei", "Bao", "Ming", "Hua", "Lan", "Yun", "Tao", 
 const TRAITS := ["courage", "diligence", "pride", "greed", "piety", "sociability", "honesty", "temper", "curiosity", "kindness"]
 const HOMES := ["the river delta", "the northern steppe", "a salt-merchant town", "the southern hills",
 	"the capital", "a fishing village", "a mountain hamlet", "a tea plantation"]
-const QUIRKS := ["always counts the koi", "hums while sweeping", "sleeps with a knife under the pillow",
+const QUIRKS := ["always counts the koi", "hums while sweeping", "sleeps with a clenched fist",
 	"bows too deeply", "collects pebbles", "talks to objects", "eats rice one grain at a time",
 	"never sits with their back to a door", "cracks knuckles before every task", "names every broom",
 	"sneezes at incense", "walks only on the cracks", "keeps a dream diary", "laughs at own jokes first"]

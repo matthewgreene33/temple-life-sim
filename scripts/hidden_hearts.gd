@@ -257,6 +257,10 @@ func _setup_night_blade(d) -> void:
 		target = others[0]
 	d.fighting = maxf(d.fighting, rng.randf_range(0.55, 0.75))
 	h["data"] = {"target": target.id, "smoke": false, "night": -1, "tries": 0}
+	var knife = sim.gear.make("knife")
+	h.data["knife_uid"] = knife.uid
+	if sim.gear.receive(d,knife)=="":
+		sim.gear._to_ground(d.tile,knife)
 	_goal(h, "strike", "Strike down %s" % target.short_name())
 	_goal(h, "unseen", "Never be unmasked")
 	_announce(h, d, " hired to kill %s" % target.short_name())
@@ -342,7 +346,7 @@ func _free_time() -> bool:
 ## offence: a word.gd offence id; anyone who sees it may run to an Elder. "" = only suspicion.
 func _witness(h: Dictionary, actor, radius: int, what: String, offence: String = "") -> void:
 	for d in sim.cast:
-		if d == actor or d.is_down():
+		if d == actor or d.is_down() or d.gone or d.dead:
 			continue
 		if _dist(d.tile, actor.tile) > radius or not sim.map.in_view(d.tile, actor.tile):
 			continue
@@ -621,7 +625,7 @@ func plan_for(d, key: String) -> Array:
 		"season:h:strike":
 			data["night"] = _night_key()
 			var target = _by(int(data["target"]))
-			if target == null:
+			if target == null or target.gone or target.dead or _knife_slot(h,d)=="":
 				return []
 			var steps: Array = []
 			if not data["smoke"]:
@@ -1274,11 +1278,39 @@ func _smoke(h: Dictionary, d) -> void:
 	_witness(h, d, 3, "lighting rags in the Woodshed", "arson")
 
 
+func _knife_slot(h: Dictionary,d) -> String:
+	var uid: int = int(h.data.get("knife_uid",-1))
+	for slot in ["hand","offhand"]:
+		var it = sim.gear.hand_of(d) if slot=="hand" else sim.gear.offhand_of(d)
+		if it!=null and it.kind=="knife" and it.uid==uid:
+			return slot
+	for it in sim.gear.sleeve_of(d):
+		if it.kind=="knife" and it.uid==uid:
+			return "sleeve:%d" % uid
+	return ""
+
+
+func _ready_night_knife(h: Dictionary,d) -> bool:
+	var slot := _knife_slot(h,d)
+	if slot=="hand":
+		return true
+	if slot=="offhand":
+		return sim.gear.swap_hands(d).ok
+	if slot.begins_with("sleeve:"):
+		var held = sim.gear.hand_of(d)
+		if held!=null:
+			if sim.gear.offhand_of(d)!=null or sim.gear.two_handed(held):
+				return false
+			sim.gear.offhands[d.id]=sim.gear._take_off(d,"hand")
+		return sim.gear.from_sleeve(d,int(h.data.knife_uid)).ok
+	return false
+
+
 func _stalk(h: Dictionary, d) -> Array:
 	var target = _by(int(h["data"]["target"]))
-	if target == null or target.is_down():
+	if target == null or target.gone or target.dead or target.is_down() or d.gone or _knife_slot(h,d)=="":
 		return []
-	var strike := {"act": "strike", "mins": 1.0, "text": "Drawing a thin black knife",
+	var strike := {"act": "strike", "mins": 1.0, "text": "Reaching for the knife",
 		"cover": "Sleepwalking?", "done": _strike.bind(h, d)}
 	if sim.drag_distress_enabled and target.asleep:
 		var hiding_place: Vector2i = sim.map.HIDE_SPOT
@@ -1292,7 +1324,7 @@ func _stalk(h: Dictionary, d) -> Array:
 
 
 func _drag_night_target(h: Dictionary, d, target, hiding_place: Vector2i, fallback: Dictionary) -> Array:
-	if _dist(d.tile, target.tile) > 1 or target.dead or target.gone:
+	if _dist(d.tile, target.tile) > 1 or target.dead or target.gone or d.gone or _knife_slot(h,d)=="":
 		return []
 	if not target.asleep or d.tile == hiding_place or sim.map.find_path(d.tile, hiding_place).is_empty():
 		return [fallback]
@@ -1312,25 +1344,32 @@ func _finish_night_drag(h: Dictionary, d, target, hiding_place: Vector2i) -> voi
 
 func _strike(h: Dictionary, d, dragged := false) -> void:
 	var target = _by(int(h["data"]["target"]))
-	if target == null:
+	if target == null or target.gone or target.dead or target.fight!=null or d.gone or d.dead or d.is_down() or d.fight!=null:
 		return
 	h["data"]["tries"] = int(h["data"]["tries"]) + 1
-	if _dist(target.tile, d.tile) > 1:
+	if _dist(target.tile, d.tile) > 1 or not sim.map.in_view(target.tile,d.tile):
 		sim.log_event("%s reaches the bedside, but %s is not there." % [d.label(), target.label()], false)
+		return
+	if not _ready_night_knife(h,d):
 		return
 	var chance: float = 0.45 + 0.4 * d.fighting - 0.3 * target.fighting + (0.15 if target.asleep else 0.0)
 	if sim.roll(d, clampf(chance, 0.15, 0.9)):
 		if not dragged:
 			target.take_hit("cut", 1.4)
-		fallen[target.id] = true
-		_set_done(h, "strike")
 		if dragged:
 			sim.word.kill(d, target)
 		else:
-			sim.log_event("[color=#ff6060][b]%s is found in a pool of blood, struck down in the dark.[/b][/color] A thin black knife lies by the bed." % target.label(), true)
-		season.add_moment("%s was struck down by a Night Blade." % target.short_name(), 0.95, "death", [target.id])
-		if not dragged:
-			_witness(h, d, 4, "standing over a bed with a knife", "armed_assault")
+			_witness(h, d, 4, "standing with a knife", "armed_assault")
+		if target.is_down():
+			fallen[target.id] = true
+			_set_done(h, "strike")
+		var knife = sim.gear.hand_of(d)
+		if knife!=null and knife.uid==int(h.data.knife_uid):
+			sim.gear.drop(d,"hand")
+			sim.log_event("A thin black knife falls to the ground near %s." % target.label(), true)
+		sim.log_event("%s is struck in the dark." % target.label(),true)
+		if target.is_down():
+			season.add_moment("%s was struck down by a Night Blade." % target.short_name(), 0.95, "death" if target.dead else "danger", [target.id])
 	else:
 		target.take_hit("cut", 0.2)
 		target.say("ASSASSIN!")

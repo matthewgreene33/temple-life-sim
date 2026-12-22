@@ -660,7 +660,9 @@ func test_night_blade_can_use_the_same_hostile_drag() -> void:
 	var hiding_place: Vector2i = sim.map.HIDE_SPOT
 	var fallback := {"act": "strike"}
 	var h: Dictionary = hearts._new_heart("night_blade", carrier)
-	h["data"] = {"target": patient.id, "tries": 0}
+	var knife: Dictionary = sim.gear.make("knife")
+	assert_ne(sim.gear.receive(carrier,knife),"","the staged assassin owns a real knife")
+	h["data"] = {"target": patient.id, "tries": 0,"knife_uid":knife.uid}
 	hearts._goal(h, "strike", "Night Blade assignment")
 	_set_next_drag_roll(carrier.rng, 0.0, 0.15)
 	var next: Array = hearts._drag_night_target(h, carrier, patient, hiding_place, fallback)
@@ -675,4 +677,5 @@ func test_night_blade_can_use_the_same_hostile_drag() -> void:
 		assert_true(patient.dead, "the existing Night Blade attack can resolve after transport")
 		assert_eq(patient.killer, carrier, "the ordinary death and witness system gets the culprit")
 		assert_true(hearts._is_done(h, "strike"), "the original Night Blade goal completes")
+		assert_true(sim.gear.ground.get(carrier.tile,[]).any(func(it):return it.uid==knife.uid),"the actual knife was left at the attack tile")
 	H.stop(sim)

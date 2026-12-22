@@ -27,6 +27,7 @@ const KINDS := {
 	"talisman": {"name": "talisman", "small": true},
 	"pill": {"name": "pill", "small": true},
 	"snack": {"name": "packed pickle snack", "small": true},
+	"knife": {"name": "thin black knife", "small": true},
 	"rat_bane": {"name": "rat bane dose", "small": true},
 	"wet_rag": {"name": "wet rag", "small": true},
 	"letter": {"name": "letter", "small": true},
@@ -794,6 +795,9 @@ static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, s
 				SwordSmith.draw_sheathed(ci, spec, at - dir * 8.0, at + dir * 8.0, 0.0, false, 0.9)
 				return
 			ci.draw_line(at - dir * 8.0, at + dir * 8.0, Color(0.30, 0.16, 0.10), 3.0)
+		"knife":
+			ci.draw_line(at-dir*3.0,at+dir*5.0,Color(0.30,0.31,0.34),2.0)
+			ci.draw_line(at-dir*3.0,at-dir*5.0,Color(0.14,0.10,0.08),2.0)
 		"talisman":
 			ci.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(4, 8)), Color(0.95, 0.85, 0.3))
 		"instrument":

@@ -511,6 +511,7 @@ const TOOLS := {
 	"broom": ["Broom sweep", "bruise", 0.85],
 	"bucket": ["Bucket bash", "bruise", 1.05],
 	"hatchet": ["Hatchet chop", "cut", 1.30],
+	"knife": ["Knife strike", "cut", 1.05],
 	"hoe": ["Hoe strike", "cut", 1.10],
 	"rake": ["Rake sweep", "bruise", 1.10],
 	"trowel": ["Trowel jab", "cut", 0.95],

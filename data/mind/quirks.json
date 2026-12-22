@@ -3,7 +3,7 @@
   "quirks": [
     {"text": "always counts the koi", "lines": ["(counting koi) ...seventeen, eighteen...", "One koi is missing. No, there it is."], "actions": {"sit_by_pond": 0.4}},
     {"text": "hums while sweeping", "lines": ["Hmm hm hmmm~", "(humming a village song)"], "actions": {"extra_chores": 0.1}},
-    {"text": "sleeps with a knife under the pillow", "lines": ["(pats sleeve where the knife is)"], "actions": {}},
+    {"text": "sleeps with a clenched fist", "lines": ["(clenches and unclenches a fist)"], "actions": {}},
     {"text": "bows too deeply", "lines": ["(bows until forehead nearly touch floor)", "Humble greeting! Very humble!"], "actions": {"curry_favour": 0.2}},
     {"text": "collects pebbles", "lines": ["Oh! Good pebble.", "(pockets another pebble)"], "actions": {"collect_pebbles": 0.5}},
     {"text": "talks to objects", "lines": ["Good morning, broom.", "Bell, you look tired today."], "actions": {"talk_to_object": 0.5}},

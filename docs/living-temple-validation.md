@@ -55,3 +55,33 @@ godot --headless --path . -s res://tools/watch_season.gd -- --seed=819 --out=/ab
 ```
 
 Read the daily snap JSON, feed JSONL, and ending report together. Claims about rumors, aspirations, lies and omens are beliefs or speech, not necessarily literal events.
+
+## Second complete Season, seed 4242 (source aa73d4d, before blade identity/knife refinements)
+
+| Evidence | Value |
+|---|---:|
+| End | Day 7, normal yearly Rite of Descending |
+| Events | 1,814 |
+| Snapshots, including start/end | 8 |
+| Gear objects start/end | 87 / 87 |
+| Keepsakes in containers | 24 |
+| Robe washes | 44 |
+| Shared-history events | 44 |
+| Completed callback conversations | 25 |
+| Audit disagreement count | 0 |
+| Animals at end | 2 temple cats, 1 owned crane, 1 owned frog |
+
+Day 1 at 6:55 p.m., Gao Rui befriended a crane named Dumpling (owner 3). Day 2 at 9:10 a.m., Lin Tao befriended a very large frog also named Dumpling (owner 5). The two lessons at 9:40 a.m. and 4:00 p.m. are backed by the animal's actual lesson count of 2 and its map tile in all later snapshots. These are small animal companions, not Great Beast taming. Four room-dusting commitments were kept in this run. The two runs did not establish every generated story as physical reality.
+
+## Latest focused validation
+
+On the food-sharing revision, 16 incident-conversation tests, 7 dropped-weapon tests, 5 visual-injury tests, 4 wardrobe tests and 2 snack-custody tests passed. The snack tests cover NPC's actual gift and the player's timed packing and consumption, including same-item custody. The broader save check initially found three replay fingerprint failures. A direct before/after diff isolated the cause to legendary blade IDs using a process-global counter. The fix (4fa0306) derives the identity from the seeded RNG state. One ID regression test and four restore/checksum tests passed after the fix, including the 962-minute replay. The older test driver still emits warnings about the obsolete journal command 'broom'; its feed and checksum nevertheless match.
+
+The Night Blade's assigned knife is now a real small Gear object, can be held or carried in a sleeve, and uses the ordinary tool attack rules in battle. It cannot strike an off-map target or resolve a strike without possessing that knife. A successful attack drops that same item on the map and only records a death if the target actually died. The generic knife-under-pillow quirk no longer invents a weapon.
+
+## More narrative grounding still needed
+
+- Visitors are real Visitor nodes and petition assignments are actual task records. Some petition results (child, red string, pears, granary creature) are currently abstract outcomes; they are not evidence of separately simulated items or NPCs.
+- Escort journeys have structured participants, route, injury and result data. The world outside the temple is not generally a fully walkable physical map. Mountain exploration reports are generated findings, not ground objects.
+- The Night Blade fix does not build off-map assassination. That would need structured off-map encounters and location evidence, not stale map coordinates.
+- Creative actions such as kites, strange pills, ghost hunting and inventions still contain textual details that need physical-system passes. Treat them as unverified until connected to objects or actual entities.
