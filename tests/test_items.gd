@@ -193,3 +193,15 @@ func test_relics_and_ruins() -> void:
 			fail("more than 3 Eternal in one Season")
 	assert_true(mem3.relics.size() <= 24, "pool is capped (%d)" % mem3.relics.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func test_forged_blade_identity_is_seeded_not_process_global() -> void:
+	var x := RandomNumberGenerator.new()
+	x.seed = 12345
+	var first = BladeForge.generate(x,1)
+	var second = BladeForge.generate(x,1)
+	assert_ne(first.id,second.id,"successive blades differ")
+	var y := RandomNumberGenerator.new()
+	y.seed = 12345
+	assert_eq(BladeForge.generate(y,1).id,first.id,"same blade identity after replay")
+	assert_eq(BladeForge.generate(y,1).id,second.id,"same second blade identity")
