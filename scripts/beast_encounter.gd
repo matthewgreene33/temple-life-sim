@@ -342,13 +342,17 @@ func take_pending_beast():
 	return b
 
 
-func arrival_text(b) -> String:
-	var how := "comes through the Mountain Gate"
+func arrival_facts(b) -> Dictionary:
 	match D.BASES[b.base_id]["arrive"]:
 		"well":
-			how = "heaves itself up out of the well"
+			return {"place":"well", "action":"heaves itself up out of the well"}
 		"sky":
-			how = "drops out of the sky into the courtyard"
+			return {"place":"courtyard", "action":"drops out of the sky into the courtyard"}
+	return {"place":"gate", "action":"comes through the Mountain Gate"}
+
+
+func arrival_text(b) -> String:
+	var how: String = arrival_facts(b).action
 	var again := " It has come back." if b.visits > 1 else ""
 	var rival = sim.by_id.get(b.escort_rival)
 	if rival != null and not rival.dead and not rival.gone and sim.cast.has(rival):

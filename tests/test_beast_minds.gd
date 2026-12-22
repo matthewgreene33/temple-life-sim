@@ -18,6 +18,11 @@ func test_every_beast_arrives_with_a_goal() -> void:
 			fail("sim did not start")
 			return
 		var b = _summon(sim)
+		var arrival: Dictionary = sim.chronicle.moments.filter(func(m): return m.kind == "beast_arrives").back()
+		assert_true(arrival.actors.is_empty(), "no arbitrary witnesses")
+		assert_eq(arrival.subs.tile,str(b.tile))
+		var place := "gate" if b.tile == sim.map.GATE_INSIDE else ("well" if b.tile == sim.map.WELL_SIDE else "courtyard")
+		assert_eq(arrival.place,place)
 		assert_not_null(b.brain, "the beast has a mind")
 		assert_ne(b.brain.goal, "", "it came for something")
 		assert_ne(b.brain.intent_text(), "", "the player can read what it wants")

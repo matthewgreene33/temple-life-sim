@@ -763,12 +763,13 @@ func summon_beast(unsealer = null, release_tile := Vector2i.ZERO) -> void:
 			sim.chronicle.record("beast_unsealed", 0.95, [unsealer], {"beast": beast.beast_name, "body": beast.base_id, "tile": str(release_tile)})
 		return
 	beast.set_arrival()
+	var facts: Dictionary = enc.arrival_facts(beast)
 	sim.log_event(enc.arrival_text(beast), true)
 	sim.log_event("[i]%s. %s[/i]" % [beast.title, beast.legend], true)
 	if sim.minds != null:
-		sim.minds.notice_all(["beast", "blood"], "A %s came through the Mountain Gate." % beast.beast_name, 0.5)
+		sim.minds.notice_all(["beast", "blood"], "A %s %s." % [beast.beast_name, facts.action], 0.5)
 	if sim.chronicle != null:
-		sim.chronicle.record("beast_arrives", 0.95, sim.cast.slice(0, 3), {"beast": beast.beast_name, "body": beast.base_id}, "gate")
+		sim.chronicle.record("beast_arrives", 0.95, [], {"beast": beast.beast_name, "body": beast.base_id, "line": facts.action, "tile": str(beast.tile)}, facts.place)
 	sim.notices.append({"kind": "warning", "title": "WARNING", "by": "the Gatekeeper",
 		"text": "WARNING. %s (is very bad) is in the temple. Very big. Is not a pilgrim. Brave ones, take staff. Others, please to hide." % beast.beast_name})
 	sim.notices_version += 1

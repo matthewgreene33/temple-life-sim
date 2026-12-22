@@ -3,6 +3,18 @@
 
 ## Latest verified checkpoint
 
+Resume at the branch tip. Commit 7e3d6b6 registers sealed tools and gourds,
+requires physical confiscation and separates local unsealing from arrivals.
+The follow-up uses one arrival description for feed, notice to minds and
+Chronicle. Keep the true release tile and actor. Never pick filler witnesses.
+
+Next, migrate scripts/kin/ghosts.gd _guide to physical recovery and registered
+treasure. For debt theft, crime.hide_loot clears the scheme before letters.tick_sell
+normally sees it. That old sale loop would pay for every hidden item belonging
+to the victim. A real sale needs the specific stolen ID, retrieval and a meeting
+with the porter. Do not enable the label-based loop. Rerun strict Seasons and
+replay on the new tip before release testing.
+
 Source 4e9329af8fef1c97bd3b013cb243c7048c8dfd33 fixed the minute-2040
 letter failure and the missing player stop in the journal. Read the latest
 section of living-temple-validation.md and SIMULATION_INTEGRITY.md. Earlier

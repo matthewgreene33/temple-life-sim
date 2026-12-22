@@ -67,9 +67,10 @@
       "{a} challenge {b}. {b} say no. The temple remember this longer than any duel."
     ],
     "beast_arrives": [
-      "A {beast} come through the Mountain Gate. It is not here to pray.",
-      "The {beast} arrive. Disciples is discover new speeds of running.",
-      "Through the gate: {beast}. Bells, shouting, one dropped bowl."
+      "A {beast} {line}."
+    ],
+    "beast_unsealed": [
+      "{a} breaks the seal and frees the {beast}."
     ],
     "beast_slain": [
       "The {beast} is slain by {heroes}. Tonight, extra pickle for everybody.",

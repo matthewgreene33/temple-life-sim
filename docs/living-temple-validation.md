@@ -276,3 +276,18 @@ six-minute active outdoor excursion replay. The older test driver still
 warns about its obsolete broom command. Mail delivery is a scheduled
 inventory transfer. The porter does not yet walk to each bed. The previous
 full gate was stopped after 41 passing tests when the source changed.
+
+## December 22 — physical seals and Chronicle
+
+Godot 4.8 headless at 7e3d6b6 passed 13 tests with filters seal,
+test_letter_custody, test_live_severed_trophy, test_spill_stains and
+test_every_beast_arrives. The confiscation fixture verifies remote denial,
+nearby custody, stale access denial and ItemWorld integrity. Release checks
+the tile, a separate Chronicle event and unchanged gate notice count.
+
+The follow-up passed all five tests matching test_every_beast_arrives,
+test_partial_seals, test_every_voice, test_all_templates and test_show_opens.
+This includes two reruns. Arrival records check location, tile and absence
+of invented actors. The scroll smoke test does not establish visual quality.
+The earlier strict Season and replay predate these changes. Full release
+regression and Windows playtest remain open.
