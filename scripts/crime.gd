@@ -102,7 +102,13 @@ func _stash_tile(st: Dictionary) -> Vector2i:
 	var old: Vector2i = st["tile"]
 	match st["id"]:
 		"log":
-			return m.HIDE_SPOT
+			# HIDE_SPOT can be reassigned to a scenic secret place during
+			# generation. The hollow log is the actual Woodshed prop.
+			for tile in m.objects:
+				if m.objects[tile] == "log":
+					st["prop_tile"] = tile
+					return m.walkable_near(tile)
+			return Vector2i(-1, -1)
 		"woodpile":
 			return m.spot_in(["woodshed"], old, 1)
 		"rice_jar":
@@ -129,7 +135,8 @@ func setup(s) -> void:
 	rng = s.rng
 	var pool := STASH_POOL.duplicate(true)
 	for st in pool:
-		st["tile"] = _near(_stash_tile(st))
+		var tile := _stash_tile(st)
+		st["tile"] = _near(tile) if tile.x >= 0 else tile
 	Seeded.shuffle(pool, rng)
 	for st in pool:
 		if stashes.size() >= 4:
@@ -141,7 +148,7 @@ func setup(s) -> void:
 	# The map's interactive log must also be a registered hiding place.
 	if not stashes.any(func(st): return st.id == "log"):
 		for st in pool:
-			if st.id == "log":
+			if st.id == "log" and st.has("prop_tile") and sim.map.walkable(st.tile):
 				if stashes.size() >= 4:
 					stashes.pop_back()
 				stashes.append(st)

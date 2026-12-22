@@ -4,6 +4,7 @@ extends RefCounted
 var sim
 var pending := {}
 var settled := {}
+var inspections := {} # incident/witness -> a historical, directly observed custody fact
 const WINDOW := 15.0
 
 func _init(world) -> void:
@@ -98,7 +99,7 @@ func _can_return(thief,inc: Dictionary) -> bool:
 	if owner == null or sim.wardrobe.used(owner) >= sim.wardrobe.CAPACITY or it == null or it.id != inc.extra.item_id or it.owner != owner.id:
 		return false
 	var rec: Dictionary = sim.crime.record_for(it)
-	return not rec.is_empty() and rec.thief == thief.id and rec.id == inc.extra.get("theft_id",-1) \
+	return sim.crime.keepsake_at(it, sim.item_world.pouch_of(thief.id)) and not rec.is_empty() and rec.thief == thief.id and rec.id == inc.extra.get("theft_id",-1) \
 		and thief.tile.distance_to(owner.bed_tile) <= 1 and sim.map.in_view(thief.tile,owner.bed_tile)
 
 func _chore(thief, witness) -> Dictionary:
@@ -138,7 +139,7 @@ func _options(s: Dictionary) -> Dictionary:
 		if not e.asked:
 			rows.probe = ["Ask what they saw","What exactly did you see me do?"]
 		if not e.get("explained",false):
-			var detail := "I still have it. You can check." if a.carrying != null and a.carrying.id == inc.extra.item_id else "I’m not carrying it now."
+			var detail := "I still have it. You can check." if sim.conversations.restitution.carrying(a, inc) else "I’m not carrying it now."
 			rows.explain = ["Explain your side","You saw me take the %s, but let’s talk about what happens next. %s" % [e.item,detail]]
 		if not e.get("asked_price",false) and a.coins > 0:
 			rows.ask_price = ["Ask what silence would cost","What would it take for you to keep this between us?"]
@@ -166,6 +167,11 @@ func _options(s: Dictionary) -> Dictionary:
 		var when: String = sim.conversations.threads.time_label(sim.total_minutes+60)
 		rows.promise = ["Offer to put it back within an hour" if a == sim.mode.player else "Give them an hour to return it",
 			"Give me until %s to put the %s back. Check the chest then." % [when,e.item] if a == sim.mode.player else "Put the %s back by %s. I’ll check the chest then." % [e.item,when]]
+	if not e.get("inspected", false) and not inspections.has(Vector2i(inc.id,b.id)):
+		if a == sim.mode.player and sim.conversations.restitution.carrying(a, inc):
+			rows.inspect_item = ["Show the marked item", "Look. This is the %s I’m carrying." % e.item]
+		elif b == sim.mode.player:
+			rows.inspect_item = ["Ask to inspect the item", "Let me see the %s and its identifying mark." % e.item]
 	if _can_return(a,inc):
 		rows.restore = ["Put it back now" if a == sim.mode.player else "Insist they return it now",
 			"I’m putting the %s back. Please keep this between us." % e.item if a == sim.mode.player else "Put the %s back right now and I’ll keep quiet." % e.item]
@@ -207,6 +213,8 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 	var rel: Dictionary = b.rel_to(a.id)
 	var trust: float = rel.affection + 0.35 * rel.respect - rel.grudge
 	var resistance: float = 0.5 * b.tv("honesty") + 0.25 * b.tv("piety") + (0.35 if b.id == inc.victim else 0.0)
+	if key == "inspect_item" and (not c.available(a, true) or not c.available(b, true) or c._distance(a,b) > 2 or not c.obligations.nearby(a,b)):
+		return false
 	var delivery: Dictionary = s.get("_delivery",{})
 	trust += [0.03,0.07,-0.08][delivery.get("tone",0)] - (0.18 if delivery.get("volume",1) == 2 else 0.0)
 	c._line(s,p,line)
@@ -216,8 +224,24 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 		e.asked = true
 		var answer := "I saw you take the %s from %s’s chest." % [e.item,e.owner]
 		if p == b:
-			answer = "I still have it." if a.carrying != null and a.carrying.id == inc.extra.item_id else "I’m not carrying it anymore."
+			answer = "I still have it." if sim.conversations.restitution.carrying(a, inc) else "I’m not carrying it anymore."
 		c._line(s,npc,answer)
+		return true
+	if key == "inspect_item":
+		e.inspected = true
+		if not c.restitution.carrying(a, inc):
+			c._line(s,npc,"I don’t have that item here.")
+			return true
+		if p == b and a.tv("honesty") + a.rel_to(b.id).affection < 0.45:
+			c._line(s,npc,"No. I’m not showing you my pouch.")
+			return true
+		var item: Dictionary = a.carrying
+		var physical = sim.item_world.get_item(item.item_id)
+		inspections[Vector2i(inc.id,b.id)] = {"incident": inc.id, "theft": inc.extra.get("theft_id",-1), "observer": b.id,
+			"holder": a.id, "item_id": physical.id, "mark": physical.mark, "minute": sim.total_minutes, "tile": a.tile}
+		b.add_memory("I inspected the %s that %s was carrying." % [item.name,a.short_name()],0.65)
+		c._line(s,npc,("I recognize the mark: %s. You still need to put it back." if p == a else "Here it is. The mark is %s.") % physical.mark)
+		sim.log_event("%s examines the marked %s in %s's possession." % [sim.link(b),item.name,sim.link(a)],true)
 		return true
 	if key == "explain":
 		e.explained = true

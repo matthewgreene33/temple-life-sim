@@ -97,7 +97,11 @@ func test_hollow_log_does_not_loot_a_different_stash() -> void:
 	it.stash = "rice_jar"
 	s.item_world.add_container("stash:rice_jar", "hidden")
 	assert_true(s.item_world.move(it.item_id, "stash:rice_jar", p.id, "hide"))
-	p.tile = s.map.HIDE_SPOT
+	var log_stash: Dictionary = s.crime.stashes.filter(func(st): return st.id == "log").front()
+	assert_eq(s.map.objects[log_stash.prop_tile], "log")
+	assert_true(s.crime.dist(log_stash.tile, log_stash.prop_tile) <= 1)
+	p.tile = log_stash.tile
+	p.asleep = false
 	s.mode._do_search_log()
 	assert_eq(p.carrying,null)
 	it.location = "hidden in a hollow log"

@@ -1148,9 +1148,14 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				continue
 			add.call(gi_t, "Pick it up", func(): _order({"kind": "call", "tile": t, "cmd": ["pick_up", t.x, t.y, uid]}))
 		if obj == "log":
-			if player.carrying != null:
-				add.call("Hollow log", "Hide the %s inside" % player.carrying["name"], func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["hide"]}))
-			add.call("Hollow log", "Search it", func(): _order({"kind": "call", "tile": t, "near": true, "cmd": ["search_log"]}))
+			for st in sim.crime.stashes:
+				if st.id != "log" or st.get("prop_tile", Vector2i(-1, -1)) != t:
+					continue
+				var log_access: Vector2i = st.tile
+				if player.carrying != null:
+					add.call("Hollow log", "Hide the %s inside" % player.carrying["name"], func(): _order({"kind": "call", "tile": log_access, "cmd": ["hide"]}))
+				add.call("Hollow log", "Search it", func(): _order({"kind": "call", "tile": log_access, "cmd": ["search_log"]}))
+				break
 		if obj == "well" or t == map.WELL_SIDE:
 			add.call("Well", "Sit by the well", func(): _order({"kind": "act", "tile": map.WELL_SIDE, "want": ["well"]}))
 			add.call("Well", "Do breathing exercises", func(): _order({"kind": "call", "tile": map.WELL_SIDE, "cmd": ["breathe"]}))

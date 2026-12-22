@@ -321,3 +321,35 @@ func test_npc_witness_agrees_only_on_arrival_and_checks_the_chest() -> void:
 	s.total_minutes = job.due
 	c.restitution.at_chest(w,friend,it.id)
 	assert_eq(job.state,"verified")
+
+
+func test_inspection_is_a_real_historical_possession_fact() -> void:
+	_steal(p,n)
+	var item: Dictionary = p.carrying
+	var id: int = c.active.encounter.id
+	var key := Vector2i(id,n.id)
+	_compose(["case:inspect_item","tone:0","volume:0","cancel"])
+	assert_false(c.encounters.inspections.has(key), "preview cannot create evidence")
+	_compose(["case:inspect_item","tone:0","volume:0","say"])
+	assert_true(c.encounters.inspections.has(key))
+	var proof: Dictionary = c.encounters.inspections[key]
+	assert_eq(proof.item_id,item.item_id)
+	assert_eq(proof.holder,p.id)
+	assert_eq(proof.observer,n.id)
+	assert_eq(proof.minute,s.total_minutes)
+	assert_eq(p.carrying,item, "inspection is not a transfer")
+	assert_true(s.word.reports[n.id].has(id), "inspection is not a silence deal")
+	assert_false(c.panel_choices().any(func(row): return row[0] == "compose:case:inspect_item"), "cannot farm repeated inspection")
+	assert_true(s.gear.drop_valuable(p,item.id).ok)
+	assert_eq(c.encounters.inspections[key],proof, "later movement does not rewrite historical observation")
+
+
+func test_witness_inspection_checks_current_custody() -> void:
+	_steal(n,p)
+	var item: Dictionary = n.carrying
+	var id: int = c.active.encounter.id
+	_compose(["case:inspect_item","tone:0","volume:0"])
+	assert_true(s.gear.drop_valuable(n,item.id).ok)
+	_compose(["say"])
+	assert_false(c.encounters.inspections.has(Vector2i(id,p.id)), "a stale preview does not create proof")
+	assert_true(s.word.reports[p.id].has(id))

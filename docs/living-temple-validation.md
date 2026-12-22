@@ -184,3 +184,40 @@ produced no script errors or world-memory warning, and the actual nested
 world_memory.json file was created. The exact save/replay regression also
 passed on the final source (964 minutes replayed, exact); only the legacy
 test driver's obsolete broom command warning remained.
+
+## Grounded Hall continuation (source candidate c401a1a)
+
+Godot 4.8 headless. Candidate tree a96ce45e22e84403cd100af84231c0ad12995462
+matched the development branch commit exactly. Focused results: five Hall
+checks, sixteen encounter checks, the player theft/return scenario, ground
+pickup/recovery, absent-suspect search, hearing, and the 964-minute exact
+save/replay passed. The broader player and wardrobe exploration initially
+revealed a failing hollow-log fixture and also exposed a real map mismatch:
+the generic HIDE_SPOT can be assigned to a scenic region; the actual log is
+a Woodshed prop. The subsequent fix routes both player and NPC actions to
+the actual prop's adjacent access tile; log, context-theft and Hall reruns
+passed. A sleeping test actor is explicitly awakened before searching.
+The latest Talk To follow-up supports voluntary marked-item inspection,
+captures historical custody (not a new theft witness or transfer), and
+tests cancellation, duplicate prevention, moved items and report retention.
+The two new inspection tests passed on the follow-up source.
+
+### Completed Season for the first candidate (seed 4242)
+
+- Day 7 normal Rite of Descending, elapsed simulation minute 9660.
+- 1,820 events; eight snapshots; zero recorded snapshot invariant errors.
+- 88 gear objects, 24 mirrored keepsakes, 45 robe washes, 26 shared memories,
+  12 callback conversations at the final snapshot.
+- A wine complaint and hearing occurred naturally; no matching natural
+  theft-stash confiscation occurred. The controlled tests, not the feed,
+  establish those theft investigation mechanics.
+- This Season predates the log-location and marked-item Talk To follow-up.
+  It is not evidence of a complete Season on the subsequent code.
+
+### Release gate status
+
+Import completed on the first candidate, then the all-script parsing stage
+was interrupted when the subsequent hollow-log issue was found and fixed.
+Exploratory failed/partial runs do not certify the final tree. A fresh,
+complete regression, fresh Season on the newest rules, and graphical Windows
+playtest remain required. No release or main merge was performed.

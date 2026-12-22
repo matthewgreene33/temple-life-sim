@@ -25,7 +25,7 @@ The branch contains all earlier inventory/robe changes, battle-time/gear changes
 - World: real cat play with existing named cat rather than spawning replacements or inventing string, real stone lantern interaction, small animal companion movement/training, actual snacks, Night Blade's knife possession and map-local strike, structural cracks/repair signals, emergency fire response, F2 report with live battle state and paused ATB, deterministic blade IDs, atomic world-memory replacement.
 - Season and save audit: the latest full headless seed 4242 ended normally on Day 7, 1,746 events, eight snapshots, 26 shared memories, 13 callbacks, 45 robe washes, 88 gear objects, 24 mirrored keepsakes and zero recorded snapshot errors. The real world-history file was written. Earlier run: Song Qing and Qian Ming independently picked up serpent core/hide and transported them to their chests; snapshots verified final custody. The final run did not naturally reproduce that event or cat play, which have separate controlled tests. A 964-minute save replay matched exactly. See validation document for earlier runs and focused test counts.
 
-## Next work in priority order
+## Previous checkpoint priorities (superseded in part by the continuation below)
 
 1. **Hall of Discipline:** `scripts/discipline.gd` currently searches an accused's chest/bedding but can magically find an absent suspect's carried item or a remote stash based on a clue. Rework investigation as real travel/inspection, witness approaches, separate follow-up searches, actual confiscation/custody and return. Keep evidence recorded at discovery time and don't relocate loot remotely at hearing. `scripts/crime.gd` personal chest/stash search already requires physical location and ledger; generic restitution remains older/abstract. Add controlled tests for empty chest/absent suspect, real stash, moving loot, capacity, wrong evidence, interrupted pursuit.
 2. **Talk To depth:** expand incident replies both ways, real possession/witness evidence and relationship changes, avoid duplicate/telepathic testimony. Preserve staged composer and marked lies. Play actual thief/witness scenes, change earlier selector after preview, check favors and meeting arrival/absence; verify conversations cannot cause impossible handoffs.
@@ -50,3 +50,55 @@ Additional targeted tests: `tests/test_real_beast_battle.gd`, `tests/test_beasts
 ## Prompt to resume
 
 “Continue as lead developer of Temple Life Sim from the newest `living-temple` branch in matthewgreene33/temple-life-sim. Read docs/LIVING_TEMPLE_HANDOFF.md, the validation report and issue ledger. Matthew is creative/art lead. Preserve all inventory, Talk To, ATB, Dot, beast art and Living Temple work. Begin with physically grounded Hall of Discipline investigations and restitution, then deepen the existing systems and verify with controlled tests and full Season evidence. No fictional claims, no new build or main merge without approval. Keep the next checkpoint and test status accurate.”
+
+## Continuation: grounded discipline and restitution (December 22)
+
+Source candidate `c401a1a9b23874a78f707f64a0f1e62c015af24c` on
+`living-temple` (local-equivalent tree `a96ce45e22e84403cd100af84231c0ad12995462`).
+This is a development checkpoint, not an executable or release. The draft PR
+remains open. The source candidate was frozen before regression runs.
+
+- Search plans now have separate actions for obtaining a seal from the actual
+  judge, walking to the accused's anchored bed, asking available people at
+  conversation distance, and inspecting a reported hiding place. An empty chest is
+  not proof of guilt or innocence. A witness's lead is not a discovery.
+- The exact physical holder and container membership must agree. Discovery
+  captures the item ID, site, tile, time, investigator, and subject. A full
+  pouch leaves the discovered object at the site. A verdict cannot transport
+  any item; recovered keepsakes are queued for a physical chest return.
+- General legacy return plans, private recovery, ground pickup, chest storage,
+  hide/plant actions and Talk To restitution now use checked custody transitions.
+  A promised return only marks placement after successful chest deposition.
+  Ownership does not change during recovery. Past theft records survive return
+  so that return is not mistaken for acquittal. The log is a registered stash.
+- Hall testimony requires physical presence or an actual prior interview,
+  duplicate evidence is rejected, and hearsay is distinguished from direct
+  testimony. The investigator interviews at most six nearest eligible people
+  rather than selecting witnesses telepathically. The limit is a scheduling
+  decision, not a new creative rule.
+- Automated five-test Hall filter and all sixteen existing encounter tests
+  passed with zero reported script errors; the player theft/log/return scenario
+  also passed. The Hall tests include absent suspect and investigator, stale
+  lead, wrong object, interrupted search, full pouch and full destination chest.
+  These are controlled state-based tests, not claimed emergent Season events.
+- Remaining: custody searches of a suspect's person (not implemented), seized
+  evidence retry if investigator has no pouch space, broader chest lock behavior,
+  actual in-person player investigator interaction, more original Talk To
+  inspection and evidence options, legacy pickpocket and generic failed-route
+  completion paths, return scheduling/backoff when chests remain full, full graphical
+  playtest and complete release regression. Do not claim those are finished.
+
+See the accompanying validation update for the final observed test/Season
+status. Continue on the development branch; do not release or merge to main.
+
+### Subsequent follow-up
+The actual Woodshed log now has an explicit prop/access tile independent
+of the generic scenic hiding coordinate. Players click that prop and walk
+to the same registered stash tile as NPCs. The corrected hollow-log and
+context-theft tests and five Hall checks passed. Talk To now supports showing
+the exact marked keepsake or requesting to inspect it. A confirmed, physically
+present inspection creates a historical custody observation, cannot pay
+for silence or transfer the object, and does not count as a second witness.
+The two new tests passed, including a stale preview after the item moved.
+See validation for the complete first-candidate Season audit and the still
+open full release gate.

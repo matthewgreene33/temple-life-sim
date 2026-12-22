@@ -734,6 +734,9 @@ func _interview(inv, cs: Dictionary, witness) -> void:
 		var subject: int = testimony.thief
 		if not cs.evidence.any(func(e): return e.get("witness", -1) == witness.id):
 			cs.evidence.append({"kind": "testimony", "who": subject, "witness": witness.id, "weight": 1.0 if subject == cs.accused else -1.0, "text": "%s said they saw %s take the item" % [witness.short_name(), sim.by_id[subject].short_name()]})
+	for observation in sim.conversations.encounters.inspections.values():
+		if observation.observer == witness.id and observation.item_id == it.item_id and observation.theft == cs.rec.get("id", -2):
+			cs.evidence.append({"kind": "possession", "text": "%s inspected the marked item carried by %s" % [witness.short_name(), sim.by_id[observation.holder].short_name()], "weight": 0.0, "observation": observation.duplicate()})
 	var b: Dictionary = witness.beliefs.get("stash:%d" % it.id, {})
 	if b.is_empty() or b.get("source") != "saw it":
 		return

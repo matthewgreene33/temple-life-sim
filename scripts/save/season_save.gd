@@ -134,8 +134,8 @@ static func fingerprint(sim) -> String:
 		if not sim.conversations.restitution.cases.is_empty():
 			h.append(sim.conversations.restitution.cases)
 		var meetings = sim.conversations.encounters
-		if not meetings.pending.is_empty() or not meetings.settled.is_empty():
-			h.append([meetings.pending, meetings.settled])
+		if not meetings.pending.is_empty() or not meetings.settled.is_empty() or not meetings.inspections.is_empty():
+			h.append([meetings.pending, meetings.settled, meetings.inspections])
 		var intel = sim.conversations.information
 		if not intel.agreements.is_empty() or not intel.demands.is_empty() or not intel.accounts.is_empty():
 			h.append([intel.agreements,intel.accounts,intel.demands,intel.attempts])
