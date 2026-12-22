@@ -377,6 +377,8 @@ func _req_ok(a: Dictionary) -> bool:
 	var req: Dictionary = a["req"]
 	if a["id"]=="share_food" and sim.kitchen.snack_slot(d).is_empty():
 		return false
+	if a["id"]=="play_with_cats" and not sim.animals.has_playable_cat(d):
+		return false
 	for t in req.get("min", {}).keys():
 		if tv(t) < float(req["min"][t]):
 			return false
@@ -461,8 +463,8 @@ func candidates(night: bool, in_chores: bool) -> Array:
 			today["brave_moment"] = 1
 			d.say("(remembers %s laughing at breakfast)" % brave.given_name)
 			var who_text := "who is afraid of everything" if d.tv("courage") < 0.35 else "with no thought for themselves"
-			sim.log_event("%s, %s, sees %s in danger and runs at the beast." % [sim.link(d), who_text, sim.link(brave)], true)
-			remember("Ran at a beast to save %s. Legs still shaking." % brave.short_name(), 0.9, ["survived_fear"], ["beast"], [brave.id], 0.5)
+			sim.log_event("%s, %s, sees %s in danger and resolves to help." % [sim.link(d), who_text, sim.link(brave)], true)
+			remember("Wanted to help %s in danger. Legs still shaking." % brave.short_name(), 0.9, ["survived_fear"], ["beast"], [brave.id], 0.5)
 	return out
 
 
@@ -545,13 +547,23 @@ func _begin(id: String, pid: int) -> Array:
 	var partner = sim.by_id.get(pid, null) if pid >= 0 else null
 	if id == "blackmail":
 		return [] # The actual demand and response happen together on arrival.
+	if id == "talk_to_object":
+		var lantern: Vector2i = sim.minds.adjacent_lantern(d.tile)
+		if lantern.x < 0:
+			return []
+		# The next activity sets the actual map tile to face.
+		if not d.plan.is_empty() and d.plan.front().has("act"):
+			d.plan.front()["face"] = lantern
+	if id=="play_with_cats" and (sim.get("animals")==null or not sim.animals.begin_cat_play(d,float(a["mins"]))):
+		# The cat walked away before the disciple arrived. Don't start a pretend activity.
+		d.plan.clear()
+		d._block("mind:"+id)
+		return []
 	say_line(a["lines"], partner)
 	# Animals in the action are on the map while it happens.
 	var zoo = sim.get("animals")
 	if zoo != null:
 		match id:
-			"play_with_cats":
-				zoo.visit("cat", d.tile, float(a["mins"]), 2)
 			"catch_insects":
 				zoo.visit("cricket", d.tile, float(a["mins"]), 1)
 			"search_for_animal":

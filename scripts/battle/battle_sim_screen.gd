@@ -337,6 +337,8 @@ func _diorama():
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if sim != null and sim.get("bug_note") != null and sim.bug_note.is_open():
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if is_real() and (event.keycode == KEY_F6 or event.keycode == KEY_ESCAPE):
@@ -1265,6 +1267,9 @@ func _bar_style(bar: ProgressBar, col: Color) -> void:
 
 
 func _process(delta: float) -> void:
+	# F2 must freeze the foreground ATB clock as well as the world clock.
+	if sim != null and sim.get("bug_note") != null and sim.bug_note.is_open():
+		return
 	if not visible or battle == null or not _battle_ui.visible:
 		return
 	_run_beat(delta)
@@ -2840,6 +2845,7 @@ func _advance_temple() -> void:
 	if not is_real() or real.applied or sim.replaying or sim.season.ended:
 		return
 	_sync_people()
+	_sync_beast_parts()
 	sim._sim_step(1.0)
 	for f in battle.fighters:
 		if f.kind != "disciple" or not f.alive():
@@ -2855,6 +2861,25 @@ func _advance_temple() -> void:
 		battle.result = {"winner": "none", "minutes": battle.minute, "fled": false}
 		return
 	_join_arrivals()
+
+
+## The real severed trophy is already on the temple map at the next world
+## minute, rather than waiting for the foreground battle to close.
+func _sync_beast_parts() -> void:
+	if not is_real() or not is_instance_valid(real.get("beast")):
+		return
+	var rb = real.beast
+	for f in battle.fighters:
+		if f.kind == "beast":
+			R.write_beast_parts(f,rb,true)
+	if sim.combat.beast==rb:
+		var was_hunting: bool=rb.state=="hunting"
+		sim.combat._get_encounter().process_severed(rb)
+		if was_hunting and rb.state=="fleeing":
+			for f in battle.fighters:
+				if f.kind=="beast" and f.alive():
+					battle.out_of(f,"fled","The injured beast breaks away.")
+			battle.check_end()
 
 
 func _sync_people() -> void:
@@ -2908,7 +2933,8 @@ func _apply_real() -> void:
 		var now: float = clampf(f.hp / maxf(1.0, f.max_hp), 0.0, 1.0)
 		var lost: float = maxf(0.0, float(rb.health()) - now)
 		rb.wounds["cut"] = float(rb.wounds.get("cut", 0.0)) + lost * float(rb.toughness)
-		R.write_beast_parts(f,rb)
+		R.write_beast_parts(f,rb,true)
+		c._get_encounter().process_severed(rb)
 		if f.out == "dead" and c.beast == rb:
 			for d in heroes:
 				rb.attackers[d.id] = true

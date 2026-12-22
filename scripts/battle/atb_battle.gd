@@ -592,6 +592,7 @@ func sever(att, f, part: Dictionary) -> void:
 	if part.get("severed",false) or not part.get("crippled",false) or part not in f.parts or part.kind not in R.LIMBS:
 		return
 	part["severed"] = true
+	part["severed_by"] = att.who.id if att.who != null and is_instance_valid(att.who) else -1
 	part["hp"] = 0.0
 	att.severed_count += 1
 	say("%s SEVERS %s's %s! It is gone for good." % [att.name, f.name, part["name"]], "sever", {"target": f.id,"part_key":part.key,"part_name":part.name})

@@ -3,7 +3,8 @@ extends Node
 ## cats" or "comes back with a stray dog" now put a real animal on the map.
 ##
 ##   adopt(keeper, pet_text, pet_name)   a pet that follows its keeper, sleeps by their bed, mourns them
-##   visit(kind, tile, minutes, n)      animals that come for a while (cats for a string game, a cricket)
+##   visit(kind, tile, minutes, n)      temporary wildlife (e.g. crickets)
+##   begin_cat_play / finish_cat_play  interaction with a specific living temple cat
 ##   on_owner_died(d)                   the pet waits by the body, then becomes a temple animal
 ## Two temple cats live in the courtyard from day one. Beasts can kill animals; anything can die.
 ##
@@ -99,17 +100,61 @@ func practise(d) -> bool:
 	return true
 
 
-## Animals that come for a while and then wander off: cats for a string game, a cricket, a crane.
+## Find an actual available temple cat. A pastime cannot summon new cats.
+func cat_play_spot(d) -> Vector2i:
+	var best:=Vector2i(-1,-1)
+	var distance:=INF
+	for a in all:
+		if not a.temple or a.kind!="cat" or (a.busy_until>sim.total_minutes and a.playmate_id!=d.id):
+			continue
+		for off in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var tile: Vector2i=a.tile+off
+			if not sim.map.walkable(tile) or not sim.map.in_view(tile,a.tile):
+				continue
+			var path: Array=sim.map.find_path(d.tile,tile)
+			if (tile==d.tile or not path.is_empty()) and path.size()<distance:
+				best=tile
+				distance=path.size()
+	return best
+
+
+func has_playable_cat(d) -> bool:
+	return all.any(func(a):return a.temple and a.kind=="cat" and (a.busy_until<=sim.total_minutes or a.playmate_id==d.id))
+
+
+func begin_cat_play(d,minutes: float) -> bool:
+	for a in all:
+		if a.playmate_id==d.id:
+			a.playmate_id=-1
+			a.busy_until=0.0
+	for a in all:
+		if a.temple and a.kind=="cat" and a.busy_until<=sim.total_minutes and nearby(a,d):
+			a.anchor=d.tile
+			a.busy_until=sim.total_minutes+minutes+3.0
+			a.playmate_id=d.id
+			if not d.plan.is_empty() and d.plan.front().has("act"):
+				d.plan.front()["face"]=a.tile
+			return true
+	return false
+
+
+## Completion must involve the same living cat, still actually present.
+func finish_cat_play(d):
+	for a in all:
+		if a.playmate_id!=d.id:
+			continue
+		a.playmate_id=-1
+		a.busy_until=0.0
+		if a.temple and a.kind=="cat" and nearby(a,d):
+			return a
+	return null
+
+
+## Temporary wildlife encounter (not a replacement for dead temple cats).
 func visit(kind: String, near: Vector2i, minutes: float, n: int = 1) -> void:
-	# Temple cats come first if the game is cats.
-	var need := n
-	if kind == "cat":
-		for a in all:
-			if a.temple and a.kind == "cat" and need > 0:
-				a.anchor = near
-				a.busy_until = sim.total_minutes + minutes
-				need -= 1
-	for i in need:
+	if kind=="cat":
+		return
+	for i in n:
 		var t := _open_tile_near(near, 2)
 		if t.x < 0:
 			return
@@ -218,6 +263,7 @@ class Animal extends Node2D:
 	var anchor := Vector2i.ZERO  # where it hangs around when not following anyone
 	var target := Vector2.ZERO
 	var busy_until := 0.0
+	var playmate_id := -1
 	var leave_at := 0.0
 	var mourning_until := 0.0
 	var waiting := false
@@ -253,6 +299,7 @@ class Animal extends Node2D:
 		if busy_until > sim.total_minutes or leave_at > 0.0:
 			_go(anchor, 1)
 			return
+		playmate_id=-1
 		if sim.total_minutes >= _wander_at:
 			_wander_at = sim.total_minutes + mgr.rng.randf_range(10.0, 40.0)
 			anchor = mgr._open_tile_near(anchor if temple else tile, 4)

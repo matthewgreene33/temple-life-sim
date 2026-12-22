@@ -137,7 +137,7 @@ func sync() -> void:
 		if f.kind == "beast":
 			if lost > 0.0:
 				n.wounds["cut"] = float(n.wounds.get("cut", 0.0)) + lost * float(n.toughness)
-			R.write_beast_parts(f,n)
+			R.write_beast_parts(f,n,true)
 			continue
 		if lost > 0.0 and not n.is_down():
 			R.apply_wounds(f, n, lost, mode == "spar")

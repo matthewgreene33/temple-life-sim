@@ -14,6 +14,7 @@ const GameSetup = preload("res://scripts/game_setup.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 const SeasonBeasts = preload("res://scripts/season_beasts.gd")
 const BeastMind = preload("res://scripts/beast_mind.gd")
+const Item = preload("res://scripts/items/item.gd")
 const OMEN_LEAD_MIN := 90.0          # first omen at least this long before arrival, if there's time
 const ABILITY_EVERY := 20.0
 const RETURN_CHANCE := 0.4
@@ -1060,13 +1061,13 @@ func process_severed(b) -> void:
 	for s in b.severed:
 		var p: Dictionary = s["part"]
 		var by = s["by"]
-		var verb := "severs" if p["kind"] in ["horn", "tail", "arm", "leg", "wing", "head", "tusk", "fin", "whiskers", "spines", "mane"] else "ruins"
+		var verb := "severs" if p.get("severed",false) else "cripples"
 		if p["kind"] == "eye":
 			verb = "puts out"
 		var who: String = by.label() if by != null else "Someone"
 		var extra: String = b.loss_text(p)
 		sim.log_event("[b]%s %s one of the %s's %s![/b] %s" % [who, verb, b.beast_name, D.PART_KINDS[p["kind"]]["name"] + ("s" if b.total(p["kind"]) > 1 else ""), extra], true)
-		if by != null and "items" in by and p["kind"] in ["horn", "tail", "head", "tusk", "wing", "whiskers", "fin", "mane", "spines", "face"]:
+		if p.get("severed",false) and by != null and "items" in by and p["kind"] in ["horn", "tail", "head", "tusk", "wing", "whiskers", "fin", "mane", "spines", "face"]:
 			give_trophy(by, b, p["kind"])
 		if p["kind"] == "horn" and b.weaknesses.has("cut_horn") and b.intact("horn") == 0 and b.state == "hunting":
 			learn(b, "cut_horn", "the fight", by)
@@ -1080,20 +1081,32 @@ const TROPHY_VALUE := {"horn": 60, "tail": 25, "head": 50, "tusk": 45, "wing": 3
 	"spines": 20, "face": 15, "hide": 40, "core": 120, "bone": 20}
 
 
+## Award ownership, not teleportation: the part is recoverable on the battlefield.
 func give_trophy(d, b, kind: String) -> Dictionary:
 	_trophy_id += 1
 	var value := int(float(TROPHY_VALUE.get(kind, 20)) * b.value * b.might)
+	var tile: Vector2i = b.tile
+	# A beast may occupy a broken structure; keep the reward reachable from an actual tile.
+	if not sim.map.walkable(tile):
+		tile = sim.map.walkable_near(tile)
+	if not sim.map.walkable(tile):
+		return {}
 	var it := {"id": _trophy_id, "name": "%s of the %s" % [TROPHY_WORDS.get(kind, kind), b.beast_name], "value": value,
-		"owner": d.id, "mark": "beast blood", "location": "chest", "missed": false, "trophy": true, "kind": kind,
-		"beast_seed": b.seed_value}
+		"owner": d.id, "mark": "beast blood", "location": "on the ground", "missed": false, "trophy": true, "kind": kind,
+		"beast_seed": b.seed_value, "claimed": false}
 	d.items.append(it)
 	sim.items.append(it)
-	d.add_memory("Took the %s as a trophy." % it["name"], 0.7)
-	sim.log_event("%s claims the %s as a trophy." % [sim.link(d), it["name"]], true)
-	# Who gets the horn is a source of grudges (§4).
-	for o in sim.cast:
-		if o != d and b.attackers.has(o.id) and o.tv("greed") > 0.65 and value >= 40:
-			o.add_grudge(d, 0.2, "took the %s that should be mine" % TROPHY_WORDS.get(kind, kind))
+	var ground_id := "ground:" + str(tile)
+	sim.item_world.add_container(ground_id,"ground")
+	var physical = Item.from_legacy(it,sim.item_world.season)
+	sim.item_world.spawn(physical,ground_id)
+	it.item_id = physical.id
+	var drop: Dictionary = sim.gear.make("keepsake")
+	drop.name = it.name
+	drop.valuable = it
+	sim.gear._to_ground(tile,drop)
+	sim.gear._changed()
+	sim.log_event("The %s lies on the ground at %s, awarded to %s if they recover it." % [it.name,sim.map.room_name(sim.map.room_at(tile)),sim.link(d)],true)
 	return it
 
 
@@ -1135,7 +1148,6 @@ func on_slain(b, heroes: Array) -> void:
 			best = h
 	if best != null:
 		give_trophy(best, b, "core")
-		best.add_memory("Hold the core of the %s. It is warm, and hums." % b.beast_name, 0.9)
 	var others: Array = heroes.filter(func(h): return h != best)
 	if not others.is_empty():
 		give_trophy(others[rng.randi_range(0, others.size() - 1)], b, "hide")

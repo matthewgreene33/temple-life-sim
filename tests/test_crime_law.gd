@@ -73,3 +73,37 @@ func test_hearing_convicts_on_found_item() -> void:
 	assert_eq(cs["status"], "closed", "hearing held")
 	assert_gte(int(sim.law.stats["guilty"]) + int(sim.law.stats["acquitted"]), 1, "a verdict")
 	H.stop(sim)
+
+
+func test_search_cannot_find_item_in_absent_suspects_pouch() -> void:
+	var sim=H.start(tree,7)
+	var victim=sim.cast[1]
+	var suspect=sim.cast[2]
+	var it: Dictionary=victim.items[0]
+	assert_true(sim.item_world.move(it.item_id,sim.item_world.pouch_of(suspect.id),suspect.id,"steal"))
+	it.location="carried by "+suspect.short_name()
+	it.stash=""
+	suspect.carrying=it
+	suspect.tile=sim.map.GATE_INSIDE
+	victim.tile=suspect.bed_tile
+	victim.asleep=false
+	sim.crime._search_spot(victim,"mattress:%d"%suspect.id,"under the mattress")
+	sim.crime._search_spot(victim,"chest:%d"%suspect.id,"the suspect's chest")
+	assert_eq(suspect.carrying,it)
+	assert_eq(sim.item_world.get_item(it.item_id).holder,sim.item_world.pouch_of(suspect.id))
+	assert_false(sim.crime.pursuits.has(victim.id),"empty furniture does not create proof of theft")
+	# The same item is genuinely hidden there; a remote search still cannot discover it.
+	var stash: String="mattress:%d"%suspect.id
+	sim.item_world.add_container("stash:"+stash,"hidden")
+	assert_true(sim.item_world.move(it.item_id,"stash:"+stash,suspect.id,"hide"))
+	it.stash=stash
+	it.location="hidden under mattress"
+	suspect.carrying=null
+	victim.tile=sim.map.GATE_INSIDE
+	sim.crime._search_spot(victim,stash,"under the mattress")
+	assert_eq(it.stash,stash)
+	victim.tile=suspect.bed_tile
+	sim.crime._search_spot(victim,stash,"under the mattress")
+	assert_true(sim.crime.pursuits.has(victim.id),"actual evidence can be found at its location")
+	assert_eq(it.location,"chest")
+	H.stop(sim)

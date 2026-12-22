@@ -233,3 +233,19 @@ func test_physical_custody_and_animal_state_affect_save_check() -> void:
 	assert_not_null(pet)
 	assert_ne(SeasonSave.fingerprint(sim),f2,"the pet affects replay integrity")
 	H.stop(sim)
+
+
+func test_world_memory_nested_save_replaces_without_losing_history() -> void:
+	var path := DIR + "/nested world/world_memory.json"
+	var mem=WorldMemory.new()
+	mem.seasons_played=1
+	mem.season_names=["First"]
+	assert_eq(mem.save_to(path),OK)
+	assert_eq(WorldMemory.load_from(path).season_names,["First"])
+	mem.seasons_played=2
+	mem.season_names.append("Second")
+	assert_eq(mem.save_to(path),OK)
+	var loaded=WorldMemory.load_from(path)
+	assert_eq(loaded.seasons_played,2)
+	assert_eq(loaded.season_names,["First","Second"])
+	assert_false(FileAccess.file_exists(path+".tmp"))

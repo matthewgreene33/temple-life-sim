@@ -320,10 +320,12 @@ static func refresh_mobility(f) -> void:
 	if f.kind != "beast":
 		return
 	var legs := leg_count(f)
-	if legs>0:
-		f.speed = maxi(1,roundi(float(f.healthy_speed)*working_parts(f,"leg")/legs))
 	if working_parts(f,"wing")==0 and f.parts.any(func(p): return p.kind=="wing"):
 		f.flies = false
+	if legs > 0 and not f.flies:
+		f.speed = maxi(0,roundi(float(f.healthy_speed)*working_parts(f,"leg")/legs))
+	else:
+		f.speed = f.healthy_speed
 	if working_parts(f,"eye")==0 and f.parts.any(func(p): return p.kind=="eye"):
 		f.evasion = 0.0
 	f.stats.footwork = minf(1.0, f.evasion * 2.0 + f.speed * 0.1)
@@ -336,6 +338,8 @@ static func injury_hint(f, p: Dictionary) -> String:
 	var remaining := working_parts(f,p.kind)-1
 	if p.kind=="leg":
 		effects.append("harder to dodge")
+		if not f.flies:
+			effects.append("slower movement" if remaining > 0 else "reduced to crawling")
 	if remaining == 0:
 		if p.kind=="eye":
 			effects.append("blind")
@@ -349,7 +353,7 @@ static func injury_hint(f, p: Dictionary) -> String:
 	return " If disabled: " + ", ".join(effects) + "."
 
 
-static func write_beast_parts(f, beast) -> void:
+static func write_beast_parts(f, beast, record_actual := false) -> void:
 	var sources := _world_part_keys(beast)
 	for part in f.parts:
 		if not part.has("src") or not sources.has(part.key):
@@ -363,6 +367,9 @@ static func write_beast_parts(f, beast) -> void:
 			source.hp = 0.0
 			if not was_broken and beast.has_method("_on_part_broken"):
 				beast._on_part_broken(source)
+			if record_actual and part.severed and not was_severed:
+				var by = beast.sim.by_id.get(part.get("severed_by",-1))
+				beast.severed.append({"part":source,"by":by})
 		elif not was_broken and float(part.max) > 0.0:
 			source.hp = minf(float(source.hp),float(source.max) * clampf(float(part.hp)/float(part.max),0.0,1.0))
 

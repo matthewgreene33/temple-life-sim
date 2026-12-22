@@ -104,7 +104,7 @@ static func fingerprint(sim) -> String:
 		h.append(_gear_custody(sim.gear))
 	if sim.animals != null:
 		h.append([str(sim.animals.rng.state),sim.animals.all.map(func(a):
-			return [a.kind,a.pet_name,a.owner_id,a.temple,a.tile,a.anchor,a.lessons,a.stay_until,a.leave_at,a.mourning_until,a.seeker])])
+			return [a.kind,a.pet_name,a.owner_id,a.temple,a.tile,a.anchor,a.lessons,a.stay_until,a.leave_at,a.mourning_until,a.seeker,a.playmate_id,a.busy_until])])
 	if sim.item_world != null:
 		h.append(sim.item_world.to_dict())
 	if sim.live_confrontations:

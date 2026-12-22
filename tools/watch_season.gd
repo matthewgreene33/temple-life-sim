@@ -215,6 +215,35 @@ func _count_item(item, seen: Dictionary, errors: Array) -> void:
 	_count_item(item.get("sword"),seen,errors)
 
 
+func _tracked_item(it,where: String,rows: Array) -> void:
+	if it==null:
+		return
+	if it.get("kind") in ["knife","snack","bucket"]:
+		rows.append({"uid":it.uid,"kind":it.kind,"where":where,"water":it.get("garden_water",0),"expires":it.get("expires",0)})
+	for pocket in it.get("pockets",[]):
+		_tracked_item(pocket,where+"/robe sleeve",rows)
+	_tracked_item(it.get("sword"),where+"/scabbard",rows)
+
+
+func _tracked_items(sim) -> Array:
+	var rows := []
+	var gear = sim.gear
+	for slot in ["hands","offhands","robes"]:
+		var holders: Dictionary = gear.get(slot)
+		for id in holders:
+			_tracked_item(holders[id],"%s:%d" % [slot,id],rows)
+	for id in sim.wardrobe.stored:
+		for it in sim.wardrobe.stored[id]:
+			_tracked_item(it,"chest:%s" % str(id),rows)
+	for tile in gear.ground:
+		for it in gear.ground[tile]:
+			_tracked_item(it,"ground:%s" % str(tile),rows)
+	for tile in gear.containers:
+		for it in gear.containers[tile].items:
+			_tracked_item(it,"container:%s" % str(tile),rows)
+	return rows
+
+
 func _audit(sim) -> Dictionary:
 	var seen := {}
 	var errors := []
@@ -241,7 +270,7 @@ func _audit(sim) -> Dictionary:
 	var animals := []
 	var owners := {}
 	for a in sim.animals.all:
-		animals.append({"name":a.pet_name,"kind":a.kind,"owner":a.owner_id,"temple":a.temple,"tile":[a.tile.x,a.tile.y],"lessons":a.lessons,"mourning":a.mourning_until>0.0})
+		animals.append({"name":a.pet_name,"kind":a.kind,"owner":a.owner_id,"temple":a.temple,"tile":[a.tile.x,a.tile.y],"lessons":a.lessons,"mourning":a.mourning_until>0.0,"playmate":a.playmate_id})
 		if a.owner_id>=0:
 			if owners.has(a.owner_id):
 				errors.append("duplicate pet owner %d" % a.owner_id)
@@ -257,6 +286,12 @@ func _audit(sim) -> Dictionary:
 				errors.append("keepsake custody disagreement %s" % iid)
 			held[iid]=true
 	var c = sim.conversations
-	return {"animals":animals,"keepsakes_in_containers":held.size(),"unique_gear":seen.size(),"errors":errors,"washed":sim.wardrobe.washed,
+	var night_blades := []
+	for h in sim.season.hearts.hearts:
+		if h.type=="night_blade":
+			night_blades.append({"who":h.who,"target":h.data.target,"knife_uid":h.data.get("knife_uid",-1),"tries":h.data.tries,"goals":h.goals})
+	return {"tracked_items":_tracked_items(sim),"night_blades":night_blades,"visitor_stats":sim.visitors.stats.duplicate(),
+		"escort_state":sim.elders.escorts.journey.get("state","") if sim.elders.escorts!=null else "",
+		"animals":animals,"keepsakes_in_containers":held.size(),"unique_gear":seen.size(),"errors":errors,"washed":sim.wardrobe.washed,
 		"memories":c.history.serial,"callbacks":c.history.conversations,"recent":c.history.entries,
 		"plans":c.threads.plans,"promises":c.obligations.jobs,"restitution":c.restitution.cases}

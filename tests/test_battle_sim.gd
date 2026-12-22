@@ -73,6 +73,10 @@ func test_f6_opens_it_over_the_temple_and_every_quick_setup_plays_out() -> void:
 		var aimed := false
 		for i in 4000:
 			bs._process(0.25)
+			# A cultivator can spend 100 qi before the full 500-qi bar.
+			# Play the preset using that actual button instead of waiting helplessly.
+			if not aimed and bs.need.is_empty() and bs._strike_btn.visible:
+				bs._strike_now()
 			if not bs.need.is_empty():
 				if bs.need["need"] == "done":
 					done = true

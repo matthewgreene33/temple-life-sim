@@ -85,3 +85,102 @@ The Night Blade's assigned knife is now a real small Gear object, can be held or
 - Escort journeys have structured participants, route, injury and result data. The world outside the temple is not generally a fully walkable physical map. Mountain exploration reports are generated findings, not ground objects.
 - The Night Blade fix does not build off-map assassination. That would need structured off-map encounters and location evidence, not stale map coordinates.
 - Creative actions such as kites, strange pills, ghost hunting and inventions still contain textual details that need physical-system passes. Treat them as unverified until connected to objects or actual entities.
+
+## Local follow-up pass after the build hold
+
+Read `docs/playtest-issue-status.md` for the evidence/remaining graphical checks
+by issue. No new export, remote push or main merge was made in this follow-up.
+The final pre-follow-up seven-day seed 4242 audit recorded 88 gear items, 24
+mirrored keepsakes, 45 history events, 24 callbacks, 44 washes and zero reported
+snapshot invariant errors. These numbers are not a certification of every
+narrative or runtime minute.
+
+The subsequent local changes distinguish blunt breaks from cutting severing,
+make leg damage change the actual map traversal cadence (including verified
+one-tile-per-four-minutes grounded crawling), and route real crack/repair state
+to the diorama shader without changing wall collision prematurely. Partial
+cracks still require GPU review. The F2 report window freezes foreground ATB
+and captures the actual battle state, inventory, and dialogue context.
+The broad regression exploration was stopped after 16 passes and one preset
+failure; the isolated failing preset passed when played via the existing
+100-qi strike action instead of waiting for the 500-qi bar. It was not a frozen
+revision certification, and the full release gate is still open.
+
+The stone-lantern pastime now searches actual map prop locations, faces the
+real target on arrival and aborts its completion if a lantern is no longer
+adjacent. Other object-heavy creative actions remain candidates for physical
+implementation rather than assuming their narrated effects occurred.
+
+### Physical beast trophy and crime follow-up
+
+Real supported ATB cutting sever events now create one actual map item and
+a physical ItemWorld record on each sever (foreground or NPC-only battle).
+Repeated synchronization does not duplicate the trophy. Ownership is an award,
+not possession; a bystander may collect it during an active fight. A disciple
+who receives or recovers a trophy has to walk to their own chest to store it.
+An honest finder's trophy handoff requires adjacency and recipient pouch space.
+A returning beast uses the actual ground tile, carrier, or verified chest for
+its exact target, not the awarded owner's current position.
+
+Eleven real-beast battle scenarios passed together, followed by a separate
+NPC-only sever regression (1/1). Trophy-path scenarios passed 3/3 (blunt
+break, NPC movement and storage, physical handoff); the earlier ground pickup
+and beast reclaim focused checks each passed. The new crime search regression
+also passed: an absent person's pocket cannot be discovered by inspecting a
+chest or mattress, and actual hidden loot is only discovered at its tile.
+These are constructed test cases, not a claim that all occurred naturally in
+a Season. Core/hide are still generated on death; no physical corpse harvesting
+is simulated. Limb/eye trophies, hidden stash scenting, chest lock breaking,
+and fully physical beast-carried inventory outside the temple are not included.
+Other legacy keepsake return/restitution still abstracts transport after a
+correct discovery. No build or remote push was made.
+
+### Latest full Season (seed 4242)
+
+The local watch-mode run ended naturally at the Day 7 Rite of Descending.
+There were 1,679 recorded events, eight start/day/end snapshots, 35 shared
+memory events, 13 callback conversations, 37 robe washes, 88 gear objects,
+26 mirrored keepsakes at the end, and zero recorded snapshot disagreements.
+
+Actual emergent trophy chain: the Burning Frost Serpent died on Day 2 at
+3:34 p.m. Its two generated rewards stayed in the Main Courtyard. At 3:37
+p.m., Song Qing collected the beast core and Qian Ming collected the hide.
+Song Qing deposited the core at 3:50 p.m., and Qian Ming deposited the hide
+at 3:51 p.m. Both are listed in the respective disciple's actual chest at
+the final snapshot. No cutting-sever trophy was observed in this natural
+run; those are verified separately in the battle scenarios.
+
+The run also exposed a world-memory save error at the end. The temporary
+file was written but the relative rename failed. The local follow-up uses
+an absolute replacement without deleting the old history first. Two
+focused world-memory tests passed (carry-forward and nested overwrite);
+the final full Season was on the pre-persistence-fix revision, so the
+actual full ending on the fixed revision still needs a repeat. Other
+outstanding issues include the Hall's abstract search of an absent
+accused's pocket and cat play's replacement animal/string assumptions.
+
+
+### Actual temple cat pastime
+
+The subsequent local pass removes replacement cat spawning from the cat
+pastime. A disciple chooses a reachable existing temple cat, walks to it,
+and only starts if a cat is actually nearby. The specific participant is
+reserved for the activity and must still be alive and adjacent at the end;
+the log names that cat and no longer invents a string. No cat means this
+pastime is unavailable. The cat reservation and expiry now participate in
+the replay fingerprint. The focused test passed, including no replacement
+spawn, no reward after separation, real completion and no eligible action
+after all cats are removed. General wildlife search and cricket capture
+still have different, partly abstract mechanics.
+
+### Final Season rerun after persistence and cat fixes
+
+The final seed 4242 run ended on Day 7 normally. It recorded 1,746 feed
+events, 26 shared-history events, 13 callbacks, 45 washes, 88 gear objects
+and 24 mirrored keepsakes, with no recorded errors across eight snapshots.
+No trophy or cat-play completion occurred in this run; the preceding
+Season and controlled cases provide that evidence instead. The engine
+produced no script errors or world-memory warning, and the actual nested
+world_memory.json file was created. The exact save/replay regression also
+passed on the final source (964 minutes replayed, exact); only the legacy
+test driver's obsolete broom command warning remained.

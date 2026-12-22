@@ -2242,6 +2242,8 @@ func _put_in_own_chest(item_id: int) -> void:
 		_toast("Your chest is full.")
 		return
 	if item["owner"] == player.id:
+		if item.get("trophy",false):
+			item.stored_once=true
 		item["location"] = "chest"
 		item["stash"] = ""
 		item["missed"] = false

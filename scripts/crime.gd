@@ -326,6 +326,11 @@ func candidates(d, night: bool) -> Array:
 	var c: Array = []
 	if d.get("gone"):
 		return c
+	if not night and d.carrying != null and d.carrying.get("trophy",false) and d.carrying.owner == d.id:
+		if sim.wardrobe.used(d) < sim.wardrobe.CAPACITY:
+			c.append({"key":"crime_store_trophy","score":1.16})
+	elif not night and d.carrying == null and _own_trophy(d).size()>0:
+		c.append({"key":"crime_collect_trophy","score":0.91})
 	if ground_returns.has(d.id):
 		if d.carrying == null or d.carrying["id"] != ground_returns[d.id]:
 			ground_returns.erase(d.id)
@@ -382,6 +387,13 @@ func make_plan(d, key: String) -> Array:
 	match key:
 		"crime_return_valuable":
 			return _plan_ground_return(d)
+		"crime_collect_trophy":
+			var found := _own_trophy(d)
+			if not found.is_empty():
+				return [{"walk":found.tile,"text":"Going to recover the awarded trophy"},{"act":"look","mins":1.0,"text":"Recovering the trophy","done":_collect_trophy.bind(d,found.tile,found.uid)}]
+		"crime_store_trophy":
+			if d.carrying != null:
+				return [{"walk":d.bed_tile,"text":"Taking the trophy to my chest"},{"act":"look","mins":2.0,"text":"Storing the trophy","done":_store_trophy.bind(d,int(d.carrying.id))}]
 		"crime_case":
 			var target = sim.by_id[sc["target"]]
 			var spot := _near_tile(target.tile, 3)
@@ -851,6 +863,9 @@ func share_gossip(teller, listener) -> void:
 ## Owners check their chest (and what they wear) at bedtime.
 func check_chest(d) -> void:
 	for it in d.items:
+		# An awarded trophy still lying on the battlefield was never in this chest.
+		if it.get("trophy",false) and not it.get("claimed",false) and it.location=="on the ground":
+			continue
 		if it["missed"] or it["location"] == "chest" or it["location"] == "worn" or d.carrying == it or it.get("set_down_by") == d.id:
 			continue
 		it["missed"] = true
@@ -861,6 +876,8 @@ func check_chest(d) -> void:
 		if not rec.is_empty():
 			rec["discovered"] = true
 		var where := "from their chest" if rec.is_empty() or rec["method"] != "pickpocket" else "from their person"
+		if it.get("trophy",false) and not it.get("stored_once",false):
+			where="from the battlefield"
 		sim.log_event("%s finds the %s is gone %s!" % [sim.link(d), it["name"], where], true)
 		_investigate(d, it)
 		if not pursuits.has(d.id) or pursuits[d.id]["item"] != it["id"]:
@@ -1124,12 +1141,16 @@ func _return_item(it: Dictionary, owner, line: String) -> void:
 	it["stash"] = ""
 	it["missed"] = false
 	sim.item_world.locate_keepsake(it,sim.item_world.worn_by(owner.id) if it.location=="worn" else sim.item_world.chest_of(owner.id),owner.id,"return")
-	owner.suspects.erase(it["id"])
-	owner.mood = minf(1.0, owner.mood + 0.4)
-	stats["returned"] += 1
 	for o in sim.cast:
 		if o.carrying == it:
 			o.carrying = null
+	_finish_return(it,owner,line)
+
+
+func _finish_return(it: Dictionary,owner,line: String) -> void:
+	owner.suspects.erase(it["id"])
+	owner.mood = minf(1.0, owner.mood + 0.4)
+	stats["returned"] += 1
 	sim.log_event(line, true)
 	var rec := record_for(it)
 	if not rec.is_empty():
@@ -1155,12 +1176,29 @@ func _set_trap(d) -> void:
 
 func _search_spot(d, spot_id: String, spot_name: String) -> void:
 	var p: Dictionary = pursuits.get(d.id, {})
-	var found: Array = sim.items.filter(func(it): return str(it.get("stash", "")) == spot_id or (spot_id.begins_with("chest:") and it["location"] == "planted in %s's chest" % sim.by_id[int(spot_id.substr(6))].short_name()))
+	var tile := Vector2i(-1,-1)
+	var container_id := "stash:" + spot_id
 	if spot_id.begins_with("mattress:") or spot_id.begins_with("chest:"):
-		var sid := int(spot_id.split(":")[1])
-		for it in sim.items:
-			if sim.by_id.has(sid) and sim.by_id[sid].carrying == it:
-				found.append(it)
+		var suspect=sim.by_id.get(int(spot_id.get_slice(":",1)))
+		if suspect!=null:
+			tile=suspect.bed_tile
+			if spot_id.begins_with("chest:"):
+				container_id=sim.item_world.chest_of(suspect.id)
+	else:
+		for st in stashes:
+			if st.id==spot_id:
+				tile=st.tile
+				break
+	# Search furniture at the real spot, not the absent suspect's pocket.
+	if d.tile!=tile or not active(d) or d.asleep or d.fight!=null:
+		return
+	var found: Array=[]
+	for it in sim.items:
+		if str(it.get("stash",""))!=spot_id:
+			continue
+		var physical=sim.item_world.get_item(it.get("item_id",""))
+		if physical!=null and not physical.destroyed and physical.holder==container_id:
+			found.append(it)
 	if found.is_empty():
 		sim.log_event("%s searches %s and finds nothing." % [sim.link(d), spot_name], false)
 		if not p.is_empty() and int(p["tries"]) >= 2:
@@ -1210,6 +1248,9 @@ func notice_ground_valuable(d, tile: Vector2i) -> void:
 		if item.get("set_down_by", -1) == d.id:
 			continue
 		var owner = sim.by_id[item["owner"]]
+		if d == owner and item.get("trophy",false):
+			_collect_trophy(d,tile,int(entry.uid))
+			return
 		if d == owner:
 			_return_item(item, owner, "%s spots their missing %s on the ground and takes it back." % [sim.link(d), item["name"]])
 			return
@@ -1238,6 +1279,45 @@ func notice_ground_valuable(d, tile: Vector2i) -> void:
 		return
 
 
+func _own_trophy(d) -> Dictionary:
+	for tile in sim.gear.ground:
+		for entry in sim.gear.ground[tile]:
+			var item: Dictionary = entry.get("valuable",{})
+			if item.get("trophy",false) and item.get("owner",-1)==d.id and item.get("set_down_by",-1)!=d.id:
+				if tile==d.tile or not sim.map.find_path(d.tile,tile).is_empty():
+					return {"tile":tile,"uid":entry.uid}
+	return {}
+
+
+func _collect_trophy(d,tile: Vector2i,uid: int) -> void:
+	if d.tile!=tile or not active(d) or d.asleep or d.is_down() or d.carrying!=null or d.fight!=null:
+		return
+	for entry in sim.gear.ground_at(tile):
+		if entry.uid == uid and entry.get("valuable",{}).get("owner",-1)==d.id and entry.valuable.get("trophy",false):
+			var it: Dictionary=entry.valuable
+			var was_missing: bool=it.get("missed",false)
+			if sim.gear.pick_up(d,tile,uid).ok and was_missing:
+				it.missed=false
+				_finish_return(it,d,"%s recovers their missing %s." % [sim.link(d),it.name])
+			return
+
+
+func _store_trophy(d,item_id: int) -> void:
+	if d.tile!=d.bed_tile or not active(d) or d.asleep or d.fight!=null or sim.wardrobe.used(d)>=sim.wardrobe.CAPACITY:
+		return
+	var item = d.carrying
+	if item==null or item.id!=item_id or not item.get("trophy",false) or item.owner!=d.id:
+		return
+	if not sim.item_world.move(item.item_id,sim.item_world.chest_of(d.id),d.id,"store"):
+		return
+	item.location="chest"
+	item.stash=""
+	item.missed=false
+	item.stored_once=true
+	d.carrying=null
+	sim.log_event("%s stores the %s in their chest." % [sim.link(d),item.name],true)
+
+
 func _ground_reaction(finder, owner, item: Dictionary, tile: Vector2i) -> String:
 	var affection: float = finder.rel_to(owner.id)["affection"]
 	var knows: bool = item["mark"] == "their name brushed underneath" or affection > 0.15
@@ -1262,13 +1342,15 @@ func _plan_ground_return(finder) -> Array:
 	if item == null or item["id"] != ground_returns.get(finder.id, -1):
 		return []
 	var owner = sim.by_id[item["owner"]]
-	var target: Vector2i = owner.bed_tile if owner.gone else owner.tile
-	var stop_range := 0 if owner.gone else 1
+	var target: Vector2i = owner.bed_tile if owner.gone or owner.dead else owner.tile
+	var stop_range := 0 if owner.gone or owner.dead else 1
 	if dist(finder.tile, target) <= stop_range:
+		if item.get("trophy",false) and not owner.gone and not owner.dead and (owner.asleep or owner.is_down() or owner.fight!=null or owner.carrying!=null):
+			return []
 		return [{"act": "return_valuable", "mins": 2.0, "text": "Returning the " + item["name"],
 			"done": _deliver_ground_valuable.bind(finder, owner, int(item["id"]))}]
 	var best: Array = []
-	var stops: Array = [Vector2i.ZERO] if owner.gone else [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	var stops: Array = [Vector2i.ZERO] if owner.gone or owner.dead else [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 	for offset in stops:
 		var path: Array = sim.map.find_path(finder.tile, target + offset)
 		if not path.is_empty() and (best.is_empty() or path.size() < best.size()):
@@ -1280,11 +1362,36 @@ func _plan_ground_return(finder) -> Array:
 
 func _deliver_ground_valuable(finder, owner, item_id: int) -> void:
 	var item = finder.carrying
-	var target: Vector2i = owner.bed_tile if owner.gone else owner.tile
-	if item == null or int(item["id"]) != item_id or dist(finder.tile, target) > (0 if owner.gone else 1):
+	var target: Vector2i = owner.bed_tile if owner.gone or owner.dead else owner.tile
+	if item == null or int(item["id"]) != item_id or dist(finder.tile, target) > (0 if owner.gone or owner.dead else 1):
 		return
+	if item.get("trophy",false):
+		if finder.asleep or not active(finder) or finder.fight!=null:
+			return
+		# For a living owner this is a handoff, not a remote chest deposit.
+		# A full pouch leaves the finder holding the reward until there is space.
+		if owner.gone or owner.dead:
+			if finder.tile!=owner.bed_tile or sim.wardrobe.used(owner)>=sim.wardrobe.CAPACITY:
+				return
+			if not sim.item_world.move(item.item_id,sim.item_world.chest_of(owner.id),finder.id,"return"):
+				return
+			item.location="chest"
+			item.stored_once=true
+		else:
+			if owner.asleep or owner.is_down() or owner.fight!=null or owner.carrying!=null or not sim.map.in_view(finder.tile,owner.tile):
+				return
+			if not sim.item_world.move(item.item_id,sim.item_world.pouch_of(owner.id),finder.id,"return"):
+				return
+			owner.carrying=item
+			item.location="carried by "+owner.short_name()
+		finder.carrying=null
+		item.stash=""
+		item.missed=false
+		item.erase("set_down_by")
+		_finish_return(item,owner,"%s brings %s's %s back." % [sim.link(finder),sim.link(owner),item.name])
+	else:
+		_return_item(item, owner, "%s brings %s's %s back." % [sim.link(finder), sim.link(owner), item["name"]])
 	ground_returns.erase(finder.id)
-	_return_item(item, owner, "%s brings %s's %s back." % [sim.link(finder), sim.link(owner), item["name"]])
 	owner.add_affection(finder, 0.15)
 	owner.add_memory("%s brought back my %s." % [finder.short_name(), item["name"]], 0.65)
 

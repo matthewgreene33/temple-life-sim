@@ -1,0 +1,52 @@
+# Temple Life Sim — Living Temple development handoff
+**Checkpoint: December 22, 2026.** Development branch `living-temple`, draft PR [#68](https://github.com/matthewgreene33/temple-life-sim/pull/68). Do not merge, publish an executable, or release without Matthew's explicit instruction. The user authorized pushing this source checkpoint, not a release.
+
+## Read this first
+
+Matthew is creative/artistic lead; the development assistant is responsible for reliable simulation, engineering, testing, and continuity. The current mandate is **deeper, not wider**. Do not replace existing art or invent new rules without reason. Preserve Dot's integrated work. Never claim that a narrative line proves an event: corroborate it against actual entities, item identities, location, time, relationships or structured facts. Mark rumors, guesses, lies and bluffs separately. If a feature is not simulated, say so.
+
+Start from the current remote head of `living-temple`, not main, an old export, or a previous handoff zip. Read `docs/living-temple-validation.md` (chronological test evidence and limitations), `docs/playtest-issue-status.md` (report status and release gate), and `docs/windows-playtest.md`. Inspect current code before modifying it. The raw original user F2 report folders were not available here; the issue ledger is not a claim every original report was processed.
+
+## Agreed simulation rules
+
+- Disciples can undress to simple undergarments; undergarments are not washed. Robes are real movable washable items. Laundry duty handles actual dirty robes. Chests hold more than robes and stay anchored to the map; no chest-moving implementation yet.
+- Hands, sleeves, scabbards, chests and ground objects must track possession independently of legal ownership. Nothing teleports to storage merely because a feed line says it happened.
+- The shared foreground/NPC-only ATB system advances one Season minute per battle minute. Full hands require a draw/swap or drop action (ATB/reaction as appropriate); using actual tools as improvised weapons is supported. Weapon disarms, kicks, recovery and pickup by a noncombatant must remain real on the world map.
+- Talk To is one staged composer: intent, subject/details, tone, delivery, confirmation, editable earlier pieces and line preview. Lie/bluff choices are explicitly marked. NPC-to-player and NPC-to-NPC interactions use shared consequences and should be as interesting as player-initiated talk. Favours, meetings, negotiation, witnesses, evidence, promises and debts must refer to real states. Training together should meaningfully increase relationships.
+- Art: preserve approved SDF species/materials/rigs, including GPU rendering. The new rendered starter serpents are integrated; later legacy art fallback still exists. Do not claim all beast families have the new injury art. Only Shell of Many Blades has the combined SDF injury atlas in both views. New art requires Matthew's review.
+
+## What was delivered
+
+The branch contains all earlier inventory/robe changes, battle-time/gear changes, Talk To work, Dot's incident negotiations, fire and medical handoff, combat-view integration and SDF injury work, and the Living Temple depth pass. Read the branch history for the exact commit sequence.
+
+- Talk To: staged line construction, truthful and marked deceptive options, an NPC asking the player, threats/information exchange, favours, reciprocal debts, meetings, shared training and restitution/silence negotiations. Playable staged thief and witness scenes are included; hands-on interface review remains.
+- Physical inventory: anchored chest storage, actual wardrobe/laundry, snacks, ground weapons, custody history and capacity. Legacy keepsake paths are partly mirrored rather than completely migrated.
+- Combat: common ATB timing, actual physical hands, disarm/kick/recover, NPC fights, reinforcements, reconciliation of persistent beast part damage, physical trophy drops on supported cutting severs. Bystanders can collect. NPCs walk to collect, hand over and stow the same object; returning beasts track actual item custody. Blunt cripple does not generate severed trophy; leg injury changes actual movement rate. Core/hide rewards are generated upon death, not harvested from a corpse; no fully simulated beast inventory after leaving.
+- World: real cat play with existing named cat rather than spawning replacements or inventing string, real stone lantern interaction, small animal companion movement/training, actual snacks, Night Blade's knife possession and map-local strike, structural cracks/repair signals, emergency fire response, F2 report with live battle state and paused ATB, deterministic blade IDs, atomic world-memory replacement.
+- Season and save audit: the latest full headless seed 4242 ended normally on Day 7, 1,746 events, eight snapshots, 26 shared memories, 13 callbacks, 45 robe washes, 88 gear objects, 24 mirrored keepsakes and zero recorded snapshot errors. The real world-history file was written. Earlier run: Song Qing and Qian Ming independently picked up serpent core/hide and transported them to their chests; snapshots verified final custody. The final run did not naturally reproduce that event or cat play, which have separate controlled tests. A 964-minute save replay matched exactly. See validation document for earlier runs and focused test counts.
+
+## Next work in priority order
+
+1. **Hall of Discipline:** `scripts/discipline.gd` currently searches an accused's chest/bedding but can magically find an absent suspect's carried item or a remote stash based on a clue. Rework investigation as real travel/inspection, witness approaches, separate follow-up searches, actual confiscation/custody and return. Keep evidence recorded at discovery time and don't relocate loot remotely at hearing. `scripts/crime.gd` personal chest/stash search already requires physical location and ledger; generic restitution remains older/abstract. Add controlled tests for empty chest/absent suspect, real stash, moving loot, capacity, wrong evidence, interrupted pursuit.
+2. **Talk To depth:** expand incident replies both ways, real possession/witness evidence and relationship changes, avoid duplicate/telepathic testimony. Preserve staged composer and marked lies. Play actual thief/witness scenes, change earlier selector after preview, check favors and meeting arrival/absence; verify conversations cannot cause impossible handoffs.
+3. **Inventory and narrative audit:** keep title and custody separate. Unify legacy keepsake paths, stash travel, confiscation, locks and chest capacity. Continue auditing daily/creative action descriptions (kite, pebble, pills, ghost hunt, inventions, cricket, etc.) and generated props. Visitors exist and petitions are task records, but some outcomes are still abstract; escort travel has structured participants and results but is not a generally walkable off-map world. Off-map assassination unsupported; Great Beast taming is not proven by pet training. Do not widen before grounding existing features.
+4. **Battle/rendering:** manually test foreground and NPC-only interactions, clock parity, view transitions, SDF aiming/severing (other rigs unfinished), actual fractional movement, map visibility, cracked walls/repair, canopy clipping and F2 freeze/recording. Inspect on real graphics hardware.
+5. **Release gate:** freeze candidate revision, import/parse and run all tests, triage failures, graphical Windows playtest and fresh Season. Start a fresh Season for changed rules; old saves can diverge. The full release gate has NOT passed. No new Windows build has been published from this checkpoint.
+
+## Reproduction
+
+Use Godot 4.x (local focused runs used 4.8; respect project/CI version). Run from repository root with isolated user data. The full gate is `tests/run.sh`; it imports, parses tracked scripts, boots main and runs tests, failing on engine/script errors. Full suite was not certified; an earlier interrupted exploratory suite exposed a Core Formation fixture issue later corrected in a focused rerun.
+
+```bash
+export XDG_DATA_HOME="$(mktemp -d)"
+godot --headless --path . --import
+godot --headless --path . -s res://tests/run_tests.gd -- --filter=test_live_severed_trophy
+godot --headless --path . -s res://tests/run_tests.gd -- --filter=test_cat_play
+godot --headless --path . -s res://tools/watch_season.gd -- --seed=4242 --out=/absolute/path/to/audit
+```
+
+Additional targeted tests: `tests/test_real_beast_battle.gd`, `tests/test_beasts.gd`, `tests/test_beast_minds.gd`, `tests/test_crime_law.gd`, `tests/test_minds.gd`, `tests/test_save.gd`, `tests/test_bug_note.gd`, `tests/test_structures.gd`, encounter/wardrobe/ground-weapon tests. Check stdout for script errors even if a custom runner reports passing. Run a truly clean import after checkout. The older test driver emits an obsolete `broom` command warning; exact replay still passed.
+
+## Prompt to resume
+
+“Continue as lead developer of Temple Life Sim from the newest `living-temple` branch in matthewgreene33/temple-life-sim. Read docs/LIVING_TEMPLE_HANDOFF.md, the validation report and issue ledger. Matthew is creative/art lead. Preserve all inventory, Talk To, ATB, Dot, beast art and Living Temple work. Begin with physically grounded Hall of Discipline investigations and restitution, then deepen the existing systems and verify with controlled tests and full Season evidence. No fictional claims, no new build or main merge without approval. Keep the next checkpoint and test status accurate.”

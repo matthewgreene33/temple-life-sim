@@ -471,12 +471,29 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 		if d.carrying != null:
 			list.append(it)
 			return {"ok": false, "text": "Your keepsake pouch is full."}
+		if item.get("trophy", false) and d.tile != t:
+			list.append(it)
+			return {"ok": false, "text": "You need to stand by the trophy."}
+		if item.get("trophy",false):
+			var physical = sim.item_world.get_item(item.get("item_id",""))
+			if physical == null or not sim.item_world.move(physical.id,sim.item_world.pouch_of(d.id),d.id,"carry"):
+				list.append(it)
+				return {"ok":false,"text":"The trophy cannot fit in your pouch."}
 		if list.is_empty():
 			ground.erase(t)
 		item["location"] = "carried by " + d.short_name()
 		item.erase("set_down_by")
 		d.carrying = item
 		sim.item_world.locate_keepsake(item,sim.item_world.pouch_of(d.id),d.id,"carry")
+		if item.get("trophy",false) and not item.get("claimed",false):
+			item.claimed = true
+			d.add_memory("Picked up the %s from the battlefield." % item.name,0.7)
+			sim.log_event("%s picks up the %s." % [sim.link(d),item.name],true)
+			var beast = sim.combat.beast if sim.combat!=null else null
+			if is_instance_valid(beast) and beast.seed_value==item.beast_seed:
+				for o in sim.cast:
+					if o!=d and beast.attackers.has(o.id) and o.tv("greed")>0.65 and item.value>=40 and o.tile.distance_to(t)<=7 and sim.map.in_view(o.tile,t):
+						o.add_grudge(d,0.2,"took the %s that should be mine" % item.name)
 		_changed()
 		return {"ok": true, "text": "You put the %s in your waist pouch." % item["name"]}
 	if it.get("heavy", false):   # big instruments are dragged, not carried (music_system.gd)

@@ -97,6 +97,7 @@ var visits := 1
 var bark_text := ""
 var bark_left := 0.0
 var _repath := 0.0
+var _walk_credit := 0.0   # fractional movement for a severely injured beast
 var _t := 0.0
 var brain = null            # beast_mind.gd: what it came for, and what it remembers (set by the encounter)
 var _trail := PackedVector2Array()   # where this minute's walk started, then each tile reached
@@ -453,6 +454,13 @@ func healthy_speed() -> int:
 	return int(D.BASES[base_id]["speed"])
 
 
+## Tiles per simulated minute, before terrain or temporary slowdowns.
+func movement_rate() -> float:
+	if can_fly() or total("leg") == 0:
+		return float(healthy_speed())
+	return maxf(0.25, float(healthy_speed()) * float(intact("leg")) / total("leg"))
+
+
 func stride_rate() -> float:
 	if can_fly() or total("leg") == 0:
 		return 1.0
@@ -576,6 +584,9 @@ func take_move_hit(move: Dictionary, amount: float, attacker) -> Dictionary:
 		part["hp"] = float(part["hp"]) - pd
 		if part["hp"] <= 0.0 and not part["broken"]:
 			part["broken"] = true
+			# Only an actual cutting sever attempt detaches anatomy. A blunt break is not a trophy.
+			part["severed"] = effect == "sever" and dmg == "cut" and part.kind in ["arm", "leg", "tail", "wing", "horn", "tusk", "fin", "whiskers", "mane", "spines", "mouth", "face", "eye"]
+			part["hp"] = 0.0
 			part["by"] = attacker.id if attacker != null and "id" in attacker else -1
 			broke = true
 			severed.append({"part": part, "by": attacker})
@@ -758,11 +769,16 @@ func tick_minute() -> void:
 				path = map.find_path(tile, prey.tile)
 				if not path.is_empty():
 					path.pop_back()   # stop next to them, not on top
-	var steps := speed if slowed == 0 else maxi(1, speed - 1)
+	var rate := movement_rate()
+	if slowed > 0:
+		rate = minf(rate, maxf(1.0, rate - 1.0))
 	if state == "fleeing" and brain != null and brain.leaving_calmly and health() >= 0.5:
-		steps = 1   # full and content, it ambles out: anyone who wants a fight can still catch it
+		rate = minf(rate, 1.0)   # even a calm exit cannot restore injured movement
 	if seal_quarters() >= 2:
-		steps = maxi(1, steps - 1)
+		rate = minf(rate, maxf(1.0, rate - 1.0))
+	_walk_credit += rate
+	var steps := floori(_walk_credit + 0.00001)
+	_walk_credit = maxf(0.0, _walk_credit - steps)
 	# A beast heading somewhere shoulders past people in its way, one step a minute; one that
 	# is after a person, or has no plan, stops to fight whoever is in reach.
 	var pushing: bool = brain != null and brain.wants_place()

@@ -113,12 +113,20 @@ func test_it_comes_back_for_its_horn() -> void:
 		m.choose_goal()
 		if m.goal == "reclaim":
 			reclaim += 1
-			assert_eq(m.target_id, d.id, "it goes for whoever holds its horn")
+			assert_eq(m.target_id, -1, "a ground trophy is not carried by its assigned owner")
+			assert_eq(m.trophy_id,it.id)
 	assert_gte(reclaim, 5, "it often comes back for its horn (%d/20)" % reclaim)
 	var m2 = BeastMind.new(b, sim.combat.encounter.lore[b.seed_value]["mind"])
 	m2.set_goal("reclaim", -1, it)
-	m2._take_back_trophy(d)
-	assert_false(d.items.has(it), "the horn is taken back")
+	var tile: Vector2i=b.tile
+	b.tile=d.bed_tile
+	m2._take_back_trophy(null)
+	assert_true(d.items.has(it),"cannot reclaim from a remote owner/chest")
+	b.tile=tile
+	m2._take_back_trophy(null)
+	assert_false(d.items.has(it), "the horn is taken back from its actual tile")
+	assert_false(sim.gear.ground_at(tile).any(func(e):return e.get("valuable",{})==it))
+	assert_true(sim.item_world.get_item(it.item_id).destroyed)
 	assert_eq(b.state, "fleeing", "and then it leaves")
 	H.stop(sim)
 

@@ -173,7 +173,182 @@ func test_trophies_are_belongings() -> void:
 	var d = sim.cast[1]
 	var n: int = d.items.size()
 	var it: Dictionary = sim.combat.encounter.give_trophy(d, b, "horn")
-	assert_eq(d.items.size(), n + 1, "trophy in their chest")
-	assert_has(sim.items, it, "trophy is a stealable item")
-	assert_gte(int(it["value"]), 1, "trophy has value")
+	assert_eq(d.items.size(), n + 1, "reward title assigned")
+	assert_has(sim.items,it,"trophy exists")
+	assert_eq(it.location,"on the ground")
+	sim.crime.check_chest(d)
+	assert_false(it.missed,"uncollected battlefield reward is not a lost chest possession")
+	var tile: Vector2i=b.tile
+	var entry: Dictionary=sim.gear.ground_at(tile).filter(func(e):return e.get("valuable",{})==it).front()
+	var physical=sim.item_world.get_item(it.item_id)
+	assert_eq(physical.holder,"ground:"+str(tile))
+	d.tile=d.bed_tile
+	assert_false(sim.gear.pick_up(d,tile,entry.uid).ok,"cannot pick it up remotely")
+	d.tile=tile
+	assert_true(sim.gear.pick_up(d,tile,entry.uid).ok)
+	assert_eq(d.carrying,it)
+	assert_eq(physical.holder,sim.item_world.pouch_of(d.id))
+	sim.crime._store_trophy(d,it.id)
+	assert_eq(d.carrying,it,"must walk to chest first")
+	d.tile=d.bed_tile
+	sim.crime._store_trophy(d,it.id)
+	assert_eq(it.location,"chest")
+	assert_eq(d.carrying,null)
+	assert_eq(physical.holder,sim.item_world.chest_of(d.id))
+	assert_gte(int(it.value),1)
+	H.stop(sim)
+
+
+func test_leg_loss_reduces_map_movement_and_flight_is_independent() -> void:
+	var sim := H.start(tree, 79)
+	var b = null
+	for i in 400:
+		b = _make(sim, 9000+i)
+		if b.base_id == "cat" and not b.can_fly():
+			break
+		b.free()
+		b = null
+	assert_not_null(b)
+	if b == null:
+		H.stop(sim)
+		return
+	var legs: Array = b.parts.filter(func(p): return p.kind == "leg")
+	var healthy: float = b.movement_rate()
+	assert_eq(healthy, 3.0)
+	legs[0].broken = true
+	b._on_part_broken(legs[0])
+	assert_true(b.movement_rate() < healthy)
+	for part in legs:
+		part.broken = true
+		b._on_part_broken(part)
+	assert_eq(b.movement_rate(),0.25,"legless creature crawls one tile per four minutes")
+	var start := Vector2i(-1,-1)
+	for y in sim.map.H:
+		for x in sim.map.W - 1:
+			var t := Vector2i(x,y)
+			if sim.map.room_at(t) == "courtyard" and sim.map.room_at(t+Vector2i.RIGHT) == "courtyard" and sim.map.walkable(t) and sim.map.walkable(t+Vector2i.RIGHT):
+				start = t
+				break
+		if start.x >= 0:
+			break
+	assert_true(start.x >= 0,"found two walkable courtyard tiles")
+	if start.x >= 0:
+		b.state = "fleeing"
+		b.tile = start
+		b.exit_tile = start + Vector2i.RIGHT
+		b.path = [b.exit_tile]
+		for i in 3:
+			b.tick_minute()
+		assert_eq(b.tile,start,"no teleport or full-speed flight along the ground")
+		b.tick_minute()
+		assert_eq(b.tile,b.exit_tile,"fourth minute actually moves the beast")
+	b.flies = true
+	assert_eq(b.movement_rate(),healthy,"flight is not leg movement")
+	b.free()
+	H.stop(sim)
+
+
+func test_blunt_break_is_not_a_severed_part_or_trophy() -> void:
+	var sim := H.start(tree, 79)
+	var b = null
+	for i in 400:
+		b = _make(sim, 3000+i)
+		if b.base_id == "ox" and not b.has_aspect("ghost"):
+			break
+		b.free()
+		b = null
+	assert_not_null(b)
+	if b == null:
+		H.stop(sim)
+		return
+	var horn: Dictionary = b.parts.filter(func(p): return p.kind == "horn").front()
+	for part in b.parts:
+		if part != horn:
+			part.broken = true
+	horn.hp = 0.001
+	sim.combat.summon_beast()
+	b.state = "fleeing" # No horn-driven flight side effect for this fixture.
+	var d = sim.cast[0]
+	var before: int = d.items.size()
+	var hit: Dictionary = b.take_move_hit({"dmg":"bruise","aim":"horn"},0.2,d)
+	assert_true(hit.broke)
+	assert_false(horn.severed,"a broken horn stays on the beast")
+	sim.combat.encounter.process_severed(b)
+	assert_eq(d.items.size(),before,"no detached trophy from a bruise")
+	assert_true(b.severed.is_empty(),"the queued injury was actually processed")
+	b.free()
+	H.stop(sim)
+
+
+func test_npc_recovers_trophy_by_walking_and_stores_it() -> void:
+	var sim := H.start(tree,81)
+	sim.combat.summon_beast()
+	var b = sim.combat.beast
+	var d = sim.cast[1]
+	var it: Dictionary=sim.combat.encounter.give_trophy(d,b,"horn")
+	var ground_tile: Vector2i=b.tile
+	# Controlled scenario: the beast has left, no competitors for its trophy.
+	b.state="gone"
+	sim.total_minutes=900.0
+	d.tile=d.bed_tile
+	d.pos=sim.map.tile_center(d.tile)
+	d._abort()
+	d.hunger=0.0
+	d.energy=1.0
+	assert_ne(d.tile,ground_tile)
+	assert_true(sim.crime.candidates(d,false).any(func(c):return c.key=="crime_collect_trophy"))
+	d.switch_goal("crime_collect_trophy")
+	var visited_ground:=false
+	var carried:=false
+	for i in 180:
+		sim.total_minutes+=1.0
+		d.tick(1.0)
+		if d.tile==ground_tile:
+			visited_ground=true
+		if d.carrying==it:
+			carried=true
+			assert_true(visited_ground,"the disciple reached the physical item before possessing it")
+		if it.location=="chest":
+			break
+	assert_true(visited_ground,"NPC physically reaches the ground trophy")
+	assert_true(carried,"NPC carries the actual trophy on the return walk")
+	assert_eq(it.location,"chest")
+	assert_eq(d.tile,d.bed_tile)
+	assert_eq(sim.item_world.get_item(it.item_id).holder,sim.item_world.chest_of(d.id))
+	assert_false(sim.gear.ground_at(ground_tile).any(func(e):return e.get("valuable",{})==it))
+	H.stop(sim)
+
+
+func test_trophy_return_is_actual_handoff_before_storage() -> void:
+	var sim := H.start(tree,81)
+	sim.combat.summon_beast()
+	var b = sim.combat.beast
+	var owner = sim.cast[1]
+	var helper = sim.cast[2]
+	var it: Dictionary=sim.combat.encounter.give_trophy(owner,b,"horn")
+	var tile: Vector2i=b.tile
+	var entry: Dictionary=sim.gear.ground_at(tile).filter(func(e):return e.get("valuable",{})==it).front()
+	helper.tile=tile
+	owner.tile=owner.bed_tile
+	assert_true(sim.gear.pick_up(helper,tile,entry.uid).ok)
+	sim.crime.ground_returns[helper.id]=it.id
+	sim.crime._deliver_ground_valuable(helper,owner,it.id)
+	assert_eq(helper.carrying,it,"no remote handoff")
+	owner.tile=tile
+	owner.asleep=false
+	helper.asleep=false
+	# The receiving disciple's occupied pouch prevents transfer.
+	var other: Dictionary=sim.combat.encounter.give_trophy(owner,b,"tail")
+	var other_entry: Dictionary=sim.gear.ground_at(tile).filter(func(e):return e.get("valuable",{})==other).front()
+	assert_true(sim.gear.pick_up(owner,tile,other_entry.uid).ok)
+	sim.crime._deliver_ground_valuable(helper,owner,it.id)
+	assert_eq(helper.carrying,it)
+	assert_eq(owner.carrying,other)
+	sim.gear.drop_valuable(owner,other.id)
+	sim.crime._deliver_ground_valuable(helper,owner,it.id)
+	assert_eq(helper.carrying,null)
+	assert_eq(owner.carrying,it)
+	assert_eq(sim.item_world.get_item(it.item_id).holder,sim.item_world.pouch_of(owner.id))
+	assert_false(it.get("stored_once",false),"handoff is not chest storage")
+	assert_false(sim.crime.ground_returns.has(helper.id))
 	H.stop(sim)

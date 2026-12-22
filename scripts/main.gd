@@ -584,6 +584,8 @@ func _stand_upright() -> void:
 
 
 func _process(delta: float) -> void:
+	if bug_note != null and bug_note.is_open():
+		return
 	_stand_upright()
 	_move_camera(delta)
 	if replaying:

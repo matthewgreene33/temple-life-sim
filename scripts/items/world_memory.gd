@@ -96,20 +96,24 @@ static func from_dict(d: Dictionary):
 
 
 func save_to(path: String = SAVE_PATH) -> Error:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
-	var tmp := path + ".tmp"
+	var absolute := ProjectSettings.globalize_path(path)
+	var mkdir := DirAccess.make_dir_recursive_absolute(absolute.get_base_dir())
+	if mkdir != OK:
+		return mkdir
+	var tmp := absolute + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
 	f.store_string(JSON.stringify(to_dict(), "\t"))
+	f.flush()
+	var write_error := f.get_error()
 	f.close()
-	# Write then rename, so a crash mid-save never eats the world.
-	var dir := DirAccess.open(path.get_base_dir())
-	if dir == null:
-		return ERR_CANT_OPEN
-	if FileAccess.file_exists(path):
-		dir.remove(path.get_file())
-	return dir.rename(tmp.get_file(), path.get_file())
+	if write_error != OK:
+		return write_error
+	# The relative DirAccess rename failed for the real nested user://world
+	# directory on a clean headless Season. Use the same absolute replacement
+	# as the Season save, without deleting the prior history first.
+	return DirAccess.rename_absolute(tmp, absolute)
 
 
 ## Loads the saved world, or returns a fresh one if there is none (or it is unreadable).
