@@ -748,13 +748,20 @@ func beast_active() -> bool:
 	return beast != null and (beast.state == "hunting" or beast.state == "fleeing")
 
 
-func summon_beast() -> void:
+func summon_beast(unsealer = null, release_tile := Vector2i.ZERO) -> void:
 	if beast != null:
 		return
 	var enc = _get_encounter()
 	beast = enc.take_pending_beast()
 	sim.beasts_seen += 1
 	sim.add_child(beast)
+	if unsealer != null:
+		beast.tile = release_tile
+		beast.position = sim.map.tile_center(release_tile)
+		beast.exit_tile = sim.map.GATE_INSIDE
+		if sim.chronicle != null:
+			sim.chronicle.record("beast_unsealed", 0.95, [unsealer], {"beast": beast.beast_name, "body": beast.base_id, "tile": str(release_tile)})
+		return
 	beast.set_arrival()
 	sim.log_event(enc.arrival_text(beast), true)
 	sim.log_event("[i]%s. %s[/i]" % [beast.title, beast.legend], true)

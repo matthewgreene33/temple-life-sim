@@ -38,10 +38,10 @@ invariant is a development failure, not an in-world event.
 
 The ItemWorld keepsake ledger and the gear/robe/sword UID system still have
 separate storage models. Do not claim migration to one inventory engine is
-finished. Legacy sealed vessels (`beast_encounter.gd::_vessel_item`) also
-bypass ItemWorld registration, and the strict audit now detects them if
-encountered. Their conversion requires decisions about actual storage and
-physical confiscation rather than creating a magical pouch or remote transfer.
+finished. Sealed tools now retain their source UID on conversion to a
+registered keepsake. The conversion is one-way. A gourd remains temple
+property carried by the sealer. Confiscation moves the physical keepsake
+to a nearby Elder. Audit ghost gifts and hidden-item sales next.
 Other old direct writes must be mapped and migrated to shared guarded
 operations. Some event systems still use text without structured causal
 records; transfer tracing is the first independent evidence stream, not a

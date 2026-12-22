@@ -320,15 +320,22 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 		enc.vessels.erase(v)
 		if v["kind"] == "tool":
 			p.items.erase(v["item"])
+			sim.item_world.destroy(v.item.item_id,"fixture cleanup")
 		sim.gear.hands[p.id] = sim.gear.make("broom")
 	assert_has(kinds, "tool", "sometimes it goes into the broom")
 	assert_false(kinds.has("blade"), "no blade, so never into a blade")
 	# The broom vessel is contraband; Elders take it away.
 	var v2: Dictionary = enc.seal_into_vessel(b, p)
-	while v2["kind"] != "tool":
+	for attempt in 64:
+		if v2.kind == "tool":
+			break
 		enc.vessels.erase(v2)
 		sim.gear.hands[p.id] = sim.gear.make("broom")
 		v2 = enc.seal_into_vessel(b, p)
+	if v2.kind != "tool":
+		assert_eq(v2.kind,"tool")
+		H.stop(sim)
+		return
 	assert_true(p.items.has(v2["item"]), "you now own a broom with a beast in it")
 	assert_eq(enc.vessels_for(p).size(), 1, "and could try to unseal it")
 	# Unsealing: needs a talisman, works with learning, and lets the beast out.
@@ -336,6 +343,8 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 	assert_eq(enc.try_unseal(p, v2), "no_talisman", "no talisman, no unsealing")
 	p.skills["scripture"] = 1.0
 	p.skills["breathing"] = 1.0
+	var arrivals = sim.chronicle.counts.get("beast_arrives",0)
+	var notices = sim.notices.size()
 	var res := ""
 	for i in 8:
 		if sim.rituals.talismans_of(p) < 1:
@@ -345,6 +354,10 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 			break
 	assert_eq(res, "freed", "a learned unsealer frees it")
 	assert_not_null(sim.combat.beast, "the beast is loose again")
+	assert_eq(sim.combat.beast.tile,p.tile)
+	assert_eq(sim.chronicle.counts.get("beast_arrives",0),arrivals)
+	assert_eq(sim.chronicle.counts.get("beast_unsealed",0),1)
+	assert_eq(sim.notices.size(),notices)
 	sim.combat._remove_beast()
 	H.stop(sim)
 
@@ -354,10 +367,27 @@ func test_elders_confiscate_sealed_contraband() -> void:
 	var enc = sim.combat._get_encounter()
 	var d = sim.cast.filter(func(x): return x.role == "outer")[0]
 	var it: Dictionary = enc._vessel_item(d, "Broom (the Ash Toad sealed inside)", "Ash Toad", true)
+	var v := {"kind":"tool","holder":d.id,"item":it,"beast":"Ash Toad"}
+	enc.vessels.append(v)
+	var elder = sim.law.judge
+	for e in sim.cast:
+		if e.role in ["elder","prior"]:
+			e.asleep = true
+	elder._abort()
+	elder.tile = sim.map.GATE_INSIDE
+	d.tile = d.bed_tile
 	for i in 30:
 		enc.check_contraband()
-	assert_false(d.items.has(it), "the Elders took the rattling broom")
-	assert_eq(it["location"], "Elders' strongroom", "into the strongroom")
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.worn_by(d.id)))
+	assert_eq(enc.try_unseal(elder,v),"unavailable")
+	elder.tile = d.tile
+	for i in 30:
+		enc.check_contraband()
+	assert_false(d.items.has(it))
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.worn_by(elder.id)))
+	assert_eq(enc._vessel_spot(v),elder.tile)
+	assert_eq(enc.try_unseal(d,v),"unavailable")
+	assert_true(sim.item_world.integrity_errors().is_empty())
 	H.stop(sim)
 
 

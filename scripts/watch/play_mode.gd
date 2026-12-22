@@ -1290,6 +1290,8 @@ func _fill_menu(m: PopupMenu, items: Array) -> void:
 func _do_unseal(v: Dictionary) -> void:
 	var res: String = sim.combat._get_encounter().try_unseal(player, v)
 	match res:
+		"unavailable":
+			_toast("That vessel is no longer within reach.")
 		"no_talisman":
 			_toast("Breaking a seal takes a talisman. There is a box of them by the altar.")
 		"busy":
