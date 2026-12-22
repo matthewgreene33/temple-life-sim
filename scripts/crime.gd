@@ -602,17 +602,19 @@ func do_theft(thief, victim, selected_id := -1) -> void:
 		if sim.map.room_at(d.tile) != victim.dorm:
 			notice = 0.15 + 0.2 * d.tv("curiosity")
 		if not sim.roll(thief, 1.0 - notice):
-			_add_witness(d, thief, victim, best)
+			_add_witness(d, thief, victim, best,rec.id)
 
 
-func _add_witness(d, thief, victim, it: Dictionary) -> void:
+func _add_witness(d, thief, victim, it: Dictionary, theft_id := -1) -> void:
 	var key: String = "theft:%d" % it["id"]
 	d.beliefs[key] = {"kind": "theft", "thief": thief.id, "victim": victim.id, "item": it["name"], "item_id": it["id"], "source": "saw it"}
 	d.bark("witness", {"thief": thief.given_name, "victim": victim.given_name})
 	d.add_memory("Saw %s at %s's things." % [thief.short_name(), victim.short_name()], 0.8)
 	sim.log_event("%s sees %s at %s's things!" % [sim.link(d), sim.link(thief), sim.link(victim)], false)
 	if sim.get("word") != null:
-		sim.word.witness(d, thief, "theft", "taking %s's %s" % [victim.short_name(), it["name"]], victim, {"item_id": it["id"]})
+		sim.word.witness(d, thief, "theft", "taking %s's %s" % [victim.short_name(), it["name"]], victim, {"item_id": it["id"],"theft_id":theft_id})
+		if theft_id >= 0:
+			sim.conversations.encounters.register(d,thief,it)
 
 
 func _pickpocket(thief, victim) -> void:
@@ -799,6 +801,8 @@ func share_gossip(teller, listener) -> void:
 		if listener.beliefs.has(key):
 			continue
 		var b: Dictionary = teller.beliefs[key]
+		if b.has("incident") and sim.conversations.information.sealed(teller,"incident:%d" % b.incident):
+			continue
 		var kind: String = b.get("kind", "theft")
 		var subject_id: int = int(b.get("thief", b.get("who", b.get("about", -1))))
 		if subject_id == teller.id or (subject_id == listener.id and kind != "rumour"):

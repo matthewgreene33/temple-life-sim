@@ -48,6 +48,7 @@ const COOLDOWN := 45.0
 const INVITATION_COOLDOWN := 75.0
 
 var sim
+var encounters
 var information
 var obligations
 var threads: ConversationThreads
@@ -58,6 +59,7 @@ var next_invitation_at := 0.0
 
 func _init(temple) -> void:
 	sim = temple
+	encounters = preload("res://scripts/social/encounters.gd").new(sim)
 	information = preload("res://scripts/social/information.gd").new(sim)
 	obligations = preload("res://scripts/social/obligations.gd").new(sim)
 	threads = ConversationThreads.new(sim)
@@ -91,6 +93,8 @@ func _session(a, b) -> Dictionary:
 
 
 func begin(a, b) -> bool:
+	if active.is_empty() and not sim.mode.watch and a == sim.mode.player and encounters.open(b,false):
+		return true
 	if not available(a) or not can_approach(a, b) or _distance(a, b) > 2:
 		return false
 	if sim.live_confrontations and not sim.map.in_view(a.tile, b.tile):
@@ -222,6 +226,10 @@ func choices() -> Array:
 	var out: Array = []
 	if active.is_empty() or int(active["exchanges"]) >= MAX_EXCHANGES:
 		return out
+	if active.has("encounter"):
+		return encounters.choices(active)
+	if active.has("news_offer"):
+		return information.offer_choices(active)
 	if active.has("catalog") or active.has("incoming_demand"):
 		return information.choices(active)
 	if active.has("private_offer"):
@@ -328,6 +336,10 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
+	if id.begins_with("case:"):
+		return encounters.resolve(self,active,id.trim_prefix("case:"))
+	if id.begins_with("trade:"):
+		return information.answer_offer(self,active,id.trim_prefix("trade:"))
 	if id.begins_with("news:"):
 		return information.share_news(self,active,player,other,id.trim_prefix("news:"))
 	if id.begins_with("info:"):
@@ -401,6 +413,8 @@ func choose(id: String) -> bool:
 
 
 func finish() -> void:
+	if active.has("encounter"):
+		encounters.pending.erase(partner().id)
 	if active.has("incoming_demand"):
 		active.incoming_demand.result = "walked away"
 	active = {}
@@ -429,6 +443,8 @@ func _thread_opening(session: Dictionary, speaker, other, interactive: bool) -> 
 			_respond(session, speaker, other, "warm")
 		return true
 	if obligations.initiate(self, session, speaker, other, interactive):
+		return true
+	if interactive and information.propose(self,session,speaker,other):
 		return true
 	if not interactive and information.npc_trade(self,session,speaker,other):
 		return true

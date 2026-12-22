@@ -371,3 +371,57 @@ func npc_trade(c,s: Dictionary,a,b) -> bool:
 					b.say(replies.back().text)
 				return true
 	return false
+
+# The potential buyer can question the source without learning the story.
+const OFFER_REPLIES := {
+	"source":["Ask how they know","Did you see it yourself, or did someone tell you?"],
+	"coin":["Buy the account for one coin","One coin. Tell me what you know."],
+	"favor":["Offer a favor instead","I’ll owe you a favor if you tell me."],
+	"decline":["Decline the deal","I’d rather stay out of it."]}
+func propose(c,s: Dictionary,a,b) -> bool:
+	if a.tv("greed") < 0.7 or a.rel_to(b.id).grudge >= 0.3:
+		return false
+	var items := _open(a,b)
+	if items.is_empty():
+		return false
+	var r: Dictionary = items.front()
+	s.news_offer = {"key":r.key,"asked":false}
+	c._line(s,a,"I have news about %s. Is it worth a coin to you?" % sim.by_id[r.about].short_name())
+	return true
+
+func offer_choices(s: Dictionary) -> Array:
+	var out := []
+	for key in OFFER_REPLIES:
+		if key == "source" and s.news_offer.asked or key == "coin" and sim.mode.player.coins < 1:
+			continue
+		if key == "favor" and (s.news_offer.get("no_credit",false) or sim.conversations.obligations.owed(sim.mode.player,sim.conversations.partner()) > 0):
+			continue
+		out.append(["trade:" + key,OFFER_REPLIES[key][0]])
+	return out
+
+func answer_offer(c,s: Dictionary,key: String) -> bool:
+	var p = sim.mode.player
+	var seller = c.partner()
+	var valid := _open(seller,p).filter(func(r): return r.key == s.news_offer.key)
+	c._line(s,p,OFFER_REPLIES[key][1])
+	if key == "decline" or valid.is_empty():
+		c._line(s,seller,"Then let’s leave it there.")
+	elif key == "source":
+		s.news_offer.asked = true
+		c._line(s,seller,"I saw it myself." if valid.front().direct else "Someone told me. I didn’t see it myself.")
+		return true
+	elif key == "favor" and seller.rel_to(p.id).affection < 0.1:
+		c._line(s,seller,"I don’t know you well enough for that. Coin only.")
+		s.news_offer.no_credit = true
+		return true
+	else:
+		if key == "coin":
+			p.coins -= 1
+			seller.coins += 1
+		else:
+			c.obligations.credit(p,seller)
+		_transfer(c,s,seller,p,valid.front())
+		seller.add_affection(p,0.01)
+	s.erase("news_offer")
+	c._end_exchange(s)
+	return true

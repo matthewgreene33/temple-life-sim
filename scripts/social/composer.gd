@@ -291,6 +291,10 @@ static func _words(c,d: Dictionary) -> String:
 	var s: Dictionary = c.active
 	var p = c.sim.mode.player
 	var b = c.partner()
+	if id.begins_with("case:"):
+		return c.encounters.words(s,id.trim_prefix("case:"))
+	if id.begins_with("trade:"):
+		return c.information.OFFER_REPLIES[id.trim_prefix("trade:")][1]
 	if REPLIES.has(id):
 		return REPLIES[id]
 	if id in SUBJECTS:

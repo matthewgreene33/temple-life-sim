@@ -2332,8 +2332,11 @@ func _add_misdeeds(add: Callable, title: String, who) -> void:
 	if player.blade != null:
 		add.call(title, "Cut them down with your blade", func(): _order(o.call(["strike", who.id, true])))
 	if not word.reports_about(who, player).is_empty() or word.exposed.get(player.id, {}).has(who.id):
-		add.call(title, "Bribe them to keep quiet (2 coins)", func(): _order(o.call(["silence", who.id, "bribe"])), player.coins < 2)
-		add.call(title, "Threaten them into silence", func(): _order(o.call(["silence", who.id, "threaten"])))
+		if sim.conversations.encounters.has_event(who):
+			add.call(title, "Talk about the theft", func(): _order({"kind":"talk","who":who}))
+		else:
+			add.call(title, "Bribe them to keep quiet (2 coins)", func(): _order(o.call(["silence", who.id, "bribe"])), player.coins < 2)
+			add.call(title, "Threaten them into silence", func(): _order(o.call(["silence", who.id, "threaten"])))
 		add.call(title, "Hold them back", func(): _order(o.call(["silence", who.id, "hold"])))
 	if sim.kitchen != null:
 		var k = sim.kitchen

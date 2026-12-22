@@ -94,6 +94,9 @@ static func fingerprint(sim) -> String:
 		h.append([threads.recall, threads.returns, threads.plans, threads.accounts, threads.serial])
 		if not threads.practice_pairs.is_empty():
 			h.append(threads.practice_pairs)
+		var meetings = sim.conversations.encounters
+		if not meetings.pending.is_empty() or not meetings.settled.is_empty():
+			h.append([meetings.pending, meetings.settled])
 		var intel = sim.conversations.information
 		if not intel.agreements.is_empty() or not intel.demands.is_empty() or not intel.accounts.is_empty():
 			h.append([intel.agreements,intel.accounts,intel.demands,intel.attempts])

@@ -656,6 +656,7 @@ func _sim_step(m: float) -> void:
 	if authority != null:
 		authority.npc_step(m)
 	if social_threads_enabled:
+		conversations.encounters.step()
 		conversations.threads.step()
 		conversations.obligations.step(m)
 	if live_confrontations:

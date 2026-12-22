@@ -186,6 +186,7 @@ func _incident(culprit, offence: String, detail: String, victim, extra: Dictiona
 	var vid: int = victim.id if victim != null else -1
 	for inc in incidents:
 		if inc["culprit"] == culprit.id and inc["offence"] == offence and inc["victim"] == vid and not inc["judged"] \
+				and inc.extra.get("theft_id",-1) == extra.get("theft_id",-1) and inc.extra.get("item_id",-1) == extra.get("item_id",-1) \
 				and now - float(inc["t"]) <= REPEAT_WINDOW:
 			return inc
 	_inc_id += 1
@@ -356,6 +357,8 @@ func candidates(d, night: bool) -> Array:
 			c.append({"key": "word_distress", "score": 1.15})
 		else:
 			distress_alerts.erase(d.id)
+	if sim.social_threads_enabled and sim.conversations.encounters.has_event(d) and not sim.conversations.encounters.pending[d.id].started and sim.map.in_view(d.tile,sim.mode.player.tile):
+		c.append({"key":"word_talk","score":1.45})
 	# A witness with something to tell runs for an Elder, day or night.
 	if carrying_report(d):
 		c.append({"key": "word_report", "score": 1.25})
@@ -383,6 +386,8 @@ func make_plan(d, key: String) -> Array:
 				return []
 			return [{"walk": alert["tile"], "text": "Investigating a cry for help"},
 				{"call": _investigate_distress.bind(d)}]
+		"word_talk":
+			return sim.conversations.encounters.approach(d)
 		"word_report":
 			return [{"call": _seek_authority.bind(d, 0)}]
 		"word_discipline":
