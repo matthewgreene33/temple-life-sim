@@ -82,8 +82,10 @@ func refresh() -> void:
 	if sc != null:
 		_box.add_child(Style.label("On your back", 15, Color(0.9, 0.8, 0.5)))
 		_row("  scabbard, %s" % (("holding the " + sc["sword"]["name"]) if sc["sword"] != null else "empty"), "Drop", _move_item.bind("gear", ["drop", "scabbard"]))
+	var robe = g.robe_on(p)
+	_box.add_child(Style.label("Wearing · " + ("undergarments" if robe.is_empty() else sim.wardrobe.describe(robe)),14))
 	var sl: Array = g.sleeve_of(p)
-	_box.add_child(Style.label("Sleeve pockets (%d of %d)" % [sl.size(), g.SLEEVE_SLOTS], 15, Color(0.9, 0.8, 0.5)))
+	_box.add_child(Style.label("Sleeve pockets (%d of %d)" % [sl.size(), 0 if robe.is_empty() else g.SLEEVE_SLOTS], 15, Color(0.9, 0.8, 0.5)))
 	if sl.is_empty():
 		_box.add_child(Style.label("  empty", 13, Color(1, 1, 1, 0.6)))
 	for it in sl:
@@ -94,7 +96,7 @@ func refresh() -> void:
 		var where: String = "in your chest" if it["location"] == "chest" else str(it["location"])
 		_box.add_child(Style.label("  %s (%s), %s" % [it["name"], it["mark"], where], 13))
 	if p.carrying != null:
-		_box.add_child(Style.label("Hidden in your sleeve", 15, Color(0.95, 0.6, 0.5)))
+		_box.add_child(Style.label("Keepsake pouch (1 of 1)", 15, Color(0.95, 0.6, 0.5)))
 		var item: Dictionary = p.carrying
 		_row(_valuable_label(item), "Drop here", _move_item.bind("valuables_drop", [item["id"]]))
 		var chest := Style.button("Go to your chest", false)
@@ -112,7 +114,27 @@ func _show_chest(player, owner) -> void:
 		_box.add_child(Style.label("Stand at the chest to use it.", 13))
 		return
 	var contents: Array = sim.mode.chest_contents(owner)
-	if contents.is_empty():
+	var w = sim.wardrobe
+	_box.add_child(Style.label("Chest space · %d / %d" % [w.used(owner),w.CAPACITY],14))
+	if player == owner:
+		var worn: Dictionary = sim.gear.robe_on(player)
+		if not worn.is_empty():
+			_row(w.describe(worn),"Undress",_move_item.bind("wardrobe",["wear",-1]))
+		else:
+			_box.add_child(Style.label("Wearing undergarments",14))
+		var held_gear = sim.gear.hand_of(player)
+		if held_gear != null:
+			_row("Holding " + held_gear.name,"Store",_move_item.bind("wardrobe",["store",held_gear.uid]))
+		for entry in w.stored[owner.id]:
+			if entry.kind != "robe":
+				_row(entry.name,"Take",_move_item.bind("wardrobe",["take",entry.uid]))
+				continue
+			_row(w.describe(entry),"Wear",_move_item.bind("wardrobe",["wear",entry.uid]))
+			if not entry.pockets.is_empty():
+				_row(", ".join(entry.pockets.map(func(i): return i.name)),"Empty into chest",_move_item.bind("wardrobe",["empty",entry.uid]))
+			elif entry.wear >= w.WEAR_MINUTES:
+				_row("Queued for laundry duty","Take to wash",_move_item.bind("wardrobe",["collect",entry.uid]))
+	if contents.is_empty() and w.stored.get(owner.id,[]).is_empty():
 		_box.add_child(Style.label("Empty", 13))
 	for item in contents:
 		var item_id: int = item["id"]
@@ -122,7 +144,7 @@ func _show_chest(player, owner) -> void:
 		else:
 			_box.add_child(Style.label(_valuable_label(item), 13))
 	if player.carrying != null:
-		_box.add_child(Style.label("In your sleeve", 15, Color(0.95, 0.6, 0.5)))
+		_box.add_child(Style.label("In your waist pouch", 15, Color(0.95, 0.6, 0.5)))
 		var held: Dictionary = player.carrying
 		if owner == player:
 			_row(_valuable_label(held), "Put in chest", _move_item.bind("chest_put", [held["id"]]))

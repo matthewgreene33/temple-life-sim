@@ -655,7 +655,7 @@ func garden_tool_source(d, job: String) -> Dictionary:
 	var gear = sim.gear
 	for kind in GARDEN_TOOLS.get(job, []):
 		var small: bool = gear.is_small({"kind": kind})
-		if gear.hand_of(d) != null and (not small or gear.sleeve_of(d).size() >= gear.SLEEVE_SLOTS):
+		if gear.hand_of(d) != null and (not small or not gear.sleeve_space(d)):
 			continue
 		for container in gear.containers.values():
 			if gear.count_in(container, kind) == 0:

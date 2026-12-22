@@ -72,6 +72,8 @@ static func fingerprint(sim) -> String:
 	var h: Array = [sim.steps, str(sim.rng.state), sim._feed_n]
 	for d in sim.cast:
 		h.append([d.id, d.tile.x, d.tile.y, d.coins, int(d.mood * 1000.0), int(d.health() * 1000.0)])
+	if sim.wardrobe != null:
+		h.append([sim.gear.robes,sim.wardrobe.stored,sim.wardrobe.washed,sim.wardrobe.duty])
 	if sim.live_confrontations:
 		h.append([sim.word.confrontations, sim.word.cases, sim.law.sentences])
 	if sim.temple_resilience_enabled:

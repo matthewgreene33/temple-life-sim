@@ -424,3 +424,13 @@ static func from_dict(d: Dictionary):
 	for k in its:
 		w.items[k] = Item.from_dict(its[k])
 	return w
+
+## Mirror a keepsake's physical location without changing title. The crime
+## ledger is authoritative for these older objects until all gear is migrated.
+func locate_keepsake(legacy: Dictionary, destination: String, actor: int, reason: String) -> void:
+	var item = get_item(legacy.get("item_id",""))
+	if item == null or item.holder == destination:
+		return
+	if not containers.has(destination):
+		add_container(destination,"ground" if reason == "drop" else "hidden")
+	move(item.id,destination,actor,reason)

@@ -77,13 +77,17 @@ func open(other,incoming: bool) -> bool:
 	e.started = true
 	sim.mode._pending = {}
 	sim.mode._walk_path.clear()
+	if sim.ui != null and sim.ui.inventory != null:
+		sim.ui.inventory.hide()
 	if incoming:
 		var words := "I saw you taking %s’s %s. What are you doing?" % [s.encounter.owner,item.name]
 		if w == p:
 			var offer := "favor" if thief.coins < 1 or thief.tv("greed") > 0.6 else "coin"
+			if offer == "favor" and c.obligations.owed(thief,w) > 0:
+				offer = "coin" if thief.coins > 0 else "plead"
 			s.encounter.offer = offer
 			words = "You saw me take the %s. " % item.name
-			words += "Keep quiet and I’ll owe you a favor." if offer == "favor" else "One coin if you keep this between us."
+			words += {"favor":"Keep quiet and I’ll owe you a favor.","coin":"One coin if you keep this between us.","plead":"Please give me a second chance."}[offer]
 		c._line(s,other,words)
 	sim.mode.show_conversation()
 	return true
@@ -117,7 +121,7 @@ func _options(s: Dictionary) -> Dictionary:
 		rows.deny = ["[LIE] Deny taking it","I didn’t take the %s." % e.item]
 		rows.threat = ["Threaten the witness","Tell anyone about this and you’ll regret it."]
 		for r in sim.conversations.information.evidence(a):
-			if r.direct and r.about == b.id and not sim.conversations.information.sealed(a,r.key):
+			if r.direct and r.about == b.id and not sim.word.incident_by_id(r.inc).get("reported",true) and not sim.conversations.information.sealed(a,r.key):
 				rows["leverage:" + r.key] = ["Demand mutual silence · " + r.text,"I saw this too. %s Keep quiet about the %s and I’ll keep quiet about that." % [r.text,e.item]]
 	else:
 		if not e.asked:

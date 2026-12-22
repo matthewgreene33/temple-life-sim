@@ -401,7 +401,7 @@ func make_plan(d, key: String) -> Array:
 		"crime_stash":
 			var st: Dictionary = _choose_stash(d)
 			sc["stash"] = st
-			return [{"walk": st["tile"], "text": "Carrying something hidden in a sleeve"},
+			return [{"walk": st["tile"], "text": "Carrying something hidden in a pouch"},
 				{"act": "hide", "mins": 2.0, "text": "Hiding the loot in %s" % st["name"], "cover": "Poking around",
 					"done": hide_loot.bind(d)}]
 		"crime_plant":
@@ -569,6 +569,7 @@ func do_theft(thief, victim, selected_id := -1) -> void:
 	var rec := _new_record(thief, victim, best, method)
 	best["location"] = "carried by " + thief.short_name()
 	thief.carrying = best
+	sim.item_world.locate_keepsake(best,sim.item_world.pouch_of(thief.id),thief.id,"steal")
 	thief.scheme["stage"] = "carrying"
 	thief.scheme["item_id"] = best["id"]
 	thief.add_memory("Took %s's %s from their chest." % [victim.short_name(), best["name"]], 0.9)
@@ -686,6 +687,7 @@ func hide_loot(thief) -> void:
 	var st: Dictionary = sc.get("stash", _choose_stash(thief))
 	it["location"] = "hidden in " + st["name"] if not str(st["id"]).begins_with("mattress") else "hidden " + st["name"]
 	it["stash"] = st["id"]
+	sim.item_world.locate_keepsake(it,"stash:" + str(st.id),thief.id,"hide")
 	thief.carrying = null
 	sc["stage"] = "done"
 	stats["stashed"] += 1
@@ -1113,6 +1115,7 @@ func _return_item(it: Dictionary, owner, line: String) -> void:
 	it["location"] = "worn" if WORN_ITEMS.has(it["name"]) and record_method(it) == "pickpocket" else "chest"
 	it["stash"] = ""
 	it["missed"] = false
+	sim.item_world.locate_keepsake(it,sim.item_world.chest_of(owner.id),owner.id,"return")
 	owner.suspects.erase(it["id"])
 	owner.mood = minf(1.0, owner.mood + 0.4)
 	stats["returned"] += 1
@@ -1222,7 +1225,7 @@ func notice_ground_valuable(d, tile: Vector2i) -> void:
 			_new_record(d, owner, item, "found")
 			d.scheme = {"type": "steal", "target": owner.id, "stage": "carrying"}
 			d.add_memory("I picked up a %s nobody was guarding." % item["name"], 0.5)
-			sim.log_event("%s slips the %s into their sleeve and means to keep it." % [sim.link(d), item["name"]], false)
+			sim.log_event("%s slips the %s into their pouch and means to keep it." % [sim.link(d), item["name"]], false)
 		d.think_timer = 0.0
 		return
 

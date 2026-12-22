@@ -890,6 +890,8 @@ func _silence_target(d):
 	var ruth: float = sim.kitchen.ruthlessness(d) if sim.kitchen != null else 0.5
 	for wid in exposed[d.id].keys():
 		var w = sim.by_id.get(wid)
+		if _is_player(w) and sim.social_threads_enabled and sim.conversations.encounters.has_event(d):
+			continue
 		if w == null or not _active(w) or reports_about(w, d).is_empty():
 			continue
 		var inc := incident_by_id(exposed[d.id][wid])

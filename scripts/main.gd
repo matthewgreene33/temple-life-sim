@@ -152,6 +152,7 @@ var items: Array = []
 var scenery                    # the valley outside the walls (scripts/render/scenery_layer.gd)
 var lighting                   # day/night tint and lamp glows (scripts/render/lighting_layer.gd)
 var roofs                      # tile roofs that fade on hover or when someone is inside
+var wardrobe
 var gear                       # hands, scabbards, sleeves, containers, things on the ground (scripts/items/gear.gd)
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
@@ -395,6 +396,9 @@ func _ready() -> void:
 	mode.sim = self
 	add_child(mode)
 	gear.setup(self)   # PlayMode adds the player character to the cast.
+	if not item_world.containers.has(ItemWorld.chest_of(mode.player.id)):
+		item_world.adopt_cast([mode.player])
+	wardrobe = preload("res://scripts/items/wardrobe.gd").new(self)
 	began_watch = mode.watch
 
 	ui = TempleUI.new()
@@ -644,6 +648,7 @@ func _sim_step(m: float) -> void:
 	elders.step(m)
 	env.step(m, cast)
 	rituals.step(m)
+	wardrobe.step(m)
 	crime.step(m)
 	law.step(m)
 	if kin != null:

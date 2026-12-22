@@ -1088,6 +1088,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				if stand.x >= 0:
 					add.call("Brazier", "Light with split firewood", func():
 						_order({"kind": "call", "tile": stand, "cmd": ["light_brazier", t.x, t.y]}))
+		if t in [sim.map.WELL,sim.map.WELL_SIDE] and sim.gear.holding(player,"robe"):
+			var robe_uid: int = sim.gear.hand_of(player).uid
+			add.call("Laundry", "Wash held robe", func(): _order({"kind":"call","tile":sim.map.WELL_SIDE,"cmd":["wash_robe",robe_uid]}))
 		if t == player.bed_tile:
 			add.call("Your bed", "Lie down and sleep", func(): _order({"kind": "sleep", "tile": t}))
 			if sim.temple_resilience_enabled:
@@ -1550,7 +1553,7 @@ func _self_gear_menu(add: Callable, title: String) -> void:
 	var sc = g.scabbard_of(player)
 	if h != null:
 		add.call(title, "Drop the %s" % h["name"], func(): act("gear", ["drop", "hand"]))
-		if g.is_small(h) and g.sleeve_of(player).size() < g.SLEEVE_SLOTS:
+		if g.is_small(h) and g.sleeve_space(player):
 			add.call(title, "Tuck the %s into your sleeve" % h["name"], func(): act("gear", ["to_sleeve"]))
 		if g.holds_sword(player) and sc != null and sc["sword"] == null:
 			add.call(title, "Sheathe your sword", func(): act("gear", ["sheathe"]))
@@ -2191,6 +2194,9 @@ func _put_in_own_chest(item_id: int) -> void:
 	var item = player.carrying
 	if item == null or int(item["id"]) != item_id:
 		return
+	if sim.wardrobe.used(player) >= sim.wardrobe.CAPACITY:
+		_toast("Your chest is full.")
+		return
 	if item["owner"] == player.id:
 		item["location"] = "chest"
 		item["stash"] = ""
@@ -2198,6 +2204,7 @@ func _put_in_own_chest(item_id: int) -> void:
 	else:
 		item["location"] = "stored in %s's chest" % player.short_name()
 		item["stash"] = "chest:%d" % player.id
+	sim.item_world.locate_keepsake(item,sim.item_world.chest_of(player.id),player.id,"store")
 	player.carrying = null
 	player.scheme = {}
 
@@ -2210,6 +2217,7 @@ func _take_from_chest(owner, item_id: int) -> void:
 		return
 	if owner == player:
 		player.carrying = item
+		sim.item_world.locate_keepsake(item,sim.item_world.pouch_of(player.id),player.id,"carry")
 		item["stash"] = ""
 		item["location"] = "carried by " + player.short_name()
 	elif item["owner"] == owner.id:
@@ -2261,6 +2269,8 @@ func _search_done(owner) -> void:
 
 
 func _do_steal(owner) -> void:
+	if owner == null or player.tile != owner.bed_tile or not _can_move_items():
+		return
 	if player.carrying != null:
 		_toast("Your hands are full already.")
 		return
@@ -2271,6 +2281,8 @@ func _do_steal(owner) -> void:
 
 
 func _steal_done(owner) -> void:
+	if player.tile != owner.bed_tile or player.carrying != null:
+		return
 	player.scheme = {"type": "steal", "target": owner.id, "stage": "start"}
 	sim.do_theft(player, owner)
 	if player.carrying != null:
@@ -2279,12 +2291,12 @@ func _steal_done(owner) -> void:
 
 func _do_return(owner) -> void:
 	var it = player.carrying
-	if it == null:
+	if it == null or owner == null or owner.id != it.owner or player.tile != owner.bed_tile or not _can_move_items():
 		return
-	it["location"] = "chest"
-	player.carrying = null
+	sim.crime._return_item(it,owner,"%s returns the %s." % [sim.link(player),it.name])
+	player.scheme = {}
 	player.mood = minf(1.0, player.mood + 0.1)
-	_toast("You slip the %s back. Nobody is the wiser, you hope." % it["name"])
+	_toast("You slip the %s back. Anyone who saw you may still report it." % it["name"])
 
 
 func _do_hide() -> void:
@@ -3078,6 +3090,13 @@ func _exec(c: String, a: Array):
 		"take_ration":
 			if not watch and not sim.kitchen.take_ration(player):
 				_toast("No ration is available for you here.")
+		"wardrobe":
+			if _can_move_items() and not sim.wardrobe.transfer(player,str(a[0]),int(a[1])):
+				_toast("Check your chest space, hands and distance from your bed.")
+		"wash_robe":
+			var h = sim.gear.hand_of(player)
+			if _can_move_items() and h != null and h.kind == "robe" and h.uid == int(a[0]) and player.tile == sim.map.WELL_SIDE:
+				player._start("wash",8.0,"Washing a robe",sim.wardrobe.wash.bind(player,h.uid))
 		"change_robe":
 			if not watch and player.change_robe(bool(a[0])):
 				_toast("You put on a padded robe." if bool(a[0]) else "You change into a lighter robe.")

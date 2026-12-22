@@ -1,4 +1,4 @@
-extends "res://tests/test_information.gd"
+extends "res://tests/lib/talk_case.gd"
 
 func _steal(a,b) -> void:
 	s.mode.act("conversation_leave")
@@ -16,6 +16,7 @@ func _steal(a,b) -> void:
 	a.scheme = {"type":"steal","target":friend.id}
 	s.crime.do_theft(a,friend,item.id)
 	assert_eq(a.carrying,item)
+	assert_eq(s.item_world.get_item(item.item_id).holder,s.item_world.pouch_of(a.id))
 	assert_true(c.encounters.has_event(n))
 	c.encounters.step()
 	assert_true(c.active.has("encounter"))
@@ -34,6 +35,7 @@ func test_encounter_restore() -> void:
 	_compose(["case:restore","tone:0","volume:0","say"])
 	assert_eq(p.carrying,null)
 	assert_eq(item.location,"chest")
+	assert_eq(s.item_world.get_item(item.item_id).holder,s.item_world.chest_of(friend.id))
 	assert_false(s.word.reports[n.id].has(id))
 	assert_true(s.word.reports[n.id].has(999))
 	assert_true(c.information.sealed(n,"incident:%d" % id))

@@ -81,7 +81,7 @@ func setup(s) -> void:
 				c["items"].append(make("wet_rag"))
 	for d in sim.cast:
 		if d == sim.mode.player:
-			continue   # the player's robe is assigned when their sleeves are first used
+			continue   # Wardrobe provisions the player after starting equipment.
 		robe_on(d)
 		_equip_starting_blade(d)
 	_rack_made_swords()
@@ -274,13 +274,14 @@ func _to_ground(t: Vector2i, it: Dictionary) -> void:
 func drop_valuable(d, item_id: int) -> Dictionary:
 	var item = d.carrying
 	if item == null or int(item["id"]) != item_id:
-		return {"ok": false, "text": "That item is no longer in your sleeve."}
+		return {"ok": false, "text": "That item is no longer in your pouch."}
 	var dropped := make("keepsake")
 	dropped["name"] = item["name"]
 	dropped["valuable"] = item
 	item["location"] = "on the ground"
 	item["stash"] = ""
 	item["set_down_by"] = d.id
+	sim.item_world.locate_keepsake(item,"ground:" + str(d.tile),d.id,"drop")
 	d.carrying = null
 	d.scheme = {}
 	_to_ground(d.tile, dropped)
@@ -308,6 +309,8 @@ func _from(list: Array, kind: String, uid := -1) -> Variant:
 # ---------------------------------------------------------------- what a person has
 
 func robe_on(d) -> Dictionary:
+	if d.get("clothing") == "undergarments":
+		return {}
 	if not robes.has(d.id):
 		robes[d.id] = make("robe")
 	return robes[d.id]
@@ -343,7 +346,11 @@ func holding(d, kind: String) -> bool:
 
 
 func sleeve_of(d) -> Array:
-	return robe_on(d)["pockets"]
+	return robe_on(d).get("pockets",[])
+
+
+func sleeve_space(d) -> bool:
+	return d.get("clothing") != "undergarments" and sleeve_of(d).size() < SLEEVE_SLOTS
 
 
 func count_sleeve(d, kind: String) -> int:
@@ -397,7 +404,7 @@ func receive(d, it: Dictionary) -> String:
 	if KINDS.get(k, {}).get("sword", false) and scabbard_of(d) != null and scabbard_of(d)["sword"] == null:
 		_seat_sword(scabbards[d.id], it)
 		return "sheath"
-	if is_small(it) and sleeve_of(d).size() < SLEEVE_SLOTS:
+	if is_small(it) and sleeve_space(d):
 		sleeve_of(d).append(it)
 		return "sleeve"
 	if hand_of(d) == null and (offhand_of(d) == null or not two_handed(it)):
@@ -461,14 +468,15 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 		var item: Dictionary = it["valuable"]
 		if d.carrying != null:
 			list.append(it)
-			return {"ok": false, "text": "Your sleeve is full."}
+			return {"ok": false, "text": "Your keepsake pouch is full."}
 		if list.is_empty():
 			ground.erase(t)
 		item["location"] = "carried by " + d.short_name()
 		item.erase("set_down_by")
 		d.carrying = item
+		sim.item_world.locate_keepsake(item,sim.item_world.pouch_of(d.id),d.id,"carry")
 		_changed()
-		return {"ok": true, "text": "You put the %s in your sleeve." % item["name"]}
+		return {"ok": true, "text": "You put the %s in your waist pouch." % item["name"]}
 	if it.get("heavy", false):   # big instruments are dragged, not carried (music_system.gd)
 		list.append(it)
 		return {"ok": false, "text": "The %s is far too big to carry. Drag it instead." % it["name"]}
@@ -572,7 +580,7 @@ func to_sleeve(d) -> Dictionary:
 	var h = hand_of(d)
 	if h == null or not is_small(h):
 		return {"ok": false, "text": "That won't fit in a sleeve."}
-	if sleeve_of(d).size() >= SLEEVE_SLOTS:
+	if not sleeve_space(d):
 		return {"ok": false, "text": "Your sleeves are full."}
 	hands.erase(d.id)
 	sleeve_of(d).append(h)
@@ -700,6 +708,8 @@ func plan_fetch(d, kind: String) -> Array:
 
 ## Steps to put whatever is in the hand back in a container (its home kind first). [] if nothing to do.
 func plan_stow(d) -> Array:
+	if holding(d,"robe"):
+		return []
 	var h = hand_of(d)
 	if h == null:
 		return []

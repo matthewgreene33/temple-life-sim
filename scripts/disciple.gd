@@ -1000,6 +1000,8 @@ func candidates() -> Array:
 		c.append({"key": "sleep", "score": 0.9})
 
 	# Schemes, thefts and answering them (crime.gd); investigations, hearings, punishments (discipline.gd).
+	if sim.wardrobe != null and not night:
+		c.append_array(sim.wardrobe.candidates(self))
 	c.append_array(sim.crime.candidates(self, night))
 	c.append_array(sim.law.candidates(self, night))
 	if sim.get("word") != null:
@@ -1214,6 +1216,8 @@ func make_plan(key: String) -> Array:
 			{"act": "cook", "until": ev["end"], "text": "Cooking and serving %s" % ev["name"].to_lower(), "bark": "cook",
 				"done": _finish_cooking.bind(key)}]
 	match key:
+		"laundry":
+			return sim.wardrobe.plan(self)
 		"social_meeting":
 			return sim.conversations.threads.meeting_steps(self)
 		"warm_up":
@@ -1434,12 +1438,13 @@ func _finish_watch(ev: Dictionary) -> void:
 func change_robe(padded: bool) -> bool:
 	if not sim.temple_resilience_enabled or tile != bed_tile or down or dead or gone:
 		return false
-	clothing = "padded_robe" if padded else "robe"
-	return true
+	return sim.wardrobe.change(self,"padded_robe" if padded else "robe")
 
 
 func _arrive_bed() -> Array:
 	sim.check_chest(self)
+	if get("controlled") != true:
+		sim.wardrobe.bedtime(self)
 	if sim.temple_resilience_enabled:
 		var bed_temp: float = sim.env.temp_at(bed_tile)
 		if bed_temp < 6.0:
