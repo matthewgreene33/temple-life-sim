@@ -225,12 +225,12 @@ func _beast_bout(how: String) -> void:
 ## there is no battle screen (tests that build play mode alone). True if it opened.
 func _open_real_battle(b) -> bool:
 	var bs = sim.get("battle_sim")
-	if bs == null or not bs.has_method("open_real_beast_fight") or bs.is_open():
+	if replaying or bs == null or not bs.has_method("open_real_beast_fight") or bs.is_open():
 		return false
 	var people: Array = [player]
 	for d in sim.cast:
-		if d != player and not d.is_down() and d.activity == "fight_beast" and people.size() < 5 \
-				and absi(d.tile.x - b.tile.x) + absi(d.tile.y - b.tile.y) <= 3:
+		if d != player and not d.gone and not d.dead and not d.is_down() and d.fight == null and d.activity == "fight_beast" and people.size() < 5 and not sim.combat._get_encounter().is_peaceful(d) \
+				and absi(d.tile.x - b.tile.x) + absi(d.tile.y - b.tile.y) <= 2 and sim.map.in_view(d.tile, b.tile):
 			people.append(d)
 	player.activity = ""
 	player.goal_text = "Fighting the %s" % b.beast_name
@@ -1088,6 +1088,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				if stand.x >= 0:
 					add.call("Brazier", "Light with split firewood", func():
 						_order({"kind": "call", "tile": stand, "cmd": ["light_brazier", t.x, t.y]}))
+		if t in [sim.map.WELL,sim.map.WELL_SIDE] and sim.gear.holding(player,"robe"):
+			var robe_uid: int = sim.gear.hand_of(player).uid
+			add.call("Laundry", "Wash held robe", func(): _order({"kind":"call","tile":sim.map.WELL_SIDE,"cmd":["wash_robe",robe_uid]}))
 		if t == player.bed_tile:
 			add.call("Your bed", "Lie down and sleep", func(): _order({"kind": "sleep", "tile": t}))
 			if sim.temple_resilience_enabled:
@@ -1507,6 +1510,8 @@ func _put_menu(add: Callable, title: String, c: Dictionary) -> void:
 		add.call(title, label + (" (full)" if full else ""),
 			func(): _order({"kind": "call", "tile": t, "near": near, "cmd": ["gear", "put", t.x, t.y, which]}), full)
 	var h = g.hand_of(player)
+	if g.offhand_of(player) != null:
+		put.call("offhand", "Put your %s in (other hand)" % g.offhand_of(player).name)
 	if h != null:
 		put.call("hand", "Put your %s in" % h["name"])
 	for it in g.sleeve_of(player):
@@ -1521,6 +1526,8 @@ func _put_menu(add: Callable, title: String, c: Dictionary) -> void:
 func _gear_cmd(a: Array) -> void:
 	var g = sim.gear
 	match str(a[0]):
+		"swap":
+			_toast(g.swap_hands(player).text)
 		"take":
 			_toast(g.take(player, Vector2i(int(a[1]), int(a[2])), str(a[3]))["text"])
 		"put":
@@ -1539,11 +1546,14 @@ func _gear_cmd(a: Array) -> void:
 
 func _self_gear_menu(add: Callable, title: String) -> void:
 	var g = sim.gear
+	if g.offhand_of(player) != null:
+		add.call(title, "Ready the %s" % g.offhand_of(player).name, func(): act("gear", ["swap"]))
+		add.call(title, "Drop the %s (other hand)" % g.offhand_of(player).name, func(): act("gear", ["drop", "offhand"]))
 	var h = g.hand_of(player)
 	var sc = g.scabbard_of(player)
 	if h != null:
 		add.call(title, "Drop the %s" % h["name"], func(): act("gear", ["drop", "hand"]))
-		if g.is_small(h) and g.sleeve_of(player).size() < g.SLEEVE_SLOTS:
+		if g.is_small(h) and g.sleeve_space(player):
 			add.call(title, "Tuck the %s into your sleeve" % h["name"], func(): act("gear", ["to_sleeve"]))
 		if g.holds_sword(player) and sc != null and sc["sword"] == null:
 			add.call(title, "Sheathe your sword", func(): act("gear", ["sheathe"]))
@@ -1737,7 +1747,12 @@ func _go_to_favour(f: Dictionary) -> void:
 
 
 func favour_line() -> String:
-	return favours.line() if favours != null else ""
+	var line: String = favours.line() if favours != null else ""
+	if sim != null and sim.conversations != null and player != null:
+		var pending: String = sim.conversations.obligations.summary(player)
+		if pending != "":
+			return line + (" · " if line != "" else "") + pending
+	return line
 
 
 func has_decision(key: String) -> bool:
@@ -1797,7 +1812,8 @@ func _my_events() -> Array:
 		var plan: Dictionary = sim.conversations.threads.next_meeting(player)
 		if not plan.is_empty():
 			var other = sim.by_id[plan["ids"][1] if plan["ids"][0] == player.id else plan["ids"][0]]
-			out.append(["Go meet %s by the well" % other.short_name(), {"kind": "social_meeting"}])
+			var verb := "Go practise with" if plan.topic == "practice" else "Go meet"
+			out.append(["%s %s at the %s" % [verb, other.short_name(), sim.conversations.threads.place_name(plan.place)], {"kind": "social_meeting"}])
 	var escorts = sim.elders.escorts
 	if escorts != null and escorts.assigned(player):
 		out.append([escorts.assignment_text(), {"kind": "escort_muster"}])
@@ -1835,7 +1851,15 @@ func _my_events() -> Array:
 
 func _go_to_event(ev: Dictionary) -> void:
 	if ev["kind"] == "social_meeting":
-		_order({"kind": "walk", "tile": sim.map.WELL_SIDE})
+		var threads = sim.conversations.threads
+		var plan: Dictionary = threads.next_meeting(player)
+		if plan.is_empty():
+			return
+		var target: Vector2i = threads.destination(plan, player)
+		if plan.topic == "practice":
+			_order({"kind":"act", "tile":target, "want":["train"]})
+		else:
+			_order({"kind":"walk", "tile":target})
 		return
 	if ev["kind"] == "escort_muster":
 		_order({"kind": "walk", "tile": sim.map.GATE_INSIDE})
@@ -2161,7 +2185,7 @@ func chest_contents(owner) -> Array:
 
 
 func _can_move_items() -> bool:
-	return not (watch or player.gone or player.is_down() or player.fight != null or player.is_stepping())
+	return not (watch or player.gone or player.is_down() or player.pinned() or player.fight != null or player.is_stepping())
 
 
 func _put_in_own_chest(item_id: int) -> void:
@@ -2170,6 +2194,9 @@ func _put_in_own_chest(item_id: int) -> void:
 	var item = player.carrying
 	if item == null or int(item["id"]) != item_id:
 		return
+	if sim.wardrobe.used(player) >= sim.wardrobe.CAPACITY:
+		_toast("Your chest is full.")
+		return
 	if item["owner"] == player.id:
 		item["location"] = "chest"
 		item["stash"] = ""
@@ -2177,6 +2204,7 @@ func _put_in_own_chest(item_id: int) -> void:
 	else:
 		item["location"] = "stored in %s's chest" % player.short_name()
 		item["stash"] = "chest:%d" % player.id
+	sim.item_world.locate_keepsake(item,sim.item_world.chest_of(player.id),player.id,"store")
 	player.carrying = null
 	player.scheme = {}
 
@@ -2189,6 +2217,7 @@ func _take_from_chest(owner, item_id: int) -> void:
 		return
 	if owner == player:
 		player.carrying = item
+		sim.item_world.locate_keepsake(item,sim.item_world.pouch_of(player.id),player.id,"carry")
 		item["stash"] = ""
 		item["location"] = "carried by " + player.short_name()
 	elif item["owner"] == owner.id:
@@ -2240,6 +2269,8 @@ func _search_done(owner) -> void:
 
 
 func _do_steal(owner) -> void:
+	if owner == null or player.tile != owner.bed_tile or not _can_move_items():
+		return
 	if player.carrying != null:
 		_toast("Your hands are full already.")
 		return
@@ -2250,6 +2281,8 @@ func _do_steal(owner) -> void:
 
 
 func _steal_done(owner) -> void:
+	if player.tile != owner.bed_tile or player.carrying != null:
+		return
 	player.scheme = {"type": "steal", "target": owner.id, "stage": "start"}
 	sim.do_theft(player, owner)
 	if player.carrying != null:
@@ -2258,12 +2291,12 @@ func _steal_done(owner) -> void:
 
 func _do_return(owner) -> void:
 	var it = player.carrying
-	if it == null:
+	if it == null or owner == null or owner.id != it.owner or player.tile != owner.bed_tile or not _can_move_items():
 		return
-	it["location"] = "chest"
-	player.carrying = null
+	sim.crime._return_item(it,owner,"%s returns the %s." % [sim.link(player),it.name])
+	player.scheme = {}
 	player.mood = minf(1.0, player.mood + 0.1)
-	_toast("You slip the %s back. Nobody is the wiser, you hope." % it["name"])
+	_toast("You slip the %s back. Anyone who saw you may still report it." % it["name"])
 
 
 func _do_hide() -> void:
@@ -2311,8 +2344,11 @@ func _add_misdeeds(add: Callable, title: String, who) -> void:
 	if player.blade != null:
 		add.call(title, "Cut them down with your blade", func(): _order(o.call(["strike", who.id, true])))
 	if not word.reports_about(who, player).is_empty() or word.exposed.get(player.id, {}).has(who.id):
-		add.call(title, "Bribe them to keep quiet (2 coins)", func(): _order(o.call(["silence", who.id, "bribe"])), player.coins < 2)
-		add.call(title, "Threaten them into silence", func(): _order(o.call(["silence", who.id, "threaten"])))
+		if sim.conversations.encounters.has_event(who):
+			add.call(title, "Talk about the theft", func(): _order({"kind":"talk","who":who}))
+		else:
+			add.call(title, "Bribe them to keep quiet (2 coins)", func(): _order(o.call(["silence", who.id, "bribe"])), player.coins < 2)
+			add.call(title, "Threaten them into silence", func(): _order(o.call(["silence", who.id, "threaten"])))
 		add.call(title, "Hold them back", func(): _order(o.call(["silence", who.id, "hold"])))
 	if sim.kitchen != null:
 		var k = sim.kitchen
@@ -2821,6 +2857,8 @@ func _discipline_holds_player() -> bool:
 
 
 func _can_act_during_discipline(command: String) -> bool:
+	if player != null and player.pinned() and command != "decide":
+		return false
 	if command == "decide" or not _discipline_holds_player():
 		return true
 	if not sim.conversations.is_discipline():
@@ -3052,6 +3090,13 @@ func _exec(c: String, a: Array):
 		"take_ration":
 			if not watch and not sim.kitchen.take_ration(player):
 				_toast("No ration is available for you here.")
+		"wardrobe":
+			if _can_move_items() and not sim.wardrobe.transfer(player,str(a[0]),int(a[1])):
+				_toast("Check your chest space, hands and distance from your bed.")
+		"wash_robe":
+			var h = sim.gear.hand_of(player)
+			if _can_move_items() and h != null and h.kind == "robe" and h.uid == int(a[0]) and player.tile == sim.map.WELL_SIDE:
+				player._start("wash",8.0,"Washing a robe",sim.wardrobe.wash.bind(player,h.uid))
 		"change_robe":
 			if not watch and player.change_robe(bool(a[0])):
 				_toast("You put on a padded robe." if bool(a[0]) else "You change into a lighter robe.")

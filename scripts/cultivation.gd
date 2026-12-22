@@ -278,11 +278,21 @@ func learn_mult(d, act: String) -> float:
 	return mult
 
 
-## A friend (or at least not an enemy) training within a few steps: training together.
+func can_train_together(a,b) -> bool:
+	return a != b and b.activity == "train" and not b.dead and not b.gone and not b.is_down() and not b.asleep \
+		and b.fight == null and a.tile.distance_to(b.tile) <= 3.0 and sim.map.in_view(a.tile,b.tile) \
+		and a.rel_to(b.id).grudge < 0.3 and b.rel_to(a.id).grudge < 0.3
+
+
 func training_partner(d):
+	if sim.social_threads_enabled:
+		for key in sim.conversations.threads.practice_pairs:
+			if d.id == key.x or d.id == key.y:
+				var mate = sim.by_id.get(key.y if d.id == key.x else key.x)
+				if mate != null and mate in sim.cast and can_train_together(d,mate):
+					return mate
 	for o in sim.cast:
-		if o != d and o.activity == "train" and not o.get("dead") and o.tile.distance_to(d.tile) <= 3.0 \
-				and float(d.rel_to(o.id)["grudge"]) < 0.3:
+		if can_train_together(d,o):
 			return o
 	return null
 
@@ -328,7 +338,7 @@ func on_activity(d, act: String, m: float) -> void:
 		var mult := learn_mult(d, act) * BASE_RATE * practice_minutes
 		for k in weights.keys():
 			practise(d, k, float(weights[k]) * mult)
-	if act == "train":
+	if act == "train" and not sim.social_threads_enabled:
 		var mate = training_partner(d)
 		if mate != null:
 			var r: Dictionary = mate.rel_to(d.id)

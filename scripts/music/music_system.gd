@@ -66,7 +66,7 @@ func _init_person(d) -> void:
 	if d.mind != null and (d.mind.affinity_of("music") > 0.25 or float(skill[d.id]) > 0.33) and sim.gear != null and d != sim.mode.player:
 		var it := make_item("dizi" if rng.randf() < 0.6 else "xiao")
 		it["owner"] = d.id
-		if sim.gear.sleeve_of(d).size() < sim.gear.SLEEVE_SLOTS:
+		if sim.gear.sleeve_space(d):
 			sim.gear.sleeve_of(d).append(it)
 
 
@@ -206,7 +206,7 @@ func _remove_member(e: Dictionary, d) -> void:
 	var mm: Dictionary = e["members"][d.id]
 	if d != sim.mode.player and mm["tile"].x < 0 and sim.gear.hand_of(d) == mm["item"]:
 		# NPCs put a held instrument away: a flute back in the sleeve, anything else down where they are.
-		if mm["item"].get("small", false) and sim.gear.sleeve_of(d).size() < sim.gear.SLEEVE_SLOTS:
+		if mm["item"].get("small", false) and sim.gear.sleeve_space(d):
 			sim.gear.to_sleeve(d)
 		elif sim.map.walkable(d.tile):
 			sim.gear.drop(d, "hand")

@@ -127,6 +127,9 @@ func _evasion(f) -> float:
 
 ## The blade.gd behind someone's legendary blade, or null.
 func _blade_data(f):
+	if f.has_method("wielded_blade"):
+		var held = f.wielded_blade()
+		return held.get("data") if held != null else null
 	if not ("blade" in f) or f.blade == null or not (f.blade is Dictionary):
 		return null
 	return f.blade.get("data", null)
@@ -176,7 +179,8 @@ func _blade_wear(d, bd, amount: float, by: String) -> void:
 	var res: Dictionary = bd.wear(rng, amount, "", by)
 	if res.is_empty():
 		return
-	var lk = d.blade.get("look", null)
+	var held = d.wielded_blade() if d.has_method("wielded_blade") else d.blade
+	var lk = held.get("look", null) if held != null else null
 	if lk is Dictionary:
 		lk["broken"] = bd.broken_parts()
 		lk["chipped"] = bd.chipped_parts()
@@ -526,7 +530,7 @@ func start_fight(kind: String, a, b, ev: Dictionary) -> void:
 	# Your own duel or spar plays in the battle view; it hands the result back (end_viewed_fight).
 	var me = sim.mode.get("player") if sim.get("mode") != null and sim.mode != null else null
 	var bs = sim.get("battle_sim")
-	if me != null and (a == me or b == me) and bs != null and bs.has_method("open_real_fight") and not bs.is_open():
+	if not sim.replaying and me != null and (a == me or b == me) and bs != null and bs.has_method("open_real_fight") and not bs.is_open():
 		f["viewed"] = true
 		bs.open_real_fight(kind, [me], [b if a == me else a], f)
 	if kind == "duel":
@@ -602,6 +606,12 @@ func _end_fight(f: Dictionary, winner, loser) -> void:
 		d.done_events[ev["id"]] = true
 		d.fighting = minf(1.0, d.fighting + 0.02)
 	_end_watchers(ev)
+	if a.dead or b.dead:
+		sim.log_event("The duel ends in a death.", true)
+		return
+	if f.get("betrayal", false):
+		sim.log_event("The duel between %s and %s ends after a broken surrender." % [a.label(), b.label()], true)
+		return
 	if winner == null:
 		sim.log_event("[b]The duel ends in a draw.[/b] %s and %s are both too stubborn to fall." % [a.label(), b.label()], true)
 		if sim.chronicle != null:
@@ -759,6 +769,11 @@ func summon_beast() -> void:
 
 func _beast_round() -> void:
 	if beast == null:
+		return
+	# A viewed hunt owns the beast's movement and attacks. Other fights still run.
+	var screen = sim.get("battle_sim")
+	if screen != null and screen.is_real() and screen.real.get("beast") == beast:
+		beast.minutes_here += 1.0
 		return
 	var enc = _get_encounter()
 	beast.tick_minute()

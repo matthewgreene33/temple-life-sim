@@ -219,7 +219,7 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	it_s += _sword_portrait_links(sim, d, true)
 	if d.carrying != null and all_seeing:
 		var owner_name: String = sim.by_id[d.carrying["owner"]].short_name() if sim.by_id.has(d.carrying["owner"]) else "someone"
-		it_s += "[color=#ff8080][b]In their sleeve:[/b] %s, which belongs to %s[/color]\n" % [d.carrying["name"], owner_name]
+		it_s += "[color=#ff8080][b]In their waist pouch:[/b] %s, which belongs to %s[/color]\n" % [d.carrying["name"], owner_name]
 	if d.get("tools") != null and not d.tools.is_empty():
 		it_s += "[b]Tools:[/b] %s\n" % ", ".join(PackedStringArray(d.tools))
 	it_s += "[b]Coins:[/b] %d\n" % d.coins
@@ -403,7 +403,7 @@ static func known_tabs(panel, d) -> Array:
 	var c = d.carrying
 	var it_s := ""
 	if c != null and k.can_see_person(d) and int(c["owner"]) == me.id:
-		it_s += "[color=#ff8080][b]Something in their sleeve is marked with %s. That's YOUR mark.[/b][/color]\n" % c["mark"]
+		it_s += "[color=#ff8080][b]Something in their waist pouch is marked with %s. That's YOUR mark.[/b][/color]\n" % c["mark"]
 	if d.blade != null:
 		it_s += SwordSpirit.sheet_text(d, me.id, false)   # what you know about it, which may be nothing
 	if k.can_see_person(d):

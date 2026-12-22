@@ -152,6 +152,7 @@ var items: Array = []
 var scenery                    # the valley outside the walls (scripts/render/scenery_layer.gd)
 var lighting                   # day/night tint and lamp glows (scripts/render/lighting_layer.gd)
 var roofs                      # tile roofs that fade on hover or when someone is inside
+var wardrobe
 var gear                       # hands, scabbards, sleeves, containers, things on the ground (scripts/items/gear.gd)
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
@@ -395,6 +396,9 @@ func _ready() -> void:
 	mode.sim = self
 	add_child(mode)
 	gear.setup(self)   # PlayMode adds the player character to the cast.
+	if not item_world.containers.has(ItemWorld.chest_of(mode.player.id)):
+		item_world.adopt_cast([mode.player])
+	wardrobe = preload("res://scripts/items/wardrobe.gd").new(self)
 	began_watch = mode.watch
 
 	ui = TempleUI.new()
@@ -527,7 +531,13 @@ func event_by_id(id: String) -> Dictionary:
 	return {}
 
 
+func _battle_owns_clock() -> bool:
+	return battle_sim != null and (battle_sim.is_real() or battle_sim.is_open())
+
+
 func speed() -> float:
+	if _battle_owns_clock():
+		return 0.0
 	if mode != null and mode.skipping:
 		return mode.speed_override()
 	if combat_view != null and combat_view.active:
@@ -583,11 +593,14 @@ func _process(delta: float) -> void:
 		# rate, which is what lets a saved Season replay exactly.
 		_min_carry += delta * speed()
 		var n := 0
-		while _min_carry >= 1.0 and not season.ended and n < 64:
+		while _min_carry >= 1.0 and not season.ended and n < 64 and not _battle_owns_clock():
 			_sim_step(1.0)
 			_min_carry -= 1.0
 			n += 1
-		if n >= 64:
+		if _battle_owns_clock():
+			# A fight can open inside _sim_step during fast-forward.
+			_min_carry = fposmod(_min_carry, 1.0)
+		elif n >= 64:
 			_min_carry = 0.0
 	_map_redraw -= delta
 	if _map_redraw <= 0.0:
@@ -635,6 +648,7 @@ func _sim_step(m: float) -> void:
 	elders.step(m)
 	env.step(m, cast)
 	rituals.step(m)
+	wardrobe.step(m)
 	crime.step(m)
 	law.step(m)
 	if kin != null:
@@ -647,7 +661,9 @@ func _sim_step(m: float) -> void:
 	if authority != null:
 		authority.npc_step(m)
 	if social_threads_enabled:
+		conversations.encounters.step()
 		conversations.threads.step()
+		conversations.obligations.step(m)
 	if live_confrontations:
 		word.step_confrontations()
 	mode.check_conversation()
@@ -975,6 +991,7 @@ func duel_watch_spot(d) -> Vector2i:
 # ---------------------------------------------------------------- footprints
 
 func on_step(d, t: Vector2i) -> void:
+	d.record_crossing(steps)
 	map.leave_print(t, {"who": d.id, "sandal": d.sandal, "size": d.foot_size, "t": total_minutes})
 	if crime != null:
 		crime.notice_ground_valuable(d, t)

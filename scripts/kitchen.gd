@@ -1491,7 +1491,7 @@ func carries_bane(d) -> bool:
 
 
 func _can_carry_bane(d) -> bool:
-	return sim.gear.hand_of(d) == null or sim.gear.sleeve_of(d).size() < sim.gear.SLEEVE_SLOTS
+	return sim.gear.hand_of(d) == null or sim.gear.sleeve_space(d)
 
 
 func take_bane(d) -> bool:

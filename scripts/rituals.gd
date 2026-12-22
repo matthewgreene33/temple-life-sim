@@ -1700,7 +1700,8 @@ func _box() -> Variant:
 func talismans_of(d) -> int:
 	if d == null:
 		return 0
-	return sim.gear.count_sleeve(d, "talisman") + (1 if sim.gear.holding(d, "talisman") else 0)
+	var other = sim.gear.offhand_of(d)
+	return sim.gear.count_sleeve(d, "talisman") + int(sim.gear.holding(d, "talisman")) + int(other != null and other.kind == "talisman")
 
 
 ## Take a talisman from the box into the sleeve. False if the box is empty or there's no room.
@@ -1716,6 +1717,10 @@ func burn_talisman(d) -> bool:
 			return true
 	if sim.gear.holding(d, "talisman"):
 		sim.gear.hands.erase(d.id)
+		return true
+	var other = sim.gear.offhand_of(d)
+	if other != null and other.kind == "talisman":
+		sim.gear.offhands.erase(d.id)
 		return true
 	return false
 

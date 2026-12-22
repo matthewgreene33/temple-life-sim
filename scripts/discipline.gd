@@ -555,10 +555,16 @@ func _ask_player_plea(c: Dictionary, accused) -> void:
 	var at: float = float(int(c["day"]) - 1) * 1440.0 + HEARING_START
 	var mercy: String = " The Precepts show mercy to those who confess." if rules["mercy"] else ""
 	var lying: String = " Lying to the Hall is a fault of its own." if has_precept("lying") else ""
+	var confess := "Confess at the hearing"
+	var deny := "Deny the charge"
+	if c["false"] or (not c.rec.is_empty() and c.rec.thief != accused.id):
+		confess = "[LIE] " + confess
+	elif not c.rec.is_empty() and c.rec.thief == accused.id:
+		deny = "[LIE] " + deny
 	if sim.mode.offer_decision(accused, "plea:%d" % int(c["id"]), "You are accused",
 			"%s accuses you of %s. The Hall sits at 6:30 p.m. %s.%s%s How will you plead?" % [
 				sim.by_id[c["accuser"]].short_name(), c["charge_text"], "today" if int(c["day"]) == sim.day() else "tomorrow", mercy, lying],
-			[["Confess at the hearing", func(): c["plea"] = "confess"], ["Deny the charge", func(): c["plea"] = "deny"]], at, 1):
+			[[confess, func(): c["plea"] = "confess"], [deny, func(): c["plea"] = "deny"]], at, 1):
 		c["plea"] = "deny"   # until you decide
 
 

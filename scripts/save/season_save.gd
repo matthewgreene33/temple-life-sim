@@ -72,6 +72,8 @@ static func fingerprint(sim) -> String:
 	var h: Array = [sim.steps, str(sim.rng.state), sim._feed_n]
 	for d in sim.cast:
 		h.append([d.id, d.tile.x, d.tile.y, d.coins, int(d.mood * 1000.0), int(d.health() * 1000.0)])
+	if sim.wardrobe != null:
+		h.append([sim.gear.robes,sim.wardrobe.stored,sim.wardrobe.washed,sim.wardrobe.duty])
 	if sim.live_confrontations:
 		h.append([sim.word.confrontations, sim.word.cases, sim.law.sentences])
 	if sim.temple_resilience_enabled:
@@ -92,6 +94,17 @@ static func fingerprint(sim) -> String:
 	if sim.social_threads_enabled:
 		var threads = sim.conversations.threads
 		h.append([threads.recall, threads.returns, threads.plans, threads.accounts, threads.serial])
+		if not threads.practice_pairs.is_empty():
+			h.append(threads.practice_pairs)
+		var meetings = sim.conversations.encounters
+		if not meetings.pending.is_empty() or not meetings.settled.is_empty():
+			h.append([meetings.pending, meetings.settled])
+		var intel = sim.conversations.information
+		if not intel.agreements.is_empty() or not intel.demands.is_empty() or not intel.accounts.is_empty():
+			h.append([intel.agreements,intel.accounts,intel.demands,intel.attempts])
+		var book = sim.conversations.obligations
+		if not book.jobs.is_empty() or not book.debts.is_empty():
+			h.append([book.jobs, book.debts, book.serial])
 	return "%d:%d:%x" % [sim.steps, sim._feed_n, hash(str(h))]
 
 

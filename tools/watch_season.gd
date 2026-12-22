@@ -51,12 +51,20 @@ func _run() -> void:
 	sim.set_all_seeing(true)
 	log_f = FileAccess.open(out + "/feed.jsonl", FileAccess.WRITE)
 	_dump_start(sim)
+	var movement: FileAccess
+	if "--movement" in OS.get_cmdline_user_args():
+		movement = FileAccess.open(out + "/movement.tsv",FileAccess.WRITE)
+		if movement:
+			movement.store_line("minute\tid\tposition\tsteps_left\tactivity\tgoal\thunger\tenergy\tdown")
 	var last_day: int = sim.day()
 	_snapshot(sim, "start")
 	if shots:
 		await _overview(sim, "day1_start")
 	while not sim.season.ended and sim.day() <= max_days:
 		sim._sim_step(1.0)
+		if movement:
+			for d in sim.cast:
+				movement.store_line("%d\t%d\t%s\t%d\t%s\t%s\t%s\t%s\t%s" % [sim.total_minutes,d.id,d.pos,d.path.size(),d.activity,d.goal_key,d.hunger,d.energy,d.is_down()])
 		var big: Dictionary = _drain(sim)
 		if sim.day() != last_day:
 			_snapshot(sim, "day%d" % sim.day())
@@ -73,6 +81,8 @@ func _run() -> void:
 			await process_frame
 		var img := root.get_texture().get_image()
 		img.save_png(out + "/shots/zz_chronicle_scroll.png")
+	if movement:
+		movement.close()
 	log_f.close()
 	print("DONE day=%d ended=%s" % [sim.day(), str(sim.season.ended)])
 	quit()

@@ -27,6 +27,7 @@ static var _shader: Shader
 
 var disciple
 var look: Dictionary = {}
+var _original_cloth := {}
 var layers: Array = []     # {sprite, part, palette}
 var _portraits := {}
 var facing := "down"
@@ -83,6 +84,7 @@ static func available() -> bool:
 func setup(d) -> void:
 	disciple = d
 	look = _look_for(d)
+	_original_cloth = {"cloth":look.cloth,"sash":look.sash,"trim":look.trim}
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = SHADER_CODE
@@ -139,6 +141,26 @@ func setup(d) -> void:
 	add_child(_back)
 	move_child(_back, 0)   # drawn before the body layers: under them from the front
 	_back.draw.connect(_draw_back)
+
+
+## Reuse undyed cloth for the permanent base layer until it has its own art.
+## The diorama also watches this look dictionary for changes.
+func refresh_clothing() -> void:
+	if _original_cloth.is_empty():
+		return
+	look.merge(_original_cloth,true)
+	if disciple.clothing == "undergarments":
+		look.merge({"cloth":"undyed","sash":"undyed","trim":""},true)
+	elif disciple.clothing == "padded_robe":
+		look.cloth = "hall_indigo"
+	var bank = DiscipleLook.palettes()
+	for layer in layers:
+		var name: String = layer.part.name
+		if name.begins_with("robe_") or name == "sash_knot":
+			var cloth: String = look.sash if name == "sash_knot" else look.cloth
+			layer.palette = _first(bank,["cloth/" + cloth,"cloth/undyed"])
+			layer.sprite.material.set_shader_parameter("row",bank.row(layer.palette))
+	_portraits.clear()
 
 
 func _add(bank: RefCounted, dir: String, part_name: String, palette: String) -> void:
@@ -757,7 +779,7 @@ func _draw_hand(g) -> void:
 	var h = g.hand_of(disciple)
 	if h == null:
 		return
-	if pose == "fight" and g.holds_sword(disciple):
+	if pose == "fight":
 		g.draw_item(_props, h["kind"], _hand() + Vector2(0, 2), _face_dir().angle(), h.get("spec", {}))
 	elif pose == "":   # an activity pose draws its own tool
 		var ang := -1.2 if facing != "left" else -1.94

@@ -2,6 +2,15 @@
 
 Extract the entire ZIP and run `TempleLifeSim.exe` with `TempleLifeSim.pck` beside it. Check `BUILD.txt` for the source commit. Use **A New Season** for the new escort rules. Older Seasons retain the rules they started with.
 
+## Talk To
+
+- [ ] Choose **Ask a question → How they’re feeling → Friendly → Normal**. Go back and change the tone. Check that the wording changes and the other disciple waits for **Say it**. Confirm once and compare your transcript with the preview.
+- [ ] Build a favor involving another disciple. Use **Start over** at the preview. Check that no coin changed hands and no task started. Repeat with a meeting and check that no appointment appeared.
+- [ ] With another disciple in earshot, whisper to an adjacent partner. Repeat a different line loudly. Check which line the bystander remembers.
+- [ ] After personally witnessing an offense, approach the offender. Check that **Accuse them** offers the right incident. A secondhand account alone should never unlock that accusation.
+- [ ] Review a bluff or deliberate lie. Check the warning on the choice, the preview, and the transcript. Check that the warning stays out of the words other disciples hear.
+- [ ] Ask for a practice partner and meet in the training yard. Compare both disciples’ relations before practice and after five minutes together. A missed appointment should give no practice bonus.
+
 ## Swords and animation
 
 - [ ] Start as an ordinary disciple. Inspect the weapon rack or the Woodshed tool chest. Take a scabbard, then a sword. Check that the scabbard sits across the back and the sword appears in the inventory.
@@ -25,3 +34,16 @@ Extract the entire ZIP and run `TempleLifeSim.exe` with `TempleLifeSim.pck` besi
 - [ ] Set the clock to **4×**, pause, and issue **Walk here**. Walking should resume at **4×**. Save and reload a Season with an escort underway if you have one.
 
 If something fails, include the source commit in `BUILD.txt`, the Season seed, your role, the action and location, and whether you were using a new or loaded Season.
+
+## Repeatable chest encounter
+
+Use `Play_Talk_To.bat` beside the Windows game or at the root of the source checkout with a Godot 4.8 editor executable. Pick 1 to steal, 2 to witness a theft, or 3 for the normal game. In the editor, run `scenes/talk_playtest.tscn` directly for the thief role. On the command line use `godot res://scenes/talk_playtest.tscn -- witness` for the other side.
+
+The two scenarios use seed 4242 and disable Season persistence. They stage a friendly relationship, place both disciples by an actual chest, and guarantee notice for one theft. The conversation uses the regular incident, inventory, report and relationship systems. Leaving without a deal preserves the witness's decision. Returning a keepsake does not guarantee silence. An accusation that has already reached an Elder cannot be undone by buying the witness's silence.
+
+## Robes and storage
+
+- Open your chest at your bed. Change into a spare or padded robe, or undress to the permanent base layer. The sleeves stay with the robe. Keepsakes have a separate waist pouch.
+- A personal chest has 16 spaces shared by spare robes, their contents, gear and valuables. Store an item from your active hand, then retrieve it. A chest stays anchored at the bed.
+- Empty a dirty robe into the chest to make it available for laundry duty. To wash it yourself, take the emptied robe, right-click the well, wash for eight minutes and return it to the chest. A rotating outer disciple also collects laundry.
+- Use the optional `--movement` flag with `tools/watch_season.gd` for a per-minute record of location, activity and goals.

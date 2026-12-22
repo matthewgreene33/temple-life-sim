@@ -7,6 +7,7 @@ var mode
 var _portrait
 var _name: Label
 var _transcript: RichTextLabel
+var _prompt: Label
 var _choices: VBoxContainer
 var _choice_scroll: ScrollContainer
 var _leave: Button
@@ -51,6 +52,9 @@ func _ready() -> void:
 	_transcript.custom_minimum_size.y = clampf(viewport.y - 410.0, 106.0, 220.0)
 	_transcript.scroll_following = true
 	column.add_child(_transcript)
+	_prompt = Style.label("",15,Style.GOLD)
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_prompt)
 	_choice_scroll = ScrollContainer.new()
 	_choice_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_choice_scroll.follow_focus = true
@@ -71,23 +75,32 @@ func refresh() -> void:
 	_leave.visible = not discipline or system.active.get("discipline_answered", false)
 	_portrait.set_subject(other)
 	_transcript.clear()
-	if system.active["lines"].is_empty():
+	var preview: String = system.Composer.preview(system)
+	if system.active["lines"].is_empty() and preview == "":
 		_transcript.push_color(Style.PAPER)
-		_transcript.add_text("What would you like to talk about?")
+		_transcript.add_text("Build your line below. You’ll review it before speaking.")
 		_transcript.pop()
 	for line in system.active["lines"]:
 		_transcript.push_color(Style.GOLD)
 		_transcript.add_text(("You" if line["speaker"] == mode.player.id else other.short_name()) + "\n")
 		_transcript.pop()
-		_transcript.add_text(line["text"] + "\n\n")
+		_transcript.add_text(str(line.get("marker","")) + line["text"] + "\n\n")
 
+	_prompt.text = system.Composer.prompt(system)
+	if preview != "":
+		_transcript.push_color(Style.GOLD)
+		_transcript.add_text("Preview · " + preview + "\n")
+		_transcript.pop()
 	for child in _choices.get_children():
 		_choices.remove_child(child)
 		child.queue_free()
-	for choice in system.choices():
+	for choice in system.panel_choices():
 		var response := Button.new()
 		response.text = choice[1]
 		response.tooltip_text = choice[1]
+		if response.text.begins_with("[LIE]") or response.text.begins_with("[BLUFF]"):
+			response.add_theme_color_override("font_color", Color("#ffbd83"))
+		response.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		response.clip_text = true
 		response.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var id: String = choice[0]

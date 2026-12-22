@@ -398,25 +398,68 @@ use team attacks on their own, so a sworn-sibling pair is visibly dangerous.
 
 ## 10. Carried over from the presentation notes
 
-- One battle turn = one minute on the temple clock at 1x speed.
+- 100 ATB ticks advance the temple clock by one minute in a Season.
 - The fight stays inside the temple sim, so hazards such as fire keep hurting.
 - The same rules run whether the player watches or not; unwatched fights are
   shown in a shortened overworld form.
 - A fleeing beast actually runs away in the overworld before a new fight can
   start.
 
+### Current Godot timing and weapon recovery
+
+All Season fights share the same clock. Each fighter fills ATB independently,
+so several actions can occur in a single minute. In the background, each
+temple minute advances every active NPC battle to its next minute boundary.
+The number of simultaneous fights does not change the speed of the clock.
+
+In a player battle the normal frame clock stops. Every 100 completed ticks
+the battle advances the temple by one ordinary minute, including other
+battles, movement, schedules, healing and fire. The viewed fight is skipped
+by background combat. A pending player turn or reaction pauses both clocks.
+Practice battles never advance the Season.
+
+Reinforcements must reach the beast and start fighting. A goal or estimated
+travel time alone cannot place a disciple on the field. The battle checks
+arrivals each minute. See `tests/test_season_clock.gd`.
+
+Late arrivals in a beast hunt use the same starting ATB calculation in both
+views. Start at 15, add up to 30 for stance and 15 for sight of the beast.
+A drawn sword adds 20. Occupied hands without a ready sword cost 10.
+Each tile beyond the first per minute costs 8, capped at 32. Pace uses the
+larger crossing count from the current and previous simulation steps.
+Health, energy and leg condition scale the result. Entry cannot exceed the
+fighter's cap or one attack's cost.
+
+Surprise adds 25 before condition scaling. It requires a one-tile pace,
+sight, free hands or a drawn sword, and arrival opposite the beast's recent
+single target within 100 ticks. Its current quarry or the person it is angry
+with cannot surprise it. This is an initiative advantage. Regular defenses
+still apply. Returning to the same hunt starts at zero. Switching to the
+player view preserves existing bars and limb damage. See
+`tests/test_reinforcements.gd`.
+
+In a Season fight a fighter can reach their tile or a cardinal neighbour.
+Grabbing costs 100 ATB by default and puts the item in the active hand.
+A kick costs 35 and moves the same item up to two walkable tiles.
+One eligible opponent can pass, block the attempt for 30 ATB, or try a grab
+or kick at its normal price. Footwork changes the odds. Both sides pay for
+a contested attempt, even if they lose. A missing item cancels resolution
+before charging the responder. The initiator has already spent their ATB.
+
+The ground pile is authoritative. An awake, free-handed NPC outside the
+battle can collect a dropped sword within reach. The pickup changes possession
+and does not enlist the finder. See `tests/test_ground_weapons.gd`.
+
 ## 11. Open questions
 
 **ATB and time**
 1. Breathing drives ATB fill. Do weapon weight and injuries slow it too?
    Is Stance the right stat for starting ATB?
-2. How does a 0–100 ATB bar line up with "one turn = one game minute"? Is it one
-   minute per *action*, or per some fixed amount of ATB?
+2. Resolved. One shared minute takes 100 ticks.
 3. Is "auto-pause at your cap, Act button above 100" the right way to use
     bars bigger than 100? Can banked ATB pay for a second attack in a row?
 4. If two bars reach 100 together, who goes first?
-5. Does ATB pause while the player is choosing (pure "wait" mode), or keep
-   filling for everyone else ("active" mode)?
+5. Resolved. The simulation waits for player decisions.
 
 **Defense**
 6. Do learned reactions from techniques have their own costs, or use 30 too?

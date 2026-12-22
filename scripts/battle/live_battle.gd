@@ -38,9 +38,10 @@ static func disciple_fighter(d, side: String, T: Dictionary):
 			"striking": float(sk.get("striking", 0.3)), "footwork": float(sk.get("footwork", 0.3)),
 			"stance": float(sk.get("stance", 0.3))},
 		"realm": clampi(int(d.get("realm") if d.get("realm") != null else 0), 0, 3),
-		"weapon": "sword" if d.get("blade") != null or float(d.get("fighting") if d.get("fighting") != null else 0.0) >= 0.3 else "none",
+		"weapon": "none",
 		"blade": "plain", "affection": 0.5}
 	var f = R.make_disciple(spec, T)
+	R.bind_gear(f)
 	f.hp = maxf(1.0, roundf(f.max_hp * float(d.health())))
 	return f
 
@@ -79,7 +80,12 @@ func add(node, side: String):
 	var is_beast: bool = node.has_method("take_move_hit")
 	f = beast_fighter(node, side, battle.T) if is_beast else disciple_fighter(node, side, battle.T)
 	f.cap = R.cap_of(f, battle.T)
-	f.atb = minf(f.cap, f.stats.stance * battle.T.atbStartStance + battle.rng.randf() * battle.T.atbStartRandom)
+	if mode == "hunt" and not is_beast and battle.tick > 0:
+		battle.arrive(f, combat.beast)
+	else:
+		f.atb = minf(f.cap, f.stats.stance * battle.T.atbStartStance + battle.rng.randf() * battle.T.atbStartRandom)
+		if mode == "hunt" and not is_beast:
+			battle.entrants[node.id] = true
 	battle.fighters.append(f)
 	real[f.id] = node
 	_last_hp[f.id] = f.hp
@@ -110,11 +116,19 @@ func step_minute() -> void:
 		var n = real.get(f.id)
 		if f.alive() and (n == null or not is_instance_valid(n) or n.is_down()):
 			battle.out_of(f, "down", "%s is down." % f.name)
+		elif f.alive() and f.kind == "disciple":
+			# Changes since the previous sync (fire, poison, healing) already
+			# happened on the map. Only charge new ATB damage on writeback.
+			f.hp = f.max_hp * n.health()
+			_last_hp[f.id] = f.hp
+			battle.check_fighter(f)
 	battle.check_end()
 	var target: int = battle.minute + 1
 	var guard := 0
 	while battle.result.is_empty() and battle.minute < target and guard < 400:
-		battle.step(64)
+		# Stop at the boundary even when a batch contains several actions.
+		var period := maxi(1, int(battle.T.ticksPerMinute))
+		battle.step(mini(64, period - battle.tick % period))
 		guard += 1
 	sync()
 
@@ -136,10 +150,7 @@ func sync() -> void:
 					n.parts[i]["hp"] = 0.0
 			continue
 		if lost > 0.0 and not n.is_down():
-			if mode == "spar":
-				n.take_hit("bruise", lost / 0.6)
-			else:
-				n.take_hit("cut", lost)
+			R.apply_wounds(f, n, lost, mode == "spar")
 		for p in f.parts:
 			var key := "%d/%s" % [f.id, p["key"]]
 			if (p["crippled"] or p["severed"]) and not _parts_seen.has(key) and p["kind"] in ["arm", "leg"] and n.has_method("hurt_limb"):
@@ -183,9 +194,9 @@ func _tell() -> void:
 			var hit: bool = k in ["hit", "crit"]
 			var df = fighter_of(def)
 			var dealt: float = float(e.get("dmg", 0)) / maxf(1.0, df.max_hp if df != null else 100.0)
-			var dmg := "bruise" if mode == "spar" else "cut"
+			var dmg := "bruise" if mode == "spar" else str(e.get("wound", "cut"))
 			var kind := "beast" if mode == "hunt" else mode
-			var move := {"name": "strike", "verb": "strikes", "dmg": dmg, "power": 1.0, "signature": k == "crit"}
+			var move := {"name": str(e.get("technique", "strike")), "verb": "strikes", "dmg": dmg, "power": 1.0, "signature": k == "crit"}
 			var info := {"att": att, "def": def, "kind": kind, "move": move, "hit": hit, "near": false}
 			if hit:
 				info.merge({"dealt": dealt, "dmg": dmg, "part": "", "note": "", "effect": "", "stunned": false,

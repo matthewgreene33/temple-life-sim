@@ -54,7 +54,9 @@ func choose_partner(d, spec: String):
 		"secret_target":
 			for b in m.beliefs.values():
 				var about = sim.by_id.get(int(b["about"]), null)
-				if b.get("secret", false) and about != null and about != d and _available(about) and b["truth"]:
+				# A disciple knows the report they heard, not its hidden truth flag.
+				if b.get("secret", false) and about != null and about != d and _available(about) \
+						and not sim.conversations.information.sealed(d,b.key) and sim.conversations.information.can_demand(d,about):
 					return about
 			return null
 	for o in sim.cast:
@@ -260,6 +262,13 @@ func _joined_done(_d, _gid: String, _aid: String, _host_id: int) -> void:
 # ================================================================ finishing an action
 
 func finish_action(d, a: Dictionary, partner) -> void:
+	if a.get("outcome") == "blackmail":
+		if sim.conversations.information.npc_demand(d,partner):
+			audit_event(d,a,partner)
+			d.mind.on_action_done(a.id,false)
+		else:
+			d.mind.today[a.id] = int(d.mind.today.get(a.id,0)) + 1
+		return
 	var m = d.mind
 	if a.is_empty():
 		return
@@ -331,6 +340,8 @@ func presence_problem(d, a: Dictionary, partner) -> String:
 	if _dist(d, partner) > need:
 		return "gone"
 	if a["partner"] == "sleeper" and not partner.asleep:
+		return "busy"
+	if need == 3 and (partner.goal_key == "social_meeting" or (partner.activity == "train" and sim.social_threads_enabled and not sim.conversations.threads.next_meeting(partner).is_empty())):
 		return "busy"
 	if need == 3 and (partner.asleep or partner.activity in ["pray", "lead_prayer", "cook", "steal", "hide", "fight", "await_duel"]):
 		return "busy"
@@ -586,10 +597,16 @@ func rumour_text(b: Dictionary) -> String:
 
 ## Beliefs pass along with distortion from the teller's honesty, imagination and grudges (§6).
 func gossip(teller, listener) -> String:
+	if sim.conversations != null and sim.social_threads_enabled:
+		var leak: String = sim.conversations.obligations.leak(teller,listener)
+		if leak != "":
+			return leak
 	var tm = teller.mind
 	var lm = listener.mind
 	var options: Array = []
 	for b in tm.beliefs.values():
+		if sim.conversations != null and sim.conversations.information.sealed(teller,b.key):
+			continue
 		if lm.beliefs.has(b["key"]):
 			continue
 		if int(b["about"]) == listener.id:
@@ -614,7 +631,9 @@ func gossip(teller, listener) -> String:
 		note = " (it grows in the telling)"
 	# The dishonest with a grudge pin bad news on their enemy instead (false beliefs, §6).
 	var r = tm.rival()
-	if float(b["valence"]) < 0.0 and r != null and r.id != int(b["about"]) and r.id != listener.id and teller.tv("honesty") < 0.35 \
+	# A verbatim account must never change subject while retaining the old name.
+	var can_retarget := not b.has("text") or "{who}" in str(b.text)
+	if can_retarget and float(b["valence"]) < 0.0 and r != null and r.id != int(b["about"]) and r.id != listener.id and teller.tv("honesty") < 0.35 \
 			and float(teller.rel_to(r.id)["grudge"]) > 0.35:
 		b["about"] = r.id
 		b["truth"] = false
@@ -650,7 +669,7 @@ func gossip(teller, listener) -> String:
 
 
 ## Strong stories get told at meals (§5, "memories become stories").
-func share_story(teller, listener) -> String:
+func share_story(teller, listener, preview_only := false) -> String:
 	var tm = teller.mind
 	var best: Dictionary = {}
 	for mm in tm.memories:
@@ -660,10 +679,13 @@ func share_story(teller, listener) -> String:
 			break
 	if best.is_empty():
 		return ""
-	best.get_or_add("told_to", {})[listener.id] = true
+	if not preview_only:
+		best.get_or_add("told_to", {})[listener.id] = true
 	var k := "story:%d:%s" % [teller.id, str(best["text"]).md5_text().substr(0, 8)]
 	if listener.mind.beliefs.has(k):
 		return ""
+	if preview_only:
+		return str(best["text"])
 	listener.mind.beliefs[k] = {"key": k, "kind": "rumour", "about": teller.id, "partner": -1, "action": "", "level": 0,
 		"truth": true, "secret": false, "juicy": 0.4, "valence": 0.2, "source": "told by " + teller.short_name(), "day": sim.day(),
 		"text": "{who} says: \"%s\"" % best["text"]}
@@ -724,7 +746,7 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				sim.standing.caught_gambling([d, partner])
 		"confide":
 			for b in m.beliefs.values():
-				if int(b["about"]) == d.id and b.get("secret", false):
+				if int(b["about"]) == d.id and b.get("secret", false) and not sim.conversations.information.sealed(d,b.key):
 					var copy: Dictionary = b.duplicate()
 					copy["confided"] = true
 					partner.mind.beliefs[b["key"]] = copy
@@ -919,16 +941,6 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			if partner != null:
 				# The staff is only loosened now; it fails the next time its owner really trains (Disciple._trained).
 				partner.mind.pending["sabotaged"] = d.id
-		"blackmail":
-			partner.mind.feel("fear", 0.5)
-			partner.mind.feel("anger", 0.4)
-			partner.add_grudge(d, 0.3, "is blackmailing me")
-			var paid: int = mini(int(partner.coins), 3)
-			partner.coins = int(partner.coins) - paid
-			d.coins = int(d.coins) + paid
-			partner.mind.remember("%s knows my secret. I am paying for their silence." % d.short_name(), 0.8, ["humiliated"], [], [d.id], -0.8)
-			sim.log_event("%s blackmails %s for their silence (%d coins)." % [sim.link(d), sim.link(partner), paid], false)
-			return true
 		"frame":
 			var prior = choose_partner(d, "elder")
 			# The Prior only finds the jar if they are actually in the dormitory with it.

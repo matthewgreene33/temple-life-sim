@@ -100,6 +100,11 @@ func _offer(slot: int) -> void:
 	var pool: Array = elders if f["kind"] in ["incense", "dust", "talisman"] else peers
 	pool.sort_custom(func(a, b): return float(a.rel_to(p.id)["affection"]) > float(b.rel_to(p.id)["affection"]))
 	var who = pool[rng.randi_range(0, mini(2, pool.size() - 1))]
+	if sim.social_threads_enabled:
+		var creditors := pool.filter(func(d): return sim.conversations.obligations.owed(p,d) > 0 and not active.any(func(job): return job.who == d.id))
+		if not creditors.is_empty():
+			who = creditors.front()
+			f["call_debt"] = true
 	f["who"] = who.id
 	f["progress"] = 0.0
 	_n += 1
@@ -130,6 +135,8 @@ func _offer(slot: int) -> void:
 			f["text"] = "%s asks you to come and train in the yard this afternoon: half an hour of practice before supper (beside them counts double)." % nm
 			f["short"] = "train in the yard, as %s asked" % nm
 			f["ask"] = "Come and train in the yard this afternoon? Half an hour before supper. Beside me counts double."
+	if f.get("call_debt",false):
+		f.ask = "I’d like to call in the favor you owe me. " + f.ask
 	asking.append({"f": f, "since": sim.total_minutes, "next_plan": 0.0})
 
 
@@ -199,6 +206,8 @@ func _decline(f: Dictionary) -> void:
 	if who == null:
 		return
 	var r: Dictionary = who.rel_to(mode.player.id)
+	if f.get("call_debt",false):
+		who.add_grudge(mode.player,0.06,"refused to repay a favor")
 	r["affection"] = float(r["affection"]) - 0.02
 
 
@@ -241,6 +250,12 @@ func _kept(f: Dictionary, who) -> void:
 	active.erase(f)
 	kept += 1
 	var p = mode.player
+	if sim.social_threads_enabled:
+		var book = sim.conversations.obligations
+		if f.get("call_debt",false) and book.owed(p,who) > 0:
+			book.credit(p,who,-1)
+		else:
+			book.credit(who,p)
 	var elder: bool = who.role != "outer"
 	var merit: float = 1.0 if elder else 0.5
 	p.merit += merit

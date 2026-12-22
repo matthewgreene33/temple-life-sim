@@ -205,7 +205,7 @@ func open_real_beast_fight(beast, people: Array) -> void:
 ## "duel" or "spar" (combat.gd start_fight passes its fight, and gets the winner back through
 ## end_viewed_fight). allies and enemies are the real disciples (and beast).
 func open_real_fight(kind: String, allies_in: Array, enemies_in: Array, fight: Dictionary) -> void:
-	if visible or allies_in.is_empty() or enemies_in.is_empty():
+	if visible or is_real() or allies_in.is_empty() or enemies_in.is_empty():
 		return
 	_was_speed = -1
 	if sim != null and sim.get("speed_index") != null:
@@ -228,7 +228,14 @@ func open_real_fight(kind: String, allies_in: Array, enemies_in: Array, fight: D
 		else:
 			enemies.append(_disciple_spec("enemy", e, "ai"))
 	setup = {"mode": kind, "terms": "any", "fire": false, "allies": allies, "enemies": enemies}
-	real["joiners"] = _joiners(beast, allies_in) if kind == "hunt" else []
+	real["engaged"] = []
+	if beast != null:
+		var ongoing = sim.combat.beast_battle
+		if ongoing != null and not ongoing.over() and ongoing.has(beast):
+			real["handoff"] = ongoing
+		sim.combat.reset_beast_battle()
+		for d in allies_in:
+			_engage(d, beast)
 	visible = true
 	start_fight()
 
@@ -236,49 +243,45 @@ func open_real_fight(kind: String, allies_in: Array, enemies_in: Array, fight: D
 ## Most fighters a side can have in a real fight (the stage has room for two ranks of three).
 const MAX_REAL_ALLIES := 6
 
-## Who will run in and join a real fight while it goes on, and at which battle minute: anyone
-## already set on fighting the beast, and anyone brave and well enough to (the same test the
-## disciples' own minds use, disciple.gd), arriving sooner the closer they are.
-func _joiners(beast, people: Array) -> Array:
-	var out: Array = []
-	for d in _cast():
-		if people.has(d) or d.is_down():
-			continue
-		var set_on: bool = str(d.get("goal_key")) == "fight_beast" or str(d.get("activity")) == "fight_beast"
-		var brave := 0.6 * float(d.tv("courage")) + 0.4 * float(d.fighting) + (0.2 if d.get("blade") != null else 0.0) \
-			+ (0.3 if str(d.get("role")) == "prior" else 0.0)
-		if not set_on and not (brave >= 0.5 and d.health() > 0.45):
-			continue
-		var dist: int = absi(d.tile.x - beast.tile.x) + absi(d.tile.y - beast.tile.y)
-		out.append({"who": d, "at": 1 + int(dist / 4.0)})
-	out.sort_custom(func(a, b): return a["at"] < b["at"])
-	return out
+func _engage(d, beast) -> void:
+	d.enter_fight({"kind": "hunt", "viewed": true}, beast)
+	real.engaged.append(d)
+	beast.attackers[d.id] = true
 
 
-## Brings in whoever has reached the fight by now (_joiners), between beats.
+## Actual arrivals only. The Season's pathfinding and AI decide who comes.
 func _join_arrivals() -> void:
 	if not is_real() or battle == null or not battle.result.is_empty() or not _beat.is_empty() or not need.is_empty():
 		return
-	var list: Array = real.get("joiners", [])
+	var beast = real.get("beast")
+	if not is_instance_valid(beast) or real.applied:
+		return
 	var came: Array = []
-	while not list.is_empty() and int(list[0]["at"]) <= battle.minute and battle.side("ally").size() + came.size() < MAX_REAL_ALLIES:
-		var d = list.pop_front()["who"]
-		if is_instance_valid(d) and not d.is_down():
+	for d in _cast():
+		if battle.side("ally").size() + came.size() >= MAX_REAL_ALLIES:
+			break
+		if d.fight != null or d.dead or d.gone or d.asleep or d.is_down() or d.activity != "fight_beast":
+			continue
+		if d in real.engaged or sim.combat._get_encounter().is_peaceful(d):
+			continue
+		if sim.combat._near(d.tile, beast.tile, 2) and sim.map.in_view(d.tile, beast.tile):
 			came.append(d)
 	if came.is_empty():
 		return
 	var me = _player()
 	for d in came:
+		_engage(d, beast)
 		var spec := _disciple_spec("ally", d, "ai")
 		spec["affection"] = clampf(float(me.rel_to(d.id)["affection"]) if me != null and me.has_method("rel_to") else 0.5, 0.0, 1.0)
 		var f = R.make_disciple(spec, T)
-		f.hp = maxf(1.0, roundf(f.max_hp * float(d.health())))
+		R.bind_gear(f)
+		f.hp = maxf(1.0, f.max_hp * float(d.health()))
 		f.cap = R.cap_of(f, T)
-		f.atb = 0.0
+		battle.arrive(f, beast)
 		# allies stand before enemies, in step with setup (see _spec_for)
 		battle.fighters.insert(setup["allies"].size(), f)
 		setup["allies"].append(spec)
-		battle.say("%s runs in and joins the fight!" % f.name, "team")
+
 	# The stage is rebuilt with the newcomers; the beasts' nodes carry over, so take them off it first.
 	for f in battle.fighters:
 		if f.src != null and is_instance_valid(f.src) and f.src.get_parent() != null:
@@ -738,7 +741,8 @@ func _fighters_from(s: Dictionary, force_ai := false) -> Array:
 				d["control"] = "ai"
 			f = R.make_disciple(d, T)
 			if is_real() and d.get("who") != null and is_instance_valid(d["who"]) and d["who"].has_method("health"):
-				f.hp = maxf(1.0, roundf(f.max_hp * float(d["who"].health())))   # comes in as hurt as they are
+				R.bind_gear(f)
+				f.hp = maxf(1.0, f.max_hp * float(d["who"].health()))   # comes in as hurt as they are
 		out.append(f)
 	return out
 
@@ -750,6 +754,14 @@ func start_fight() -> void:
 	_clear_stage()
 	battle = Battle.new({"fighters": _fighters_from(setup), "mode": setup["mode"], "terms": setup["terms"],
 		"fire": setup["fire"], "tuning": T, "seed": _rng.randi()})
+	if is_real():
+		# Practice tuning must not change the length of a Season minute.
+		battle.T.ticksPerMinute = R.default_tuning().ticksPerMinute
+		battle.minute_elapsed.connect(_advance_temple)
+		if real.beast != null:
+			_resume_hunt(real.get("handoff"))
+			real.erase("handoff")
+	_acc = 0.0
 	need = {}
 	_ev_seen = 0
 	running = true
@@ -761,6 +773,25 @@ func start_fight() -> void:
 	_build_stage()
 	_start_music()
 	Sfx.play(self, "gong", -4.0, 0.0)
+
+
+## Opening the player view mid-hunt must not refill existing bars or give
+## a new arrival a fresh opening roll.
+func _resume_hunt(previous) -> void:
+	if previous != null:
+		battle.entrants = previous.battle.entrants.duplicate()
+		battle.last_beast_target = previous.battle.last_beast_target
+		battle.last_beast_strike = previous.battle.last_beast_strike - previous.battle.tick
+	for f in battle.fighters:
+		var node = real.beast if f.kind == "beast" else f.who
+		var old = previous.fighter_of(node) if previous != null else null
+		if old != null and old.alive():
+			f.atb = minf(f.cap, old.atb)
+			f.parts = old.parts.duplicate(true)
+		elif f.kind == "disciple" and previous != null:
+			battle.arrive(f, real.beast)
+		if f.kind == "disciple":
+			battle.entrants[f.who.id] = true
 
 
 func _clear_stage(free_beasts := true) -> void:
@@ -958,6 +989,9 @@ func _live_offset(side: String, i: int, n: int, big: bool, yaw: float) -> Vector
 ## so Restart brings the same blade); otherwise a sword forged for them. The spec is the sword's
 ## recipe (sword_smith.gd): the battle view draws the blade from it, as its portrait is drawn.
 func _sword_for(f) -> Dictionary:
+	if f.gear != null:
+		var held = f.gear.hand_of(f.who)
+		return held if held != null else {}
 	var setup_spec: Dictionary = _spec_for(f)
 	var look = setup_spec.get("sword_look")
 	if not look is Dictionary or (look as Dictionary).is_empty():
@@ -993,7 +1027,7 @@ func _setup_live_disciple(n, f, side: String) -> bool:
 		for l in pu.art.layers:
 			layers.append({"name": str(l["part"]["name"]), "palette": str(l["palette"])})
 		if Fighter3D.has_battle_art(body):
-			ok = n.setup_disciple(body, layers, side, pu.armed, sword.get("spec", {}))
+			ok = n.setup_disciple(body, layers, side, pu.armed and f.gear == null, sword.get("spec", {}))
 	if not ok:
 		# no battle-angle art for this body: its flat sprite, held in front of its spot
 		pu.facing = Vector2i(1, 0) if side == "ally" else Vector2i(-1, 0)
@@ -1220,7 +1254,6 @@ func _bar_style(bar: ProgressBar, col: Color) -> void:
 func _process(delta: float) -> void:
 	if not visible or battle == null or not _battle_ui.visible:
 		return
-	_join_arrivals()
 	_run_beat(delta)
 	if running and need.is_empty() and _beat.is_empty():
 		_acc += SPEEDS[speed_i] * TICKS_PER_SEC * delta
@@ -1253,6 +1286,15 @@ func _update_plates() -> void:
 		var e: Dictionary = _nodes.get(f.id, {})
 		if e.is_empty():
 			continue
+		if f.gear != null:
+			var held = f.gear.hand_of(f.who)
+			var uid: int = held.uid if held != null else -1
+			if e.get("grip_uid", -2) != uid:
+				e.grip_uid = uid
+				if e.has("f3d"):
+					e.f3d.show_held(held)
+				elif e.node is Puppet:
+					e.node.show_held(held)
 		e["hp"].value = f.hp
 		e["atb"].value = maxf(0.0, f.atb)
 		(e["atb"].get_theme_stylebox("fill") as StyleBoxFlat).bg_color = H.QI_READY if f.atb >= T.attackCost else H.QI
@@ -1275,7 +1317,8 @@ func _update_plates() -> void:
 			if is_instance_valid(e["f3d"]):
 				if e["f3d"].out != f.out:
 					e["f3d"].set_out(f.out)
-				e["f3d"].set_sword_visible(not f.disarmed)
+				if f.gear == null:
+					e["f3d"].set_sword_visible(R.has_sword(f))
 			continue
 		var node: Node2D = e["node"]
 		if f.out != "" and is_instance_valid(node):
@@ -1570,7 +1613,8 @@ func _on_need(r: Dictionary) -> void:
 			_draw_turn()
 		"react":
 			_draw_react(r["pending"])
-			_start_clash(r["pending"])
+			if r.pending.kind not in ["claim", "mercy"]:
+				_start_clash(r["pending"])
 		"done":
 			_draw_done(r["result"])
 
@@ -1591,6 +1635,9 @@ func _auto_answer() -> void:
 
 
 func _resume() -> void:
+	if battle.pending != null and need.get("need") == "react":
+		_draw_react(battle.pending)
+		return
 	_end_aim_camera()
 	need = {}
 	_clear_decide()
@@ -1796,7 +1843,11 @@ func _draw_turn() -> void:
 func _pick_action(a: Dictionary) -> void:
 	var f = _turn["f"]
 	var t: String = a["type"]
-	if t == "recover" or t == "wait":
+	if t in ["grab", "kick", "surrender", "feign"]:
+		battle.choose_turn(a)
+		_resume()
+		return
+	if t in ["recover", "wait", "draw", "clear", "swap"]:
 		battle.choose_turn({"type": t})
 		_resume()
 		return
@@ -1821,14 +1872,32 @@ func _pick_action(a: Dictionary) -> void:
 
 func _draw_react(a: Dictionary) -> void:
 	_clear_decide()
+	if a.kind == "mercy":
+		_head_decide("和", "%s demands the %s." % [a.def.name, a.item] if a.terms else "%s offers to surrender." % a.att.name)
+		var answers = _flow()
+		var labels: Dictionary = battle.Mercy.options(battle, a)
+		for response in labels:
+			_opt_button(answers, labels[response], "", true, func(): battle.choose_reaction({"type":response}); _resume())
+		return
+	if a.kind == "claim":
+		_head_decide("守", "%s tries to %s" % [a.att.name, a.claim.label])
+		_say_decide("Footwork decides the contest. Both attempts cost ATB even if they fail.", 14, H.PAPER)
+		var choices = _flow()
+		for o in a.options:
+			_opt_button(choices, o.label, "%d ATB" % o.cost, o.ok, func():
+				battle.choose_reaction(o)
+				_resume())
+		return
 	var def = a["def"]
 	var mine: bool = def.control == "player"
 	var est := float(battle.estimate(a))
 	var verb = "strikes at"
 	if a["kind"] == "beast":
 		verb = str(a["move"].get("verb", "attacks"))
+	elif a["kind"] == "tool":
+		verb = "swings a %s at" % a.move.item
 	elif a["kind"] == "sword":
-		verb = "slashes at"
+		verb = "attempts to execute" if a.get("execution", false) else "slashes at"
 	elif a["kind"] == "sever":
 		verb = "swings to sever"
 	elif a["kind"] == "disarm":
@@ -1846,12 +1915,16 @@ func _draw_react(a: Dictionary) -> void:
 				"dodge":
 					sub += " · %s; if it fails, it hits harder" % H.chance_word(float(o["chance"]))
 				"block":
-					sub += " · softens it, no crit" if not (a["kind"] in ["sword", "sever"]) else " · blade meets blade, no crit"
+					sub += " · softens it, no crit" if not (a["kind"] in ["sword", "sever"]) else " · softens the blade, no crit"
 				"deflect":
 					sub += " · turns it aside, no crit"
 				"take":
 					sub += " · take it full, strike back sooner"
 			_opt_button(row, o["label"], sub + ("" if o["ok"] else " · not enough qi"), o["ok"], func(): battle.choose_reaction({"type": o["type"]}); _resume())
+	var protector = battle.promised_guard(a)
+	if mine and protector != null:
+		_opt_button(row, "Let %s guard you" % protector.name, "%d qi from your protector" % int(battle.T.guardCost), true,
+			func(): battle.choose_reaction({"type":"guard","guard":protector}); _resume())
 	for g in a["guards"]:
 		if g["f"].control == "player":
 			_opt_button(row, "Guard %s" % def.name, "%d qi · step in and block for them" % int(g["cost"]), true,
@@ -2695,19 +2768,60 @@ func _carry_beast_wounds(f, rb) -> void:
 			p["hp"] = maxf(1.0, roundf(float(p["max"]) * float(rp["hp"]) / float(rp["max"])))
 
 
+## Run exactly one normal world step per completed ATB minute. UI decisions,
+## frame rate and attack animations never call this directly.
+func _advance_temple() -> void:
+	if not is_real() or real.applied or sim.replaying or sim.season.ended:
+		return
+	_sync_people()
+	sim._sim_step(1.0)
+	for f in battle.fighters:
+		if f.kind != "disciple" or not f.alive():
+			continue
+		var d = f.who
+		if not is_instance_valid(d) or d.dead or d.gone or d.is_down():
+			battle.out_of(f, "fled" if is_instance_valid(d) and d.gone else "down", "%s is out of the fight." % f.name)
+			continue
+		# Includes fire, poison, healing and other changes in the temple.
+		f.hp = f.max_hp * d.health()
+		battle.check_fighter(f)
+	if sim.season.ended:
+		battle.result = {"winner": "none", "minutes": battle.minute, "fled": false}
+		return
+	_join_arrivals()
+
+
+func _sync_people() -> void:
+	for f in battle.fighters:
+		if f.kind != "disciple" or not is_instance_valid(f.who):
+			continue
+		var d = f.who
+		if d.dead or d.gone or d.is_down():
+			continue
+		var extra: float = maxf(0.0, d.health() - f.hp / maxf(1.0, f.max_hp))
+		if f.out in ["dead", "down"]:
+			extra = d.health() + (0.3 if f.out == "dead" else 0.05)
+		if extra > 0.0:
+			R.apply_wounds(f, d, extra, real.mode == "spar")
+
+
 ## Writes a real fight's outcome back into the Season, once: each disciple's wounds, the beast's
 ## wounds and broken parts, and a slain or fleeing beast.
 func _apply_real() -> void:
 	if not is_real() or real.get("applied", false) or battle == null:
 		return
 	real["applied"] = true
+	_sync_people()
+	for d in real.engaged:
+		if is_instance_valid(d):
+			d.leave_fight()
 	var rb = real.get("beast")
 	var c = sim.get("combat") if sim != null else null
 	if c == null:
 		return
 	var kind: String = str(real.get("mode", "hunt"))
 	if kind != "hunt":
-		_apply_real_bout(c, kind)
+		_apply_real_bout(c)
 		return
 	if rb == null or not is_instance_valid(rb):
 		return
@@ -2717,14 +2831,6 @@ func _apply_real() -> void:
 		if f.kind != "disciple" or f.who == null or not is_instance_valid(f.who):
 			continue
 		var d = f.who
-		var now: float = clampf(f.hp / maxf(1.0, f.max_hp), 0.0, 1.0)
-		var extra: float = maxf(0.0, float(d.health()) - now)
-		if f.out == "dead":
-			extra = float(d.health()) + 0.3       # Down and bleeding: someone must carry them to the healer
-		elif f.out == "down":
-			extra = float(d.health()) + 0.05
-		if extra > 0.0 and not d.is_down():
-			d.take_hit("cut", extra)
 		if f.side == "ally":
 			rb.attackers[d.id] = true
 			if f.dealt > 0.0:
@@ -2753,20 +2859,7 @@ func _apply_real() -> void:
 
 
 ## Your duel or spar from the battle view: everyone's wounds, then the winner back to combat.gd.
-func _apply_real_bout(c, kind: String) -> void:
-	for f in battle.fighters:
-		if f.kind != "disciple" or f.who == null or not is_instance_valid(f.who):
-			continue
-		var d = f.who
-		var now: float = clampf(f.hp / maxf(1.0, f.max_hp), 0.0, 1.0)
-		var extra: float = maxf(0.0, float(d.health()) - now)
-		if f.out in ["down", "dead"]:
-			extra = float(d.health()) + 0.05
-		if extra > 0.0 and not d.is_down():
-			if kind == "spar":
-				d.take_hit("bruise", extra / 0.6)
-			else:
-				d.take_hit("cut", extra)
+func _apply_real_bout(c) -> void:
 	var fight: Dictionary = real.get("fight", {})
 	if not fight.is_empty():
 		c.end_viewed_fight(fight, _player(), str(battle.result.get("winner", "none")))
