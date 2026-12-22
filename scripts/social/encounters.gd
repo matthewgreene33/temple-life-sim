@@ -101,6 +101,31 @@ func _can_return(thief,inc: Dictionary) -> bool:
 	return not rec.is_empty() and rec.thief == thief.id and rec.id == inc.extra.get("theft_id",-1) \
 		and thief.tile.distance_to(owner.bed_tile) <= 1 and sim.map.in_view(thief.tile,owner.bed_tile)
 
+func _chore(thief, witness) -> Dictionary:
+	if witness.job != "dust" or witness.chores_done or witness.duty_room == "":
+		return {}
+	var book = sim.conversations.obligations
+	var task := {}
+	book.draft(witness, thief, task, "job:dust")
+	task.until = sim.total_minutes + 180.0
+	if task.tile.x < 0 or sim.map.dust[sim.map.idx(task.tile)] <= 0.0 or not book.valid(witness, thief, task):
+		return {}
+	return task
+
+func finish_chore(witness, thief, task: Dictionary) -> void:
+	if task.state == "kept":
+		witness.add_memory("The work was done. I’ll keep my side of the bargain.", 0.7)
+		return
+	var inc: Dictionary = sim.word.incident_by_id(task.silence_incident)
+	if inc.is_empty() or sim.conversations.information.agreements.get(witness.id, {}).get("incident:%d" % inc.id) != thief.id:
+		return
+	sim.conversations.information.break_seal(witness, "incident:%d" % inc.id, 0)
+	if task.had_report and not inc.reported and not inc.judged and not witness.dead and not witness.gone:
+		var queue: Array = sim.word.reports.get_or_add(witness.id, [])
+		if not queue.has(inc.id):
+			queue.append(inc.id)
+		witness.think_timer = 0.0
+
 func _options(s: Dictionary) -> Dictionary:
 	var e: Dictionary = s.encounter
 	var inc: Dictionary = sim.word.incident_by_id(e.id)
@@ -112,6 +137,11 @@ func _options(s: Dictionary) -> Dictionary:
 	if sim.mode.player == a:
 		if not e.asked:
 			rows.probe = ["Ask what they saw","What exactly did you see me do?"]
+		if not e.get("explained",false):
+			var detail := "I still have it. You can check." if a.carrying != null and a.carrying.id == inc.extra.item_id else "I’m not carrying it now."
+			rows.explain = ["Explain your side","You saw me take the %s, but let’s talk about what happens next. %s" % [e.item,detail]]
+		if not e.get("asked_price",false) and a.coins > 0:
+			rows.ask_price = ["Ask what silence would cost","What would it take for you to keep this between us?"]
 		rows.admit = ["Admit the theft","I took the %s. I’m sorry." % e.item]
 		rows.plead = ["Plead for discretion","Please don’t tell the Elders about the %s. Give me a chance." % e.item]
 		if b.rel_to(a.id).affection >= 0.3:
@@ -120,9 +150,13 @@ func _options(s: Dictionary) -> Dictionary:
 			rows.permission = ["[LIE] Claim permission","%s told me I could take the %s." % [e.owner,e.item]]
 		rows.deny = ["[LIE] Deny taking it","I didn’t take the %s." % e.item]
 		rows.threat = ["Threaten the witness","Tell anyone about this and you’ll regret it."]
+		var has_leverage := false
 		for r in sim.conversations.information.evidence(a):
 			if r.direct and r.about == b.id and not sim.word.incident_by_id(r.inc).get("reported",true) and not sim.conversations.information.sealed(a,r.key):
+				has_leverage = true
 				rows["leverage:" + r.key] = ["Demand mutual silence · " + r.text,"I saw this too. %s Keep quiet about the %s and I’ll keep quiet about that." % [r.text,e.item]]
+		if not has_leverage:
+			rows.bluff = ["[BLUFF] Hint at evidence you don’t have","If you tell the Elders about the %s, I could tell them something about you, too." % e.item]
 	else:
 		if not e.asked:
 			rows.probe = ["Ask where the item is","Where’s the %s now?" % e.item]
@@ -137,6 +171,13 @@ func _options(s: Dictionary) -> Dictionary:
 	if sim.conversations.obligations.owed(a,b) == 0:
 		rows.favor = ["Promise a favor" if a == sim.mode.player else ("Accept their favor" if e.get("offer") == "favor" else "Ask for a favor instead"),
 			"Keep this quiet and I’ll owe you a favor." if a == sim.mode.player else "You’ll owe me a favor for keeping quiet."]
+	var chore := _chore(a,b)
+	if not chore.is_empty():
+		var room: String = sim.map.room_name(chore.room)
+		rows.chore = ["Offer to dust their assigned room" if a == sim.mode.player else "Ask them to dust your assigned room",
+			"I’ll dust the %s within three hours if you hold off reporting me." % room if a == sim.mode.player else "Dust the %s within three hours and I’ll hold off reporting you." % room]
+	for key in e.get("refused",[]):
+		rows.erase(key)
 	return rows
 
 func choices(s: Dictionary) -> Array:
@@ -165,8 +206,8 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 	var delivery: Dictionary = s.get("_delivery",{})
 	trust += [0.03,0.07,-0.08][delivery.get("tone",0)] - (0.18 if delivery.get("volume",1) == 2 else 0.0)
 	c._line(s,p,line)
-	if key in ["deny","permission"]:
-		s.lines.back().marker = "[LIE] "
+	if key in ["deny","permission","bluff"]:
+		s.lines.back().marker = "[BLUFF] " if key == "bluff" else "[LIE] "
 	if key == "probe":
 		e.asked = true
 		var answer := "I saw you take the %s from %s’s chest." % [e.item,e.owner]
@@ -174,7 +215,17 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 			answer = "I still have it." if a.carrying != null and a.carrying.id == inc.extra.item_id else "I’m not carrying it anymore."
 		c._line(s,npc,answer)
 		return true
+	if key == "explain":
+		e.explained = true
+		c._line(s,npc,"All right. I’ll hear an offer, but I know what I saw.")
+		return true
+	if key == "ask_price":
+		e.asked_price = true
+		var price := "I’d consider a coin, if you make the offer." if b.tv("greed") >= resistance and rel.grudge < 0.3 else "I’m not saying a coin would settle this."
+		c._line(s,npc,price)
+		return true
 	var quiet := false
+	var conditional := false
 	var reply := ""
 	match key:
 		"admit":
@@ -196,6 +247,15 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 			a.scheme = {}
 			quiet = p == b or trust + 0.55 >= resistance
 			reply = "It’s back. I’ll hold you to your word." if p == b else ("It’s back where it belongs. I’ll keep quiet." if quiet else "You put it back, but I’m still telling an Elder.")
+		"chore":
+			var task := _chore(a,b)
+			quiet = not task.is_empty() and (trust + 0.4 >= resistance if p == a else a.tv("courage") < 0.75 or a.rel_to(b.id).affection >= 0.3)
+			if quiet:
+				task.silence_incident = inc.id
+				task.had_report = sim.word.reports.get(b.id,[]).has(inc.id)
+				quiet = c.obligations.agree(b,a,task)
+			conditional = quiet
+			reply = ("I’ll wait. If it isn’t done in three hours, the deal is off." if p == a else "I’ll get the dusting done. You have my word.") if quiet else "No. That won’t settle this."
 		"coin","favor":
 			if p == b:
 				quiet = e.get("offer") == key or a.tv("courage") < 0.6
@@ -221,7 +281,8 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 			reply = "Then I’ll have to answer for it."
 		_:
 			var leverage := key.begins_with("leverage:")
-			quiet = b.tv("courage") + b.tv("pride") * 0.3 < (0.95 if leverage else 0.35 + a.fighting * 0.4)
+			var limit: float = 0.95 if leverage else (0.25 + maxf(0.0,trust) * 0.25 if key == "bluff" else 0.35 + a.fighting * 0.4)
+			quiet = b.tv("courage") + b.tv("pride") * 0.3 < limit
 			b.add_grudge(a,0.3,"threatened into silence")
 			b.add_affection(a,-0.15)
 			if leverage and quiet:
@@ -229,13 +290,19 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 					if key == "leverage:" + r.key:
 						c.information._seal(a,b,r)
 			if not quiet:
-				sim.word.witness(b,a,"blackmail" if leverage else "intimidation","threaten a witness",b)
+				sim.word.witness(b,a,"blackmail" if leverage or key == "bluff" else "intimidation","threaten a witness",b)
 	if quiet:
 		c.information._seal(b,a,{"key":"incident:%d" % inc.id,"inc":inc.id,"text":inc.detail})
 	if reply == "":
 		reply = "All right. I won’t tell anyone." if quiet else "No. I’m not promising you anything."
 	c._line(s,npc,reply)
-	settled[Vector2i(inc.id,b.id)] = key
+	if not quiet and key in ["plead","friend","coin","favor","chore"]:
+		e.get_or_add("refused",[]).append(key)
+		return true
+	if conditional:
+		settled[Vector2i(inc.id,b.id)] = "conditional_chore"
+	else:
+		settled[Vector2i(inc.id,b.id)] = key
 	pending.erase(npc.id)
 	s.erase("encounter")
 	c._end_exchange(s)

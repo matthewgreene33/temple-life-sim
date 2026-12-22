@@ -75,3 +75,99 @@ func test_encounter_news() -> void:
 	assert_eq(p.coins,2)
 	assert_eq(book.owed(p,n),1)
 	assert_false(p.mind.beliefs.is_empty())
+
+
+func _set_encounter_chore() -> Vector2i:
+	n.job = "dust"
+	n.duty_room = s.map.room_at(friend.bed_tile)
+	n.chores_done = false
+	var tile: Vector2i = s.map.dustiest_tile(n.duty_room,p.id)
+	s.map.dust[s.map.idx(tile)] = 0.6
+	n.rel_to(p.id).affection = 0.8
+	return tile
+
+func test_encounter_explanation_then_counteroffer() -> void:
+	_steal(p,n)
+	p.coins = 2
+	n.traits.greed = 0.0
+	var id: int = c.active.encounter.id
+	_compose(["case:explain","tone:0","volume:0","say","case:ask_price","tone:0","volume:0","say"])
+	assert_true(s.word.reports[n.id].has(id))
+	assert_eq(p.coins,2)
+	_compose(["case:coin","tone:0","volume:0","say"])
+	assert_true(c.active.has("encounter"))
+	assert_true(s.word.reports[n.id].has(id))
+	assert_eq(p.coins,2)
+	assert_false(c.panel_choices().any(func(row): return row[0] == "compose:case:coin"))
+	_compose(["case:admit","tone:0","volume:0","say"])
+	assert_false(c.active.has("encounter"))
+	assert_true(s.word.reports[n.id].has(id))
+
+func test_encounter_chore_can_be_canceled_then_kept_by_work() -> void:
+	_steal(p,n)
+	var tile := _set_encounter_chore()
+	var id: int = c.active.encounter.id
+	_compose(["case:chore","tone:0","volume:0","cancel"])
+	assert_true(book.current(p).is_empty())
+	assert_true(s.word.reports[n.id].has(id))
+	_compose(["case:chore","tone:0","volume:0","say"])
+	var job: Dictionary = book.current(p)
+	assert_eq(job.get("state"),"active")
+	assert_false(s.word.reports[n.id].has(id))
+	assert_true(c.information.sealed(n,"incident:%d" % id))
+	# Use the same completion path as the player action, not a simulated promise.
+	p._player_dusted(tile)
+	assert_eq(job.get("state"),"kept")
+	assert_true(c.information.sealed(n,"incident:%d" % id))
+
+func test_encounter_chore_break_restores_only_the_witness_report() -> void:
+	_steal(p,n)
+	_set_encounter_chore()
+	var id: int = c.active.encounter.id
+	s.word.reports[n.id].append(999)
+	_compose(["case:chore","tone:0","volume:0","say"])
+	var job: Dictionary = book.current(p)
+	assert_eq(job.get("state"),"active")
+	assert_false(s.word.reports[n.id].has(id))
+	assert_true(s.word.reports[n.id].has(999))
+	s.total_minutes = job.until + 1.0
+	book.step(1.0)
+	assert_eq(job.get("state"),"broken")
+	assert_false(c.information.sealed(n,"incident:%d" % id))
+	assert_true(s.word.reports[n.id].has(id))
+	assert_true(s.word.reports[n.id].has(999))
+
+
+func test_encounter_bluff_keeps_evidence_and_marks_the_preview() -> void:
+	_steal(p,n)
+	var id: int = c.active.encounter.id
+	_compose(["case:bluff","tone:0","volume:0"])
+	assert_true(c.Composer.preview(c).begins_with("[BLUFF]"))
+	assert_true(s.word.reports[n.id].has(id))
+	_compose(["say"])
+	assert_eq(c.active.lines[1].marker,"[BLUFF] ")
+	assert_true(s.word.reports[n.id].has(id))
+	assert_false(c.information.sealed(n,"incident:%d" % id))
+
+func test_encounter_witness_can_demand_real_chore_instead_of_coin() -> void:
+	_steal(n,p)
+	p.job = "dust"
+	p.duty_room = s.map.room_at(friend.bed_tile)
+	p.chores_done = false
+	var tile: Vector2i = s.map.dustiest_tile(p.duty_room,n.id)
+	s.map.dust[s.map.idx(tile)] = 0.8
+	n.traits.courage = 0.2
+	var id: int = c.active.encounter.id
+	var coins = p.coins
+	_compose(["case:chore","tone:0","volume:0","say"])
+	var job: Dictionary = book.current(n)
+	assert_eq(job.get("state"),"active")
+	assert_eq(p.coins,coins)
+	assert_false(s.word.reports[p.id].has(id))
+	n.tile = tile
+	n._abort()
+	n.goal_key = "promise"
+	n.activity = "promise"
+	book.step(10.0)
+	assert_eq(job.get("state"),"kept")
+	assert_true(c.information.sealed(p,"incident:%d" % id))

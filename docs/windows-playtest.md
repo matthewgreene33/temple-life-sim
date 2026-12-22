@@ -41,6 +41,11 @@ Use `Play_Talk_To.bat` beside the Windows game or at the root of the source chec
 
 The two scenarios use seed 4242 and disable Season persistence. They stage a friendly relationship, place both disciples by an actual chest, and guarantee notice for one theft. The conversation uses the regular incident, inventory, report and relationship systems. Leaving without a deal preserves the witness's decision. Returning a keepsake does not guarantee silence. An accusation that has already reached an Elder cannot be undone by buying the witness's silence.
 
+### Negotiating an incident
+
+- [ ] As the thief, explain what you did and ask what silence would cost. Neither line should pay a coin or remove the report. If your first offer is refused, try a different one.
+- [ ] Offer to dust the witness’s assigned room. Cancel at the preview and check that no deal exists. Accept the deal and dust a dirty patch in that room before the stated deadline. Repeat and miss the deadline: the original witness may resume their report. Other witnesses and evidence remain independent.
+
 ## Robes and storage
 
 - Open your chest at your bed. Change into a spare or padded robe, or undress to the permanent base layer. The sleeves stay with the robe. Keepsakes have a separate waist pouch.

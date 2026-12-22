@@ -222,6 +222,8 @@ func settle(j: Dictionary, state: String, known := true) -> void:
 	if j.kind != "secret" and b.goal_key == "promise" and b.fight == null:
 		b._abort()
 		b.goal_key = ""
+	if j.has("silence_incident"):
+		sim.conversations.encounters.finish_chore(a,b,j)
 	if not known:
 		j.hidden = true
 		return
@@ -232,6 +234,13 @@ func settle(j: Dictionary, state: String, known := true) -> void:
 		a.add_affection(b,-0.06)
 	if j.kind != "secret":
 		sim.log_event("%s · %s · %s" % [b.short_name(),TASKS[j.kind],state],false)
+
+func player_dusted(b, tile: Vector2i, removed: float) -> void:
+	var j := current(b)
+	if j.get("kind","") != "dust" or not j.has("silence_incident") or sim.total_minutes >= j.until:
+		return
+	if sim.map.room_at(tile) == j.room and removed > 0.0:
+		settle(j,"kept")
 
 func destination(j: Dictionary, a, b) -> Vector2i:
 	if j.kind == "dust" or (j.kind == "fetch" and j.phase == "start"):
@@ -394,6 +403,8 @@ func leak(b, listener, deliberate := false, preview_only := false, volume := 1) 
 func summary(p) -> String:
 	var lines := []
 	for j in jobs.values():
+		if j.helper == p.id and j.state == "active" and j.has("silence_incident"):
+			lines.append("Dust the %s for %s by %s" % [sim.map.room_name(j.room),sim.by_id[j.asker].short_name(),sim.conversations.threads.time_label(j.until)])
 		if j.asker == p.id and (j.state == "active" or (j.get("hidden",false) and sim.total_minutes < j.until)) and sim.by_id.has(j.helper):
 			lines.append("%s · %s · %s" % [sim.by_id[j.helper].short_name(),TASKS[j.kind],sim.conversations.threads.time_label(j.until)])
 	return " · ".join(lines)

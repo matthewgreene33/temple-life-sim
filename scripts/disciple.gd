@@ -1497,6 +1497,8 @@ func _dusted(t: Vector2i) -> void:
 	sim.note_prints_while_dusting(self, t)
 	var removed: float = map.dust_area(t, 0.85)
 	sim.add_dust_credit(self, removed)
+	if sim.social_threads_enabled and not sim.mode.watch and self == sim.mode.player:
+		sim.conversations.obligations.player_dusted(self,t,removed)
 
 
 func _slacked() -> void:
