@@ -225,12 +225,12 @@ func _beast_bout(how: String) -> void:
 ## there is no battle screen (tests that build play mode alone). True if it opened.
 func _open_real_battle(b) -> bool:
 	var bs = sim.get("battle_sim")
-	if bs == null or not bs.has_method("open_real_beast_fight") or bs.is_open():
+	if replaying or bs == null or not bs.has_method("open_real_beast_fight") or bs.is_open():
 		return false
 	var people: Array = [player]
 	for d in sim.cast:
-		if d != player and not d.is_down() and d.activity == "fight_beast" and people.size() < 5 \
-				and absi(d.tile.x - b.tile.x) + absi(d.tile.y - b.tile.y) <= 3:
+		if d != player and not d.gone and not d.dead and not d.is_down() and d.fight == null and d.activity == "fight_beast" and people.size() < 5 and not sim.combat._get_encounter().is_peaceful(d) \
+				and absi(d.tile.x - b.tile.x) + absi(d.tile.y - b.tile.y) <= 2 and sim.map.in_view(d.tile, b.tile):
 			people.append(d)
 	player.activity = ""
 	player.goal_text = "Fighting the %s" % b.beast_name
@@ -1507,6 +1507,8 @@ func _put_menu(add: Callable, title: String, c: Dictionary) -> void:
 		add.call(title, label + (" (full)" if full else ""),
 			func(): _order({"kind": "call", "tile": t, "near": near, "cmd": ["gear", "put", t.x, t.y, which]}), full)
 	var h = g.hand_of(player)
+	if g.offhand_of(player) != null:
+		put.call("offhand", "Put your %s in (other hand)" % g.offhand_of(player).name)
 	if h != null:
 		put.call("hand", "Put your %s in" % h["name"])
 	for it in g.sleeve_of(player):
@@ -1521,6 +1523,8 @@ func _put_menu(add: Callable, title: String, c: Dictionary) -> void:
 func _gear_cmd(a: Array) -> void:
 	var g = sim.gear
 	match str(a[0]):
+		"swap":
+			_toast(g.swap_hands(player).text)
 		"take":
 			_toast(g.take(player, Vector2i(int(a[1]), int(a[2])), str(a[3]))["text"])
 		"put":
@@ -1539,6 +1543,9 @@ func _gear_cmd(a: Array) -> void:
 
 func _self_gear_menu(add: Callable, title: String) -> void:
 	var g = sim.gear
+	if g.offhand_of(player) != null:
+		add.call(title, "Ready the %s" % g.offhand_of(player).name, func(): act("gear", ["swap"]))
+		add.call(title, "Drop the %s (other hand)" % g.offhand_of(player).name, func(): act("gear", ["drop", "offhand"]))
 	var h = g.hand_of(player)
 	var sc = g.scabbard_of(player)
 	if h != null:
@@ -1737,7 +1744,12 @@ func _go_to_favour(f: Dictionary) -> void:
 
 
 func favour_line() -> String:
-	return favours.line() if favours != null else ""
+	var line: String = favours.line() if favours != null else ""
+	if sim != null and sim.conversations != null and player != null:
+		var pending: String = sim.conversations.obligations.summary(player)
+		if pending != "":
+			return line + (" · " if line != "" else "") + pending
+	return line
 
 
 func has_decision(key: String) -> bool:
@@ -1797,7 +1809,8 @@ func _my_events() -> Array:
 		var plan: Dictionary = sim.conversations.threads.next_meeting(player)
 		if not plan.is_empty():
 			var other = sim.by_id[plan["ids"][1] if plan["ids"][0] == player.id else plan["ids"][0]]
-			out.append(["Go meet %s by the well" % other.short_name(), {"kind": "social_meeting"}])
+			var verb := "Go practise with" if plan.topic == "practice" else "Go meet"
+			out.append(["%s %s at the %s" % [verb, other.short_name(), sim.conversations.threads.place_name(plan.place)], {"kind": "social_meeting"}])
 	var escorts = sim.elders.escorts
 	if escorts != null and escorts.assigned(player):
 		out.append([escorts.assignment_text(), {"kind": "escort_muster"}])
@@ -1835,7 +1848,15 @@ func _my_events() -> Array:
 
 func _go_to_event(ev: Dictionary) -> void:
 	if ev["kind"] == "social_meeting":
-		_order({"kind": "walk", "tile": sim.map.WELL_SIDE})
+		var threads = sim.conversations.threads
+		var plan: Dictionary = threads.next_meeting(player)
+		if plan.is_empty():
+			return
+		var target: Vector2i = threads.destination(plan, player)
+		if plan.topic == "practice":
+			_order({"kind":"act", "tile":target, "want":["train"]})
+		else:
+			_order({"kind":"walk", "tile":target})
 		return
 	if ev["kind"] == "escort_muster":
 		_order({"kind": "walk", "tile": sim.map.GATE_INSIDE})
@@ -2161,7 +2182,7 @@ func chest_contents(owner) -> Array:
 
 
 func _can_move_items() -> bool:
-	return not (watch or player.gone or player.is_down() or player.fight != null or player.is_stepping())
+	return not (watch or player.gone or player.is_down() or player.pinned() or player.fight != null or player.is_stepping())
 
 
 func _put_in_own_chest(item_id: int) -> void:
@@ -2821,6 +2842,8 @@ func _discipline_holds_player() -> bool:
 
 
 func _can_act_during_discipline(command: String) -> bool:
+	if player != null and player.pinned() and command != "decide":
+		return false
 	if command == "decide" or not _discipline_holds_player():
 		return true
 	if not sim.conversations.is_discipline():

@@ -92,6 +92,14 @@ static func fingerprint(sim) -> String:
 	if sim.social_threads_enabled:
 		var threads = sim.conversations.threads
 		h.append([threads.recall, threads.returns, threads.plans, threads.accounts, threads.serial])
+		if not threads.practice_pairs.is_empty():
+			h.append(threads.practice_pairs)
+		var intel = sim.conversations.information
+		if not intel.agreements.is_empty() or not intel.demands.is_empty() or not intel.accounts.is_empty():
+			h.append([intel.agreements,intel.accounts,intel.demands,intel.attempts])
+		var book = sim.conversations.obligations
+		if not book.jobs.is_empty() or not book.debts.is_empty():
+			h.append([book.jobs, book.debts, book.serial])
 	return "%d:%d:%x" % [sim.steps, sim._feed_n, hash(str(h))]
 
 

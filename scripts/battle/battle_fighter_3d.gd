@@ -134,7 +134,10 @@ func setup_disciple(body: String, layers: Array, fighter_side: String, has_sword
 func setup_beast(art_dir: String, scale: float, fighter_side: String, beast = null) -> bool:
 	if art_dir != "" and not (art_dir.begins_with("res://") or art_dir.begins_with("user://")):
 		art_dir = "user://" + art_dir     # a beast sent from the Monster Builder (custom_monsters.gd)
-	var meta = JSON.parse_string(FileAccess.get_file_as_string(art_dir.path_join("battle3d.json"))) if art_dir != "" else null
+	var metadata := art_dir.path_join("battle3d.json")
+	if art_dir.is_empty() or not FileAccess.file_exists(metadata):
+		return false
+	var meta = JSON.parse_string(FileAccess.get_file_as_string(metadata))
 	if not meta is Dictionary:
 		return false
 	kind = "beast"
@@ -257,13 +260,32 @@ const SWORD_DEPTH_KEEP := 0.3
 
 ## The sword drawn from its recipe exactly as its portrait is (sword_art.gd), once, into a small
 ## texture, on a card that turns about the blade to face the camera, held at the grip.
-func _make_sword(spec: Dictionary) -> void:
+func show_held(item) -> void:
+	if kind == "flat":
+		if _beast != null and _beast.has_method("show_held"):
+			_beast.show_held(item)
+		return
+	if sword != null:
+		sword.visible = false
+		sword.queue_free()
+		_sword_vp.queue_free()
+		sword = null
+	armed = item != null and item.kind == "sword"
+	set_stance("guard" if item != null else "fist_guard")
+	if item != null and not _grips.is_empty():
+		_make_sword(item.get("spec", {}) if armed else {}, item.kind)
+
+
+func _make_sword(spec: Dictionary, item_kind := "sword") -> void:
 	var L: float = SwordArt.blade_len(spec)
 	var G: float = SwordArt.grip_len(spec)
 	var half := maxf(SwordArt.blade_w(spec), 2.0) + 7.0      # room for the guard and a hanging tassel
 	var pad := 3.0
 	var size := Vector2((L + G + pad * 2.0) * SWORD_TEX_PX, half * 2.0 * SWORD_TEX_PX)
 	var guard_px := Vector2((G + pad) * SWORD_TEX_PX, half * SWORD_TEX_PX)
+	if item_kind != "sword" or spec.is_empty():
+		size = Vector2(28, 28) * SWORD_TEX_PX
+		guard_px = size * 0.5
 	_sword_vp = SubViewport.new()
 	_sword_vp.size = Vector2i(size.ceil())
 	_sword_vp.transparent_bg = true
@@ -271,7 +293,13 @@ func _make_sword(spec: Dictionary) -> void:
 	_sword_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_sword_vp)
 	var drawer := Node2D.new()
-	drawer.draw.connect(func(): SwordArt.draw_sword(drawer, spec, guard_px, 0.0, SWORD_TEX_PX, 0.0))
+	if item_kind == "sword" and not spec.is_empty():
+		drawer.draw.connect(func(): SwordArt.draw_sword(drawer, spec, guard_px, 0.0, SWORD_TEX_PX, 0.0))
+	else:
+		var gear_art = load("res://scripts/items/gear.gd")
+		drawer.draw.connect(func():
+			drawer.draw_set_transform(guard_px, 0.0, Vector2.ONE * SWORD_TEX_PX)
+			gear_art.draw_item(drawer, item_kind, Vector2.ZERO))
 	_sword_vp.add_child(drawer)
 	var k := SWORD_PX_PER_UNIT * PX / SWORD_TEX_PX          # world units per texture pixel
 	var q := QuadMesh.new()
@@ -383,7 +411,7 @@ func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
 	_held = false
 	var anim := ""
 	if kind == "disciple":
-		var sword: bool = armed and str(move.get("kind", "")) != "kungfu"
+		var sword: bool = move.get("kind") == "tool" or (armed and str(move.get("kind", "")) != "kungfu")
 		var pool: Array = (SWORD_STRIKES if sword else BARE_STRIKES).filter(func(a): return _rows.has(a))
 		if pool.is_empty():
 			return ""

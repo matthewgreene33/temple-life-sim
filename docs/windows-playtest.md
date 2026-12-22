@@ -2,6 +2,15 @@
 
 Extract the entire ZIP and run `TempleLifeSim.exe` with `TempleLifeSim.pck` beside it. Check `BUILD.txt` for the source commit. Use **A New Season** for the new escort rules. Older Seasons retain the rules they started with.
 
+## Talk To
+
+- [ ] Choose **Ask a question → How they’re feeling → Friendly → Normal**. Go back and change the tone. Check that the wording changes and the other disciple waits for **Say it**. Confirm once and compare your transcript with the preview.
+- [ ] Build a favor involving another disciple. Use **Start over** at the preview. Check that no coin changed hands and no task started. Repeat with a meeting and check that no appointment appeared.
+- [ ] With another disciple in earshot, whisper to an adjacent partner. Repeat a different line loudly. Check which line the bystander remembers.
+- [ ] After personally witnessing an offense, approach the offender. Check that **Accuse them** offers the right incident. A secondhand account alone should never unlock that accusation.
+- [ ] Review a bluff or deliberate lie. Check the warning on the choice, the preview, and the transcript. Check that the warning stays out of the words other disciples hear.
+- [ ] Ask for a practice partner and meet in the training yard. Compare both disciples’ relations before practice and after five minutes together. A missed appointment should give no practice bonus.
+
 ## Swords and animation
 
 - [ ] Start as an ordinary disciple. Inspect the weapon rack or the Woodshed tool chest. Take a scabbard, then a sword. Check that the scabbard sits across the back and the sword appears in the inventory.

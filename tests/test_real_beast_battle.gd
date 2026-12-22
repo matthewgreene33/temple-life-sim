@@ -82,7 +82,7 @@ func test_fighting_the_real_beast_opens_the_battle_view_and_a_kill_counts() -> v
 	var beast = r[1]
 	var me = r[2]
 	assert_true(bs.visible and bs.is_real(), "the battle view is open on the real beast")
-	assert_eq(sim.speed_index, 0, "time stands still while it is open")
+	assert_eq(sim.speed_index, 0, "the battle takes over from the frame clock")
 	var bf = null
 	for f in bs.battle.fighters:
 		if f.kind == "beast":
@@ -144,6 +144,12 @@ func test_others_who_attack_the_beast_join_mid_fight() -> void:
 	bs.need = {}
 	bs._beat = {}
 	bs.battle.minute = 5
+	bs._join_arrivals()
+	assert_eq(bs.battle.side("ally").size(), before, "elapsed time cannot move a reinforcement")
+	friend._abort()
+	friend.tile = beast.tile
+	friend.activity = "fight_beast"
+	friend.activity_left = 2.0
 	bs._join_arrivals()
 	assert_true(bs.battle.fighters.any(func(f): return f.who == friend and f.side == "ally"), "runs in and joins your side")
 	assert_gte(bs.battle.side("ally").size(), before + 1, "one more on your side")

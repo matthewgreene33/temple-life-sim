@@ -311,13 +311,16 @@ func test_talk_follows_a_moving_target() -> void:
 		return
 	who.mood = -0.5
 	var social := float(p.mind.needs["social"])
-	var check_in: Array = m._conversation_panel._choices.get_children().filter(
-		func(button): return button.text == "How are you holding up?")
-	assert_eq(check_in.size(), 1, "the conversation offers a check-in")
-	if check_in.size() != 1:
-		H.stop(sim)
-		return
-	check_in[0].pressed.emit()
+	for caption in ["Ask a question","How they’re feeling","Polite","Normal","Say it"]:
+		var buttons = m._conversation_panel._choices.get_children().filter(func(button): return button.text == caption)
+		assert_eq(buttons.size(),1,caption)
+		if buttons.is_empty():
+			H.stop(sim)
+			return
+		assert_true(sim.conversations.active.lines.is_empty())
+		if caption == "Say it":
+			assert_true("How are you holding up?" in m._conversation_panel._transcript.get_parsed_text())
+		buttons.front().pressed.emit()
 	assert_true("hard day" in sim.conversations.active["lines"][1]["text"], "the reply reflects the person's mood")
 	m.act("conversation_choice", ["warm"])
 	m.act("conversation_choice", ["training"])

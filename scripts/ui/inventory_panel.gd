@@ -75,18 +75,20 @@ func refresh() -> void:
 	if h == null:
 		_box.add_child(Style.label("  nothing. Brooms are in the cabinets in the woodshed.", 13, Color(1, 1, 1, 0.6)))
 	else:
-		_row("  %s" % h["name"], "Drop", func(): g.drop(p, "hand"))
+		_row("  %s" % h["name"], "Drop", _move_item.bind("gear", ["drop", "hand"]))
+	if g.offhand_of(p) != null:
+		_row("  Other hand · " + g.offhand_of(p).name, "Ready", _move_item.bind("gear", ["swap"]))
 	var sc = g.scabbard_of(p)
 	if sc != null:
 		_box.add_child(Style.label("On your back", 15, Color(0.9, 0.8, 0.5)))
-		_row("  scabbard, %s" % (("holding the " + sc["sword"]["name"]) if sc["sword"] != null else "empty"), "Drop", func(): g.drop(p, "scabbard"))
+		_row("  scabbard, %s" % (("holding the " + sc["sword"]["name"]) if sc["sword"] != null else "empty"), "Drop", _move_item.bind("gear", ["drop", "scabbard"]))
 	var sl: Array = g.sleeve_of(p)
 	_box.add_child(Style.label("Sleeve pockets (%d of %d)" % [sl.size(), g.SLEEVE_SLOTS], 15, Color(0.9, 0.8, 0.5)))
 	if sl.is_empty():
 		_box.add_child(Style.label("  empty", 13, Color(1, 1, 1, 0.6)))
 	for it in sl:
 		var uid: int = it["uid"]
-		_row("  %s" % it["name"], "Drop", func(): g.drop(p, "sleeve:%d" % uid))
+		_row("  %s" % it["name"], "Drop", _move_item.bind("gear", ["drop", "sleeve:%d" % uid]))
 	_box.add_child(Style.label("Belongings", 15, Color(0.9, 0.8, 0.5)))
 	for it in p.items:
 		var where: String = "in your chest" if it["location"] == "chest" else str(it["location"])

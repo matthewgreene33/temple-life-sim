@@ -12,7 +12,7 @@ func _ready_pair(sim, accused):
 	return elder
 
 
-func test_notice_board_damage_opens_chat_and_sentence_cannot_be_walked_off() -> void:
+func test_composer_notice_board_damage_opens_chat_and_sentence_cannot_be_walked_off() -> void:
 	var sim := H.start(tree, 41)
 	sim.total_minutes = 550.0
 	var player = sim.mode.player
@@ -36,7 +36,10 @@ func test_notice_board_damage_opens_chat_and_sentence_cannot_be_walked_off() -> 
 	sim.mode.act("conversation_leave")
 	assert_eq(player.tile, at_stop, "the player cannot walk away during the charge")
 	assert_true(sim.conversations.is_discipline(), "the charge cannot be dismissed")
-	sim.mode.act("conversation_choice", ["discipline:acknowledge"])
+	for key in ["discipline:listen","back","discipline:acknowledge","tone:0","volume:1"]:
+		sim.mode.act("conversation_choice", ["compose:" + key])
+		assert_eq(sim.word.stats["judged"],0)
+	sim.mode.act("conversation_choice", ["compose:say"])
 	assert_true(sim.conversations.active.get("discipline_answered", false), "the chat gives the ruling")
 	assert_true("kneeling" in sim.conversations.active["lines"][-1]["text"], "it names the actual sentence")
 	assert_eq(sim.word.stats["judged"], 1, "the reported deed is judged once")

@@ -14,7 +14,7 @@ class PuppetGear:
 	func holds_sword(p) -> bool:
 		return p != null and p.get("armed") == true and not (p.hand as Dictionary).is_empty()
 	func hand_of(p):
-		return p.hand if p != null and p.get("armed") == true else null
+		return p.hand if p != null and not p.hand.is_empty() and (p.armed or p.hand.kind != "sword") else null
 	func scabbard_of(_p):
 		return null      # in a fight the blade is out; no scabbard on the back
 	func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, spec := {}) -> void:
@@ -82,6 +82,11 @@ func setup(who, season_seed: int, seed_id: int, sword: Dictionary) -> void:
 		art = DiscipleSprite2D.new()
 		add_child(art)
 		art.setup(self)
+
+
+func show_held(item) -> void:
+	armed = item != null and item.kind == "sword"
+	hand = item if item != null else {}
 
 
 func face_point():

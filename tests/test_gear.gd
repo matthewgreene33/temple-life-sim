@@ -54,7 +54,7 @@ func _free_chest_slot(sim, chest: Dictionary) -> void:
 	assert_true(g.take(helper, chest["tile"], "bucket")["ok"], "a second disciple takes a bucket to free one slot")
 
 
-func test_hand_slot_holds_one_thing() -> void:
+func test_two_handed_broom_occupies_both_hands() -> void:
 	var sim = _start()
 	if sim == null:
 		return
@@ -134,8 +134,10 @@ func test_sleeves_belong_to_the_robe_and_hold_talismans() -> void:
 	assert_eq(r.talismans_of(p), g.SLEEVE_SLOTS, "sleeves full of talismans")
 	assert_true(r.take_talisman(p), "sleeves full: the next one is held in your hand")
 	assert_true(g.holding(p, "talisman"), "in hand")
+	assert_true(r.take_talisman(p), "the second grip takes the next talisman")
+	assert_eq(g.offhand_of(p).kind, "talisman", "second talisman in the other hand")
 	assert_false(r.take_talisman(p), "sleeves and hands full: no more")
-	assert_eq(r.talisman_box, box0 - g.SLEEVE_SLOTS - 1, "the box lost exactly what you took")
+	assert_eq(r.talisman_box, box0 - g.SLEEVE_SLOTS - 2, "the box lost exactly what you took")
 	assert_eq(robe["pockets"].size(), g.SLEEVE_SLOTS, "the pockets are the robe's")
 	# A talisman can go into any container with room.
 	var chest: Dictionary = _of_kind(sim, "tool_chest")[0]

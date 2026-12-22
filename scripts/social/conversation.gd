@@ -1,6 +1,8 @@
 extends RefCounted
 ## Both played and autonomous conversations use these topics, responses and consequences.
 
+const Composer = preload("res://scripts/social/composer.gd")
+const Requests = preload("res://scripts/social/requests.gd")
 const Word = preload("res://scripts/word.gd")
 const WitnessDialogue = preload("res://scripts/social/witness_dialogue.gd")
 const ConversationThreads = preload("res://scripts/social/conversation_threads.gd")
@@ -46,6 +48,8 @@ const COOLDOWN := 45.0
 const INVITATION_COOLDOWN := 75.0
 
 var sim
+var information
+var obligations
 var threads: ConversationThreads
 var active: Dictionary = {}
 var cooldowns := {}
@@ -54,6 +58,8 @@ var next_invitation_at := 0.0
 
 func _init(temple) -> void:
 	sim = temple
+	information = preload("res://scripts/social/information.gd").new(sim)
+	obligations = preload("res://scripts/social/obligations.gd").new(sim)
 	threads = ConversationThreads.new(sim)
 
 
@@ -73,6 +79,8 @@ func available(d, current := false) -> bool:
 
 
 func can_approach(a, b) -> bool:
+	if sim.social_threads_enabled and is_instance_valid(b) and b.activity == "train" and not threads.next_meeting(b).is_empty() and (sim.mode.watch or a != sim.mode.player):
+		return false
 	return is_instance_valid(a) and a != b and not a.dead and not a.gone and available(b) \
 		and (sim.mode.watch or b != sim.mode.player or sim.total_minutes >= next_invitation_at) \
 		and float(cooldowns.get(_pair(a, b), -1.0)) <= sim.total_minutes
@@ -91,7 +99,8 @@ func begin(a, b) -> bool:
 	var played: bool = not sim.mode.watch and (a == player or b == player)
 	if played and (not active.is_empty() or not sim.mode.can_open_conversation(a == player)):
 		return false
-	cooldowns[_pair(a, b)] = sim.total_minutes + COOLDOWN
+	if not played or a != player:
+		cooldowns[_pair(a, b)] = sim.total_minutes + COOLDOWN
 	var session := _session(a, b)
 	var observation := _offered_observation(a, b)
 	if played:
@@ -159,11 +168,11 @@ func _answer_favour(session: Dictionary, player, other, agree: bool) -> void:
 	var f: Dictionary = session["favour"]
 	session.erase("favour")
 	if agree:
-		_line(session, player, "Of course. Leave it to me.")
+		_line(session, player, Composer.REPLIES["favour:accept"])
 		_line(session, other, "Thank you! I won't forget it.")
 		sim.mode.favours._accept(f)
 	else:
-		_line(session, player, "I'm sorry, I can't today.")
+		_line(session, player, Composer.REPLIES["favour:decline"])
 		_line(session, other, "Ah. Another time, then.")
 		sim.mode.favours._decline(f)
 	session["exchanges"] = int(session["exchanges"]) + 1
@@ -193,7 +202,7 @@ func discipline_session(a, accused, case_id: int, offence: String) -> Dictionary
 
 
 func discipline_ruling(session: Dictionary, a, accused, answer: String, verdict: String) -> void:
-	_line(session, accused, "I hear you, Elder." if answer == "acknowledge" else "(Listens in silence.)")
+	_line(session, accused, Composer.REPLIES["discipline:acknowledge"] if answer == "acknowledge" else Composer.REPLIES["discipline:listen"])
 	_line(session, a, "The sentence is %s. The Hall will enter it in the Ledger." % verdict)
 	session["discipline_answered"] = true
 
@@ -213,6 +222,16 @@ func choices() -> Array:
 	var out: Array = []
 	if active.is_empty() or int(active["exchanges"]) >= MAX_EXCHANGES:
 		return out
+	if active.has("catalog") or active.has("incoming_demand"):
+		return information.choices(active)
+	if active.has("private_offer"):
+		return [["private:yes","Promise to keep it private"],["private:no","Decline to promise"]]
+	if active.has("counter"):
+		return [["deal:yes",("[LIE] " if active.counter.kind == "lie" else "") + "Agree to their price"],["deal:no","Decline the counteroffer"]]
+	if active.has("practice_offer"):
+		return [["practice:yes", "Agree to practise together"], ["practice:no", "Decline"]]
+	if active.has("draft"):
+		return Requests.choices(self, sim.mode.player, partner())
 	if active.has("favour"):
 		return [["favour:accept", "Agree"], ["favour:decline", "Politely decline"]]
 	if is_discipline():
@@ -232,7 +251,7 @@ func choices() -> Array:
 			return _dispute_choices(active)
 		if sim.social_threads_enabled and turn["record"]["who"] == sim.mode.player.id:
 			return [["thread:own_it", "Acknowledge what happened"], ["thread:context", "Explain they only saw part of it"],
-				["thread:deny", "Dispute their account"]]
+				["thread:deny", "[LIE] Deny the witnessed deed"]]
 		return WitnessDialogue.replies(turn["record"], sim.mode.player, turn["teller"], _subject(turn["record"]))
 	if active.get("witness_menu", false):
 		for record in _shareable(active, sim.mode.player):
@@ -241,6 +260,8 @@ func choices() -> Array:
 		return out
 	if active["pending"] != "":
 		if active["opener"] != sim.mode.player.id and active["exchanges"] == 0:
+			if active.pending == "news":
+				return information.news_choices(sim.mode.player,partner())
 			return [["warm", "Answer warmly"], ["listen", "Give a simple answer"], ["direct", "Keep it private"]]
 		for i in TONES.size():
 			out.append([TONES[i], FOLLOW_UPS[active["pending"]][i]])
@@ -264,15 +285,90 @@ func choices() -> Array:
 		if not active["used"].has("ask_witness"):
 			out.push_front(["ask_witness", "What have you seen with your own eyes?"])
 	if sim.social_threads_enabled:
-		out = threads.choices(sim.mode.player, partner()) + out
+		var p = sim.mode.player
+		out = threads.choices(p, partner()) + out
+		var free := not threads._has_plan(p.id, partner().id) and not threads.open_times(p, partner()).is_empty()
+		if free:
+			out.push_front(["ask:place", "Arrange a meeting…"])
+		var debt: int = obligations.owed(partner(),p)
+		var owing: int = obligations.owed(p,partner())
+		var label := "Ask a favor…" if debt == 0 else "Ask a favor… (%d owed to you)" % debt
+		if owing > 0:
+			label += " · You owe %d" % owing
+		out.push_front(["info:menu","Information, silence and threats…"])
+		out.push_front(["ask:favor", label])
+		for job in obligations.jobs.values():
+			if job.state == "active" and job.helper == p.id and job.kind == "secret" and job.asker != partner().id and obligations.leak(p,partner(),true,true) != "":
+				out.push_front(["betray","Disclose " + job.subject + " despite your promise"])
+				break
 	return out
 
 
+func preview() -> String:
+	if active.has("offer"):
+		var d: Dictionary = active.offer
+		var text: String = d.words
+		if d.kind in ["coin","favor","swap"]:
+			text += " If accepted, you will share “%s”" % d.claim.text
+		return information.marker(d) + text
+	var d: Dictionary = active.get("draft", {})
+	if d.get("stage") == "preview":
+		return ("[LIE] " if d.kind == "lie" else "") + Requests.TONES[d.tone] + " · " + Requests.VOLUMES[d.volume] + " · “" + Requests.sentence(threads, d) + "”"
+	return ""
+
+
+func panel_choices() -> Array:
+	return Composer.choices(self)
+
+
 func choose(id: String) -> bool:
+	if id.begins_with("compose:"):
+		return is_current() and Composer.choose(self,id)
 	if not is_current() or not choices().any(func(option): return option[0] == id):
 		return false
 	var player = sim.mode.player
 	var other = partner()
+	if id.begins_with("news:"):
+		return information.share_news(self,active,player,other,id.trim_prefix("news:"))
+	if id.begins_with("info:"):
+		information.choose(self,active,player,other,id.trim_prefix("info:"))
+		return true
+	if id.begins_with("private:"):
+		var offer: Dictionary = active.private_offer
+		active.erase("private_offer")
+		var accepted: bool = id == "private:yes" and obligations.agree(other,player,offer)
+		_line(active,player,Composer.REPLIES["private:yes"] if accepted else Composer.REPLIES["private:no"])
+		_end_exchange(active)
+		return true
+	if id == "betray":
+		var words: String = obligations.leak(player,other,true,false,active.get("_delivery",{}).get("volume",1))
+		if words.is_empty():
+			return false
+		_line(active,player,words)
+		_end_exchange(active)
+		return true
+	if id.begins_with("deal:"):
+		var counter: Dictionary = active.counter
+		active.erase("counter")
+		var yes: bool = id == "deal:yes" and obligations.agree(player,other,counter)
+		_line(active,player,Composer.REPLIES["deal:yes"] if yes else Composer.REPLIES["deal:no"])
+		if yes and counter.kind == "lie":
+			active.lines.back().marker = "[LIE] "
+		_end_exchange(active)
+		return true
+	if id.begins_with("practice:"):
+		var offer: Dictionary = active.practice_offer
+		active.erase("practice_offer")
+		if id == "practice:yes" and threads.open_times(player, other, true).has(offer.at) and not threads._has_plan(player.id, other.id):
+			_line(active, player, Composer.REPLIES["practice:yes"])
+			threads.schedule(other, player, "practice", offer.at, "yard", false)
+		else:
+			_line(active, player, Composer.REPLIES["practice:no"])
+		_end_exchange(active)
+		return true
+	if id.begins_with("ask:"):
+		Requests.choose(self, player, other, id.trim_prefix("ask:"))
+		return true
 	if id.begins_with("favour:"):
 		_answer_favour(active, player, other, id == "favour:accept")
 		return true
@@ -305,13 +401,15 @@ func choose(id: String) -> bool:
 
 
 func finish() -> void:
+	if active.has("incoming_demand"):
+		active.incoming_demand.result = "walked away"
 	active = {}
 
 
 func _thread_opening(session: Dictionary, speaker, other, interactive: bool) -> bool:
 	var callback := threads.wanted_topic(speaker, other)
 	if callback == "thread:missed":
-		_line(session, speaker, "I’m sorry I left you waiting by the well.")
+		_line(session, speaker, Composer.REPLIES["thread:missed"])
 		session["apology_offer"] = speaker.id
 		if not interactive:
 			var response := "thread:accept_apology" if float(other.rel_to(speaker.id)["grudge"]) < 0.4 else "thread:hold_apology"
@@ -329,6 +427,12 @@ func _thread_opening(session: Dictionary, speaker, other, interactive: bool) -> 
 		else:
 			_resume_check_in(session, speaker, other, topic)
 			_respond(session, speaker, other, "warm")
+		return true
+	if obligations.initiate(self, session, speaker, other, interactive):
+		return true
+	if not interactive and information.npc_trade(self,session,speaker,other):
+		return true
+	if Requests.initiate(self, session, speaker, other, interactive):
 		return true
 	if threads.can_invite(speaker, other) and speaker.tv("sociability") >= 0.55 \
 			and float(other.rel_to(speaker.id)["affection"]) >= 0.12 \
@@ -379,7 +483,7 @@ func _resolve_plan(session: Dictionary, speaker, other, response: String) -> voi
 	var offer: Dictionary = session["plan_offer"]
 	match response:
 		"thread:later_plan":
-			_line(session, speaker, "Could we meet tomorrow instead?")
+			_line(session, speaker, Composer.REPLIES["thread:later_plan"])
 			offer["at"] = threads.meeting_time(speaker, other, true)
 			offer["later"] = true
 			_line(session, other, "All right. How about %s?" % threads.time_label(offer["at"]))
@@ -390,7 +494,7 @@ func _resolve_plan(session: Dictionary, speaker, other, response: String) -> voi
 			_line(session, other, "It’s a plan. I’ll see you there.")
 			_connect(session, speaker, other, 0.018)
 		_:
-			_line(session, speaker, "I’ll pass this time.")
+			_line(session, speaker, Composer.REPLIES["thread:decline_plan"])
 			_line(session, other, "All right. Maybe another day.")
 	session.erase("plan_offer")
 	_end_exchange(session)
@@ -414,7 +518,7 @@ func _thread_choice(session: Dictionary, speaker, other, id: String) -> void:
 		if id == "thread:accept_apology":
 			_line(session, speaker, threads.apologize_for_plan(other, speaker))
 		else:
-			_line(session, speaker, "I heard you. I need a little time before we make another plan.")
+			_line(session, speaker, Composer.REPLIES["thread:hold_apology"])
 		session.erase("apology_offer")
 		_end_exchange(session)
 	elif id.begins_with("thread:plan:"):
@@ -422,20 +526,20 @@ func _thread_choice(session: Dictionary, speaker, other, id: String) -> void:
 	elif id.begins_with("thread:check:"):
 		_resume_check_in(session, speaker, other, id.trim_prefix("thread:check:"))
 	elif id == "thread:escort":
-		_line(session, speaker, "How do you feel about the upcoming escort?")
+		_line(session, speaker, Composer.REPLIES["thread:escort"])
 		_line(session, other, threads.ask_escort(speaker, other))
 		_connect(session, speaker, other, 0.028)
 		session["pending"] = "escort_before"
 	elif id == "thread:return":
-		_line(session, speaker, "How did things go on the road?")
+		_line(session, speaker, Composer.REPLIES["thread:return"])
 		_return_account(session, speaker, other)
 	elif id == "thread:missed":
-		_line(session, speaker, "I’m sorry I left you waiting by the well.")
+		_line(session, speaker, Composer.REPLIES["thread:missed"])
 		_line(session, other, threads.apologize_for_plan(speaker, other))
 		_end_exchange(session)
 	elif id == "thread:account":
 		var record: Dictionary = threads.account_about(speaker, other)
-		_line(session, speaker, "I told someone about what I saw. I wanted to talk to you about it directly.")
+		_line(session, speaker, Composer.REPLIES["thread:account"])
 		_share_observation(session, speaker, other, record)
 	elif id in ["thread:own_it", "thread:context", "thread:deny"]:
 		_answer_dispute(session, speaker, other, id)
@@ -446,13 +550,14 @@ func _thread_choice(session: Dictionary, speaker, other, id: String) -> void:
 func _answer_dispute(session: Dictionary, speaker, witness, response: String) -> void:
 	match response:
 		"thread:own_it":
-			_line(session, speaker, "Yes, that happened. I should have talked to you about it.")
+			_line(session, speaker, Composer.REPLIES["thread:own_it"])
 			_line(session, witness, threads.repair(speaker, witness, 0.07, "I appreciate you saying so directly."))
 		"thread:context":
-			_line(session, speaker, "You saw part of it. I’d like you to hear my side before you spread it.")
+			_line(session, speaker, Composer.REPLIES["thread:context"])
 			_line(session, witness, "I can listen. I’ll be clear about what I actually saw.")
 		_:
-			_line(session, speaker, "That isn’t how I remember it.")
+			_line(session, speaker, Composer.REPLIES["thread:deny"])
+			session.lines.back().marker = "[LIE] "
 			_line(session, witness, "Then we disagree. I’ll stick to what I saw.")
 			witness.add_grudge(speaker, 0.03, "we disagreed about what I witnessed")
 	session.erase("witness_turn")
@@ -462,7 +567,7 @@ func _answer_dispute(session: Dictionary, speaker, witness, response: String) ->
 func _address_dispute(session: Dictionary, speaker, other, response: String) -> void:
 	var record: Dictionary = session["witness_turn"]["record"]
 	if response == "side":
-		_line(session, speaker, "What happened from where you were standing?")
+		_line(session, speaker, Composer.REPLIES["thread:side"])
 		var deed: String = str(record["line"]).trim_suffix(".")
 		if other.tv("honesty") >= 0.6:
 			_line(session, other, "You saw me, and I won’t deny it. I’d like you to hear me before you decide what it means: %s." % deed)
@@ -470,7 +575,7 @@ func _address_dispute(session: Dictionary, speaker, other, response: String) -> 
 			_line(session, other, "I remember that differently. You can tell people what you saw, but please don’t speak for me.")
 		session["heard_side"] = true
 		return
-	var reply: Dictionary = {"stand_by": "I still stand by what I saw.", "qualify": "I saw part of it. I can’t speak for the rest.",
+	var reply: Dictionary = {"stand_by": Composer.REPLIES["thread:stand_by"], "qualify": Composer.REPLIES["thread:qualify"],
 		"apologize": "I’m sorry I spread the story before speaking to you."}
 	if not threads.account_about(speaker, other).get("spread", false):
 		reply["apologize"] = "I’m sorry for the way I brought it up."
@@ -491,7 +596,7 @@ func _interest_choices(session: Dictionary, asker, other) -> Array:
 	return out
 
 
-func _reveal_interests(speaker, listener) -> String:
+func _reveal_interests(speaker, listener, preview_only := false) -> String:
 	if not _willing_to_share(speaker, listener):
 		return "I’d rather keep that to myself."
 	var liked: Array = speaker.mind.favorite_topics()
@@ -502,7 +607,8 @@ func _reveal_interests(speaker, listener) -> String:
 	var disclosed := new_topics if not new_topics.is_empty() else liked.slice(0, 2)
 	var names: Array = []
 	for topic in disclosed:
-		listener.mind.learn_interest(speaker.id, topic)
+		if not preview_only:
+			listener.mind.learn_interest(speaker.id, topic)
 		names.append(speaker.mind.topic_name(topic))
 	var interests := " and ".join(PackedStringArray(names))
 	return _day_line(speaker, "interests", ["I’ve always liked %s.", "I’m rather fond of %s.", "I’ll gladly talk about %s."]) % interests
@@ -533,7 +639,7 @@ func _discuss_interest(session: Dictionary, speaker, other, topic: String) -> vo
 
 func _shareable(session: Dictionary, teller) -> Array:
 	var observations: Array = sim.word.recent_observations(teller)
-	return observations.filter(func(r): return not session["used"].has(Word.observation_key(r))).slice(0, OBSERVATION_LIMIT)
+	return observations.filter(func(r): return not session["used"].has(Word.observation_key(r)) and not information.sealed(teller,Word.observation_key(r))).slice(0, OBSERVATION_LIMIT)
 
 
 func _find_observation(session: Dictionary, teller, key: String) -> Dictionary:
@@ -576,6 +682,12 @@ func _ask_for_observation(session: Dictionary, asker, witness) -> void:
 
 func _share_observation(session: Dictionary, teller, listener, record: Dictionary) -> void:
 	var key := Word.observation_key(record)
+	if information.sealed(teller,key):
+		_line(session,teller,"I gave my word to keep that private.")
+		_end_exchange(session)
+		return
+	if record.get("offence","") != "":
+		information._record(teller,listener,{"key":key,"text":record.line})
 	session["used"][key] = true
 	session["witness_turn"] = {"record": record.duplicate(), "teller": teller.id}
 	if sim.social_threads_enabled:
@@ -641,7 +753,13 @@ func _preferred_topic(a, b) -> String:
 
 
 func _line(session: Dictionary, speaker, text: String) -> void:
-	session["lines"].append({"speaker": speaker.id, "text": text})
+	var line := {"speaker": speaker.id, "text": text}
+	if speaker == sim.mode.player and not sim.mode.watch:
+		if session.lines.is_empty():
+			cooldowns[_pair(speaker,sim.by_id[session.other])] = sim.total_minutes + COOLDOWN
+		if session.has("_delivery"):
+			Composer.deliver(self,session,speaker,line)
+	session.lines.append(line)
 
 
 func _question(session: Dictionary, speaker, topic: String) -> void:
@@ -653,7 +771,14 @@ func _ask(session: Dictionary, asker, listener, topic: String) -> void:
 	_question(session, asker, topic)
 	_line(session, listener, _answer(listener, asker, topic))
 	session["pending"] = topic
-	_connect(session, asker, listener, 0.012)
+	var amount := 0.012
+	if session.has("_delivery"):
+		var tone: int = session._delivery.tone
+		if tone == 1 and listener.rel_to(asker.id).grudge <= 0.25:
+			amount = 0.018
+		elif tone == 2 and listener.tv("pride") > 0.6:
+			amount = -0.006
+	_connect(session, asker, listener, amount)
 	if sim.social_threads_enabled:
 		threads.note_answer(asker, listener, topic)
 
@@ -780,11 +905,11 @@ func _connect(session: Dictionary, a, b, amount: float, social_relief := 0.055) 
 		sim.log_event("%s and %s stop to talk." % [sim.link(a), sim.link(b)], true)
 
 
-func _answer(speaker, listener, topic: String) -> String:
+func _answer(speaker, listener, topic: String, preview_only := false) -> String:
 	var guarded: bool = float(speaker.rel_to(listener.id)["grudge"]) > 0.25
 	match topic:
 		"interests":
-			return _reveal_interests(speaker, listener)
+			return _reveal_interests(speaker, listener, preview_only)
 		"check_in":
 			if guarded:
 				return "I’m managing. I’ll leave it at that."
@@ -807,17 +932,16 @@ func _answer(speaker, listener, topic: String) -> String:
 			for skill in ["strength", "striking", "footwork", "breathing"]:
 				if float(speaker.skills.get(skill, 0.0)) > float(speaker.skills.get(strongest, 0.0)):
 					strongest = skill
-			return "I’ve put the most work into %s. There’s always more to learn." % strongest
+			return "My strongest skill is %s. There’s always more to learn." % strongest
 		"news":
 			if guarded:
 				return "I keep what I hear to myself."
-			sim.share_gossip(speaker, listener)
 			var news: String = sim.minds.gossip(speaker, listener)
 			return news if news != "" else "Nothing I’m ready to pass along."
 		"story":
 			if guarded:
 				return "That’s a story for another day."
-			var story: String = sim.minds.share_story(speaker, listener)
+			var story: String = sim.minds.share_story(speaker, listener, preview_only)
 			return story if story != "" else "Nothing comes to mind that I haven’t already told you."
 		"relationship":
 			if guarded:
@@ -842,8 +966,7 @@ func _answer(speaker, listener, topic: String) -> String:
 			if speaker.tv("piety") < 0.35:
 				return "I follow the practices. I’m still deciding what I believe."
 			var place: String = sim.map.room_name("buddha_hall")
-			return _day_line(speaker, topic, ["I find some peace in %s before the day gets busy.",
-				"The time I spend in %s helps me think more clearly."]) % place
+			return "I’d like some quiet time in %s." % place
 		"meal":
 			if speaker.hunger > 0.65:
 				return "I’m hungry enough that I’m looking forward to whatever comes next."
@@ -860,8 +983,8 @@ func _answer(speaker, listener, topic: String) -> String:
 			if speaker.energy < 0.35:
 				return "I haven’t had enough. I could use a proper rest."
 			if speaker.energy > 0.75:
-				return "I slept well enough. It makes the morning easier."
-			return "I’ve had some rest, though I wouldn’t say no to a quiet moment."
+				return "I feel well rested."
+			return "I could use a quiet moment."
 	return "I’m not sure what to say."
 
 

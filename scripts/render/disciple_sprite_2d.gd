@@ -757,7 +757,7 @@ func _draw_hand(g) -> void:
 	var h = g.hand_of(disciple)
 	if h == null:
 		return
-	if pose == "fight" and g.holds_sword(disciple):
+	if pose == "fight":
 		g.draw_item(_props, h["kind"], _hand() + Vector2(0, 2), _face_dir().angle(), h.get("spec", {}))
 	elif pose == "":   # an activity pose draws its own tool
 		var ang := -1.2 if facing != "left" else -1.94

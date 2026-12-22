@@ -2,7 +2,7 @@ extends Node2D
 ## What people carry, and where everything else sits: hands, scabbards, sleeves, containers, the ground.
 ##
 ## No bag inventory. Everyone has:
-##   one hand slot    one visible thing: a broom, a bucket, a drawn sword, a hoe.
+##   active hand and a second grip for one-handed equipment. The active item gates actions: a broom, a bucket, a drawn sword, a hoe.
 ##   a scabbard (鞘)   once picked up it is worn on the back and holds one sword. Drawing takes a moment.
 ##   sleeve pockets   SLEEVE_SLOTS small things (talismans, pills, letters). The pockets belong to the
 ##                    robe, not the person: if a robe ever comes off, what is in its sleeves goes with it.
@@ -61,6 +61,7 @@ var map
 var containers := {}   # tile -> {kind, name, tile, capacity, items: [item]}
 var ground := {}       # tile -> [item]
 var hands := {}        # person id -> item
+var offhands := {}     # secondary grip, swap to use
 var scabbards := {}    # person id -> {"item": scabbard item, "sword": item or null}
 var robes := {}        # person id -> the robe they wear: {uid, kind: "robe", name, pockets: [item]}
 var stolen: Array = []  # blades taken from the Hall of Swords: {item, thief, day} (sword_hall.gd)
@@ -96,6 +97,7 @@ func _equip_starting_blade(d) -> void:
 	var sw := display_item(d.blade["look"])
 	sw["name"] = str(d.blade.get("name", sw["name"]))
 	sw["legendary"] = true
+	sw["combat_blade"] = d.blade
 	scabbards[d.id] = {"item": sc, "sword": null}
 	_seat_sword(scabbards[d.id], sw)
 
@@ -183,6 +185,7 @@ func arm(holder, spec: Dictionary) -> void:
 		var cd: Dictionary = b.to_combat_dict()
 		cd["look"] = spec.duplicate(true)
 		holder.blade = cd
+		sw["combat_blade"] = cd
 		holder.backstory.append("Carries %s, a legendary blade %s." % [b.blade_name, cd["desc"]])
 		sw["name"] = b.blade_name
 	if scabbards.has(holder.id):
@@ -316,6 +319,24 @@ func hand_of(d) -> Variant:
 	return hands.get(d.id, null)
 
 
+func offhand_of(d):
+	return offhands.get(d.id)
+
+
+func swap_hands(d) -> Dictionary:
+	var other = offhand_of(d)
+	if other == null:
+		return {"ok": false, "text": "Your other hand is empty."}
+	var active = hand_of(d)
+	if active != null:
+		offhands[d.id] = active
+	else:
+		offhands.erase(d.id)
+	hands[d.id] = other
+	_changed()
+	return {"ok": true, "text": "You ready the %s." % other.name}
+
+
 func holding(d, kind: String) -> bool:
 	var h = hand_of(d)
 	return h != null and h["kind"] == kind
@@ -363,7 +384,7 @@ func _seat_sword(scabbard: Dictionary, sword: Dictionary) -> void:
 
 func carried_legendary_swords(d) -> Array:
 	var scabbard = scabbard_of(d)
-	return [hand_of(d), scabbard["sword"] if scabbard != null else null].filter(
+	return [hand_of(d), offhand_of(d), scabbard["sword"] if scabbard != null else null].filter(
 		func(item): return item != null and item.get("legendary", false) and item.get("spec") is Dictionary)
 
 
@@ -379,14 +400,23 @@ func receive(d, it: Dictionary) -> String:
 	if is_small(it) and sleeve_of(d).size() < SLEEVE_SLOTS:
 		sleeve_of(d).append(it)
 		return "sleeve"
-	if hand_of(d) == null:
+	if hand_of(d) == null and (offhand_of(d) == null or not two_handed(it)):
 		hands[d.id] = it
 		return "hand"
+	if offhand_of(d) == null and not two_handed(it) and not two_handed(hand_of(d)):
+		offhands[d.id] = it
+		return "offhand"
 	return ""
+
+
+static func two_handed(it) -> bool:
+	return it != null and (it.kind in ["broom", "rake"] or it.get("two_handed", false))
 
 
 func _where_text(where: String, it: Dictionary) -> String:
 	match where:
+		"offhand":
+			return "You take the %s in your other hand." % it.name
 		"scabbard":
 			return "You sling the scabbard across your back."
 		"sheath":
@@ -398,6 +428,8 @@ func _where_text(where: String, it: Dictionary) -> String:
 
 func _full_text(d, it: Dictionary) -> String:
 	var h = hand_of(d)
+	if h == null:
+		return "Free both hands to carry the %s." % it.name
 	if is_small(it):
 		return "Your sleeves are full and your hands hold %s." % a_name(h)
 	return "Your hands are full (%s). Put it down first." % a_name(h)
@@ -444,6 +476,7 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 	if where == "":
 		list.append(it)
 		return {"ok": false, "text": _full_text(d, it)}
+	it.erase("battle_drop")
 	if list.is_empty():
 		ground.erase(t)
 	_changed()
@@ -452,6 +485,10 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 
 ## Take something off the person. which: "hand", "scabbard" (with its sword), "sword" (sheathed only), "sleeve:<uid>".
 func _take_off(d, which: String) -> Variant:
+	if which == "offhand":
+		var other = offhand_of(d)
+		offhands.erase(d.id)
+		return other
 	if which == "hand":
 		var h = hand_of(d)
 		hands.erase(d.id)
@@ -477,7 +514,9 @@ func _take_off(d, which: String) -> Variant:
 
 
 func _put_back_on(d, which: String, it: Dictionary) -> void:
-	if which == "hand":
+	if which == "offhand":
+		offhands[d.id] = it
+	elif which == "hand":
 		hands[d.id] = it
 	elif which == "scabbard":
 		scabbards[d.id] = {"item": it, "sword": it.get("sword", null)}
@@ -584,20 +623,27 @@ func sheathe(d) -> Dictionary:
 
 ## A body drops what was in its hands. (The robe, sleeves and scabbard stay on it.)
 func on_death(d) -> void:
+	if offhand_of(d) != null:
+		_to_ground(d.tile, _take_off(d, "offhand"))
 	var h = hand_of(d)
 	if h != null:
 		hands.erase(d.id)
 		_to_ground(d.tile, h)
 
 
-## In a fight a sheathed sword comes out first (anything else in the hand is dropped).
-func ready_for_fight(d) -> void:
-	if sword_sheathed(d):
-		var h = hand_of(d)
-		if h == null or not KINDS.get(h["kind"], {}).get("sword", false):
-			var r := draw_sword(d)
-			if r["ok"] and sim != null:
-				sim.log_event("%s draws a sword." % sim.link(d), false)
+## A rushed drop spills a bucket. Ordinary placement preserves its contents.
+func combat_drop(d, slot: String) -> void:
+	var item = hand_of(d) if slot == "hand" else offhand_of(d)
+	if item != null:
+		if item.kind == "bucket":
+			item["garden_water"] = 0
+		item.battle_drop = true
+		drop(d, slot)
+
+
+func wielded_blade(d):
+	var h = hand_of(d)
+	return h.get("combat_blade") if h != null and h.kind == "sword" else null
 
 
 func holds_sword(d) -> bool:
@@ -644,7 +690,9 @@ func plan_fetch(d, kind: String) -> Array:
 	return [{"walk": access_tile(t, d.tile), "text": "Fetching %s from the %s" % [noun, c["name"].to_lower()]},
 		{"call": func():
 			var h = hand_of(d)
-			if h != null and h["kind"] != kind and not is_small({"kind": kind}):
+			if h != null and h["kind"] == kind:
+				return []
+			if h != null and not is_small({"kind": kind}):
 				drop(d, "hand")
 			take(d, t, kind)
 			return []}]
@@ -741,3 +789,57 @@ static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, s
 			MusicInstruments.draw(ci, str(spec.get("inst", "dizi")), at, angle)
 		_:
 			ci.draw_rect(Rect2(at + Vector2(-3, -3), Vector2(6, 6)), Color(0.85, 0.82, 0.75))
+
+
+## Combat and passers-by use the same ground list as the map and pickup menu.
+func reachable_item(d, tile: Vector2i, uid: int):
+	if d.dead or d.gone or d.asleep or d.is_down() or d.tile.distance_squared_to(tile) > 1:
+		return null
+	if not map.walkable(tile):
+		return null
+	for item in ground_at(tile):
+		if item.uid == uid:
+			return item
+	return null
+
+
+func grab_weapon(d, tile: Vector2i, uid: int) -> bool:
+	var item = reachable_item(d, tile, uid)
+	if item == null or hand_of(d) != null or (two_handed(item) and offhand_of(d) != null):
+		return false
+	if item.kind != "sword" and not item.kind in ["bucket", "broom", "hatchet", "rake", "trowel", "pruners", "hoe", "scabbard"]:
+		return false
+	# Ready it directly, even if the finder has an empty scabbard.
+	hands[d.id] = _from(ground[tile], "", uid)
+	item.erase("battle_drop")
+	if ground[tile].is_empty():
+		ground.erase(tile)
+	_changed()
+	return true
+
+
+func kick_landing(tile: Vector2i, direction: Vector2i) -> Vector2i:
+	var at := tile
+	if direction.length_squared() != 1:
+		return at
+	for i in 2:
+		if not map.walkable(at + direction):
+			break
+		at += direction
+	return at
+
+
+func kick_weapon(d, tile: Vector2i, uid: int, direction: Vector2i) -> bool:
+	var item = reachable_item(d, tile, uid)
+	var dest := kick_landing(tile, direction)
+	if item == null or dest == tile or (d.tile != tile and tile - d.tile != direction):
+		return false
+	_from(ground[tile], "", uid)
+	if ground[tile].is_empty():
+		ground.erase(tile)
+	if item.kind == "bucket":
+		item.garden_water = 0
+	item.battle_drop = true
+	_to_ground(dest, item)
+	_changed()
+	return true

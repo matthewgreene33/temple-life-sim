@@ -119,7 +119,9 @@ func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
 	sim.mode.act("conversation_choice", ["interests"])
 	sim.mode.act("conversation_choice", ["warm"])
 	sim.mode.act("conversation_choice", ["check_in"])
-	assert_true(not sim.conversations.active.is_empty(), "the player has an unfinished conversation")
+	for key in ["warm","tone:1","volume:1"]:
+		sim.mode.act("conversation_choice",["compose:" + key])
+	assert_eq(sim.conversations.active.compose.stage,"preview")
 	var expected: Dictionary = sim.conversations.active.duplicate(true)
 	var expected_interests: Array = p.mind.interests_known_about(other_id).duplicate()
 	var expected_followups: Dictionary = sim.conversations.threads.recall.duplicate(true)
@@ -186,3 +188,31 @@ func test_world_memory_carries_across_seasons() -> void:
 	var start: Dictionary = again.begin_season(r, "Next")
 	assert_eq(int(start["season"]), 2, "the next Season is Season 2")
 	H.stop(sim)
+
+
+func test_obligations_replay_reserved_coin() -> void:
+	var sim := H.start(tree, SEED)
+	H.advance(sim, 160)
+	if not sim.conversations.active.is_empty():
+		sim.mode.act("conversation_leave")
+	var p = sim.mode.player
+	var other = sim.cast.filter(func(d): return sim.conversations.can_approach(p,d) and d.rel_to(p.id).grudge < 0.4 and d.health() > 0.5).front()
+	var end: Vector2i = p.NO_STEP
+	sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
+	sim.mode.act("talk_to", [other.id])
+	var before: int = p.coins
+	for choice in ["favor","job:guard","deadline:90","terms:coin","confirm"]:
+		sim.mode.act("conversation_choice", ["ask:" + choice])
+	assert_eq(p.coins,before-1)
+	var expected: Dictionary = sim.conversations.obligations.jobs.duplicate(true)
+	assert_false(expected.is_empty())
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SeasonSave.snapshot(sim)))
+	H.stop(sim)
+	MainScript._pending_load = data
+	var restored := H.start(tree, 1)
+	while restored.replaying:
+		restored._replay_chunk()
+	assert_eq(SeasonSave.fingerprint(restored), str(data["check"]))
+	assert_eq(restored.mode.player.coins,before-1)
+	assert_eq(restored.conversations.obligations.jobs,expected)
+	H.stop(restored)

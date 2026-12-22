@@ -53,6 +53,26 @@ var items: Array = []          # things they own (each a Dictionary shared with 
 var fav_seat := Vector2i(-1, -1)
 
 # ---- fighting (systems-map.md §6)
+# Actual waypoint crossings for both player and NPC approach speed.
+var last_walk_step := -1
+var tiles_this_step := 0
+var previous_walk_tiles := 0
+
+
+func record_crossing(step: int) -> void:
+	if last_walk_step != step:
+		previous_walk_tiles = tiles_this_step if last_walk_step == step - 1 else 0
+		tiles_this_step = 0
+		last_walk_step = step
+	tiles_this_step += 1
+
+
+func approach_pace(step: int) -> int:
+	if last_walk_step == step:
+		return maxi(tiles_this_step, previous_walk_tiles)
+	return tiles_this_step if last_walk_step == step - 1 else 0
+
+
 var fighting := 0.2            # skill, 0..1
 var style := {}                # fighting style (combat.gd STYLES)
 var signature := {}            # signature move
@@ -233,10 +253,17 @@ func label() -> String:
 	return sim.link(self)
 
 
+func wielded_blade():
+	if sim != null and sim.get("gear") != null:
+		return sim.gear.wielded_blade(self)
+	return blade
+
+
 func combat_skill() -> float:
 	var sword: float = 0.06 if sim != null and sim.get("gear") != null and sim.gear.holds_sword(self) else 0.0
-	var bd = blade.get("data", null) if blade is Dictionary else null
-	return fighting + sword + (0.1 + (float(bd.skill) if bd != null else 0.0) if blade != null else 0.0) - (0.15 if health() < 0.5 else 0.0) \
+	var active = wielded_blade()
+	var bd = active.get("data", null) if active is Dictionary else null
+	return fighting + sword + (0.1 + (float(bd.skill) if bd != null else 0.0) if active != null else 0.0) - (0.15 if health() < 0.5 else 0.0) \
 		- 0.3 * limb("eyes") - 0.08 * worst_arm() - 0.08 * worst_leg()
 
 
@@ -246,32 +273,33 @@ func has_tool(t: String) -> bool:
 
 
 func pick_move(r: RandomNumberGenerator) -> Dictionary:
+	var active = wielded_blade()
 	var tech: Dictionary = sim.cultivation.pick_technique(self, r)
 	if not tech.is_empty():
 		return tech
 	if r.randf() < 0.2:
 		var sig: Dictionary = signature.duplicate()
 		sig["signature"] = true
-		if blade != null:
-			sig["dmg"] = blade["dmg"]
+		if active != null:
+			sig["dmg"] = active["dmg"]
 			sig["blade"] = true
-			if blade["effect"] != "":
-				sig["effect"] = blade["effect"]
+			if active["effect"] != "":
+				sig["effect"] = active["effect"]
 		return sig
-	if blade != null and r.randf() < 0.6:
+	if active != null and r.randf() < 0.6:
 		# A generated blade fights with its own techniques (blade.gd pick_move): its form's, its
 		# extras', its material's and its aspects', minus any whose part has broken off.
-		var bd = blade.get("data", null)
+		var bd = active.get("data", null)
 		if bd != null and bd.has_method("pick_move"):
 			var bm: Dictionary = bd.pick_move(r, id)
 			if not bm.is_empty():
-				if blade.has("sealed_beast"):
+				if active.has("sealed_beast"):
 					bm["power"] = float(bm["power"]) * 1.25
 				if not bm.has("aim"):
 					bm["aim"] = "any"
 				return bm
 		else:
-			return {"name": blade["name"], "verb": "cuts", "dmg": blade["dmg"], "power": 1.9 if blade.has("sealed_beast") else 1.5, "effect": blade["effect"], "blade": true,
+			return {"name": active["name"], "verb": "cuts", "dmg": active["dmg"], "power": 1.9 if active.has("sealed_beast") else 1.5, "effect": active["effect"], "blade": true,
 				"aim": "any", "element": style.get("element", "")}
 	return MartialArts.pick_style_move(r, style)
 
@@ -456,8 +484,6 @@ func on_downed(by) -> void:
 
 func enter_fight(f: Dictionary, opponent) -> void:
 	_abort()
-	if sim.get("gear") != null:
-		sim.gear.ready_for_fight(self)
 	face_who = opponent
 	fight = f
 	activity = "fight"
@@ -587,6 +613,19 @@ func new_day() -> void:
 
 # ---------------------------------------------------------------- simulation tick
 
+var pin_partner = null
+
+func pinned() -> bool:
+	return is_instance_valid(pin_partner) and pin_partner.pin_partner == self and not is_down() and not pin_partner.is_down() and activity in ["restrained", "restraining"] and pin_partner.activity in ["restrained", "restraining"] and sim.total_minutes < minf(hold_until, pin_partner.hold_until) and tile.distance_squared_to(pin_partner.tile) <= 1
+
+func pin_opponent(other) -> void:
+	for d in [self, other]:
+		d.pin_partner = other if d == self else self
+		d.activity = "restraining" if d == self else "restrained"
+		d.goal_text = ("Restraining " if d == self else "Restrained by ") + d.pin_partner.short_name()
+		d.hold_until = sim.total_minutes + 5
+		d.activity_left = 5
+
 var hold_until := 0.0   # busy with a joint action until this sim time
 
 
@@ -612,6 +651,15 @@ func tick(m: float) -> void:
 	_heal(m)
 	if mind != null:
 		mind.tick(m)
+	if pin_partner != null:
+		if pinned():
+			return
+		pin_partner = null
+		if activity in ["restrained", "restraining"]:
+			activity = ""
+			activity_left = 0
+			hold_until = 0
+			goal_text = ""
 	if rescuer != null:
 		if hostile_drag:
 			sim.outdoors.update_drag_distress(self)
@@ -1015,8 +1063,11 @@ func candidates() -> Array:
 		var chat_score := (0.25 + 0.4 * tv("sociability") + _jitter("chat")) * free_mult
 		if sim.social_threads_enabled:
 			var threads = sim.conversations.threads
+			if not sim.conversations.obligations.current(self).is_empty():
+				c.append({"key":"promise", "score":0.93})
 			if not threads.next_meeting(self).is_empty():
-				c.append({"key": "social_meeting", "score": 0.88})
+				# A promise outranks ordinary pastimes (0.90), below scheduled events.
+				c.append({"key": "social_meeting", "score": 0.94})
 			if not in_chores and threads.wanted_person(self, sim.conversations) != null:
 				chat_score = maxf(chat_score, 0.86)
 		c.append({"key": "chat", "score": chat_score})
@@ -1062,10 +1113,12 @@ func reconsider() -> void:
 	if activity == "brew" and activity_left > 0.0:
 		return   # a remedy left half-brewed is wasted; even a broken roof can wait for it
 	var cands := candidates()
+	var due := cands.any(func(cd): return cd.key in ["social_meeting","promise"])
 	var best = null
 	var best_score := -1.0
 	for cd in cands:
-		var s: float = cd["score"] + (STICKINESS if cd["key"] == goal_key else 0.0)
+		var sticky: bool = cd["key"] == goal_key and not (due and (cd.score <= 0.90 or cd.key in ["social_meeting","promise"]))
+		var s: float = cd["score"] + (STICKINESS if sticky else 0.0)
 		if s > best_score:
 			best_score = s
 			best = cd
@@ -1133,6 +1186,8 @@ func _travel_minutes(room_id: String) -> float:
 # ---------------------------------------------------------------- plans
 
 func make_plan(key: String) -> Array:
+	if key == "promise":
+		return sim.conversations.obligations.steps(self)
 	if key.begins_with("season:"):
 		return sim.season.plan_for(self, key)
 	if key.begins_with("env"):

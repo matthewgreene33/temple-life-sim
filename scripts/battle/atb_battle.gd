@@ -6,8 +6,12 @@ extends RefCounted
 ## returns {need = "turn", f}, {need = "react", pending}, {need = "done", result} or {need = "tick"}.
 ## Answer with choose_turn() or choose_reaction().
 
+const Ground = preload("res://scripts/battle/ground_weapons.gd")
 const R = preload("res://scripts/battle/atb_rules.gd")
 
+
+## Only a real foreground battle connects this to the Season clock.
+signal minute_elapsed
 
 var T: Dictionary
 var rng := RandomNumberGenerator.new()
@@ -15,6 +19,9 @@ var mode := "duel"        # "duel", "spar", "hunt"
 var terms := "any"        # "any", "kungfu", "sword"
 var fire := false
 var fighters: Array = []
+var last_beast_target := -1
+var last_beast_strike := -1000000
+var entrants := {}
 var tick := 0
 var minute := 0
 var events: Array = []    # {t, text, kind, att, target, dmg, miss}
@@ -94,6 +101,9 @@ func step(max_ticks := 1000000) -> Dictionary:
 		check_end()
 	return {"need": "tick"}
 
+const Mercy = preload("res://scripts/battle/surrender.gd")
+var offered := {}
+
 func wants_to_act(f) -> bool:
 	if f.team != null and f.team.get("waiting", false):
 		return false
@@ -118,6 +128,8 @@ func advance() -> void:
 		f.atb = minf(f.cap, f.atb + R.fill_rate(f, T))
 	if tick % int(maxf(1.0, T.ticksPerMinute)) == 0:
 		minute += 1
+		minute_elapsed.emit()
+		Ground.bystanders(self)
 		if fire:
 			for f in fighters:
 				if f.alive():
@@ -134,19 +146,29 @@ func actions(f) -> Array:
 	var out: Array = []
 	if f.kind == "beast":
 		return [{"type": "beast", "label": "Attack", "cost": T.attackCost, "ok": true}]
+	R.refresh_weapon(f)
+	if Mercy.enabled(self, f) and not offered.has(f.id):
+		out.append({"type":"surrender", "label":"Offer surrender", "ok":f.atb >= T.attackCost, "cost":T.attackCost})
+		if Mercy.can_feign(f, foes(f)[0]):
+			out.append({"type":"feign", "label":"Feign surrender", "ok":f.atb >= T.attackCost, "cost":T.attackCost})
+	out.append_array(preparations(f))
+	out.append_array(Ground.offers(self, f))
+	var tool := R.tool_move(f)
+	if not tool.is_empty() and mode != "spar":
+		out.append({"type": "tool", "label": tool.name, "cost": T.attackCost, "ok": true, "dishonour": terms_block("tool")})
 	if f.weapon == "sword":
 		if f.disarmed:
 			out.append({"type": "recover", "label": "Recover sword", "cost": T.recoverCost, "ok": f.atb >= T.recoverCost})
 		else:
 			out.append({"type": "sword", "label": "Sword attack", "cost": T.attackCost, "ok": R.has_sword(f), "dishonour": terms_block("sword")})
-	out.append({"type": "kungfu", "label": "Kung fu", "cost": T.attackCost, "ok": true, "dishonour": terms_block("kungfu")})
+	out.append({"type": "kungfu", "label": "Kung fu", "cost": T.attackCost, "ok": R.empty_hands(f), "why": "Free both hands", "dishonour": terms_block("kungfu")})
 	if R.has_sword(f):
 		out.append({"type": "sever", "label": "Sever a crippled limb", "cost": T.attackCost,
 			"ok": foes(f).any(func(e): return not severable(e).is_empty()), "dishonour": terms_block("sword")})
 		out.append({"type": "disarm", "label": "Strike their sword", "cost": T.attackCost,
 			"ok": foes(f).any(func(e): return R.has_sword(e)), "dishonour": terms_block("sword")})
 	var partners := team_partners(f)
-	if f.control == "player" and not friends(f).is_empty():
+	if f.control == "player" and not friends(f).is_empty() and (R.empty_hands(f) or R.has_sword(f)):
 		out.append({"type": "team", "label": "Offer a team attack", "cost": 0.0, "ok": not partners.is_empty() and f.team == null,
 			"why": "" if not partners.is_empty() else "No ally likes you enough"})
 	if f.atb >= T.attackCost + 1.0 and f.atb < f.cap:
@@ -154,7 +176,7 @@ func actions(f) -> Array:
 	return out
 
 func team_partners(f) -> Array:
-	return friends(f).filter(func(g): return g.kind == "disciple" and g.control != "player" and g.affection >= T.teamAffection and g.team == null)
+	return friends(f).filter(func(g): return (R.empty_hands(g) or R.has_sword(g)) and g.kind == "disciple" and g.control != "player" and g.affection >= T.teamAffection and g.team == null)
 
 func severable(e) -> Array:
 	return e.parts.filter(func(p): return p["crippled"] and not p["severed"] and p["kind"] in R.LIMBS)
@@ -169,6 +191,18 @@ func choose_turn(c: Dictionary) -> void:
 
 func do_turn(f, c: Dictionary) -> void:
 	var t: String = c["type"]
+	if t in ["surrender", "feign"]:
+		Mercy.offer(self, f, t == "feign")
+		return
+	if t in ["grab", "kick"]:
+		Ground.begin(self, f, c)
+		return
+	if t in ["draw", "clear", "swap"]:
+		if prepare(f, t) and f.control == "player" and f.atb >= T.attackCost:
+			wait_turn = f
+		return
+	if not legal_strike(f, t) or (t == "recover" and f.gear != null):
+		return
 	if t == "recover":
 		f.atb -= T.recoverCost
 		f.disarmed = false
@@ -184,8 +218,8 @@ func do_turn(f, c: Dictionary) -> void:
 		g.team = {"partner": f, "target": c["target"], "part": c["part"]}
 		say("%s and %s lock eyes. A team attack is coming the next time %s is ready." % [f.name, g.name, g.name], "team")
 		return
-	if mode == "duel" and terms != "any" and t in ["sword", "kungfu", "sever", "disarm"]:
-		if (terms == "kungfu" and t != "kungfu") or (terms == "sword" and t == "kungfu"):
+	if mode == "duel" and terms != "any" and t in ["sword", "kungfu", "sever", "disarm", "tool"]:
+		if (terms == "kungfu" and t != "kungfu") or (terms == "sword" and t in ["kungfu", "tool"]):
 			f.dishonour += 1
 			say("%s breaks the duel's terms! Everyone saw it. (A crime under temple law.)" % f.name, "crime")
 	f.atb -= T.attackCost
@@ -196,7 +230,12 @@ func do_turn(f, c: Dictionary) -> void:
 ## Declare an attack; pause for any reaction the player can make.
 func declare(att, c: Dictionary) -> void:
 	var kind: String = c["type"]
-	var move = c.get("move", null)
+	if not legal_strike(att, kind):
+		return
+	var move = R.tool_move(att) if kind == "tool" else c.get("move", null)
+	var uid := -1
+	if att.gear != null and att.gear.hand_of(att.who) != null:
+		uid = att.gear.hand_of(att.who).uid
 	var area: bool = c.get("area", false)
 	if att.kind == "beast":
 		kind = "beast"
@@ -209,9 +248,12 @@ func declare(att, c: Dictionary) -> void:
 			part = pick(R.parts_of(def, "body") + R.parts_of(def, "leg") + R.parts_of(def, "arm"))
 			if part == null:
 				part = def.parts[0]
-		queue.append({"att": att, "def": def, "part": part, "kind": kind, "move": move, "area": area, "team": team,
+		queue.append({"uid": uid, "execution": c.get("execution", false), "att": att, "def": def, "part": part, "kind": kind, "move": move, "area": area, "team": team,
 			"sever": kind == "sever", "disarm": kind == "disarm"})
 	var t0 = targets[0]
+	if kind == "beast":
+		last_beast_target = t0.who.id if not area and t0.gear != null else -1
+		last_beast_strike = tick
 	var ev := {"att": att.id, "def": t0.id, "team": team.id if team != null else 0, "area": area, "move": move}
 	var pn: String = c["part"]["name"] if c.get("part") != null else "body"
 	if team != null:
@@ -220,6 +262,8 @@ func declare(att, c: Dictionary) -> void:
 		say("%s %s the whole line!" % [att.name, move.get("verb", "hits")], "attack", ev)
 	elif kind == "beast":
 		say("%s %s %s, aiming at the %s." % [att.name, move.get("verb", "attacks"), t0.name, pn], "attack", ev)
+	elif kind == "tool":
+		say("%s swings the %s at %s's %s." % [att.name, move.item, t0.name, pn], "attack", ev)
 	elif kind == "disarm":
 		say("%s strikes at %s's sword." % [att.name, t0.name], "attack", ev)
 	elif kind == "sever":
@@ -238,17 +282,19 @@ func next_in_queue() -> void:
 		if a["def"].control == "player" or a["guards"].any(func(g): return g["f"].control == "player"):
 			pending = a
 			return
+		prepare_defence(a)
 		resolve(a, ai_reaction(a))
 	check_end()
 
 ## [{type, label, cost, ok, chance}]
 func reactions(def, a: Dictionary) -> Array:
 	var out: Array = []
+	out.append_array(preparations(def))
 	var dodge_cost := R.react_cost(def, "footwork", T)
 	var block_cost := R.react_cost(def, "stance", T)
 	var pct: float = clampf(T.dodgeBase + (R.evasiveness(def) - R.precision(a["att"])) * T.dodgeStatScale - R.crippled_legs(def) * T.dodgeLegPenalty, 5.0, 95.0)
 	out.append({"type": "dodge", "label": "Dodge roll", "cost": dodge_cost, "ok": def.atb >= dodge_cost, "chance": pct})
-	if def.kind == "beast" or R.working_arms(def) > 0:
+	if def.kind == "beast" or (R.working_arms(def) > 0 and (R.empty_hands(def) or R.has_sword(def))):
 		out.append({"type": "block", "label": "Block", "cost": block_cost, "ok": def.atb >= block_cost})
 	if R.has_sword(def) and a["kind"] in ["sword", "sever", "disarm"]:
 		out.append({"type": "deflect", "label": "Deflect", "cost": block_cost, "ok": def.atb >= block_cost})
@@ -269,14 +315,60 @@ func estimate(a: Dictionary) -> float:
 
 func choose_reaction(r: Dictionary) -> void:
 	var a = pending
+	if a != null and a.kind == "mercy":
+		Mercy.answer(self, a, r.type)
+		return
+	if a != null and a.kind == "claim":
+		pending = null
+		Ground.resolve(self, a, r)
+		check_end()
+		return
+	if a != null and r.type in ["draw", "clear", "swap"]:
+		if prepare(a.def, r.type) and a.def.team != null and a.def.team.get("waiting", false):
+			cancel_team(a.def)
+		a.options = reactions(a.def, a)
+		return
 	pending = null
 	if a == null:
 		return
 	resolve(a, r)
 	next_in_queue()
 
+func prepare_defence(a: Dictionary) -> void:
+	var f = a.def
+	if f.gear == null or f.team != null or a.disarm or R.has_sword(f):
+		return
+	# Keep enough qi to defend against the pending blow after changing grip.
+	var reserve := R.react_cost(f, "stance", T)
+	for o in a.options:
+		if not o.ok or f.atb < o.cost + reserve:
+			continue
+		var draw: bool = o.type == "draw" and mode != "spar" and not terms_block("sword")
+		var clear: bool = o.type == "clear" and (mode == "spar" or terms_block("sword") or (R.tool_move(f).is_empty() and not f.gear.sword_sheathed(f.who)))
+		if (draw or clear) and prepare(f, o.type):
+			a.options = reactions(f, a)
+			return
+
+
+func promised_guard(a: Dictionary):
+	if mode != "hunt" or a.def.gear == null:
+		return null
+	for option in a.guards:
+		var ally = option.f
+		if ally.gear != null and ally.control != "player" and ally.who.sim.conversations.obligations.guarding(ally.who,a.def.who):
+			return ally
+	return null
+
+
 func ai_reaction(a: Dictionary) -> Dictionary:
+	if a.kind == "mercy":
+		return {"type": Mercy.ai_answer(self, a)}
+	if a.kind == "claim":
+		return Ground.ai_response(a)
 	var def = a["def"]
+	var ally = promised_guard(a)
+	if ally != null:
+		return {"type":"guard","guard":ally}
 	var threat := estimate(a) / maxf(1.0, def.hp)
 	if not a["guards"].is_empty() and threat > 0.35 and def.kind == "disciple":
 		for g in a["guards"]:
@@ -308,8 +400,10 @@ func raw_damage(att, def, part, kind: String, move, team) -> float:
 	if att.kind == "beast":
 		base = T.beastDamage * float(move.get("power", 1.0) if move != null else 1.0) * att.might * (0.6 + att.skill)
 	else:
-		base = (T.kungfuDamage if kind == "kungfu" else T.swordDamage) * (0.6 + att.stats.fighting * (T.fightingScale - 0.6)) \
+		base = (T.kungfuDamage if kind in ["kungfu", "tool"] else T.swordDamage) * (0.6 + att.stats.fighting * (T.fightingScale - 0.6)) \
 			* (1.0 + att.stats.striking * T.strikingDmg) * (1.0 + att.realm * T.realmDamage)
+		if kind == "tool":
+			base *= float(move.power)
 		if att.parts.any(func(p): return p["group"] == "arm" and (p["crippled"] or p["severed"])):
 			base *= T.crippledArmMult
 	if part != null and part["group"] == "neck":
@@ -333,6 +427,14 @@ func _option(a: Dictionary, t: String) -> Dictionary:
 func resolve(a: Dictionary, r: Dictionary) -> void:
 	var att = a["att"]
 	var def = a["def"]
+	if not legal_strike(att, a.kind) or (a.get("uid", -1) >= 0 and (att.gear.hand_of(att.who) == null or a.uid != att.gear.hand_of(att.who).uid)):
+		say("%s can no longer make that strike." % att.name, "move")
+		return
+	if a.kind == "tool":
+		var tool = att.gear.hand_of(att.who)
+		if tool.kind == "bucket" and tool.get("garden_water", 0) > 0:
+			tool.garden_water = 0
+			say("The water spills from %s's bucket." % att.name, "move")
 	var target = def
 	var reaction: String = r.get("type", "take")
 	if reaction != "take" and def.team != null and def.team.get("waiting", false):
@@ -354,6 +456,8 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 		var arms := R.parts_of(target, "arm")
 		part = arms[0] if not arms.is_empty() else R.parts_of(target, "body")[0]
 	if a["disarm"]:
+		if not R.has_sword(def):
+			return
 		var chance := R.aim_chance(att, def, {"group": "x"}, T, T.aimSword - T.aimBody)
 		if reaction == "dodge" and rng.randf() * 100.0 < float(_option(a, "dodge").get("chance", 0.0)):
 			say("%s twists away; the blades never meet." % def.name, "miss", {"target": def.id, "miss": true})
@@ -381,6 +485,10 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 			return
 		crit_x = T.dodgeFailCritX
 		say("%s dodges too late!" % target.name, "dodge")
+	if a.get("execution", false) and target == def and hit_part.group == "neck" and reaction not in ["block", "deflect"] and Mercy.adjacent(att, def) and R.has_sword(att):
+		def.who.die("murder", att.who)
+		kill(def, "")
+		return
 	var dmg: float = raw_damage(att, target, hit_part, a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0) * (0.85 + rng.randf() * 0.3)
 	var crit := false
 	if reaction == "block" or reaction == "deflect":
@@ -396,7 +504,12 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 		damage(att, target, hit_part, dmg, {"kind": a["kind"]})
 		sever(att, target, hit_part)
 		return
-	damage(att, target, hit_part, dmg, {"kind": a["kind"], "crit": crit})
+	var wound := "bruise" if a.kind == "kungfu" else "cut"
+	var technique: String = a.kind
+	if a.kind == "tool":
+		wound = a.move.dmg
+		technique = a.move.name
+	damage(att, target, hit_part, dmg, {"kind": a["kind"], "crit": crit, "wound": wound, "technique": technique})
 	var mv = a["move"]
 	if mv != null and str(mv.get("effect", "")) == "stun" and target.alive() and reaction != "block":
 		target.atb = maxf(0.0, target.atb - T.stunAtb)
@@ -417,6 +530,9 @@ func damage(att, f, part: Dictionary, dmg: float, o: Dictionary) -> void:
 	var limb_x: float = 1.0 + T.kungfuLimbBonus if o.get("kind", "") == "kungfu" and part["kind"] in R.LIMBS else 1.0
 	var before: float = part["hp"]
 	part["hp"] = maxf(0.0, part["hp"] - dmg * limb_x)
+	f.injury += minf(f.hp, dmg)
+	if o.get("wound") == "bruise":
+		f.blunt += minf(f.hp, dmg)
 	f.hp = maxf(0.0, f.hp - dmg)
 	f.taken += dmg
 	if att != null:
@@ -424,7 +540,7 @@ func damage(att, f, part: Dictionary, dmg: float, o: Dictionary) -> void:
 	if not o.get("fire", false):
 		var extra := " (+%d%% to the limb)" % int(roundf((limb_x - 1.0) * 100.0)) if limb_x > 1.0 else ""
 		say("%s's %s takes %d%s.%s" % [f.name, part["name"], int(dmg), extra, " CRITICAL!" if o.get("crit", false) else ""],
-			"crit" if o.get("crit", false) else "hit", {"target": f.id, "dmg": int(dmg), "att": att.id if att != null else 0})
+			"crit" if o.get("crit", false) else "hit", {"target": f.id, "wound": o.get("wound", "cut"), "technique": o.get("technique", "strike"), "dmg": int(dmg), "att": att.id if att != null else 0})
 	var cripple_now: bool = before > 0.0 and part["hp"] <= 0.0
 	if o.get("crit", false) and part["kind"] in R.LIMBS and not part["crippled"]:
 		part["hp"] = 0.0
@@ -446,9 +562,16 @@ func on_cripple(f, part: Dictionary) -> void:
 		f.lost_eye = true
 	if f.kind == "beast" and part["kind"] == "head" and f.parts.filter(func(p): return p["kind"] == "head").all(func(p): return p["crippled"] or p["severed"]):
 		kill(f, "Its last head falls still.")
+	if part.group == "arm" and f.gear != null:
+		var g = f.gear
+		if g.offhand_of(f.who) != null:
+			g.combat_drop(f.who, "offhand")
+		if R.working_arms(f) == 0 or g.two_handed(g.hand_of(f.who)):
+			g.combat_drop(f.who, "hand")
+		R.refresh_weapon(f)
+		return
 	if part["group"] == "arm" and f.kind == "disciple" and R.working_arms(f) == 0 and f.weapon == "sword" and not f.disarmed:
-		f.disarmed = true
-		say("With no working arm, %s drops the sword." % f.name, "disarm")
+		disarm(f, "With no working arm, %s drops the sword." % f.name)
 
 func sever(att, f, part: Dictionary) -> void:
 	part["severed"] = true
@@ -460,6 +583,12 @@ func sever(att, f, part: Dictionary) -> void:
 	check_fighter(f)
 
 func disarm(f, text: String) -> void:
+	if f.gear != null:
+		if f.gear.holds_sword(f.who):
+			f.gear.combat_drop(f.who, "hand")
+			R.refresh_weapon(f)
+			say(text, "disarm", {"target": f.id})
+		return
 	f.disarmed = true
 	if f.blade == "flying":
 		f.blade_return = true
@@ -483,7 +612,7 @@ func check_fighter(f) -> void:
 		else:
 			out_of(f, "down", "%s is down." % f.name)
 		return
-	if f.kind == "disciple" and not lethal():
+	if f.kind == "disciple" and not lethal() and not Mercy.enabled(self, f):
 		var y: float = T.yieldSpar if mode == "spar" else T.yieldDuel
 		if f.hp / f.max_hp < y:
 			out_of(f, "yields", "%s raises a hand and yields." % f.name)
@@ -562,6 +691,9 @@ func ai_choice(f) -> Dictionary:
 	var fs := foes(f)
 	if fs.is_empty():
 		return {"type": "wait"}
+	var decision := Mercy.ai_offer(self, f, fs[0])
+	if decision != "":
+		return {"type": decision}
 	fs.sort_custom(func(a, b): return a.hp / a.max_hp < b.hp / b.max_hp)
 	var tgt = fs[0] if rng.randf() < 0.7 else pick(fs)
 	if f.prefer != null and fs.has(f.prefer):
@@ -571,13 +703,30 @@ func ai_choice(f) -> Dictionary:
 		var move = pick(usable) if not usable.is_empty() else {"name": "thrash", "verb": "thrashes at", "power": 0.8}
 		var area: bool = str(move.get("needs", "")) in ["body", "tail", "wing"] and fs.size() > 1 and rng.randf() * 100.0 < T.areaChance
 		return {"type": "beast", "move": move, "area": area, "target": tgt, "part": ai_aim(f, tgt)}
+	R.refresh_weapon(f)
+	var claim := Ground.ai_turn(self, f)
+	if not claim.is_empty():
+		return claim
+	if f.gear != null and not R.has_sword(f):
+		var opts := {}
+		for o in preparations(f):
+			if o.ok:
+				opts[o.type] = true
+		if opts.has("draw") and mode != "spar" and not terms_block("sword"):
+			return {"type": "draw"}
+		if not R.tool_move(f).is_empty() and mode != "spar" and not terms_block("tool"):
+			return {"type": "tool", "target": tgt, "part": ai_aim(f, tgt)}
+		if opts.has("clear"):
+			return {"type": "clear"}
 	if f.weapon == "sword" and f.disarmed:
 		if f.blade == "flying":
 			return {"type": "kungfu", "target": tgt, "part": ai_aim(f, tgt)}
 		if not (mode == "duel" and terms == "kungfu") and rng.randf() < 0.6 and f.atb >= T.recoverCost:
 			return {"type": "recover"}
 	var sword_ok := R.has_sword(f) and not (mode == "duel" and terms == "kungfu")
-	var kf_ok := not (mode == "duel" and terms == "sword" and R.has_sword(f))
+	var kf_ok := R.empty_hands(f) and not (mode == "duel" and terms == "sword" and R.has_sword(f))
+	if not sword_ok and not kf_ok and f.gear != null:
+		return {"type": "clear"}
 	if sword_ok:
 		var sev := severable(tgt)
 		if not sev.is_empty() and rng.randf() < 0.6:
@@ -613,3 +762,110 @@ func ai_aim(f, tgt) -> Dictionary:
 			return heads[0]
 	var bodies := avail.filter(func(p): return p["group"] == "body")
 	return bodies[0] if not bodies.is_empty() else avail[0]
+
+
+# Both the action and reaction menus quote the same cost. Rebuild the offer
+# before spending ATB so stale UI commands cannot conjure a missing sword.
+func preparations(f) -> Array:
+	if f.gear == null:
+		return []
+	var g = f.gear
+	var h = g.hand_of(f.who)
+	var other = g.offhand_of(f.who)
+	var held: Array = []
+	if h != null:
+		held.append(h.name)
+	if other != null:
+		held.append(other.name)
+	var out: Array = []
+	if not held.is_empty():
+		var price: float = maxf(1, T.dropCost) * held.size()
+		out.append({"type": "clear", "label": "Drop %s for kung fu" % " + ".join(held), "cost": price, "ok": f.atb >= price})
+	if R.working_arms(f) <= 0:
+		return out
+	if other != null and R.grip_ok(f):
+		var price: float = maxf(1, T.dropCost)
+		out.append({"type": "swap", "label": "Ready " + other.name, "cost": price, "ok": f.atb >= price})
+	if g.sword_sheathed(f.who) and not g.holds_sword(f.who):
+		var drops: Array = []
+		if h != null and (other != null or g.two_handed(h) or R.working_arms(f) == 1):
+			drops.append("hand")
+		if other != null and R.working_arms(f) == 1:
+			drops.append("offhand")
+		var price: float = maxf(1, T.drawCost) + maxf(1, T.dropCost) * drops.size()
+		var names: Array = []
+		for slot in drops:
+			names.append(h.name if slot == "hand" else other.name)
+		var label := "Draw sword" if names.is_empty() else "Drop %s and draw sword" % " + ".join(names)
+		out.append({"type": "draw", "label": label, "cost": price, "ok": f.atb >= price, "drops": drops})
+	return out
+
+
+func prepare(f, action: String) -> bool:
+	for o in preparations(f):
+		if o.type != action or not o.ok:
+			continue
+		var g = f.gear
+		var d = f.who
+		if action == "clear":
+			for slot in ["hand", "offhand"]:
+				g.combat_drop(d, slot)
+		elif action == "swap":
+			g.swap_hands(d)
+		else:
+			for slot in o.drops:
+				g.combat_drop(d, slot)
+			if g.hand_of(d) != null:
+				g.offhands[d.id] = g.hands[d.id]
+				g.hands.erase(d.id)
+			g.draw_sword(d)
+		f.atb -= o.cost
+		R.refresh_weapon(f)
+		say("%s · %s (-%d ATB)" % [f.name, o.label, o.cost], "move")
+		return true
+	return false
+
+
+func legal_strike(f, kind: String) -> bool:
+	if kind == "tool":
+		return not R.tool_move(f).is_empty() and mode != "spar"
+	if f.gear == null:
+		return true
+	if kind in ["sword", "sever", "disarm"]:
+		return R.has_sword(f)
+	return kind != "kungfu" or R.empty_hands(f)
+
+
+## Late arrivals use the same evidence in the temple and on the battle screen.
+## A slow final approach behind a distracted beast earns initiative, never a free hit.
+func arrive(f, beast) -> void:
+	var d = f.who
+	if entrants.has(d.id):
+		f.atb = 0.0
+		f.entry = {"returning": true, "atb": 0.0}
+		say("%s returns to the fight." % f.name, "move")
+		return
+	entrants[d.id] = true
+	var pace: int = d.approach_pace(d.sim.steps)
+	var aware: bool = d.map.in_view(d.tile, beast.tile) and d.limb("eyes") < 0.5
+	var ready: bool = R.has_sword(f)
+	var full: bool = not ready and not R.empty_hands(f)
+	var surprise := false
+	if aware and pace == 1 and not full and tick - last_beast_strike <= T.ticksPerMinute:
+		var marked: bool = beast.brain != null and d.id in [beast.brain.target_id, beast.brain.angry_at]
+		for other in fighters:
+			if marked or not other.alive() or other.gear == null or other.who.id != last_beast_target:
+				continue
+			var focus := Vector2(other.who.tile - beast.tile)
+			var approach := Vector2(d.tile - beast.tile)
+			surprise = focus.dot(approach) < 0.0
+			break
+	var training: float = clampf(f.stats.stance, 0, 1) * 30.0
+	var equipment := 20.0 if ready else (-10.0 if full else 0.0)
+	var haste := 8.0 * clampi(pace - 1, 0, 4)
+	var condition: float = d.health() * (0.4 + 0.6 * clampf(d.energy, 0, 1)) * (1.0 - 0.3 * d.worst_leg())
+	var base := 15.0 + training + equipment + (15.0 if aware else 0.0) + (25.0 if surprise else 0.0)
+	f.atb = clampf(roundf((base - haste) * condition), 0.0, minf(f.cap, T.attackCost))
+	f.entry = {"pace": pace, "aware": aware, "drawn": ready, "surprise": surprise, "condition": condition, "atb": f.atb}
+	var detail := " from behind" if surprise else ""
+	say("%s joins%s with %d ATB." % [f.name, detail, f.atb], "move")

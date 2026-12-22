@@ -199,6 +199,9 @@ func remember(text: String, salience: float, tags: Array = [], topics: Array = [
 ## Called by disciple.add_memory, so memories from the rest of the sim (duels, praise, spills)
 ## also feed growth and grudges here.
 func on_memory(text: String, salience: float) -> void:
+	# Hearing a story about a fight or praise is not experiencing it.
+	if text.begins_with("I heard "):
+		return
 	var low := text.to_lower()
 	var tags: Array = []
 	if low.contains("won a duel"):
@@ -538,6 +541,8 @@ func make_plan(key: String) -> Array:
 func _begin(id: String, pid: int) -> Array:
 	var a: Dictionary = MindData.action(id)
 	var partner = sim.by_id.get(pid, null) if pid >= 0 else null
+	if id == "blackmail":
+		return [] # The actual demand and response happen together on arrival.
 	say_line(a["lines"], partner)
 	# Animals in the action are on the map while it happens.
 	var zoo = sim.get("animals")

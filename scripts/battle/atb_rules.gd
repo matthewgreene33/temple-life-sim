@@ -15,6 +15,8 @@ const TUNING_DEFS := {
 	"atbBreathing": [2.0, "Fill speed at max Breathing (x)", "ATB"],
 	"atbStartStance": [60.0, "Starting ATB from Stance (at max)", "ATB"],
 	"atbStartRandom": [15.0, "Random extra starting ATB", "ATB"],
+	"drawCost": [25.0, "Draw sword", "ATB"],
+	"dropCost": [5.0, "Drop per item", "ATB"],
 	"attackCost": [100.0, "Attack cost", "ATB"],
 	"capRealm0": [100.0, "Bar max: Body Tempering", "ATB"],
 	"capRealm1": [150.0, "Bar max: Qi Condensation", "ATB"],
@@ -68,6 +70,8 @@ const TUNING_DEFS := {
 	"disarmOnHit": [8.0, "Disarm % when hit", "Disarm"],
 	"disarmOnCrit": [30.0, "Disarm % on a crit", "Disarm"],
 	"disarmTarget": [40.0, "Disarm % striking the sword", "Disarm"],
+	"kickCost": [35.0, "Kick weapon away", "Disarm"],
+	"contestCost": [30.0, "Deny weapon recovery", "Disarm"],
 	"recoverCost": [100.0, "Recover a dropped sword (ATB)", "Disarm"],
 	"beastHpPerPart": [200.0, "Beast HP per point of part size", "Beasts"],
 	"beastDamage": [60.0, "Beast base damage", "Beasts"],
@@ -152,6 +156,9 @@ class Fighter:
 	var control := "ai"        # or "player"
 	var stats := {}
 	var realm := 0
+	var gear = null
+	var blunt := 0.0
+	var injury := 0.0
 	var weapon := "sword"      # "sword", "none", "beast"
 	var blade := "plain"       # "plain", "flying"
 	var affection := 0.5
@@ -159,6 +166,7 @@ class Fighter:
 	var max_hp := 100.0
 	var hp := 100.0
 	var atb := 0.0
+	var entry := {}    # breakdown for a late arrival
 	var cap := 100.0
 	var disarmed := false
 	var blade_return := false
@@ -292,7 +300,8 @@ static func working_arms(f: Fighter) -> int:
 
 
 static func has_sword(f: Fighter) -> bool:
-	return f.kind == "disciple" and f.weapon == "sword" and not f.disarmed and working_arms(f) > 0
+	refresh_weapon(f)
+	return f.kind == "disciple" and f.weapon == "sword" and not f.disarmed and grip_ok(f)
 
 
 static func realm_of(f: Fighter, T: Dictionary) -> float:
@@ -373,3 +382,63 @@ static func odds_table(att: Fighter, def: Fighter, part: Dictionary, T: Dictiona
 		if ci >= chances.size():
 			break
 	return {"rows": rows, "miss": rest}
+
+
+# Only real Season fighters bind Gear. Preview fights can reference a real portrait
+# without ever being allowed to change that disciple's inventory.
+static func bind_gear(f: Fighter) -> void:
+	if f.who == null or f.who.get("sim") == null or f.who.sim.get("gear") == null:
+		return
+	f.gear = f.who.sim.gear
+	refresh_weapon(f)
+
+
+static func refresh_weapon(f: Fighter) -> void:
+	if f.gear == null:
+		return
+	var h = f.gear.hand_of(f.who)
+	f.weapon = "none" if h == null else str(h.kind)
+
+
+static func empty_hands(f: Fighter) -> bool:
+	return f.gear == null or (f.gear.hand_of(f.who) == null and f.gear.offhand_of(f.who) == null)
+
+
+static func grip_ok(f: Fighter) -> bool:
+	if f.gear == null:
+		return working_arms(f) > 0
+	var h = f.gear.hand_of(f.who)
+	return working_arms(f) >= (2 if f.gear.two_handed(h) or f.gear.offhand_of(f.who) != null else 1)
+
+
+const TOOLS := {
+	"broom": ["Broom sweep", "bruise", 0.85],
+	"bucket": ["Bucket bash", "bruise", 1.05],
+	"hatchet": ["Hatchet chop", "cut", 1.30],
+	"hoe": ["Hoe strike", "cut", 1.10],
+	"rake": ["Rake sweep", "bruise", 1.10],
+	"trowel": ["Trowel jab", "cut", 0.95],
+	"pruners": ["Shears jab", "cut", 0.90],
+	"scabbard": ["Scabbard strike", "bruise", 0.95],
+}
+
+
+static func tool_move(f: Fighter) -> Dictionary:
+	if f.gear == null or not grip_ok(f):
+		return {}
+	var h = f.gear.hand_of(f.who)
+	if h == null or not TOOLS.has(h.kind):
+		return {}
+	var row: Array = TOOLS[h.kind]
+	return {"kind": "tool", "name": row[0], "dmg": row[1], "power": row[2], "uid": h.uid, "item": h.name}
+
+
+static func apply_wounds(f: Fighter, d, loss: float, spar: bool) -> void:
+	var ratio := f.blunt / f.injury if f.injury > 0.0 else 0.0
+	f.blunt = 0.0
+	f.injury = 0.0
+	var bruise := loss if spar else loss * ratio
+	if bruise > 0.0:
+		d.take_hit("bruise", bruise / 0.6)
+	if loss > bruise:
+		d.take_hit("cut", loss - bruise)

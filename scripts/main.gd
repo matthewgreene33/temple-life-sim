@@ -527,7 +527,13 @@ func event_by_id(id: String) -> Dictionary:
 	return {}
 
 
+func _battle_owns_clock() -> bool:
+	return battle_sim != null and (battle_sim.is_real() or battle_sim.is_open())
+
+
 func speed() -> float:
+	if _battle_owns_clock():
+		return 0.0
 	if mode != null and mode.skipping:
 		return mode.speed_override()
 	if combat_view != null and combat_view.active:
@@ -583,11 +589,14 @@ func _process(delta: float) -> void:
 		# rate, which is what lets a saved Season replay exactly.
 		_min_carry += delta * speed()
 		var n := 0
-		while _min_carry >= 1.0 and not season.ended and n < 64:
+		while _min_carry >= 1.0 and not season.ended and n < 64 and not _battle_owns_clock():
 			_sim_step(1.0)
 			_min_carry -= 1.0
 			n += 1
-		if n >= 64:
+		if _battle_owns_clock():
+			# A fight can open inside _sim_step during fast-forward.
+			_min_carry = fposmod(_min_carry, 1.0)
+		elif n >= 64:
 			_min_carry = 0.0
 	_map_redraw -= delta
 	if _map_redraw <= 0.0:
@@ -648,6 +657,7 @@ func _sim_step(m: float) -> void:
 		authority.npc_step(m)
 	if social_threads_enabled:
 		conversations.threads.step()
+		conversations.obligations.step(m)
 	if live_confrontations:
 		word.step_confrontations()
 	mode.check_conversation()
@@ -975,6 +985,7 @@ func duel_watch_spot(d) -> Vector2i:
 # ---------------------------------------------------------------- footprints
 
 func on_step(d, t: Vector2i) -> void:
+	d.record_crossing(steps)
 	map.leave_print(t, {"who": d.id, "sandal": d.sandal, "size": d.foot_size, "t": total_minutes})
 	if crime != null:
 		crime.notice_ground_valuable(d, t)

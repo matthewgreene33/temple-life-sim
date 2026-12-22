@@ -30,6 +30,7 @@ const OFFENCES := {
 	"theft": {"tier": "serious", "name": "theft"},
 	"property_damage": {"tier": "serious", "name": "wilful damage to temple property"},
 	"wasting_stores": {"tier": "serious", "name": "raiding the temple stores"},
+	"blackmail": {"tier":"serious","name":"blackmail"},
 	"bribery": {"tier": "serious", "name": "bribing a witness"},
 	"intimidation": {"tier": "serious", "name": "threatening a witness"},
 	"obstruction": {"tier": "serious", "name": "holding a witness back by force"},
@@ -605,6 +606,8 @@ func player_tattle(player, a, who, rec: Dictionary) -> String:
 	if who == a:
 		a.say("You report me, to me? Bold.")
 		return "refused"
+	if sim.conversations != null:
+		sim.conversations.information.break_seal(player,observation_key(rec))
 	rec["told"] = true
 	var off: String = rec.get("offence", "")
 	var when: String = "today" if sim.day() == int(float(rec["t"]) / 1440.0) + 1 else "the other day"

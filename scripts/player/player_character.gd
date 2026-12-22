@@ -88,7 +88,7 @@ func _can_be_nudged() -> bool:
 ## player moves in pixels, slides along walls, is eased into doorways, and can't walk through people.
 func drive(dir: Vector2, delta: float, tiles_per_sec: float) -> void:
 	moving = false
-	if not controlled or down or fight != null or (rescue_patient != null and not is_dragging()) or rescuer != null:
+	if not controlled or down or pinned() or fight != null or (rescue_patient != null and not is_dragging()) or rescuer != null:
 		return
 	if sim.mode._discipline_holds_player():
 		return
