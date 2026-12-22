@@ -659,6 +659,13 @@ func test_pickpocket_and_inventory() -> void:
 			v = d
 			break
 	var before: int = p.coins
+	var victim_before: int = v.coins
+	_place(sim,sim.map.BOARD_FRONT)
+	v.tile = v.bed_tile
+	sim.mode._do_pickpocket(v)
+	assert_eq(p.coins,before,"remote pickpocket cannot take coins")
+	assert_eq(v.coins,victim_before)
+	_place(sim,v.tile)
 	for i in 12:
 		sim.mode._do_pickpocket(v)
 	assert_true(p.coins != before or v.coins != 3, "pickpocketing moved some coins or got caught")

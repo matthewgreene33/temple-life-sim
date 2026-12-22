@@ -12,10 +12,20 @@ echo "== Import"
 timeout 1200 "$GODOT" --headless --path . --import 2>&1 | tee -a "$LOG" || status=1
 
 echo "== Parse scripts"
-while IFS= read -r f; do
-  out="$(timeout 60 "$GODOT" --headless --path . --check-only --script "res://$f" 2>&1)" || { echo "PARSE FAIL $f"; status=1; }
-  echo "$out" | grep -v '^Godot Engine' | grep -v '^$' | tee -a "$LOG"
-done < <(git ls-files '*.gd' | grep -v '^tests/run_tests.gd$')
+MANIFEST="$(mktemp)"
+git ls-files '*.gd' | grep -vE '^tests/(run_tests|check_scripts)\.gd$' > "$MANIFEST"
+if [ "${PARSE_ISOLATED:-0}" = 1 ]; then
+  # Optional independent-process check for diagnosing cached/global dependencies.
+  while IFS= read -r f; do
+    out="$(timeout 60 "$GODOT" --headless --path . --check-only --script "res://$f" 2>&1)" || { echo "PARSE FAIL $f"; status=1; }
+    echo "$out" | grep -v '^Godot Engine' | grep -v '^$' | tee -a "$LOG"
+  done < "$MANIFEST"
+else
+  # Loading every tracked GDScript compiles it without running its instance.
+  # Avoid hundreds of repeated engine startups in the ordinary gate.
+  timeout 1200 "$GODOT" --headless --path . -s res://tests/check_scripts.gd -- --manifest="$MANIFEST" 2>&1 | tee -a "$LOG" || status=1
+fi
+rm -f "$MANIFEST"
 
 echo "== Boot the main scene for 600 frames"
 timeout 300 "$GODOT" --headless --path . --quit-after 600 2>&1 | tee -a "$LOG" || status=1

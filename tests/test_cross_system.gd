@@ -44,6 +44,8 @@ func _theft(sim) -> Array:
 			break
 	var thief = _outer(sim, [victim])
 	var it: Dictionary = sim.crime._chest_loot(victim)[0]
+	thief._abort()
+	thief.tile = victim.bed_tile
 	thief.scheme = {"type": "steal", "target": victim.id}
 	sim.crime.do_theft(thief, victim, int(it["id"]))
 	sim.law.file_case(victim, thief, "theft", it, [{"kind": "witness", "text": "saw it", "weight": 3.0}], false)

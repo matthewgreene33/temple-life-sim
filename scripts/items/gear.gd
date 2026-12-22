@@ -490,7 +490,6 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 		item["location"] = "carried by " + d.short_name()
 		item.erase("set_down_by")
 		d.carrying = item
-		sim.item_world.locate_keepsake(item,sim.item_world.pouch_of(d.id),d.id,"carry")
 		if item.get("trophy",false) and not item.get("claimed",false):
 			item.claimed = true
 			d.add_memory("Picked up the %s from the battlefield." % item.name,0.7)

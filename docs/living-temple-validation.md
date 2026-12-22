@@ -238,3 +238,23 @@ playtest remain required. No release or main merge was performed.
 - Broader regression started after that fix. A new watch-mode Season on
   the preceding attire/seal source is in progress. Neither establishes
   a finished release gate on the subsequent private-search source.
+
+### Systemic integrity source candidate
+The preceding robe/seal Season (seed 4242, before private-search changes)
+ended normally on Day 7, minute 9660, 1,820 events. All eight snapshots
+reported no audit errors; final counts were 88 gear, 24 keepsakes in
+containers, 45 washes, 26 memories, 12 callbacks. No new natural robe
+violation was claimed. The six-test chest filter passed on the private
+search source, including the corrected stale-label fixture.
+
+The first systemic candidate passed a 40-test targeted batch (Hall,
+Talk To encounters, custody, player searches, theft, pickpocket, wardrobe,
+and failed-walk protection), without reported engine/script errors.
+The batch ran before the final trophy-registration guard and watch trace
+changes. Batch compilation of 289 eligible tracked scripts on the extended
+candidate returned zero failures. An initial strict Season run from a fresh
+worktree was interrupted because generated WAV import metadata was missing;
+it is not clean evidence. The worktree was then imported normally and the
+latest-source strict rerun started. The older release gate was interrupted
+at parse to avoid spending time certifying superseded code. Full completion
+and graphical release playtesting are not certified.

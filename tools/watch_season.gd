@@ -13,7 +13,9 @@ var out := "user://watch"
 var seed := 4242
 var shots := false
 var max_days := 20
+var strict_audit := false
 var log_f: FileAccess
+var custody_f: FileAccess
 var last_n := 0
 var shot_count := 0
 var last_shot_t := -999.0
@@ -37,6 +39,8 @@ func _run() -> void:
 			out = a.substr(6)
 		elif a == "--shots":
 			shots = true
+		elif a == "--strict-audit":
+			strict_audit = true
 		elif a.begins_with("--max-days="):
 			max_days = int(a.substr(11))
 	DirAccess.make_dir_recursive_absolute(out + "/shots")
@@ -50,6 +54,11 @@ func _run() -> void:
 		sim.mode.set_watch(true)
 	sim.set_all_seeing(true)
 	log_f = FileAccess.open(out + "/feed.jsonl", FileAccess.WRITE)
+	# A separate trace of committed transfers, independent of narrative feed text.
+	custody_f = FileAccess.open(out + "/custody.jsonl", FileAccess.WRITE)
+	sim.item_world.moved.connect(func(it,source,destination,actor,reason):
+		custody_f.store_line(JSON.stringify({"minute":sim.total_minutes,"item_id":it.id,
+			"owner":it.owner_id,"from":source,"to":destination,"actor":actor,"reason":reason})))
 	_dump_start(sim)
 	var movement: FileAccess
 	if "--movement" in OS.get_cmdline_user_args():
@@ -62,6 +71,16 @@ func _run() -> void:
 		await _overview(sim, "day1_start")
 	while not sim.season.ended and sim.day() <= max_days:
 		sim._sim_step(1.0)
+		if strict_audit:
+			var errors: Array = _audit(sim).errors
+			if not errors.is_empty():
+				_drain(sim)
+				_snapshot(sim,"integrity_failure")
+				log_f.close()
+				custody_f.close()
+				printerr("INTEGRITY FAILURE minute=%d: %s" % [sim.total_minutes,str(errors)])
+				quit(1)
+				return
 		if movement:
 			for d in sim.cast:
 				movement.store_line("%d\t%d\t%s\t%d\t%s\t%s\t%s\t%s\t%s" % [sim.total_minutes,d.id,d.pos,d.path.size(),d.activity,d.goal_key,d.hunger,d.energy,d.is_down()])
@@ -84,6 +103,7 @@ func _run() -> void:
 	if movement:
 		movement.close()
 	log_f.close()
+	custody_f.close()
 	print("DONE day=%d ended=%s" % [sim.day(), str(sim.season.ended)])
 	quit()
 
@@ -263,10 +283,15 @@ func _audit(sim) -> Dictionary:
 	for d in sim.cast:
 		if sim.wardrobe.used(d)>sim.wardrobe.CAPACITY:
 			errors.append("overfull chest %d" % d.id)
-		if d.carrying != null:
-			var carried = sim.item_world.get_item(d.carrying.item_id)
-			if carried == null or carried.holder != sim.item_world.pouch_of(d.id):
-				errors.append("pouch disagreement %d" % d.id)
+		if d.carrying != null and not sim.item_world.contains(d.carrying.item_id,sim.item_world.pouch_of(d.id)):
+			errors.append("pouch disagreement %d" % d.id)
+		for it in sim.items:
+			var id: String = it.get("item_id","")
+			if sim.item_world.contains(id,sim.item_world.pouch_of(d.id)) and d.carrying != it:
+				errors.append("unrepresented pouch item %s on %d" % [id,d.id])
+	for it in sim.items:
+		if sim.item_world.get_item(it.get("item_id","")) == null:
+			errors.append("unregistered legacy item %s (%s)" % [it.get("id","?"),it.get("name","?")])
 	var animals := []
 	var owners := {}
 	for a in sim.animals.all:
@@ -278,13 +303,12 @@ func _audit(sim) -> Dictionary:
 	for d in sim.cast:
 		if d.mind!=null and not d.dead and (d.mind.pet!="") != owners.has(d.id):
 			errors.append("pet ownership disagreement %d" % d.id)
+	errors.append_array(sim.item_world.integrity_errors())
 	var held := {}
 	for container in sim.item_world.containers.values():
 		for iid in container.items:
-			var it = sim.item_world.get_item(iid)
-			if it==null or it.holder!=container.id or held.has(iid):
-				errors.append("keepsake custody disagreement %s" % iid)
-			held[iid]=true
+			if sim.item_world.contains(iid,container.id):
+				held[iid]=true
 	var c = sim.conversations
 	var night_blades := []
 	for h in sim.season.hearts.hearts:

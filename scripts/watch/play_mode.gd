@@ -1639,9 +1639,9 @@ func _do_draw() -> void:
 
 
 func _do_pickpocket(who) -> void:
-	if who == null or who == player or who.dead or who.gone:
+	if who == null or who == player or who.dead or who.gone or not _can_move_items() or sim.crime.dist(who.tile,player.tile) > 2 or not sim.map.in_view(who.tile,player.tile):
 		return
-	var may_take: bool = who.carrying != null and who.carrying.owner != player.id and player.carrying == null
+	var may_take: bool = who.carrying != null and who.carrying.owner != player.id and player.carrying == null and sim.item_world.contains(who.carrying.item_id,sim.item_world.pouch_of(who.id)) and sim.item_world.fits(sim.item_world.get_item(who.carrying.item_id),sim.item_world.pouch_of(player.id))
 	if who.coins <= 0 and not may_take:
 		_toast("There’s nothing you can lift.")
 		return
@@ -1651,11 +1651,10 @@ func _do_pickpocket(who) -> void:
 		who.coins = maxi(0, who.coins - take)
 		player.coins += take
 		var line := "You lift %d coin%s from %s." % [take, "" if take == 1 else "s", who.short_name()] if take>0 else ""
-		if may_take:
+		if may_take and sim.item_world.move_from(who.carrying.item_id,sim.item_world.pouch_of(who.id),sim.item_world.pouch_of(player.id),player.id,"pickpocket"):
 			player.carrying = who.carrying
 			player.carrying["location"] = "carried by " + player.short_name()
 			who.carrying = null
-			sim.item_world.locate_keepsake(player.carrying,sim.item_world.pouch_of(player.id),player.id,"pickpocket")
 			line += (" And the %s, too." if take>0 else "You lift the %s.") % player.carrying.name
 		_toast(line)
 		if sim.get("word") != null:

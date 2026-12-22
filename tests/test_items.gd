@@ -205,3 +205,32 @@ func test_forged_blade_identity_is_seeded_not_process_global() -> void:
 	y.seed = 12345
 	assert_eq(BladeForge.generate(y,1).id,first.id,"same blade identity after replay")
 	assert_eq(BladeForge.generate(y,1).id,second.id,"same second blade identity")
+
+
+func test_custody_transaction_rejects_stale_sources_and_duplicates() -> void:
+	var w = ItemWorld.new(1)
+	w.add_person(1)
+	w.add_person(2)
+	var a = w.make("keepsake","Jade bead",1,w.chest_of(1))
+	var transitions := []
+	w.moved.connect(func(it,source,destination,actor,reason): transitions.append([it.id,source,destination,actor,reason]))
+	assert_true(w.integrity_errors().is_empty())
+	assert_true(w.move_from(a.id,w.chest_of(1),w.pouch_of(2),2,"steal"))
+	assert_eq(transitions.size(),1)
+	assert_eq(a.owner_id,1)
+	assert_false(w.move_from(a.id,w.chest_of(1),w.pouch_of(1),1,"recover"),"stale caller cannot move a real item from somewhere else")
+	assert_eq(a.holder,w.pouch_of(2))
+	assert_true(w.move(a.id,w.pouch_of(2),2),"same-container transfer is idempotent")
+	assert_eq(transitions.size(),1)
+	assert_false(w.spawn(a,w.chest_of(1)),"cannot respawn the same identity")
+	assert_eq(w.items.size(),1)
+	w.containers[w.chest_of(1)].items.append(a.id)
+	assert_false(w.integrity_errors().is_empty(),"duplicate detected")
+	assert_false(w.move(a.id,w.pouch_of(1),1,"recover"),"ambiguous custody fails closed")
+	assert_eq(transitions.size(),1)
+	w.containers[w.chest_of(1)].items.clear()
+	assert_true(w.integrity_errors().is_empty())
+	w.containers[w.pouch_of(2)].items.clear()
+	assert_false(w.integrity_errors().is_empty(),"missing membership detected in reverse direction")
+	assert_false(w.move(a.id,w.pouch_of(1),1,"recover"))
+	assert_eq(a.holder,w.pouch_of(2))

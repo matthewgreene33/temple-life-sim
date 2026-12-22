@@ -295,11 +295,11 @@ func _once_per(d, key: String) -> bool:
 
 
 func _chest_loot(owner) -> Array:
-	return owner.items.filter(func(it): return it["location"] == "chest")
+	return owner.items.filter(func(it): return keepsake_at(it,sim.item_world.chest_of(owner.id)))
 
 
 func _worn_loot(owner) -> Array:
-	return owner.items.filter(func(it): return it["location"] == "worn")
+	return owner.items.filter(func(it): return keepsake_at(it,sim.item_world.worn_by(owner.id)))
 
 
 func _start_scheme(d, target, type: String, owner) -> void:
@@ -585,7 +585,7 @@ func latest_record(it: Dictionary) -> Dictionary:
 
 
 func do_theft(thief, victim, selected_id := -1) -> void:
-	if thief.carrying != null:
+	if thief == null or victim == null or thief == victim or thief.tile != victim.bed_tile or not active(thief) or thief.asleep or thief.fight != null or thief.carrying != null:
 		return
 	var best = null
 	var best_score := -1.0
@@ -602,7 +602,7 @@ func do_theft(thief, victim, selected_id := -1) -> void:
 	var method: String = thief.scheme.get("method", "empty_room")
 	if method == "" or method == "pickpocket":
 		method = "empty_room"
-	if not keepsake_at(best, sim.item_world.chest_of(victim.id)) or not sim.item_world.move(best.item_id, sim.item_world.pouch_of(thief.id), thief.id, "steal"):
+	if not sim.item_world.move_from(best.item_id, sim.item_world.chest_of(victim.id), sim.item_world.pouch_of(thief.id), thief.id, "steal"):
 		return
 	var rec := _new_record(thief, victim, best, method)
 	best["location"] = "carried by " + thief.short_name()
@@ -657,19 +657,23 @@ func _add_witness(d, thief, victim, it: Dictionary, theft_id := -1) -> void:
 
 func _pickpocket(thief, victim) -> void:
 	var worn := _worn_loot(victim)
-	if thief.carrying != null or worn.is_empty() or dist(thief.tile, victim.tile) > 2:
+	if thief.carrying != null or worn.is_empty() or not active(thief) or thief.asleep or thief.fight != null or not active(victim) or dist(thief.tile, victim.tile) > 2 or not sim.map.in_view(thief.tile,victim.tile):
 		return
 	var it: Dictionary = worn[rng.randi_range(0, worn.size() - 1)]
-	var rec := _new_record(thief, victim, it, "pickpocket")
+	if not sim.item_world.fits(sim.item_world.get_item(it.item_id),sim.item_world.pouch_of(thief.id)):
+		return
 	say(thief, "pickpocket")
 	# The victim may feel the tug.
 	var feel: float = 0.15 + 0.25 * victim.tv("curiosity") - 0.3 * thief.tv("greed") * 0.5
 	if not sim.roll(thief, 1.0 - feel):
-		_caught_in_act(thief, victim, victim, it, rec)
+		var attempt := _new_record(thief,victim,it,"pickpocket")
+		_caught_in_act(thief, victim, victim, it, attempt)
 		return
+	if not sim.item_world.move_from(it.item_id,sim.item_world.worn_by(victim.id),sim.item_world.pouch_of(thief.id),thief.id,"pickpocket"):
+		return
+	var rec := _new_record(thief,victim,it,"pickpocket")
 	it["location"] = "carried by " + thief.short_name()
 	thief.carrying = it
-	sim.item_world.locate_keepsake(it,sim.item_world.pouch_of(thief.id),thief.id,"pickpocket")
 	thief.scheme["stage"] = "carrying"
 	thief.scheme["item_id"] = it["id"]
 	thief.add_memory("Lifted %s's %s right off them." % [victim.short_name(), it["name"]], 0.9)
@@ -1171,8 +1175,7 @@ func brawl(a, b, audience: Array) -> void:
 
 ## Verify both the ledger holder and its container membership.
 func keepsake_at(it: Dictionary, container: String) -> bool:
-	var physical = sim.item_world.get_item(it.get("item_id", ""))
-	return physical != null and not physical.destroyed and physical.holder == container and sim.item_world.containers.has(container) and physical.id in sim.item_world.containers[container].items
+	return sim.item_world.contains(it.get("item_id",""),container)
 
 
 ## Call only after a physical search/inspection at the source.

@@ -128,3 +128,18 @@ use sect terminology instead of modern legal paperwork.
 Three focused attire tests (including a 10,000-seed distribution check) and
 six Hall-related tests passed. These are deliberately controlled checks.
 See the validation report for follow-up replay and Season status.
+
+### Systemic integrity reform
+Matthew requested fixing common causes rather than chasing individual bugs.
+Read `docs/SIMULATION_INTEGRITY.md` before continuing. The first reform
+centralizes checked item custody, rejects duplicate/stale/failed transfers,
+adds a shared NPC arrival gate, moves loot reads and pickpockets off the
+silent legacy mirror helper, and checks physical presence for chest theft.
+The watch tool has strict minute-level auditing and a separate committed
+custody trace. Batch compilation of all 289 eligible tracked GDScripts
+passed; `PARSE_ISOLATED=1 tests/run.sh` preserves the slower per-process
+diagnostic. The broad 40-test investigation/encounter/item/wardrobe filter
+passed; it preceded the final trophy registration guard and watch trace
+changes. Latest-source strict Season, trophy checks and exact replay must
+still be verified. Gear/keepsake convergence and unregistered sealed vessels
+are explicit follow-up migrations, not solved by a location-label workaround.

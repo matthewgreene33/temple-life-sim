@@ -74,6 +74,8 @@ func test_valuable_recovery_keeps_uid_and_never_mints_coins() -> void:
 	assert_eq(p.coins,before)
 	var it = p.items.filter(func(i): return i.location=="chest").front()
 	var actual = s.item_world.get_item(it.item_id)
+	n._abort()
+	p._abort()
 	n.tile = p.bed_tile
 	p.tile = n.tile
 	n.scheme = {"target":p.id,"type":"steal"}

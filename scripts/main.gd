@@ -1815,8 +1815,8 @@ func _begin_world_memory() -> void:
 	item_world.season = int(start["season"])
 	item_world.season_name = chronicle.season_name
 	for r in start["relics"]:
-		item_world.spawn(r["item"], "")
-		log_event("[color=#d8c080]%s[/color]" % r["text"], true)
+		if item_world.spawn(r["item"], ""):
+			log_event("[color=#d8c080]%s[/color]" % r["text"], true)
 	if world_memory.seasons_played > 0:
 		var names: Array = world_memory.season_names.slice(maxi(0, world_memory.season_names.size() - 3))
 		log_event("This is Season %d on the mountain. Before it: %s." % [int(start["season"]), ", ".join(PackedStringArray(names))], true)

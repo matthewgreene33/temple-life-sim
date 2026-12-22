@@ -55,6 +55,9 @@ func test_hearing_convicts_on_found_item() -> void:
 	var victim = outers[1]
 	var it: Dictionary = victim.items[0]
 	it["location"] = "chest"
+	assert_true(sim.item_world.move(it.item_id,sim.item_world.chest_of(victim.id),victim.id,"fixture store"))
+	thief._abort()
+	thief.tile = victim.bed_tile
 	thief.scheme = {"type": "steal", "target": victim.id, "owner": victim.id, "stage": "waiting", "method": "empty_room"}
 	sim.crime.do_theft(thief, victim)
 	if thief.carrying != null:
@@ -383,4 +386,28 @@ func test_hall_elder_seal_requires_in_person_petition() -> void:
 	sim.law._search_accused(inv,cs)
 	assert_true(cs.searched)
 	assert_false(cs.found,"the seal cannot manufacture a stolen keepsake")
+	H.stop(sim)
+
+
+func test_theft_transaction_refuses_remote_or_full_pouch() -> void:
+	var sim = H.start(tree,4242)
+	var thief = sim.law.investigator
+	var victim = sim.cast.filter(func(d): return d != thief and not sim.crime._chest_loot(d).is_empty()).front()
+	var it: Dictionary = sim.crime._chest_loot(victim).front()
+	thief._abort()
+	thief.tile = sim.map.BOARD_FRONT
+	var before: int = sim.crime.thefts.size()
+	sim.crime.do_theft(thief,victim,it.id)
+	assert_eq(sim.crime.thefts.size(),before)
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.chest_of(victim.id)))
+	thief.tile = victim.bed_tile
+	var pouch: String = sim.item_world.pouch_of(thief.id)
+	var filler = sim.item_world.make("keepsake","test weight",thief.id,pouch)
+	filler.weight = 4.0
+	sim.crime.do_theft(thief,victim,it.id)
+	assert_eq(sim.crime.thefts.size(),before,"failed transfer creates no theft record")
+	assert_eq(thief.carrying,null)
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.chest_of(victim.id)))
+	assert_true(sim.item_world.destroy(filler.id,"fixture cleanup"))
+	assert_true(sim.item_world.integrity_errors().is_empty())
 	H.stop(sim)

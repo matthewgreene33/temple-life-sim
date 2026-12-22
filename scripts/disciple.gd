@@ -688,6 +688,7 @@ func tick(m: float) -> void:
 var approach_target
 var approach_destination := Vector2i(-1, -1)
 var approach_case: Dictionary = {}
+var _arrival_required := false  # the next plan step depends on this walk actually arriving
 
 
 const APPROACH_PATIENCE_MIN := 60.0   # how long someone keeps following a person who walks off
@@ -790,6 +791,8 @@ func _walk(m: float) -> void:
 		path = map.find_path(tile, approach_destination)
 	if path.is_empty():
 		move_progress = 0.0
+		if plan.is_empty():
+			_arrival_required = false
 
 
 # ---------------------------------------------------------------- moving in pixels
@@ -945,17 +948,43 @@ var held_stance := "horse"
 var train_kind := "stances"   # which station the current training is at (training_stations.gd)
 
 
+## All planned actions share one arrival gate. An empty A* path can mean
+## either "already here" or "unreachable"; only the former permits completion.
+func _arrival_met() -> bool:
+	if approach_target != null and approach_case.is_empty():
+		return _approach_in_range()
+	return tile == approach_destination or _approach_in_range()
+
+
+func _failed_arrival() -> void:
+	var failed_goal := goal_key
+	_abort()
+	if failed_goal != "":
+		_block(failed_goal)
+	goal_text = "Could not reach the destination"
+
+
 func _next_step() -> void:
+	if _arrival_required and not _arrival_met():
+		_failed_arrival()
+		return
+	_arrival_required = false
 	var step: Dictionary = plan.pop_front()
 	approach_target = step.get("approach")
 	approach_case = step.get("case", {})
 	approach_reach = int(step.get("reach", 2))
 	approach_give_up = sim.total_minutes + APPROACH_PATIENCE_MIN
 	if step.has("walk"):
+		_arrival_required = true
 		approach_destination = step["walk"]
 		face_tile = Vector2i(-1, -1)
 		face_who = null
 		path = map.find_path(tile, step["walk"])
+		if path.is_empty() and not _arrival_met():
+			_failed_arrival()
+			return
+		if path.is_empty() and plan.is_empty():
+			_arrival_required = false
 		if step.has("text"):
 			goal_text = step["text"]
 	elif step.has("act"):
@@ -1169,6 +1198,7 @@ func _abort() -> void:
 	burden = ""   # whatever you were hauling, you put down
 	approach_target = null
 	approach_case = {}
+	_arrival_required = false
 	path.clear()
 	move_progress = 0.0
 	plan.clear()
