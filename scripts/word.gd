@@ -641,6 +641,19 @@ func player_tattle(player, a, who, rec: Dictionary) -> String:
 	return "taken"
 
 
+## Someone told an authority a thing they believed (Talk To). It may not be true: the Elder
+## judges on the word they were given, so a believed lie punishes the wrong person.
+func hear_claim(reporter, authority, culprit, offence: String, said: String) -> void:
+	if not OFFENCES.has(offence) or culprit == authority:
+		return
+	var inc := _incident(culprit, offence, "%s (%s)" % [name_of(offence), said.trim_suffix(".")], null, {})
+	if inc["judged"]:
+		return
+	stats["delivered"] += 1
+	sim.log_event("[b]Word reaches %s:[/b] %s accuses %s of %s." % [sim.link(authority), sim.link(reporter), sim.link(culprit), name_of(offence)], true)
+	_open_case(inc, reporter, authority)
+
+
 # ---------------------------------------------------------------- the authority comes
 
 func _open_case(inc: Dictionary, reporter, authority) -> void:

@@ -1,0 +1,33 @@
+{
+ "_doc": "Talk To pieces. An intent picks which slots a line needs; a deed is something that can be claimed. Add a row here and it can be said, believed, doubted and repeated. Words: said = past tense after a name, negated = after 'did not'. offence matches word.gd OFFENCES; seen matches what the speaker observed.",
+ "intents": [
+  {"id": "accuse", "label": "Accuse someone", "deeds": "bad", "who": "others", "sources": ["saw", "told", "think"]},
+  {"id": "defend", "label": "Defend someone", "deeds": "bad", "who": "anyone", "not": true, "sources": ["with", "think"]},
+  {"id": "praise", "label": "Praise someone", "deeds": "good", "who": "others", "sources": ["saw", "told", "think"]},
+  {"id": "confess", "label": "Confess something", "deeds": "bad", "who": "me", "sources": []},
+  {"id": "boast", "label": "Boast", "deeds": "good", "who": "me", "sources": []},
+  {"id": "gossip", "label": "Spread gossip", "deeds": "gossip", "who": "third", "sources": ["saw", "told", "think"]}
+ ],
+ "bad": [
+  {"id": "theft", "label": "Stole something", "said": "stole something", "negated": "steal anything", "offence": "theft", "victim": true, "weight": 0.6},
+  {"id": "assault", "label": "Beat someone", "said": "beat someone", "negated": "beat anyone", "offence": "assault", "victim": true, "weight": 0.6},
+  {"id": "intimidation", "label": "Threatened someone", "said": "threatened someone", "negated": "threaten anyone", "offence": "intimidation", "victim": true, "weight": 0.6},
+  {"id": "slack", "label": "Slept through chores", "said": "slept through chores", "negated": "sleep through any chores", "offence": "slack", "weight": 0.2},
+  {"id": "mischief", "label": "Got up to forbidden mischief", "said": "got up to forbidden mischief", "negated": "get up to any mischief", "offence": "mischief", "weight": 0.2},
+  {"id": "wasting_stores", "label": "Raided the kitchen", "said": "raided the kitchen stores", "negated": "raid the kitchen stores", "offence": "wasting_stores", "weight": 0.5},
+  {"id": "property_damage", "label": "Damaged temple property", "said": "damaged temple property", "negated": "damage anything", "offence": "property_damage", "weight": 0.5},
+  {"id": "desecration", "label": "Defiled the altar", "said": "defiled the altar", "negated": "defile the altar", "offence": "desecration", "weight": 0.7},
+  {"id": "poisoning", "label": "Poisoned the food", "said": "poisoned the food", "negated": "poison any food", "offence": "poisoning", "weight": 0.9},
+  {"id": "arson", "label": "Set a fire", "said": "set a fire", "negated": "set any fire", "offence": "arson", "weight": 0.9}
+ ],
+ "good": [
+  {"id": "chores", "label": "Finished their chores", "mine": "Finished my chores", "said": "finished a chore properly", "seen": ["finishes "], "weight": 0.2},
+  {"id": "served", "label": "Served a meal", "mine": "Served a meal", "said": "served a meal for everyone", "seen": ["sets a tray "], "weight": 0.3},
+  {"id": "kept_word", "label": "Kept a promise", "mine": "Kept a promise", "said": "kept a promise", "seen": [], "weight": 0.4}
+ ],
+ "when": [
+  {"id": "any", "label": "Not saying when", "words": ""},
+  {"id": "today", "label": "Today", "words": "today", "days": 0},
+  {"id": "yesterday", "label": "Yesterday", "words": "yesterday", "days": 1}
+ ]
+}

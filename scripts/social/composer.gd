@@ -14,9 +14,9 @@ const INFO := {"buy":"Buy information", "owe":"Buy information", "coin":"Trade i
 const PROMPTS := {"favor":"What favor?", "place":"Where?", "time":"When?", "target":"Who?",
 	"message":"Which message?", "appointment":"When should they meet?", "deadline":"How soon?",
 	"terms":"What will you offer?", "tone":"Choose a tone", "volume":"Choose a volume",
-	"preview":"Review your reply", "info":"What will you do with the information?",
+	"preview":"Review your reply", "speech":"Build your line", "info":"What will you do with the information?",
 	"claim":"Choose an account", "price":"Choose the terms", "group":"Choose a subject"}
-const FIELDS := ["compose", "draft", "catalog", "offer", "witness_menu"]
+const FIELDS := ["compose", "speech", "draft", "catalog", "offer", "witness_menu"]
 
 static func prompt(c) -> String:
 	var s: Dictionary = c.active
@@ -27,6 +27,8 @@ static func prompt(c) -> String:
 			return "Conversation complete"
 		return "Choose your intent" if _opening(rows) else "Choose your response"
 	var stage: String = d.stage
+	if stage == "speech":
+		return d.title + "  ›  " + c.claims.PROMPTS.get(c.claims.next_slot(s.speech), PROMPTS.speech)
 	if stage == "request":
 		stage = s.draft.stage
 	var tag: String = d.get("mark","")
@@ -54,7 +56,7 @@ static func _accused(c, r: Dictionary) -> bool:
 static func _menu(c, rows: Array) -> Array:
 	# A replay from the previous panel can end halfway through a request.
 	# Never route its raw confirm/cancel buttons through the draft builder.
-	if c.active.has("draft") or c.active.has("catalog") or c.active.has("witness_menu"):
+	if c.active.has("speech") or c.active.has("draft") or c.active.has("catalog") or c.active.has("witness_menu"):
 		return [["resume","Continue drafting"],["discard","Discard draft"]]
 	if not _opening(rows):
 		var reply := []
@@ -125,6 +127,8 @@ static func _rows(c, d: Dictionary) -> Array:
 				elif _group(row[0]) == d.group:
 					rows.append([row[0], SUBJECTS.get(row[0],row[1])])
 			return rows
+		"speech":
+			return c.choices().filter(func(row): return row[0] != "speech:drop")
 		"request":
 			return c.choices().filter(func(row): return row[0] not in ["ask:cancel","witness_back"])
 		"info","claim","price":
@@ -166,7 +170,7 @@ static func _save(s: Dictionary, ui_field: Dictionary) -> void:
 	var frame := {}
 	for field in FIELDS:
 		if s.has(field):
-			frame[field] = s[field].duplicate(true) if field in ["draft","compose"] else s[field]
+			frame[field] = s[field].duplicate(true) if field in ["draft","compose","speech"] else s[field]
 	frame["_field"] = ui_field
 	s.get_or_add("compose_history",[]).append(frame)
 
@@ -214,7 +218,9 @@ static func choose(c, id: String) -> bool:
 	var value := key.get_slice(":",1)
 	match key.get_slice(":",0):
 		"resume":
-			if s.has("draft"):
+			if s.has("speech"):
+				d.stage = "speech"
+			elif s.has("draft"):
 				d.stage = "request"
 				if s.draft.stage in ["preview","volume"]:
 					s.draft.stage = "preview"
@@ -235,6 +241,14 @@ static func choose(c, id: String) -> bool:
 			d.stage = "request"
 			if s.draft.stage == "preview":
 				_prepare(d,"ask:confirm",c.choices().front()[1])
+		"speak":
+			c.choose(key)
+			d.stage = "speech"
+		"piece":
+			c.choose(key)
+			d.stage = "speech"
+			if c.claims.next_slot(s.speech) == "":
+				_prepare(d,"speech:say",c.choices().front()[1])
 		"intent":
 			d.intent = INFO[value]
 			d.title = d.intent
@@ -338,6 +352,7 @@ static func _words(c,d: Dictionary) -> String:
 	if id.begins_with("thread:plan:"):
 		return "Would you like to %s by the well?" % c.threads.activity_text(p,id.trim_prefix("thread:plan:")).to_lower()
 	match id:
+		"speech:say": return c.claims.words(s.speech,p,b)
 		"ask:confirm": return Requests.sentence(c.threads,s.draft)
 		"info:confirm": return s.offer.words
 		"info:pay": return "Take the coin. Keep quiet." if s.incoming_demand.price == "coin" else "I’ll owe you a favor. Keep quiet."

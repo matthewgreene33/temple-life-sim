@@ -6,6 +6,7 @@ const Requests = preload("res://scripts/social/requests.gd")
 const Word = preload("res://scripts/word.gd")
 const WitnessDialogue = preload("res://scripts/social/witness_dialogue.gd")
 const ConversationThreads = preload("res://scripts/social/conversation_threads.gd")
+const Claims = preload("res://scripts/social/claims.gd")
 const OBSERVATION_LIMIT := 8
 const INTEREST_QUESTION := "What do you like?"
 
@@ -54,6 +55,7 @@ var encounters
 var information
 var obligations
 var threads: ConversationThreads
+var claims: Claims
 var active: Dictionary = {}
 var cooldowns := {}
 var next_invitation_at := 0.0
@@ -67,6 +69,7 @@ func _init(temple) -> void:
 	information = preload("res://scripts/social/information.gd").new(sim)
 	obligations = preload("res://scripts/social/obligations.gd").new(sim)
 	threads = ConversationThreads.new(sim)
+	claims = Claims.new(sim)
 
 
 func _pair(a, b) -> Vector2i:
@@ -246,6 +249,8 @@ func choices() -> Array:
 		return [["deal:yes",("[LIE] " if active.counter.kind == "lie" else "") + "Agree to their price"],["deal:no","Decline the counteroffer"]]
 	if active.has("practice_offer"):
 		return [["practice:yes", "Agree to practise together"], ["practice:no", "Decline"]]
+	if active.has("speech"):
+		return _speech_choices()
 	if active.has("draft"):
 		return Requests.choices(self, sim.mode.player, partner())
 	if active.has("favour"):
@@ -317,11 +322,42 @@ func choices() -> Array:
 			label += " · You owe %d" % owing
 		out.push_front(["info:menu","Information, silence and threats…"])
 		out.push_front(["ask:favor", label])
+		var intents := Claims.intent_rows()
+		intents.reverse()
+		for row in intents:
+			out.push_front(row)
 		for job in obligations.jobs.values():
 			if job.state == "active" and job.helper == p.id and job.kind == "secret" and job.asker != partner().id and obligations.leak(p,partner(),true,true) != "":
 				out.push_front(["betray","Disclose " + job.subject + " despite your promise"])
 				break
 	return out
+
+
+func _speech_choices() -> Array:
+	var claim: Dictionary = active.speech
+	var me = sim.mode.player
+	var slot := claims.next_slot(claim)
+	if slot == "":
+		return [["speech:say", ("[LIE] " if claims.is_lie(claim, me) else "") + "Say it"]]
+	var out := []
+	for row in claims.options(claim, slot, me, partner()):
+		out.append(["piece:%s:%s" % [slot, row[0]], row[1]])
+	out.append(["speech:drop", "Back to intents"])
+	return out
+
+
+func _say_speech(player, other) -> void:
+	var claim: Dictionary = active.speech
+	var delivery: Dictionary = active.get("_delivery", {})
+	var lie := claims.is_lie(claim, player)
+	var text := claims.words(claim, player, other)
+	active.erase("speech")
+	_line(active, player, text)
+	if lie:
+		active.lines.back().marker = "[LIE] "
+	var answer := claims.speak(player, other, claim, lie, int(delivery.get("tone", 0)), int(delivery.get("volume", 1)))
+	_line(active, other, answer.words)
+	_end_exchange(active)
 
 
 func preview() -> String:
@@ -348,6 +384,18 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
+	if id.begins_with("speak:"):
+		active.speech = claims.start(id.trim_prefix("speak:"), player)
+		return true
+	if id.begins_with("piece:"):
+		claims.put(active.speech, id.get_slice(":", 1), id.get_slice(":", 2))
+		return true
+	if id == "speech:drop":
+		active.erase("speech")
+		return true
+	if id == "speech:say":
+		_say_speech(player, other)
+		return true
 	if id.begins_with("memory:"):
 		return history.answer(self,active,other,player,id.trim_prefix("memory:"))
 	if id.begins_with("support:"):
