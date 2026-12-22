@@ -764,6 +764,14 @@ func _walk(m: float) -> void:
 				var fresh: Array = map.find_path(tile, approach_destination)
 				if not fresh.is_empty():
 					path = fresh
+	if _blocked_min >= REROUTE_AFTER_MIN and not path.is_empty():
+		_blocked_min = 0.0
+		if rescue_patient != null and goal_key.begins_with("w:evacuate:"):
+			sim.outdoors.route_evacuation(self)
+			return
+		var detour := route_around_people(path.back())
+		if not detour.is_empty():
+			path = detour
 	var hurry := 1.35 if pursuing and not approach_case.is_empty() and map.in_view(tile, approach_target.tile) else 1.0
 	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry
 	if burden != "" and sim.get("cultivation") != null:
@@ -829,7 +837,7 @@ const BODY_GAP := 14.0          # px between two people's middles: nobody stands
 								# (small enough to pass between two people on tiles side by side)
 const WALK_SUBSTEP_PX := 6.0    # one minute's walk is cut into steps this long to steer
 const LEASH_PX := 23.0          # how far from the middle of their tile someone may stand
-const GHOST_AFTER_MIN := 3.0    # stuck this long behind people: squeeze past (no deadlocks)
+const REROUTE_AFTER_MIN := 3.0
 
 var pos := Vector2(INF, INF)    # where they stand, in map pixels; .tile is the tile they are on
 var _blocked_min := 0.0
@@ -855,6 +863,34 @@ func blocks_walkers() -> bool:
 func block_pos() -> Vector2:
 	sync_pos()
 	return pos
+
+
+## Keep the real destination. If the only route is occupied, retain it and
+## let pixel collision hold the walker until the way clears. This synchronous
+## query restores the shared grid before any simulation callback can run.
+func route_around_people(goal: Vector2i) -> Array:
+	var direct: Array = map.find_path(tile, goal)
+	if direct.size() < 2:
+		return direct
+	var occupied := {}
+	var obstructed := false
+	for other in sim.cast:
+		if other == self or other == rescue_patient or other == rescuer or not other.blocks_walkers():
+			continue
+		var at: Vector2i = map.world_to_tile(other.block_pos())
+		if at == tile or at == goal or not map.walkable(at) or map.astar.is_point_solid(at):
+			continue
+		occupied[at] = true
+		if at in direct:
+			obstructed = true
+	if not obstructed:
+		return direct
+	for at in occupied:
+		map.astar.set_point_solid(at, true)
+	var detour: Array = map.find_path(tile, goal)
+	for at in occupied:
+		map.astar.set_point_solid(at, false)
+	return direct if detour.is_empty() else detour
 
 
 ## Someone other than us (and who we drag or are dragged by) within BODY_GAP of p, who we would
@@ -885,13 +921,12 @@ func _spot_ok(p: Vector2) -> bool:
 ## One small step of `len` px in direction `dir`, or a little to either side of it to get round
 ## someone. False if every way is blocked.
 func _step_toward(dir: Vector2, length: float) -> bool:
-	var ghost: bool = _blocked_min >= GHOST_AFTER_MIN
 	var side := 1.0 if id % 2 == 0 else -1.0   # half pass on the left, half on the right
 	for a in [0.0, 0.6, -0.6, 1.2, -1.2]:
 		var c: Vector2 = pos + dir.rotated(a * side) * length
 		if not _spot_ok(c):
 			continue
-		if not ghost and _crowded(pos, c):
+		if _crowded(pos, c):
 			continue
 		pos = c
 		return true

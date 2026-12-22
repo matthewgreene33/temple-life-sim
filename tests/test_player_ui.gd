@@ -1274,3 +1274,86 @@ func test_private_chest_search_requires_presence_and_actual_container() -> void:
 	assert_true(sim.ui.inventory.visible,"physical inspection opens real contents")
 	assert_eq(sim.item_world.get_item(foreign.item_id).owner_id,other.id)
 	H.stop(sim)
+
+
+func test_inspect_floor_preserves_walk_and_reads_the_clicked_tile() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var floor_tile: Vector2i = sim.map.seats[0]
+	sim.map.dust[sim.map.idx(floor_tile)] = 0.375
+	m._order({"kind":"walk", "tile":sim.map.BOARD_FRONT})
+	var before: Array = m._walk_path.duplicate()
+	var at: Vector2i = m.player.tile
+	m._open_context_menu(sim.map.tile_center(floor_tile), Vector2(280,240))
+	var index := -1
+	for i in m._menu.item_count:
+		if m._menu.get_item_text(i) == "Inspect floor":
+			index = i
+	assert_true(index >= 0, "floor available beneath a seat")
+	if index >= 0:
+		m._menu.id_pressed.emit(m._menu.get_item_id(index))
+		assert_eq(sim.selected_tile, floor_tile)
+		var detail: String = sim.describe_tile(sim.selected_tile)
+		assert_true("Dust: 37%" in detail)
+		assert_true("Air " in detail and "°C" in detail)
+		assert_eq(m.player.tile, at)
+		assert_eq(m._walk_path, before)
+		assert_eq(m._pending.get("kind"), "walk")
+	H.stop(sim)
+
+
+func test_crowded_click_detours_or_waits_then_completes_once() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var p = m.player
+	var grid = sim.map
+	var start := Vector2i(4, 5)
+	var block := start + Vector2i.RIGHT
+	var dest := block + Vector2i.RIGHT
+	# Isolate a three-tile passage and an optional parallel lane.
+	for x in range(3, 8):
+		for y in range(3, 7):
+			var t := Vector2i(x,y)
+			var wall := x in [3,7] or y in [3,6]
+			grid.kind[grid.idx(t)] = grid.WALL if wall else grid.GROUND
+			grid.astar.set_point_solid(t,wall)
+	for d in sim.cast:
+		d._abort()
+		d.tile = grid.BOARD_FRONT
+		d.pos = grid.tile_center(d.tile)
+	var other = sim.cast.filter(func(d): return d != p)[0]
+	other.tile = block
+	other.pos = grid.tile_center(block)
+	_place(sim,start)
+	var hits := []
+	var order := {"kind":"call","tile":dest,"fn":func(): hits.append(p.tile)}
+	m._order(order)
+	assert_false(block in m._walk_path, "walk around the blocker")
+	assert_false(grid.astar.is_point_solid(block), "routing leaves the terrain unchanged")
+	for i in 80:
+		p.drive(m._auto_direction(),0.05,4.0)
+	assert_eq(hits,[dest])
+	_place(sim,start)
+	hits.clear()
+	grid.kind[grid.idx(block + Vector2i.UP)] = grid.WALL
+	grid.astar.set_point_solid(block + Vector2i.UP,true)
+	m._order(order)
+	for i in 70:
+		p.drive(m._auto_direction(),0.05,4.0)
+	assert_true(p.pos.x <= other.pos.x - p.BODY_GAP)
+	assert_false(m._pending.is_empty())
+	assert_true(hits.is_empty())
+	other.tile = grid.BOARD_FRONT
+	other.pos = grid.tile_center(other.tile)
+	for i in 50:
+		p.drive(m._auto_direction(),0.05,4.0)
+	assert_eq(hits,[dest], "resume the original action once")
+	# A prolonged block must never turn off an NPC's collision with the player.
+	_place(sim,block)
+	p.journal_pos = p.pos
+	other.tile = start
+	other.pos = p.pos - Vector2(p.BODY_GAP,0)
+	other.path = [block,dest]
+	other._blocked_min = 10.0
+	assert_false(other._step_toward(Vector2.RIGHT, 4.0))
+	H.stop(sim)

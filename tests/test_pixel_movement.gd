@@ -59,9 +59,7 @@ func test_nobody_stands_on_anybody() -> void:
 		H.advance(sim, 1)
 		samples += 1
 		for o in _overlaps(sim, 6.0):
-			# Squeezing past after being stuck (GHOST_AFTER_MIN) is the one allowed overlap.
-			if o[0]._blocked_min < o[0].GHOST_AFTER_MIN and o[1]._blocked_min < o[1].GHOST_AFTER_MIN:
-				worst.append("%s & %s %.1f px at %s (%s / %s)" % [o[0].given_name, o[1].given_name, o[2], o[0].tile, o[0].activity, o[1].activity])
+			worst.append("%s & %s %.1f px at %s (%s / %s)" % [o[0].given_name, o[1].given_name, o[2], o[0].tile, o[0].activity, o[1].activity])
 	assert_true(worst.size() <= samples / 200, "people stacked %d times in %d minutes: %s" % [worst.size(), samples, str(worst.slice(0, 6))])
 	H.stop(sim)
 

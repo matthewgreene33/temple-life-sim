@@ -68,7 +68,6 @@ func is_stepping() -> bool:
 const BODY_R := 7.0   # half the player's footprint, for walls (people use BODY_GAP)
 var moving := false   # walked this frame
 var _stuck_s := 0.0   # real seconds the walk has been blocked
-var _squeeze := false
 ## Where the others see the player standing: the spot last written to the journal, so a loaded
 ## Season steers its NPCs round the player exactly as they did when it was played.
 var journal_pos := Vector2(INF, INF)
@@ -127,9 +126,6 @@ func drive(dir: Vector2, delta: float, tiles_per_sec: float) -> void:
 	var step: Vector2 = dir * minf(tiles_per_sec * float(map.TILE) * delta, max_px)
 	var n: int = maxi(1, int(ceil(step.length() / 4.0)))
 	var start: Vector2 = pos
-	# Click-walking that has been stuck behind people for a moment squeezes past them (as NPCs
-	# do), so a crowd can't trap an order; walking with the keys never goes through anyone.
-	_squeeze = max_px < INF and _stuck_s > 0.75
 	for k in n:
 		var s: Vector2 = step / float(n)
 		var mx := _try_move(Vector2(s.x, 0.0))
@@ -160,7 +156,7 @@ func _try_move(v: Vector2) -> bool:
 	if v.length() < 0.0001:
 		return false
 	var c: Vector2 = pos + v
-	if not _body_fits(c) or (not _squeeze and _crowded(pos, c)):
+	if not _body_fits(c) or _crowded(pos, c):
 		return false
 	pos = c
 	return true

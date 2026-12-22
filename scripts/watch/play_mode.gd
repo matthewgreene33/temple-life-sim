@@ -1004,6 +1004,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(bt, "Speak with it", func(): act("engage", ["bargain"]))
 	# --- what stands on the tile
 	var obj: String = map.objects.get(t, "")
+	if map.is_indoor_floor(t):
+		add.call("Ground", "Inspect floor", sim.inspect_tile.bind(t))
 	if not watch:
 		if obj == "statue":
 			var ft: String = sim.focus["short"]
@@ -1259,7 +1261,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		var n := 0
 		var direct: Array = []
 		for g in groups:
-			if g["title"] == "Ground":   # just "Walk here": top level, not a submenu of its own
+			if g["title"] == "Ground":   # Ground actions stay at the top level.
 				direct = g["items"]
 				continue
 			var sub := PopupMenu.new()
@@ -1336,6 +1338,7 @@ func _order(o: Dictionary) -> void:
 		_interrupt_rescue()
 	_interrupt_inspection()
 	_walk_path.clear()
+	player._stuck_s = 0.0
 	_pending = o
 	if o["kind"] == "pray_focus":
 		var best := Vector2i(-1, -1)
@@ -1390,7 +1393,7 @@ func _plan_path() -> void:
 		_toast("You can't get there.")
 		_pending = {}
 		return
-	_walk_path = sim.map.find_path(player.tile, goal)
+	_walk_path = player.route_around_people(goal)
 	if _walk_path.is_empty() and goal != player.tile and not _pending.has("who"):
 		_toast("You can't get there.")
 		_pending = {}
@@ -1403,6 +1406,11 @@ func _plan_path() -> void:
 func _auto_direction() -> Vector2:
 	if _pending.is_empty():
 		return Vector2.ZERO
+	if player._stuck_s >= 0.75:
+		player._stuck_s = 0.0
+		_plan_path()
+		if _pending.is_empty():
+			return Vector2.ZERO
 	if _pending.has("who"):
 		var o = _pending["who"]
 		if absi(o.tile.x - player.tile.x) + absi(o.tile.y - player.tile.y) <= 1:
@@ -1418,10 +1426,7 @@ func _auto_direction() -> Vector2:
 		var w = _pending["who"]
 		if absi(w.tile.x - player.tile.x) + absi(w.tile.y - player.tile.y) > 1:
 			_plan_path()   # stale path ran out but they have moved on
-			if not _walk_path.is_empty():
-				return Vector2.ZERO
-			if _pending.is_empty():
-				return Vector2.ZERO
+			return Vector2.ZERO
 	if not _walk_path.is_empty():
 		var d: Vector2i = _walk_path[0] - player.tile
 		if absi(d.x) + absi(d.y) <= 1:

@@ -1564,6 +1564,12 @@ func _click(world: Vector2) -> void:
 	if map.objects.get(t, "") == "statue":
 		show_focus_info()
 		return
+	inspect_tile(t)
+
+
+func inspect_tile(t: Vector2i) -> void:
+	if not map.in_bounds(t):
+		return
 	select(null)
 	selected_tile = t
 	ui.refresh()
