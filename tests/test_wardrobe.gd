@@ -115,3 +115,51 @@ func test_hollow_log_does_not_loot_a_different_stash() -> void:
 	assert_eq(it.stash,"")
 	assert_eq(s.item_world.get_item(it.item_id).holder,s.item_world.pouch_of(p.id))
 	H.stop(s)
+
+
+func test_chest_stores_real_slots_and_loaded_scabbard_atomically() -> void:
+	var sim = H.start(tree,777)
+	var p = sim.mode.player
+	p._abort()
+	p.tile = p.bed_tile
+	var g = sim.gear
+	var w = sim.wardrobe
+	var blade = g.make("sword")
+	var other = g.make("sword")
+	var scroll = g.make("talisman")
+	g.hands[p.id] = g.make("hoe")
+	g.offhands[p.id] = other
+	g.scabbards[p.id] = {"item":g.make("scabbard"),"sword":blade}
+	g.sleeve_of(p).append(scroll)
+	var before: int = w.used(p)
+	var panel = sim.ui.inventory
+	panel.open_chest(p)
+	var pressed := false
+	for row in panel._box.get_children():
+		if row is HBoxContainer and row.get_child(0).text.begins_with("Other hand"):
+			row.get_child(1).pressed.emit()
+			pressed = true
+			break
+	assert_true(pressed)
+	assert_eq(g.offhand_of(p),null)
+	assert_eq(g.hand_of(p).kind,"hoe")
+	assert_true(w.stored[p.id].has(other))
+	assert_false(w.transfer(p,"store:sword",other.uid))
+	assert_true(w.transfer(p,"store:sword",blade.uid))
+	assert_false(g.sword_sheathed(p))
+	assert_true(w.transfer(p,"store:sleeve",scroll.uid))
+	assert_false(g.sleeve_of(p).has(scroll))
+	assert_eq(w.used(p),before+3)
+	assert_true(w.transfer(p,"take",blade.uid))
+	assert_eq(g.scabbard_of(p).sword.uid,blade.uid)
+	var case_id: int = g.scabbard_of(p).item.uid
+	while w.used(p)<w.CAPACITY-1:
+		w.stored[p.id].append(g.make("hoe"))
+	assert_false(w.transfer(p,"store:scabbard",case_id))
+	assert_eq(g.scabbard_of(p).sword.uid,blade.uid)
+	w.stored[p.id].pop_back()
+	assert_true(w.transfer(p,"store:scabbard",case_id))
+	assert_eq(w.used(p),w.CAPACITY)
+	assert_eq(w.stored[p.id].count(blade),1)
+	assert_eq(g.scabbard_of(p),null)
+	H.stop(sim)

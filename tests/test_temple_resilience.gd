@@ -105,3 +105,40 @@ func test_cold_sleep_recovers_slowly_and_disciples_can_warm_up() -> void:
 		assert_false(sim.env.tend_brazier(d, source), "an already-lit brazier cannot consume wood again")
 	H.stop(sim)
 
+
+
+func test_between_meals_pantry_consumes_only_fresh_portions() -> void:
+	var sim = H.start(tree,777)
+	var k = sim.kitchen
+	var p = sim.mode.player
+	sim.total_minutes = 840.0
+	p._abort()
+	p.hunger = 0.95
+	k.stores.clear()
+	k.receive("pickles", 1.0, 0.1)
+	assert_false(k.pantry_available(p))
+	k.receive("tofu", 1.0, 0.95)
+	assert_true(k.pantry_available(p))
+	p.tile = sim.map.BOARD_FRONT
+	assert_false(k.eat_from_pantry(p))
+	var done: Dictionary = p.done_events.duplicate()
+	p.tile = k.SHELF_SPOT
+	sim.mode._arrive({"kind":"call","tile":p.tile,"cmd":["eat_pantry"]})
+	assert_true(is_equal_approx(k.amount("tofu"),1.0-k._ration_portion()))
+	assert_eq(k.amount("pickles"),1.0)
+	assert_true(p.hunger < 0.7)
+	assert_eq(p.done_events,done)
+	assert_false(k.eat_from_pantry(p))
+	var npc = sim.cast.filter(func(d): return d!=p and not d.is_down())[0]
+	npc._abort()
+	npc.hunger = 0.98
+	npc.tile = k.SHELF_SPOT
+	assert_true(k.candidates_for(npc,false,false).any(func(c): return c.key=="kitchen:pantry"))
+	var plan: Array = k.make_plan(npc,"kitchen:pantry")
+	k.stores.clear()
+	assert_false(plan.back().done.call(), "somebody else took the last portion")
+	assert_eq(npc.hunger,0.98)
+	k.receive("tofu", 1.0, 0.95)
+	assert_true(plan.back().done.call())
+	assert_true(npc.hunger<0.7)
+	H.stop(sim)

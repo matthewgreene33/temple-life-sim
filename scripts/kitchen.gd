@@ -825,6 +825,27 @@ func _ration_meal(d) -> Dictionary:
 	return batch
 
 
+## A pantry portion is independent of meal service. It never marks a meal
+## attended or uses a serving tray. Recheck the shelf and stores on arrival.
+func pantry_available(d) -> bool:
+	if not sim.temple_resilience_enabled or not _snack_ready(d) or d.hunger <= sim.cultivation.EMPTY_STOMACH:
+		return false
+	if sim.current_event().get("kind","") == "meal" or not _active_ration_meal().is_empty():
+		return false
+	return ration_location_safe() and _ration_ingredient() != ""
+
+
+func eat_from_pantry(d) -> bool:
+	if d.tile != SHELF_SPOT or not pantry_available(d):
+		return false
+	var key := _ration_ingredient()
+	if _use(key, _ration_portion(), SPOILED) < 0.0:
+		return false
+	d.hunger = maxf(0.0, d.hunger - 0.45)
+	sim.log_event("%s eats a portion of %s at the kitchen shelf." % [sim.link(d), INGREDIENTS[key].name], false)
+	return true
+
+
 func ration_available(d) -> bool:
 	var batch := _ration_meal(d)
 	return not batch.is_empty() and (hot_bowls() or _ration_ingredient() != "")
@@ -1293,6 +1314,8 @@ func candidates_for(d, night: bool, in_chores: bool) -> Array:
 		var batch := _ration_meal(d)
 		if not batch.is_empty() and d.attending.get(batch["ev"], false) and (hot_bowls() or _ration_ingredient() != ""):
 			c.append({"key": "kitchen:ration", "score": 1.07})
+		elif not has_tray(d) and pantry_available(d):
+			c.append({"key":"kitchen:pantry", "score":1.07})
 	var m: float = sim.minute_of_day()
 	var ev: Dictionary = sim.current_event()
 	var at_meal: bool = not ev.is_empty() and ev["kind"] == "meal"
@@ -1350,6 +1373,9 @@ func make_plan(d, key: String) -> Array:
 	match key:
 		"kitchen:serve_meal":
 			return _plan_meal_service(d)
+		"kitchen:pantry":
+			return [{"walk":SHELF_SPOT, "text":"Going to the kitchen shelf"},
+				{"act":"eat_ration", "mins":2.0, "text":"Getting food between meals", "done":eat_from_pantry.bind(d)}]
 		"kitchen:ration":
 			return [{"walk": SHELF_SPOT, "text": "Going to the kitchen shelf"},
 				{"act": "eat_ration", "mins": 2.0, "text": "Getting food at the shelf", "done": take_ration.bind(d)}]

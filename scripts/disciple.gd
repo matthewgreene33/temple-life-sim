@@ -436,7 +436,7 @@ func _auto_face(act: String) -> Vector2i:
 			return map.WELL
 		if map.objects.get(tile) == "seat":
 			return sim.kitchen._table_tile(tile)
-	if act in ["lift_tray", "eat_ration", "take_ration", "take_meal_tray", "pack_snack"] and tile == sim.kitchen.SHELF_SPOT:
+	if act in ["lift_tray", "eat_ration", "eat_pantry", "take_ration", "take_meal_tray", "pack_snack"] and tile == sim.kitchen.SHELF_SPOT:
 		for shelf in sim.kitchen.SHELF:
 			if tile.distance_squared_to(shelf) == 1:
 				return shelf

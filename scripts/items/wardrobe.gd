@@ -91,13 +91,39 @@ func transfer(d,action: String,uid: int) -> bool:
 	var g = sim.gear
 	if action == "wear":
 		return wear(d,uid)
-	if action == "store":
-		var h = g.hand_of(d)
-		if h == null or h.uid != uid or h.has("valuable") or used(d)+g._bulk(h)>CAPACITY:
+	if action == "store" or action.begins_with("store:"):
+		var slot := "hand" if action == "store" else action.trim_prefix("store:")
+		var h = null
+		match slot:
+			"hand": h = g.hand_of(d)
+			"offhand": h = g.offhand_of(d)
+			"sword", "scabbard":
+				var sc = g.scabbard_of(d)
+				if sc != null:
+					h = sc.item if slot == "scabbard" else sc.sword
+			"sleeve":
+				for pocket in g.sleeve_of(d):
+					if pocket.uid == uid:
+						h = pocket
+						break
+				slot = "sleeve:%d" % uid
+		if h == null or h.uid != uid or h.has("valuable"):
 			return false
-		if h.kind == "robe" and (h.get("owner",-1) != d.id or used(d)+1+h.pockets.size() > CAPACITY):
+		if h.kind == "robe" and h.get("owner",-1) != d.id:
 			return false
-		stored[d.id].append(g._take_off(d,"hand"))
+		var cost: int = g._bulk(h) + h.get("pockets",[]).size()
+		if slot == "scabbard" and g.sword_sheathed(d):
+			cost += 1
+		if used(d) + cost > CAPACITY:
+			return false
+		var removed = g._take_off(d,slot)
+		if removed == null:
+			return false
+		# As with a gear cabinet, stored blades sit alongside their scabbard.
+		if removed.get("sword") != null:
+			stored[d.id].append(removed.sword)
+		removed.erase("sword")
+		stored[d.id].append(removed)
 	else:
 		for it in stored[d.id]:
 			if it.uid != uid:

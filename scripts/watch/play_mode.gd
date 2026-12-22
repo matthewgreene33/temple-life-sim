@@ -1050,6 +1050,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			if sim.kitchen.ration_available(player):
 				add.call("Serving shelf", "Eat a bowl of " + sim.kitchen.meal.dish if sim.kitchen.hot_bowls() else "Take an emergency ration", func():
 					_order({"kind": "call", "tile": sim.kitchen.SHELF_SPOT, "cmd": ["take_ration"]}))
+			elif sim.kitchen.pantry_available(player):
+				add.call("Serving shelf", "Eat a portion from the pantry", func():
+					_order({"kind":"call","tile":sim.kitchen.SHELF_SPOT,"cmd":["eat_pantry"]}))
 		if obj == "stove":
 			var next_meal: Dictionary = _next_meal()
 			if next_meal.is_empty():
@@ -1109,10 +1112,6 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call("Laundry", "Wash held robe", func(): _order({"kind":"call","tile":sim.map.WELL_SIDE,"cmd":["wash_robe",robe_uid]}))
 		if t == player.bed_tile:
 			add.call("Your bed", "Lie down and sleep", func(): _order({"kind": "sleep", "tile": t}))
-			if sim.temple_resilience_enabled:
-				var padded: bool = player.clothing != "padded_robe"
-				add.call("Your chest", "Put on a padded robe" if padded else "Change into a lighter robe", func():
-					_order({"kind": "call", "tile": t, "cmd": ["change_robe", padded]}))
 		for owner in sim.cast:
 			if owner.bed_tile != t:
 				continue
@@ -1467,7 +1466,7 @@ func _arrive(o: Dictionary) -> void:
 			var action: String = cmd[0] if not cmd.is_empty() else o.kind
 			if action == "act" and not o.get("want", []).is_empty():
 				action = o.want[0]
-			if action in ["board", "well", "wash_robe", "take_ration", "take_meal_tray", "pack_snack"]:
+			if action in ["board", "well", "wash_robe", "eat_pantry", "take_ration", "take_meal_tray", "pack_snack"]:
 				player.turn_toward(player._auto_face(action))
 		if player.interaction_heading != before:
 			_journal_player_pose(false)
@@ -3208,6 +3207,9 @@ func _exec(c: String, a: Array):
 				player._start("share_snack",2.0,"Sharing a snack",func():
 					if sim.kitchen.share_snack(player,target,int(a[1])):
 						target.add_affection(player,0.1))
+		"eat_pantry":
+			if not watch and not sim.kitchen.eat_from_pantry(player):
+				_toast("No pantry portion is available for you here.")
 		"take_ration":
 			if not watch and not sim.kitchen.take_ration(player):
 				_toast("No ration is available for you here.")
