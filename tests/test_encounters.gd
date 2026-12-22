@@ -191,6 +191,7 @@ func test_promised_return_is_checked_in_person() -> void:
 	c.restitution.at_chest(n,friend,it.id)
 	assert_eq(r.state,"waiting")
 	assert_eq(s.word.make_plan(n,"word_verify")[0].walk,friend.bed_tile)
+	it.location = "carried" # a stale display label cannot override the verified deposit
 	n.tile = friend.bed_tile
 	c.restitution.at_chest(n,friend,it.id)
 	assert_eq(r.state,"verified")
@@ -203,6 +204,7 @@ func test_broken_return_only_restores_own_report() -> void:
 	s.mode.act("conversation_leave")
 	var r = c.restitution.cases.values().front()
 	assert_eq(s.word.make_plan(n,"word_verify")[0].walk,friend.bed_tile)
+	it.location = "chest" # a stale label cannot prove a return
 	assert_false(c.restitution.can_check(p,friend))
 	s.total_minutes = r.due
 	assert_true(c.restitution.can_check(p,friend))

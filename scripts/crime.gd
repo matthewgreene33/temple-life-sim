@@ -341,6 +341,8 @@ func candidates(d, night: bool) -> Array:
 	var c: Array = []
 	if d.get("gone"):
 		return c
+	if not night and sim.kin != null and not sim.kin.ghosts.guide_for(d).is_empty():
+		c.append({"key":"crime_guided_search", "score":0.91})
 	if not night and d.carrying != null and d.carrying.get("trophy",false) and d.carrying.owner == d.id:
 		if sim.wardrobe.used(d) < sim.wardrobe.CAPACITY:
 			c.append({"key":"crime_store_trophy","score":1.16})
@@ -400,6 +402,8 @@ func candidates(d, night: bool) -> Array:
 func make_plan(d, key: String) -> Array:
 	var sc: Dictionary = d.scheme
 	match key:
+		"crime_guided_search":
+			return sim.kin.ghosts.guide_plan(d)
 		"crime_return_valuable":
 			return _plan_ground_return(d)
 		"crime_collect_trophy":
@@ -739,6 +743,9 @@ func hide_loot(thief) -> void:
 		return
 	it["location"] = "hidden in " + st["name"] if not str(st["id"]).begins_with("mattress") else "hidden " + st["name"]
 	it["stash"] = st["id"]
+	var record := record_for(it)
+	if record.get("thief",-1) == thief.id:
+		record.hidden_at = {"tile":st.tile, "name":st.name, "container":container}
 	thief.carrying = null
 	sc["stage"] = "done"
 	stats["stashed"] += 1
@@ -1223,6 +1230,8 @@ func deposit_return(d, owner, it: Dictionary, line: String) -> bool:
 	it.missed = false
 	it.erase("set_down_by")
 	_finish_return(it, owner, line)
+	if sim.kin != null:
+		sim.kin.ghosts.on_return(it, d)
 	return true
 
 

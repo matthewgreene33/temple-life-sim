@@ -1010,6 +1010,10 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 	if map.is_indoor_floor(t):
 		add.call("Ground", "Inspect floor", sim.inspect_tile.bind(t))
 	if not watch:
+		var guide: Dictionary = sim.kin.ghosts.guide_for(player)
+		if not guide.is_empty() and guide.site.tile == t:
+			add.call("Ground","Search where %s pointed" % guide.name,func():
+				_order({"kind":"call","tile":t,"cmd":["guided_search",guide.id]}))
 		if obj == "statue":
 			var ft: String = sim.focus["short"]
 			add.call(ft, "Kneel and pray before it", func(): _order({"kind": "pray_focus"}))
@@ -3207,6 +3211,10 @@ func _exec(c: String, a: Array):
 				player._start("share_snack",2.0,"Sharing a snack",func():
 					if sim.kitchen.share_snack(player,target,int(a[1])):
 						target.add_affection(player,0.1))
+		"guided_search":
+			var guide: Dictionary = sim.kin.ghosts.guide_for(player)
+			if _can_move_items() and not guide.is_empty() and guide.id == int(a[0]) and player.tile == guide.site.tile:
+				player._start("search",3.0,"Searching %s" % guide.site.name,sim.kin.ghosts.recover.bind(player,guide.id))
 		"eat_pantry":
 			if not watch and not sim.kitchen.eat_from_pantry(player):
 				_toast("No pantry portion is available for you here.")

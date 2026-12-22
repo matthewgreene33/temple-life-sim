@@ -183,3 +183,80 @@ func test_letter_custody_from_bag_to_chest_is_real_and_idempotent() -> void:
 	assert_eq(sim.items.count(it),1)
 	assert_true(sim.item_world.integrity_errors().is_empty())
 	H.stop(sim)
+
+
+func test_guided_treasure_stays_at_its_site_until_player_searches() -> void:
+	var sim = _start()
+	var ghosts = sim.kin.ghosts
+	var p = sim.mode.player
+	p._abort()
+	var g: Dictionary = ghosts._raise_past(ghosts.past_dead[0])
+	g.helper = p.id
+	var it: Dictionary = g.item
+	var coins: int = p.coins
+	assert_true(sim.item_world.contains(it.item_id,g.site.container))
+	p.tile = sim.map.GATE_INSIDE
+	g.tile = p.tile
+	ghosts.try_settle_all()
+	ghosts.recover(p,g.id)
+	assert_eq(p.carrying,null)
+	assert_eq(g.state,"lingering")
+	p.tile = g.site.tile
+	p.pos = sim.map.tile_center(p.tile)
+	sim.mode.act("guided_search",[g.id])
+	assert_eq(p.activity,"search")
+	assert_eq(p.carrying,null)
+	p._do_activity(3.0)
+	assert_eq(g.state,"settled")
+	assert_eq(p.carrying,it)
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.pouch_of(p.id)))
+	assert_eq(sim.item_world.get_item(it.item_id).owner_id,p.id)
+	ghosts.recover(p,g.id)
+	assert_eq(p.coins,coins)
+	assert_eq(p.items.count(it),1)
+	assert_eq(sim.items.count(it),1)
+	assert_true(sim.item_world.integrity_errors().is_empty())
+	H.stop(sim)
+
+
+func test_guided_theft_requires_the_real_stash_then_the_owner_chest() -> void:
+	var sim = _start()
+	var ghosts = sim.kin.ghosts
+	sim.total_minutes = 820.0
+	var group: Array = sim.cast.filter(func(d): return d != sim.mode.player and not d.items.is_empty())
+	var thief = group[0]
+	var owner = group[1]
+	var finder = group[2]
+	for d in [thief,owner,finder]:
+		d._abort()
+	var it = owner.items[0]
+	var st = sim.crime.stashes[0]
+	sim.crime._new_record(thief,owner,it,"empty_room")
+	assert_true(sim.item_world.move(it.item_id,sim.item_world.pouch_of(thief.id),thief.id,"steal"))
+	thief.carrying = it
+	thief.scheme = {"type":"steal","target":owner.id,"stash":st}
+	assert_false(ghosts.reasons_for(thief,"illness",null).any(func(r): return r.business=="guide"))
+	thief.tile = st.tile
+	sim.crime.hide_loot(thief)
+	var reasons = ghosts.reasons_for(thief,"illness",null).filter(func(r):return r.business=="guide")
+	assert_eq(reasons.size(),1)
+	var g = ghosts._raise(thief,reasons[0])
+	g.helper = finder.id
+	var plan = finder.make_plan("crime_guided_search")
+	assert_eq(plan[0].walk,st.tile)
+	finder.tile = sim.map.GATE_INSIDE
+	plan.back().done.call()
+	assert_eq(finder.carrying,null)
+	finder.tile = st.tile
+	plan.back().done.call()
+	assert_eq(finder.carrying,it)
+	assert_eq(g.state,"lingering")
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.pouch_of(finder.id)))
+	sim.crime._deliver_ground_valuable(finder,owner,it.id)
+	assert_eq(g.state,"lingering")
+	finder.tile = owner.bed_tile
+	sim.crime._deliver_ground_valuable(finder,owner,it.id)
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.chest_of(owner.id)))
+	assert_eq(g.state,"settled")
+	assert_true(sim.item_world.integrity_errors().is_empty())
+	H.stop(sim)

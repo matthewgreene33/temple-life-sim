@@ -347,9 +347,9 @@ func _ready() -> void:
 	clans = ClanAdapter.new(self)
 	kin = Kin.new()
 	add_child(kin)
-	kin.setup(self)
 	item_world = ItemWorld.new(1)
 	item_world.adopt_cast(cast)
+	kin.setup(self)
 	gear = Gear.new()
 	add_child(gear)
 	move_child(gear, outdoors.get_index() + 1)   # things on the ground draw under people

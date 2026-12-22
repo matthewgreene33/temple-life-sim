@@ -144,7 +144,12 @@ func at_chest(d, owner, item_id: int) -> Array:
 			if r.witness != d.id or r.owner != owner.id or r.kind != "return" or sim.total_minutes < r.due or not _live(r):
 				continue
 			var original = sim.crime._item_by_id(r.item)
-			var found: bool = original != null and original.location == "chest" and original.owner == owner.id and sim.item_world.get_item(original.item_id).holder == sim.item_world.chest_of(owner.id)
+			if original == null:
+				continue
+			var physical = sim.item_world.get_item(original.get("item_id",""))
+			if physical == null:
+				continue
+			var found: bool = physical.owner_id == owner.id and sim.crime.keepsake_at(original,sim.item_world.chest_of(owner.id))
 			_close(r,"verified" if found else "missing")
 			sim.log_event("%s checks %s’s chest. The %s %s." % [sim.link(d),sim.link(owner),original.name,"is there" if found else "is missing"],true)
 	return []
