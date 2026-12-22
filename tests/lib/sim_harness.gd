@@ -52,8 +52,17 @@ static func escort_lives(sim: Node) -> int:
 static func stop(sim: Node) -> void:
 	GameSetup.reset()   # a test that set up a New Game must not change the next test's Season
 	if is_instance_valid(sim):
+		# A fight still running holds combat.gd and combat.gd holds the fight, so neither is freed
+		# and the engine reports leaked resources at exit (another error run.sh fails on).
+		if sim.combat != null:
+			sim.combat.fights.clear()
+			sim.combat.beast_battle = null   # everyone fighting the beast: the same kind of loop
+		# Hold the 3D meshes until their instances are gone. Freed in the other order, the headless
+		# renderer prints 'Parameter "m" is null' for each one, which run.sh counts as a failure.
+		var meshes: Array = sim.find_children("*", "MeshInstance3D", true, false).map(func(n): return n.mesh)
 		sim.get_parent().remove_child(sim)
 		sim.free()
+		meshes.clear()
 
 
 static func in_bounds(t: Vector2i) -> bool:
