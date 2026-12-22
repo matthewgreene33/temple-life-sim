@@ -1,6 +1,15 @@
 # Temple Life Sim — Living Temple development handoff
 **Checkpoint: December 22, 2026.** Development branch `living-temple`, draft PR [#68](https://github.com/matthewgreene33/temple-life-sim/pull/68). Do not merge, publish an executable, or release without Matthew's explicit instruction. The user authorized pushing this source checkpoint, not a release.
 
+## Latest verified checkpoint
+
+Source 4e9329af8fef1c97bd3b013cb243c7048c8dfd33 fixed the minute-2040
+letter failure and the missing player stop in the journal. Read the latest
+section of living-temple-validation.md and SIMULATION_INTEGRITY.md. Earlier
+"in progress" notes below describe older revisions. Continue enforcing shared
+custody and physical action completion. Keep the release gate open until
+the entire suite and Windows playtest finish.
+
 ## Read this first
 
 Matthew is creative/artistic lead; the development assistant is responsible for reliable simulation, engineering, testing, and continuity. The current mandate is **deeper, not wider**. Do not replace existing art or invent new rules without reason. Preserve Dot's integrated work. Never claim that a narrative line proves an event: corroborate it against actual entities, item identities, location, time, relationships or structured facts. Mark rumors, guesses, lies and bluffs separately. If a feature is not simulated, say so.

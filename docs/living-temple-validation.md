@@ -258,3 +258,21 @@ it is not clean evidence. The worktree was then imported normally and the
 latest-source strict rerun started. The older release gate was interrupted
 at parse to avoid spending time certifying superseded code. Full completion
 and graphical release playtesting are not certified.
+
+### Verified mail and arrival checkpoint 4e9329a
+
+Godot 4.8 strict watch, seed 4242, reached Descent on Day 7 at minute
+9660. The minute-by-minute audit completed and all eight snapshots had
+empty error arrays. The feed recorded 1,781 entries. The independent
+transfer trace recorded 17 porter-bag to chest deliveries, including six
+at minute 2040 where the previous revision failed. Final snapshot contained
+45 registered items in containers, 88 gear objects, 38 washes, 31 shared
+memories and 16 callbacks. No theft transfer was observed in this run.
+These are summarized observations from the test environment.
+
+The five focused checks passed, including forged letters, debt, full-chest
+retry, duplicate delivery, the 964-minute exact journal replay and the
+six-minute active outdoor excursion replay. The older test driver still
+warns about its obsolete broom command. Mail delivery is a scheduled
+inventory transfer. The porter does not yet walk to each bed. The previous
+full gate was stopped after 41 passing tests when the source changed.
