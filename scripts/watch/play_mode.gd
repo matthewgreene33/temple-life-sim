@@ -946,6 +946,10 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Take control of %s" % who.short_name(), func(): act("take_over", [who.id]))
 		if not watch:
 			add.call(title, "Talk to %s" % who.short_name(), func(): _order({"kind": "talk", "who": who}))
+			var snack: Dictionary = sim.kitchen.snack_slot(player)
+			if not snack.is_empty():
+				var snack_uid: int = snack.item.uid
+				add.call(title,"Share your packed snack",func(): _order({"kind":"call","who":who,"cmd":["share_snack",who.id,snack_uid]}))
 			if sim.outdoors.can_drag(player, who):
 				add.call(title, "Drag", func(): _order({"kind": "call", "who": who,
 					"cmd": ["drag_person", who.id]}))
@@ -1028,6 +1032,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				elif obj == "seat":
 					add.call(ttl, "Sit here", func(): _order({"kind": "sit", "tile": seat_t}))
 		if obj == "stove" or t == sim.kitchen.SHELF_SPOT or t in sim.kitchen.SHELF:
+			if sim.kitchen.snack_stock() and sim.kitchen.snack_slot(player).is_empty():
+				add.call("Serving shelf","Pack a pickle snack",func(): _order({"kind":"call","tile":sim.kitchen.SHELF_SPOT,"cmd":["pack_snack"]}))
 			if sim.kitchen.tray_available() and not sim.kitchen.has_tray(player):
 				add.call("Serving shelf", "Take a meal tray", func():
 					_order({"kind": "call", "tile": sim.kitchen.SHELF_SPOT, "cmd": ["take_meal_tray"]}))
@@ -1555,6 +1561,10 @@ func _gear_cmd(a: Array) -> void:
 
 
 func _self_gear_menu(add: Callable, title: String) -> void:
+	var snack: Dictionary = sim.kitchen.snack_slot(player)
+	if not snack.is_empty():
+		var uid: int = snack.item.uid
+		add.call(title,"Eat packed snack",func(): act("eat_snack",[uid]))
 	var g = sim.gear
 	if g.offhand_of(player) != null:
 		add.call(title, "Ready the %s" % g.offhand_of(player).name, func(): act("gear", ["swap"]))
@@ -3133,6 +3143,20 @@ func _exec(c: String, a: Array):
 		"take_meal_tray":
 			if not watch and not sim.kitchen.take_meal_tray(player):
 				_toast("There's no tray you can take here.")
+		"pack_snack":
+			if _can_move_items() and player.tile==sim.kitchen.SHELF_SPOT:
+				player._start("pack_snack",2.0,"Packing a snack",func():
+					if not sim.kitchen.pack_snack(player):
+						_toast("No fresh snack or no room to carry it."))
+		"eat_snack":
+			if _can_move_items():
+				player._start("eat_snack",2.0,"Eating a snack",sim.kitchen.eat_snack.bind(player,int(a[0])))
+		"share_snack":
+			var target = _who(a[0])
+			if _can_move_items() and target!=null:
+				player._start("share_snack",2.0,"Sharing a snack",func():
+					if sim.kitchen.share_snack(player,target,int(a[1])):
+						target.add_affection(player,0.1))
 		"take_ration":
 			if not watch and not sim.kitchen.take_ration(player):
 				_toast("No ration is available for you here.")

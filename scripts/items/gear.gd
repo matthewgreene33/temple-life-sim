@@ -26,6 +26,7 @@ const KINDS := {
 	"scabbard": {"name": "scabbard", "small": false, "worn": true},
 	"talisman": {"name": "talisman", "small": true},
 	"pill": {"name": "pill", "small": true},
+	"snack": {"name": "packed pickle snack", "small": true},
 	"rat_bane": {"name": "rat bane dose", "small": true},
 	"wet_rag": {"name": "wet rag", "small": true},
 	"letter": {"name": "letter", "small": true},

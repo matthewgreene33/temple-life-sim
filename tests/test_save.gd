@@ -216,3 +216,20 @@ func test_obligations_replay_reserved_coin() -> void:
 	assert_eq(restored.mode.player.coins,before-1)
 	assert_eq(restored.conversations.obligations.jobs,expected)
 	H.stop(restored)
+
+
+func test_physical_custody_and_animal_state_affect_save_check() -> void:
+	var sim = H.start(tree,819)
+	var d = sim.cast.filter(func(x):return x.role=="outer")[0]
+	var f0 := SeasonSave.fingerprint(sim)
+	var bucket: Dictionary = sim.gear.make("bucket")
+	sim.gear.hands[d.id] = bucket
+	assert_ne(SeasonSave.fingerprint(sim),f0,"carried gear affects replay integrity")
+	var f1 := SeasonSave.fingerprint(sim)
+	bucket["garden_water"] = 3
+	assert_ne(SeasonSave.fingerprint(sim),f1,"the water in the bucket affects replay integrity")
+	var f2 := SeasonSave.fingerprint(sim)
+	var pet = sim.animals.adopt(d,"stray cat","Momo")
+	assert_not_null(pet)
+	assert_ne(SeasonSave.fingerprint(sim),f2,"the pet affects replay integrity")
+	H.stop(sim)

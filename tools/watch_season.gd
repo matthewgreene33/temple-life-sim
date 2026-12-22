@@ -212,6 +212,7 @@ func _count_item(item, seen: Dictionary, errors: Array) -> void:
 	seen[item.uid] = true
 	for pocket in item.get("pockets",[]):
 		_count_item(pocket,seen,errors)
+	_count_item(item.get("sword"),seen,errors)
 
 
 func _audit(sim) -> Dictionary:
@@ -228,13 +229,34 @@ func _audit(sim) -> Dictionary:
 		_count_item(item,seen,errors)
 	for sc in g.scabbards.values():
 		_count_item(sc.item,seen,errors)
-		_count_item(sc.sword,seen,errors)
+		if sc.item.get("sword") == null:
+			_count_item(sc.sword,seen,errors)
 	for d in sim.cast:
 		if sim.wardrobe.used(d)>sim.wardrobe.CAPACITY:
 			errors.append("overfull chest %d" % d.id)
-		if d.carrying != null and sim.item_world.get_item(d.carrying.item_id).holder != sim.item_world.pouch_of(d.id):
-			errors.append("pouch disagreement %d" % d.id)
+		if d.carrying != null:
+			var carried = sim.item_world.get_item(d.carrying.item_id)
+			if carried == null or carried.holder != sim.item_world.pouch_of(d.id):
+				errors.append("pouch disagreement %d" % d.id)
+	var animals := []
+	var owners := {}
+	for a in sim.animals.all:
+		animals.append({"name":a.pet_name,"kind":a.kind,"owner":a.owner_id,"temple":a.temple,"tile":[a.tile.x,a.tile.y],"lessons":a.lessons,"mourning":a.mourning_until>0.0})
+		if a.owner_id>=0:
+			if owners.has(a.owner_id):
+				errors.append("duplicate pet owner %d" % a.owner_id)
+			owners[a.owner_id]=a
+	for d in sim.cast:
+		if d.mind!=null and not d.dead and (d.mind.pet!="") != owners.has(d.id):
+			errors.append("pet ownership disagreement %d" % d.id)
+	var held := {}
+	for container in sim.item_world.containers.values():
+		for iid in container.items:
+			var it = sim.item_world.get_item(iid)
+			if it==null or it.holder!=container.id or held.has(iid):
+				errors.append("keepsake custody disagreement %s" % iid)
+			held[iid]=true
 	var c = sim.conversations
-	return {"unique_gear":seen.size(),"errors":errors,"washed":sim.wardrobe.washed,
+	return {"animals":animals,"keepsakes_in_containers":held.size(),"unique_gear":seen.size(),"errors":errors,"washed":sim.wardrobe.washed,
 		"memories":c.history.serial,"callbacks":c.history.conversations,"recent":c.history.entries,
 		"plans":c.threads.plans,"promises":c.obligations.jobs,"restitution":c.restitution.cases}

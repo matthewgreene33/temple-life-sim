@@ -67,6 +67,32 @@ static func label_for(sim) -> String:
 	return "%s, Day %d, %s" % [temple_name, sim.day(), sim.fmt_time(sim.minute_of_day())]
 
 
+# Gear checks retain only values, never a live node or object identity.
+static func _gear_item(it) -> Array:
+	if it==null:
+		return []
+	var pockets: Array = []
+	for p in it.get("pockets",[]):
+		pockets.append(_gear_item(p))
+	return [it.uid,it.kind,it.name,it.get("garden_water",0),it.get("expires",0),it.get("dirty",false),pockets,_gear_item(it.get("sword"))]
+
+
+static func _gear_custody(g) -> Array:
+	var result := []
+	for slots in [g.hands,g.offhands,g.robes]:
+		var ids: Array = slots.keys()
+		ids.sort()
+		result.append(ids.map(func(id): return [id,_gear_item(slots[id])]))
+	for id in g.scabbards:
+		var sc = g.scabbards[id]
+		result.append(["scabbard",id,_gear_item(sc.item),_gear_item(sc.sword)])
+	for t in g.ground:
+		result.append(["ground",t,g.ground[t].map(func(it):return _gear_item(it))])
+	for t in g.containers:
+		result.append(["container",t,g.containers[t].items.map(func(it):return _gear_item(it))])
+	return result
+
+
 ## What a replay must reproduce: the clock, the random stream, the feed count and everyone's state.
 static func fingerprint(sim) -> String:
 	var h: Array = [sim.steps, str(sim.rng.state), sim._feed_n]
@@ -74,6 +100,13 @@ static func fingerprint(sim) -> String:
 		h.append([d.id, d.tile.x, d.tile.y, d.coins, int(d.mood * 1000.0), int(d.health() * 1000.0)])
 	if sim.wardrobe != null:
 		h.append([sim.gear.robes,sim.wardrobe.stored,sim.wardrobe.washed,sim.wardrobe.duty])
+	if sim.gear != null:
+		h.append(_gear_custody(sim.gear))
+	if sim.animals != null:
+		h.append([str(sim.animals.rng.state),sim.animals.all.map(func(a):
+			return [a.kind,a.pet_name,a.owner_id,a.temple,a.tile,a.anchor,a.lessons,a.stay_until,a.leave_at,a.mourning_until,a.seeker])])
+	if sim.item_world != null:
+		h.append(sim.item_world.to_dict())
 	if sim.live_confrontations:
 		h.append([sim.word.confrontations, sim.word.cases, sim.law.sentences])
 	if sim.temple_resilience_enabled:

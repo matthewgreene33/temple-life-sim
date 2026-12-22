@@ -57,12 +57,12 @@
   "values": {
    "friendship": 1
   },
-  "text": "Sharing a bun with {partner}",
+  "text": "Sharing a packed snack with {partner}",
   "lines": [
    "Half for you. Bigger half.",
    "Eat! You look like a stick."
   ],
-  "log": "{who} shares a bun with {partner}."
+  "log": ""
  },
  {
   "id": "flatter",

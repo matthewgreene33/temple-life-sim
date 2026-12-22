@@ -375,6 +375,8 @@ func _period_ok(when: String, night: bool, chores: bool) -> bool:
 
 func _req_ok(a: Dictionary) -> bool:
 	var req: Dictionary = a["req"]
+	if a["id"]=="share_food" and sim.kitchen.snack_slot(d).is_empty():
+		return false
 	for t in req.get("min", {}).keys():
 		if tv(t) < float(req["min"][t]):
 			return false

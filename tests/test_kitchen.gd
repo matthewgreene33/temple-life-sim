@@ -320,3 +320,34 @@ func test_rat_bane_has_a_woodshed_source_without_a_medicine_hall() -> void:
 	assert_true(k.take_bane(player), "the fallback dispenses the same item")
 	assert_true(k.carries_bane(player), "the player can carry the fallback dose")
 	H.stop(sim)
+
+
+func test_real_snack_requires_stock_capacity_and_presence() -> void:
+	var sim = H.start(tree,819)
+	var k = sim.kitchen
+	var d = sim.cast.filter(func(x):return x.role=="outer")[0]
+	var friend = sim.cast.filter(func(x):return x.role=="outer" and x!=d)[0]
+	d.asleep = false
+	friend.asleep = false
+	d.tile = sim.map.GATE_INSIDE
+	var initial: float = k.amount("pickles")
+	assert_false(k.pack_snack(d),"cannot pack a snack from across the temple")
+	d.tile = k.SHELF_SPOT
+	assert_true(k.pack_snack(d),"pack a real portion from the shelf")
+	assert_true(k.amount("pickles")<initial,"ingredients leave the jar")
+	var source: Dictionary = k.snack_slot(d)
+	assert_false(source.is_empty(),"snack has its own item identity")
+	var uid: int = source.item.uid
+	friend.tile = sim.map.GATE_INSIDE
+	assert_false(k.share_snack(d,friend,uid),"cannot share from a distance")
+	assert_false(k.snack_slot(d,uid).is_empty(),"failed handoff preserves snack")
+	friend.tile = d.tile
+	d.hunger = 0.7
+	friend.hunger = 0.7
+	assert_true(k.share_snack(d,friend,uid),"both eat the same physical portion")
+	assert_true(d.hunger<0.7 and friend.hunger<0.7,"both hunger values change")
+	assert_true(k.snack_slot(d,uid).is_empty(),"the actual snack is gone")
+	assert_false(k.share_snack(d,friend,uid),"cannot consume it twice")
+	k.stores = []
+	assert_false(k.pack_snack(d),"no ingredient means no snack")
+	H.stop(sim)

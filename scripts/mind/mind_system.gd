@@ -279,6 +279,9 @@ func finish_action(d, a: Dictionary, partner) -> void:
 			d.say(m.voiced("Eh? Where did %s go?" % partner.given_name if why == "gone" else "Hm. Not now."))
 			m.today[a["id"]] = int(m.today.get(a["id"], 0)) + 1
 			return
+	if a["id"]=="share_food" and not sim.kitchen.share_snack(d,partner):
+		m.today[a.id] = int(m.today.get(a.id,0))+1
+		return
 	if a.get("outcome")=="pet_train" and (sim.get("animals")==null or not sim.animals.practise(d)):
 		m.today[a.id] = int(m.today.get(a.id,0))+1
 		return
@@ -341,9 +344,9 @@ func presence_problem(d, a: Dictionary, partner) -> String:
 	var need := presence_range(a)
 	if need < 0:
 		return ""
-	if partner == null or partner.is_down() or partner.fight != null:
+	if partner == null or partner.dead or partner.gone or partner.is_down() or partner.fight != null:
 		return "gone"
-	if _dist(d, partner) > need:
+	if _dist(d, partner) > need or (need in [3,9] and not sim.map.in_view(d.tile,partner.tile)):
 		return "gone"
 	if a["partner"] == "sleeper" and not partner.asleep:
 		return "busy"

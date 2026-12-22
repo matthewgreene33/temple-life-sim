@@ -549,8 +549,9 @@ func add_affection(other, amount: float) -> void:
 	var before: float = r["affection"]
 	r["affection"] = clampf(before + amount, -1.0, 1.0)
 	if before < 0.3 and r["affection"] >= 0.3:
-		sim.log_event("%s and %s are become friends." % [sim.link(self), sim.link(other)], true)
-		add_memory("Became friends with %s." % other.short_name(), 0.5)
+		if float(other.rel_to(id)["affection"]) >= 0.3:
+			sim.log_event("%s and %s become friends." % [sim.link(self), sim.link(other)], true)
+		add_memory("Started thinking of %s as a friend." % other.short_name(), 0.5)
 
 
 func add_grudge(other, amount: float, reason: String) -> void:

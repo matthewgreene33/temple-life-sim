@@ -725,6 +725,85 @@ func _ration_ingredient() -> String:
 	return ""
 
 
+# A portable snack is a real ready-to-eat portion, drawn from the preserved food jar.
+# It lives in Gear like any other small object and may be moved, dropped, or stolen.
+func snack_stock() -> bool:
+	var fresh := 0.0
+	for b in stores:
+		if b.key == "pickles" and float(b.fresh) >= SPOILED:
+			fresh += float(b.qty)
+	return fresh >= _ration_portion() * 0.5
+
+
+func snack_slot(d, uid: int = -1) -> Dictionary:
+	for slot in ["hand", "offhand"]:
+		var it = sim.gear.hand_of(d) if slot == "hand" else sim.gear.offhand_of(d)
+		if _usable_snack(it,uid):
+			return {"slot":slot,"item":it}
+	for it in sim.gear.sleeve_of(d):
+		if _usable_snack(it,uid):
+			return {"slot":"sleeve:%d" % it.uid,"item":it}
+	return {}
+
+
+func _usable_snack(it, uid: int) -> bool:
+	return it != null and it.kind == "snack" and (uid < 0 or it.uid == uid) and float(it.get("expires",0)) > sim.total_minutes
+
+
+func _snack_ready(d) -> bool:
+	return d!=null and not d.dead and not d.down and not d.gone and not d.asleep and d.fight==null
+
+
+func pack_snack(d, from_cook := false) -> bool:
+	if not _snack_ready(d) or not snack_stock() or not snack_slot(d).is_empty() or not ration_location_safe():
+		return false
+	if from_cook:
+		var c = cook()
+		if not _snack_ready(c) or d.tile.distance_to(c.tile)>3.0 or not map.in_view(d.tile,c.tile) or map.room_at(d.tile) not in ["kitchen","refectory"] or map.room_at(c.tile) not in ["kitchen","refectory"]:
+			return false
+		if d.tile.distance_to(SHELF_SPOT)>7.0:
+			return false
+	elif d.tile != SHELF_SPOT:
+		return false
+	var it = sim.gear.make("snack")
+	it["expires"] = sim.total_minutes + 1440.0
+	var where: String = sim.gear.receive(d,it)
+	if where == "":
+		return false
+	_use("pickles",_ration_portion()*0.5,SPOILED)
+	sim.gear._changed()
+	sim.log_event("%s packs a pickle snack from the kitchen stores." % sim.link(d), false)
+	return true
+
+
+func eat_snack(d, uid: int = -1) -> bool:
+	if not _snack_ready(d):
+		return false
+	var source := snack_slot(d,uid)
+	if source.is_empty():
+		return false
+	sim.gear._take_off(d,source.slot)
+	sim.gear._changed()
+	d.hunger = maxf(0.0,d.hunger-0.22)
+	sim.log_event("%s eats a packed pickle snack." % sim.link(d),false)
+	return true
+
+
+func share_snack(d, partner, uid: int = -1) -> bool:
+	if d==partner or not _snack_ready(d) or not _snack_ready(partner) or d.tile.distance_to(partner.tile)>2.0 or not map.in_view(d.tile,partner.tile):
+		return false
+	var source := snack_slot(d,uid)
+	if source.is_empty():
+		return false
+	# Share a single item, immediately eaten together. No second item or pantry debit.
+	sim.gear._take_off(d,source.slot)
+	sim.gear._changed()
+	d.hunger = maxf(0.0,d.hunger-0.11)
+	partner.hunger = maxf(0.0,partner.hunger-0.11)
+	sim.log_event("%s shares a packed pickle snack with %s." % [sim.link(d),sim.link(partner)],true)
+	return true
+
+
 func _active_ration_meal() -> Dictionary:
 	for ev in sim.events_today:
 		if ev["kind"] != "meal":
@@ -1248,7 +1327,9 @@ func candidates_for(d, night: bool, in_chores: bool) -> Array:
 				c.append({"key": "kitchen:" + chore, "score": 0.35 + 0.3 * d.tv("kindness")})
 
 	# Sweet-talking the cook for a snack.
-	if free and not at_meal and not begged.has(d.id):
+	if free and d.hunger>0.6 and not snack_slot(d).is_empty():
+		c.append({"key":"kitchen:eat_snack","score":0.93})
+	if free and not at_meal and not begged.has(d.id) and snack_stock() and snack_slot(d).is_empty():
 		var k = cook()
 		if k != null and not k.asleep and not k.down and map.room_at(k.tile) in ["refectory", "kitchen"]:
 			var want: float = 0.1 + 0.35 * d.hunger + 0.3 * d.tv("greed") + 0.1 * d.tv("sociability") + d._jitter("beg")
@@ -1295,6 +1376,8 @@ func make_plan(d, key: String) -> Array:
 				p.append({"act": "fill_lamp", "mins": 1.5, "text": "Filling and lighting a lamp", "done": _filled_lamp.bind(d, i)})
 			p.append({"call": _lamps_finished.bind(d)})
 			return p
+		"kitchen:eat_snack":
+			return [{"act":"eat_snack","mins":2.0,"text":"Eating a packed snack","done":eat_snack.bind(d)}]
 		"kitchen:beg":
 			var k = cook()
 			if k == null:
@@ -1439,9 +1522,10 @@ func _begged(d) -> void:
 	_say(d, "beg")
 	var chance: float = 0.25 + 0.6 * float(k.rel_to(d.id)["affection"]) + 0.2 * d.tv("sociability") - 0.15 * k.tv("honesty") + 0.1 * k.tv("kindness")
 	_kitchen_chat(d)
-	if sim.roll(d, chance):
+	if sim.roll(d, chance) and pack_snack(d,true):
 		_say(k, "give")
-		d.hunger = maxf(0.0, d.hunger - 0.3)
+		if d.tv("kindness")<0.55 or d.hunger>0.6:
+			eat_snack(d)
 		d.mood = minf(1.0, d.mood + 0.1)
 		d.add_affection(k, 0.08)
 		k.add_affection(d, 0.05)
