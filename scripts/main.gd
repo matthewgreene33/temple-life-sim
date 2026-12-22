@@ -947,6 +947,23 @@ func _on_env_event(kind: String, data: Dictionary) -> void:
 			log_event("[b]%s is overcome by %s and goes Down.[/b]" % [link(p), why], true)
 
 
+## Dynamic legacy objects use one creation boundary. No holder/title mirror
+## or narrative publication may appear until the physical identity exists.
+func register_legacy_item(legacy: Dictionary, container: String) -> bool:
+	if not legacy.has("id") or legacy.has("item_id") or items.any(func(it): return it.id == legacy.id):
+		return false
+	var Item = preload("res://scripts/items/item.gd")
+	var physical = Item.from_legacy(legacy,item_world.season)
+	if not item_world.spawn(physical,container):
+		return false
+	legacy.item_id = physical.id
+	items.append(legacy)
+	var owner = by_id.get(int(legacy.get("owner",-1)))
+	if owner != null:
+		owner.items.append(legacy)
+	return true
+
+
 # ---------------------------------------------------------------- feed
 
 ## The one way any system ends the Season (systems-map.md §1). kind: "descent" or "ruin".

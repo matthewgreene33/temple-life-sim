@@ -146,3 +146,40 @@ func test_debt_gets_paid() -> void:
 
 func assert_gt_anger(now: float, before: float) -> void:
 	assert_true(now > before, "an unsettled ghost grows angrier each night (%.2f -> %.2f)" % [before, now])
+
+
+func test_letter_custody_from_bag_to_chest_is_real_and_idempotent() -> void:
+	var sim = _start()
+	var d = sim.mode.player
+	var letters = sim.kin.letters
+	var l: Dictionary = letters.compose(d,"gift")
+	assert_false(l.is_empty())
+	var it: Dictionary = l.item
+	var id: String = it.item_id
+	assert_true(sim.item_world.contains(id,letters.PORTER_BAG))
+	assert_true(sim.items.has(it))
+	assert_eq(sim.item_world.get_item(id).owner_id,d.id)
+	assert_false(sim.mode.chest_contents(d).has(it))
+	sim.crime.check_chest(d)
+	assert_false(it.missed,"undelivered mail is not a missing possession")
+	var before: int = sim.wardrobe.used(d)
+	var fillers: Array = []
+	while sim.wardrobe.used(d) < sim.wardrobe.CAPACITY:
+		var filler: Dictionary = sim.gear.make("robe")
+		sim.wardrobe.stored[d.id].append(filler)
+		fillers.append(filler)
+	assert_false(letters._deliver(l),"full chest cannot accept the letter")
+	assert_eq(l.state,"bag")
+	assert_false(l.read_by.has(d.id))
+	assert_true(sim.item_world.contains(id,letters.PORTER_BAG))
+	for filler in fillers:
+		sim.wardrobe.stored[d.id].erase(filler)
+	assert_eq(sim.wardrobe.used(d),before)
+	assert_true(letters._deliver(l))
+	assert_true(sim.item_world.contains(id,sim.item_world.chest_of(d.id)))
+	assert_eq(l.state,"read")
+	assert_true(l.read_by.has(d.id))
+	assert_false(letters._deliver(l),"second delivery cannot duplicate the item or effects")
+	assert_eq(sim.items.count(it),1)
+	assert_true(sim.item_world.integrity_errors().is_empty())
+	H.stop(sim)

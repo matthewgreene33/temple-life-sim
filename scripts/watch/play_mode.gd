@@ -607,12 +607,7 @@ func _process(delta: float) -> void:
 		if player.tile != b_tile or player.facing != b_face or player.moving != b_moving or player.activity != b_act:
 			# Walking happens in real time; the journal keeps where it left the sim (for loading):
 			# the tile, and the spot in pixels that the NPCs steer round.
-			var at := Vector2i(roundi(player.pos.x), roundi(player.pos.y))
-			player.pos = Vector2(at)
-			player.journal_pos = player.pos
-			_record("mv", [player.tile.x, player.tile.y, player.facing.x, player.facing.y,
-				PlayerCharacter.NO_STEP.x, PlayerCharacter.NO_STEP.y, b_act != "" and player.activity == "",
-				at.x, at.y, player.moving])
+			_journal_player_pose(b_act != "" and player.activity == "")
 		if dir != Vector2.ZERO:
 			detached = false
 			sim.follow = false
@@ -620,6 +615,16 @@ func _process(delta: float) -> void:
 		knowledge.update(delta * float(sim.speed()))
 	director.update(delta)
 	_check_reminders()
+
+
+## Movement state is part of the journaled action precondition. A command
+## dispatched at arrival must replay after the stop, not while still walking.
+func _journal_player_pose(aborted: bool) -> void:
+	var at := Vector2i(roundi(player.pos.x),roundi(player.pos.y))
+	player.pos = Vector2(at)
+	player.journal_pos = player.pos
+	_record("mv",[player.tile.x,player.tile.y,player.facing.x,player.facing.y,
+		PlayerCharacter.NO_STEP.x,PlayerCharacter.NO_STEP.y,aborted,at.x,at.y,player.moving])
 
 
 func _held_direction() -> Vector2:
@@ -1423,12 +1428,20 @@ func _auto_direction() -> Vector2:
 		return Vector2.ZERO
 	var o := _pending
 	_pending = {}
+	var was_moving: bool = player.moving
 	player.moving = false   # arrived: standing, not walking
+	if was_moving:
+		_journal_player_pose(false)  # before journaling the action itself
 	_arrive(o)
 	return Vector2.ZERO
 
 
 func _arrive(o: Dictionary) -> void:
+	if o.has("tile"):
+		var distance: int = sim.crime.dist(player.tile,o.tile)
+		if distance > (1 if o.get("near",false) else 0):
+			_toast("You have not reached that spot.")
+			return
 	match o["kind"]:
 		"walk":
 			return

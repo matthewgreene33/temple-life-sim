@@ -1096,12 +1096,8 @@ func give_trophy(d, b, kind: String) -> Dictionary:
 		"beast_seed": b.seed_value, "claimed": false}
 	var ground_id := "ground:" + str(tile)
 	sim.item_world.add_container(ground_id,"ground")
-	var physical = Item.from_legacy(it,sim.item_world.season)
-	if not sim.item_world.spawn(physical,ground_id):
+	if not sim.register_legacy_item(it,ground_id):
 		return {}
-	it.item_id = physical.id
-	d.items.append(it)
-	sim.items.append(it)
 	var drop: Dictionary = sim.gear.make("keepsake")
 	drop.name = it.name
 	drop.valuable = it

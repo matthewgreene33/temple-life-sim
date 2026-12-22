@@ -901,6 +901,9 @@ func share_gossip(teller, listener) -> void:
 ## Owners check their chest (and what they wear) at bedtime.
 func check_chest(d) -> void:
 	for it in d.items:
+		# An incoming letter has not yet entered the recipient's possessions.
+		if it.get("awaiting_delivery",false):
+			continue
 		# An awarded trophy still lying on the battlefield was never in this chest.
 		if it.get("trophy",false) and not it.get("claimed",false) and it.location=="on the ground":
 			continue
