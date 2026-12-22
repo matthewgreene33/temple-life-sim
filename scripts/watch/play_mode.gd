@@ -849,12 +849,15 @@ func check_conversation() -> void:
 		_end_conversation()
 
 
-func _interact() -> void:
+func _interact(wanted: Array = []) -> void:
 	if watch:
 		_toast("You are watching. Press P to take control of %s." % player.short_name())
 		return
 	var dragging: bool = player.is_dragging()
-	var kind: String = act("interact", [player.facing.x, player.facing.y])
+	var args := [player.facing.x, player.facing.y]
+	if not wanted.is_empty():
+		args.append(wanted)
+	var kind: String = act("interact", args)
 	if dragging and (kind == "stop" or kind == "place_dragged"):
 		_pending = {}
 		_walk_path.clear()
@@ -1484,20 +1487,20 @@ func _arrive(o: Dictionary) -> void:
 				act(o["cmd"][0], o["cmd"].slice(1))
 			elif o.has("fn"):
 				o["fn"].call()   # pure UI (opens a menu): nothing to journal
-		"act":
-			var a2: Dictionary = player.available_action()
-			if not a2.is_empty() and a2["kind"] in o["want"]:
-				_interact()
-			else:
-				_toast("You can't do that here right now.")
 		_:
-			if o["kind"] == "dust" and player.can_dust_here():
+			if o.kind == "dust" and player.can_dust_here():
 				act("dust_here")
 				return
-			var a: Dictionary = player.available_action()
-			var want := {"eat": ["eat"], "pray": ["pray"], "sit": ["sit", "eat"], "dust": ["dust"], "sleep": ["sleep"], "board": ["board"]}
-			if not a.is_empty() and a["kind"] in want.get(o["kind"], []):
-				_interact()
+			var wanted: Array = o.get("want", {"eat":["eat"], "pray":["pray"], "sit":["sit","eat"], "dust":["dust"], "sleep":["sleep"], "board":["board"]}.get(o.kind, []))
+			var action: Dictionary = player.available_action(wanted)
+			if action.get("kind","") in wanted:
+				_interact(wanted)
+			elif "pray" in wanted and sim.cushion_occ.get(player.tile,player.id) != player.id:
+				_toast("Someone else is kneeling on this cushion.")
+			elif "eat" in wanted and sim.seat_occ.get(player.tile,player.id) != player.id:
+				_toast("Someone else has taken this seat.")
+			elif o.kind == "eat" and action.get("kind","") == "sit":
+				_toast("There is no meal for you here right now.")
 			else:
 				_toast("You can't do that here right now.")
 
@@ -3040,7 +3043,7 @@ func _exec(c: String, a: Array):
 				at, a.size() >= 10 and bool(a[9]), a.size() >= 11 and bool(a[10]))
 		"interact":
 			player.facing = Vector2i(int(a[0]), int(a[1]))
-			return player.interact()
+			return player.interact(a[2] if a.size() > 2 else [])
 		"talk_to":
 			var other = _who(a[0])
 			if is_instance_valid(other) and player.tile.distance_to(other.tile) == 1.0:

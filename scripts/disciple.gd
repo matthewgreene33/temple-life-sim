@@ -1657,7 +1657,11 @@ func _trained() -> void:
 		if sim.by_id.has(by_id_):
 			mind.remember("My staff was loosened. I think %s did it." % sim.by_id[by_id_].short_name(), 0.6, [], [], [], -0.3)
 	energy = maxf(0.0, energy - 0.05)
-	mood = minf(1.0, mood + 0.05)
+	# Use the same hunger bands as skill learning and the existing completion bonus.
+	var change := 0.05
+	if hunger >= sim.cultivation.FULL_STOMACH:
+		change = -0.05 * inverse_lerp(sim.cultivation.FULL_STOMACH, 1.0, hunger)
+	mood = clampf(mood + change, -1.0, 1.0)
 
 
 func _rested() -> void:

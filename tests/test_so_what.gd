@@ -184,6 +184,16 @@ func test_training_burns_hunger_and_a_full_stomach_helps() -> void:
 	var full: float = gain.call(0.05)
 	var normal: float = gain.call(0.5)
 	var empty: float = gain.call(0.9)
+	assert_true(is_equal_approx(empty / normal, 0.3))
+	assert_true(is_equal_approx(full / normal, 1.3))
+	var mood_after := func(h: float) -> float:
+		d.hunger = h
+		d.mood = 0.0
+		d._trained()
+		return d.mood
+	var hungry: float = mood_after.call(0.6)
+	assert_true(hungry < 0.0 and mood_after.call(0.9) < hungry)
+	assert_true(mood_after.call(0.1) > 0.0)
 	assert_true(full > normal and normal > empty, "full %.6f > normal %.6f > empty %.6f" % [full, normal, empty])
 	H.stop(sim)
 

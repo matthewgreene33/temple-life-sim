@@ -302,7 +302,7 @@ func stomach_mult(d) -> float:
 	if d.hunger < FULL_STOMACH:
 		return 1.3
 	if d.hunger > EMPTY_STOMACH:
-		return 0.6
+		return 0.3
 	return 1.0
 
 

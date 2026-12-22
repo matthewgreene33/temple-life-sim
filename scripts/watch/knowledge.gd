@@ -176,4 +176,4 @@ static func feeling_word(r: Dictionary) -> String:
 		return "friendly"
 	if a > 0.08:
 		return "warm"
-	return "polite, nothing more"
+	return "polite"

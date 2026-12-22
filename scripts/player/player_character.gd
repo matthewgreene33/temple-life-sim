@@ -233,7 +233,7 @@ func _draw() -> void:
 
 ## What Interact would do right now. Returns {} when there is nothing to do here.
 ## {label, kind, ...extra}
-func available_action() -> Dictionary:
+func available_action(wanted: Array = []) -> Dictionary:
 	if not controlled or down or fight != null:
 		return {}
 	if rescuer != null:
@@ -251,19 +251,21 @@ func available_action() -> Dictionary:
 		return {"label": "Stop %s" % _activity_word(), "kind": "stop"}
 	var front: Vector2i = tile + facing
 	var m: float = sim.minute_of_day()
-	if sim.outdoors.is_garden_bed(tile):
-		var job: String = sim.outdoors.garden_job_for(self, tile)
-		if not job.is_empty() and (job != "water" or int(sim.gear.hand_of(self).get("garden_water", 0)) > 0):
-			return {"label": "%s this bed" % sim.outdoors.GARDEN_LABELS[job], "kind": "garden", "job": job}
+	# Only generic Interact can select an incidental person or garden job.
+	if wanted.is_empty():
+		if sim.outdoors.is_garden_bed(tile):
+			var job: String = sim.outdoors.garden_job_for(self, tile)
+			if not job.is_empty() and (job != "water" or int(sim.gear.hand_of(self).get("garden_water", 0)) > 0):
+				return {"label": "%s this bed" % sim.outdoors.GARDEN_LABELS[job], "kind": "garden", "job": job}
 
-	# People first: someone in front of you, or right beside you.
-	var person = _person_near(front)
-	if person == null:
-		person = _person_near(tile)
-	if person != null:
-		return {"label": "Talk to %s" % person.short_name(), "kind": "talk", "who": person}
+		# People first: someone in front of you, or right beside you.
+		var person = _person_near(front)
+		if person == null:
+			person = _person_near(tile)
+		if person != null:
+			return {"label": "Talk to %s" % person.short_name(), "kind": "talk", "who": person}
 
-	if front == sim.map.BOARD or tile == sim.map.BOARD_FRONT:
+	if (wanted.is_empty() or "board" in wanted) and (front == sim.map.BOARD or tile == sim.map.BOARD_FRONT):
 		return {"label": "Read the notice board", "kind": "board"}
 
 	var obj: String = map.objects.get(tile, "")
@@ -285,11 +287,11 @@ func available_action() -> Dictionary:
 			var dish: String = sim.kitchen.dish_for(ev)
 			return {"label": "Sit down for %s%s" % [ev["name"].to_lower(), (": " + dish) if dish != "" else ""], "kind": "eat", "event": ev}
 		return {"label": "Sit on the bench", "kind": "sit", "event": {}}
-	if tile == sim.map.INCENSE_SPOT and not sim.incense_lit and m >= 240.0 and m < 720.0:
+	if (wanted.is_empty() or "incense" in wanted) and (tile == sim.map.INCENSE_SPOT and not sim.incense_lit and m >= 240.0 and m < 720.0):
 		return {"label": "Light fresh incense", "kind": "incense"}
-	if tile == bed_tile:
+	if (wanted.is_empty() or "sleep" in wanted) and (tile == bed_tile):
 		return {"label": "Lie down and sleep", "kind": "sleep"}
-	if front == sim.map.WELL or tile == sim.map.WELL_SIDE:
+	if (wanted.is_empty() or "well" in wanted) and (front == sim.map.WELL or tile == sim.map.WELL_SIDE):
 		return {"label": "Sit by the well", "kind": "well"}
 	if tile in map.training_spots:
 		return {"label": "Practise horse stance", "kind": "train"}
@@ -304,9 +306,9 @@ func available_action() -> Dictionary:
 	return {}
 
 
-func interact() -> String:
-	var a := available_action()
-	if a.is_empty():
+func interact(wanted: Array = []) -> String:
+	var a := available_action(wanted)
+	if a.is_empty() or (not wanted.is_empty() and a.kind not in wanted):
 		return ""
 	match a["kind"]:
 		"place_dragged":

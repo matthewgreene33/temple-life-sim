@@ -1357,3 +1357,55 @@ func test_crowded_click_detours_or_waits_then_completes_once() -> void:
 	other._blocked_min = 10.0
 	assert_false(other._step_toward(Vector2.RIGHT, 4.0))
 	H.stop(sim)
+
+
+func test_explicit_prayer_and_seat_ignore_incidental_talk() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var p = m.player
+	var other = sim.cast.filter(func(d): return d != p and not d.is_down())[0]
+	for spot in [sim.map.cushions[0], sim.map.seats[0]]:
+		_place(sim,spot)
+		other.tile = p.tile + p.facing
+		var prayer: bool = spot == sim.map.cushions[0]
+		var kind := "pray" if prayer else "sit"
+		var occupied: Dictionary = sim.cushion_occ if prayer else sim.seat_occ
+		occupied.erase(spot)
+		assert_eq(p.available_action().kind,"talk")
+		m._order({"kind":kind,"tile":spot})
+		m._auto_direction()
+		assert_eq(p.activity,kind)
+		assert_true(sim.conversations.active.is_empty())
+		var entry: Dictionary = m.inputs.back()
+		assert_eq(entry.c,"interact")
+		p._abort()
+		occupied[spot] = other.id
+		assert_eq(m._exec(entry.c,entry.a),"","recheck occupancy during replay")
+		assert_eq(occupied[spot],other.id)
+		assert_eq(p.activity,"")
+		occupied.erase(spot)
+		m._exec(entry.c,entry.a)
+		assert_eq(p.activity,kind)
+	H.stop(sim)
+
+
+func test_inspection_separates_my_crush_from_their_attitude() -> void:
+	var sim = _start()
+	var p = sim.mode.player
+	var o = sim.cast.filter(func(d): return d != p)[0]
+	sim.mode.knowledge.on_chat(o)
+	p.mind.crush_id = o.id
+	o.mind.crush_id = -1
+	p.mind.sworn.erase(o.id)
+	p.rel_to(o.id).affection = 0.35
+	o.rel_to(p.id).affection = 0.0
+	o.rel_to(p.id).grudge = 0.0
+	var description: String = UnitSheet.joined(UnitSheet.known_tabs(sim.ui.inspect,o))
+	assert_true("They seem polite toward you" in description)
+	assert_true("You have a crush on " + o.short_name() in description)
+	assert_true("You consider " + o.short_name() + " a friend" in description)
+	p.mind.crush_id = -1
+	o.mind.crush_id = p.id
+	description = UnitSheet.joined(UnitSheet.known_tabs(sim.ui.inspect,o))
+	assert_false("crush" in description.to_lower(), "their private crush stays private")
+	H.stop(sim)
