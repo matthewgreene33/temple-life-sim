@@ -366,7 +366,8 @@ func die(cause: String, by = null) -> void:
 	asleep = false
 	path.clear()
 	plan.clear()
-	carrying = null
+	if carrying != null and sim.get("gear") != null:
+		sim.gear.drop_valuable(self,carrying.id)
 	if sim.get("gear") != null:
 		sim.gear.on_death(self)
 	goal_text = "Dead"

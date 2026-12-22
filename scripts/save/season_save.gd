@@ -96,6 +96,10 @@ static func fingerprint(sim) -> String:
 		h.append([threads.recall, threads.returns, threads.plans, threads.accounts, threads.serial])
 		if not threads.practice_pairs.is_empty():
 			h.append(threads.practice_pairs)
+		if not sim.conversations.history.entries.is_empty():
+			h.append([sim.conversations.history.entries,sim.conversations.history.serial])
+		if not sim.conversations.restitution.cases.is_empty():
+			h.append(sim.conversations.restitution.cases)
 		var meetings = sim.conversations.encounters
 		if not meetings.pending.is_empty() or not meetings.settled.is_empty():
 			h.append([meetings.pending, meetings.settled])
@@ -103,6 +107,8 @@ static func fingerprint(sim) -> String:
 		if not intel.agreements.is_empty() or not intel.demands.is_empty() or not intel.accounts.is_empty():
 			h.append([intel.agreements,intel.accounts,intel.demands,intel.attempts])
 		var book = sim.conversations.obligations
+		if not book.called_today.is_empty():
+			h.append(book.called_today)
 		if not book.jobs.is_empty() or not book.debts.is_empty():
 			h.append([book.jobs, book.debts, book.serial])
 	return "%d:%d:%x" % [sim.steps, sim._feed_n, hash(str(h))]

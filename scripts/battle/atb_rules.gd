@@ -183,6 +183,7 @@ class Fighter:
 	var armor := 0.0
 	var evasion := 0.0
 	var speed := 2
+	var healthy_speed := 2
 	var might := 1.0
 	var skill := 0.5
 	var temperament := ""
@@ -241,6 +242,7 @@ static func make_beast(b, T: Dictionary, side := "enemy") -> Fighter:
 	f.armor = float(b.armor)
 	f.evasion = float(b.evasion)
 	f.speed = int(b.speed)
+	f.healthy_speed = b.healthy_speed() if b.has_method("healthy_speed") else f.speed
 	f.might = float(b.might)
 	f.skill = float(b.skill)
 	f.temperament = str(b.temperament)
@@ -296,6 +298,55 @@ static func carry_beast_parts(f, beast) -> void:
 			part.severed = source.get("severed",false)
 		elif float(source.get("max",0.0)) > 0.0:
 			part.hp = clampf(roundf(float(part.max) * float(source.hp) / float(source.max)),1.0,float(part.max))
+
+
+	refresh_mobility(f)
+
+
+static func working_parts(f, kind: String) -> int:
+	var n := 0
+	for p in f.parts:
+		if p.kind == kind and not p.crippled and not p.severed:
+			n += 1
+	return n
+
+
+static func available_move(f, move: Dictionary) -> bool:
+	var required: String = move.get("needs","")
+	return required.is_empty() or working_parts(f,required)>0
+
+
+static func refresh_mobility(f) -> void:
+	if f.kind != "beast":
+		return
+	var legs := leg_count(f)
+	if legs>0:
+		f.speed = maxi(1,roundi(float(f.healthy_speed)*working_parts(f,"leg")/legs))
+	if working_parts(f,"wing")==0 and f.parts.any(func(p): return p.kind=="wing"):
+		f.flies = false
+	if working_parts(f,"eye")==0 and f.parts.any(func(p): return p.kind=="eye"):
+		f.evasion = 0.0
+	f.stats.footwork = minf(1.0, f.evasion * 2.0 + f.speed * 0.1)
+
+
+static func injury_hint(f, p: Dictionary) -> String:
+	if f.kind != "beast" or p.crippled or p.severed:
+		return ""
+	var effects := PackedStringArray()
+	var remaining := working_parts(f,p.kind)-1
+	if p.kind=="leg":
+		effects.append("harder to dodge")
+	if remaining == 0:
+		if p.kind=="eye":
+			effects.append("blind")
+		if p.kind=="wing" and f.flies:
+			effects.append("grounded")
+		for move in f.moves:
+			if move.get("needs","")==p.kind:
+				effects.append("loses " + str(move.name))
+	if effects.is_empty():
+		return ""
+	return " If disabled: " + ", ".join(effects) + "."
 
 
 static func write_beast_parts(f, beast) -> void:

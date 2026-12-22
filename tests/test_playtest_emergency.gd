@@ -123,3 +123,42 @@ func test_bucket_carrier_walks_from_well_and_douses_real_fire() -> void:
 	assert_true(filled,"a bucket was actually filled at the well")
 	assert_true(doused,"the water carrier reached and reduced the fire")
 	H.stop(sim)
+
+func test_closed_hall_preserves_only_unissued_hot_food_at_safe_shelf() -> void:
+	var sim = H.start(tree,777)
+	var k = sim.kitchen
+	var ev = sim.event_by_id("breakfast")
+	sim.total_minutes = float(ev.start)
+	var cook = k.cook()
+	cook.tile = sim.map.COOK_SPOT
+	cook.activity = "cook"
+	cook.asleep = false
+	k._serve(ev,"%d:breakfast" % sim.day())
+	var diners = sim.cast.filter(func(d): return d != cook)
+	var d = diners[0]
+	cook.tile = k.SHELF_SPOT
+	assert_true(k.take_meal_tray(cook))
+	sim.structures.roofs.refectory.hp = 0
+	k._check_meal_service(ev,sim.minute_of_day())
+	assert_true(k.hot_bowls())
+	assert_false(k.tray_available())
+	var left = k.meal.shelf_bowls
+	assert_true(left < sim.map.seats.size())
+	d.hunger = 0.99
+	d.tile = sim.map.BOARD_FRONT
+	assert_false(k.take_ration(d))
+	d.tile = k.SHELF_SPOT
+	var rice = k.amount("rice")
+	assert_true(k.take_ration(d))
+	assert_eq(k.amount("rice"),rice)
+	assert_true(k.meal.diners.has(d.id))
+	assert_eq(k.meal.shelf_bowls,left-1)
+	d.hunger = 1
+	assert_false(k.take_ration(d))
+	k._check_meal_service(ev,sim.minute_of_day())
+	assert_eq(k.meal.shelf_bowls,left-1)
+	sim.env.smoke[sim.map.idx(k.SHELF_SPOT)] = sim.env.SMOKE_THICK + 0.1
+	diners[1].tile = k.SHELF_SPOT
+	diners[1].hunger = 1
+	assert_false(k.take_ration(diners[1]))
+	H.stop(sim)

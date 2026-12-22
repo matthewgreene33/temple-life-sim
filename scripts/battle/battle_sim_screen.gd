@@ -1857,6 +1857,7 @@ func _draw_turn() -> void:
 			var p: Dictionary = _turn["part"]
 			var pct: float = R.aim_chance(f, tg, p, T, T.severBonusAim if _turn["type"] == "sever" else 0.0)
 			var txt := "%s's %s: %s." % [tg.name, p["name"], H.aim_word(pct)]
+			txt += R.injury_hint(tg,p)
 			if pct < 65.0:
 				txt += " A blow that goes astray may land somewhere else, or miss outright."
 			_say_decide(txt, 14, H.PAPER)
@@ -2456,17 +2457,17 @@ func _update_bars(delta: float) -> void:
 # ---------------------------------------------------------------- barks
 
 const BARKS := {
-	"sword": ["Taste my blade!", "Falling Plum Strike!", "Your guard is full of holes!", "Hah!", "This ends now!",
-		"Eighteen Swallows Sword!", "Don't blink.", "Behold, the temple's sword!"],
-	"kungfu": ["Palm of the Iron Ox!", "Hyaa!", "Feel my qi!", "Crane Spreads Its Wings!", "Too slow!", "Taste my fist!"],
+	"sword": ["Taste my blade!", "Your guard is full of holes!", "Hah!", "This ends now!",
+		"Don't blink.", "Behold, the temple's sword!"],
+	"kungfu": ["Hyaa!", "Too slow!", "Watch out!"],
 	"beast": ["*ROARS*", "*a hiss like a kettle*", "*shrieks*", "*bellows*", "*snarls*"],
-	"team": ["Together, now!", "Brother, with me!", "As one!", "Now, sister!"],
-	"sever": ["Your limb is mine!", "Say farewell to that arm!"],
+	"team": ["Together, now!", "With me!", "As one!", "Now!"],
+	"sever": ["One more cut!", "Here it comes!"],
 	"hurt": ["Argh!", "Ngh...!", "Cursed...!", "You'll pay for that!", "Just a scratch!"],
 	"crit": ["Aaargh!", "Impossible...!", "My bones...!"],
 	"dodge": ["Too slow!", "Hmph. Predictable.", "Missed me!", "Is that all?"],
-	"block": ["Is that all?", "Steel meets steel!", "Weak!", "You'll have to do better."],
-	"sever_hit": ["MY ARM!", "Nooo...!", "Aaaaagh!"],
+	"block": ["Is that all?", "Weak!", "You'll have to do better."],
+	"sever_hit": ["Nooo...!", "Aaaaagh!"],
 	"flee": ["Retreat!", "This isn't over!"],
 	"beast_hurt": ["*howls*", "*screeches in pain*", "*roars in fury*"],
 }
@@ -2497,7 +2498,7 @@ func _bark_for(e: Dictionary) -> void:
 					pool = "kungfu"
 				else:
 					pool = "sword" if R.has_sword(who) else "kungfu"
-				if e["text"].find("sever") >= 0:
+				if e.get("attack_kind","") == "sever":
 					pool = "sever"
 					always = true
 		"team":
@@ -2533,6 +2534,9 @@ func _bark_for(e: Dictionary) -> void:
 	if not always and (_rng.randf() > 0.55 or now - int(_last_bark.get(who.id, -99999)) < 2500):
 		return
 	_last_bark[who.id] = now
+	if pool == "sever_hit" and e.has("part_name"):
+		_bark(who.id,"My %s!" % e.part_name)
+		return
 	var lines: Array = BARKS[pool]
 	_bark(who.id, lines[_rng.randi() % lines.size()])
 

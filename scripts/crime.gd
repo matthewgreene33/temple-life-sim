@@ -496,7 +496,7 @@ func _observe(d, target) -> void:
 			"night":
 				when = "in the dead of night, while they sleep"
 			"pickpocket":
-				when = "at a meal, from their sleeve"
+				when = "at a meal, from their person"
 		sim.log_event("%s knows %s's routine now. They will strike %s." % [sim.link(d), sim.link(owner), when], false)
 
 
@@ -551,6 +551,8 @@ func record_for(it: Dictionary) -> Dictionary:
 
 
 func do_theft(thief, victim, selected_id := -1) -> void:
+	if thief.carrying != null:
+		return
 	var best = null
 	var best_score := -1.0
 	for it in _chest_loot(victim):
@@ -620,7 +622,7 @@ func _add_witness(d, thief, victim, it: Dictionary, theft_id := -1) -> void:
 
 func _pickpocket(thief, victim) -> void:
 	var worn := _worn_loot(victim)
-	if worn.is_empty() or dist(thief.tile, victim.tile) > 2:
+	if thief.carrying != null or worn.is_empty() or dist(thief.tile, victim.tile) > 2:
 		return
 	var it: Dictionary = worn[rng.randi_range(0, worn.size() - 1)]
 	var rec := _new_record(thief, victim, it, "pickpocket")
@@ -632,10 +634,11 @@ func _pickpocket(thief, victim) -> void:
 		return
 	it["location"] = "carried by " + thief.short_name()
 	thief.carrying = it
+	sim.item_world.locate_keepsake(it,sim.item_world.pouch_of(thief.id),thief.id,"pickpocket")
 	thief.scheme["stage"] = "carrying"
 	thief.scheme["item_id"] = it["id"]
 	thief.add_memory("Lifted %s's %s right off them." % [victim.short_name(), it["name"]], 0.9)
-	sim.log_event("%s lifts the %s from %s's sleeve in the crowd." % [sim.link(thief), it["name"], sim.link(victim)], false)
+	sim.log_event("%s lifts the %s from %s in the crowd." % [sim.link(thief), it["name"], sim.link(victim)], false)
 	rec["clues"].append({"kind": "scent", "tag": scents_of(thief, 240.0)[-1], "t": sim.total_minutes})
 	for d in sim.cast:
 		if d != thief and d != victim and active(d) and not d.asleep and dist(d.tile, thief.tile) <= 3 and sim.map.in_view(d.tile, thief.tile):
@@ -647,6 +650,7 @@ func _pickpocket(thief, victim) -> void:
 func _caught_in_act(thief, catcher, victim, it: Dictionary, rec: Dictionary) -> void:
 	stats["caught"] += 1
 	it["location"] = "worn" if rec["method"] == "pickpocket" else "chest"
+	sim.item_world.locate_keepsake(it,sim.item_world.worn_by(victim.id) if it.location=="worn" else sim.item_world.chest_of(victim.id),victim.id,"recover")
 	rec["resolved"] = true
 	rec["discovered"] = true
 	thief.scheme = {}
@@ -711,6 +715,10 @@ func _plant(thief, target) -> void:
 	if it == null:
 		thief.scheme = {}
 		return
+	if sim.wardrobe.used(target) >= sim.wardrobe.CAPACITY:
+		thief.scheme = {"type":"steal","stage":"carrying","target":it.owner,"owner":it.owner}
+		return
+	sim.item_world.locate_keepsake(it,sim.item_world.chest_of(target.id),thief.id,"plant")
 	it["location"] = "planted in %s's chest" % target.short_name()
 	it["stash"] = "chest:%d" % target.id
 	thief.carrying = null
@@ -852,7 +860,7 @@ func check_chest(d) -> void:
 		var rec := record_for(it)
 		if not rec.is_empty():
 			rec["discovered"] = true
-		var where := "from their chest" if rec.is_empty() or rec["method"] != "pickpocket" else "from their sleeve"
+		var where := "from their chest" if rec.is_empty() or rec["method"] != "pickpocket" else "from their person"
 		sim.log_event("%s finds the %s is gone %s!" % [sim.link(d), it["name"], where], true)
 		_investigate(d, it)
 		if not pursuits.has(d.id) or pursuits[d.id]["item"] != it["id"]:
@@ -1115,7 +1123,7 @@ func _return_item(it: Dictionary, owner, line: String) -> void:
 	it["location"] = "worn" if WORN_ITEMS.has(it["name"]) and record_method(it) == "pickpocket" else "chest"
 	it["stash"] = ""
 	it["missed"] = false
-	sim.item_world.locate_keepsake(it,sim.item_world.chest_of(owner.id),owner.id,"return")
+	sim.item_world.locate_keepsake(it,sim.item_world.worn_by(owner.id) if it.location=="worn" else sim.item_world.chest_of(owner.id),owner.id,"return")
 	owner.suspects.erase(it["id"])
 	owner.mood = minf(1.0, owner.mood + 0.4)
 	stats["returned"] += 1
@@ -1324,6 +1332,7 @@ func _found_other(d, it: Dictionary, where: String) -> void:
 	rec["resolved"] = true
 	it["location"] = "hidden under %s's mattress" % d.short_name()
 	it["stash"] = "mattress:%d" % d.id
+	sim.item_world.locate_keepsake(it,"stash:" + it.stash,d.id,"hide")
 	nrec["clues"].append({"kind": "scent", "tag": scents_of(d, 240.0)[-1], "t": sim.total_minutes})
 	sim.log_event("%s finds a %s in %s and keeps it." % [sim.link(d), it["name"], where], false)
 

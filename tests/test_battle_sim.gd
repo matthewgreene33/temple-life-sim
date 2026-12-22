@@ -254,3 +254,35 @@ func test_sever_is_precision_not_extra_damage_and_reports_resolved_part() -> voi
 	var event = b.events.filter(func(e): return e.has("dmg")).back()
 	assert_eq(event.part_key,leg.key)
 	assert_eq(event.dmg,5)
+
+func test_injury_changes_real_move_set_and_speed_without_double_penalty() -> void:
+	var node = preload("res://scripts/beast.gd").new()
+	node.generate_custom({"base":"cat","seed":44})
+	var tuning := R.default_tuning()
+	var beast = R.make_beast(node,tuning)
+	var a = R.make_disciple(_even_disciple("ally",1),tuning)
+	var b = Battle.new({"fighters":[a,beast],"mode":"hunt","seed":4})
+	var before := R.fill_rate(beast,tuning)
+	var pounce: Dictionary = beast.moves.filter(func(m): return m.get("needs")=="leg").front()
+	for part in beast.parts:
+		if part.kind!="leg":
+			continue
+		if R.working_parts(beast,"leg")==1:
+			assert_true(R.injury_hint(beast,part).contains(pounce.name))
+		part.hp = 0.0
+		part.crippled = true
+		b.on_cripple(beast,part)
+		b.sever(a,beast,part)
+		b.sever(a,beast,part)
+	assert_eq(a.severed_count,node.total("leg"))
+	assert_true(R.fill_rate(beast,tuning)<before)
+	assert_false(R.available_move(beast,pounce))
+	b.resolve({"att":beast,"def":a,"kind":"beast","move":pounce},{})
+	assert_true(b.events.back().text.contains("can no longer"))
+	R.write_beast_parts(beast,node)
+	assert_true(node.stride_rate()<1.0)
+	var later = R.make_beast(node,tuning)
+	R.carry_beast_parts(later,node)
+	assert_eq(later.speed,beast.speed)
+	assert_eq(R.working_parts(later,"leg"),0)
+	node.free()

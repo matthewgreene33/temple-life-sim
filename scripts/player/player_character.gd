@@ -93,7 +93,7 @@ func drive(dir: Vector2, delta: float, tiles_per_sec: float) -> void:
 	if sim.mode._discipline_holds_player():
 		return
 	sync_pos()
-	if dir.length() < 0.01:
+	if not dir.is_finite() or dir.length() < 0.01:
 		return
 	var max_px: float = dir.length() if dir.length() > 1.0001 else INF
 	dir = dir.normalized()

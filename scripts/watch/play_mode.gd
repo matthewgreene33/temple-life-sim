@@ -1032,7 +1032,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call("Serving shelf", "Take a meal tray", func():
 					_order({"kind": "call", "tile": sim.kitchen.SHELF_SPOT, "cmd": ["take_meal_tray"]}))
 			if sim.kitchen.ration_available(player):
-				add.call("Serving shelf", "Take an emergency ration", func():
+				add.call("Serving shelf", "Eat a bowl of " + sim.kitchen.meal.dish if sim.kitchen.hot_bowls() else "Take an emergency ration", func():
 					_order({"kind": "call", "tile": sim.kitchen.SHELF_SPOT, "cmd": ["take_ration"]}))
 		if obj == "stove":
 			var next_meal: Dictionary = _next_meal()
@@ -1100,6 +1100,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		for owner in sim.cast:
 			if owner.bed_tile != t:
 				continue
+			if sim.conversations.restitution.can_check(player,owner):
+				add.call("Chest", "Check the promised return", func(): _order({"kind":"call","tile":t,"cmd":["check_return",owner.id]}))
 			if owner == player:
 				add.call("Your chest", "Open", order_own_chest)
 			else:
@@ -1614,27 +1616,34 @@ func _do_draw() -> void:
 
 
 func _do_pickpocket(who) -> void:
+	if who == null or who == player or who.dead or who.gone:
+		return
+	var may_take: bool = who.carrying != null and who.carrying.owner != player.id and player.carrying == null
+	if who.coins <= 0 and not may_take:
+		_toast("There’s nothing you can lift.")
+		return
 	var chance: float = 0.4 + 0.25 * (1.0 - who.tv("curiosity")) + (0.3 if who.asleep else 0.0) - 0.15 * player.tv("honesty")
 	if sim.roll(player, clampf(chance, 0.1, 0.9)):
-		var take: int = mini(sim.rng.randi_range(1, 3), maxi(1, who.coins))
+		var take: int = mini(sim.rng.randi_range(1, 3), maxi(0, who.coins))
 		who.coins = maxi(0, who.coins - take)
 		player.coins += take
-		var line := "You lift %d coin%s from %s's sleeve." % [take, "" if take == 1 else "s", who.short_name()]
-		if who.carrying != null and who.carrying["owner"] != player.id and player.carrying == null:
+		var line := "You lift %d coin%s from %s." % [take, "" if take == 1 else "s", who.short_name()] if take>0 else ""
+		if may_take:
 			player.carrying = who.carrying
 			player.carrying["location"] = "carried by " + player.short_name()
 			who.carrying = null
-			line += " And the %s, too." % player.carrying["name"]
+			sim.item_world.locate_keepsake(player.carrying,sim.item_world.pouch_of(player.id),player.id,"pickpocket")
+			line += (" And the %s, too." if take>0 else "You lift the %s.") % player.carrying.name
 		_toast(line)
 		if sim.get("word") != null:
-			sim.word.saw_deed(player, "theft", "picking %s's sleeve" % who.short_name(), who, {}, 5, [who])
+			sim.word.saw_deed(player, "theft", "picking %s's pocket" % who.short_name(), who, {}, 5, [who])
 	else:
 		who.add_grudge(player, 0.25, "caught my sleeve")
 		player.face -= 0.1
 		who.say("Hey! Hands to yourself, %s!" % player.given_name)
-		sim.log_event("%s catches %s with a hand in their sleeve." % [sim.link(who), sim.link(player)], true)
+		sim.log_event("%s catches %s trying to pick their pocket." % [sim.link(who), sim.link(player)], true)
 		if sim.get("word") != null:
-			sim.word.witness(who, player, "theft", "reaching into their sleeve", who)
+			sim.word.witness(who, player, "theft", "trying to pick their pocket", who)
 		_toast("%s caught you! That will not be forgotten." % who.short_name())
 
 
@@ -2142,12 +2151,30 @@ func _do_lesson(t) -> void:
 	_toast("%s shows you the %s%s" % [t.short_name(), sim.cultivation.by_id[id]["name"], " and you have it!" if learned else ". You are getting there."])
 
 
+func _reclaim(who,it: Dictionary) -> bool:
+	if it.owner != player.id or who.carrying != it or player.carrying != null:
+		_toast("You need a free keepsake pouch to take it back.")
+		return false
+	who.carrying = null
+	who.scheme = {}
+	player.carrying = it
+	it.location = "carried by " + player.short_name()
+	it.stash = ""
+	it.missed = false
+	sim.item_world.locate_keepsake(it,sim.item_world.pouch_of(player.id),player.id,"recover")
+	var rec: Dictionary = sim.crime.record_for(it)
+	if not rec.is_empty():
+		rec.resolved = true
+		sim.crime.stats.returned += 1
+	player.suspects.erase(it.id)
+	return true
+
+
 func _do_confront(who, it: Dictionary) -> void:
 	player.say("%s, where is my %s?" % [who.given_name, it["name"]])
-	if it["location"] == "carried by " + who.short_name():
-		it["location"] = "chest"
-		it["missed"] = false
-		who.carrying = null
+	if who.carrying == it:
+		if not _reclaim(who,it):
+			return
 		who.face -= 0.1
 		who.add_grudge(player, 0.2, "caught me with the %s" % it["name"])
 		player.mood = minf(1.0, player.mood + 0.2)
@@ -2163,9 +2190,8 @@ func _do_snatch(who) -> void:
 	if it == null:
 		return
 	if who.asleep or sim.rng.randf() < 0.5:
-		it["location"] = "chest"
-		it["missed"] = false
-		who.carrying = null
+		if not _reclaim(who,it):
+			return
 		player.mood = minf(1.0, player.mood + 0.2)
 		sim.log_event("%s snatches the %s back from %s." % [sim.link(player), it["name"], sim.link(who)], true)
 	else:
@@ -2293,7 +2319,12 @@ func _do_return(owner) -> void:
 	var it = player.carrying
 	if it == null or owner == null or owner.id != it.owner or player.tile != owner.bed_tile or not _can_move_items():
 		return
-	sim.crime._return_item(it,owner,"%s returns the %s." % [sim.link(player),it.name])
+	if sim.wardrobe.used(owner) >= sim.wardrobe.CAPACITY:
+		_toast("The chest is full.")
+		return
+	sim.conversations.restitution.at_chest(player,owner,it.id)
+	if player.carrying != null:
+		return
 	player.scheme = {}
 	player.mood = minf(1.0, player.mood + 0.1)
 	_toast("You slip the %s back. Anyone who saw you may still report it." % it["name"])
@@ -2313,7 +2344,7 @@ func _do_search_log() -> void:
 	var found: Array = []
 	for d in sim.cast:
 		for it in d.items:
-			if String(it["location"]).begins_with("hidden in"):
+			if it.get("stash","")=="log" and String(it["location"]).begins_with("hidden in"):
 				found.append(it)
 	if found.is_empty():
 		_toast("Only beetles in the hollow log.")
@@ -2324,6 +2355,8 @@ func _do_search_log() -> void:
 		return
 	it["location"] = "carried by " + player.short_name()
 	player.carrying = it
+	it.stash = ""
+	sim.item_world.locate_keepsake(it,sim.item_world.pouch_of(player.id),player.id,"carry")
 	_toast("You take the %s (%s) from the log. It belongs to %s." % [it["name"], it["mark"], sim.by_id[it["owner"]].short_name()])
 
 
@@ -2632,6 +2665,7 @@ func entry_visible(entry: Dictionary) -> bool:
 func upcoming_events() -> Array:
 	var out: Array = []
 	if sim.social_threads_enabled:
+		out.append_array(sim.conversations.restitution.deadlines(player))
 		for plan in sim.conversations.threads.upcoming(player):
 			out.append(sim.conversations.threads.journal_entry(plan, player))
 	var m: float = sim.minute_of_day()
@@ -2985,6 +3019,10 @@ func _exec(c: String, a: Array):
 		"valuables_drop":
 			if _can_move_items() and sim.map.walkable(player.tile):
 				_toast(sim.gear.drop_valuable(player, int(a[0]))["text"])
+		"check_return":
+			var owner = _who(a[0])
+			if owner != null and _can_move_items() and sim.conversations.restitution.can_check(player,owner):
+				sim.conversations.restitution.at_chest(player,owner,-1)
 		"search_chest":
 			_do_search_chest(_who(a[0]))
 		"steal":

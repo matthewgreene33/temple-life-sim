@@ -24,6 +24,7 @@ const Resonance = preload("res://scripts/items/resonance.gd")
 const CONTAINER_KINDS := {
 	"chest": {"capacity": 40.0, "lockable": true, "on_person": false},
 	"sleeve": {"capacity": 2.0, "lockable": false, "on_person": true},
+	"worn": {"capacity": 16.0, "lockable": false, "on_person": true},
 	"pouch": {"capacity": 4.0, "lockable": false, "on_person": true},
 	"back": {"capacity": 8.0, "lockable": false, "on_person": true},     # a sword on the back
 	"hidden": {"capacity": 10.0, "lockable": false, "on_person": false},
@@ -87,6 +88,10 @@ static func sleeve_of(who: int) -> String:
 	return "sleeve:%d" % who
 
 
+static func worn_by(who: int) -> String:
+	return "worn:%d" % who
+
+
 static func pouch_of(who: int) -> String:
 	return "pouch:%d" % who
 
@@ -118,6 +123,7 @@ func add_person(who: int, display_name: String = "", chest_place: String = "") -
 		names[who] = display_name
 	add_container(chest_of(who), "chest", who, {"name": "%s's chest" % _nm(who), "place": chest_place})
 	add_container(sleeve_of(who), "sleeve", who, {"name": "%s's sleeve" % _nm(who)})
+	add_container(worn_by(who),"worn",who,{"name":"%s’s worn keepsakes" % _nm(who)})
 	add_container(pouch_of(who), "pouch", who, {"name": "%s's waist pouch" % _nm(who)})
 	add_container(back_of(who), "back", who, {"name": "%s's back" % _nm(who)})
 
@@ -254,8 +260,9 @@ func owned_by(who: int) -> Array:
 ## Everything physically on someone (sleeve, pouch, back), whoever owns it.
 func carried_by(who: int) -> Array:
 	var out: Array = []
-	for c in [sleeve_of(who), pouch_of(who), back_of(who)]:
-		out.append_array(items_in(c))
+	for c in [sleeve_of(who), pouch_of(who), back_of(who), worn_by(who)]:
+		if containers.has(c):
+			out.append_array(items_in(c))
 	return out
 
 
@@ -391,7 +398,7 @@ func adopt_cast(cast: Array) -> void:
 		add_person(d.id, d.short_name() if d.has_method("short_name") else str(d.id))
 		for legacy in d.items:
 			var it = Item.from_legacy(legacy, season)
-			spawn(it, chest_of(d.id))
+			spawn(it, worn_by(d.id) if legacy.get("location")=="worn" else chest_of(d.id))
 			legacy["item_id"] = it.id
 		if d.blade != null:
 			var bit = d.blade.get("item", null)

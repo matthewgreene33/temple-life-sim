@@ -254,7 +254,7 @@ func declare(att, c: Dictionary) -> void:
 	if kind == "beast":
 		last_beast_target = t0.who.id if not area and t0.gear != null else -1
 		last_beast_strike = tick
-	var ev := {"att": att.id, "def": t0.id, "team": team.id if team != null else 0, "area": area, "move": move}
+	var ev := {"attack_kind":kind,"att": att.id, "def": t0.id, "team": team.id if team != null else 0, "area": area, "move": move}
 	var pn: String = c["part"]["name"] if c.get("part") != null else "body"
 	if team != null:
 		say("TEAM ATTACK! %s and %s strike together at %s's %s!" % [att.name, team.name, t0.name, pn], "team", ev)
@@ -431,6 +431,12 @@ func _option(a: Dictionary, t: String) -> Dictionary:
 func resolve(a: Dictionary, r: Dictionary) -> void:
 	var att = a["att"]
 	var def = a["def"]
+	if att.kind == "beast" and a.get("move") is Dictionary and not R.available_move(att,a.move):
+		say("%s can no longer use %s." % [att.name,a.move.name],"move")
+		return
+	if a.get("part") is Dictionary and a.part.get("severed",false):
+		say("That target is already gone.","move")
+		return
 	if not legal_strike(att, a.kind) or (a.get("uid", -1) >= 0 and (att.gear.hand_of(att.who) == null or a.uid != att.gear.hand_of(att.who).uid)):
 		say("%s can no longer make that strike." % att.name, "move")
 		return
@@ -557,6 +563,11 @@ func damage(att, f, part: Dictionary, dmg: float, o: Dictionary) -> void:
 	check_fighter(f)
 
 func on_cripple(f, part: Dictionary) -> void:
+	if f.kind == "beast":
+		R.refresh_mobility(f)
+		for move in f.moves:
+			if move.get("needs","") == part.kind and not R.available_move(f,move):
+				say("%s can no longer use %s." % [f.name,move.name],"move")
 	if part["group"] == "neck" or (part["group"] == "head" and f.kind == "disciple"):
 		if lethal():
 			kill(f, "The neck blow is fatal." if part["group"] == "neck" else "The head blow is fatal.")
@@ -578,10 +589,12 @@ func on_cripple(f, part: Dictionary) -> void:
 		disarm(f, "With no working arm, %s drops the sword." % f.name)
 
 func sever(att, f, part: Dictionary) -> void:
+	if part.get("severed",false) or not part.get("crippled",false) or part not in f.parts or part.kind not in R.LIMBS:
+		return
 	part["severed"] = true
 	part["hp"] = 0.0
 	att.severed_count += 1
-	say("%s SEVERS %s's %s! It is gone for good." % [att.name, f.name, part["name"]], "sever", {"target": f.id})
+	say("%s SEVERS %s's %s! It is gone for good." % [att.name, f.name, part["name"]], "sever", {"target": f.id,"part_key":part.key,"part_name":part.name})
 	if f.kind == "beast" and part["group"] == "eye":
 		f.lost_eye = true
 	check_fighter(f)
@@ -703,7 +716,7 @@ func ai_choice(f) -> Dictionary:
 	if f.prefer != null and fs.has(f.prefer):
 		tgt = f.prefer      # the one it is angry with, or came for (live Seasons only)
 	if f.kind == "beast":
-		var usable: Array = f.moves.filter(func(m): return str(m.get("needs", "")) == "" or f.parts.any(func(p): return p["kind"] == m["needs"] and not p["crippled"] and not p["severed"]))
+		var usable: Array = f.moves.filter(func(m): return R.available_move(f,m))
 		var move = pick(usable) if not usable.is_empty() else {"name": "thrash", "verb": "thrashes at", "power": 0.8}
 		var area: bool = str(move.get("needs", "")) in ["body", "tail", "wing"] and fs.size() > 1 and rng.randf() * 100.0 < T.areaChance
 		return {"type": "beast", "move": move, "area": area, "target": tgt, "part": ai_aim(f, tgt)}

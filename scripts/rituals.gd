@@ -1736,7 +1736,8 @@ func painted_talisman(d) -> bool:
 			box["items"].append(it)
 			sim.log_event("%s paints a talisman in cinnabar and lays it in the box by the altar." % sim.link(d), true)
 		elif sim.gear.receive(d, it) != "":
-			sim.log_event("%s paints a talisman in cinnabar. The box is full, so it goes in their sleeve." % sim.link(d), true)
+			var where := "in a sleeve" if sim.gear.sleeve_of(d).has(it) else "in hand"
+			sim.log_event("%s paints a talisman in cinnabar and keeps it %s." % [sim.link(d),where],true)
 		else:
 			sim.gear._to_ground(d.tile, it)
 			sim.log_event("%s paints a talisman in cinnabar and, with nowhere to put it, sets it down." % sim.link(d), true)

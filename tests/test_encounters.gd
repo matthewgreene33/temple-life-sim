@@ -171,3 +171,153 @@ func test_encounter_witness_can_demand_real_chore_instead_of_coin() -> void:
 	book.step(10.0)
 	assert_eq(job.get("state"),"kept")
 	assert_true(c.information.sealed(p,"incident:%d" % id))
+
+func test_promised_return_is_checked_in_person() -> void:
+	_steal(p,n)
+	var it = p.carrying
+	n.rel_to(p.id).affection = 0.95
+	_compose(["case:promise","tone:1","volume:0","cancel"])
+	assert_true(c.restitution.cases.is_empty())
+	_compose(["case:promise","tone:1","volume:0","say"])
+	var r = c.restitution.cases.values().front()
+	s.mode.act("conversation_leave")
+	assert_true(book.summary(p).contains(it.name))
+	s.mode.act("return",[friend.id])
+	assert_true(r.placed)
+	assert_eq(p.carrying,null)
+	assert_eq(r.state,"waiting")
+	s.total_minutes = r.due
+	n.tile = s.map.GATE_INSIDE
+	c.restitution.at_chest(n,friend,it.id)
+	assert_eq(r.state,"waiting")
+	assert_eq(s.word.make_plan(n,"word_verify")[0].walk,friend.bed_tile)
+	n.tile = friend.bed_tile
+	c.restitution.at_chest(n,friend,it.id)
+	assert_eq(r.state,"verified")
+	assert_false(s.word.reports[n.id].has(r.incident))
+
+func test_broken_return_only_restores_own_report() -> void:
+	_steal(n,p)
+	var it = n.carrying
+	_compose(["case:promise","tone:1","volume:0","say"])
+	s.mode.act("conversation_leave")
+	var r = c.restitution.cases.values().front()
+	assert_eq(s.word.make_plan(n,"word_verify")[0].walk,friend.bed_tile)
+	assert_false(c.restitution.can_check(p,friend))
+	s.total_minutes = r.due
+	assert_true(c.restitution.can_check(p,friend))
+	s.mode.act("check_return",[friend.id])
+	assert_eq(r.state,"missing")
+	assert_true(s.word.reports[p.id].has(r.incident))
+	assert_eq(n.carrying,it)
+	assert_false(c.restitution.can_check(p,friend))
+
+func test_permission_lie_waits_for_owner_and_can_be_challenged() -> void:
+	_steal(p,n)
+	n.rel_to(p.id).affection = 1.0
+	n.rel_to(p.id).respect = 1.0
+	_compose(["case:permission","tone:1","volume:0","say"])
+	s.mode.act("conversation_leave")
+	var r = c.restitution.cases.values().front()
+	c.restitution.verify(n,r)
+	assert_eq(r.state,"waiting")
+	friend.tile = n.tile
+	c.restitution.verify(n,r)
+	assert_eq(r.state,"contradicted")
+	assert_true(s.word.reports[n.id].has(r.incident))
+	s.total_minutes += 200
+	c.cooldowns.clear()
+	assert_true(c.begin(n,p))
+	assert_eq(c.active.memory.kind,"deceit")
+	_compose(["memory:cold","tone:0","volume:0"])
+	assert_true(c.Composer.preview(c).contains("[LIE]"))
+	_compose(["cancel","memory:warm","tone:1","volume:0","say"])
+	assert_eq(c.history.conversations,1)
+	assert_true(s.word.reports[n.id].has(r.incident))
+
+func test_training_callback_requires_real_shared_practice_and_is_once() -> void:
+	s.mode.act("conversation_leave")
+	assert_true(c.history.recent(n,p).is_empty())
+	t._bond(p,n)
+	s.total_minutes += 100
+	c.cooldowns.clear()
+	assert_true(c.begin(n,p))
+	assert_eq(c.active.memory.kind,"practice")
+	var before = n.rel_to(p.id).affection
+	_compose(["memory:warm","tone:1","volume:0","cancel"])
+	assert_eq(n.rel_to(p.id).affection,before)
+	_compose(["memory:warm","tone:1","volume:0","say"])
+	assert_true(n.rel_to(p.id).affection>before)
+	assert_true(c.history.recent(n,p).is_empty())
+	assert_true(c.history.recent(p,n).is_empty())
+
+func test_debt_is_repaid_only_after_cleaning_the_room() -> void:
+	s.mode.act("conversation_leave")
+	c.cooldowns.clear()
+	n.job = "dust"
+	n.duty_room = "west_dorm"
+	n.chores_done = false
+	for y in s.map.rooms[n.duty_room].rect.size.y:
+		for x in s.map.rooms[n.duty_room].rect.size.x:
+			var at = s.map.rooms[n.duty_room].rect.position+Vector2i(x,y)
+			if s.map.in_bounds(at):
+				s.map.dust[s.map.idx(at)] = 0.7
+	book.credit(p,n)
+	assert_eq(book.debtor(n,c),p)
+	assert_true(c.begin(n,p))
+	assert_eq(c.active.private_offer.kind,"dust")
+	_compose(["private:yes","tone:0","volume:0","cancel"])
+	assert_eq(book.owed(p,n),1)
+	_compose(["private:yes","tone:0","volume:0","say"])
+	assert_eq(book.owed(p,n),0)
+	var j = book.current(p)
+	assert_eq(j.state,"active")
+	s.mode.act("conversation_leave")
+	p.tile = j.tile
+	p._dusted(j.tile)
+	assert_eq(j.state,"kept")
+	assert_eq(c.history.recent(n,p).kind,"kept")
+
+func test_spill_stains_only_the_actual_robe_and_makes_a_memory() -> void:
+	s.mode.act("conversation_leave")
+	n.traits.kindness = 0.0
+	var robe = s.gear.robes[p.id]
+	s._spill(p,[n])
+	assert_eq(robe.wear,s.wardrobe.WEAR_MINUTES)
+	assert_eq(c.history.recent(p,n).kind,"mockery")
+	p.tile = p.bed_tile
+	assert_true(s.wardrobe.wear(p,-1))
+	n.traits.kindness = 1.0
+	s._spill(p,[n])
+	assert_false(s.gear.robes.has(p.id))
+	assert_eq(c.history.recent(p,n).kind,"kindness")
+
+func test_npc_witness_agrees_only_on_arrival_and_checks_the_chest() -> void:
+	s.mode.act("conversation_leave")
+	var w = s.cast.filter(func(d): return d not in [p,n,friend] and d.role=="outer").front()
+	var it = friend.items.filter(func(i): return i.location=="chest").front()
+	for d in s.cast:
+		d.tile = s.map.GATE_INSIDE
+	n.tile = friend.bed_tile
+	w.tile = n.tile
+	w._abort()
+	w.rel_to(n.id).affection = 0.8
+	w.rel_to(n.id).grudge = 0.0
+	w.traits.honesty = 1
+	w.traits.piety = 1
+	n.fortune = -1
+	n.scheme = {"type":"steal","target":friend.id}
+	s.crime.do_theft(n,friend,it.id)
+	var inc = s.word.incidents.back()
+	s.word.reports.get_or_add(w.id,[]).assign([inc.id])
+	w.tile = s.map.GATE_INSIDE
+	assert_false(c.restitution.npc_offer(n,w))
+	w.tile = n.tile
+	assert_eq(s.word.silence(n,w),"restitution")
+	assert_true(s.word.reports_about(w,n).is_empty())
+	var job = c.restitution.cases.values().front()
+	c.restitution.at_chest(n,friend,it.id)
+	assert_true(job.placed)
+	s.total_minutes = job.due
+	c.restitution.at_chest(w,friend,it.id)
+	assert_eq(job.state,"verified")

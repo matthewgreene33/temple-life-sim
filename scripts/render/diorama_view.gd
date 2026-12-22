@@ -424,6 +424,7 @@ func _sync_custom_beast(b) -> void:
 		beast_view = {"beast": b, "sprite": s, "look_hash": 0}
 	var spr = beast_view["sprite"]
 	spr.set_injuries(b.parts)
+	spr.stride_rate = b.stride_rate()
 	spr.visible = b.is_visible_in_tree() and b != battle_beast
 	var p: Vector2 = b.global_position
 	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)

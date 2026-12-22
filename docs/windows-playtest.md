@@ -1,6 +1,20 @@
 # Temple Life Sim Windows playtest
 
-Extract the entire ZIP and run `TempleLifeSim.exe` with `TempleLifeSim.pck` beside it. Check `BUILD.txt` for the source commit. Use **A New Season** for the new escort rules. Older Seasons retain the rules they started with.
+Extract the entire ZIP and run `TempleLifeSim.exe` with `TempleLifeSim.pck` beside it. Check `BUILD.txt` for the source commit.
+
+## Living Temple playtest
+
+Start a fresh Season for the new behavior. Saves use input replay, so an old save may diverge. Back it up before using a new build.
+
+**Fastest test** — run Play_Talk_To.bat. The two staged scenes use a temporary Season. The theft and witness are set up deliberately. All responses and later decisions use the game systems.
+
+1. Play the thief. Choose the one-hour return offer, select a tone and volume and review the deadline. Cancel and try again. If accepted, leave and right-click the owner’s bed chest. Choose **Slip the item back**. A witness has to reach the chest after the deadline to see what is there.
+2. Play the witness. Give the thief an hour. At the deadline right-click the owner’s bed and choose **Check the promised return**. An empty chest restores your original report. An interrupted inspection expires after three more hours without inventing a verdict. Other witnesses retain their reports.
+3. In a fresh attempt, claim permission. A skeptical witness may refuse immediately. A trusting one can approach the owner, compare accounts and confront you later. A genuine apology can soften a grudge. It leaves the report intact.
+4. In a regular Season, practise side by side for five minutes. Keep an eye out for your partner during free time. Memories can lead to conversations for three days. Try the same after a spill. A dirty robe travels through the laundry system, and a neighbor can remember a kind word or a slight.
+5. If you owe a disciple a favor, a dusty room can give them a reason to come collect. On acceptance, get a broom and clean a dirty patch in the agreed room before the deadline. Unfinished work restores the debt.
+6. If the hall closes after cooking, check the kitchen shelf for unissued servings. A carried or plated tray is already out of the kitchen. Smoke or fire can block the shelf too.
+7. Aim at the last working leg of a pouncing beast. Check the attack confirmation for the consequence. Disable the limb and verify the move disappears. A crippled limb remains attached. Severed geometry is currently supported for Shell of Many Blades’ legs, eyes and tail.
 
 ## Talk To
 
@@ -59,5 +73,5 @@ The two scenarios use seed 4242 and disable Season persistence. They stage a fri
 - Use the one-screen composer: select a subject, tone and volume, then change an earlier dropdown. The exact preview should update. Only **Say it** speaks; **Start over** cancels. Favor invitations should display the exact completion deadline.
 - Ask an unwell disciple how they feel, offer to notify the physician, and cancel once at the preview. Accept and find the actual physician; the care promise should remain pending until you tell them in person. The physician's examination and treatment report, not the promise, records what happens.
 - In a temple fire, observe a witness raising the alarm, nearby people moving clear, and a responder actually obtaining a bucket, filling it at the well and dousing reachable flames. No bucket or a blocked route must not produce a douse.
-- Compare breakfast after minor versus severe refectory damage. A lightly scorched but usable hall can serve normally. An unsafe hall explicitly cancels normal service and only offers emergency rations if the kitchen shelf is safe. Relocating a cooked meal is still future work.
+- Compare breakfast after minor versus severe refectory damage. A lightly scorched but usable hall can serve normally. An unsafe hall explicitly cancels normal service and only offers emergency rations if the kitchen shelf is safe. When a batch is ready, check the shelf for remaining cooked portions.
 - Sever an eye or limb, let the same beast flee, then return to combat. Its severed target should remain unavailable. In a diorama live battle, actual combatants should be hidden from the overworld view rather than duplicated; unrelated disciples remain visible. Visual loss of individual procedural body parts and GPU camera quality still need a graphical playtest.

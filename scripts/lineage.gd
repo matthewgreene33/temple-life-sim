@@ -476,7 +476,7 @@ func take_manual(d, mn: Dictionary) -> String:
 	known_by[d.id] = true
 	d.say(_pick("steal"))
 	d.add_memory("Took the %s from the shelf." % mn["name"], 0.9)
-	sim.log_event("%s slides the [b]%s[/b] off a shelf in the %s and into their robe." % [sim.link(d), mn["name"], mn["where"]], false)
+	sim.log_event("%s slides the [b]%s[/b] off a shelf in the %s." % [sim.link(d), mn["name"], mn["where"]], false)
 	var seen: Array = _report(d, "steal a secret manual from the %s" % mn["where"], 5)
 	for w in seen:
 		if w.rank_level >= 3 or w.role == "prior":

@@ -126,6 +126,7 @@ func _snapshot(sim, label: String) -> void:
 	var s = sim.season
 	var row := {"snapshot": label, "day": sim.day(), "t": sim.total_minutes, "favour": s.favour,
 		"seal": s.seal_strength(), "state": s.state, "people": people}
+	row["audit"] = _audit(sim)
 	var f := FileAccess.open("%s/snap_%s.json" % [out, label], FileAccess.WRITE)
 	f.store_string(JSON.stringify(row, " "))
 	f.close()
@@ -200,3 +201,40 @@ func _overview(sim, label: String) -> void:
 	var z := minf(vp.x / (tw + 480.0), vp.y / ((th + 640.0) * map.OBLIQUE_Y))
 	await _frame_on(sim, Vector2(tw * 0.5, th * 0.5 - 40.0), z)
 	root.get_texture().get_image().save_png("%s/shots/%s.png" % [out, label])
+
+
+# Check actual storage, excluding non-owning references (e.g. theft records).
+func _count_item(item, seen: Dictionary, errors: Array) -> void:
+	if item == null or not item.has("uid"):
+		return
+	if seen.has(item.uid):
+		errors.append("duplicate gear %s" % item.uid)
+	seen[item.uid] = true
+	for pocket in item.get("pockets",[]):
+		_count_item(pocket,seen,errors)
+
+
+func _audit(sim) -> Dictionary:
+	var seen := {}
+	var errors := []
+	var g = sim.gear
+	for list in g.ground.values() + sim.wardrobe.stored.values():
+		for item in list:
+			_count_item(item,seen,errors)
+	for box in g.containers.values():
+		for item in box.items:
+			_count_item(item,seen,errors)
+	for item in g.hands.values() + g.offhands.values() + g.robes.values():
+		_count_item(item,seen,errors)
+	for sc in g.scabbards.values():
+		_count_item(sc.item,seen,errors)
+		_count_item(sc.sword,seen,errors)
+	for d in sim.cast:
+		if sim.wardrobe.used(d)>sim.wardrobe.CAPACITY:
+			errors.append("overfull chest %d" % d.id)
+		if d.carrying != null and sim.item_world.get_item(d.carrying.item_id).holder != sim.item_world.pouch_of(d.id):
+			errors.append("pouch disagreement %d" % d.id)
+	var c = sim.conversations
+	return {"unique_gear":seen.size(),"errors":errors,"washed":sim.wardrobe.washed,
+		"memories":c.history.serial,"callbacks":c.history.conversations,"recent":c.history.entries,
+		"plans":c.threads.plans,"promises":c.obligations.jobs,"restitution":c.restitution.cases}

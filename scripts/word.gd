@@ -359,6 +359,8 @@ func candidates(d, night: bool) -> Array:
 			distress_alerts.erase(d.id)
 	if sim.social_threads_enabled and sim.conversations.encounters.has_event(d) and not sim.conversations.encounters.pending[d.id].started and sim.map.in_view(d.tile,sim.mode.player.tile):
 		c.append({"key":"word_talk","score":1.45})
+	if sim.social_threads_enabled and not sim.conversations.restitution.job(d).is_empty():
+		c.append({"key":"word_verify","score":1.08})
 	# A witness with something to tell runs for an Elder, day or night.
 	if carrying_report(d):
 		c.append({"key": "word_report", "score": 1.25})
@@ -386,6 +388,8 @@ func make_plan(d, key: String) -> Array:
 				return []
 			return [{"walk": alert["tile"], "text": "Investigating a cry for help"},
 				{"call": _investigate_distress.bind(d)}]
+		"word_verify":
+			return sim.conversations.restitution.plan(d)
 		"word_talk":
 			return sim.conversations.encounters.approach(d)
 		"word_report":
@@ -945,6 +949,8 @@ func _choose_method(d, w) -> String:
 func silence(d, w, method: String = "") -> String:
 	if not _active(d) or not _alive(w) or _dist(d.tile, w.tile) > 2:
 		return ""
+	if method == "" and sim.social_threads_enabled and sim.conversations.restitution.npc_offer(d,w):
+		return "restitution"
 	if method == "":
 		method = _choose_method(d, w)
 	if method == "":

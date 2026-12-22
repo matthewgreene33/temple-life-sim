@@ -95,7 +95,7 @@ func open(other,incoming: bool) -> bool:
 func _can_return(thief,inc: Dictionary) -> bool:
 	var owner = sim.by_id.get(inc.victim)
 	var it = thief.carrying
-	if owner == null or it == null or it.id != inc.extra.item_id or it.owner != owner.id:
+	if owner == null or sim.wardrobe.used(owner) >= sim.wardrobe.CAPACITY or it == null or it.id != inc.extra.item_id or it.owner != owner.id:
 		return false
 	var rec: Dictionary = sim.crime.record_for(it)
 	return not rec.is_empty() and rec.thief == thief.id and rec.id == inc.extra.get("theft_id",-1) \
@@ -162,6 +162,10 @@ func _options(s: Dictionary) -> Dictionary:
 			rows.probe = ["Ask where the item is","Where’s the %s now?" % e.item]
 		rows.report = ["Refuse and keep your report","I’m taking this to an Elder."]
 		rows.spare = ["Give them a second chance","I won’t report this. Don’t make me regret it."]
+	if sim.conversations.restitution.carrying(a,inc):
+		var when: String = sim.conversations.threads.time_label(sim.total_minutes+60)
+		rows.promise = ["Offer to put it back within an hour" if a == sim.mode.player else "Give them an hour to return it",
+			"Give me until %s to put the %s back. Check the chest then." % [when,e.item] if a == sim.mode.player else "Put the %s back by %s. I’ll check the chest then." % [e.item,when]]
 	if _can_return(a,inc):
 		rows.restore = ["Put it back now" if a == sim.mode.player else "Insist they return it now",
 			"I’m putting the %s back. Please keep this between us." % e.item if a == sim.mode.player else "Put the %s back right now and I’ll keep quiet." % e.item]
@@ -232,8 +236,16 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 			reply = c.threads.repair(a,b,0.07,"I appreciate the honesty. I haven’t promised silence.")
 		"plead","friend":
 			quiet = trust + b.tv("kindness") * 0.35 + (0.20 if key == "friend" else 0.0) >= resistance
+		"promise":
+			quiet = p == b or trust + 0.48 >= resistance
+			if quiet:
+				c.restitution.start(inc,b,"return")
+				reply = "You have an hour. I’ll check for myself." if p == a else "I’ll put it back. You can check for yourself."
 		"permission":
 			quiet = trust > resistance + 0.15
+			if quiet:
+				c.restitution.start(inc,b,"permission")
+				reply = "I’ll hold off while I ask %s." % e.owner
 			if not quiet:
 				b.add_grudge(a,0.06,"claimed permission after a theft")
 				reply = "I saw what you took. I don’t believe you."
@@ -296,7 +308,7 @@ func resolve(c,s: Dictionary,key: String) -> bool:
 	if reply == "":
 		reply = "All right. I won’t tell anyone." if quiet else "No. I’m not promising you anything."
 	c._line(s,npc,reply)
-	if not quiet and key in ["plead","friend","coin","favor","chore"]:
+	if not quiet and key in ["plead","friend","coin","favor","chore","promise"]:
 		e.get_or_add("refused",[]).append(key)
 		return true
 	if conditional:

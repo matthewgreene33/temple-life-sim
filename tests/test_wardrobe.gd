@@ -63,3 +63,44 @@ func test_wardrobe_duty_is_physical() -> void:
 	assert_true(w.wear(p,robe.uid))
 	assert_eq(g.robe_on(p).wear,0.0)
 	H.stop(s)
+
+func test_valuable_recovery_keeps_uid_and_never_mints_coins() -> void:
+	var s = H.start(tree,4242)
+	var p = s.mode.player
+	var n = s.cast.filter(func(d): return d!=p and d.role=="outer").front()
+	n.coins = 0
+	var before = p.coins
+	s.mode._do_pickpocket(n)
+	assert_eq(p.coins,before)
+	var it = p.items.filter(func(i): return i.location=="chest").front()
+	var actual = s.item_world.get_item(it.item_id)
+	n.tile = p.bed_tile
+	p.tile = n.tile
+	n.scheme = {"target":p.id,"type":"steal"}
+	s.crime.do_theft(n,p,it.id)
+	assert_eq(actual.holder,s.item_world.pouch_of(n.id))
+	s.mode._do_confront(n,it)
+	assert_eq(actual.holder,s.item_world.pouch_of(p.id))
+	assert_eq(p.carrying,it)
+	assert_eq(n.carrying,null)
+	assert_true(s.crime.record_for(it).is_empty())
+	s.mode._put_in_own_chest(it.id)
+	assert_eq(actual.holder,s.item_world.chest_of(p.id))
+	assert_eq(actual.owner_id,p.id)
+	H.stop(s)
+
+func test_hollow_log_does_not_loot_a_different_stash() -> void:
+	var s = H.start(tree,4242)
+	var p = s.mode.player
+	var it = p.items.front()
+	it.location = "hidden in a rice jar"
+	it.stash = "rice_jar"
+	s.mode._do_search_log()
+	assert_eq(p.carrying,null)
+	it.location = "hidden in a hollow log"
+	it.stash = "log"
+	s.mode._do_search_log()
+	assert_eq(p.carrying,it)
+	assert_eq(it.stash,"")
+	assert_eq(s.item_world.get_item(it.item_id).holder,s.item_world.pouch_of(p.id))
+	H.stop(s)

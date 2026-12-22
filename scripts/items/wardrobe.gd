@@ -148,11 +148,22 @@ func _job(d) -> Dictionary:
 				return {"owner":owner.id,"uid":it.uid}
 	return {}
 
+func _needs_change(d) -> bool:
+	var robe = sim.gear.robes.get(d.id)
+	if robe == null or robe.wear < WEAR_MINUTES:
+		return false
+	for spare in stored.get(d.id,[]):
+		if spare.kind == "robe" and spare.wear < WEAR_MINUTES and used(d)+robe.pockets.size()-spare.pockets.size() <= CAPACITY:
+			return true
+	return false
+
 func candidates(d) -> Array:
 	if _load(d) != null:
 		return [{"key":"laundry","score":0.91}]
 	if not _job(d).is_empty():
-		return [{"key":"laundry","score":0.66}]
+		return [{"key":"laundry","score":0.88}]
+	if _needs_change(d):
+		return [{"key":"laundry","score":0.82}]
 	return []
 
 func plan(d) -> Array:
@@ -160,6 +171,9 @@ func plan(d) -> Array:
 	if h == null:
 		var job := _job(d)
 		if job.is_empty():
+			if _needs_change(d):
+				return [{"walk":d.bed_tile,"text":"Going to change a dirty robe"},
+					{"act":"look","mins":2.0,"text":"Changing robes","done":bedtime.bind(d)}]
 			return []
 		var owner = sim.by_id[job.owner]
 		return [{"walk":owner.bed_tile,"text":"Laundry duty · collecting a dirty robe"},
@@ -188,6 +202,7 @@ func wash(d,uid: int) -> void:
 	if h != null and h.uid == uid and h.wear >= WEAR_MINUTES and h.pockets.is_empty() and d.tile == sim.map.WELL_SIDE:
 		h.wear = 0.0
 		washed += 1
+		sim.log_event("%s washes a %s at the well." % [sim.link(d),h.name],false)
 		d.add_memory("Washed a robe at the well.",0.3)
 		sim.gear._changed()
 
@@ -199,6 +214,7 @@ func deliver(d,owner,uid: int) -> void:
 		sim.gear.drop(d,"hand")
 		return
 	stored[owner.id].append(sim.gear._take_off(d,"hand"))
+	sim.log_event("%s puts a clean %s in %s’s chest." % [sim.link(d),h.name,sim.link(owner)],false)
 	sim.gear._changed()
 
 func bedtime(d) -> void:
@@ -210,3 +226,4 @@ func bedtime(d) -> void:
 	if change(d,worn.style) or change(d,"robe") or change(d,"padded_robe"):
 		# The wearer empties their own dirty sleeves before the washer arrives.
 		transfer(d,"empty",worn.uid)
+		sim.log_event("%s changes into a clean %s and leaves the dirty one in the chest." % [sim.link(d),sim.gear.robes[d.id].name],false)

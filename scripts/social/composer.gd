@@ -309,10 +309,14 @@ static func _words(c,d: Dictionary) -> String:
 	var b = c.partner()
 	if id.begins_with("support:notify:"):
 		return c.support_words(id)
+	if id.begins_with("memory:"):
+		return c.history.words(s.memory,id.trim_prefix("memory:"))
 	if id.begins_with("case:"):
 		return c.encounters.words(s,id.trim_prefix("case:"))
 	if id.begins_with("trade:"):
 		return c.information.OFFER_REPLIES[id.trim_prefix("trade:")][1]
+	if id.begins_with("private:") and s.has("private_offer") and s.private_offer.kind=="dust":
+		return "I’ll dust the %s by %s. Then we’re even." % [c.sim.map.room_name(s.private_offer.room),c.threads.time_label(s.private_offer.until)] if id=="private:yes" else "I can’t today. I’ll still owe you."
 	if REPLIES.has(id):
 		return REPLIES[id]
 	if id in SUBJECTS:

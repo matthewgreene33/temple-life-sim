@@ -449,6 +449,16 @@ func has_aspect(k: String) -> bool:
 	return aspect_ids.has(k)
 
 
+func healthy_speed() -> int:
+	return int(D.BASES[base_id]["speed"])
+
+
+func stride_rate() -> float:
+	if can_fly() or total("leg") == 0:
+		return 1.0
+	return 0.45 + 0.55 * float(intact("leg")) / total("leg")
+
+
 func intact(kind: String) -> int:
 	var n := 0
 	for p in parts:

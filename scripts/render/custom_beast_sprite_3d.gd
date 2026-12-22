@@ -12,6 +12,7 @@ var facing := "down"
 var anim := "idle"
 var frame := 0
 var playing := true
+var stride_rate := 1.0
 var tint := Color(1, 1, 1, 1)
 var sprite: Sprite3D
 var _clock := 0.0
@@ -83,7 +84,7 @@ func _process(delta: float) -> void:
 		return
 	if playing:
 		var fps: float = CustomMonsters.cell(sheet, anim, facing, frame)["fps"]
-		_clock += delta
+		_clock += delta * (stride_rate if anim=="move" else 1.0)
 		if fps > 0.0 and _clock >= 1.0 / fps:
 			_clock = 0.0
 			frame += 1

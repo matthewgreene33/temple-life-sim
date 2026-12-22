@@ -48,6 +48,8 @@ const COOLDOWN := 45.0
 const INVITATION_COOLDOWN := 75.0
 
 var sim
+var history
+var restitution
 var encounters
 var information
 var obligations
@@ -59,6 +61,8 @@ var next_invitation_at := 0.0
 
 func _init(temple) -> void:
 	sim = temple
+	history = preload("res://scripts/social/shared_history.gd").new(sim)
+	restitution = preload("res://scripts/social/restitution.gd").new(sim)
 	encounters = preload("res://scripts/social/encounters.gd").new(sim)
 	information = preload("res://scripts/social/information.gd").new(sim)
 	obligations = preload("res://scripts/social/obligations.gd").new(sim)
@@ -226,6 +230,8 @@ func choices() -> Array:
 	var out: Array = []
 	if active.is_empty() or int(active["exchanges"]) >= MAX_EXCHANGES:
 		return out
+	if active.has("memory"):
+		return history.rows(active.memory)
 	if active.has("encounter"):
 		return encounters.choices(active)
 	if active.has("news_offer"):
@@ -233,6 +239,8 @@ func choices() -> Array:
 	if active.has("catalog") or active.has("incoming_demand"):
 		return information.choices(active)
 	if active.has("private_offer"):
+		if active.private_offer.kind=="dust":
+			return [["private:yes","Repay the favor by dusting"],["private:no","Keep the debt for later"]]
 		return [["private:yes","Promise to keep it private"],["private:no","Decline to promise"]]
 	if active.has("counter"):
 		return [["deal:yes",("[LIE] " if active.counter.kind == "lie" else "") + "Agree to their price"],["deal:no","Decline the counteroffer"]]
@@ -340,6 +348,8 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
+	if id.begins_with("memory:"):
+		return history.answer(self,active,other,player,id.trim_prefix("memory:"))
 	if id.begins_with("support:"):
 		return resolve_support(player,other,id)
 	if id.begins_with("case:"):
@@ -353,9 +363,10 @@ func choose(id: String) -> bool:
 		return true
 	if id.begins_with("private:"):
 		var offer: Dictionary = active.private_offer
+		var answer := Composer._words(self,{"action":id})
 		active.erase("private_offer")
 		var accepted: bool = id == "private:yes" and obligations.agree(other,player,offer)
-		_line(active,player,Composer.REPLIES["private:yes"] if accepted else Composer.REPLIES["private:no"])
+		_line(active,player,answer if accepted or id=="private:no" else Composer.REPLIES["private:no"])
 		_end_exchange(active)
 		return true
 	if id == "betray":
@@ -468,6 +479,8 @@ func _thread_opening(session: Dictionary, speaker, other, interactive: bool) -> 
 		else:
 			_resume_check_in(session, speaker, other, topic)
 			_respond(session, speaker, other, "warm")
+		return true
+	if history.open(self,session,speaker,other,interactive):
 		return true
 	if obligations.initiate(self, session, speaker, other, interactive):
 		return true

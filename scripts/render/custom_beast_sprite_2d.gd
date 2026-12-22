@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 		frame = int(af[1]) * n / 6 if n != 6 else int(af[1])
 	else:
 		var fps: float = CustomMonsters.cell(sheet, anim, beast.facing4, frame)["fps"]
-		_clock += delta
+		_clock += delta * (beast.stride_rate() if anim=="move" else 1.0)
 		if fps > 0.0 and _clock >= 1.0 / fps:
 			_clock = 0.0
 			frame += 1
