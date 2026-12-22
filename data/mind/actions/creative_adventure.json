@@ -409,7 +409,7 @@
   "outcome": "find_pet",
   "text": "Searching the slopes for a {pet}",
   "lines": [
-   "Here, little friend. I have rice.",
+   "Here, little friend.",
    "Shh. Do not scare it."
   ],
   "req": {
@@ -418,7 +418,7 @@
  },
  {
   "id": "feed_pet",
-  "name": "Feed and train their pet",
+  "name": "Train their pet to stay",
   "cat": "adventure",
   "tags": [
    "animals",
@@ -439,12 +439,12 @@
    "love": 0.05
   },
   "outcome": "pet_train",
-  "text": "Teaching their {pet} kung fu",
+  "text": "Practising the stay command",
   "lines": [
-   "Horse stance! No, {pet}, HORSE stance.",
-   "Good {pet}. Very deadly."
+   "Stay. Just a moment.",
+   "Good {pet}. Stay right there."
   ],
-  "log": "{who} is teaching their {pet} kung fu in the courtyard."
+  "log": "{who} practises the stay command with their {pet}."
  },
  {
   "id": "research_topic",

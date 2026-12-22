@@ -805,14 +805,16 @@ func start_garden_bucket_fill(d) -> bool:
 func _garden_fill_activity(d) -> Dictionary:
 	if d.tile != map.WELL_SIDE or d.is_down() or d.fight != null or not sim.gear.holding(d, "bucket"):
 		return {}
-	return {"act": "draw_water", "mins": 4.0, "text": "Filling the garden bucket", "done": _fill_garden_bucket.bind(d)}
+	return {"act": "draw_water", "mins": 4.0, "text": "Filling the bucket", "done": _fill_garden_bucket.bind(d,sim.gear.hand_of(d).uid)}
 
 
-func _fill_garden_bucket(d) -> void:
+func _fill_garden_bucket(d, uid := -1) -> void:
+	if uid>=0 and (not sim.gear.holding(d,"bucket") or sim.gear.hand_of(d).uid!=uid):
+		return
 	if d.tile != map.WELL_SIDE or not sim.gear.holding(d, "bucket"):
 		return
 	sim.gear.hand_of(d)["garden_water"] = 3
-	sim.log_event("%s fills a bucket at the well for the garden." % sim.link(d), true)
+	sim.log_event("%s fills a bucket at the well." % sim.link(d), true)
 
 
 func _finish_garden_work(d, job: String, tile: Vector2i) -> void:

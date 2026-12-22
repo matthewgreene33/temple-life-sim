@@ -75,7 +75,10 @@ func refresh() -> void:
 	if h == null:
 		_box.add_child(Style.label("  nothing. Brooms are in the cabinets in the woodshed.", 13, Color(1, 1, 1, 0.6)))
 	else:
-		_row("  %s" % h["name"], "Drop", _move_item.bind("gear", ["drop", "hand"]))
+		var label: String = h.name
+		if h.kind=="bucket":
+			label += " · %d/3 water" % h.get("garden_water",0)
+		_row("  " + label, "Drop", _move_item.bind("gear", ["drop", "hand"]))
 	if g.offhand_of(p) != null:
 		_row("  Other hand · " + g.offhand_of(p).name, "Ready", _move_item.bind("gear", ["swap"]))
 	var sc = g.scabbard_of(p)

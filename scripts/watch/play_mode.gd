@@ -1196,10 +1196,18 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 				add.call("Floor", "Dust the whole %s" % map.room_name(room_here), func(): act("chore", ["dust:" + room_here]))
 			else:
 				add.call("Floor", "Dust here (you need a broom from the woodshed cabinets)", func(): _toast("Fetch a broom from a cabinet in the woodshed first."), true)
+		if sim.env.is_burning(t) and sim.gear.holding(player,"bucket"):
+			var bucket = sim.gear.hand_of(player)
+			var stand: Vector2i = sim.env.throw_spot(player.tile,t)
+			if bucket.get("garden_water",0)>0 and stand.x>=0:
+				var uid: int = bucket.uid
+				add.call("Fire","Throw water",func(): _order({"kind":"call","tile":stand,"cmd":["pour_bucket",t.x,t.y,uid]}))
+			elif bucket.get("garden_water",0)<=0:
+				add.call("Fire","Fill your bucket at the well",_begin_garden_chore.bind("fill"))
 		if t == map.WELL_SIDE or obj == "well":
 			add.call("Well", "Haul water to the kitchen vat", func(): act("chore", ["water"]))
 			if sim.gear.holding(player, "bucket"):
-				add.call("Well", "Fill your garden bucket", _begin_garden_chore.bind("fill"))
+				add.call("Well", "Fill your bucket", _begin_garden_chore.bind("fill"))
 		if sim.outdoors.is_garden_bed(t):
 			for job in sim.outdoors.garden_jobs_at(t):
 				var need: String = sim.outdoors.garden_tool_message(player, job)
@@ -3217,6 +3225,14 @@ func _exec(c: String, a: Array):
 		"work_garden_plot":
 			if not watch and not sim.outdoors.start_player_garden_work(player, str(a[0]), Vector2i(int(a[1]), int(a[2]))):
 				_chore_stop("That bed no longer needs this work, or you're missing a tool.")
+		"pour_bucket":
+			var t := Vector2i(int(a[0]),int(a[1]))
+			var uid := int(a[2])
+			var h = sim.gear.hand_of(player)
+			if not watch and _can_move_items() and h!=null and h.uid==uid and h.kind=="bucket" and h.get("garden_water",0)>0 and player.tile.distance_to(t)<=4 and sim.map.in_view(player.tile,t) and sim.env.is_burning(t):
+				player._start("douse",1.0,"Throwing water on the fire",func():
+					if not sim.env.pour_bucket(player,t,uid):
+						_toast("The throw was interrupted."))
 		"fill_garden_bucket":
 			if not watch and not sim.outdoors.start_garden_bucket_fill(player):
 				_chore_stop("You need to be at the well holding a bucket.")

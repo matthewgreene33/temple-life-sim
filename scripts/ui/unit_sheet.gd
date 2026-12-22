@@ -223,8 +223,9 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	if d.get("tools") != null and not d.tools.is_empty():
 		it_s += "[b]Tools:[/b] %s\n" % ", ".join(PackedStringArray(d.tools))
 	it_s += "[b]Coins:[/b] %d\n" % d.coins
-	if m != null and m.pet != "":
-		it_s += "[b]Pet:[/b] a %s\n" % m.pet
+	var pet = sim.animals.pet_of(d) if sim.get("animals")!=null else null
+	if pet != null:
+		it_s += "[b]Pet:[/b] %s the %s · %d lessons\n" % [pet.pet_name,pet.kind,pet.lessons]
 	t["Items"] = it_s
 
 	# --- Nature (personality).

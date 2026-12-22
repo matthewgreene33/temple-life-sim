@@ -497,3 +497,68 @@ func test_every_temple_has_places_for_every_chore() -> void:
 				problems.append("seed %d: no %s to dust" % [seed_in, r])
 		H.stop(sim)
 	assert_true(problems.is_empty(), "chore places: %s" % str(problems.slice(0, 8)))
+
+
+func test_pet_follows_paths_learns_stay_and_leaves_no_ghost() -> void:
+	var sim = H.start(tree,55)
+	var d = sim.cast.filter(func(x): return x.role=="outer").front()
+	var zoo = sim.animals
+	d._abort()
+	d.tile = sim.map.BOARD_FRONT
+	var pet = zoo.adopt(d,"stray cat","Lantern")
+	assert_eq(d.mind.pet,"stray cat")
+	assert_eq(zoo.adopt(d,"stray dog","Thunder"),pet)
+	var start: Vector2i = pet.tile
+	d.tile = sim.map.GATE_INSIDE
+	assert_false(zoo.practise(d))
+	pet.think(1.0)
+	assert_true(pet.tile.distance_to(start)<=3.0)
+	assert_true(pet.tile!=d.tile)
+	for i in 100:
+		pet.think(1.0)
+	assert_true(zoo.nearby(pet,d))
+	for i in 3:
+		assert_true(zoo.practise(d))
+	assert_eq(pet.lessons,3)
+	var wait_at = pet.tile
+	d.tile = start
+	pet.think(1.0)
+	assert_eq(pet.tile,wait_at)
+	sim.total_minutes+=4
+	pet.think(1.0)
+	assert_true(pet.tile!=wait_at)
+	var view = preload("res://scripts/render/diorama_view.gd").new()
+	sim.add_child(view)
+	view.setup(sim)
+	view.vp = SubViewport.new()
+	view.add_child(view.vp)
+	view._sync_animals()
+	var id = pet.get_instance_id()
+	assert_eq(view.animal_views[id].pose.pet_name,"Lantern")
+	assert_eq(view.animal_views.size(),zoo.all.size())
+	zoo._killed(pet,"a beast")
+	view._sync_animals()
+	assert_false(view.animal_views.has(id))
+	assert_eq(d.mind.pet,"")
+	assert_eq(zoo.pet_of(d),null)
+	H.stop(sim)
+
+
+func test_pet_search_bonds_with_the_same_live_animal_only() -> void:
+	var sim = H.start(tree,55)
+	var zoo = sim.animals
+	var d = sim.cast.filter(func(x): return x.role=="outer").front()
+	d.tile = sim.map.BOARD_FRONT
+	assert_eq(zoo.finish_search(d,"Dumpling"),null)
+	for i in 10:
+		zoo.begin_search(d,40)
+		if zoo.all.any(func(a): return a.seeker==d.id):
+			break
+	var pet = zoo.all.filter(func(a): return a.seeker==d.id).front()
+	pet.think(1.0)
+	var count = zoo.all.size()
+	assert_eq(zoo.finish_search(d,"Dumpling"),pet)
+	assert_eq(zoo.all.size(),count)
+	assert_eq(pet.leave_at,0.0)
+	assert_eq(pet.pet_name,"Dumpling")
+	H.stop(sim)

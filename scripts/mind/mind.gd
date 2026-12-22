@@ -553,7 +553,7 @@ func _begin(id: String, pid: int) -> Array:
 			"catch_insects":
 				zoo.visit("cricket", d.tile, float(a["mins"]), 1)
 			"search_for_animal":
-				zoo.visit(["crane", "fox", "frog"][zoo.rng.randi_range(0, 2)], d.tile, float(a["mins"]) * 0.5, 1)
+				zoo.begin_search(d,float(a["mins"]))
 	# Joint actions take the partner's time too: they stay put with us until it is over (or the sim
 	# finds they were not really there, see MindSystem.presence_problem).
 	if partner != null and sim.minds.presence_range(a) == 3 and sim.minds.presence_problem(d, a, partner) == "":

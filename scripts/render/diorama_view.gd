@@ -8,7 +8,7 @@ extends CanvasLayer
 ## through it, so everything else in the game keeps working.
 ##
 ## People, the temple, its lights, and fire, smoke and burnt ground (diorama_fire.gd) are shown.
-## Animals, items on the ground and emotes are still flat-map only.
+## Items on the ground and emotes are still flat-map only.
 
 const TempleDiorama = preload("res://scripts/render/temple_diorama.gd")
 const DayNightCycle = preload("res://scripts/render/day_night_cycle.gd")
@@ -202,6 +202,7 @@ func _process(delta: float) -> void:
 		return
 	_sync_camera(false)
 	_sync_people(delta)
+	_sync_animals()
 	_sync_beast()
 	_sync_roofs(delta)
 	if beats_overlay != null:
@@ -537,3 +538,57 @@ func view_facing(f: String) -> String:
 
 static func lerp_angle_deg(a: float, b: float, t: float) -> float:
 	return rad_to_deg(lerp_angle(deg_to_rad(a), deg_to_rad(b), t))
+
+
+# Reuse the flat animal's own drawing code. Only the simulation animal
+# thinks, moves and owns state. Its small portrait is a passive 3D billboard.
+var animal_views := {}
+
+func _sync_animals() -> void:
+	if sim.get("animals")==null:
+		return
+	var seen := {}
+	for animal in sim.animals.all:
+		var id: int = animal.get_instance_id()
+		seen[id] = true
+		if not animal_views.has(id):
+			var view := SubViewport.new()
+			view.size = Vector2i(80,48)
+			view.disable_3d = true
+			view.transparent_bg = true
+			view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+			view.handle_input_locally = false
+			vp.add_child(view)
+			var pose = animal.get_script().new()
+			pose.kind = animal.kind
+			pose.sim = sim
+			pose.coat = animal.coat
+			pose.seed_off = animal.seed_off
+			pose.position = Vector2(40,38)
+			view.add_child(pose)
+			pose.set_process(false)
+			var sprite := Sprite3D.new()
+			sprite.texture = view.get_texture()
+			sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			sprite.pixel_size = 1.0/TILE
+			sprite.shaded = true
+			sprite.offset = Vector2(0,14)
+			vp.add_child(sprite)
+			animal_views[id] = {"view":view,"pose":pose,"sprite":sprite}
+		var entry: Dictionary = animal_views[id]
+		var mirror = entry.pose
+		mirror.pet_name = animal.pet_name
+		mirror.mourning_until = animal.mourning_until
+		mirror.stay_until = animal.stay_until
+		mirror.scale = animal.scale
+		mirror._moving = animal._moving
+		mirror._t = animal._t
+		mirror.queue_redraw()
+		entry.sprite.position = Vector3(animal.position.x/TILE,0.04,animal.position.y/TILE)
+		entry.sprite.visible = animal.is_visible_in_tree()
+	for id in animal_views.keys():
+		if not seen.has(id):
+			animal_views[id].sprite.queue_free()
+			animal_views[id].view.queue_free()
+			animal_views.erase(id)

@@ -116,7 +116,7 @@ func test_bucket_carrier_walks_from_well_and_douses_real_fire() -> void:
 	for minute in 180:
 		sim.total_minutes += 1.0
 		d.tick(1.0)
-		filled = filled or bool(sim.gear.hand_of(d).get("fire_water",false))
+		filled = filled or sim.gear.hand_of(d).get("garden_water",0)>0
 		if env.fire[sim.map.idx(job.tile)] < before:
 			doused = true
 			break
@@ -161,4 +161,46 @@ func test_closed_hall_preserves_only_unissued_hot_food_at_safe_shelf() -> void:
 	diners[1].tile = k.SHELF_SPOT
 	diners[1].hunger = 1
 	assert_false(k.take_ration(diners[1]))
+	H.stop(sim)
+
+func test_player_bucket_water_is_shared_and_the_throw_checks_identity() -> void:
+	var sim = H.start(tree,4242)
+	sim.mode.set_watch(false)
+	var p = sim.mode.player
+	var env = sim.env
+	var g = sim.gear
+	p._abort()
+	p.tile = sim.map.WELL_SIDE
+	var bucket = g.make("bucket")
+	g.hands[p.id] = bucket
+	sim.outdoors._fill_garden_bucket(p,bucket.uid)
+	assert_eq(bucket.garden_water,3)
+	var tile := Vector2i(-1,-1)
+	var floor: Vector2i = sim.map.rooms.refectory.rect.get_center()
+	for y in range(floor.y-3,floor.y+4):
+		for x in range(floor.x-3,floor.x+4):
+			var at := Vector2i(x,y)
+			if sim.map.walkable(at) and env.ignite(at,"test"):
+				var spot: Vector2i = env.stand_tile_for(at)
+				if spot.x>=0 and sim.map.in_view(spot,at) and not env.is_burning(spot):
+					tile = at
+					p.tile = spot
+					break
+				env.douse(at,10.0)
+		if tile.x>=0:
+			break
+	assert_true(tile.x>=0)
+	if tile.x<0:
+		H.stop(sim)
+		return
+	var before = env.fire[sim.map.idx(tile)]
+	assert_false(env.pour_bucket(p,tile,bucket.uid+1))
+	assert_eq(bucket.garden_water,3)
+	sim.mode.act("pour_bucket",[tile.x,tile.y,bucket.uid])
+	assert_eq(p.activity,"douse")
+	assert_eq(env.fire[sim.map.idx(tile)],before)
+	p.tick(1.0)
+	assert_eq(bucket.garden_water,0)
+	assert_true(env.fire[sim.map.idx(tile)]<before)
+	assert_false(env.pour_bucket(p,tile,bucket.uid))
 	H.stop(sim)

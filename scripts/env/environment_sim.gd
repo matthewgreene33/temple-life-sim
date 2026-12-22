@@ -1751,29 +1751,64 @@ func reachable_clear(from: Vector2i, to: Vector2i) -> bool:
 	return not path.is_empty() and not path.any(func(t): return is_burning(t))
 
 
-func fire_stand(p, job: Dictionary) -> Vector2i:
-	var stand: Vector2i = stand_tile_for(job.tile)
+# Resolve access to water once per responder decision, independent of the
+# number of fire jobs. Never cache paths across minutes or map changes.
+func _water_origin(p) -> Vector2i:
+	var invalid := Vector2i(-1,-1)
 	var well: Vector2i = map.WELL_SIDE
-	if not reachable_clear(p.tile,well) or not reachable_clear(well,stand):
-		return Vector2i(-1,-1)
 	if sim == null or sim.get("gear") == null:
-		return stand
+		return well if reachable_clear(p.tile,well) else invalid
 	var gear = sim.gear
 	if gear.holding(p,"bucket"):
-		return stand
+		if gear.hand_of(p).get("garden_water",0)>0:
+			return p.tile
+		return well if reachable_clear(p.tile,well) else invalid
 	if gear.hand_of(p) != null or gear.offhand_of(p) != null:
-		return Vector2i(-1,-1)
+		return invalid
 	var fetch: Array = gear.plan_fetch(p,"bucket")
 	if fetch.is_empty():
-		return Vector2i(-1,-1)
+		return invalid
 	var tile: Vector2i = fetch[0].walk
-	return stand if reachable_clear(p.tile,tile) and reachable_clear(tile,well) else Vector2i(-1,-1)
+	return well if reachable_clear(p.tile,tile) and reachable_clear(tile,well) else invalid
+
+
+func throw_spot(from: Vector2i, target: Vector2i) -> Vector2i:
+	if from.x<0 or not is_burning(target):
+		return Vector2i(-1,-1)
+	if from.distance_to(target)<=4 and not is_burning(from) and smoke_at(from)<SMOKE_THICK and map.in_view(from,target):
+		return from
+	var stand := stand_tile_for(target)
+	if stand.x>=0 and stand.distance_to(target)<=4 and smoke_at(stand)<SMOKE_THICK and map.in_view(stand,target) and reachable_clear(from,stand):
+		return stand
+	return Vector2i(-1,-1)
+
+
+func fire_stand(p, job: Dictionary) -> Vector2i:
+	return throw_spot(_water_origin(p),job.tile)
+
+
+func pour_bucket(p, target: Vector2i, uid: int) -> bool:
+	if p.dead or p.gone or p.is_down() or p.asleep or p.fight!=null or not is_burning(target):
+		return false
+	var h = sim.gear.hand_of(p)
+	if h == null or h.kind!="bucket" or h.uid!=uid or h.get("garden_water",0)<=0:
+		return false
+	if p.tile.distance_to(target)>4 or not map.in_view(p.tile,target):
+		return false
+	var water: float = minf(3.0,h.garden_water)*0.2
+	h.garden_water = 0
+	douse(target,water)
+	if not is_burning(target):
+		_finish_jobs_at(target,"fight_fire")
+	sim.gear._changed()
+	sim.log_event("%s throws water on the fire in the %s." % [sim.link(p),_room_label(target)],true)
+	return true
 
 
 func emergency_goal(p) -> String:
 	if _active_fire <= 0 or p.dead or p.gone or p.down:
 		return ""
-	var carries_water: bool = p.goal_key.begins_with("env:") and sim.gear.holding(p,"bucket") and sim.gear.hand_of(p).get("fire_water",false)
+	var carries_water: bool = p.goal_key.begins_with("env:") and sim.gear.holding(p,"bucket") and sim.gear.hand_of(p).get("garden_water",0)>0
 	if smoke_at(p.tile) >= SMOKE_THICK or is_burning(p.tile) or (_fire_within(p.tile,2) and not carries_water):
 		return "env_flee"
 	if not fire_alerted.has(p.id):
@@ -1787,11 +1822,14 @@ func emergency_goal(p) -> String:
 	var best_dist := INF
 	var brave: float = 0.6*p.tv("courage") + 0.25*p.health() + (0.2 if p.role == "prior" else 0.0) + (0.15 if "Works" in p.hall else 0.0)
 	if brave >= 0.5 and p.health() > 0.4:
+		var from := _water_origin(p)
+		if from.x<0:
+			return "env_wait_fire"
 		for job in jobs:
-			if job.type != "fight_fire" or is_burning(job.tile) == false or fire_stand(p,job).x < 0:
+			if job.type != "fight_fire" or not is_burning(job.tile):
 				continue
 			var distance: float = p.tile.distance_to(job.tile)
-			if distance < best_dist:
+			if distance < best_dist and throw_spot(from,job.tile).x>=0:
 				best_dist = distance
 				best = job
 	if not best.is_empty():
@@ -1812,20 +1850,26 @@ func _fire_within(t: Vector2i, r: int) -> bool:
 
 ## A nearby tile that is outdoors (or at least clear), away from fire, to flee to.
 func safe_tile_near(t: Vector2i) -> Vector2i:
-	var best := Vector2i(-1, -1)
+	# Increasing Manhattan rings give a lower bound on the score of every
+	# unvisited tile. Keep the old row-major tie break and outdoor preference.
+	var best := Vector2i(-1,-1)
 	var best_s := INF
-	for y in H:
-		for x in W:
-			var n := Vector2i(x, y)
-			if not map.walkable(n):
-				continue
-			var i: int = map.idx(n)
-			if smoke[i] > SMOKE_HAZE or _fire_within(n, 3):
-				continue
-			var s := float(absi(x - t.x) + absi(y - t.y)) + (0.0 if roof[i] == 0 else 8.0)
-			if s < best_s and reachable_clear(t,n):
-				best_s = s
-				best = n
+	for radius in range(W+H):
+		if radius>best_s:
+			break
+		for dy in range(-radius,radius+1):
+			var span := radius-absi(dy)
+			for dx in ([0] if span==0 else [-span,span]):
+				var n := t + Vector2i(dx,dy)
+				if not map.in_bounds(n) or not map.walkable(n):
+					continue
+				var i: int = map.idx(n)
+				var score := float(radius) + (0.0 if roof[i]==0 else 8.0)
+				if score>best_s or (score==best_s and i>=map.idx(best)):
+					continue
+				if smoke[i]<=SMOKE_HAZE and not _fire_within(n,3) and reachable_clear(t,n):
+					best_s = score
+					best = n
 	return best
 
 
@@ -1850,6 +1894,10 @@ func work_job(job_id: int, who = null) -> bool:
 	var t: Vector2i = j["tile"]
 	match j["type"]:
 		"fight_fire":
+			if sim != null and sim.get("gear") != null:
+				if who==null or not sim.gear.holding(who,"bucket"):
+					return false
+				return pour_bucket(who,t,sim.gear.hand_of(who).uid) and not is_burning(t)
 			douse(t, 0.6)
 			if not is_burning(t):
 				_finish_jobs_at(t, "fight_fire")

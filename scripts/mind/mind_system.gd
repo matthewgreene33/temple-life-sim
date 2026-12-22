@@ -279,6 +279,9 @@ func finish_action(d, a: Dictionary, partner) -> void:
 			d.say(m.voiced("Eh? Where did %s go?" % partner.given_name if why == "gone" else "Hm. Not now."))
 			m.today[a["id"]] = int(m.today.get(a["id"], 0)) + 1
 			return
+	if a.get("outcome")=="pet_train" and (sim.get("animals")==null or not sim.animals.practise(d)):
+		m.today[a.id] = int(m.today.get(a.id,0))+1
+		return
 	for n in a["needs"].keys():
 		m.needs[n] = clampf(float(m.needs.get(n, 0.0)) - float(a["needs"][n]), 0.0, 1.0)
 	for e in a["emo"].keys():
@@ -305,6 +308,9 @@ func finish_action(d, a: Dictionary, partner) -> void:
 		m.day_tags["got_away"] = int(m.day_tags.get("got_away", 0)) + 1
 	if partner != null and a.get("once_per_partner", false):
 		m.done_with.get_or_add(a["id"], {})[partner.id] = true
+	if a.get("outcome")=="find_pet" and (sim.get("animals")==null or sim.animals.pet_of(d)==null):
+		m.today[a.id] = int(m.today.get(a.id,0))+1
+		return
 	m.on_action_done(a["id"], caught)
 
 
@@ -879,12 +885,11 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 					if o != d and o.tv("greed") > 0.7 and o.scheme.is_empty() and rng.randf() < 0.3:
 						o.add_grudge(d, 0.15, "found treasure and did not share")
 		"find_pet":
-			if rng.randf() < 0.6:
-				m.pet = m._wanted_pet()
+			if rng.randf() < 0.6 and sim.get("animals")!=null:
 				var pet_name: String = ["General", "Little Abbot", "Dumpling", "Thunder", "Old Lung"][rng.randi_range(0, 4)]
-				sim.log_event("%s comes back with a %s, and names it %s." % [sim.link(d), m.pet, pet_name], true)
-				if sim.get("animals") != null:
-					sim.animals.adopt(d, m.pet, pet_name)
+				if sim.animals.finish_search(d,pet_name)==null:
+					return false
+				sim.log_event("%s befriends a %s and names it %s." % [sim.link(d), m.pet, pet_name], true)
 				m.feel("love", 0.3)
 				m.remember("Found a %s. It is mine now." % m.pet, 0.8, [], ["animals"], [], 0.8)
 		"research":

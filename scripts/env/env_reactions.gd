@@ -44,6 +44,9 @@ static func plan_for(d, key: String) -> Array:
 				if not gear.holding(d,"bucket"):
 					env.release_job(job_id,d.id)
 					return []
+				if gear.hand_of(d).get("garden_water",0)>0:
+					return []
+				var bucket_id: int = gear.hand_of(d).uid
 				var spot := _spread(d,well,func(t): return not env.is_burning(t))
 				if not env.reachable_clear(d.tile,spot) or spot.distance_to(well) > 2:
 					env.release_job(job_id,d.id)
@@ -51,25 +54,24 @@ static func plan_for(d, key: String) -> Array:
 				return [{"walk":spot,"text":"Running to the well for water"},
 					{"act":"fetch_water","mins":1.0,"text":"Hauling up a bucket of water","done":func():
 						var h = gear.hand_of(d)
-						if gear.holding(d,"bucket") and d.tile.distance_to(well) <= 2:
-							h["fire_water"] = true}]})
+						if gear.holding(d,"bucket") and h.uid==bucket_id and d.tile.distance_to(well)<=2 and not env.is_burning(d.tile):
+							h.garden_water = 3}]})
 			plan.append({"call": func() -> Array:
 				var h = gear.hand_of(d)
-				if h == null or h.kind != "bucket" or not h.get("fire_water",false) or not env.is_burning(j.tile):
+				if h == null or h.kind != "bucket" or h.get("garden_water",0)<=0 or not env.is_burning(j.tile):
 					env.release_job(job_id,d.id)
 					return []
-				var spot := _spread(d,stand,func(t): return not env.is_burning(t))
+				var uid: int = h.uid
+				var spot := _spread(d,stand,func(t): return not env.is_burning(t) and t.distance_to(j.tile)<=4 and d.map.in_view(t,j.tile))
+				if spot.x<0 or not d.map.in_view(spot,j.tile):
+					spot = stand
 				if not env.reachable_clear(d.tile,spot) or spot.distance_to(j.tile) > 4:
 					env.release_job(job_id,d.id)
 					return []
 				return [{"walk":spot,"text":"Carrying water to the fire in the %s" % j.room},
 					{"act":"douse","mins":1.0,"text":"Throwing water on the flames","done":func():
-						var held = gear.hand_of(d)
-						if held != null and held.kind == "bucket" and held.get("fire_water",false) and d.tile.distance_to(j.tile) <= 4 and d.map.in_view(d.tile,j.tile):
-							held["fire_water"] = false
-							work.call()
-						else:
-							env.release_job(job_id,d.id)}]})
+						env.pour_bucket(d,j.tile,uid)
+						env.release_job(job_id,d.id)}]})
 			return plan
 		"vent_room":
 			return [{"walk": stand, "text": "Going to open up the smoky %s" % j["room"]},
