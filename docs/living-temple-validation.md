@@ -221,3 +221,20 @@ was interrupted when the subsequent hollow-log issue was found and fixed.
 Exploratory failed/partial runs do not certify the final tree. A fresh,
 complete regression, fresh Season on the newest rules, and graphical Windows
 playtest remain required. No release or main merge was performed.
+
+### Sect attire and authority checkpoint
+- Three focused outdoor-robe tests passed, including 10,000 seeded rule draws,
+  a permissive temple, unwitnessed/witnessed exposure, repeat prevention and
+  real spare-robe custody. The live player journal test walked through the
+  dormitory to outdoors without a robe and replayed the active excursion at
+  minute 6 exactly. The existing 964-minute replay also passed on the
+  attire/seal source, with its pre-existing obsolete broom command warning.
+- Six Hall-related tests passed, including a new in-person seal petition test.
+- Subsequent private-search fix: chest contents and capacity query actual
+  ItemWorld membership instead of legacy location labels, and a private
+  search checks chest presence on start and completion. New targeted
+  test passed (initial fixture incorrectly assumed its generated item
+  started in a chest; corrected to deliberately supply stale labels).
+- Broader regression started after that fix. A new watch-mode Season on
+  the preceding attire/seal source is in progress. Neither establishes
+  a finished release gate on the subsequent private-search source.

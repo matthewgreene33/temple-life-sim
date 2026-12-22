@@ -12,7 +12,7 @@ extends RefCounted
 
 const TempleMap = preload("res://scripts/temple_map.gd")
 
-const NUMERALS := ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"]
+const NUMERALS := ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh"]
 
 ## Precept pool. "tier" is the default; strict temples may raise a tier. "always" ones are in every code.
 const PRECEPTS := [
@@ -88,6 +88,7 @@ var investigator = null
 var stats := {"faults": 0, "cases": 0, "guilty": 0, "acquitted": 0, "wrongful": 0, "expelled": 0, "false_accusations": 0, "confined": 0}
 var _case_id := 0
 var _duels_seen := {}
+var robe_excursions := {}  # person -> whether the Hall has marked this outdoor excursion
 
 
 ## Nearest walkable tile to a hand-made-map coordinate, so fixed spots survive generated layouts.
@@ -129,6 +130,13 @@ func setup(s) -> void:
 
 # ---------------------------------------------------------------- generated law
 
+## Separate deterministic draw so this rule does not reshuffle the existing temple.
+static func requires_outdoor_robe(seed_value: int) -> bool:
+	var draw := RandomNumberGenerator.new()
+	draw.seed = seed_value ^ 0x524f4245
+	return draw.randf() < 0.99
+
+
 func _generate_law() -> void:
 	var strict: float = rng.randf()
 	if judge != null:
@@ -168,6 +176,9 @@ func _generate_law() -> void:
 	Seeded.shuffle(precepts, rng)
 	var focus_id: String = sim.focus.get("id", "buddha")
 	precepts.append({"id": "focus", "tier": "grave", "text": FOCUS_PRECEPTS.get(focus_id, FOCUS_PRECEPTS["buddha"])})
+	rules["outdoor_robes_required"] = requires_outdoor_robe(sim.season_seed)
+	if rules.outdoor_robes_required:
+		precepts.append({"id": "outdoor_robe", "tier": "minor", "text": "Before leaving the buildings, don your robes. Do not appear in the open grounds in undergarments."})
 	for i in precepts.size():
 		precepts[i]["number"] = NUMERALS[mini(i, NUMERALS.size() - 1)]
 	for tier in PUNISHMENTS.keys():
@@ -222,8 +233,8 @@ func _post_precepts() -> void:
 	for p in precepts:
 		t += "  %s Precept (%s fault): %s\n" % [p["number"], p["tier"], p["text"]]
 	t += "Punishments:  minor, %s.  serious, %s.  grave, %s.\n" % [punish["minor"]["text"], punish["serious"]["text"], punish["grave"]["text"]]
-	t += "%d minor marks make a serious fault. Searching a chest %s. To convict, the Hall need %s.\n" % [
-		rules["marks_to_serious"], "need the Elder's seal" if rules["search_needs_seal"] else "need no permission",
+	t += "%d minor marks make a serious fault. To inspect a disciple’s chest, %s. To convict, the Hall need %s.\n" % [
+		rules["marks_to_serious"], "the Investigator must first receive the Discipline Elder’s seal" if rules["search_needs_seal"] else "the Hall’s Investigator may act on their own authority",
 		"two voices or hard proof" if rules["two_witnesses"] else "good evidence"]
 	if rules["mercy"]:
 		t += "Who confess, the Hall is gentle with."
@@ -269,6 +280,7 @@ func _minute() -> void:
 	for c in cases:
 		if c["status"] in ["investigating", "ready"] and int(c["day"]) == sim.day() and mod >= HEARING_START + 8.0 and mod < HEARING_END and _present(judge):
 			_hold_hearing(c)
+	_check_outdoor_robes()
 	if int(now) % 5 != 0:
 		return
 	_patrol()
@@ -428,6 +440,52 @@ func _watchers() -> Array:
 		if w != null and not w.get("gone") and not w.asleep and not w.is_down():
 			out.append(w)
 	return out
+
+
+## Law follows the actual worn item and location, not a sprite or assumed outfit.
+func _check_outdoor_robes() -> void:
+	if not has_precept("outdoor_robe"):
+		return
+	for d in sim.cast:
+		if d.dead or d.gone or sim.gear.robes.has(d.id) or not sim.map.walkable(d.tile) or sim.map.is_indoor_floor(d.tile):
+			robe_excursions.erase(d.id)
+			continue
+		if d.asleep or d.is_down() or d.fight != null:
+			continue
+		if not robe_excursions.has(d.id):
+			robe_excursions[d.id] = false
+			if d.get("controlled") == true:
+				sim.ui.toast("The Precepts require robes in the open grounds.")
+		if robe_excursions[d.id]:
+			continue
+		for w in _watchers():
+			if w == d or w.dead or w.fight != null or sim.crime.dist(w.tile, d.tile) > 5 or not sim.map.in_view(w.tile, d.tile):
+				continue
+			w.say("Disciple, where are your robes?")
+			if fault(d, "outdoor_robe", "appeared in the open grounds without a robe before " + w.short_name()):
+				robe_excursions[d.id] = true
+			break
+
+
+## A spare must actually exist in the disciple's own bed chest.
+func _spare_robe(d) -> int:
+	var fallback := -1
+	for it in sim.wardrobe.stored.get(d.id, []):
+		if it.kind != "robe":
+			continue
+		if it.wear < sim.wardrobe.WEAR_MINUTES:
+			return it.uid
+		if fallback == -1:
+			fallback = it.uid
+	return fallback
+
+
+func _dress_at_chest(d) -> void:
+	if sim.gear.robes.has(d.id) or d.tile != d.bed_tile:
+		return
+	var uid := _spare_robe(d)
+	if uid >= 0 and sim.wardrobe.wear(d, uid):
+		sim.log_event("%s puts on a robe at their chest." % sim.link(d), false)
 
 
 func _patrol() -> void:
@@ -608,6 +666,10 @@ func candidates(d, night: bool) -> Array:
 	if d.get("gone"):
 		return c
 	var m: float = sim.minute_of_day()
+	# Dress before leaving the dormitory. Actual emergencies retain priority.
+	if has_precept("outdoor_robe") and d.get("controlled") != true and not sim.gear.robes.has(d.id) and _spare_robe(d) >= 0 and not sim.combat.beast_active():
+		if not night or not sim.map.is_indoor_floor(d.tile):
+			c.append({"key": "law_dress", "score": 1.04})
 	# Serving a sentence.
 	if sentences.has(d.id) and not sentences[d.id].is_empty():
 		var pun: Dictionary = sentences[d.id][0]
@@ -639,6 +701,9 @@ func candidates(d, night: bool) -> Array:
 
 
 func make_plan(d, key: String) -> Array:
+	if key == "law_dress":
+		return [{"walk": d.bed_tile, "text": "Returning to put on robes"},
+			{"act": "look", "mins": 1.0, "text": "Putting on a robe", "done": _dress_at_chest.bind(d)}]
 	if key == "law_serve":
 		return _plan_serve(d)
 	if key.begins_with("law_investigate:"):
@@ -695,8 +760,8 @@ func _investigation_plan(inv, cs: Dictionary) -> Array:
 		if rules.search_needs_seal and inv != judge and not cs.get("seal_granted", false):
 			if not _ready_actor(judge):
 				return []
-			return [inv._approach_step(judge.tile, judge, "Requesting the search seal", 1),
-				{"act": "chat", "mins": 2.0, "text": "Requesting authorization", "done": _request_seal.bind(inv, cs)}]
+			return [inv._approach_step(judge.tile, judge, "Seeking the Discipline Elder’s seal", 1),
+				{"act": "chat", "mins": 2.0, "text": "Petitioning the Elder", "done": _request_seal.bind(inv, cs)}]
 		return [{"walk": accused.bed_tile, "text": "Going to search " + accused.short_name() + "'s things"},
 			{"act": "search", "mins": 6.0, "text": "Searching chest and bedding", "done": _search_accused.bind(inv, cs)}]
 	for lead in cs.leads:
@@ -754,11 +819,11 @@ func _request_seal(inv, cs: Dictionary) -> void:
 	var accused = sim.by_id[cs.accused]
 	var fond: float = float(judge.rel_to(accused.id).affection) - float(judge.rel_to(cs.accuser).affection)
 	if rng.randf() < 0.15 + fond:
-		sim.log_event("%s refuses to seal a search of %s's things." % [sim.link(judge), sim.link(accused)], true)
+		sim.log_event("%s withholds the Hall’s seal to inspect %s's belongings." % [sim.link(judge), sim.link(accused)], true)
 		cs.status = "ready"
 		return
 	cs.seal_granted = true
-	sim.log_event("%s authorizes %s to search %s's things." % [sim.link(judge), sim.link(inv), sim.link(accused)], true)
+	sim.log_event("%s grants %s the Hall’s seal to inspect %s's belongings." % [sim.link(judge), sim.link(inv), sim.link(accused)], true)
 
 
 func _search_accused(inv, cs: Dictionary) -> void:

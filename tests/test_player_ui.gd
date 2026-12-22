@@ -1156,3 +1156,39 @@ func test_action_beats_loop_and_pop_up_what_each_loop_earned() -> void:
 	b.update(p, 0.016, false, false)
 	assert_eq(b.act, "", "stopping clears the counter")
 	H.stop(sim)
+
+
+func test_private_chest_search_requires_presence_and_actual_container() -> void:
+	var sim = _start()
+	var p = sim.mode.player
+	var owner = sim.cast.filter(func(d):return d != p and not d.items.is_empty()).front()
+	var other = sim.cast.filter(func(d):return d != p and d != owner and not d.items.is_empty()).front()
+	var absent: Dictionary = owner.items[0]
+	var foreign: Dictionary = other.items[0]
+	# Intentionally stale labels cannot override real holdings.
+	assert_true(sim.item_world.move(absent.item_id,sim.item_world.pouch_of(other.id),other.id,"test absent"))
+	assert_true(sim.item_world.move(foreign.item_id,sim.item_world.chest_of(owner.id),owner.id,"test foreign item"))
+	absent.location = "chest"  # deliberately stale legacy mirror
+	foreign.location = "carried"  # likewise not the physical chest
+	assert_eq(absent.location,"chest")
+	assert_false(sim.mode.chest_contents(owner).has(absent))
+	assert_true(sim.mode.chest_contents(owner).has(foreign))
+	_place(sim,sim.map.BOARD_FRONT)
+	p._abort()
+	sim.ui.inventory.visible = false
+	sim.mode._do_search_chest(owner)
+	assert_eq(p.activity,"","cannot begin remotely")
+	sim.mode._search_done(owner)
+	assert_false(sim.ui.inventory.visible,"cannot open a distant chest")
+	_place(sim,owner.bed_tile)
+	sim.mode._do_search_chest(owner)
+	assert_eq(p.activity,"look")
+	_place(sim,sim.map.BOARD_FRONT)
+	sim.mode._search_done(owner)
+	assert_false(sim.ui.inventory.visible,"moving away before completion prevents discovery")
+	_place(sim,owner.bed_tile)
+	p._abort()
+	sim.mode._search_done(owner)
+	assert_true(sim.ui.inventory.visible,"physical inspection opens real contents")
+	assert_eq(sim.item_world.get_item(foreign.item_id).owner_id,other.id)
+	H.stop(sim)

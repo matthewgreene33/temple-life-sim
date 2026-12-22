@@ -109,6 +109,8 @@ static func fingerprint(sim) -> String:
 		h.append(sim.item_world.to_dict())
 	if sim.live_confrontations:
 		h.append([sim.word.confrontations, sim.word.cases, sim.law.sentences, sim.law.cases, sim.crime.ground_returns])
+	if not sim.law.robe_excursions.is_empty():
+		h.append(["robe_excursions", sim.law.robe_excursions])
 	if sim.temple_resilience_enabled:
 		h.append(sim.cast.map(func(d): return [d.id, int(d.hunger * 1000.0), int(d.energy * 1000.0), d.clothing]))
 		h.append([sim.kitchen.deputies, sim.kitchen.served])

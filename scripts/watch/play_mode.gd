@@ -2229,9 +2229,10 @@ func order_own_chest() -> void:
 
 
 func chest_contents(owner) -> Array:
-	var stash := "chest:%d" % owner.id
-	return sim.items.filter(func(item):
-		return (item["owner"] == owner.id and item["location"] == "chest") or item.get("stash", "") == stash)
+	if owner == null:
+		return []
+	var container: String = sim.item_world.chest_of(owner.id)
+	return sim.items.filter(func(item): return sim.crime.keepsake_at(item, container))
 
 
 func _can_move_items() -> bool:
@@ -2301,20 +2302,23 @@ func _do_own_chest() -> void:
 
 
 func _do_search_chest(owner) -> void:
+	if owner == null or player.tile != owner.bed_tile or not _can_move_items():
+		return
 	player._start("look", 3.0, "Searching %s's chest" % owner.short_name(), _search_done.bind(owner))
 
 
 func _search_done(owner) -> void:
+	if owner == null or player.tile != owner.bed_tile or not _can_move_items():
+		return
 	var names: Array = []
-	for it in owner.items:
-		if it["location"] == "chest":
-			names.append("%s (%s)" % [it["name"], it["mark"]])
+	for it in chest_contents(owner):
+		names.append("%s (%s)" % [it["name"], it["mark"]])
 	if names.is_empty():
 		_toast("%s's chest is empty." % owner.short_name())
 	else:
 		_toast("In %s's chest: %s." % [owner.short_name(), ", ".join(PackedStringArray(names))])
 	for d in sim.cast:
-		if d != player and not d.asleep and sim.map.room_at(d.tile) == sim.map.room_at(player.tile) and sim.rng.randf() < 0.4:
+		if d != player and not d.dead and not d.gone and not d.asleep and not d.is_down() and sim.crime.dist(d.tile, player.tile) <= 5 and sim.map.in_view(d.tile, player.tile) and sim.rng.randf() < 0.4:
 			d.add_grudge(player, 0.1, "was rummaging in %s's chest" % owner.short_name())
 			d.bark("suspect")
 			break

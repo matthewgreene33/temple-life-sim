@@ -102,3 +102,29 @@ for silence or transfer the object, and does not count as a second witness.
 The two new tests passed, including a stale preview after the item moved.
 See validation for the complete first-candidate Season audit and the still
 open full release gate.
+
+### Outdoor attire and sect authority
+Matthew requested a robe requirement in 99% of temples and flagged modern
+"search warrant" terminology as tonally wrong. A separate deterministic draw
+from the Season seed now creates the outdoor-robe precept in 99% of temples,
+leaving the prior law-generation RNG stream unchanged. The rare exception
+does not post or enforce it. Underwear indoors is allowed; dirty and padded
+robes count as robes. An actual worn robe, walkable outdoor tile, and awake,
+nearby Judge/Investigator with map visibility determine whether a fault can
+be marked. The player receives a rule reminder without a remote punishment.
+An excursion can receive one minor mark; returning indoors or dressing resets
+that state. Sleeping, downed and actively fighting disciples are exempt from
+being marked at that moment. NPCs can plan a return to their bed chest and
+wear an existing robe, preferring clean if available; nothing is spawned.
+This is a social precept, not an invisible navigation barrier.
+
+The Hall's permission is phrased as the Discipline Elder's seal. The existing
+variable that determines whether a temple requires this permission is retained;
+the Investigator must petition the Elder in person and then separately go to
+the actual chest. The seal is case permission, not a newly created inventory
+object or proof of wrongdoing. The notice board, activity text and event logs
+use sect terminology instead of modern legal paperwork.
+
+Three focused attire tests (including a 10,000-seed distribution check) and
+six Hall-related tests passed. These are deliberately controlled checks.
+See the validation report for follow-up replay and Season status.

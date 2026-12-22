@@ -260,3 +260,127 @@ func test_hall_stale_lead_and_wrong_object_do_not_create_evidence() -> void:
 	assert_eq(suspect.carrying, it)
 	assert_true(sim.crime.keepsake_at(wrong, container))
 	H.stop(sim)
+
+
+func test_outdoor_robe_rule_is_seeded_with_rare_exceptions() -> void:
+	var Law = preload("res://scripts/discipline.gd")
+	var exceptions := 0
+	var rare_seed := -1
+	for seed_value in range(1, 10001):
+		if not Law.requires_outdoor_robe(seed_value):
+			exceptions += 1
+			rare_seed = seed_value
+	assert_between(exceptions, 65, 140, "roughly one in a hundred seeds allows robe-free outdoor movement")
+	var sim = H.start(tree, rare_seed)
+	assert_false(sim.law.rules.outdoor_robes_required)
+	assert_false(sim.law.has_precept("outdoor_robe"))
+	var d = sim.mode.player
+	d.tile = d.bed_tile
+	d._abort()
+	assert_true(sim.wardrobe.wear(d, -1))
+	d.tile = sim.map.BOARD_FRONT
+	sim.law.judge.tile = d.tile
+	sim.law.judge._abort()
+	var before: int = sim.law.stats.faults
+	sim.law._check_outdoor_robes()
+	assert_eq(sim.law.stats.faults, before, "a permissive temple doesn't enforce the absent rule")
+	H.stop(sim)
+
+
+func test_outdoor_robe_fault_requires_worn_item_location_and_witness() -> void:
+	var sim = H.start(tree, 4242)
+	assert_true(sim.law.has_precept("outdoor_robe"))
+	var d = sim.mode.player
+	d._abort()
+	d.tile = d.bed_tile
+	assert_true(sim.map.is_indoor_floor(d.tile))
+	assert_true(sim.wardrobe.wear(d,-1))
+	assert_false(sim.gear.robes.has(d.id))
+	var judge = sim.law.judge
+	var inv = sim.law.investigator
+	judge._abort()
+	inv._abort()
+	judge.tile = d.tile
+	inv.asleep = true
+	var before: int = sim.law.stats.faults
+	sim.law._check_outdoor_robes()
+	assert_eq(sim.law.stats.faults, before, "undergarments indoors are permitted")
+	d.tile = sim.map.BOARD_FRONT
+	assert_false(sim.map.is_indoor_floor(d.tile))
+	judge.asleep = true
+	sim.law._check_outdoor_robes()
+	assert_eq(sim.law.stats.faults, before, "no remote punishment")
+	judge.asleep = false
+	judge.tile = d.tile
+	sim.law._check_outdoor_robes()
+	assert_eq(sim.law.stats.faults, before + 1)
+	sim.law._check_outdoor_robes()
+	assert_eq(sim.law.stats.faults, before + 1, "one mark per continuous excursion")
+	d.tile = d.bed_tile
+	sim.law._check_outdoor_robes()
+	var uid: int = sim.law._spare_robe(d)
+	assert_true(sim.wardrobe.wear(d,uid))
+	d.tile = sim.map.BOARD_FRONT
+	sim.law._check_outdoor_robes()
+	assert_eq(sim.law.stats.faults, before + 1, "a worn robe meets the law")
+	d.tile = d.bed_tile
+	assert_true(sim.wardrobe.wear(d,-1))
+	d.tile = sim.map.BOARD_FRONT
+	sim.law._check_outdoor_robes()
+	assert_eq(sim.law.stats.faults, before + 2, "a new excursion can be marked again")
+	H.stop(sim)
+
+
+func test_outdoor_robe_npc_dresses_from_own_chest() -> void:
+	var sim = H.start(tree, 4242)
+	var d = sim.law.investigator
+	d._abort()
+	d.tile = d.bed_tile
+	assert_true(sim.wardrobe.wear(d,-1))
+	var uid: int = sim.law._spare_robe(d)
+	assert_true(uid >= 0)
+	d.tile = sim.map.BOARD_FRONT
+	assert_true(sim.law.candidates(d,false).any(func(c): return c.key == "law_dress"))
+	var plan: Array = sim.law.make_plan(d,"law_dress")
+	assert_eq(plan[0].walk,d.bed_tile)
+	plan[1].done.call()
+	assert_false(sim.gear.robes.has(d.id), "cannot put on a chest robe remotely")
+	d.tile = d.bed_tile
+	plan[1].done.call()
+	assert_eq(sim.gear.robes[d.id].uid,uid,"the exact spare is worn")
+	assert_false(sim.wardrobe.stored[d.id].any(func(it): return it.uid == uid),"no duplicate remains")
+	H.stop(sim)
+
+
+func test_hall_elder_seal_requires_in_person_petition() -> void:
+	var sim = H.start(tree, 4242)
+	var judge = sim.law.judge
+	var inv = sim.law.investigator
+	var people: Array = sim.cast.filter(func(d): return d != judge and d != inv and d != sim.mode.player)
+	var owner = people[0]
+	var suspect = people[1]
+	judge._abort()
+	inv._abort()
+	sim.law.rules.search_needs_seal = true
+	sim.law.file_case(owner,suspect,"theft",owner.items[0],[],false)
+	var cs: Dictionary = sim.law.cases.back()
+	judge.tile = sim.map.GATE_INSIDE
+	inv.tile = suspect.bed_tile
+	assert_true(sim.crime.dist(judge.tile,inv.tile) > 1)
+	sim.law._search_accused(inv,cs)
+	assert_false(cs.searched,"arriving at a chest is not enough without the required seal")
+	sim.law._request_seal(inv,cs)
+	assert_false(cs.get("seal_granted",false),"no remote authorization")
+	judge.rel_to(suspect.id).affection = -0.9
+	judge.rel_to(owner.id).affection = 0.9
+	inv.tile = judge.tile
+	sim.law._request_seal(inv,cs)
+	assert_true(cs.get("seal_granted",false),"present investigator receives the Elder's seal")
+	assert_false(cs.searched,"the seal itself is not evidence")
+	sim.law._search_accused(inv,cs)
+	assert_false(cs.searched,"still must physically inspect the chest")
+	inv.tile = suspect.bed_tile
+	sim.law._search_accused(inv,cs)
+	assert_true(cs.searched)
+	assert_false(cs.found,"the seal cannot manufacture a stolen keepsake")
+	H.stop(sim)
