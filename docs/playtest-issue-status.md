@@ -9,6 +9,7 @@ check remains necessary for rendering and UI behavior. No new build is authorize
 
 | Area / report | Current source status | Verification / remaining work |
 |---|---|---|
+| December 21–22 playtest, idle turns and NPC moonwalking | Player and NPC activities now share a facing target across the flat map and diorama. Talk To faces both speakers. Idle retains diagonal travel until an interaction turns the character. | Headless tests checked the diorama sprite direction, dummy, serving shelf, NPC seat, conversation and journaled turn. Recheck under camera rotation on Windows. NPC moonwalking during travel remains unconfirmed. |
 | Talk To staged construction, editable earlier fields, lie/bluff markers, negotiation | Implemented | Focused encounter suite 16/16; hands-on review of dropdowns/preview still needed |
 | Sick disciple asks for help; tell actual physician | Implemented | Check the in-person handoff and actual treatment in a Season |
 | Fire witnesses ignore the danger or extinguish from afar | Implemented physical alarm, routine interruption, bucket pickup, well refill, movement and douse checks | Six emergency cases passed; test blocked route, simultaneous responders and actual map visuals |

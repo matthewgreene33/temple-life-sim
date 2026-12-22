@@ -347,10 +347,11 @@ func _sync_people(_delta: float) -> void:
 			s.play("walk")
 		else:
 			s.play("idle")
-			if d.activity == "train":
-				var fp = d.face_point() if d.has_method("face_point") else null
-				if fp != null:
-					s.face_towards(Vector3(fp.x / TILE, 0.0, fp.y / TILE) - pos)   # at the wooden dummy
+			var fp = d.standing_face_point() if d.has_method("standing_face_point") else null
+			if fp != null:
+				s.face_towards(Vector3(fp.x / TILE, 0.0, fp.y / TILE) - pos)
+			elif d.get("controlled") == true and d.interaction_heading != Vector2i.ZERO:
+				s.face_towards(Vector3(d.interaction_heading.x, 0.0, d.interaction_heading.y))
 		e["last"] = pos
 		if d.activity == "train" and str(d.get("train_kind")) == "posts" and last != Vector3.INF and pos.distance_to(last) <= 0.002:
 			pos.y = 0.2   # up on a plum-blossom post

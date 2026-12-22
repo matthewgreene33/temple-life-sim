@@ -14,6 +14,8 @@ const NO_STEP := Vector2i(-9999, -9999)
 
 var controlled := true
 var facing := Vector2i(0, 1)
+# Idle normally retains the last actual movement vector, including diagonals.
+var interaction_heading := Vector2i.ZERO
 var you_pulse := 0.0
 
 
@@ -28,6 +30,7 @@ func set_controlled(on: bool) -> void:
 	if on == controlled:
 		return
 	controlled = on
+	interaction_heading = Vector2i.ZERO
 	if rescuer != null and rescuer.is_dragging():
 		return
 	_abort()
@@ -82,6 +85,23 @@ func _can_be_nudged() -> bool:
 	return not controlled and super._can_be_nudged()
 
 
+func turn_toward(target: Vector2i) -> void:
+	var offset := target - tile
+	if target.x < 0 or target.y < 0 or offset == Vector2i.ZERO:
+		return
+	facing = Vector2i(signi(offset.x), 0) if absi(offset.x) > absi(offset.y) else Vector2i(0, signi(offset.y))
+	interaction_heading = facing
+
+
+func _next_step() -> void:
+	super._next_step()
+	if controlled and activity != "" and fight == null:
+		if is_instance_valid(face_who):
+			turn_toward(face_who.tile)
+		elif activity in ["train", "eat", "sit", "cook", "lift_tray", "eat_ration", "serve_tray"]:
+			turn_toward(face_tile)
+
+
 ## Called every frame by the play mode with the held direction (a unit vector, any of 8 ways), or
 ## with an offset in pixels to a click-walk waypoint (longer than 1): then they walk up to it and
 ## never past. tiles_per_sec is real time, so walking feels the same at every sim speed. The
@@ -97,6 +117,7 @@ func drive(dir: Vector2, delta: float, tiles_per_sec: float) -> void:
 		return
 	var max_px: float = dir.length() if dir.length() > 1.0001 else INF
 	dir = dir.normalized()
+	interaction_heading = Vector2i.ZERO
 	facing = Vector2i(int(signf(dir.x)), 0) if absf(dir.x) > absf(dir.y) + 0.01 else Vector2i(0, int(signf(dir.y)))
 	if activity != "":
 		if activity == "fight":
@@ -167,13 +188,14 @@ func _arrived_on_foot() -> void:
 
 ## Replays one recorded drive() result (Season loading): the same changes, in the same order.
 ## `target` is the old one-tile step (older saves); `p` the spot in pixels (newer ones).
-func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool, p := Vector2(INF, INF), walking := false) -> void:
+func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool, p := Vector2(INF, INF), walking := false, turned := false) -> void:
 	if t != tile:
 		tile = t
 		_arrived_on_foot()
 	if aborted and activity != "":
 		_abort()
 		goal_text = "Walking"
+	interaction_heading = f if turned else Vector2i.ZERO
 	facing = f
 	if p.is_finite():
 		pos = p

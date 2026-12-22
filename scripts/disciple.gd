@@ -431,8 +431,23 @@ func _auto_face(act: String) -> Vector2i:
 					bd = dd
 					best = t
 		return best
-	if act == "eat":
-		return _adjacent_object(["table"], 2)
+	if act in ["eat", "sit", "serve_tray"]:
+		if tile == map.WELL_SIDE:
+			return map.WELL
+		if map.objects.get(tile) == "seat":
+			return sim.kitchen._table_tile(tile)
+	if act in ["lift_tray", "eat_ration", "take_ration", "take_meal_tray", "pack_snack"] and tile == sim.kitchen.SHELF_SPOT:
+		for shelf in sim.kitchen.SHELF:
+			if tile.distance_squared_to(shelf) == 1:
+				return shelf
+	if act == "train":
+		return TrainingStations.face_of(map, tile)
+	if act == "cook":
+		return _adjacent_object(["stove"], 2)
+	if act == "board":
+		return map.BOARD
+	if act in ["well", "wash_robe", "fetch_water"] and tile == map.WELL_SIDE:
+		return map.WELL
 	if act in FACE_WORK:
 		return _adjacent_object([], 1)
 	return Vector2i(-1, -1)
@@ -451,6 +466,19 @@ func _adjacent_object(kinds: Array, r: int) -> Vector2i:
 			if not map.walkable(tile + dv):
 				return tile + dv   # a wall will do
 	return Vector2i(-1, -1)
+
+
+## Both views use the same stationary target. A paused Talk To has no timed activity.
+func standing_face_point():
+	if fight == null and sim != null and sim.conversations != null:
+		var session: Dictionary = sim.conversations.active
+		if not session.is_empty() and id in [session.opener, session.other]:
+			var other = sim.by_id.get(session.other if id == session.opener else session.opener)
+			if is_instance_valid(other):
+				return other.position
+	if activity != "" or fight != null:
+		return face_point()
+	return null
 
 
 ## The point they should be facing, or null.
@@ -968,6 +996,7 @@ func _next_step() -> void:
 	if _arrival_required and not _arrival_met():
 		_failed_arrival()
 		return
+	var reached_person = approach_target if _arrival_required and approach_case.is_empty() else null
 	_arrival_required = false
 	var step: Dictionary = plan.pop_front()
 	approach_target = step.get("approach")
@@ -1001,8 +1030,8 @@ func _next_step() -> void:
 		cover_text = step.get("cover", "")
 		activity_done = step.get("done", Callable())
 		asleep = activity == "sleep" or activity == "nap"
-		face_who = step.get("face_who", null)
-		face_tile = step.get("face", _auto_face(activity))
+		face_who = step.get("face_who", null if step.has("face") else reached_person)
+		face_tile = step.face if step.has("face") else _auto_face(activity)
 		if step.has("bark"):
 			if rng.randf() < 0.5:
 				bark(step["bark"])

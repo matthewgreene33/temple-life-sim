@@ -248,6 +248,71 @@ func test_player_cannot_walk_through_people() -> void:
 	H.stop(sim)
 
 
+func test_diorama_keeps_walk_heading_until_interaction() -> void:
+	var sim = _start()
+	var p = sim.mode.player
+	_place(sim, sim.map.WELL_SIDE)
+	p.position = p.pos
+	p.show()
+	var view = preload("res://scripts/render/diorama_view.gd").new()
+	view.sim = {"cast":[p], "season_seed":SEED}
+	view.vp = SubViewport.new()
+	view.add_child(view.vp)
+	view._sync_people(0.0)
+	var sprite = view.people[p.id].sprite
+	p.position += Vector2(3, 4)
+	view._sync_people(0.0)
+	var walking: Vector3 = sprite.world_dir
+	assert_true(walking.is_equal_approx(Vector3(0.6, 0, 0.8)))
+	view._sync_people(0.0)
+	assert_eq(sprite.world_dir, walking, "idle preserves diagonal travel")
+	sim.mode._arrive({"kind":"call", "tile":sim.map.WELL, "near":true})
+	view._sync_people(0.0)
+	var toward: Vector2i = sim.map.WELL - p.tile
+	assert_eq(sprite.world_dir, Vector3(toward.x, 0, toward.y), "turn to the well on arrival")
+	var pose: Dictionary = sim.mode.inputs.back()
+	assert_eq(pose.c, "mv")
+	p.interaction_heading = Vector2i.ZERO
+	sim.mode._exec(pose.c, pose.a)
+	assert_eq(p.interaction_heading, toward, "replay remembers the interaction turn")
+	view.free()
+	H.stop(sim)
+
+
+func test_arrival_faces_interaction_targets() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var p = m.player
+	var stations: Array = sim.map.training_stations.filter(func(st): return st.kind == "dummy")
+	assert_false(stations.is_empty(), "a dummy to practise on")
+	if not stations.is_empty():
+		var spot: Vector2i = stations[0].spots[0]
+		var dummy: Vector2i = stations[0].face[spot]
+		_place(sim, spot)
+		p.facing = spot - dummy
+		m._order({"kind":"call", "tile":spot, "cmd":["station", "dummy"]})
+		m._auto_direction()
+		assert_eq(p.activity, "train")
+		assert_eq(p.facing, dummy - spot)
+		assert_eq(p.standing_face_point(), sim.map.tile_center(dummy))
+	_place(sim, sim.kitchen.SHELF_SPOT)
+	m._arrive({"kind":"call", "tile":p.tile, "cmd":["pack_snack"]})
+	assert_true(p.tile + p.facing in sim.kitchen.SHELF)
+	_place(sim, sim.map.WELL_SIDE)
+	p.facing = p.tile - sim.map.WELL
+	m._arrive({"kind":"walk", "tile":p.tile})
+	assert_eq(p.facing, p.tile - sim.map.WELL, "plain walking keeps the heading")
+	m._arrive({"kind":"call", "tile":sim.map.WELL, "near":true})
+	assert_eq(p.facing, sim.map.WELL - p.tile)
+	var npc = sim.cast.filter(func(d): return d != p)[0]
+	npc._abort()
+	npc.tile = sim.map.seats[0]
+	npc.plan = [{"act":"eat", "mins":2.0}]
+	npc._next_step()
+	assert_eq(npc.standing_face_point(), sim.map.tile_center(sim.kitchen._table_tile(npc.tile)))
+	H.stop(sim)
+
+
 func test_context_orders_walk_and_pray() -> void:
 	var sim = _start()
 	if sim == null:
@@ -309,6 +374,9 @@ func test_talk_follows_a_moving_target() -> void:
 				assert_eq(sim.crime.dist(m._walk_path.back(),who.tile),1,"reroute immediately, before reaching the old tile")
 		guard += 1
 	assert_eq(sim.conversations.partner(), who, "the player catches up to the selected person")
+	assert_eq(p.facing, who.tile - p.tile, "face the current conversation partner")
+	assert_eq(p.standing_face_point(), who.position)
+	assert_eq(who.standing_face_point(), p.position)
 	assert_not_null(m._conversation_panel, "the conversation UI opens")
 	assert_eq(p.activity, "", "there is no timed player chat")
 	assert_eq(sim.speed_index, 0, "the world pauses during the exchange")
@@ -745,6 +813,9 @@ func test_sitting_at_breakfast() -> void:
 	assert_eq(p.available_action().get("kind", ""), "eat", "an empty seat at breakfast offers a meal")
 	p.interact()
 	assert_eq(sim.seat_occ.get(seat, -1), p.id, "the seat is taken by the player")
+	var table: Vector2i = sim.kitchen._table_tile(seat)
+	assert_eq(p.facing, table - seat)
+	assert_eq(p.standing_face_point(), sim.map.tile_center(table))
 	var breakfast: Dictionary = sim.current_event()
 	while not sim.kitchen.food_for(p) and sim.minute_of_day() < float(breakfast["end"]):
 		H.advance(sim, 1)

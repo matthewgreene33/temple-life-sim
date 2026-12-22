@@ -624,7 +624,7 @@ func _journal_player_pose(aborted: bool) -> void:
 	player.pos = Vector2(at)
 	player.journal_pos = player.pos
 	_record("mv",[player.tile.x,player.tile.y,player.facing.x,player.facing.y,
-		PlayerCharacter.NO_STEP.x,PlayerCharacter.NO_STEP.y,aborted,at.x,at.y,player.moving])
+		PlayerCharacter.NO_STEP.x,PlayerCharacter.NO_STEP.y,aborted,at.x,at.y,player.moving,player.interaction_heading != Vector2i.ZERO])
 
 
 func _held_direction() -> Vector2:
@@ -1060,9 +1060,9 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if sim.lineage != null:
 			var mn: Dictionary = sim.lineage.manual_at(t)
 			if not mn.is_empty() and mn["holder"] < 0:
-				add.call("Shelf of scrolls", "Browse the shelves", func(): _order({"kind": "call", "tile": mn["stand"], "fn": func(): _do_browse(mn)}))
-				add.call("Shelf of scrolls", "Steal the hidden scroll", func(): _order({"kind": "call", "tile": mn["stand"], "fn": func(): _do_take_manual(mn, false)}))
-				add.call("Shelf of scrolls", "Copy it in secret (an hour)", func(): _order({"kind": "call", "tile": mn["stand"], "fn": func(): _do_take_manual(mn, true)}))
+				add.call("Shelf of scrolls", "Browse the shelves", func(): _order({"kind": "call", "tile": mn["stand"], "face": t, "fn": func(): _do_browse(mn)}))
+				add.call("Shelf of scrolls", "Steal the hidden scroll", func(): _order({"kind": "call", "tile": mn["stand"], "face": t, "fn": func(): _do_take_manual(mn, false)}))
+				add.call("Shelf of scrolls", "Copy it in secret (an hour)", func(): _order({"kind": "call", "tile": mn["stand"], "face": t, "fn": func(): _do_take_manual(mn, true)}))
 		if t == map.BOARD or t == map.BOARD_FRONT:
 			add.call("Notice board", "Read the notice board", func(): _order({"kind": "board", "tile": map.BOARD_FRONT}))
 			if sim.elders.is_elder(player):
@@ -1158,8 +1158,8 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 					continue
 				var log_access: Vector2i = st.tile
 				if player.carrying != null:
-					add.call("Hollow log", "Hide the %s inside" % player.carrying["name"], func(): _order({"kind": "call", "tile": log_access, "cmd": ["hide"]}))
-				add.call("Hollow log", "Search it", func(): _order({"kind": "call", "tile": log_access, "cmd": ["search_log"]}))
+					add.call("Hollow log", "Hide the %s inside" % player.carrying["name"], func(): _order({"kind": "call", "tile": log_access, "face": t, "cmd": ["hide"]}))
+				add.call("Hollow log", "Search it", func(): _order({"kind": "call", "tile": log_access, "face": t, "cmd": ["search_log"]}))
 				break
 		if obj == "well" or t == map.WELL_SIDE:
 			add.call("Well", "Sit by the well", func(): _order({"kind": "act", "tile": map.WELL_SIDE, "want": ["well"]}))
@@ -1444,15 +1444,30 @@ func _arrive(o: Dictionary) -> void:
 		if distance > (1 if o.get("near",false) else 0):
 			_toast("You have not reached that spot.")
 			return
+	if o.has("who") and sim.crime.dist(player.tile, o.who.tile) > 1:
+		return
+	if o.kind != "walk":
+		var before: Vector2i = player.interaction_heading
+		if o.has("who"):
+			player.turn_toward(o.who.tile)
+		elif o.get("near", false):
+			player.turn_toward(o.tile)
+		elif o.has("face"):
+			player.turn_toward(o.face)
+		else:
+			var cmd: Array = o.get("cmd", [])
+			var action: String = cmd[0] if not cmd.is_empty() else o.kind
+			if action == "act" and not o.get("want", []).is_empty():
+				action = o.want[0]
+			if action in ["board", "well", "wash_robe", "take_ration", "take_meal_tray", "pack_snack"]:
+				player.turn_toward(player._auto_face(action))
+		if player.interaction_heading != before:
+			_journal_player_pose(false)
 	match o["kind"]:
 		"walk":
 			return
 		"talk", "challenge":
 			var who = o["who"]
-			if absi(who.tile.x - player.tile.x) + absi(who.tile.y - player.tile.y) > 1:
-				return
-			if who.tile != player.tile:
-				player.facing = who.tile - player.tile
 			if o["kind"] == "challenge":
 				post_challenge(who)
 			elif sim.conversations_enabled:
@@ -1460,8 +1475,6 @@ func _arrive(o: Dictionary) -> void:
 			else:
 				act("interact", [player.facing.x, player.facing.y])
 		"call":
-			if o.has("who") and absi(o["who"].tile.x - player.tile.x) + absi(o["who"].tile.y - player.tile.y) > 1:
-				return
 			if o.has("cmd"):
 				act(o["cmd"][0], o["cmd"].slice(1))
 			elif o.has("fn"):
@@ -3019,14 +3032,14 @@ func _exec(c: String, a: Array):
 		"mv":
 			var at := Vector2(float(a[7]), float(a[8])) if a.size() >= 9 else Vector2(INF, INF)
 			player.apply_move(Vector2i(int(a[0]), int(a[1])), Vector2i(int(a[2]), int(a[3])), Vector2i(int(a[4]), int(a[5])), bool(a[6]),
-				at, a.size() >= 10 and bool(a[9]))
+				at, a.size() >= 10 and bool(a[9]), a.size() >= 11 and bool(a[10]))
 		"interact":
 			player.facing = Vector2i(int(a[0]), int(a[1]))
 			return player.interact()
 		"talk_to":
 			var other = _who(a[0])
 			if is_instance_valid(other) and player.tile.distance_to(other.tile) == 1.0:
-				player.facing = other.tile - player.tile
+				player.turn_toward(other.tile)
 			start_conversation(other)
 		"conversation_choice":
 			if sim.conversations.choose(str(a[0])):

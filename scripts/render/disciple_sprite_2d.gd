@@ -251,8 +251,8 @@ func _process(delta: float) -> void:
 	else:
 		_moving_for = maxf(0.0, _moving_for - delta)
 	# Standing still doing something: turn to face it (the focus, the table, the wall, the opponent).
-	if _moving_for <= 0.0 and disciple.has_method("face_point") and (disciple.activity != "" or disciple.fight != null):
-		var fp = disciple.face_point()
+	if _moving_for <= 0.0 and disciple.has_method("face_point"):
+		var fp = disciple.standing_face_point() if disciple.has_method("standing_face_point") else disciple.face_point()
 		if fp != null:
 			var v: Vector2 = fp - disciple.position
 			if v.length() > 2.0:

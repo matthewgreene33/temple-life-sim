@@ -498,6 +498,10 @@ func station_step(d, kind: String, stance: String = "") -> Dictionary:
 	var face: Vector2i = Stations.face_of(sim.map, d.tile)
 	if face.x >= 0:
 		step["face"] = face
+	elif call_id >= 0:
+		var teacher = sim.by_id.get(drill.teacher)
+		if teacher != null and sim.map.in_view(d.tile, teacher.tile):
+			step["face_who"] = teacher
 	return step
 
 
