@@ -90,9 +90,15 @@ for _n in range(4):
     OWNER_SLOT[f'finger{_n}'] = 'skin'
 
 
+PIGMENTS = ('grass_green', 'olive', 'dry_grass', 'woodland', 'dead_leaf', 'bark', 'lichen', 'orchid', 'chitin')
+
+
 def universal():
-    return sorted(set(M.INDEXED) - set(M.PLAIN) - set(M.NC.NAMES) |
-                  {k for k in M.ALIAS if k != 'natural' and not k.endswith(('_gallery', '_study'))} | set(GEMS))
+    """Every primary and study material in docs/art/UNIVERSAL_MATERIALS.md (natural is "no material"),
+    plus the extra gemstones. Retired ones stay out."""
+    library = set(M.INDEXED) - set(M.PLAIN) - set(M.NC.NAMES)
+    library |= {k for k in M.ALIAS if k != 'natural' and not k.endswith(('_gallery', '_study'))}
+    return sorted((library | set(GEMS) | set(PIGMENTS)) - {'thousand_eyed', 'thicket'})
 
 
 def spec(**kw):
