@@ -73,7 +73,7 @@ def torso(S, st, B):
         S.ball('skin', TORSO, chest + V(x * 7.4, -1, 14.2) * B['chest'], np.multiply((8.4, 6.6, 3.8), 1.0), blend=1.6)      # pectorals
 
 
-def arm(S, st, i, B, style='gorilla', hands='knuckled', grp_pair=None, shift=None, gloves=False):
+def arm(S, st, i, B, style='gorilla', hands='knuckled', grp_pair=None, shift=None, gloves=False, wrapped=False):
     side = -1 if i == 0 else 1
     grp, hgrp = grp_pair or ((ARM_R, HAND_R) if i == 0 else (ARM_L, HAND_L))
     m = V(side, 1, 1)
@@ -99,6 +99,8 @@ def arm(S, st, i, B, style='gorilla', hands='knuckled', grp_pair=None, shift=Non
     for t, ln, r in ((.02, 11, 4.2), (.22, 10, 3.8), (.44, 9, 3.4), (.64, 7, 2.8)):            # hanging elbow fringe
         root = el + (wr - el) * t + out * 4.5 * k
         S.cone('fur', grp, root, root + (out * ln * .55 + V(0, -ln * .65, -ln * .25)) * B['shag'] * A['fringe'], r * k, .5, blend=1.2, amp=.5)
+    if wrapped:
+        wraps(S, grp, wr, el, aim, fk)
     if gloves:
         glove(S, hgrp, wr, aim, side)
     else:
@@ -107,14 +109,24 @@ def arm(S, st, i, B, style='gorilla', hands='knuckled', grp_pair=None, shift=Non
 
 def glove(S, grp, wr, aim, side):
     across = unit(np.cross(aim, V(0, 0, 1) if abs(aim[2]) < .8 else V(0, 1, 0))) * side
-    mid = wr + aim * 7.5
-    if mid[1] < 8.5:
-        mid = V(mid[0], 8.5, mid[2])
-    S.ball('glove', grp, mid, (8.6, 8.6, 8.6))
-    S.ball('glove', grp, mid + aim * 3.5, (7.8, 7.8, 7.8), blend=3)
-    thumb = mid - across * 7.2 - aim * 1.0
-    S.cone('glove', grp + 20, thumb - aim * 2.5, thumb + aim * 4.5, 3.6, 3.2)
-    S.cone('cuff', grp + 22, wr - aim * 2.5, wr + aim * 2.0, 6.6, 6.6)
+    mid = wr + aim * 9.5
+    if mid[1] < 11.5:
+        mid = V(mid[0], 11.5, mid[2])
+    S.ball('glove', grp, mid, (11.2, 11.0, 11.2))
+    S.ball('glove', grp, mid + aim * 4.5, (10.4, 10.2, 10.4), blend=4)
+    # the thumb is its own lump on the inner side, standing clear so it outlines
+    root = mid + across * 7.5 - aim * 7.0 + V(0, -1, 5)
+    tip = mid + across * 8.5 + aim * 3.5 + V(0, 4.0, 8)
+    S.cone('glove', grp + 20, root, tip, 3.8, 4.8)
+    S.cone('cuff', grp + 22, wr - aim * 3.5, wr + aim * 2.0, 7.4, 7.8)
+
+
+def wraps(S, grp, wr, el, aim, fk):
+    back = unit(el - wr)
+    for i in range(4):
+        q = wr + back * (i * 3.4)
+        r = (5.9 + i * .75) * fk + .9
+        S.cone('wrap', grp + 24 + i % 2, q, q + back * 3.0, r, r + .4)
 
 
 def hand(S, grp, wr, aim, grip, side, style):
@@ -199,6 +211,8 @@ ARMS = {  # thickness, forearm swell, elbow bowed out, hanging fringe
     'mauler': dict(thick=1.05, fore=1.38, bow=1, fringe=.7),
     'gibbon': dict(thick=.68, fore=.92, bow=8, fringe=.6),
     'orangutan': dict(thick=.86, fore=1.0, bow=4, fringe=1.65),
+    'colossus': dict(thick=1.32, fore=1.18, bow=2, fringe=.8),
+    'sinewy': dict(thick=.78, fore=1.25, bow=3, fringe=.25),
 }
 HANDS = {
     'knuckled': dict(size=1.0, long=1.0, thick=1.0, claws=False),
@@ -211,6 +225,8 @@ LEGS = {
     'pillar': dict(thick=1.45, bow=-2, foot=1.1, fringe=.6),
     'springer': dict(thick=.68, bow=9, foot=1.65, fringe=.5),
     'shaggy': dict(thick=.95, bow=0, foot=.95, fringe=2.2),
+    'bandy': dict(thick=1.0, bow=15, foot=1.15, fringe=1.0),
+    'stomper': dict(thick=1.2, bow=2, foot=1.55, fringe=1.3),
 }
 
 
@@ -358,6 +374,151 @@ def brows_long(S, h):
         h.cone(S, 'mane', HEAD, (x * 13, 7, 10), (x * 19, -6, 5), 2.0, .5, blend=.6)
 
 
+# ---------------------------------------------------------------- more head parts
+def chain(S, h, mat, x, pts, radii, blend=.6, amp=0., grp=HEAD):
+    for (a, b), r in zip(zip(pts, pts[1:]), zip(radii, radii[1:])):
+        h.cone(S, mat, grp, (x * a[0], a[1], a[2]), (x * b[0], b[1], b[2]), *r, blend=blend, amp=amp)
+
+
+def brows_heavy(S, h):
+    for x in (-1, 1):
+        chain(S, h, 'mane', x, ((1.5, 5.0, 12.0), (6, 6.8, 11.4), (11, 5.6, 8.8)), (2.6, 3.0, 2.0), grp=HEAD + 50)
+
+
+def brows_arched(S, h):
+    for x in (-1, 1):
+        chain(S, h, 'mane', x, ((2, 6.0, 11.6), (6, 10.5, 11.0), (10, 10.0, 9.0), (14, 13.5, 6)), (1.8, 2.0, 1.7, .4), grp=HEAD + 50)
+
+
+def brows_angry(S, h):
+    for x in (-1, 1):
+        chain(S, h, 'mane', x, ((1.2, 3.6, 12.6), (6, 7.0, 11.6), (12, 11.5, 8), (17, 17, 3)), (2.2, 2.7, 2.0, .4), grp=HEAD + 50)
+
+
+def brows_bushy(S, h):
+    for x in (-1, 1):
+        for bx, by, tx, ty in ((3, 6, 5, 11), (6, 6.6, 10, 12), (9, 6, 14.5, 9.5), (10, 5, 16, 4)):
+            chain(S, h, 'mane', x, ((bx, by, 11), (tx, ty, 9.5)), (2.4, .5), blend=1.0, grp=HEAD + 50)
+
+
+def brows_flame(S, h):
+    for x in (-1, 1):
+        chain(S, h, 'mane', x, ((3, 6.0, 11.4), (10, 9.0, 10), (15, 17, 6), (13, 26, 2), (17, 31, 0)), (2.6, 2.8, 2.2, 1.4, .3), grp=HEAD + 50)
+
+
+def brow_single(S, h):
+    chain(S, h, 'mane', 1, ((-11, 5.4, 9), (-5, 7.0, 11.6), (0, 5.6, 12.6), (5, 7.0, 11.6), (11, 5.4, 9)), (1.6, 2.8, 3.0, 2.8, 1.6), grp=HEAD + 50)
+
+
+def beard_forked(S, h):
+    for x in (-1, 1):
+        chain(S, h, 'mane', x, ((3, -12, 9), (8, -20, 10), (13, -29, 9)), (4.2, 3.0, .5), blend=1.0, amp=.3)
+
+
+def beard_braid(S, h):
+    for i in range(5):
+        h.ball(S, 'mane', HEAD + 52 + i % 2, (0, -14.5 - i * 4.0, 10.5), (3.4 - i * .25, 2.8, 3.0 - i * .2))
+    h.ball(S, 'trim', HEAD + 54, (0, -33.5, 10.5), (2.4, 1.8, 2.4))
+    chain(S, h, 'mane', 1, ((0, -34, 10.5), (0, -40, 10.5)), (2.0, .4))
+
+
+def beard_chin(S, h):
+    for x, l in ((-6, 5), (-2.5, 8), (2.5, 8), (6, 5)):
+        h.cone(S, 'mane', HEAD, (x * .8, -12, 8.5), (x * 1.3, -12 - l, 9), 3.2, .8, blend=1.6, amp=.4)
+
+
+def moustache_curled(S, h):
+    for x in (-1, 1):
+        chain(S, h, 'mane', x, ((1, -6.5, 16), (8, -9.5, 15), (13.5, -7, 13), (14, -2.5, 12), (11.5, -2.5, 12.5)), (2.4, 2.1, 1.6, 1.2, .8))
+
+
+def moustache_bristle(S, h):
+    for x in (-1, 1):
+        for y in (-4, -8, -12):
+            chain(S, h, 'mane', x, ((3, -7, 15), (15, y + (y + 8) * .6, 12)), (1.5, .3), blend=.3)
+
+
+def ears_tufted(S, h):
+    ears(S, h)
+    for x in (-1, 1):
+        for tip in ((19, 12, -5), (21, 6, -6), (16, 14, -4)):
+            chain(S, h, 'mane', x, ((13, 2, -3), tip), (2.2, .3), blend=.8, amp=.3)
+
+
+def ears_ringed(S, h):
+    ears(S, h, 1.15)
+    for x in (-1, 1):
+        ring = [(x * (14.6 + 0.6 * np.sin(a)), -5.6 - 3.2 * np.cos(a), -1.5 + 2.6 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 9)]
+        for a, b in zip(ring, ring[1:]):
+            h.cone(S, 'trim', HEAD + 56, a, b, .9, .9)
+
+
+def hair_topknot(S, h):
+    h.ball(S, 'mane', HEAD + 58, (0, 17, -4), (5.4, 5.4, 5.4), amp=.5)
+    h.cone(S, 'cloth', HEAD + 59, (0, 12.5, -3.5), (0, 14.5, -4), 4.6, 4.2)
+    chain(S, h, 'mane', 1, ((0, 20, -6), (3, 22, -13), (2, 14, -17)), (3.0, 2.2, .4), amp=.3)
+
+
+def hair_long(S, h):
+    for x in (-13, -8, -3, 3, 8, 13):
+        chain(S, h, 'mane', 1, ((x * .7, 10, -2), (x * 1.3, 0, -6), (x * 1.5, -22 - (x % 5), 0)), (3.8, 4.2, .6), blend=1.2, amp=.5)
+
+
+def hair_wild(S, h):
+    for a in np.linspace(-1.9, 1.9, 9):
+        chain(S, h, 'mane', 1, ((9 * np.sin(a), 8 * np.cos(a) + 2, -2), (23 * np.sin(a), 21 * np.cos(a) + 2, -7)), (3.6, .3), blend=1.0, amp=.4)
+
+
+def horn_single(S, h):
+    chain(S, h, 'horn', 1, ((0, 9, 7), (0, 19, 11), (0, 29, 9), (0, 35, 4)), (3.8, 2.7, 1.5, .3), blend=.4)
+
+
+def horns_ram(S, h):
+    for x in (-1, 1):
+        pts = [(9 + 7 * np.sin(t * .5), 8 + 9 * np.sin(t), -5 + 9 * (np.cos(t) - 1) * .6 + t) for t in np.linspace(0, 4.6, 10)]
+        chain(S, h, 'horn', x, pts, np.linspace(4.2, .9, 10), blend=.3)
+
+
+def horns_antler(S, h):
+    for x in (-1, 1):
+        chain(S, h, 'horn', x, ((6, 10, -2), (13, 20, -3), (16, 30, -2), (22, 36, -1)), (2.8, 2.2, 1.6, .5))
+        chain(S, h, 'horn', x, ((13, 20, -3), (11, 27, 3)), (1.8, .4))
+        chain(S, h, 'horn', x, ((16, 30, -2), (13, 39, -4)), (1.5, .4))
+
+
+def bamboo_hat(S, h):
+    for n, (y, r) in enumerate(((11.5, 21), (13.5, 16), (15.5, 11), (17.5, 6.5), (19.5, 2.5))):
+        h.ball(S, 'straw', HEAD + 60, (0, y, -2), (r, 1.9, r), blend=1.2)
+
+
+def plumes(S, h):
+    """The Monkey King's two long pheasant feathers on a gold band."""
+    circlet(S, h)
+    for x in (-1, 1):
+        pts = ((4, 11, 7), (10, 27, 4), (21, 38, -4), (34, 40, -14), (42, 31, -22))
+        chain(S, h, 'feather', x, pts, (1.6, 2.6, 2.6, 2.0, .6), grp=HEAD + 61)
+        h.ball(S, 'trim', HEAD + 62, (x * 5, 12, 7), (3.0, 3.0, 2.0))
+
+
+def lotus(S, h):
+    for a in np.linspace(0, 2 * np.pi, 7)[:-1]:
+        h.cone(S, 'petal', HEAD + 63, (8, 13, 1), (8 + 6 * np.cos(a), 14.5 + 1.5 * np.sin(a), 1 + 6 * np.sin(a)), 1.6, 2.4, blend=.4)
+    h.ball(S, 'trim', HEAD + 64, (8, 15, 1), (2.4, 2.4, 2.4))
+
+
+def crystal_crown(S, h):
+    for x, z, y in ((-10, 2, 19), (-5, 7, 23), (0, 8, 28), (5, 7, 23), (10, 2, 19)):
+        h.cone(S, 'crystal', HEAD + 65 + (x % 2), (x * .8, 8.5, z), (x * 1.25, y, z - 1), 2.8, .3)
+
+
+def muzzle_baboon(S, h):
+    muzzle(S, h, 5.4, .82)
+
+
+def throat_sac(S, h):
+    h.ball(S, 'skin', HEAD + 67, (0, -16.5, 6), (8.4, 7.0, 7.0))
+
+
 # ---------------------------------------------------------------- body layers
 def saddle(S, st, B):
     pass                                                              # painted, see paint.py
@@ -373,6 +534,230 @@ def tail_long(S, st, B):
 def tail_stub(S, st, B):
     p = V(*st['pelvis'])
     S.cone('fur', TORSO, p + V(0, 2, -11), p + V(0, -4, -19), 5, 2, blend=3, amp=.8)
+
+
+def tail_of(S, st, pts, radii, mat='fur', grp=LEG_L, amp=.6):
+    p = V(*st['pelvis'])
+    pts = [p + V(*q) for q in pts]
+    for (a, b), r in zip(zip(pts, pts[1:]), zip(radii, radii[1:])):
+        S.cone(mat, grp, a, b, *r, blend=1.5, amp=amp)
+
+
+def tail_curled(S, st, B):
+    pts = [(0, 0, -10), (10, -6, -26), (22, 6, -30)]
+    pts += [(26 + 10 * np.sin(t), 24 - 12 * np.cos(t) * (1 - t / 12), -30 + t) for t in np.linspace(0, 4.8, 8)]
+    tail_of(S, st, pts, np.linspace(5, 1.6, len(pts)))
+
+
+def tail_tufted(S, st, B):
+    tail_of(S, st, ((0, 0, -10), (10, -16, -26), (26, -14, -27), (33, 2, -22)), (3.6, 2.8, 2.2, 1.8))
+    tail_of(S, st, ((33, 2, -22), (35, 10, -20), (33, 20, -17)), (5.6, 4.6, .5), mat='mane')
+
+
+def tail_twin(S, st, B):
+    for x, g in ((1, LEG_L), (-1, LEG_R)):
+        tail_of(S, st, ((0, 0, -10), (x * 14, -10, -26), (x * 30, 0, -26), (x * 34, 18, -18), (x * 27, 28, -14)), (4.6, 3.8, 3.0, 2.2, .8), grp=g)
+
+
+def shoulder_points(st):
+    chest = V(*st['hump'])
+    return [(x, chest + V(x * 20, 6, -4)) for x in (-1, 1)]
+
+
+def tufts_shoulder(S, st, B):
+    for x, c in shoulder_points(st):
+        for d, r in (((14, 12, -6), 4.4), ((17, 3, -8), 4.0), ((9, 18, -9), 4.0), ((15, -7, -7), 3.4)):
+            S.cone('mane', TORSO, c, c + V(x * d[0], d[1], d[2]), r, .3, blend=1.0, amp=.5)
+
+
+def tufts_arms(S, st, B):
+    for i, side in ((0, -1), (1, 1)):
+        el, wr, k, fk = st['worn'][i]
+        out = unit(V(side, .1, -.5))
+        for t, ln in ((0, 17), (.2, 16), (.42, 14), (.62, 12), (.8, 9)):
+            root = el + (wr - el) * t + out * 5 * fk
+            S.cone('mane', ARM_R if i == 0 else ARM_L, root, root + out * ln * .75 + V(0, -ln * .45, -ln * .3), 3.6 * k, .3, blend=.8, amp=.5)
+
+
+def tufts_spine(S, st, B):
+    hump, pel = V(*st['hump']), V(*st['pelvis'])
+    for i, t in enumerate(np.linspace(0, 1, 6)):
+        root = hump + (pel - hump) * t + V(0, 9 - 2 * t, -7 - 3 * np.sin(t * 3))
+        S.cone('mane', TORSO + 110 + i, root, root + V(0, 22 - 7 * t, -11), 5.4, .3, blend=1.0, amp=.5)
+
+
+def back_crystals(S, st, B):
+    c = V(*st['hump'])
+    for n, (x, y, z, ln, r) in enumerate(((0, 9, -8, 30, 6.5), (-11, 7, -8, 23, 5.2), (11, 8, -8, 24, 5.2), (-20, 2, -5, 17, 4.2), (20, 1, -5, 16, 4.2))):
+        root = c + V(x, y, z)
+        tip = root + unit(V(x * .045, 1, -.45)) * ln
+        S.cone('crystal', TORSO + 70 + n, root, root + (tip - root) * .68, r * .75, r)
+        S.cone('crystal', TORSO + 70 + n, root + (tip - root) * .68, tip, r, .3)
+
+
+def back_quills(S, st, B):
+    c = V(*st['hump'])
+    for n, x in enumerate(np.linspace(-1, 1, 9)):
+        for row, (y, z, ln) in enumerate(((9, -5, 24), (1, -10, 21))):
+            root = c + V(x * 19 + row * 2, y - 5 * abs(x), z)
+            S.cone('quill', TORSO + 76 + row, root, root + unit(V(x * .7, .8, -.75)) * (ln - 5 * abs(x)), 1.9, .25)
+
+
+def back_banners(S, st, B):
+    """Opera general's back flags."""
+    c = V(*st['hump'])
+    for n, (x, lean) in enumerate(((-1, -.55), (-.5, -.25), (.5, .25), (1, .55))):
+        root = c + V(x * 9, 3, -10)
+        top = root + unit(V(lean, 1, -.3)) * 31
+        S.cone('wood', TORSO + 80 + n, root, top, 1.3, 1.1)
+        side = V(np.sign(x) * 9, -3, 0)
+        for k, (f, r) in enumerate(((.98, 3.4), (.86, 3.0), (.74, 2.4), (.62, 1.6))):
+            a = root + (top - root) * f
+            S.cone('banner', TORSO + 84 + n, a, a + side * (1.15 - k * .18), r, r * .5, blend=2.5)
+        S.ball('trim', TORSO + 88 + n, top + V(0, 1.5, 0), (2.2, 3.0, 2.2))
+
+
+def back_mushrooms(S, st, B):
+    c = V(*st['hump'])
+    for n, (x, y, z, h_, r) in enumerate(((-13, 7, -7, 13, 8.5), (2, 11, -8, 20, 9.5), (16, 6, -6, 9, 6.5), (-3, 8, -12, 7, 5))):
+        root = c + V(x, y, z)
+        top = root + V(x * .2, h_, -3)
+        S.cone('stem', TORSO + 90 + n, root, top, 2.6, 2.0)
+        S.ball('cap', TORSO + 94 + n, top, (r, r * .55, r))
+
+
+def cloud(S, st, B):
+    """The somersault cloud under the feet."""
+    for n, a in enumerate(np.linspace(0, 2 * np.pi, 13)[:-1]):
+        r = (11.5, 8.0, 9.5)[n % 3]
+        q = V(33 * np.sin(a), r * .55, 27 * np.cos(a) - 2)
+        S.ball('cloud', TORSO + 100 + n % 2, q, (r, r * .72, r), blend=1.5)
+        S.ball('cloud', TORSO + 100 + n % 2, q + V(5 * np.cos(a), r * .5, -5 * np.sin(a)), (r * .55, r * .55, r * .55), blend=1.5)
+
+
+def spirit_orbs(S, st, B):
+    c = V(*st['chest'])
+    for n, (x, y, z, r) in enumerate(((-45, 26, -4, 5.0), (44, 33, -8, 4.2), (-33, 48, -14, 3.2), (40, -2, 6, 3.6), (22, 54, -10, 2.6))):
+        S.ball('orb', TORSO + 102 + n, c + V(x, y, z), (r, r, r))
+
+
+def scarf(S, st, B):
+    c = V(*st['chest'])
+    ring = [c + V(np.sin(a) * 17 * B['chest'][0], 10 - 4 * np.cos(a), np.cos(a) * (19 if np.cos(a) > 0 else 12) + 2 + (3 if B.get('gi') else 0))
+            for a in np.linspace(0, 2 * np.pi, 15)]
+    for a, b in zip(ring, ring[1:]):
+        S.cone('cloth', TORSO + 40, a, b, 3.4, 3.4)
+    p = ring[1]
+    S.cone('cloth', TORSO + 41, p, p + V(10, -12, 6), 3.4, 3.0)
+    S.cone('cloth', TORSO + 41, p + V(10, -12, 6), p + V(21, -13, 0), 3.0, 1.4)
+
+
+def bell(S, st, B):
+    c = V(*st['chest'])
+    lift = 3 if B.get('gi') else 0
+    for a, b in ((V(-13, 11, 14), V(0, -5, 23)), (V(13, 11, 14), V(0, -5, 23))):
+        S.cone('wood', TORSO + 40, c + a + V(0, 0, lift), c + b + V(0, 0, lift), 1.3, 1.3)
+    q = c + V(0, -11, 24 + lift)
+    S.ball('trim', TORSO + 42, q, (6.0, 6.2, 5.4))
+    S.cone('trim', TORSO + 42, q + V(0, -4, 0), q + V(0, -5.5, 0), 6.8, 6.8)
+    S.ball('belt', TORSO + 43, q + V(0, -1, 5.0), (1.4, 2.6, 1.0))
+
+
+def torque(S, st, B):
+    c = V(*st['chest'])
+    lift = 3 if B.get('gi') else 0
+    pts = [c + V(t * 16, 11 - 14 * (1 - t * t), 14 + 10 * (1 - t * t) + lift) for t in np.linspace(-1, 1, 11)]
+    for a, b in zip(pts, pts[1:]):
+        S.cone('trim', TORSO + 40, a, b, 2.3, 2.3)
+    S.ball('guru', TORSO + 41, pts[5] + V(0, -2, 1.5), (3.6, 4.0, 2.6))
+
+
+def tiger_kilt(S, st, B):
+    p = V(*st['belly'])
+    w, d = B['belly'][0], B['belly'][2]
+    ring = [p + V(np.sin(a) * 18.5 * w, -7, np.cos(a) * 16.5 * d) for a in np.linspace(0, 2 * np.pi, 17)]
+    for a, b in zip(ring, ring[1:]):
+        S.cone('tiger', TORSO + 33, a, b, 3.6, 3.6)
+    for k, a in enumerate(np.linspace(0, 2 * np.pi, 13)[:-1]):
+        root = p + V(np.sin(a) * 18.5 * w, -8, np.cos(a) * 16.5 * d)
+        S.cone('tiger', TORSO + 34 + k % 2, root, root + V(np.sin(a) * 4, -15 - 3 * (k % 2), np.cos(a) * 4), 5.4, 2.2)
+    S.ball('trim', TORSO + 36, p + V(0, -7, 18 * d), (3.8, 3.4, 2.4))
+
+
+def rope(S, st, B):
+    p = V(*st['belly'])
+    for row, dy in enumerate((-3.5, -8)):
+        ring = [p + V(np.sin(a) * 18.4 * B['belly'][0], dy, np.cos(a) * 16.4 * B['belly'][2]) for a in np.linspace(0, 2 * np.pi, 19)]
+        for i, (a, b) in enumerate(zip(ring, ring[1:])):
+            S.cone('straw', TORSO + 33 + i % 2, a, b, 2.2, 2.2)
+    k = p + V(7, -6, 16 * B['belly'][2])
+    for dx in (0, 5):
+        S.cone('straw', TORSO + 35, k, k + V(dx, -17, 4), 1.8, 1.4)
+
+
+def robe(S, st, B):
+    """A monk's kasaya: over the far shoulder and across the chest, one arm left bare, with a gold border."""
+    c, belly, pel = V(*st['chest']), V(*st['belly']), V(*st['pelvis'])
+    n = len(S.prims)
+    for p, own in list(zip(S.prims[:n], S.owner[:n])):
+        g = p['grp']
+        if (g == TORSO and own in ('fur', 'skin')) or (g == ARM_L and own == 'fur' and p.get('limb') == 'upper'):
+            q = dict(p, pat=0, pamp=0, grp=TORSO + 30)
+            if p['kind'] == 0:
+                q['b'] = p['b'] + 1.9
+            else:
+                q['r1'], q['r2'] = p['r1'] + 1.9, p['r2'] + 1.9
+            S.prims.append(q)
+            S.owner.append('robe')
+    w, d = B['belly'][0], B['belly'][2]
+    for k, a in enumerate(np.linspace(-1.9, 1.9, 9)):
+        root = belly + V(np.sin(a) * 16.5 * w, -6, np.cos(a) * 15 * d)
+        S.cone('robe', TORSO + 30, root, root + V(np.sin(a) * 5, -17 - 3 * (k % 2), np.cos(a) * 5), 5.0, 4.0, blend=3)
+
+
+def vest(S, st, B):
+    n = len(S.prims)
+    for p, own in list(zip(S.prims[:n], S.owner[:n])):
+        if p['grp'] == TORSO and own in ('fur', 'skin'):
+            q = dict(p, pat=0, pamp=0, grp=TORSO + 30)
+            if p['kind'] == 0:
+                q['b'] = p['b'] + 1.7
+            else:
+                q['r1'], q['r2'] = p['r1'] + 1.7, p['r2'] + 1.7
+            S.prims.append(q)
+            S.owner.append('vest')
+
+
+def drips(S, st, spec):
+    """Living Ink runs off whatever it covers: a neck of liquid widening into a drop, as on the Mantis."""
+    wet = {k for k in ('coat', 'skin') if spec['materials'].get(k) == 'living_ink'}
+    if not wet:
+        return
+
+    def hang(p, ln, r):
+        mid, tip = p + V(0, -ln * .6, 0), p + V(0, -ln, 0)
+        if tip[1] < 2:
+            return
+        S.cone(mat, TORSO + 120, p, mid, r * 1.15, r * .45, blend=1)
+        S.cone(mat, TORSO + 120, mid, tip, r * .45, r * .7, blend=1)
+        S.ball(mat, TORSO + 120, tip, (r * .85, r * 1.15, r * .85), blend=.6)
+
+    mat = 'drip' if 'coat' in wet else 'drip_skin'
+    belly, chest = V(*st['belly']), V(*st['chest'])
+    if 'coat' in wet:
+        for i, (el, wr, k, fk) in st['worn'].items():
+            for t, ln, r in ((-.02, 16, 2.6), (.3, 11, 2.2), (.62, 14, 2.4)):
+                hang(el + (wr - el) * t + V(0, -7.0 * fk, 0), ln, r)
+        for x, ln in ((-15, 13), (-5, 9), (8, 17), (17, 8)):
+            hang(belly + V(x, -10, 6), ln, 2.3)
+        for x, ln in ((-24, 12), (24, 15)):
+            hang(chest + V(x * 1.0, -7, 0), ln, 2.3)
+    else:
+        for i, (el, wr, k, fk) in st['worn'].items():
+            hang(wr + V(0, -2, 5), 10, 2.0)
+    head = V(*st['head'])
+    hang(head + V(-4, -13, 9), 12, 2.0)
+    hang(head + V(5, -12, 9), 7, 1.8)
 
 
 # ---------------------------------------------------------------- supernatural
@@ -492,34 +877,43 @@ HEADS = {
     'mandrill': (muzzle_long, cheeks_ruff),
     'snub_nosed': (muzzle_snub, cheeks_ruff),
     'proboscis': (muzzle_proboscis, cheeks_ruff),
+    'baboon': (muzzle_baboon, cheeks_ruff),
+    'macaque': (muzzle_short, cheeks_ruff),
+    'howler': (muzzle_broad, throat_sac),
 }
 HEAD_LAYERS = {
-    'ears': {'small': ears_small, 'big': ears_big, 'pointed': ears_pointed},
-    'hair': {'crest': crown_sagittal, 'smooth': None, 'spikes': crown_tuft, 'mohawk': crown_mohawk},
-    'beard': {'none': None, 'long': beard_long},
-    'moustache': {'none': None, 'long': moustache},
-    'brows': {'none': None, 'long': brows_long},
-    'horns': {'none': None, 'curved': horns_curved, 'crown': horns_crown},
-    'headwear': {'none': None, 'headband': headband, 'circlet': circlet},
+    'ears': {'small': ears_small, 'big': ears_big, 'pointed': ears_pointed, 'tufted': ears_tufted, 'gold_rings': ears_ringed},
+    'hair': {'crest': crown_sagittal, 'smooth': None, 'spikes': crown_tuft, 'mohawk': crown_mohawk, 'topknot': hair_topknot,
+             'long_mane': hair_long, 'wild': hair_wild},
+    'beard': {'none': None, 'long': beard_long, 'forked': beard_forked, 'braided': beard_braid, 'chin_tuft': beard_chin},
+    'moustache': {'none': None, 'long': moustache, 'curled': moustache_curled, 'bristles': moustache_bristle},
+    'brows': {'none': None, 'long': brows_long, 'heavy': brows_heavy, 'arched': brows_arched, 'angry': brows_angry,
+              'bushy': brows_bushy, 'flame': brows_flame, 'one_brow': brow_single},
+    'horns': {'none': None, 'curved': horns_curved, 'crown': horns_crown, 'single': horn_single, 'ram': horns_ram, 'antlers': horns_antler},
+    'headwear': {'none': None, 'headband': headband, 'circlet': circlet, 'bamboo_hat': bamboo_hat, 'king_plumes': plumes,
+                 'lotus': lotus, 'crystal_crown': crystal_crown},
 }
 BODY_LAYERS = {
-    'tail': {'none': None, 'long': tail_long, 'stub': tail_stub},
-    'aura': {'none': None, 'flame_mane': flame_mane},
+    'tail': {'none': None, 'long': tail_long, 'stub': tail_stub, 'curled': tail_curled, 'tufted': tail_tufted, 'twin': tail_twin},
+    'tufts': {'none': None, 'shoulders': tufts_shoulder, 'arms': tufts_arms, 'spine': tufts_spine},
+    'aura': {'none': None, 'flame_mane': flame_mane, 'cloud': cloud, 'spirit_orbs': spirit_orbs},
     'growth': {'none': None, 'stone': stone_growth},
 }
-ACCESSORIES = {          # order matters: the gi is cut from what is already there
-    'outfit': {'none': None, 'gi': gi},
-    'neck': {'none': None, 'beads': beads},
-    'waist': {'none': None, 'sash': sash},
+ACCESSORIES = {          # order matters: clothes are cut from what is already there
+    'outfit': {'none': None, 'gi': gi, 'monk_robe': robe, 'vest': vest},
+    'back': {'none': None, 'banners': back_banners, 'quills': back_quills, 'mushrooms': back_mushrooms, 'crystals': back_crystals},
+    'neck': {'none': None, 'beads': beads, 'scarf': scarf, 'bell': bell, 'torque': torque},
+    'waist': {'none': None, 'sash': sash, 'tiger_kilt': tiger_kilt, 'rope': rope},
 }
 LAYERS = {
-    'head': list(HEADS), 'eyes': ['amber', 'brown', 'pale', 'green', 'sapphire', 'ruby'], 'body': list(BODIES),
+    'head': list(HEADS), 'eyes': ['amber', 'brown', 'pale', 'green', 'blind', 'blood', 'sapphire', 'ruby', 'topaz', 'amethyst'], 'body': list(BODIES),
     'arms': list(ARMS), 'hands': list(HANDS), 'legs': list(LEGS),
     **{k: list(v) for k, v in {**HEAD_LAYERS, **BODY_LAYERS, **ACCESSORIES}.items()},
-    'gloves': ['none', 'boxing'], 'saddle': ['none', 'silverback'], 'arm_count': ['two', 'four'], 'stance': list(STANCES),
+    'gloves': ['none', 'boxing', 'wraps'], 'saddle': ['none', 'silverback'], 'arm_count': ['two', 'four'], 'stance': list(STANCES),
 }
-SUPERNATURAL = {'horns': {'curved', 'crown'}, 'eyes': {'sapphire', 'ruby'}, 'aura': {'flame_mane'}, 'growth': {'stone'},
-                'arm_count': {'four'}}
+SUPERNATURAL = {'horns': {'curved', 'crown', 'single', 'ram', 'antlers'}, 'eyes': {'sapphire', 'ruby', 'topaz', 'amethyst'},
+                'aura': {'flame_mane', 'cloud', 'spirit_orbs'}, 'growth': {'stone'}, 'arm_count': {'four'}, 'tail': {'twin'},
+                'back': {'mushrooms', 'crystals'}, 'headwear': {'crystal_crown'}}
 
 
 def shaped(st, B):
@@ -532,18 +926,18 @@ def shaped(st, B):
 
 
 def build(spec):
-    B = dict(BODIES[spec['body']], shag=1.0, gi=spec['outfit'] == 'gi')
+    B = dict(BODIES[spec['body']], shag=1.0, gi=spec['outfit'] != 'none')
     st = shaped(STANCES[spec['stance']], B)
     S = Sculpt()
     torso(S, st, B)
     for i in (0, 1):
-        arm(S, st, i, B, spec['arms'], spec['hands'], gloves=spec['gloves'] == 'boxing')
+        arm(S, st, i, B, spec['arms'], spec['hands'], gloves=spec['gloves'] == 'boxing', wrapped=spec['gloves'] == 'wraps')
         leg(S, st, i, B, spec['legs'], spec['hands'])
     if spec['arm_count'] == 'four':
         other = shaped(STANCES['guard' if spec['stance'] == 'rest' else 'rest'], B)
         drop = V(0, st['chest'][1] - other['chest'][1] - 15, st['chest'][2] - other['chest'][2] - 3)
         for i in (0, 1):
-            arm(S, other, i, B, spec['arms'], spec['hands'], grp_pair=(TORSO + 14 + i, TORSO + 16 + i), shift=drop, gloves=spec['gloves'] == 'boxing')
+            arm(S, other, i, B, spec['arms'], spec['hands'], grp_pair=(TORSO + 14 + i, TORSO + 16 + i), shift=drop, gloves=spec['gloves'] == 'boxing', wrapped=spec['gloves'] == 'wraps')
     h = Head(st)
     skull(S, h)
     for f in HEADS[spec['head']]:
@@ -556,4 +950,5 @@ def build(spec):
         f = choices[spec[layer]]
         if f:
             f(S, st, B)
+    drips(S, st, spec)
     return dict(prims=S.prims, owner=S.owner, head=h.F, head_scale=h.SCALE, stance=st, heads=HEADS[spec['head']])

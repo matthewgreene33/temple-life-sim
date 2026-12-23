@@ -58,26 +58,26 @@ def main():
     for old in os.listdir(out):
         os.remove(os.path.join(out, old))
     label = lambda s: s.replace('_', ' ')
-    rng = np.random.default_rng(7)          # rolls are shown as they come out
+    rng = np.random.default_rng(23)          # rolls are shown as they come out
     natural = [('', Image.fromarray(P.render(P.roll(rng)), 'RGBA')) for _ in range(8)]
-    wild = [('', Image.fromarray(P.render(P.roll(rng, True)), 'RGBA')) for _ in range(8)]
-    board(os.path.join(out, 'random.png'), 'RANDOM MONKEYS', [('Natural', natural), ('Supernatural', wild)], 2, (540, 440))
-    board(os.path.join(out, 'wear.png'), 'NEW GEAR', [
-        ('Gi', [('white', full(outfit='gi', stance='guard')), ('red', full(outfit='gi', gi='red_cloth', stance='guard'))]),
-        ('Boxing gloves', [('gloves', full(gloves='boxing', stance='guard')),
-                           ('gloves and gi', full(gloves='boxing', outfit='gi', gi='black_cloth', stance='guard', glove='blue_cloth'))]),
-        ('Beads', [('mala', full(neck='beads')), ('mala over a gi', full(neck='beads', outfit='gi', gi='gold_cloth'))])], 2, (540, 440))
-    mats = lambda **m: full(materials=m)
-    board(os.path.join(out, 'two_materials.png'), 'FUR AND SKIN, SEPARATELY', [
-        ('Colours', [('white fur, red skin', full(coat='white', skin='red')), ('azure fur, pale skin', full(coat='azure', skin='pale'))]),
-        ('Materials', [('ruby fur', mats(coat='ruby')), ('ruby skin', mats(skin='ruby')),
-                       ('jade fur, gold skin', mats(coat='jade', skin='gold')), ('ink fur, jade skin', mats(coat='living_ink', skin='jade'))])], 2, (540, 440))
-    board(os.path.join(out, 'layers.png'), 'THE SPLIT LAYERS', [
-        ('Body shape, from the side (arms stay the same)', [(label(n), full('left', body=n)) for n in P.LAYERS['body']]),
-        ('Face', [(label(n), head(head=n)) for n in P.LAYERS['head']]),
-        ('Ears', [(n, head(ears=n)) for n in P.LAYERS['ears']]),
-        ('Hair and whiskers', [('spikes', head(hair='spikes')), ('mohawk', head(hair='mohawk')), ('long beard', head(beard='long', mane='white')),
-                               ('moustache', head(moustache='long', mane='white')), ('long brows', head(brows='long', mane='white'))])], 2, (540, 440))
+    wild = [('', Image.fromarray(P.render(P.roll(rng, True)), 'RGBA')) for _ in range(12)]
+    board(os.path.join(out, 'random.png'), 'NEW MONKEYS', [('Natural', natural), ('Supernatural', wild)], 2, (540, 480))
+    gem = lambda g: full(materials={'coat': g, 'skin': 'gold'} if g == 'emerald' else {'coat': g})
+    board(os.path.join(out, 'fixes.png'), 'YOUR NOTES', [
+        ('Gems lit like the Ruby', [(label(g), gem(g)) for g in ('ruby', 'sapphire', 'amethyst', 'jade', 'emerald', 'diamond')]),
+        ('Living Ink drips', [('ink fur', full(materials={'coat': 'living_ink'})), ('in a stance', full(materials={'coat': 'living_ink', 'skin': 'living_ink'}, stance='guard'))]),
+        ('Gi wrinkles and bigger gloves', [('gi', full(outfit='gi', stance='guard')), ('gloves', full(gloves='boxing', stance='guard', outfit='gi', gi='black_cloth'))])],
+        2, (540, 440))
+    board(os.path.join(out, 'head.png'), 'MORE FOR THE HEAD', [
+        ('Eyebrows', [(label(n), head(brows=n, mane='white')) for n in P.LAYERS['brows'][1:]]),
+        ('Hair', [(label(n), head(hair=n, mane='black')) for n in ('topknot', 'long_mane', 'wild', 'spikes')]),
+        ('Horns and hats', [(label(n), head(horns=n)) for n in ('single', 'ram', 'antlers')]
+                           + [(label(n), head(headwear=n)) for n in ('bamboo_hat', 'king_plumes', 'lotus', 'crystal_crown')])], 3, (360, 340))
+    board(os.path.join(out, 'body.png'), 'MORE FOR BACK AND BODY', [
+        ('Back', [(label(n), full(back=n)) for n in P.LAYERS['back'][1:]]),
+        ('Fur spikes', [(label(n), full(tufts=n, mane='white')) for n in P.LAYERS['tufts'][1:]]),
+        ('Clothes', [('monk robe', full(outfit='monk_robe', gi='saffron', stance='guard')), ('tiger kilt', full(waist='tiger_kilt', stance='guard'))]),
+        ('Auras', [('cloud', full(aura='cloud')), ('spirit orbs', full(aura='spirit_orbs'))])], 2, (540, 480))
 
 
 if __name__ == '__main__':
