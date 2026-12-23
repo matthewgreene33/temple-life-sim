@@ -115,10 +115,11 @@ def torso(S, st, B):
     S.ball('fur', TORSO, hump, (12.5 * c, 10.5 * c * B['hump'], 13 * c), blend=7, amp=.45)
     S.ball('fur', TORSO, belly, (12.5 * b, 13 * b, 18), blend=8, amp=.45)
     S.ball('fur', TORSO, pel, (13.5 * h, 14 * h, 15), blend=8, amp=.45)
-    S.cone('fur', TORSO, chest + V(0, 2, 4), neck, 14.5 * c, 11.5, blend=6, amp=.45)
-    S.cone('fur', TORSO, neck, st['head'] + V(0, -2, -5), 11.5, 10.0, blend=4, amp=.45)
+    thin = min(1.0, c)                                    # a slim cat has a slim neck and shoulders to match
+    S.cone('fur', TORSO, chest + V(0, 2, 4), neck, 14.5 * c, 11.5 * thin ** 2, blend=6, amp=.45)
+    S.cone('fur', TORSO, neck, st['head'] + V(0, -2, -5), 11.5 * thin ** 2, 10.0 * thin ** 2, blend=4, amp=.45)
     for x in (-1, 1):
-        S.ball('fur', TORSO, hump + V(x * 8.5 * c, -1.5, 1), (7.5, 8, 9), blend=3.5, amp=.45)                # shoulder blades
+        S.ball('fur', TORSO, hump + V(x * 8.5 * c, -1.5, 1), (7.5 * thin, 8 * thin ** 2, 9 * thin), blend=3.5, amp=.45)   # shoulder blades
         S.ball('fur', TORSO, pel + V(x * 7 * h, 2, -3), (8.5 * h, 10 * h, 10), blend=4, amp=.45)             # haunches
     # chest bib and belly fringe: a ragged edge is what makes it read as fur and not rubber
     for k, x in enumerate((-8, -3, 3, 8)):
@@ -738,6 +739,8 @@ def build(spec, st):
     B['paw'] *= PAWS[spec['paws']]
     B['phase'] = 2 * np.pi * spec['frame'] / (ANIMS[spec['anim']][0] if spec['anim'] else 6)
     q = dict(skull_q, ear=.85 if spec['ears'] == 'small' else 1.0)
+    # a narrow chest carries its shoulders low and a wasp waist rides high, or the withers stand up as a lump
+    st = dict(st, hump=st['hump'] - V(0, max(0.0, 1 - B['chest']) * 45, 0), belly=st['belly'] + V(0, max(0.0, .85 - B['belly']) * 12, 0))
     S = Sculpt()
     torso(S, st, B)
     for i in (0, 1):
