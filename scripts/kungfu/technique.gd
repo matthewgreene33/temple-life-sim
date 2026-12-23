@@ -160,25 +160,44 @@ static func need_realm(t: Dictionary) -> int:
 	return maxi(int(Data.row("qi", t.qi).realm), int(tier_of(t).realm))
 
 
-## What one person knows of their school, bare-handed and with a blade: only those
-## their realm can power. `stolen`: techniques learned by watching others.
-static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, scripture: float, stolen: Array = []) -> Array:
-	var techs: Array = pool(season_seed, style).techs
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/%s" % [season_seed, who, style.get("name", "")])
+## Every technique one person knows and has the realm for: what their school has shown them so far,
+## and `learned`, whatever they made, were taught or copied. Nothing is forgotten as they grow.
+static func all_known(season_seed: int, style: Dictionary, who: int, realm: int, learned: Array = []) -> Array:
+	var out: Array = learned.filter(func(t): return need_realm(t) <= realm)
+	var have := {}
+	for t in out:
+		have[t.id] = true
+	for t in pool(season_seed, style).techs:
+		if need_realm(t) <= realm and not have.has(t.id) \
+				and _luck([season_seed, who, t.id, "taught"]) < float(tier_of(t).taught) + 0.33 * (realm - int(tier_of(t).realm)):
+			out.append(t)
+	return out
+
+
+static func _luck(of: Array) -> float:
+	return float(absi(hash(of)) % 10007) / 10007.0
+
+
+## What they bring to a fight: so many for the hands and so many for the blade, so whichever they
+## fight with, they have a full set. `carry`: ids they chose to bring. After those come the best
+## ones, with a soft spot for what they made, asked for or stole themselves.
+static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, scripture: float, learned: Array = [], carry: Array = []) -> Array:
 	var piles := [[], []]
-	for t in techs:
-		if need_realm(t) <= realm and rng.randf() < float(tier_of(t).taught) + 0.33 * (realm - int(tier_of(t).realm)):
-			piles[1 if t.blade else 0].append(t)
-	# So many for the hands and so many for the blade: whichever they fight with, they have a full set.
-	var n := room(scripture)
-	var out: Array = stolen.filter(func(t): return need_realm(t) <= realm).slice(-2)
+	for t in all_known(season_seed, style, who, realm, learned):
+		var score: float = float(t.tier) + 1.6 * _luck([season_seed, who, t.id, "liked"])
+		if t.has("by") and int(t.by) == who:
+			score += 0.8
+		elif t.has("from"):
+			score += 0.6
+		elif t.get("copied", false):
+			score += 1.0
+		if carry.has(t.id):
+			score += 100.0
+		piles[1 if t.blade else 0].append([score, t])
+	var out: Array = []
 	for pile in piles:
-		for k in mini(n, pile.size()):
-			# Of two they were shown, they practised the better one.
-			var i := rng.randi_range(0, pile.size() - 1)
-			var j := rng.randi_range(0, pile.size() - 1)
-			out.append(pile.pop_at(i if int(pile[i].tier) >= int(pile[j].tier) else j))
+		pile.sort_custom(func(a, b): return a[0] > b[0])
+		out.append_array(pile.slice(0, room(scripture)).map(func(e): return e[1]))
 	return out
 
 

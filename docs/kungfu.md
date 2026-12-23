@@ -16,6 +16,8 @@ can act on it.** Players and disciples go through the same doors.
 | `data/kungfu/answers.json` | things you can do about a blow, and the rows of Build a response |
 | `data/kungfu/beasts.json` | how a beast moves: the tell before a blow and the opening after it |
 | `scripts/kungfu/technique.gd` | builds and names techniques, decides who knows which |
+| `scripts/kungfu/learning.gd` | lessons, who can teach whom, and techniques people make themselves |
+| `scripts/ui/kungfu_panel.gd` | Your kung fu (U): what you know, what you bring, and the bench for making one |
 | `scripts/kungfu/arena.gd` | the real tiles of the temple around the fight (or a practice yard) |
 | `scripts/kungfu/flow.gd` | the rules: facts, footing, movement, openings, tricks, answers, AI |
 | `scripts/kungfu/story.gd` | what the fight leaves behind in the Season |
@@ -105,4 +107,24 @@ and naming or banning techniques.
 
 ## Checking it
 
+## Learning and making
+
+- **Who knows what.** `Tech.all_known` is a person's school techniques plus whatever they made, were taught
+  or copied. `Tech.known_by` is the part they bring to a fight: their own choices first (`kungfu_carry`),
+  then their best, as many as Scripture allows for the hands and again for the blade.
+- **Lessons.** Teaching is an ordinary act in Talk To (`{"a": "form", "id": ...}`), so it can be requested,
+  offered, bargained for with coins, promised, or traded for another technique. `Learning.price` is how much it
+  goes against the grain: quality, loyalty to the school, pride in one's own invention. A yes sends both to
+  practise for half an hour. One lesson a day for each technique, and training alone finishes a half-learned one.
+  The student is told the flaw.
+- **Heaven** techniques go to one living heir at a time (`kungfu_heir`).
+- **Onlookers** learn from a lesson too, which leads to copying. A school's own people resent its techniques
+  going to an outsider, and the proud envy whoever is shown an Earth or Heaven one.
+- **Making one** takes an hour and uses stance, step, strike and qi from techniques the maker knows. The maker
+  chooses the flaw from those the pieces lean to, so always knows it. Quality comes from Scripture,
+  imagination, realm and luck. If it has a secret, the moment comes from where it was made: in the rain,
+  beside water, at night. One a day. Disciples do the same through the mind system's `invent_technique`.
+- Someone who meets their own invention, copied, in another's hands takes it personally (`story.gd`).
+
 `tests/test_kungfu.gd` covers the rules. `tools/kungfu_shots.gd` plays fights in the live temple and saves screenshots.
+`tools/kungfu_panel_shot.gd` photographs the Your kung fu window.

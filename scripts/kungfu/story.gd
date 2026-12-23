@@ -80,6 +80,9 @@ static func _grudges(sim, battle, people: Dictionary) -> void:
 					sim.log_event("The onlookers did not care for how %s fought." % sim.link(e), false)
 			# Your own school's move, copied by eye and used against you.
 			var theft = g.last_tech
-			if theft != null and theft.get("copied", false) and str(theft.get("school", "-")) == f.style_name:
+			if theft != null and theft.get("copied", false) and int(theft.get("by", -1)) == d.id:
+				d.add_grudge(e, 0.25, "stole %s, which I made myself" % theft.name)
+				sim.log_event("%s made %s. Now it has come back, in the hands of %s." % [sim.link(d), theft.name, sim.link(e)], true)
+			elif theft != null and theft.get("copied", false) and str(theft.get("school", "-")) == f.style_name:
 				d.add_grudge(e, 0.18, "stole %s from our school" % theft.name)
 				sim.log_event("%s recognised %s. %s never taught it to %s." % [sim.link(d), theft.name, f.school, sim.link(e)], true)
