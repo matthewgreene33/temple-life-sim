@@ -1,13 +1,14 @@
-# Great Ape: modular base
+# Great Ape: foundation anatomy
 
-**Status: base awaiting Grongy's approval. Do the base first; parts, materials and accessories come after.**
+**Status: unapproved. Grongy is the art director. Get the base right before any parts or materials.**
 
-- `ape/skeleton.py`: body shapes and stances. Any body takes any stance (two-bone IK).
-- `ape/parts.py`: one function per part, one slot per area. `SUPERNATURAL` marks what no real ape has.
-- `ape/generator.py`: `Spec` -> sprite. Layers are captured by the Mantis engine and painted with
-  its material library, so universal materials work on any slot, including eyes.
-- `python docs/art/ape/review.py` writes the boards in `review/` (`base_only.png` is the one to judge).
-- `python docs/art/ape/test_ape.py` renders every body, stance, part and material.
+Built to the Great Tortoise's standard on the Tortoise's own renderer: same camera, raymarcher,
+occlusion, tone smoothing and painted-eye method. `ape/core/raymarch.c` is a copy of the Tortoise's
+with one added skin pattern, fur.
 
-Needs numpy, scipy, pillow and gcc. Already sketched for after approval, not reviewed: the natural and
-supernatural parts in `parts.py`. Not done: walk and attack animation, Monster Builder and game wiring.
+- `ape/anatomy.py`: one function per part, two stances (`rest`, `guard`).
+- `ape/paint.py`: ramps, eyes, mouth and nostrils.
+- `python docs/art/ape/review.py` writes `review/foundation.png`. Needs numpy, pillow and gcc.
+
+Not done: body shapes, swap-in parts, universal materials, animation, Monster Builder and game wiring.
+The first flat-shaded attempt, with its part slots, was rejected and is in this branch's history.
