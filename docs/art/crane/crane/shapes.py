@@ -87,51 +87,51 @@ def _rig(eye=(4.7, .8, 3.8), eye_r=2.35, beak=(0, 0, 1.0, 1.0), turn=0, size=1.0
 
 
 def classic(ball, cone):
-    ball('head', (0, 0, 0), (6.4, 6.4, 7.2))
-    ball('head', (0, -1.6, 3.6), (4.6, 4.2, 5.4), 3)
-    ball('crown', (0, 4.6, 1.4), (4.2, 2.6, 5.0), .6)
+    ball('head', (0, 0, 0), (6.0, 5.9, 7.6))
+    ball('head', (0, -1.4, 3.8), (4.6, 4.0, 5.8), 5)
+    ball('cap', (0, 5.4, 1.0), (4.6, 3.0, 6.0))
     return _rig(eye=(4.9, .8, 4.2), eye_r=2.9, turn=30, squint=.8)
 
 
 def domed(ball, cone):
     """An old sage's brow: a tall swollen forehead over small eyes."""
-    ball('head', (0, 0, -1), (6.8, 6.8, 7.4))
-    ball('head', (0, 6.5, 1), (6.4, 8.0, 6.6), 4)
-    ball('crown', (0, 13.0, 2), (4.6, 4.0, 4.8), 1)
-    ball('head', (0, -1.8, 3.6), (4.6, 4.2, 5.4), 3)
+    ball('head', (0, 0, -1), (6.4, 6.4, 7.8))
+    ball('head', (0, 5.0, .5), (5.2, 7.2, 6.0), 7)
+    ball('cap', (0, 11.5, 1), (5.0, 4.0, 5.6))
+    ball('head', (0, -1.6, 3.8), (4.6, 4.0, 5.8), 5)
     return _rig(eye=(5.3, .4, 4.6), eye_r=2.8, beak=(-.6, .5, 1.0, .9), turn=30, squint=.8)
 
 
 def wedge(ball, cone):
     """Long, low and flat."""
     ball('head', (0, -.6, 1), (5.8, 4.2, 10.5))
-    ball('head', (0, -1.8, 9), (3.8, 2.8, 7), 3)
-    ball('crown', (0, 2.4, -.5), (3.2, 1.8, 8.5), .6)
+    ball('head', (0, -1.8, 9), (3.8, 2.8, 7), 4)
+    ball('cap', (0, 3.6, -.5), (3.8, 2.4, 9.5))
     return _rig(eye=(4.8, .6, 4.0), eye_r=2.7, beak=(-.4, 6.5, .9, 1.2), turn=30, squint=.8)
 
 
 def chick(ball, cone):
     """Big round skull, huge eyes, hardly any face."""
-    ball('head', (0, 2.0, -.5), (10.0, 9.8, 9.2))
-    ball('head', (0, -1.0, 4), (6.4, 5.4, 5.4), 4)
-    ball('crown', (0, 10.0, 1), (4.6, 2.6, 5.0), .8)
-    return _rig(eye=(7.2, 2.0, 4.8), eye_r=3.5, beak=(-.2, 3.4, 1.05, .52))
+    ball('head', (0, 1.4, -.5), (8.4, 8.0, 8.6))
+    ball('head', (0, -.8, 4), (5.8, 4.8, 5.8), 7)
+    ball('cap', (0, 9.0, .5), (5.0, 3.0, 6.0))
+    return _rig(eye=(6.4, 1.6, 4.6), eye_r=3.6, beak=(-.2, 3.4, 1.05, .52))
 
 
 def owl(ball, cone):
     """Broad and flat-faced, eyes to the front in two pale discs, with tufts."""
-    ball('head', (0, 1.0, -1), (10.8, 8.4, 7.2))
+    ball('head', (0, 1.0, -1), (9.6, 8.0, 7.6))
     for x in (-1, 1):
-        ball('disc', (x * 5.0, .4, 3.4), (5.4, 5.8, 3.0), .5)
+        ball('disc', (x * 5.0, .4, 4.6), (5.4, 6.0, 4.4))
         cone('head', (x * 6.5, 6.5, -1), (x * 11.5, 15.5, -4), 2.6, .2)
-    ball('crown', (0, 8.2, 0), (3.6, 2.2, 4.4), .6)
+    ball('cap', (0, 8.6, 0), (4.0, 2.6, 5.4))
     return _rig(eye=(5.0, .8, 6.0), eye_r=3.0, beak=(-1.8, 1.0, 1.15, .5))
 
 
 def shoebill(ball, cone):
-    ball('head', (0, .8, -.5), (8.0, 7.4, 8.2))
-    ball('head', (0, -1.4, 4.5), (6.8, 5.8, 6.0), 3)
-    ball('crown', (0, 6.8, -1), (4.4, 2.6, 5.0), .6)
+    ball('head', (0, .8, -.5), (7.4, 6.8, 8.6))
+    ball('head', (0, -1.4, 4.5), (6.4, 5.4, 6.4), 5)
+    ball('cap', (0, 7.2, -1), (4.6, 2.8, 6.0))
     cone('crown', (0, 7, -3), (0, 11.5, -9), 1.6, .3)
     return _rig(eye=(6.6, 2.4, 4.6), eye_r=3.0, beak=(-1.0, 1.0, 2.5, .9), turn=30, squint=.8)
 
@@ -159,9 +159,9 @@ def vulture(ball, cone):
 
 def raptor(ball, cone):
     """Flat crown and a heavy overhanging brow."""
-    ball('head', (0, 0, 0), (7.4, 6.0, 8.0))
-    ball('head', (0, -1.8, 4.2), (5.2, 4.4, 5.6), 3)
-    ball('crown', (0, 4.4, -1), (4.6, 2.0, 6.4), .8)
+    ball('head', (0, 0, 0), (6.8, 5.6, 8.4))
+    ball('head', (0, -1.6, 4.2), (5.0, 4.2, 6.0), 5)
+    ball('cap', (0, 5.0, -1), (5.0, 2.6, 7.4))
     return _rig(eye=(5.8, .6, 4.8), eye_r=3.0, beak=(-.5, .6, 1.35, .75), turn=34, squint=.8)
 
 
@@ -175,21 +175,21 @@ def hammer(ball, cone):
 
 def fierce(ball, cone):
     """The warlord's face: a big skull, huge forward-set eyes under slanted brows, and a red war mask."""
-    ball('head', (0, .5, -1), (8.6, 8.0, 9.0))
-    ball('head', (0, -2.2, 4.8), (6.4, 5.4, 7.0), 3)
-    ball('crown', (0, 6.4, -.5), (4.6, 3.0, 7.0), 1)
+    ball('head', (0, .4, -1), (7.6, 7.0, 9.4))
+    ball('head', (0, -2.0, 4.8), (6.0, 5.0, 7.4), 5)
+    ball('cap', (0, 7.0, -.5), (5.0, 3.0, 8.0))
     for x in (-1, 1):
-        ball('mask', (x * 5.6, 1.6, 2.4), (3.6, 5.0, 7.4), .6)          # bare red skin round each eye
-    return _rig(eye=(6.3, 1.4, 8.6), eye_r=4.2, beak=(-2.0, 3.6, 1.45, 1.05), turn=48, size=1.2, squint=.66)
+        ball('flash', (x * 6.0, 1.6, 3.4), (4.0, 4.4, 8.6))             # bare red skin round each eye
+    return _rig(eye=(5.6, 1.4, 7.6), eye_r=3.9, beak=(-2.0, 3.6, 1.45, 1.05), turn=48, size=1.2, squint=.66)
 
 
 def regal(ball, cone):
     """A fine, narrow head with a clear eye under a swept brow and a slim red flash behind it."""
-    ball('head', (0, .3, -.5), (6.4, 6.2, 8.0))
-    ball('head', (0, -1.8, 4.2), (4.6, 4.0, 6.0), 3)
-    ball('crown', (0, 4.9, .2), (3.6, 2.2, 6.0), .8)
+    ball('head', (0, .2, -.5), (5.8, 5.6, 8.4))
+    ball('head', (0, -1.5, 4.2), (4.4, 3.8, 6.4), 5)
+    ball('cap', (0, 5.4, -.2), (3.8, 2.6, 6.8))
     for x in (-1, 1):
-        ball('mask', (x * 4.3, 1.2, 1.2), (2.6, 3.6, 6.4), .5)
+        ball('flash', (x * 5.0, 1.0, 2.6), (3.0, 3.2, 7.6))
     return _rig(eye=(5.0, .9, 5.6), eye_r=3.1, beak=(-.8, 1.4, 1.12, 1.12), turn=34, size=1.1, squint=.74)
 
 

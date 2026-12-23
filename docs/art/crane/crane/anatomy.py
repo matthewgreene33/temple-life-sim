@@ -192,7 +192,13 @@ def head(C, H, B, spec, grp, eye_size, st_wag=0.0):
     cone = lambda mat, g, a, b, r1, r2, blend=0.: C.cone(mat, g, at(*a), at(*b), r1 * k, r2 * k, blend=blend)
     loose = {'collar': CREST + 6, 'brow': grp}
     first = len(C.S.prims)
-    rig = HEADS[spec['head']](lambda mat, p, r, blend=0.: ball(mat, loose.get(mat, grp), p, r, blend),
+    paint = []                                          # markings: painted on the skull, they add no lumps to it
+    def skull(mat, p, r, blend=0.):
+        if mat in ('cap', 'flash', 'disc'):
+            paint.append((mat, V(*p), V(*r)))
+        else:
+            ball(mat, loose.get(mat, grp), p, r, blend)
+    rig = HEADS[spec['head']](skull,
                               lambda mat, a, b, r1, r2, blend=0.: cone(mat, loose.get(mat, grp), a, b, r1, r2, blend))
     ex, ey, ez = rig['eye']
     if rig['size'] != 1:                                    # a bigger head: grow what is already drawn, then the rest
@@ -206,8 +212,6 @@ def head(C, H, B, spec, grp, eye_size, st_wag=0.0):
                 p['r2'] *= rig['size']
             else:
                 p['b'] = p['b'] * rig['size']
-    for x in (-1, 1):
-        ball('eye', EYES, (x * ex, ey, ez), V(1, 1, 1) * rig['eye_r'] * eye_size)
     if BROWS[spec['brows']]:
         def leaf(mat, p, q, width):
             d = at(*q) - at(*p)
@@ -217,6 +221,9 @@ def head(C, H, B, spec, grp, eye_size, st_wag=0.0):
     lift, push, thick, long = rig['beak']
     move = lambda p: (p[0], p[1] + lift, 6 + push + (p[2] - 6) * long)
     gape = spec['gape']
+    if spec['head'] != 'vulture':                       # the face runs smoothly into the beak (eyes are painted on)
+        root = BEAKS[spec['beak']](gape)[0][1][0][1]
+        cone('head', grp, (0, -.4, 1.5), move((0, -1.3, 8.5)), 5.0, min(root * thick * 1.08, 5.4), 3.5)
     bg = BEAK if grp == HEAD else BEAK2
     for mat, pts in BEAKS[spec['beak']](gape):
         for (p0, r0), (p1, r1) in zip(pts, pts[1:]):
@@ -227,7 +234,7 @@ def head(C, H, B, spec, grp, eye_size, st_wag=0.0):
         for x in (-1, 1):
             for z in (11, 15, 19, 23):
                 cone('ivory', bg + 90, move((x * 1.5, -2.6, z)), move((x * 2.0, -5.6, z + .6)), .9, .1)
-    return at, ball, cone, dict(rig, scale=k)
+    return at, ball, cone, dict(rig, scale=k, paint=paint)
 
 
 # the beak: upper and lower mandible as (point, radius) chains in head space

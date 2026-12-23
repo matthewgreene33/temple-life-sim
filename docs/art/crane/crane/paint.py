@@ -199,6 +199,12 @@ def render(s=None, facing='battle'):
             area[(own == 'head') & (q3[..., 1] > 2.6)] = 'crown'
             area[(own == 'head') & (q3[..., 1] < -4.0) & (q3[..., 2] > 0)] = 'wattle'
 
+    for (hc, R, k, rig), gid in zip(model['heads'], (A.HEAD, A.HEAD2)):
+        q3 = (hp - hc) @ R / k
+        skin = (own == 'head') & (grp == gid)
+        for mat, at, radii in rig['paint']:
+            area[skin & ((((q3 - at) / (radii + .5)) ** 2).sum(-1) <= 1)] = 'nape' if mat == 'disc' else 'crown'
+
     ink = c['border'] | (c['crease'] & (grp != A.EYES))
     rgb = np.zeros((*cov.shape, 3), np.uint8)
 
@@ -235,10 +241,8 @@ def render(s=None, facing='battle'):
         if slot == 'body' and mats.get('body') not in (None, *PLAIN) and s[a + '_colour'] in ('ink', 'slate'):
             rgb[m] = (rgb[m] * .4).astype(np.uint8)
     put(cov & (area == 'wattle'), COLOURS['crimson'])
-    surface(own == 'mask', 'crown', colour['crown'])
     surface(own == 'hackle', 'flight' if s['flight_colour'] == 'ink' else 'nape', COLOURS['ink'])
     put(own == 'gums', COLOURS['crimson'])
-    surface(own == 'disc', 'nape', colour['nape'])
     surface(own == 'collar', 'body', colour['body'])
     surface(own == 'brow', 'brow', COLOURS['ink'])
     surface(own == 'brow_pale', 'brow', COLOURS['snow'])
@@ -342,24 +346,28 @@ def render(s=None, facing='battle'):
     big = eyes.size(s['eye_style'])
     for (hc, R, k, rig), gid in zip(model['heads'], (A.HEAD, A.HEAD2)):
         ex, ey, ez = rig['eye']
-        er = rig['eye_r'] * .915 * big
+        er = rig['eye_r'] * big
         q3 = (hp - hc) @ R / k
         hx, hy, hz = q3[..., 0], q3[..., 1], q3[..., 2]
-        mine = (np.sign(hx) != 0) & (np.linalg.norm(hp - hc, axis=-1) < 20 * k)
-        e = cov & (own == 'eye') & mine
-        if not e.any():
-            continue
+        mine = (grp == gid) & (np.linalg.norm(hp - hc, axis=-1) < 20 * k)
         sg = np.sign(hx)
         # u runs back to front across the face of the eyeball (turned forward on some heads), v up
         t = np.radians(rig['turn'])
         eu = ((hz - ez) * np.cos(t) - (hx - sg * ex) * sg * np.sin(t)) / er
-        ev = (hy - ey) / er * rig['squint']                # below 1 opens the lids wider
+        ev = (hy - ey) / er
+        # an almond set into the skull, the front corner lower than the back: no eyeball stands proud of the head
+        deep_ = (hx - sg * ex) * sg * np.cos(t) + (hz - ez) * np.sin(t)
+        along = np.clip(1 - (eu / 1.35) ** 2, 0, None)
+        lid = ev + .26 * eu
+        e = cov & np.isin(own, ('head', 'crown')) & mine & (np.abs(deep_) < er * 1.3) & (along > 0) & (lid < .68 * along ** .6) & (lid > -.6 * along ** .8)
+        if not e.any():
+            continue
+        ev = ev * rig['squint']                            # below 1 opens the lids wider
         shut = st['blink'] > .5
         lit = eyes.shade(rgb, e, s['eye_style'], eu, ev, deep, iris, cut, c['light'], shut)
-        rim = cov & (own == 'head') & mine & (np.roll(e, 1, 0) | np.roll(e, -1, 0) | np.roll(e, 1, 1) | np.roll(e, -1, 1))
-        rgb[rim] = (8, 4, 6)
-        rim2 = cov & np.isin(own, ('head', 'mask', 'brow')) & mine & ~rim & (np.roll(rim, 1, 0) | np.roll(rim, -1, 0) | np.roll(rim, 1, 1) | np.roll(rim, -1, 1))
-        rgb[rim2] = (8, 4, 6)
+        rim = cov & ~e & mine & (np.roll(e, 1, 0) | np.roll(e, -1, 0) | np.roll(e, 1, 1) | np.roll(e, -1, 1))
+        lid_line = cov & ~e & mine & np.roll(e, -2, 0)     # a heavier upper lid gives the look
+        rgb[rim | lid_line] = (8, 4, 6)
         if not shut:
             for half in (hx < 0, hx > 0):
                 yy, xx = np.nonzero(lit & half)
