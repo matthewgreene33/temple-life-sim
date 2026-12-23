@@ -10,6 +10,8 @@ const PlaceholderParts = preload("res://scripts/render/placeholder_parts.gd")
 const LayeredSprite3D = preload("res://scripts/render/layered_sprite_3d.gd")
 const DayNightCycle = preload("res://scripts/render/day_night_cycle.gd")
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
+const TempleFoci = preload("res://scripts/render/temple_foci.gd")
+const WorldGen = preload("res://scripts/worldgen/world_gen.gd")
 
 
 func test_palette_bank_defaults_and_glow() -> void:
@@ -26,6 +28,13 @@ func test_palette_bank_defaults_and_glow() -> void:
 	var lut: PackedColorArray = bank.lut("skin/warm/dark")
 	for k in 16:
 		assert_eq(lut[k * 16 + 8], bank.colour("skin/warm/dark", k), "slot %d" % k)
+
+
+func test_every_sacred_focus_has_a_diorama_model() -> void:
+	var foci = TempleFoci.new()
+	for kind in WorldGen.FOCUS_KINDS:
+		assert_true(foci.has_method("_build_%s" % kind), "model for %s" % kind)
+	foci.free()
 
 
 func test_layout_from_art_sheet_json() -> void:

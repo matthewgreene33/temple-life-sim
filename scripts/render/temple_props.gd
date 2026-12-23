@@ -147,8 +147,7 @@ static func add(st: SurfaceTool, what: String, t: Vector2i, map) -> bool:
 			_box(st, o + Vector3(0.2, 0.6, 0.65), Vector3(0.6, 0.8, 0.01), GOLD.darkened(0.1))
 			_box(st, o + Vector3(-0.08, 1.8, 0.25), Vector3(1.16, 0.15, 0.5), ROOF)
 		"statue":
-			if map.objects.get(t + Vector2i(-1, 0), "") != "statue":
-				_statue(st, o)
+			pass      # the Sacred Focus is its own node: temple_foci.gd
 		"altar", "small_altar":
 			_altar(st, o, what == "altar")
 		"stove":
@@ -325,17 +324,6 @@ static func _urn(st: SurfaceTool, c: Vector3, r: float, col: Color) -> void:
 	_cyl(st, c, r * 0.6, r * 0.3, col.darkened(0.1), 8)
 	_cyl(st, c + Vector3(0, r * 0.3, 0), r, r * 1.2, col, 8)
 	_cyl(st, c + Vector3(0, r * 1.5, 0), r * 0.55, r * 0.4, col.lightened(0.1), 8)
-
-
-static func _statue(st: SurfaceTool, o: Vector3) -> void:
-	# Spans two tiles: a lotus throne and a seated gilded figure.
-	_box(st, o + Vector3(0.1, 0, 0.05), Vector3(1.8, 0.4, 0.9), LACQUER_DARK)
-	_cyl(st, o + Vector3(1.0, 0.4, 0.5), 0.72, 0.18, Color(0.85, 0.55, 0.55), 12)        # lotus
-	_cyl(st, o + Vector3(1.0, 0.58, 0.5), 0.6, 0.22, GOLD.darkened(0.1), 12)              # crossed legs
-	_box(st, o + Vector3(0.72, 0.8, 0.3), Vector3(0.56, 0.8, 0.4), GOLD)                  # body
-	_cyl(st, o + Vector3(1.0, 1.6, 0.5), 0.17, 0.32, GOLD.lightened(0.05), 10)            # head
-	_cyl(st, o + Vector3(1.0, 1.92, 0.5), 0.08, 0.1, Color(0.2, 0.2, 0.3), 8)             # topknot
-	_cyl_z(st, o + Vector3(1.0, 1.55, 0.25), 0.55, 0.04, GOLD.darkened(0.3), 14)          # halo
 
 
 static func _altar(st: SurfaceTool, o: Vector3, big: bool) -> void:

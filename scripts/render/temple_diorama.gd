@@ -9,6 +9,7 @@ extends Node3D
 
 const TempleMap = preload("res://scripts/temple_map.gd")
 const TempleProps = preload("res://scripts/render/temple_props.gd")
+const TempleFoci = preload("res://scripts/render/temple_foci.gd")
 const TempleTraits = preload("res://scripts/worldgen/temple_traits.gd")
 const FlameLight = preload("res://scripts/render/flame_light.gd")
 const NormalMapGen = preload("res://scripts/render/normal_map_gen.gd")
@@ -28,6 +29,7 @@ var _door_lights := {}
 var structures
 var _walls_dirty := false
 var _props_dirty := false
+var focus_node: Node3D          # the Sacred Focus on its tiles (temple_foci.gd)
 
 
 func build(temple_map = null, building_state = null) -> void:
@@ -458,6 +460,7 @@ func set_clear_area(center, radius: float) -> void:
 func _build_props() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var focus_at := Vector2i(-1, -1)   # stays so if the Focus is broken or cleared away
 	for t in map.objects.keys():
 		var what: String = map.objects[t]
 		if clear_center != null and (Vector2(t) + Vector2(0.5, 0.5)).distance_to(clear_center) < clear_radius:
@@ -465,14 +468,11 @@ func _build_props() -> void:
 		var o := Vector3(t.x, 0, t.y)
 		if structures != null and structures.parts.get(t, {}).get("broken", false):
 			continue
+		if what == "statue" and map.objects.get(t + Vector2i(-1, 0), "") != "statue":
+			focus_at = t
 		if TempleProps.add(st, what, t, map):
 			continue
 		match what:
-			"statue":
-				if map.objects.get(t + Vector2i(-1, 0), "") != "statue":
-					_box(st, o + Vector3(0.2, 0, 0.1), Vector3(1.6, 0.5, 0.8), Color(0.45, 0.3, 0.2))
-					_box(st, o + Vector3(0.5, 0.5, 0.2), Vector3(1.0, 1.1, 0.6), Color(0.85, 0.66, 0.22))
-					_box(st, o + Vector3(0.7, 1.6, 0.3), Vector3(0.6, 0.55, 0.45), Color(0.9, 0.72, 0.28))
 			"altar":
 				_box(st, o + Vector3(0.05, 0, 0.2), Vector3(0.9, 0.7, 0.6), Color(0.55, 0.12, 0.10))
 			"cushion":
@@ -517,6 +517,7 @@ func _build_props() -> void:
 				if not what.begins_with("prop:lantern"):
 					var hcol := Color.from_hsv(float(absi(what.hash()) % 360) / 360.0, 0.35, 0.55)
 					_box(st, o + Vector3(0.2, 0, 0.2), Vector3(0.6, 0.45, 0.6), hcol)
+	_place_focus(focus_at)
 	if _props_dirty:
 		_props_dirty = false
 		get_node("Props").mesh = st.commit()
@@ -529,6 +530,20 @@ func _build_props() -> void:
 	mi.material_override = m
 	mi.name = "Props"
 	add_child(mi)
+
+
+func _place_focus(t: Vector2i) -> void:
+	var here := t != Vector2i(-1, -1)
+	if focus_node == null:
+		if not here:
+			return
+		focus_node = TempleFoci.new()
+		focus_node.name = "SacredFocus"
+		focus_node.kind = map.focus_id
+		add_child(focus_node)
+	focus_node.visible = here
+	if here:
+		focus_node.position = Vector3(t.x, 0, t.y)
 
 
 # ---------------------------------------------------------------- lights
