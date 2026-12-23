@@ -182,6 +182,16 @@ def thunderhide(mask, tt, local, frame):
     return col
 
 
+def eye_ramp(name):
+    """Seven colours, dark to light, for an eye cut from any universal material."""
+    if name in GEMS:
+        return GEMS[name]
+    if name in M.INDEXED:
+        return M.RAMPS[name][1:]
+    full = MAGMA.PALETTE if name == 'living_magma' else STORM if name == 'thunder' else PLAIN[name] if name in PLAIN else G.P[M.ALIAS.get(name, name)]
+    return [full[int(round(i))] for i in np.linspace(0, len(full) - 1, 7)]
+
+
 def shared(name, c, mask, tt, local, normal):
     """Colours for the masked pixels from the shared material library's own shader."""
     if name == 'living_magma':
@@ -473,7 +483,7 @@ def render(s=None, facing='battle'):
     # ---- eyes
     gem = s['materials'].get('eyes') or (s['eyes'] if s['eyes'] in SUPERNATURAL['eyes'] else None)
     if gem:
-        cut = GEMS[gem] if gem in GEMS else M.RAMPS[gem][1:]
+        cut = eye_ramp(gem)
         deep, iris, pupil = (tuple(int(v) for v in cut[i]) for i in (3, 5, 1))
     else:
         (deep, iris), pupil = EYE_COLOURS[s['eyes']], (24, 18, 16)
