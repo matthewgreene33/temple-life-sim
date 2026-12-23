@@ -657,7 +657,12 @@
     "This, I do not know.",
     "If I knew, I would charge for it.",
     "I have no idea.",
-    "You ask the wrong head."
+    "You ask the wrong head.",
+    "I never thought about it.",
+    "My head is empty there.",
+    "Ask me again when I am old.",
+    "I look for the answer, and nobody is home.",
+    "That one is above my rank."
    ]
   },
   {
@@ -811,7 +816,15 @@
     "It cost me only a little sweat.",
     "Do not mention it.",
     "Any time.",
-    "Bah, it was easy."
+    "Bah, it was easy.",
+    "It was on my way.",
+    "My hands were bored.",
+    "You would have managed.",
+    "Say no more about it.",
+    "A broom does not count favours.",
+    "It is already forgotten.",
+    "Good. Then we are both happy.",
+    "Next time it rains, bring me an umbrella."
    ]
   },
   {
@@ -851,7 +864,11 @@
     "That is how it goes.",
     "I hear you.",
     "Some days are like this.",
-    "Hang on. Better days are only slow, not dead."
+    "Hang on. Better days are only slow, not dead.",
+    "Nobody told us it would be easy.",
+    "I would feel the same.",
+    "Sit. The work can wait for one breath.",
+    "It is heavy. I can see that."
    ]
   },
   {
@@ -871,7 +888,19 @@
     "My grandfather said the same, and he was right two times.",
     "I was afraid I was the only one who noticed.",
     "You see it too! Good.",
-    "Nobody can argue with that. I tried once."
+    "Nobody can argue with that. I tried once.",
+    "That is how it is.",
+    "Say it louder, so the Elders hear.",
+    "I would put my last coin on it.",
+    "Ha, yes. That, exactly.",
+    "I thought it was only me.",
+    "You have good eyes.",
+    "We should write that on a wall.",
+    "I nodded before you finished.",
+    "Yes, and it was so before we came here.",
+    "My feet knew it before my head did.",
+    "If you had not said it, I would have.",
+    "Now I have heard it aloud, I am sure."
    ]
   },
   {
@@ -899,7 +928,9 @@
     "Then the day is not wasted.",
     "That makes me happy.",
     "Good. Very good.",
-    "I like to hear that."
+    "I like to hear that.",
+    "Keep it like that.",
+    "Then I sweep lighter."
    ]
   },
   {
@@ -940,7 +971,12 @@
     "Is that so.",
     "I did not know that about you.",
     "Hm, hm. I see.",
-    "That explains some things."
+    "That explains some things.",
+    "I will think about that while I sweep.",
+    "So that is how it is.",
+    "I would not have guessed.",
+    "Every day I learn one thing. This is the one.",
+    "Hm. I look at you differently now."
    ]
   },
   {
@@ -1045,6 +1081,44 @@
    "also": [
     "Strange. I was there, and I do not remember your face.",
     "You were there? I looked at everybody, and I did not see you."
+   ]
+  },
+  {
+   "id": "meant_it",
+   "label": "I meant it",
+   "words": "I only said what is true.",
+   "also": [
+    "I meant every word.",
+    "Do not thank me for having eyes.",
+    "Keep it. It is yours.",
+    "Somebody had to say it.",
+    "I would say it again tomorrow.",
+    "It cost nothing, and it is true."
+   ]
+  },
+  {
+   "id": "no_catch",
+   "label": "There is no catch",
+   "words": "No catch. I mean it.",
+   "also": [
+    "Nothing. Can a person not be nice for free?",
+    "There is no second half. That was all of it.",
+    "I want nothing. Drink your tea.",
+    "You are too suspicious. It was only a kind word."
+   ]
+  },
+  {
+   "id": "would_wise",
+   "label": "I had not thought of that",
+   "words": "I had not thought of that.",
+   "also": [
+    "That says a lot about you.",
+    "And I believe you would.",
+    "Remind me to stand beside you when it happens.",
+    "I hope I never have to see it.",
+    "You answered fast. You have thought about this before.",
+    "That is braver than it sounds. Or more foolish.",
+    "Now I have to think what I would do."
    ]
   }
  ],
@@ -1824,6 +1898,13 @@
    "on": "person",
    "words": "Does {who} ever rest?",
    "you": "When did you last rest?"
+  },
+  {
+   "id": "awake",
+   "label": "what keeps them awake",
+   "on": "person",
+   "words": "What keeps {who} awake?",
+   "you": "What keeps you awake?"
   },
   {
    "id": "secrets",

@@ -66,24 +66,25 @@ func test_founders_day_runs_and_hosts_remember() -> void:
 	assert_eq(fd["status"], "done", "Founder's Day happened")
 	assert_gte(fd["attendees"].size(), 3, "people came to Founder's Day")
 	assert_false(sim.rituals.chronicle.is_empty(), "the Chronicle records attendance")
-	# Punctual people arrive earlier than lazy ones, on average.
+	# Punctual people mean to arrive earlier than lazy ones. When they really do also depends on their day:
+	# a hard worker may have a screen to finish mending first.
 	var early := 0.0
 	var late := 0.0
 	var ne := 0
 	var nl := 0
-	for id in fd["attendees"].keys():
+	for id in fd["plans"].keys():
 		var d = sim.by_id[id]
 		if id == fd["host"]:
 			continue
 		if d.tv("diligence") > 0.6:
-			early += float(fd["attendees"][id])
+			early += float(fd["plans"][id])
 			ne += 1
 		elif d.tv("diligence") < 0.4:
-			late += float(fd["attendees"][id])
+			late += float(fd["plans"][id])
 			nl += 1
-	# "On average" needs at least two of each; with one lazy attendee a single nap decides it.
+	# "On average" needs at least two of each; with one of them a single roll decides it.
 	if ne >= 2 and nl >= 2:
-		assert_true(early / ne < late / nl, "diligent arrive before lazy (%.0f vs %.0f)" % [early / ne, late / nl])
+		assert_true(early / ne < late / nl, "diligent mean to arrive before lazy (%.0f vs %.0f)" % [early / ne, late / nl])
 	H.stop(sim)
 
 

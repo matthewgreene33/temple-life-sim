@@ -11,6 +11,8 @@ extends RefCounted
 
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Small = preload("res://scripts/talk/small_talk.gd")
+const PLEASED := ["liked", "agrees", "injoke", "convinced", "crush"]
+const UPSET := ["caught", "not_there", "insulted", "overstep", "misquoted", "innocent", "seen_through", "differs"]
 const SWAY := 0.12       # how far one remark moves somebody's taste when they had none
 
 var sim
@@ -19,6 +21,7 @@ var swayed := {}         # person -> "subject|thought" -> how far, -1 to 1
 var spread := {}         # person -> [{s, think, from, told: []}] things worth passing on
 var jokes := {}          # "3:8" -> [{s, think, by, times, day}]
 var nicks := {}          # person -> {somebody: {nick, from}} what they call people
+var good_talks := {}     # "3:8" -> [day, how many whole talks left a mark that day]
 var vows := {}           # listener -> speaker -> event -> {suppose, would, day, raised}
 
 
@@ -126,6 +129,8 @@ func lean(p, s, th: Dictionary) -> float:
 					v = 0.9
 				elif p.id in _news().event(s).who:
 					v = 0.05   # they were busy, not watching
+				elif th.v == "went":
+					v = 0.7
 				elif th.v == "missed":
 					v = 0.35
 			return clampf(-v if th.get("not", false) else v, -1.0, 1.0)   # where they were is no opinion
@@ -165,6 +170,8 @@ func _ideas(p, sp, subj, kind := "") -> Array:
 	var fits: Array = Small.kinds(subj, p)
 	if kind != "":
 		fits = fits.filter(func(f): return f == kind)
+	elif Small.is_event(subj) and not row_bad(subj):
+		fits.erase("blame")   # nobody looks for a culprit when it went well
 	for f in fits:
 		var known: Array = row.get("good", []) + row.get("bad", []) if f == "is" else row.get(f, [])
 		if f in ["is", "did", "want", "feel", "cause", "there"]:
@@ -341,6 +348,8 @@ func question(subj, sp, li, s: Dictionary, nth := 0) -> Dictionary:
 	for kind in Small.kinds(subj, li):
 		if kind == "there" and li.id in _news().event(subj).get("who", []):
 			continue   # they were in the middle of it
+		if kind == "blame" and not row_bad(subj):
+			continue
 		var open: Dictionary = base.duplicate()
 		open.ask = kind
 		list.append(open)
@@ -426,6 +435,69 @@ static func _event_key(e: Dictionary) -> String:
 
 # ---------------------------------------------------------------- how it lands
 
+## 1 when both enjoyed the whole of it, -1 when neither did, 0 for everything between.
+## It takes at least two lines from each: a nod in passing is not a conversation.
+func how_it_went(s: Dictionary) -> int:
+	var felt := {s.opener: 0, s.other: 0}
+	var lines := {s.opener: 0, s.other: 0}
+	for rec in s.log:
+		if not felt.has(rec.to) or not lines.has(rec.speaker):
+			continue
+		lines[rec.speaker] += 1
+		for ctx in rec.get("heard", {}).get(rec.to, []):
+			if PLEASED.any(func(k): return ctx.get(k, false)):
+				felt[rec.to] += 1
+			elif UPSET.any(func(k): return ctx.get(k, false)):
+				felt[rec.to] -= 1
+		for d in rec.line.ideas:
+			if d.i in ["thank", "accept", "praise", "comfort", "encourage", "share"] or d.get("too", false):
+				felt[rec.to] += 1
+			elif d.i in ["insult", "mock", "walk_away", "accuse", "blame"]:
+				felt[rec.to] -= 1
+	if mini(lines[s.opener], lines[s.other]) < 2:
+		return 0
+	if mini(felt[s.opener], felt[s.other]) >= 1 and felt[s.opener] + felt[s.other] >= 3:
+		return 1
+	return -1 if maxi(felt[s.opener], felt[s.other]) <= -1 else 0
+
+
+## What a whole talk leaves behind. The third good one in a day adds little.
+func talk_over(a, b, s: Dictionary, how: int) -> void:
+	if how == 0 or a == null or b == null:
+		return
+	var k := _pair(a.id, b.id)
+	var row: Array = good_talks.get(k, [0, 0])
+	var today: int = row[1] if row[0] == sim.day() else 0
+	good_talks[k] = [sim.day(), today + 1]
+	for two in [[a, b], [b, a]]:
+		var d = two[0]
+		var o = two[1]
+		d.add_affection(o, (0.05 if how > 0 else -0.03) / (1.0 + today))
+		if how > 0:
+			d.mind.needs.social = maxf(0.0, float(d.mind.needs.social) - 0.1)
+			if today == 0:
+				var about = _most_about(s)
+				d.mind.remember("%s and I had a good talk%s." % [o.short_name(), "" if about == null else " about " + str(_small()._name(about, d, o))], 0.35, [], [about] if about is String and Small.is_taste(about) else [], [o.id], 0.3)
+
+
+## The subject that came up the most, or null.
+func _most_about(s: Dictionary):
+	var seen := {}
+	var best = null
+	var most := 0
+	for rec in s.log:
+		for d in rec.line.ideas:
+			var subj = _small().subject_of(d)
+			if subj == null or Small.is_person(subj):
+				continue
+			var k := Small.key(subj)
+			seen[k] = int(seen.get(k, 0)) + 1
+			if seen[k] > most:
+				most = seen[k]
+				best = subj
+	return best
+
+
 func _notes(li, who: int, s) -> Dictionary:
 	return heard.get_or_add(li.id, {}).get_or_add(who, {}).get_or_add(Small.key(s), {"s": s, "day": 0, "said": {}})
 
@@ -482,6 +554,9 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 			quote.said[g] = {"think": th.duplicate(true), "day": sim.day(), "via": sp.id}
 	else:
 		var old: Dictionary = notes.said.get(g, {})
+		if not old.is_empty() and int(old.via) != sp.id:
+			_check_messenger(sp, li, s, old, th, ctx)
+			old = {}
 		ctx.changed_mind = not old.is_empty() and old.think.get("not", false) != th.get("not", false)
 		if ctx.changed_mind:
 			li.add_affection(sp, -0.01)
@@ -498,8 +573,8 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 	var odd: bool = th.k in ["does", "like", "did", "want"]
 	ctx.liked = li.tv("humour") * 0.6 + li.tv("imagination") * 0.3 + float(r.affection) * 0.2 - float(r.grudge) * 0.6 > (0.42 if odd else 0.65)
 	_personal(sp, li, d, s, th, ctx)
-	if Small.is_event(s) and not d.has("heard"):
-		_testimony(sp, li, s, th, before, ctx)
+	if Small.is_event(s) and (not d.has("heard") or th.k == "blame" and sim.by_id.has(int(d.heard))):
+		_testimony(sp if not d.has("heard") else sim.by_id[int(d.heard)], li, s, th, before, ctx)
 	if ctx.liked and odd and not d.has("heard"):
 		_joke(sp, li, s, th)
 	if not d.has("heard") and ctx.agrees and (Small.is_taste(s) or Small.is_person(s)):
@@ -507,6 +582,7 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 	if not th.k in ["did", "want", "cause", "there"] and not decides(li):
 		_persuade(sp, li, d, s, th, before, ctx, rec)
 	_taste(sp, li, d, s, ctx)
+	sim.conversations.afterwards.heard(sp, li, d, s, th, ctx)
 	if (ctx.liked or ctx.get("convinced", false) or ctx.agrees and th.k == "does") and not th.k in ["did", "want", "cause", "feel", "there"]:
 		_keep(li, s, th, int(d.get("heard", sp.id)), sp.id)
 
@@ -532,6 +608,19 @@ func _testimony(sp, li, s, th: Dictionary, before: float, ctx: Dictionary) -> vo
 			li.add_grudge(sim.by_id[who], 0.04, "said to be to blame for " + _news().name(s, null, null))
 
 
+## They had this from somebody else, and now hear it from the person themselves.
+func _check_messenger(sp, li, s, old: Dictionary, th: Dictionary, ctx: Dictionary) -> void:
+	var m = sim.by_id.get(int(old.via))
+	if m == null or m == li:
+		return
+	if old.think.get("not", false) == th.get("not", false):
+		li.add_affection(m, 0.02)   # so it was true
+		return
+	ctx.not_what_i_heard = true
+	li.add_affection(m, -0.06)
+	li.mind.remember("%s told me something about %s that %s never said." % [m.short_name(), _small()._name(s, null, null), sp.short_name()], 0.5, [], [], [m.id], -0.3)
+
+
 ## Being told what others said you said.
 func _reminded(sp, li, s, th: Dictionary, ctx: Dictionary) -> void:
 	ctx.misquoted = not _ever_said(li, s, th)
@@ -555,6 +644,11 @@ func _ever_said(p, s, th: Dictionary) -> bool:
 ## What is said about the listener, or about somebody they care for.
 func _personal(sp, li, d: Dictionary, s, th: Dictionary, ctx: Dictionary) -> void:
 	var v := Small.valence(th)
+	if d.has("heard") and sim.by_id.has(int(d.heard)) and int(d.heard) != li.id:
+		# The one who said it is to blame for it, not the one who passes it on.
+		if Small.is_person(s) and int(s.who) == li.id or th.k == "blame" and Small.is_person(th.thing) and int(th.thing.who) == li.id:
+			li.add_affection(sp, 0.01)
+			sp = sim.by_id[int(d.heard)]
 	if Small.is_person(s):
 		var who: int = int(s.who)
 		if who == li.id:
@@ -889,6 +983,25 @@ func openers(a, b, rng: RandomNumberGenerator) -> Array:
 		var id: String = mine[rng.randi_range(0, mini(mine.size(), 3) - 1)]
 		if not id in b.mind.interests_known_about(a.id):
 			out.append([0.3 * a.tv("sociability"), [{"i": "inform", "claim": {"p": "likes", "who": a.id, "what": id}}]])
+	# Somebody they cannot stand, or cannot stop praising.
+	var sore = null
+	var dear = null
+	for d in sim.cast:
+		if d == a or d == b or not _here(d.id):
+			continue
+		var f := fondness(a, {"who": d.id})
+		if f < -0.15 and (sore == null or f < fondness(a, {"who": sore.id})):
+			sore = d
+		if f > 0.35 and (dear == null or f > fondness(a, {"who": dear.id})):
+			dear = d
+	if sore != null:
+		var th := thought(a, b, {"who": sore.id}, none, "is", -1)
+		if not th.is_empty():
+			out.append([0.9 * (1.1 - a.tv("kindness")) * (0.4 + a.tv("sociability")), [{"i": "chat", "subject": {"who": sore.id}, "think": th}]])
+	if dear != null:
+		var th := thought(a, b, {"who": dear.id}, none, "is", 1)
+		if not th.is_empty():
+			out.append([0.35 * a.tv("loyalty"), [{"i": "chat", "subject": {"who": dear.id}, "think": th}]])
 	out.append_array(_again(a, b, rng))
 	var events := Small.rows("suppose")
 	var e: Dictionary = events[rng.randi_range(0, events.size() - 1)]
@@ -942,6 +1055,7 @@ func passed_on(sp, li, d: Dictionary) -> void:
 		var v := heard_vow(sp.id, int(d.heard), d.suppose)
 		if not v.is_empty():
 			v.raised = true
+	sim.conversations.afterwards.said(sp, li, d)
 	if d.i != "chat" or not d.has("heard"):
 		return
 	for m in spread.get(sp.id, []):

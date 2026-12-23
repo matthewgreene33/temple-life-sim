@@ -3078,6 +3078,59 @@
    "need": [
     "not_there"
    ]
+  },
+  "meant_it": {
+   "label": "You meant it",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "meant_it"
+    }
+   },
+   "base": 0.5,
+   "traits": {
+    "honesty": 0.2
+   }
+  },
+  "keep_private": {
+   "label": "Keep it to yourself",
+   "stance": "refuse",
+   "idea": {
+    "i": "refuse",
+    "reason": "private"
+   },
+   "base": 0.35,
+   "traits": {
+    "pride": 0.1
+   },
+   "rel": {
+    "grudge": 0.5,
+    "aff": -0.2
+   },
+   "ctx": {
+    "private": 0.4,
+    "willing": -0.8,
+    "costly": 0.3,
+    "seen_through": 0.25
+   }
+  },
+  "would_wise": {
+   "label": "Think about it",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "would_wise"
+    }
+   },
+   "base": 0.4,
+   "traits": {
+    "curiosity": 0.2,
+    "humour": -0.1
+   }
   }
  }
 }

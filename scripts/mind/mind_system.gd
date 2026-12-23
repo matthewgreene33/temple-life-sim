@@ -29,7 +29,8 @@ func _dist(a, b) -> int:
 
 func _available(o, allow_asleep := false) -> bool:
 	return o != null and not o.is_down() and o.fight == null and (allow_asleep or not o.asleep) \
-		and o.activity not in ["pray", "lead_prayer", "cook", "steal", "hide", "fight", "await_duel"]
+		and o.activity not in ["pray", "lead_prayer", "cook", "steal", "hide", "fight", "await_duel"] \
+		and not (sim.conversations_enabled and sim.conversations._expected(o))   # a class is waiting for them
 
 
 func choose_partner(d, spec: String):

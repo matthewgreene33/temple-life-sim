@@ -1203,6 +1203,8 @@ func candidates() -> Array:
 		c.append({"key": "board", "score": (0.15 + 0.3 * tv("curiosity") + unread + _jitter("board")) * free_mult})
 		c.append({"key": "well", "score": (0.15 + (0.2 if mood < 0.0 else 0.0) + _jitter("well")) * free_mult})
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
+	if sim.conversations_enabled:
+		c.append_array(sim.conversations.afterwards.candidates(self, night, in_chores))
 	c.append_array(sim.progression.candidates(self, m))
 	c.append_array(sim.cultivation.candidates(self, m, night, in_chores))
 	if sim.get("lineage") != null:
@@ -1434,6 +1436,8 @@ func make_plan(key: String) -> Array:
 		"wander":
 			return [{"walk": map.random_courtyard_tile(rng), "text": "Strolling the courtyard"},
 				{"act": "look", "mins": 5.0, "text": "Looking at the clouds"}]
+	if key.begins_with("after:"):
+		return sim.conversations.afterwards.make_plan(self, key.trim_prefix("after:"))
 	if key.begins_with("word_"):
 		return sim.word.make_plan(self, key)
 	if key.begins_with("crime_"):

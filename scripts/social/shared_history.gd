@@ -10,8 +10,10 @@ func _init(world) -> void:
 
 func remember(a,b,kind: String,detail: String) -> void:
 	var shelf: Array = entries.get_or_add(a.id,[])
+	# Thanks for training together is worth a walk across the yard the first time, not every time.
+	var again: bool = kind == "practice" and shelf.any(func(m): return m.other == b.id and m.kind == kind)
 	serial += 1
-	shelf.push_front({"id":serial,"other":b.id,"kind":kind,"detail":detail,"at":sim.total_minutes,"spoken":false})
+	shelf.push_front({"id":serial,"other":b.id,"kind":kind,"detail":detail,"at":sim.total_minutes,"spoken":again})
 	if shelf.size()>24:
 		shelf.pop_back()
 

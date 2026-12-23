@@ -43,6 +43,7 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 | `scripts/talk/outcome.gd` | What came of a talk, written in the feed when it ends: how feelings moved and why, what was learned, how they stand now. It only watches and is not saved |
 | `scripts/talk/opinions.gd` | What each person thinks of anything, who told them, and how talk changes it. Also shared jokes, nicknames and "what would you do" |
 | `scripts/talk/news.gd` | What really happened, who saw it, and who has been told |
+| `scripts/talk/afterwards.gd` | What people go and do because of talk: look at the place, visit a room, warn a friend, confront somebody |
 | `scripts/talk/play.gd` | Riddles, stories and embellishments people make up: guessing, judging, retelling, "Surprise me" |
 | `scripts/ui/conversation_panel.gd` | The window |
 
@@ -70,6 +71,8 @@ An event starts when the game calls `news.happened()`. The people nearby saw it,
 - **Lies are built like truths.** The preview colours only the untrue part of the player's line and says why. The listener gets no mark and has to judge it.
 - **The player decides what they feel.** Sharing a feeling is never a lie unless the player chooses not to mean it.
 - **Anything mentioned can be picked up.** `small_talk.subject_of()` finds the subject of a line. A new kind of small statement needs a subject there.
+- **A talk counts as a whole.** When both enjoyed it and each said at least two things, it brings them closer than any single line. The third good one in a day adds little.
+- **Some things wait.** From 9:30 p.m. to the first bell people only ask why you are awake, or open up to a friend. Nobody declares love where others can hear, or again within four days of a no.
 - **The player decides what they like,** and their disciple then likes it. Saying the opposite later gets noticed.
 - **A tall tale is not a lie.** Made-up stories and embellishments get their own mark, and nobody holds them against the teller as a lie.
 - **Nothing tells the speaker whether it worked.** They find out from what people do and say.

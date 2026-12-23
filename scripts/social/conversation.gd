@@ -18,6 +18,7 @@ const PASSING_CHANCE := 0.02
 const TALKS_A_DAY := 7          # nobody starts more than this many in a day
 ## Things people can do and talk at the same time.
 const BUSY_HANDS := ["eat", "rest", "tend_brazier", "repair", "clear_rubble", "brew", "sweep", "dust", "eat_ration", "chop", "garden", "wash", "change_robe"]
+const ON_DUTY := ["attend:", "cook:", "elders:", "law_", "word_", "social_meeting", "promise"]
 const FREE := ["", "look", "sit", "read", "wander", "train"]
 
 var sim
@@ -25,6 +26,7 @@ var rng := RandomNumberGenerator.new()   # talk rolls its own dice, so chatting 
 var facts
 var small                      # thoughts and questions about anything, and their words
 var news                       # what really happened, and who saw it
+var afterwards                 # what people go and do because of talk
 var opinions                   # what people think, who told them, and how talk changes it
 var play                       # made-up riddles and stories
 var words
@@ -64,6 +66,7 @@ func _init(temple) -> void:
 	words = preload("res://scripts/talk/words.gd").new(sim)
 	pieces = preload("res://scripts/talk/pieces.gd").new(sim, facts, words)
 	play = preload("res://scripts/talk/play.gd").new(sim)
+	afterwards = preload("res://scripts/talk/afterwards.gd").new(sim)
 	news = preload("res://scripts/talk/news.gd").new(sim)
 	small = preload("res://scripts/talk/small_talk.gd").new(sim)
 	opinions = preload("res://scripts/talk/opinions.gd").new(sim)
@@ -109,7 +112,7 @@ func _cut_in(b) -> void:
 	for s in talks.duplicate():
 		if b.id in [s.opener, s.other]:
 			talks.erase(s)
-			outcome.close(s)
+			_part(s)
 			_release(sim.by_id.get(s.opener))
 			_release(sim.by_id.get(s.other))
 
@@ -181,8 +184,8 @@ func _launch(s: Dictionary, a, b, line: Dictionary) -> bool:
 		next_invitation_at = sim.total_minutes + INVITATION_COOLDOWN
 		active = s
 	else:
-		if b.approach_target != null:
-			s.passing = true   # on their way to somebody: a few words, without stopping them
+		if b.approach_target != null or _expected(b) or _in_the_way(a.tile) or _in_the_way(b.tile):
+			s.passing = true   # on their way to somebody, or in a doorway: a few words, without stopping
 		talks.append(s)
 	say(a, b, line, s)
 	if _played(a, b):
@@ -196,7 +199,7 @@ func approach(a, b) -> Array:
 	if not begin(a, b):
 		a._block("chat")
 		return []
-	return [{"act": "conversation", "mins": 3.0, "text": "Talking with %s" % b.short_name(), "face_who": b}]
+	return [{"act": "conversation", "mins": 1.0 if _in_the_way(a.tile) else 3.0, "text": "Talking with %s" % b.short_name(), "face_who": b}]
 
 
 ## Someone walked up to the player to ask a favour (scripts/player/favours.gd).
@@ -625,10 +628,22 @@ func finish() -> void:
 				if h.idea.get("act", {}).get("a", "") == "favour":
 					sim.mode.favours._decline(h.idea.act.f)
 				other.add_affection(p, -0.01)
-	outcome.close(active, was)
+	_part(active, was)
 	for id in [active.opener, active.other] + active.get("joined", []):
 		_release(sim.by_id.get(id))
 	active = {}
+
+
+## A talk is more than its lines. One that both enjoyed brings people closer than any single remark,
+## and one where nothing they said pleased the other leaves a taste as well.
+func _part(s: Dictionary, was := {}) -> void:
+	var a = sim.by_id.get(s.opener)
+	var b = sim.by_id.get(s.other)
+	var how: int = opinions.how_it_went(s)
+	if was.is_empty() and how != 0:
+		was = outcome.before(s, a, b, [])
+	opinions.talk_over(a, b, s, how)
+	outcome.close(s, was, {1: "a good talk", -1: "a talk that went nowhere good"}.get(how, ""))
 
 
 func _release(d) -> void:
@@ -700,7 +715,7 @@ func step() -> void:
 		var b = sim.by_id.get(s.other)
 		if s.get("over", false) or s.pending.is_empty() or not _able(a, s) or not _able(b, s) or _distance(a, b) > 4 or s.log.size() > 13:
 			talks.erase(s)
-			outcome.close(s)
+			_part(s)
 			_release(a)
 			_release(b)
 			continue
@@ -757,6 +772,20 @@ func _can_chat(d) -> bool:
 		return d.activity in ["", "look", "sit", "eat"]
 	var key: String = d.goal_key
 	return not (key == "hide" or key == "sleep" or key.begins_with("crime") or key.begins_with("env:") or key.begins_with("w:treat") or key.contains("sneak") or key.contains("prank") or key.contains("steal"))
+
+
+## Others are waiting for them: a class to lead, a meal to cook, a rite, a meeting.
+func _expected(d) -> bool:
+	if sim.word._is_player(d) and not sim.mode.watch:
+		return false   # the player's time is their own, and their goal is not part of a save
+	return ON_DUTY.any(func(k): return str(d.goal_key).begins_with(k))
+
+
+## A gap one tile wide, such as a doorway or a gate: standing there to talk shuts everybody else out.
+func _in_the_way(t: Vector2i) -> bool:
+	var m = sim.map
+	return (not m.walkable(t + Vector2i.LEFT) and not m.walkable(t + Vector2i.RIGHT)) \
+		or (not m.walkable(t + Vector2i.UP) and not m.walkable(t + Vector2i.DOWN))
 
 
 ## With nothing pressing to do, so they can stop and stand for a proper talk.

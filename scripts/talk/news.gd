@@ -11,7 +11,7 @@ const FRESH := 3 * 1440.0     # after three days people have moved on
 const SIGHT := 14
 
 var sim
-var events: Array = []        # [{kind, who, what, room, at, saw, slept, told: {id: from}}]
+var events: Array = []        # [{kind, who, what, room, at, saw, slept, told: {id: from}, looked, tile}]
 
 
 func _init(world) -> void:
@@ -35,7 +35,7 @@ func happened(kind: String, who: Array, tile: Vector2i, what := "", room := "") 
 			break
 		if old.kind == kind and old.room == room and old.who == who and old.what == what:
 			return
-	var e := {"kind": kind, "who": who.duplicate(), "what": what, "room": room, "at": sim.total_minutes, "saw": who.duplicate(), "slept": [], "told": {}}
+	var e := {"kind": kind, "who": who.duplicate(), "what": what, "room": room, "at": sim.total_minutes, "saw": who.duplicate(), "slept": [], "told": {}, "looked": [], "tile": tile}
 	for d in sim.cast:
 		if d.dead or d.gone or d.id in e.saw:
 			continue
@@ -97,6 +97,7 @@ func was(p, s, v: String) -> bool:
 	match str(Data.row("there", v, "small_talk").get("if", "")):
 		"in": return p.id in e.who
 		"slept": return p.id in e.slept
+		"looked": return p.id in e.looked or (e.room != "" and sim.map.room_at(p.tile) == e.room)
 		"missed": return not p.id in e.saw
 	return p.id in e.saw
 

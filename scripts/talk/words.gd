@@ -133,7 +133,7 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 		"wants":
 			var person = sim.by_id.get(int(c.who))
 			var dream: String = person.mind.ambition.get("name", "something big") if person != null else "something big"
-			s = "%s %s: %s" % [who, "do not want this" if neg else "want one thing this Season", dream.to_lower().trim_suffix(".")]
+			s = "%s %s: %s" % [who, "do not want this" if neg else "want one thing this Season", (dream.left(1).to_lower() + dream.substr(1)).trim_suffix(".")]
 		"loves":
 			s = ("%s have no feelings for %s" if neg else "%s have a crush on %s") % [who, name(int(c.get("to", -1)), sp, li)]
 		"will":
@@ -150,8 +150,21 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 	elif src.begins_with("told:"):
 		var from := cap(name(int(src.get_slice(":", 1)), sp, li))
 		var seen: String = {"saw": " that they saw it:", "told": " what somebody told them:"}.get(c.get("via", ""), " that")
-		s = "%s told me%s %s" % [from, seen, s]
+		s = "%s told me%s %s" % [from, seen, _about_teller(s, from)]
 	return s
+
+
+## "Song Hua told me that they want one thing", not "that Song Hua wants one thing".
+static func _about_teller(s: String, from: String) -> String:
+	if from in ["", "you", "You", "me", "I"]:
+		return s
+	s = s.replace(from + "’s", "their").replace(from + "'s", "their")
+	if not s.begins_with(from + " "):
+		return s
+	var rest := s.trim_prefix(from + " ")
+	var verb := rest.get_slice(" ", 0)
+	var plain: String = {"is": "are", "was": "were", "has": "have", "does": "do", "likes": "like", "loves": "love", "feels": "feel", "wants": "want", "will": "will"}.get(verb, verb)
+	return "they " + plain + rest.substr(verb.length())
 
 
 func _deed_words(c: Dictionary, sp, li, neg: bool) -> String:
@@ -310,6 +323,8 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it[d.get("warmth", "plain")]
 	elif d.i == "reject":
 		rows = it[d.get("how_gently", "plain")]
+	elif d.i == "refuse" and d.get("reason", "") == "private":
+		rows = it["private"]
 	elif d.i == "goodbye" and d.has("meet_again"):
 		rows = it.meet
 	elif d.i in ["chat", "would"]:
@@ -338,7 +353,7 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 			text = {"warm": "With my whole heart, " + cap_low(text), "cold": "Hmph. " + text}.get(d.warmth, text)
 		if d.has("condition"):
 			text += " But only if you %s." % action(d.condition, li, sp, sp, li)
-		if d.has("reason"):
+		if d.has("reason") and not (d.i == "refuse" and d.reason == "private"):   # that one is the whole answer
 			text += " " + cap(vary(Data.row("reasons", d.reason).words)) + "."
 	elif d.has("reason") and d.i != "justify":
 		text += " " + cap(vary(Data.row("reasons", d.reason).words)) + "."

@@ -177,6 +177,8 @@ func self_facts(p) -> Array:
 	else:
 		put.call("work", "{who} have no work today", "", true)
 	put.call("rest", "{who} slept enough", "{who} have not slept enough", p.energy >= 0.4)
+	var trouble := _awake(p)
+	put.call("awake", trouble if trouble != "" else "nothing keeps {whom} awake", "nothing keeps {whom} awake" if trouble != "" else "the snoring keeps {whom} awake", true)
 	put.call("last_night", "{who} slept the whole night", "{who} walked about in the night", not _out_last_night(p))
 	put.call("food", "{who} think the food here is good", "{who} think the food here is a punishment", p.mind.affinity_of("food") >= 0.0)
 	put.call("faith", "{who} believe in the practices", "{who} only pretend to believe in the practices", p.tv("piety") >= 0.4)
@@ -220,6 +222,24 @@ func self_fact(p, id: String) -> Dictionary:
 		if f.id == id and f.ok:
 			return f.c
 	return {}
+
+
+## What somebody lies awake over, or "" when they sleep well.
+func _awake(p) -> String:
+	if float(p.mind.emo.get("grief", 0.0)) > 0.3:
+		return "grief sits on the end of the bed and keeps {whom} awake"
+	if float(p.mind.emo.get("fear", 0.0)) > 0.3:
+		return "every small noise at night is a beast to {whom}"
+	if p.hunger > 0.6:
+		return "an empty stomach keeps {whom} awake"
+	if p.mind.crush_id >= 0:
+		return "somebody keeps {whom} awake, only by being in the world"
+	var r = p.mind.rival()
+	if r != null and float(p.rel_to(r.id).grudge) > 0.4:
+		return "{who} lie there and argue with somebody who is not in the room"
+	if p.tv("ambition") > 0.65:
+		return "{who} think about this Season and cannot stop"
+	return ""
 
 
 func _out_last_night(p) -> bool:

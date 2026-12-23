@@ -190,8 +190,8 @@ func test_season_with_fire_runs_clean() -> void:
 				fail("NaN temperature")
 	H.advance(sim, 600, check)
 	assert_gte(fighters.size(), 1, "someone answers the fire, smoke or chimney jobs")
-	# The lamp may have fallen anywhere, so one room may be ash already: strike one that isn't.
-	assert_true(sim.map.rooms.values().any(func(r): return sim.start_fire(r["rect"].get_center(), "lightning")), "start_fire with a cause")
+	# The lamp may have fallen in the woodshed, and nothing burns twice: then lightning finds another room.
+	assert_true((["woodshed"] + sim.map.rooms.keys()).any(func(r): return sim.start_fire(sim.map.rooms[r]["rect"].get_center(), "lightning")), "start_fire with a cause")
 	var lit := false
 	for st in sim.map.seats + sim.map.cushions + sim.map.training_spots:
 		if sim.start_fire(st, sim.cast[1], "a torch"):

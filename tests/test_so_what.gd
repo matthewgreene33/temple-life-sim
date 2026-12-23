@@ -465,6 +465,9 @@ func test_chores_rotate_and_the_player_can_do_them_all() -> void:
 	var k = sim.kitchen
 	# Wood: axe, log, stump, split, basket, repeated. Anyone else on wood puts the hatchet back.
 	for d in sim.cast:
+		if d != p and d.job == "wood":
+			d.job = ""   # there is one hatchet, and somebody about to fetch it would win the race
+			d._abort()
 		var held = sim.gear.hands.get(d.id)
 		if d != p and held != null and held["kind"] == "hatchet":
 			d.job = ""
