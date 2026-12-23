@@ -153,6 +153,9 @@ func test_wielders_fight_with_the_blades_own_techniques() -> void:
 		return
 	var d = sim.cast[1]
 	d.blade = BladeForge.combat_dict(_rng(31))
+	# This covers disciple.pick_move only (combat.exchange). ATB battles do not call it.
+	sim.gear._equip_starting_blade(d)   # worn sheathed: only a sword in the hand is fought with
+	assert_true(sim.gear.draw_sword(d)["ok"], "the sword is drawn")
 	var bd = d.blade["data"]
 	var names := {}
 	for m in bd.moves:
