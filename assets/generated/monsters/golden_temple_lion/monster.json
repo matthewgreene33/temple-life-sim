@@ -1,0 +1,48 @@
+{
+ "game": {
+  "seed": 963352,
+  "base": "cat",
+  "name": "Golden Temple Lion",
+  "art": "monsters/golden_temple_lion",
+  "id": "golden_temple_lion",
+  "come": true
+ },
+ "builder": {
+  "id": "golden_temple_lion",
+  "name": "Golden Temple Lion",
+  "come": true,
+  "game": {
+   "seed": 963352
+  },
+  "animal": "cat",
+  "chimera": false,
+  "spec": {
+   "body": "lion",
+   "legs": "lion",
+   "skull": "lion",
+   "build": "bengal",
+   "ruff": "lion",
+   "ears": "round",
+   "eyes": "amber",
+   "eye_style": "slit",
+   "fangs": "none",
+   "tail": "long",
+   "mane": "king",
+   "horns": "none",
+   "brow": "none",
+   "neck": "bell",
+   "back": "none",
+   "guards": "none",
+   "paws": "normal",
+   "aura": "none",
+   "marks": "none",
+   "coat": "golden",
+   "belly": "cream",
+   "stripes": "ink",
+   "pattern": "plain",
+   "mane_colour": "auto",
+   "stance": "rest",
+   "cloth": "red_cloth"
+  }
+ }
+}

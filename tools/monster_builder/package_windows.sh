@@ -5,19 +5,22 @@
 #             pillow and threadpoolctl Windows wheels unzipped into Lib/site-packages, plus wgpu,
 #             cffi, pycparser and rendercanvas for the GPU Serpent renderer (without them it uses the CPU).
 # DLL_DIR:    the engines' raymarch.c files cross-compiled with x86_64-w64-mingw32-gcc, named the way
-#             each engine looks for them (tortoise_raymarch_<sha1[:12]>_0.so, mantis_raymarch_<sha1[:12]>_0.so).
+#             each engine looks for them (tortoise_raymarch_<sha1[:12]>_0.so, mantis_raymarch_<sha1[:12]>_0.so,
+#             and the cats' and apes' ape_raymarch_<sha1[:12]>.so).
 set -euo pipefail
 OUT=$1; PY=$2; DLL=$3
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 MB="$OUT/MonsterBuilder"
 rm -rf "$MB"; mkdir -p "$MB/app/engines" "$MB/app/dll"
 cp -r "$PY" "$MB/python"
-cp "$REPO"/tools/monster_builder/{monster_builder.py,animals.py,chimera.py,add_battle_depth.py,season_beasts.py,ui.html,game_data.json} "$MB/app/"
+cp "$REPO"/tools/monster_builder/{monster_builder.py,animals.py,chimera.py,add_battle_depth.py,season_beasts.py,creatures.py,ui.html,game_data.json} "$MB/app/"
 cp "$DLL"/*.so "$MB/app/dll/"
 copy_engine() { cp -r "$1" "$MB/app/engines/$2"; find "$MB/app/engines/$2" -name __pycache__ -prune -exec rm -rf {} +; }
 copy_engine "$REPO/docs/art/tortoise/rim_finished" tortoise
 copy_engine "$REPO/docs/art/mantis/restored" mantis
 copy_engine "$REPO/tools/monster_builder/engines/serpent" serpent
+copy_engine "$REPO/docs/art/tiger" tiger
+copy_engine "$REPO/docs/art/ape" ape
 cp -r "$REPO/tools/monster_builder/shared_materials" "$MB/app/"
 find "$MB/app/shared_materials" -name __pycache__ -prune -exec rm -rf {} +
 # The exact Windows Serpent renderer is checked in with its matching C source.

@@ -1,0 +1,163 @@
+{
+ "cell": [
+  400,
+  296
+ ],
+ "pivot": [
+  200,
+  232
+ ],
+ "rows": [
+  {
+   "anim": "idle",
+   "facing": "down",
+   "frames": 8,
+   "fps": 6.0
+  },
+  {
+   "anim": "idle",
+   "facing": "left",
+   "frames": 8,
+   "fps": 6.0
+  },
+  {
+   "anim": "idle",
+   "facing": "right",
+   "frames": 8,
+   "fps": 6.0
+  },
+  {
+   "anim": "idle",
+   "facing": "up",
+   "frames": 8,
+   "fps": 6.0
+  },
+  {
+   "anim": "idle",
+   "facing": "battle",
+   "frames": 8,
+   "fps": 6.0
+  },
+  {
+   "anim": "move",
+   "facing": "down",
+   "frames": 8,
+   "fps": 8.0
+  },
+  {
+   "anim": "move",
+   "facing": "left",
+   "frames": 8,
+   "fps": 8.0
+  },
+  {
+   "anim": "move",
+   "facing": "right",
+   "frames": 8,
+   "fps": 8.0
+  },
+  {
+   "anim": "move",
+   "facing": "up",
+   "frames": 8,
+   "fps": 8.0
+  },
+  {
+   "anim": "move",
+   "facing": "battle",
+   "frames": 8,
+   "fps": 8.0
+  },
+  {
+   "anim": "pounce",
+   "facing": "down",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "pounce",
+   "facing": "left",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "pounce",
+   "facing": "right",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "pounce",
+   "facing": "up",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "pounce",
+   "facing": "battle",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "claws",
+   "facing": "down",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "claws",
+   "facing": "left",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "claws",
+   "facing": "right",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "claws",
+   "facing": "up",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "claws",
+   "facing": "battle",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "bite",
+   "facing": "down",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "bite",
+   "facing": "left",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "bite",
+   "facing": "right",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "bite",
+   "facing": "up",
+   "frames": 6,
+   "fps": 10.0
+  },
+  {
+   "anim": "bite",
+   "facing": "battle",
+   "frames": 6,
+   "fps": 10.0
+  }
+ ],
+ "cols": 8
+}

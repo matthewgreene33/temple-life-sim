@@ -72,11 +72,11 @@ def mantis_frames(a, spec):
 def add_depth(folder):
     m = json.load(open(os.path.join(folder, 'monster.json')))['builder']
     kind = m.get('animal')
-    if m.get('chimera') or kind not in ('tortoise', 'mantis', 'serpent'):
+    if m.get('chimera') or kind not in ('tortoise', 'mantis', 'serpent', 'cat', 'ape'):
         print('  no battle depth for this kind (it fights as a flat sprite):', folder)
         return False
     a = AN.animals()[kind]
-    anims = a.battle_frames(m.get('spec', {})) if kind == 'serpent' else (tortoise_frames if kind == 'tortoise' else mantis_frames)(a, m.get('spec', {}))
+    anims = a.battle_frames(m.get('spec', {})) if kind in ('serpent', 'cat', 'ape') else (tortoise_frames if kind == 'tortoise' else mantis_frames)(a, m.get('spec', {}))
     w, h = a.cell
     cols = max(len(f) for f, _ in anims.values())
     col = np.zeros((h * len(anims), w * cols, 4), np.uint8)

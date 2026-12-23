@@ -43,7 +43,10 @@ Press F1 any time and choose "Open the playtest guide" to come back here. Scroll
 - Note any that float, clip into the alcove or look broken.
 
 ## 6. Great Apes and Great Cats
-- Not in this build yet. This section will be filled in when they are merged.
+Ready-made beasts: Old Striped Master, Golden Temple Lion, Night Leopard (scarred, one eye shut), Red-Sash Ape. Pick one in New Game's monster list, or summon it from the debug menu.
+- Cats pounce, claw and roar. Apes punch, and in the world every third blow is a kick.
+- Check their size next to disciples, how they look in battle, and any clipped tails or heads.
+- New Seasons can also roll random cats and apes. That needs the Python art renderer on the PC and takes a few minutes each.
 
 ## 7. A whole Season
 - Play one Season through to the end, watching at higher speed (1 to 6) if you like.

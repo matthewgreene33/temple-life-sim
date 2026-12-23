@@ -1,0 +1,39 @@
+{
+ "cell": [
+  400,
+  296
+ ],
+ "pivot": [
+  200,
+  232
+ ],
+ "cols": 8,
+ "pitch": 18,
+ "rows": [
+  {
+   "anim": "idle",
+   "frames": 8,
+   "fps": 6
+  },
+  {
+   "anim": "move",
+   "frames": 8,
+   "fps": 8
+  },
+  {
+   "anim": "pounce",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "claws",
+   "frames": 6,
+   "fps": 10
+  },
+  {
+   "anim": "bite",
+   "frames": 6,
+   "fps": 10
+  }
+ ]
+}

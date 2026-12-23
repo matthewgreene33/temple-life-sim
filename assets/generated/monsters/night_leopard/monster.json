@@ -1,0 +1,48 @@
+{
+ "game": {
+  "seed": 971271,
+  "base": "cat",
+  "name": "Night Leopard",
+  "art": "monsters/night_leopard",
+  "id": "night_leopard",
+  "come": true
+ },
+ "builder": {
+  "id": "night_leopard",
+  "name": "Night Leopard",
+  "come": true,
+  "game": {
+   "seed": 971271
+  },
+  "animal": "cat",
+  "chimera": false,
+  "spec": {
+   "body": "jaguar",
+   "legs": "jaguar",
+   "skull": "jaguar",
+   "build": "bengal",
+   "ruff": "smooth",
+   "ears": "round",
+   "eyes": "topaz",
+   "eye_style": "slit",
+   "fangs": "none",
+   "tail": "long",
+   "mane": "none",
+   "horns": "none",
+   "brow": "none",
+   "neck": "none",
+   "back": "none",
+   "guards": "none",
+   "paws": "normal",
+   "aura": "none",
+   "marks": "scar",
+   "coat": "black",
+   "belly": "smoke",
+   "stripes": "ink",
+   "pattern": "rosettes",
+   "mane_colour": "auto",
+   "stance": "rest",
+   "cloth": "red_cloth"
+  }
+ }
+}
