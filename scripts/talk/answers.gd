@@ -921,7 +921,7 @@ func pick(p, sp, t: Dictionary, ref: Dictionary, heard: Dictionary, s: Dictionar
 		ctx[name] = v != null and not (v is Dictionary and v.is_empty())
 	var was: Dictionary = _c().target_of(s, t.get("re", {})) if t.i == "chat" and t.has("re") else {}
 	ctx.contested = was.get("i", "") == "chat" and _c().owner_of(s, t.re) == p.id and _c().small.sig(was.think) == _c().small.sig(t.think) and was.think.get("not", false) != t.think.get("not", false)
-	ctx.personal = t.i == "chat" and t.think.k in ["did", "want", "cause", "feel"]
+	ctx.personal = t.i == "chat" and t.think.k in ["did", "want", "cause", "feel", "there"]
 	ctx.mocked = t.i in ["tease", "mock", "insult"] or (t.i == "nickname" and int(t.person) == p.id and not ctx.get("liked", false)) or (t.i == "joke" and int(t.target.get("who", -1)) == p.id)
 	ctx.small = t.has("claim") and not ctx.get("about_me", false) and absf(_c().facts.valence(t.claim)) < 0.2 if t.get("claim", {}).has("p") else false
 	if ctx.solution and t.has("claim"):

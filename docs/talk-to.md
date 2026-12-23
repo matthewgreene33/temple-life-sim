@@ -24,11 +24,11 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 
 | File | What it holds |
 |---|---|
-| `data/talk/intents.json` | The 57 intents in 12 groups: the parts each needs, which quick answers fit, how it lands |
+| `data/talk/intents.json` | The 59 intents in 12 groups: the parts each needs, which quick answers fit, how it lands |
 | `data/talk/pieces.json` | What can go in a part: feelings, reasons, harms, deadlines and so on |
 | `data/talk/replies.json` | Quick answers, with the traits and feelings that make a disciple pick each one |
 | `data/talk/words.json` | Phrasings for each intent |
-| `data/talk/small_talk.json` | 57 subjects from frogs to bad sleep: good and bad things to say, questions and answers |
+| `data/talk/small_talk.json` | Subjects, real events, and the pieces a thought is made of: qualities, habits, memories, wishes, reasons, "what if" situations, nicknames |
 | `data/talk/play.json` | Parts for made-up riddles and stories, and the embellishments |
 | `scripts/social/conversation.gd` | Sessions, turns, who joins, who overhears. `say()` is the only way anything is said |
 | `scripts/talk/pieces.gd` | What this speaker may put in each part. Player and disciples are checked against the same list |
@@ -39,11 +39,30 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 | `scripts/talk/openers.gd` | Why a disciple starts talking |
 | `scripts/talk/deeds.gd` | What a yes turns into: coins, tasks, meetings, promises |
 | `scripts/talk/errands.gd` | Messages carried by somebody else, and agreed dinners |
-| `scripts/talk/small_talk.gd` | What an idea is about, what can be said back, who asked about what, and how talk changes tastes |
+| `scripts/talk/small_talk.gd` | Subjects, thoughts and questions: which pieces fit together, and their words |
+| `scripts/talk/opinions.gd` | What each person thinks of anything, who told them, and how talk changes it. Also shared jokes, nicknames and "what would you do" |
+| `scripts/talk/news.gd` | What really happened, who saw it, and who has been told |
 | `scripts/talk/play.gd` | Riddles, stories and embellishments people make up: guessing, judging, retelling, "Surprise me" |
 | `scripts/ui/conversation_panel.gd` | The window |
 
+## A thought
+
+Small talk is a subject and a thought about it, and both are built from pieces:
+
+```
+{"i": "chat", "subject": "frogs", "think": {"k": "did", "v": "chased", "place": "roof"}}   # I was chased by frogs on the roof.
+{"i": "ask", "topic": {"on": "idea", "what": "frogs", "ask": "does", "with": "fear"}}         # What do frogs fear?
+```
+
+A subject is a topic or object (`"frogs"`), a person (`{"who": 3}`), something of somebody's (`{"own": "mother", "who": 3}`), a room (`{"place": "kitchen"}`) or a real event (`{"event": 4}`).
+
+`opinions.lean()` says how far a person agrees with any thought, from their traits, their feelings about the subject and what they were talked into. An answer, an argument and a change of mind all come from that number. `heard` holds what each person was told and by whom, so people can quote each other, notice a changed story and spot a false quote.
+
+An event starts when the game calls `news.happened()`. The people nearby saw it, and others learn of it by being told. After a day everybody has heard. Where somebody was is a fact, and saying otherwise is a lie. Whose fault it was is an opinion.
+
 ## Rules to keep
+
+- **No whole lines in the data.** A remark or a question that exists only as a finished sentence cannot be built by the player, so it does not belong. Shortcuts fill in the same drop-downs.
 
 - **Saying is not doing.** Asking for a coin moves no coin. Only `deeds.commit()` carries out a yes.
 - **Everybody uses the same pieces.** A disciple cannot say something the player could not build by hand, and a quick answer is an ordinary line.
@@ -69,6 +88,10 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 Saves replay the player's input. Each spoken line is stored in the journal, and talk rolls its own dice. When adding a random choice, use `conversations.rng`. Do not depend on dictionary order.
 
 ## Adding to it
+
+- **A new subject:** add a row to `subjects` in `small_talk.json`, and list the pieces that suit it. Every other piece still works with it.
+- **A new piece of small talk:** add a row to `is`, `does`, `did`, `want` or `cause`. It then works with every subject.
+- **A new kind of event:** add a row to `events`, and call `conversations.news.happened()` where it happens.
 
 - **A new phrasing:** add it to `words.json`, under `lines` for an intent, or under `also` for a small fixed phrase. `*` stands for the part that changes. The phrase unsaid for the longest is picked, so more rows mean fewer repeats.
 - **A new piece:** add a row to the right list in `pieces.json`.

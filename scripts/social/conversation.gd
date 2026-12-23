@@ -24,6 +24,7 @@ var sim
 var rng := RandomNumberGenerator.new()   # talk rolls its own dice, so chatting never shifts the rest of the Season
 var facts
 var small                      # thoughts and questions about anything, and their words
+var news                       # what really happened, and who saw it
 var opinions                   # what people think, who told them, and how talk changes it
 var play                       # made-up riddles and stories
 var words
@@ -62,6 +63,7 @@ func _init(temple) -> void:
 	words = preload("res://scripts/talk/words.gd").new(sim)
 	pieces = preload("res://scripts/talk/pieces.gd").new(sim, facts, words)
 	play = preload("res://scripts/talk/play.gd").new(sim)
+	news = preload("res://scripts/talk/news.gd").new(sim)
 	small = preload("res://scripts/talk/small_talk.gd").new(sim)
 	opinions = preload("res://scripts/talk/opinions.gd").new(sim)
 	deeds = preload("res://scripts/talk/deeds.gd").new(sim)
@@ -298,6 +300,8 @@ func _marks_of(d: Dictionary, sp, li) -> Array:
 	if d.has("heard") and d.i == "chat" and not opinions.told_me(sp, int(d.heard), d.subject, d.think) \
 			or d.has("heard") and d.i == "would" and not opinions.vowed(sp, int(d.heard), d):
 		return [["LIE", "%s never told you this." % sim.by_id[int(d.heard)].short_name()]]
+	if d.i == "chat" and not d.has("heard") and d.think.get("k", "") == "there" and news.was(sp, d.subject, d.think.v) == d.think.get("not", false):
+		return [["LIE", "That is not where you were."]]
 	if d.has("behalf") and not errands.jobs.any(func(j): return j.by == sp.id and j.asker == int(d.behalf) and j.who == li.id and j.msg.i == d.i):
 		return [["LIE", "%s did not ask you to say this." % sim.by_id[int(d.behalf)].short_name()]]
 	var proof: String = d.get("proof", {}).get("k", "")

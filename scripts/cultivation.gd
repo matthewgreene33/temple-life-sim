@@ -478,6 +478,8 @@ func breakthrough(d) -> void:
 			d.layer += 1
 			d.merit += 0.5
 			sim.log_event("%s breaks through to %s." % [sim.link(d), realm_name(d)], true)
+		if sim.get("conversations") != null:
+			sim.conversations.news.happened("breakthrough", [d.id], d.tile)
 		d.mood = minf(1.0, d.mood + 0.3)
 		d.say(_pick("breakthrough"))
 	else:

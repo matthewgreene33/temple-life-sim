@@ -3041,6 +3041,43 @@
    "no": [
     "again"
    ]
+  },
+  "was_news": {
+   "label": "Say this is news to you",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "was_news"
+    }
+   },
+   "base": 0.9,
+   "traits": {
+    "curiosity": 0.3
+   },
+   "need": [
+    "news"
+   ]
+  },
+  "not_there": {
+   "label": "Say they were not there",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "not_there"
+    }
+   },
+   "base": 0.9,
+   "traits": {
+    "courage": 0.3,
+    "honesty": 0.2
+   },
+   "need": [
+    "not_there"
+   ]
   }
  }
 }

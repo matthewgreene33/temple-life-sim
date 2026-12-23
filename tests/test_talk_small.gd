@@ -227,3 +227,79 @@ func test_surprise_me_always_makes_something_that_can_be_said() -> void:
 		for d in [{"i": "chat"}, {"i": "chat", "subject": "frogs"}, {"i": "ask", "topic": {"on": "idea", "what": "frogs"}}, {"i": "ask", "topic": {"on": "suppose", "ask": "do"}}, {"i": "would"}]:
 			var made: Dictionary = c.small.surprise(d, p, n, dice)
 			assert_eq(c.problem(one(made)), "", str(made))
+
+
+# ---------------------------------------------------------------- what really happened
+
+func _happen(kind := "fire", who := [], what := "") -> Dictionary:
+	c.news.events.clear()
+	n.asleep = false
+	c.news.happened(kind, who, n.tile, what)
+	var e: Dictionary = c.news.events.back()
+	e.saw = who + [n.id]
+	e.told = {}
+	return {"event": 0}
+
+
+func test_every_event_can_be_talked_about() -> void:
+	talk()
+	for r in c.small.rows("events"):
+		var s1 := _happen(r.id, [p.id, friend.id], "bowl")
+		for part in ["good", "bad_is", "feel", "there"]:
+			for v in r[part]:
+				var th := {"k": {"good": "is", "bad_is": "is"}.get(part, part), "v": v}
+				var l := one(_chat(s1, th))
+				assert_eq(c.problem(l), "", str(th))
+				assert_false(c.words.line(l, p, n).contains("{"), c.words.line(l, p, n))
+		for v in r.blame + r.like:
+			assert_false(c.small._thing(v, p, n) == "something", "%s knows %s" % [r.id, v])
+		for i in 9:
+			var q: Dictionary = c.opinions.question(s1, p, n, {"log": []}, i)
+			if not q.is_empty():
+				assert_eq(c.problem(one({"i": "ask", "topic": q})), "", str(q))
+
+
+func test_the_words_for_what_happened() -> void:
+	talk()
+	var s1 := _happen("duel", [p.id, friend.id])
+	assert_eq(c.news.name(s1, p, n), "my duel with " + friend.short_name())
+	assert_eq(c.small.quoted(s1, {"k": "is", "v": "honest"}, null, p, n), "my duel with %s was honest" % friend.short_name())
+	assert_eq(c.small.quoted(s1, {"k": "blame", "thing": {"who": n.id}}, null, p, n), "you are to blame for my duel with " + friend.short_name())
+	assert_eq(c.words.topic({"on": "idea", "what": s1, "ask": "there"}, p, n), "Where were you during my duel with %s?" % friend.short_name())
+	assert_eq(c.words.topic({"on": "idea", "what": s1, "ask": "blame"}, p, n), "Whose fault was my duel with %s?" % friend.short_name())
+
+
+func test_news_travels_by_being_told() -> void:
+	talk()
+	var s1 := _happen()
+	c.news.events[0].saw = [p.id]
+	assert_false(c.news.knows(n, s1))
+	assert_eq(c.opinions.answer(n, p, {"on": "idea", "what": s1, "ask": "blame"}, c.active).think.v, "missed", "they cannot blame anybody for what they never heard of")
+	var rec: Dictionary = c.say(p, n, one(_chat(s1, {"k": "there", "v": "saw"})), c.active)
+	assert_true(rec.heard[n.id][0].get("news", false))
+	assert_true(c.news.knows(n, s1), "now they know")
+
+
+func test_saying_you_were_there_when_you_were_not() -> void:
+	talk()
+	var s1 := _happen()
+	var claim := one(_chat(s1, {"k": "there", "v": "saw"}))
+	assert_eq(c.marks(claim, p, n), ["LIE"])
+	assert_eq(c.marks(one(_chat(s1, {"k": "there", "v": "missed"})), p, n), [])
+	var rec: Dictionary = c.say(p, n, claim, c.active)
+	assert_true(rec.heard[n.id][0].get("not_there", false), "somebody who was there knows better")
+
+
+func test_blame_sticks_to_people() -> void:
+	n.rel_to(p.id).affection = 0.6
+	n.rel_to(friend.id).affection = 0.0
+	n.rel_to(friend.id).grudge = 0.3
+	talk()
+	var s1 := _happen()
+	var before: float = n.rel_to(friend.id).grudge
+	c.say(p, n, one(_chat(s1, {"k": "blame", "thing": {"who": friend.id}})), c.active)
+	assert_true(n.rel_to(friend.id).grudge > before)
+	var liked: float = n.rel_to(p.id).affection
+	c.active.pending = []
+	c.say(p, n, one(_chat(s1, {"k": "blame", "thing": {"who": n.id}})), c.active)
+	assert_true(n.rel_to(p.id).affection < liked, "nobody likes to be blamed")

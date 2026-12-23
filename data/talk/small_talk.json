@@ -32,6 +32,14 @@
   {
    "id": "cause",
    "label": "A reason"
+  },
+  {
+   "id": "there",
+   "label": "Where you were"
+  },
+  {
+   "id": "blame",
+   "label": "Whose fault it was"
   }
  ],
  "asks": [
@@ -70,6 +78,14 @@
   {
    "id": "want",
    "label": "A wish"
+  },
+  {
+   "id": "there",
+   "label": "Where they were"
+  },
+  {
+   "id": "blame",
+   "label": "Whose fault it was"
   }
  ],
  "is": [
@@ -4262,6 +4278,509 @@
   {
    "id": "the Old Ghost",
    "label": "the Old Ghost"
+  }
+ ],
+ "there": [
+  {
+   "id": "saw",
+   "label": "Saw …",
+   "words": "saw {x} with {my} own eyes",
+   "no": "did not see {x}",
+   "ask": "see {x}",
+   "if": "saw"
+  },
+  {
+   "id": "close",
+   "label": "Stood so close to …",
+   "words": "stood so close to {x} that {my} eyebrows remember",
+   "no": "did not stand close to {x}",
+   "ask": "stand close to {x}",
+   "if": "saw"
+  },
+  {
+   "id": "hid",
+   "label": "Hid until … was over",
+   "words": "hid until {x} was over",
+   "no": "did not hide from {x}",
+   "ask": "hide from {x}",
+   "if": "saw"
+  },
+  {
+   "id": "ran",
+   "label": "Ran away from …",
+   "words": "ran away from {x}, and lost a sandal",
+   "no": "did not run away from {x}",
+   "ask": "run away from {x}",
+   "if": "saw"
+  },
+  {
+   "id": "laughed",
+   "label": "Laughed all through …",
+   "words": "laughed all through {x}",
+   "no": "did not laugh at {x}",
+   "ask": "laugh at {x}",
+   "if": "saw"
+  },
+  {
+   "id": "shook",
+   "label": "Could not stop shaking after …",
+   "words": "could not stop shaking after {x}",
+   "no": "did not shake after {x}",
+   "ask": "shake after {x}",
+   "if": "saw"
+  },
+  {
+   "id": "cheered",
+   "label": "Cheered during …",
+   "words": "cheered during {x}",
+   "no": "did not cheer during {x}",
+   "ask": "cheer during {x}",
+   "if": "saw"
+  },
+  {
+   "id": "prayed",
+   "label": "Prayed all through …",
+   "words": "prayed all through {x}",
+   "no": "did not pray during {x}",
+   "ask": "pray during {x}",
+   "if": "saw"
+  },
+  {
+   "id": "ate",
+   "label": "Kept eating during …",
+   "words": "kept eating during {x}",
+   "no": "did not eat during {x}",
+   "ask": "keep eating during {x}",
+   "if": "saw"
+  },
+  {
+   "id": "middle",
+   "label": "Was in the middle of …",
+   "words": "was in the middle of {x}",
+   "no": "had nothing to do with {x}",
+   "ask": "stand in the middle of {x}",
+   "if": "in"
+  },
+  {
+   "id": "slept",
+   "label": "Slept through …",
+   "words": "slept through {x}",
+   "no": "did not sleep through {x}",
+   "ask": "sleep through {x}",
+   "if": "slept"
+  },
+  {
+   "id": "missed",
+   "label": "Missed …",
+   "words": "missed {x} completely",
+   "no": "did not miss {x}",
+   "ask": "miss {x}",
+   "if": "missed"
+  },
+  {
+   "id": "heard",
+   "label": "Only heard about …",
+   "words": "only heard about {x} from others",
+   "no": "did not only hear about {x}",
+   "ask": "only hear about {x}",
+   "if": "missed"
+  }
+ ],
+ "events": [
+  {
+   "id": "duel",
+   "name": "{a}’s duel with {b}",
+   "bad": false,
+   "good": [
+    "brave",
+    "beautiful"
+   ],
+   "bad_is": [
+    "loud",
+    "overrated"
+   ],
+   "feel": [
+    "proud",
+    "curious"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "goat"
+   ],
+   "like": [
+    "dumpling",
+    "soup"
+   ]
+  },
+  {
+   "id": "duel_draw",
+   "name": "{a}’s endless duel with {b}",
+   "bad": false,
+   "good": [
+    "patient",
+    "funny"
+   ],
+   "bad_is": [
+    "boring",
+    "overrated"
+   ],
+   "feel": [
+    "tired"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "snail"
+   ],
+   "like": [
+    "snail",
+    "soup"
+   ]
+  },
+  {
+   "id": "duel_refused",
+   "name": "{a}’s refused challenge to {b}",
+   "bad": true,
+   "good": [
+    "wise"
+   ],
+   "bad_is": [
+    "sad",
+    "strange"
+   ],
+   "feel": [
+    "shy",
+    "suspicious"
+   ],
+   "there": [
+    "laughed"
+   ],
+   "blame": [
+    "hat"
+   ],
+   "like": [
+    "hole",
+    "door"
+   ]
+  },
+  {
+   "id": "beast_arrives",
+   "name": "the coming of the {what}",
+   "bad": true,
+   "good": [
+    "misunderstood"
+   ],
+   "bad_is": [
+    "dangerous",
+    "loud"
+   ],
+   "feel": [
+    "afraid"
+   ],
+   "there": [
+    "hid",
+    "ran",
+    "shook",
+    "prayed"
+   ],
+   "blame": [
+    "bell",
+    "moon"
+   ],
+   "like": [
+    "tiger",
+    "dragon"
+   ]
+  },
+  {
+   "id": "beast_slain",
+   "name": "the end of the {what}",
+   "bad": false,
+   "good": [
+    "brave",
+    "holy"
+   ],
+   "bad_is": [
+    "sad",
+    "loud"
+   ],
+   "feel": [
+    "proud",
+    "happy"
+   ],
+   "there": [
+    "cheered",
+    "shook"
+   ],
+   "blame": [
+    "broom"
+   ],
+   "like": [
+    "bell",
+    "sun"
+   ]
+  },
+  {
+   "id": "beast_fled",
+   "name": "the flight of the {what}",
+   "bad": false,
+   "good": [
+    "funny",
+    "wise"
+   ],
+   "bad_is": [
+    "suspicious"
+   ],
+   "feel": [
+    "happy",
+    "suspicious"
+   ],
+   "there": [
+    "cheered",
+    "hid"
+   ],
+   "blame": [
+    "broom",
+    "sneeze"
+   ],
+   "like": [
+    "wind",
+    "goat"
+   ]
+  },
+  {
+   "id": "spill",
+   "name": "{a}’s accident with the food",
+   "bad": true,
+   "good": [
+    "funny",
+    "wet"
+   ],
+   "bad_is": [
+    "sticky",
+    "sad"
+   ],
+   "feel": [
+    "shy",
+    "happy"
+   ],
+   "there": [
+    "laughed",
+    "ate"
+   ],
+   "blame": [
+    "bucket",
+    "soup",
+    "cat"
+   ],
+   "like": [
+    "rain",
+    "river"
+   ]
+  },
+  {
+   "id": "praise",
+   "name": "the Prior’s praise for {a}",
+   "bad": false,
+   "good": [
+    "wise",
+    "polite"
+   ],
+   "bad_is": [
+    "overrated",
+    "suspicious"
+   ],
+   "feel": [
+    "jealous",
+    "proud"
+   ],
+   "there": [
+    "ate"
+   ],
+   "blame": [
+    "broom"
+   ],
+   "like": [
+    "sun",
+    "soup"
+   ]
+  },
+  {
+   "id": "fire",
+   "name": "the fire in {room}",
+   "bad": true,
+   "good": [
+    "holy"
+   ],
+   "bad_is": [
+    "dangerous",
+    "greedy"
+   ],
+   "feel": [
+    "afraid"
+   ],
+   "there": [
+    "ran",
+    "shook",
+    "prayed",
+    "close"
+   ],
+   "blame": [
+    "candle",
+    "ghost",
+    "cat"
+   ],
+   "like": [
+    "dragon",
+    "sun"
+   ]
+  },
+  {
+   "id": "roof",
+   "name": "the fall of the roof over {room}",
+   "bad": true,
+   "good": [
+    "midnight"
+   ],
+   "bad_is": [
+    "dangerous",
+    "expensive",
+    "loud"
+   ],
+   "feel": [
+    "afraid",
+    "tired"
+   ],
+   "there": [
+    "ran",
+    "shook",
+    "close"
+   ],
+   "blame": [
+    "snail",
+    "wind",
+    "ghost"
+   ],
+   "like": [
+    "egg",
+    "hat"
+   ]
+  },
+  {
+   "id": "down",
+   "name": "the day {a} fell down in {room}",
+   "bad": true,
+   "good": [
+    "brave"
+   ],
+   "bad_is": [
+    "dangerous",
+    "sad"
+   ],
+   "feel": [
+    "afraid",
+    "sad"
+   ],
+   "there": [
+    "shook",
+    "prayed",
+    "close"
+   ],
+   "blame": [
+    "smoke"
+   ],
+   "like": [
+    "candle"
+   ]
+  },
+  {
+   "id": "death",
+   "name": "the death of {a}",
+   "bad": true,
+   "good": [
+    "quiet",
+    "holy"
+   ],
+   "bad_is": [
+    "sad"
+   ],
+   "feel": [
+    "sad",
+    "afraid"
+   ],
+   "there": [
+    "prayed",
+    "shook"
+   ],
+   "blame": [
+    "ghost",
+    "moon"
+   ],
+   "like": [
+    "candle",
+    "snow"
+   ]
+  },
+  {
+   "id": "theft_found",
+   "name": "the theft of {a}’s {what}",
+   "bad": true,
+   "good": [
+    "funny"
+   ],
+   "bad_is": [
+    "shameless",
+    "suspicious"
+   ],
+   "feel": [
+    "suspicious",
+    "angry"
+   ],
+   "there": [
+    "laughed",
+    "close"
+   ],
+   "blame": [
+    "ghost",
+    "cat"
+   ],
+   "like": [
+    "hole",
+    "shadow"
+   ]
+  },
+  {
+   "id": "breakthrough",
+   "name": "{a}’s breakthrough",
+   "bad": false,
+   "good": [
+    "beautiful",
+    "brave"
+   ],
+   "bad_is": [
+    "loud",
+    "overrated"
+   ],
+   "feel": [
+    "jealous",
+    "curious"
+   ],
+   "there": [
+    "cheered",
+    "close"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "egg",
+    "sun"
+   ]
   }
  ]
 }

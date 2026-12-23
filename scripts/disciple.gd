@@ -361,6 +361,8 @@ func die(cause: String, by = null) -> void:
 	death_cause = cause
 	killer = by
 	died_day = sim.day()
+	if sim.get("conversations") != null:
+		sim.conversations.news.happened("death", [id], tile)
 	_abort()
 	down = true   # (not "gone": the body stays on the map until dawn; sim.bury takes them out of the cast)
 	asleep = false

@@ -924,6 +924,8 @@ func _on_env_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"fire_started":
 			var cause: String = str(data.get("cause", ""))
+			if conversations != null:
+				conversations.news.happened("fire", [], data.tile)
 			log_event("[color=orange][b]Fire![/b][/color] The %s catches in the %s%s." % [data.get("material", "wood"), room, (" (" + cause + ")") if cause != "" else ""], true)
 		"fire_spread":
 			log_event("The fire spreads through the %s." % room, true)
@@ -951,6 +953,8 @@ func _on_env_event(kind: String, data: Dictionary) -> void:
 		"person_overcome":
 			var p = data.get("person")
 			var why: String = {"smoke": "the smoke", "fire": "the flames", "cold": "the cold", "heat": "the heat"}.get(data.get("cause", ""), "the air")
+			if conversations != null:
+				conversations.news.happened("down", [p.id], p.tile)
 			log_event("[b]%s is overcome by %s and goes Down.[/b]" % [link(p), why], true)
 
 

@@ -15,10 +15,10 @@ extends RefCounted
 ## A question:  {on: idea, what: subject, ask: kind, with: piece, thing: subject}. Without a piece it is open.
 
 const Data = preload("res://scripts/talk/talk_data.gd")
-const KINDS := ["is", "like", "better", "feel", "does", "did", "want", "cause"]
-const LISTS := {"is": "is", "does": "does", "did": "did", "want": "want", "cause": "cause"}   # where a kind's pieces are
-const NEEDS_THING := ["like", "better", "does", "cause"]
-const CAN_NOT := ["is", "like", "better", "feel", "does", "did", "want"]
+const KINDS := ["is", "like", "better", "feel", "does", "did", "want", "cause", "there", "blame"]
+const LISTS := {"is": "is", "does": "does", "did": "did", "want": "want", "cause": "cause", "there": "there"}   # where a kind's pieces are
+const NEEDS_THING := ["like", "better", "does", "cause", "blame"]
+const CAN_NOT := ["is", "like", "better", "feel", "does", "did", "want", "there", "blame"]
 const LIFE := {"home": "home", "work": "work", "training": "training", "health": "health", "rest": "rest",
 	"last_night": "rest", "food": "food", "faith": "faith", "hall": "hall", "wants": "wants", "next": "work"}
 
@@ -64,6 +64,8 @@ static func plural(words: String) -> String:
 
 ## One text for each subject, so books can be kept about it. Saves turn 3 into 3.0, hence the int.
 static func key(s) -> String:
+	if s is Dictionary and s.has("event"):
+		return "event:%d" % int(s.event)
 	if s is Dictionary:
 		return "own:%s:%d" % [s.own, int(s.who)] if s.has("own") else ("place:%s" % s.place if s.has("place") else "who:%d" % int(s.who))
 	return str(s)
@@ -71,6 +73,22 @@ static func key(s) -> String:
 
 static func is_person(s) -> bool:
 	return s is Dictionary and s.has("who") and not s.has("own")
+
+
+static func is_event(s) -> bool:
+	return s is Dictionary and s.has("event")
+
+
+## The pieces that come to mind first, for an event as well as for frogs.
+func row_of(s) -> Dictionary:
+	if not is_event(s):
+		return subject(s)
+	var e: Dictionary = sim.conversations.news.event(s)
+	if e.is_empty():
+		return {}
+	var r: Dictionary = piece("events", e.kind).duplicate()
+	r.bad = r.bad_is
+	return r
 
 
 static func is_taste(s) -> bool:
@@ -84,6 +102,8 @@ static func is_feeling(s) -> bool:
 func exists(s) -> bool:
 	if is_person(s):
 		return sim.by_id.has(int(s.who))
+	if is_event(s):
+		return not sim.conversations.news.event(s).is_empty()
 	if s is Dictionary and s.has("place"):
 		return sim.map.rooms.has(s.place)
 	return not subject(s).is_empty()
@@ -158,6 +178,8 @@ func taste_in(d: Dictionary) -> Array:
 static func kinds(s, sp) -> Array:
 	if is_feeling(s):
 		return ["cause"]
+	if is_event(s):
+		return ["there", "blame", "is", "like", "better", "feel"]
 	if is_person(s) and sp != null and int(s.who) == sp.id:
 		return ["is", "better", "does"]
 	return ["is", "like", "better", "feel", "does", "did", "want"]
@@ -173,6 +195,8 @@ func pieces(kind: String, s, sp) -> Array:
 			list = list.filter(func(r): return r.person)
 		if sp != null and int(s.who) == sp.id:
 			list = list.filter(func(r): return not "{me}" in r.get("many", "") and not "{my}" in r.get("many", ""))
+	if is_event(s) and kind == "is":
+		list = list.filter(func(r): return r.has("adj"))
 	return list.map(func(r): return [r.label, r.id])
 
 
@@ -183,6 +207,10 @@ func subjects(sp, li, target: Dictionary) -> Array:
 	var out := []
 	if now != null and not (is_person(now) and int(now.who) == sp.id):
 		out.append(["What you just said: " + _name(now, sp, li), now])
+	var news = sim.conversations.news
+	for s in news.fresh(sp):
+		if now == null or key(now) != key(s):
+			out.append(["%s (%s)" % [w.cap(news.name(s, sp, li)), news.when(s)], s])
 	for r in sim.conversations.pieces.people(sp, li, true):
 		out.append([r[0], {"who": r[1]}])
 	for s in rows("subjects"):
@@ -203,6 +231,9 @@ func subjects(sp, li, target: Dictionary) -> Array:
 func things(sp, li, s) -> Array:
 	var w = sim.conversations.words
 	var out: Array = sim.conversations.pieces.people(sp, li, true).map(func(r): return [r[0], {"who": r[1]}])
+	var news = sim.conversations.news
+	for e in news.fresh(sp):
+		out.append(["%s (%s)" % [w.cap(news.name(e, sp, li)), news.when(e)], e])
 	for t in Data.file("play").things:
 		out.append([t.label, t.id])
 	for r in rows("subjects"):
@@ -226,7 +257,7 @@ func thought_fields(d: Dictionary, sp, li) -> Array:
 	if not th.has("k"):
 		return out
 	if th.k == "feel" or LISTS.has(th.k):
-		out.append([["v"], {"is": "Which one", "feel": "What feeling", "does": "What it does", "did": "What happened", "want": "What you want", "cause": "Because"}[th.k], pieces(th.k, s, sp), th.get("v"), true])
+		out.append([["v"], {"is": "Which one", "feel": "What feeling", "does": "What it does", "did": "What happened", "want": "What you want", "cause": "Because", "there": "What you did"}[th.k], pieces(th.k, s, sp), th.get("v"), true])
 	if th.k in NEEDS_THING:
 		out.append([["thing"], "Of what" if th.k == "like" else ("Than what" if th.k == "better" else "Who or what"), things(sp, li, s), th.get("thing"), true])
 	if th.k in CAN_NOT:
@@ -267,7 +298,7 @@ func ask_fields(t: Dictionary, sp, li) -> Array:
 	var open := ["Let them choose", null]
 	if t.ask == "feel" or LISTS.has(t.ask):
 		out.append([["with"], "Exactly", [open] + pieces(t.ask, s, li), t.get("with"), false])
-	if t.ask in ["like", "better"] or (t.ask == "does" and t.has("with")):
+	if t.ask in ["like", "better", "blame"] or (t.ask == "does" and t.has("with")):
 		out.append([["thing"], "Who or what", [open] + things(sp, li, s), t.get("thing"), false])
 	return out
 
@@ -278,6 +309,8 @@ func _name(s, sp, li) -> String:
 	var w = sim.conversations.words
 	if is_person(s):
 		return w.name(int(s.who), sp, li)
+	if is_event(s):
+		return sim.conversations.news.name(s, sp, li)
 	if s is Dictionary and s.has("place"):
 		return w.place(s.place)
 	var n := str(subject(s).get("name", "something"))
@@ -303,10 +336,20 @@ func _grammar(s, sp, li, again := false) -> Dictionary:
 		if li != null and int(s.who) == li.id:
 			return {"subj": "you", "be": "are", "many": true, "it": "you", "its": "your"}
 		return {"subj": "they" if again else _name(s, sp, li), "be": "are" if again else "is", "many": again, "it": "them", "its": "their"}
+	if is_event(s):
+		return {"subj": "it" if again else _name(s, sp, li), "be": "was", "many": false, "it": "it", "its": "its"}
 	var many: bool = subject(s).get("many", false)
 	if s is String and s == "prior" or s is Dictionary and s.get("own", "") in ["mother", "father", "grandmother", "sibling", "teacher", "old_friend"]:
 		return {"subj": "they" if again else _name(s, sp, li), "be": "are" if again else "is", "many": again, "it": "them", "its": "their"}
 	return {"subj": ("they" if many else "it") if again else _name(s, sp, li), "be": "are" if many else "is", "many": many, "it": "them" if many else "it", "its": "their" if many else "its"}
+
+
+## am, is or are, for whoever gets the blame.
+func _is(t, sp, li) -> String:
+	if t is String:
+		return "is"
+	var g := _grammar(t, sp, li)
+	return g.be
 
 
 ## Who "I" is in a thought: the speaker, or the person whose words are being passed on.
@@ -334,7 +377,7 @@ func _say(s, th: Dictionary, sp, li, heard = null, again := false) -> String:
 		voice = VOICES.you if li != null and int(heard) == li.id else (VOICES.me if sp != null and int(heard) == sp.id else VOICES.them)
 	var no: bool = th.get("not", false)
 	var thing: String = _thing(th.thing, sp, li, th.k in ["does", "better"]) if th.get("thing") != null else ""
-	var dont: String = "do not" if g.many else "does not"
+	var dont: String = "did not" if is_event(s) else ("do not" if g.many else "does not")
 	match str(th.k):
 		"is":
 			var q := piece("is", th.v)
@@ -343,7 +386,14 @@ func _say(s, th: Dictionary, sp, li, heard = null, again := false) -> String:
 			return "%s %s" % [g.subj, dont + " " + _put(q.many, g, voice, "") if no else _put(q.many if g.many else q.one, g, voice, "")]
 		"like": return "%s %s %s of %s" % [g.subj, dont + " remind" if no else ("remind" if g.many else "reminds"), voice.me, thing]
 		"better": return "%s %s %sbetter than %s" % [g.subj, g.be, "not " if no else "", thing]
-		"feel": return "%s %s %s %s" % [g.subj, dont + " make" if no else ("make" if g.many else "makes"), voice.me, Data.row("feelings", th.v).label]
+		"there":
+			var where := piece("there", th.v)
+			var went: String = _put(where.no if no else where.words, g, voice, "")
+			if went.begins_with("was "):
+				went = voice.was + went.substr(3)
+			return "%s %s" % [voice.i, went]
+		"blame": return "%s %s %sto blame for %s" % [thing, _is(th.thing, sp, li), "not " if no else "", g.it if again else g.subj]
+		"feel": return "%s %s %s %s" % [g.subj, dont + " make" if no else ("made" if is_event(s) else ("make" if g.many else "makes")), voice.me, Data.row("feelings", th.v).label]
 		"does":
 			var a := piece("does", th.v)
 			var guess: String = "%s %sthink " % [voice.i, "do not " if no else ""]
@@ -384,7 +434,7 @@ func ask_words(t: Dictionary, sp, li) -> String:
 	var you: Dictionary = VOICES.you
 	var cap: Callable = sim.conversations.words.cap
 	var x: String = g.it if g.subj in ["I", "you"] else g.subj
-	var do: String = "do" if g.many else "does"
+	var do: String = "did" if is_event(s) else ("do" if g.many else "does")
 	var w = t.get("with")
 	var thing: String = _thing(t.thing, sp, li, t.ask in ["does", "better"]) if t.get("thing") != null else ""
 	match str(t.ask):
@@ -392,6 +442,8 @@ func ask_words(t: Dictionary, sp, li) -> String:
 			if is_feeling(s):
 				return "Why are you %s?" % Data.row("feelings", s).label
 			return "What do you like about %s?" % x
+		"there": return "Did you %s?" % _put(piece("there", w).ask, g, you, "") if w != null else "Where were you during %s?" % x
+		"blame": return "Do you think %s %s to blame for %s?" % [thing, _is(t.thing, sp, li), x] if thing != "" else "Whose fault was %s?" % x
 		"why_not": return "What do you have against %s?" % x
 		"is":
 			if w == null:

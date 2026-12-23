@@ -1027,6 +1027,25 @@
     "Yes. The same, and maybe faster.",
     "Then there are two of us."
    ]
+  },
+  {
+   "id": "was_news",
+   "label": "I had not heard",
+   "words": "What? Nobody tells me anything.",
+   "also": [
+    "This is the first I hear of it.",
+    "When was this? Where was I?",
+    "And I only hear it now!"
+   ]
+  },
+  {
+   "id": "not_there",
+   "label": "You were not there",
+   "words": "I was there. You were not.",
+   "also": [
+    "Strange. I was there, and I do not remember your face.",
+    "You were there? I looked at everybody, and I did not see you."
+   ]
   }
  ],
  "reasons": [
