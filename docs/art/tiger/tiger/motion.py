@@ -6,7 +6,7 @@ V = lambda *a: np.array(a, float)
 
 # paw targets are written for the +x side and mirrored; 0 is screen left seen from the front
 REST = dict(
-    pelvis=(0, 40, -33), belly=(0, 39, -13), chest=(0, 41, 11), hump=(0, 51, 7), neck=(0, 50, 24), head=(0, 55, 40),
+    pelvis=(0, 40, -33), belly=(0, 39, -13), chest=(0, 41, 11), hump=(0, 51, 7), neck=(0, 48, 24), head=(0, 51, 40),
     pitch=4.0, yaw=0.0, roll=0.0, gape=0.0,
     fore=((15.5, 4.6, 28), (15.5, 4.6, 19)), hind=((15, 4.4, -30), (15, 4.4, -40)),
     fore_pitch=(0.0, 0.0), hind_pitch=(0.0, 0.0), claws=(0.0, 0.0),

@@ -5,7 +5,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tiger import paint as P  # noqa: E402
-from tiger.anatomy import LAYERS  # noqa: E402
+from tiger.anatomy import LAYERS, NATURE  # noqa: E402
 from tiger.motion import ANIMS, STANCES  # noqa: E402
 
 
@@ -40,6 +40,11 @@ for a, (n, _) in ANIMS.items():
     for i in range(n):
         for f in ('battle', 'right'):
             check(a, f, anim=a, frame=i, **big)
+# each cat, its biggest mane and gear, at the far point of every animation
+for sp in NATURE:
+    for a, (n, _) in ANIMS.items():
+        for i in sorted({0, n // 4, n // 2, 3 * n // 4}):
+            check(sp, 'right', species=sp, mane='king', back='banners', anim=a, frame=i)
 # every universal material takes on stripes, coat and eyes without crashing
 for m in P.universal():
     check(m, materials={'stripes': m, 'coat': m, 'eyes': m})

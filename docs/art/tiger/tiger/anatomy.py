@@ -48,12 +48,70 @@ BUILDS = {  # radii multipliers: chest, hips, belly; limb thickness, paw size
 }
 
 
+# ------------------------------------------------------------------ species
+# Each great cat is its own frame, not a recolour: body length and leg height move the skeleton, the rest
+# thickens or thins the parts and reshapes the head. muzzle = (extra length, width, depth).
+# Body, legs, skull and tail are separate layers, so a cheetah's legs can carry a lion's chest and a jaguar's head.
+def _body(length=1.0, chest=1.0, hips=1.0, belly=1.0, hump=1.0):
+    return dict(locals())
+
+
+def _legs(height=1.0, limb=1.0, paw=1.0):
+    return dict(locals())
+
+
+def _skull(head=1.0, muzzle=(0, 1, 1), cheek=1.0):
+    return dict(locals())
+
+
+FRAMES_OF = {
+    'tiger': _body(length=1.05),
+    'lion': _body(chest=1.12, hips=.86, belly=.86, hump=1.15),
+    'jaguar': _body(length=.88, chest=1.18, hips=1.15, belly=1.18, hump=1.05),
+    'cougar': _body(length=1.1, chest=.84, hips=.98, belly=.76, hump=.8),
+    'cheetah': _body(length=1.02, chest=.86, hips=.70, belly=.54, hump=.9),
+}
+LEGS = {
+    'tiger': _legs(), 'lion': _legs(height=1.08, limb=1.08, paw=1.08), 'jaguar': _legs(height=.82, limb=1.28, paw=1.16),
+    'cougar': _legs(height=1.02, limb=.88, paw=.95), 'cheetah': _legs(height=1.22, limb=.62, paw=.76),
+}
+SKULLS = {
+    'tiger': _skull(), 'lion': _skull(head=1.04, muzzle=(2.6, 1.08, 1.2), cheek=.92),
+    'jaguar': _skull(head=1.14, muzzle=(-.4, 1.2, 1.12), cheek=1.2), 'cougar': _skull(head=.86, muzzle=(-.8, .92, .95), cheek=.82),
+    'cheetah': _skull(head=.78, muzzle=(-2.0, .9, .95), cheek=.8),
+}
+# length, thickness; then how the end is dressed
+TAIL_SHAPES = {'long': (1.0, 1.0), 'thick': (1.25, 1.2), 'short': (.68, 1.1), 'slim': (1.2, .76), 'bushy': (1.0, 1.0),
+               'tufted': (1.05, .68), 'twin': (1.0, 1.0), 'bob': (1.0, 1.0)}
+# a species is only a starting set of parts; every one of them can be swapped
+NATURE = {
+    'tiger': dict(body='tiger', legs='tiger', skull='tiger', coat='bengal', pattern='tiger', ears='round', tail='long', mane='none', ruff='bengal', eyes='amber'),
+    'lion': dict(body='lion', legs='lion', skull='lion', coat='lion', pattern='plain', ears='round', tail='tufted', mane='lion', ruff='smooth', eyes='copper'),
+    'jaguar': dict(body='jaguar', legs='jaguar', skull='jaguar', coat='jaguar', pattern='rosettes', ears='small', tail='short', mane='none', ruff='smooth', eyes='gold'),
+    'cougar': dict(body='cougar', legs='cougar', skull='cougar', coat='cougar', pattern='plain', ears='round', tail='thick', mane='none', ruff='smooth', eyes='green'),
+    'cheetah': dict(body='cheetah', legs='cheetah', skull='cheetah', coat='cheetah', pattern='spots', ears='small', tail='slim', mane='none', ruff='smooth', eyes='copper'),
+}
+
+
+def shaped(st, L, H, tail_len):
+    """The stance stretched to a body length and leg height. Paws stay on the ground."""
+    tall = lambda v: V(v[0], v[1] * H if v[1] > 6 else v[1], v[2] * L)
+    out = dict(st)
+    for k in ('pelvis', 'belly', 'chest', 'hump', 'neck', 'head'):
+        out[k] = tall(st[k])
+    out['fore'] = [tall(v) for v in st['fore']]
+    out['hind'] = [tall(v) for v in st['hind']]
+    out['tail'] = [v * tail_len for v in st['tail']]
+    out['height'] = H
+    return out
+
+
 # ------------------------------------------------------------------ parts
 def torso(S, st, B):
     pel, belly, chest, hump, neck = (st[k] for k in ('pelvis', 'belly', 'chest', 'hump', 'neck'))
     c, h, b = B['chest'], B['hips'], B['belly']
     S.ball('fur', TORSO, chest, (16.5 * c, 17.5 * c, 16 * c), amp=.45)
-    S.ball('fur', TORSO, hump, (12.5 * c, 10.5 * c, 13 * c), blend=7, amp=.45)
+    S.ball('fur', TORSO, hump, (12.5 * c, 10.5 * c * B['hump'], 13 * c), blend=7, amp=.45)
     S.ball('fur', TORSO, belly, (12.5 * b, 13 * b, 18), blend=8, amp=.45)
     S.ball('fur', TORSO, pel, (13.5 * h, 14 * h, 15), blend=8, amp=.45)
     S.cone('fur', TORSO, chest + V(0, 2, 4), neck, 14.5 * c, 11.5, blend=6, amp=.45)
@@ -82,12 +140,13 @@ def leg(S, st, i, B, front):
         sh = (st['chest'] + V(side * 12 * B['chest'], 1, 3) * 1.0)
         foot, lift = st['fore'][i] * m, st['fore_pitch'][i]
         wrist = foot + V(0, 6.0 * np.cos(np.radians(lift)), -5.0 - 2.0 * np.sin(np.radians(lift)))
-        elbow, wrist = two_bone(sh, wrist, 17.5, 18.0, V(side * .25, .1, -1))
+        elbow, wrist = two_bone(sh, wrist, 17.5 * st['height'], 18.0 * st['height'], V(side * .25, .1, -1))
         S.ball('fur', TORSO, sh + (elbow - sh) * .12 + V(side * .4, 1, 0), (8.6 * k, 11.5 * k, 11 * k), blend=6, amp=.45)
         S.ball('fur', grp, sh + (elbow - sh) * .42 + V(side * .8, 0, 0), (7.6 * k, 9.5 * k, 8.4 * k), blend=3, amp=.45)
         S.cone('fur', grp, sh, elbow, 8.6 * k, 6.6 * k, blend=3, amp=.45)
         S.cone('fur', grp, elbow, elbow + (wrist - elbow) * .45, 6.8 * k, 7.2 * k, blend=2.5, amp=.45)
         S.cone('fur', grp, elbow + (wrist - elbow) * .45, wrist, 7.2 * k, 5.6 * k, blend=3, amp=.45)
+        S.cone('fur', grp, wrist, foot + V(0, 1.5, -1), 5.6 * k, 4.8 * k, blend=2.5, amp=.35)  # slim legs must still meet the paw
         root = elbow + V(side * 2, 0, -3)
         S.cone('fur', grp, root, root + V(side * 1.5, -5, -5) * B['shag'], 3.4, .4, blend=1.5, amp=.3)
         joints = (sh, elbow, wrist)
@@ -96,7 +155,7 @@ def leg(S, st, i, B, front):
         hip = st['pelvis'] + V(side * 10.5 * B['hips'], 1, -1)
         foot, lift = st['hind'][i] * m, st['hind_pitch'][i]
         hock = foot + V(0, 12.0 * np.cos(np.radians(lift)), -6.0 - 8.0 * np.sin(np.radians(lift)))
-        knee, hock = two_bone(hip, hock, 16.5, 17.0, V(side * .3, 0, 1))
+        knee, hock = two_bone(hip, hock, 16.5 * st['height'], 17.0 * st['height'], V(side * .3, 0, 1))
         S.ball('fur', grp, hip + (knee - hip) * .34, (8.2 * k * B['hips'], 11.5 * k, 10.5 * k), blend=3, amp=.45)
         S.cone('fur', grp, hip, knee, 9.6 * k, 6.6 * k, blend=3, amp=.45)
         S.cone('fur', grp, knee, hock, 6.6 * k, 4.4 * k, blend=2.5, amp=.45)
@@ -143,11 +202,11 @@ def tail_cones(S, pts, radii, mat='fur', grp=TAIL, amp=.45):
         S.cone(mat, grp, a, b, r1, r2, blend=1.0, amp=amp)
 
 
-def tail(S, st, B, style):
+def tail(S, st, B, style, thick=1.0):
     pts = tail_points(st)
     st['tail_line'] = pts
     n = len(pts)
-    base = np.linspace(5.4, 3.5, n) * (B['limb'] ** .5)
+    base = np.linspace(5.4, 3.5, n) * thick
     if style == 'bob':
         tail_cones(S, pts[:4], (6.2, 6.0, 5.2, 3.0))
         st['tail_line'] = pts[:4]
@@ -175,19 +234,26 @@ def tail(S, st, B, style):
 
 # ------------------------------------------------------------------ head
 class Head:
-    def __init__(self, st):
+    def __init__(self, st, shape):
+        self.scale = HEAD_SCALE * shape['head']
+        self.muzzle, self.cheek, self.ear = shape['muzzle'], shape['cheek'], shape['ear']
         self.F = Frame(ry(st['yaw']) @ rz(st['roll']) @ rx(st['pitch']), st['head'])
         self.gape = st['gape']
 
     def at(self, p):
-        return self.F.at(V(*p) * HEAD_SCALE)
+        return self.F.at(V(*p) * self.scale)
 
     def ball(self, S, mat, grp, c, r, blend=0., amp=0., rot=I):
-        k = HEAD_SCALE
+        k = self.scale
         S.add(mat, grp, 0, self.at(c), V(*r) * k, V(*c) * k, self.F.R, self.F.R @ rot, blend=blend, amp=amp)
 
     def cone(self, S, mat, grp, a, b, r1, r2, blend=0., amp=0.):
-        S.cone(mat, grp, self.at(a), self.at(b), r1 * HEAD_SCALE, r2 * HEAD_SCALE, blend=blend, amp=amp)
+        S.cone(mat, grp, self.at(a), self.at(b), r1 * self.scale, r2 * self.scale, blend=blend, amp=amp)
+
+    def m(self, x, y, z):
+        """A point on the muzzle: it reaches further out, wider and deeper, by species."""
+        dz, w, d = self.muzzle
+        return V(x * w, y * d if y < -2 else y, z + dz * min(1.0, max(0.0, (z - 6) / 7)))
 
     def jaw(self, p):
         """A point on the lower jaw, swung open about the hinge."""
@@ -200,30 +266,32 @@ class Head:
 
 def skull(S, h):
     b = h.ball
+    dz, mw, md = h.muzzle
+    c = h.cheek
     b(S, 'fur', HEAD, (0, 2.0, -2.0), (11.6, 10.4, 10.4), amp=.3)
     for x in (-1, 1):
-        b(S, 'fur', HEAD, (x * 6.6, -2.8, 1.2), (7.2, 6.8, 6.8), blend=4, amp=.3)                        # cheeks
+        b(S, 'fur', HEAD, (x * 6.6 * c, -2.8, 1.2), (7.2 * c, 6.8 * c, 6.8), blend=4, amp=.3)            # cheeks
         h.cone(S, 'fur', HEAD, (x * 10.0, 4.6, 6.0), (x * 3.0, 4.8, 10.6), 2.2, 2.5, blend=1.6)          # heavy brow
         b(S, 'eye', EYES, (x * EYE_AT[0], EYE_AT[1], EYE_AT[2]), tuple(EYE_R))
-    h.cone(S, 'fur', HEAD, (0, 3.4, 8.0), (0, -1.0, 13.6), 3.7, 3.5, blend=3)                             # broad nose bridge
+    h.cone(S, 'fur', HEAD, (0, 3.4, 8.0), h.m(0, -1.0, 13.6), 3.7, 3.5 * mw, blend=3)                     # nose bridge
     for x in (-1, 1):
-        b(S, 'muzzle', FACE, (x * 3.4, -5.0, 11.6), (4.8, 3.9, 4.6), blend=1.4)                           # whisker pads
-    b(S, 'muzzle', FACE, (0, -3.6, 11.0), (4.0, 3.4, 4.6), blend=1.4)
-    h.cone(S, 'nose', FACE + EXTRA, (-2.0, -1.5, 15.3), (2.0, -1.5, 15.3), 1.5, 1.5, blend=.4)
-    h.cone(S, 'nose', FACE + EXTRA, (0, -1.8, 15.4), (0, -3.4, 15.2), 1.5, .8, blend=.6)
+        b(S, 'muzzle', FACE, h.m(x * 3.4, -5.0, 11.6), (4.8 * mw, 3.9 * md, 4.6), blend=1.4)             # whisker pads
+    b(S, 'muzzle', FACE, h.m(0, -3.6, 11.0), (4.0 * mw, 3.4, 4.6), blend=1.4)
+    h.cone(S, 'nose', FACE + EXTRA, h.m(-2.0, -1.5, 15.3), h.m(2.0, -1.5, 15.3), 1.5, 1.5, blend=.4)
+    h.cone(S, 'nose', FACE + EXTRA, h.m(0, -1.8, 15.4), h.m(0, -3.2, 15.2), 1.5, .8, blend=.6)
     # lower jaw, hinged
     g = h.gape
     for x in (-1, 1):
-        h.cone(S, 'jaw', JAW, h.jaw((x * 6.2, -6.5, 0)), h.jaw((x * 2.4, -8.4, 9.0)), 3.2, 2.6, blend=2)
-    b(S, 'jaw', JAW, h.jaw((0, -8.6, 9.0)), (4.4, 2.7, 4.6), blend=2, rot=rx(g))
+        h.cone(S, 'jaw', JAW, h.jaw((x * 6.2, -6.5, 0)), h.jaw(h.m(x * 2.4, -8.4, 9.0)), 3.2, 2.6, blend=2)
+    b(S, 'jaw', JAW, h.jaw(h.m(0, -8.6, 9.0)), (4.4 * mw, 2.7 * md, 4.6), blend=2, rot=rx(g))
     if g > 6:
-        b(S, 'mouth', JAW + 2, (0, -6.2 - g * .05, 4.6), (5.4, 2.6 + g * .09, 6.4), blend=.5)
-        b(S, 'tongue', JAW + 1, h.jaw((0, -6.6, 8.6)), (2.9, 1.3, 5.0), rot=rx(g))
+        b(S, 'mouth', JAW + 2, (0, -6.2 - g * .05, 4.6 + dz * .4), (5.4, 2.6 + g * .09, 6.4 + dz * .4), blend=.5)
+        b(S, 'tongue', JAW + 1, h.jaw((0, -6.6, 8.6 + dz * .6)), (2.9, 1.3, 5.0), rot=rx(g))
         for x in (-1, 1):
-            h.cone(S, 'ivory', JAW + 3, h.jaw((x * 3.2, -6.8, 11.4)), h.jaw((x * 3.0, -3.0, 12.0)), 1.25, .2)
-            h.cone(S, 'ivory', JAW + 3, (x * 3.6, -6.4, 13.0), (x * 3.5, -11.0, 13.4), 1.7, .25)
+            h.cone(S, 'ivory', JAW + 3, h.jaw(h.m(x * 3.2, -6.8, 11.4)), h.jaw(h.m(x * 3.0, -3.0, 12.0)), 1.25, .2)
+            h.cone(S, 'ivory', JAW + 3, h.m(x * 3.6, -6.4, 13.0), h.m(x * 3.5, -11.0, 13.4), 1.7, .25)
         for x in (-1.6, 0, 1.6):
-            h.cone(S, 'ivory', JAW + 3, (x, -7.0, 14.2), (x, -9.0, 14.3), .8, .25)
+            h.cone(S, 'ivory', JAW + 3, h.m(x, -7.0, 14.2), h.m(x, -9.0, 14.3), .8, .25)
 
 
 # head shapes add to the skull
@@ -255,12 +323,18 @@ def head_broad(S, h):
             h.ball(S, 'fur', HEAD, (x * dx, dy, 8.4 - dx * .25), (r, r, r), blend=.8)
 
 
-HEADS = {'bengal': head_bengal, 'siberian': head_siberian, 'sumatran': head_sumatran, 'guardian': head_broad}
+def head_smooth(S, h):
+    pass
+
+
+RUFFS = {'smooth': head_smooth, 'bengal': head_bengal, 'siberian': head_siberian, 'sumatran': head_sumatran, 'guardian': head_broad}
 
 
 def ear_shape(S, h, w, tall, tuft=False, notch=False):
     for x in (-1, 1):
-        base, top = (x * 7.6, 8.4, -2.0), (x * (9.4 + tall * .12), 12.2 + tall, -2.4)
+        w *= h.ear
+        tall_ = tall - (1 - h.ear) * 6
+        base, top = (x * 7.6, 8.4, -2.0), (x * (9.4 + tall_ * .12), 12.2 + tall_, -2.4)
         h.cone(S, 'ear', EAR, base, top, w, w * .62, blend=1.0, amp=.2)
         h.cone(S, 'ear_in', EAR_IN, (x * 8.3, 10.2, .6 + w * .25), (x * (9.3 + tall * .1), 11.9 + tall * .8, .2), w * .40, w * .20, blend=.3)
         if tuft:
@@ -276,7 +350,7 @@ EARS = {'round': lambda S, h: ear_shape(S, h, 4.7, 1.2), 'tall': lambda S, h: ea
 
 def fangs_saber(S, h):
     for x in (-1, 1):
-        h.chain(S, 'ivory', TOOTH, x, ((4.6, -6.0, 12.6), (5.2, -11.5, 13.8), (4.6, -18.0, 12.4)), (2.1, 1.55, .25))
+        h.chain(S, 'ivory', TOOTH, x, tuple(h.m(*p) for p in ((4.6, -6.0, 12.6), (5.2, -11.5, 13.8), (4.6, -18.0, 12.4))), (2.1, 1.55, .25))
 
 
 def fangs_tusks(S, h):
@@ -286,37 +360,102 @@ def fangs_tusks(S, h):
 
 def fangs_bared(S, h):
     for x in (-1, 1):
-        h.chain(S, 'ivory', TOOTH, x, ((3.6, -7.0, 13.0), (3.6, -11.4, 13.6)), (1.45, .25))
+        h.chain(S, 'ivory', TOOTH, x, tuple(h.m(*p) for p in ((3.6, -7.0, 13.0), (3.6, -11.4, 13.6))), (1.45, .25))
 
 
 FANGS = {'none': None, 'bared': fangs_bared, 'saber': fangs_saber, 'tusks': fangs_tusks}
 
 
-# manes (grp HEAD + 5.., material 'mane')
-def mane_lion(S, h):
-    for n, a in enumerate(np.linspace(-.25, 2 * np.pi - .25, 17)[:-1]):
-        x, y = np.sin(a), np.cos(a)
-        if y > .85:
+# manes: (S, head, stance). The mass sits behind the face and runs down the chest and over the shoulders.
+def locks(S, h, ring, z, reach, r, sweep, grp, mat='mane', skip_top=False, down=1.0):
+    """A collar of pointed locks round the face."""
+    for n, ang in enumerate(np.linspace(0, 2 * np.pi, ring + 1)[:-1]):
+        x, y = np.sin(ang), np.cos(ang)
+        if skip_top and y > .8:
             continue
-        h.cone(S, 'mane', MANE + n % 3, (x * 8, y * 7, -6), (x * (20 + 3 * (n % 2)), y * (18 + 3 * (n % 2)) - 2, -9), 5.4, .4, blend=1.5, amp=.6)
-    h.ball(S, 'mane', MANE, (0, -3, -7), (15, 15, 8), blend=4, amp=.8)
+        k = 1 + .16 * (n % 2)
+        hang = down if y < 0 else 1.0
+        h.cone(S, mat, grp + n % 2, (x * reach * .55, y * reach * .5 - 1, z), (x * reach * k, y * reach * .92 * k * hang - 2, z - sweep), r, .4, blend=1.6, amp=.6)
 
 
-def mane_crest(S, h):
+def mane_mass(S, h, st, size=1.0, chest=1.0):
+    """The bulk of the mane: a great ruff round the head, falling to the chest and over the withers."""
+    k = size
+    h.ball(S, 'mane', MANE, (0, 1, -9), (19 * k, 20 * k, 10 * k), blend=5, amp=1.3)
+    for x in (-1, 1):
+        h.ball(S, 'mane', MANE, (x * 11 * k, -6, -7), (10 * k, 13 * k, 9 * k), blend=5, amp=1.3)
+    h.ball(S, 'mane', MANE, (0, -13 * k, -5), (13 * k, 13 * k * chest, 9), blend=6, amp=1.3)
+    c, n, w = st['chest'], st['neck'], st['hump']
+    S.ball('mane', MANE, n + (c - n) * .45 + V(0, 0, 1), (19 * k, 21 * k, 15 * k), blend=8, amp=1.3)
+    S.ball('mane', MANE, c + V(0, -8 * chest, 9), (15 * k, 18 * k * chest, 11), blend=8, amp=1.3)
+    S.ball('mane', MANE, w + (n - w) * .5 + V(0, 3, 0), (11 * k, 11 * k, 14 * k), blend=8, amp=1.3)
+
+
+def mane_lion(S, h, st):
+    mane_mass(S, h, st)
+    locks(S, h, 17, -6, 22.5, 6.2, 5, MANE + 2, skip_top=True, down=1.2)
+    locks(S, h, 15, -12, 23, 7.0, 10, MANE + 4, down=1.15)
+    for x, ln in ((-12, 13), (-4, 20), (4, 20), (12, 13)):
+        root = st['chest'] + V(x * .8, -17, 13)
+        S.cone('mane', MANE, root, root + V(x * .4, -ln, -1), 6.4, .4, blend=3, amp=.8)
+    h.cone(S, 'mane', MANE + 1, (0, 11, -3), (0, 23, -11), 6.0, .5, blend=2, amp=.8)                  # forelock
+    for x in (-1, 1):
+        h.cone(S, 'mane', MANE + 1, (x * 4, 10, -3), (x * 11, 21, -10), 5.0, .5, blend=2, amp=.8)
+
+
+def mane_king(S, h, st):
+    """The oldest lions: a mane that swallows the shoulders and hangs under the belly."""
+    mane_mass(S, h, st, 1.12, 1.18)
+    locks(S, h, 19, -6, 28, 6.2, 4, MANE + 2, skip_top=True, down=1.3)
+    locks(S, h, 17, -13, 28, 7.0, 10, MANE + 4, down=1.2)
+    for t, ln in ((0, 20), (.35, 15), (.65, 11)):
+        p = st['chest'] + (st['belly'] - st['chest']) * t
+        for x in (-7, 7):
+            root = p + V(x, -14, 4)
+            S.cone('mane', MANE, root, root + V(x * .2, -ln, -4), 6.0, .4, blend=3, amp=.8)
+    for x in (-1, 1):
+        S.ball('mane', MANE, st['hump'] + V(x * 9, -4, 1), (11, 12, 13), blend=6, amp=1.3)
+
+
+def mane_flowing(S, h, st):
+    """A wind-blown mane streaming back over the spine."""
+    mane_mass(S, h, st, .8, .75)
+    locks(S, h, 13, -6, 21, 4.8, 6, MANE + 2, skip_top=True)
+    back = st['hump']
+    for n, (x, y, ln) in enumerate(((0, 14, 40), (-7, 10, 36), (7, 10, 36), (-12, 2, 30), (12, 2, 30), (-12, -8, 24), (12, -8, 24), (0, 6, 46))):
+        a = h.at((x * .8, y * .9, -5))
+        w = np.sin(st['wag'] + n * 1.3)
+        mid = a + V(x * .5, 3 + w * 1.5, -ln * .45)
+        S.cone('mane', MANE + n % 3, a, mid, 5.0, 3.6, blend=2, amp=.5)
+        S.cone('mane', MANE + n % 3, mid, mid + V(x * .25, -3 - w * 3, -ln * .5), 3.6, .3, blend=1.5, amp=.5)
+
+
+def mane_curls(S, h, st):
+    """A temple guardian lion: rows of tight round curls."""
+    mane_mass(S, h, st, .9, .85)
+    for row, (z, rad, n, r) in enumerate(((-1, 17, 15, 4.0), (-6, 23, 18, 4.8), (-14, 21, 16, 4.8))):
+        for k, ang in enumerate(np.linspace(0, 2 * np.pi, n + 1)[:-1] + row * .2):
+            h.ball(S, 'mane', MANE + 1 + (k + row) % 4, (np.sin(ang) * rad, np.cos(ang) * rad * .95 - 2, z), (r, r, r), blend=.5)
+
+
+def mane_crest(S, h, st):
     for n, (z, y) in enumerate(((5, 17), (1, 22), (-4, 23), (-9, 20), (-13, 16))):
         h.cone(S, 'mane', MANE + n % 2, (0, 8, z), (0, y, z - 6), 3.6, .3, blend=1, amp=.4)
+    for n, t in enumerate((.1, .35, .6, .85)):
+        root = st['neck'] + (st['hump'] - st['neck']) * t + V(0, 9, 0)
+        S.cone('mane', MANE + n % 2, root, root + V(0, 9 - n, -7), 3.4, .3, blend=1, amp=.4)
 
 
-def mane_beard(S, h):
+def mane_beard(S, h, st):
     """A sage's beard and long brows."""
     for x, ln, r in ((0, 27, 4.2), (-4, 21, 3.4), (4, 21, 3.4)):
         h.chain(S, 'mane', MANE + 3, 1, (tuple(h.jaw((x * .7, -9, 9))), tuple(h.jaw((x, -9 - ln * .55, 12))), tuple(h.jaw((x * 1.5, -9 - ln, 9)))), (r, r * .7, .25), blend=1.2, amp=.5)
     for x in (-1, 1):
         h.chain(S, 'mane', MANE + 4, x, ((3.4, 6.2, 11.4), (10, 8.4, 10.6), (16, 5.0, 8), (18.5, -5, 6)), (2.0, 2.1, 1.4, .2), amp=.3)
-        h.chain(S, 'mane', MANE + 5, x, ((4.6, -5.2, 15.0), (10, -8.5, 15), (12, -18, 11)), (1.6, 1.1, .2), amp=.3)
+        h.chain(S, 'mane', MANE + 5, x, (tuple(h.m(4.6, -5.2, 15.0)), (10, -8.5, 15), (12, -18, 11)), (1.6, 1.1, .2), amp=.3)
 
 
-MANES = {'none': None, 'lion': mane_lion, 'crest': mane_crest, 'sage': mane_beard}
+MANES = {'none': None, 'lion': mane_lion, 'king': mane_king, 'flowing': mane_flowing, 'curls': mane_curls, 'crest': mane_crest, 'sage': mane_beard}
 
 
 def horn_jade(S, h):
@@ -612,35 +751,46 @@ def aura_pearl(S, st, B):
 
 AURAS = {'none': None, 'cloud': aura_cloud, 'orbs': aura_orbs, 'pearl': aura_pearl}
 
-TAILS = ('long', 'bushy', 'tufted', 'twin', 'bob')
+TAILS = tuple(TAIL_SHAPES)
 EYES_PLAIN = ('amber', 'gold', 'green', 'ice', 'copper', 'blind')
 EYES_SPIRIT = ('ruby', 'sapphire', 'topaz', 'amethyst')
 
 LAYERS = {
-    'build': list(BUILDS), 'head': list(HEADS), 'ears': list(EARS), 'eyes': [*EYES_PLAIN, *EYES_SPIRIT], 'fangs': list(FANGS),
+    'species': list(NATURE), 'body': list(FRAMES_OF), 'legs': list(LEGS), 'skull': list(SKULLS), 'build': list(BUILDS), 'ruff': list(RUFFS), 'ears': list(EARS), 'eyes': [*EYES_PLAIN, *EYES_SPIRIT], 'fangs': list(FANGS),
     'tail': list(TAILS), 'mane': list(MANES), 'horns': list(HORNS), 'brow': list(BROWS), 'neck': list(NECKS), 'back': list(BACKS),
     'guards': list(GUARDS), 'aura': list(AURAS), 'marks': ['none', 'king', 'scar', 'war_paint', 'ink_seal'],
 }
-SUPERNATURAL = {'eyes': set(EYES_SPIRIT), 'tail': {'twin'}, 'mane': {'sage', 'lion'}, 'horns': {'jade_horn', 'ox', 'antlers', 'demon'},
-                'brow': {'third_eye', 'talisman'}, 'back': {'crystals', 'flames'}, 'aura': {'cloud', 'orbs', 'pearl'}, 'fangs': {'tusks', 'saber'}}
+SUPERNATURAL = {'eyes': set(EYES_SPIRIT), 'tail': {'twin'}, 'mane': {'sage', 'curls', 'flowing'}, 'horns': {'jade_horn', 'ox', 'antlers', 'demon'},
+                'brow': {'third_eye', 'talisman', 'jewel', 'circlet'}, 'back': {'crystals', 'flames'}, 'aura': {'cloud', 'orbs', 'pearl'}, 'fangs': {'tusks', 'saber'}}
 
 
 def build(spec, st):
-    B = BUILDS[spec['build']]
+    body, legs, skull_q = FRAMES_OF[spec['body']], LEGS[spec['legs']], SKULLS[spec['skull']]
+    tail_len, tail_rad = TAIL_SHAPES[spec['tail']]
+    st = shaped(st, body['length'], legs['height'], tail_len)
+    B = dict(BUILDS[spec['build']])
+    for k in ('chest', 'hips', 'belly'):
+        B[k] *= body[k]
+    for k in ('limb', 'paw'):
+        B[k] *= legs[k]
+    B['hump'] = body['hump']
+    q = dict(skull_q, ear=.85 if spec['ears'] == 'small' else 1.0)
     S = Sculpt()
     torso(S, st, B)
     for i in (0, 1):
         leg(S, st, i, B, True)
         leg(S, st, i, B, False)
-    tail(S, st, B, spec['tail'])
-    h = Head(st)
+    tail(S, st, B, spec['tail'], tail_rad)
+    h = Head(st, q)
     skull(S, h)
-    HEADS[spec['head']](S, h)
+    RUFFS[spec['ruff']](S, h)
     EARS[spec['ears']](S, h)
-    for table, key in ((FANGS, 'fangs'), (MANES, 'mane'), (HORNS, 'horns'), (BROWS, 'brow')):
+    for table, key in ((FANGS, 'fangs'), (HORNS, 'horns'), (BROWS, 'brow')):
         if table[spec[key]]:
             table[spec[key]](S, h)
+    if MANES[spec['mane']]:
+        MANES[spec['mane']](S, h, st)
     for table, key in ((NECKS, 'neck'), (BACKS, 'back'), (GUARDS, 'guards'), (AURAS, 'aura')):
         if table[spec[key]]:
             table[spec[key]](S, st, B)
-    return dict(prims=S.prims, owner=S.owner, head=h.F, stance=st)
+    return dict(prims=S.prims, owner=S.owner, head=h.F, head_scale=h.scale, muzzle=h.muzzle, stance=st)

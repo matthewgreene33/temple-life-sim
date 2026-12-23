@@ -12,7 +12,12 @@ from boards import BG, MUTED, font  # noqa: E402
 
 LOOKS = {
     'plain': dict(marks='king'),
-    'dressed': dict(coat='white', belly='white', build='siberian', head='siberian', eyes='ice', marks='king', back='banners', neck='bell', guards='bracers'),
+    'lion': dict(species='lion'),
+    'cheetah': dict(species='cheetah'),
+    'jaguar': dict(species='jaguar'),
+    'cougar': dict(species='cougar'),
+    'ruby': dict(materials={'coat': 'ruby'}),
+    'dressed': dict(coat='white', belly='white', build='siberian', ruff='siberian', eyes='ice', marks='king', back='banners', neck='bell', guards='bracers'),
     'spirit': dict(coat='black', belly='smoke', materials={'stripes': 'living_flame'}, back='flames', horns='demon', aura='pearl', eyes='topaz'),
 }
 
