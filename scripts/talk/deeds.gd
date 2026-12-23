@@ -6,7 +6,8 @@ extends RefCounted
 
 const Data = preload("res://scripts/talk/talk_data.gd")
 const TASKS := ["dust", "guard", "distract", "fetch", "secret"]
-const SELLABLE := ["tell", "quiet", "dust", "guard", "distract", "fetch", "carry", "report", "back", "hand"]
+const Learning = preload("res://scripts/kungfu/learning.gd")
+const SELLABLE := ["form", "tell", "quiet", "dust", "guard", "distract", "fetch", "carry", "report", "back", "hand"]
 const PLEDGES := ["report", "sorry", "peace", "avoid", "stop", "tell", "back", "physician"]
 const DAY := 1440.0
 
@@ -75,6 +76,7 @@ func can(doer, asker, a: Dictionary) -> bool:
 			return not news_for(doer, asker, int(a.who)).is_empty() or sim.word._is_player(doer)
 		"report":
 			return not sim.word.is_authority(doer)
+		"form": return not Learning.meant(sim, doer, asker, str(a.get("id", ""))).is_empty()
 		"physician":
 			var patient = sim.by_id.get(int(a.who))
 			return patient != null and sim.outdoors.can_promise_care(doer, patient)
@@ -133,6 +135,9 @@ func cost(doer, asker, a: Dictionary) -> float:
 		"putback": return 0.25 + 0.3 * doer.tv("greed")
 		"stop": return 0.15 + 0.2 * doer.tv("pride")
 		"swear": return 0.15
+		"form":
+			var form: Dictionary = Learning.meant(sim, doer, asker, str(a.get("id", "")))
+			return 0.3 if form.is_empty() else Learning.price(sim, doer, asker, form)
 		"spar": return 0.3 - 0.2 * doer.tv("courage")
 	return 0.05
 
@@ -143,6 +148,9 @@ func worth(getter, giver, a: Dictionary) -> float:
 		"coin": return minf(1.2, (0.15 + 0.75 * getter.tv("greed")) * sqrt(float(a.get("n", 1))))
 		"favor": return 0.35 + 0.1 * getter.tv("ambition")
 		"dust": return 0.45
+		"form":
+			var form: Dictionary = Learning.meant(sim, giver, getter, str(a.get("id", "")))
+			return 0.0 if form.is_empty() else 0.15 + 0.2 * int(form.tier) * (0.4 + getter.tv("ambition"))
 		"putback": return 0.6
 		"quiet":
 			var inc := incident_of(a)
@@ -191,7 +199,7 @@ func commit(doer, asker, a: Dictionary, sincere := true, until := 180.0) -> bool
 		if not sincere and not sim.word._is_player(doer):
 			j.shirk = true
 		return book().agree(asker, doer, j)
-	if not sincere and a.a in ["coin", "hand", "favor"]:
+	if not sincere and a.a in ["coin", "hand", "favor", "form"]:
 		asker.add_grudge(doer, 0.1, "said yes and gave nothing")
 		return false
 	match a.a:
@@ -227,6 +235,9 @@ func commit(doer, asker, a: Dictionary, sincere := true, until := 180.0) -> bool
 			sim.outdoors.promise_care(doer, sim.by_id[int(a.who)])
 		"spar":
 			after.append({"kind": "spar", "a": asker.id, "b": doer.id})
+		"form":
+			var form: Dictionary = Learning.meant(sim, doer, asker, str(a.get("id", "")))
+			after.append({"kind": "lesson", "a": asker.id, "b": doer.id, "id": form.id, "until": sim.total_minutes + 90.0})
 		"favour":
 			sim.mode.favours._accept(a.f)
 		"stop":
@@ -394,11 +405,19 @@ func step() -> void:
 			races.erase(r)
 			pay(two if one.chores_done else one, one if one.chores_done else two, r.stakes)
 	for e in after.duplicate():
-		if e.kind != "spar" or sim.conversations.talking(e.a) or sim.conversations.talking(e.b):
+		if not e.kind in ["spar", "lesson"] or sim.conversations.talking(e.a) or sim.conversations.talking(e.b):
 			continue
-		after.erase(e)
 		var a = sim.by_id.get(e.a)
 		var b = sim.by_id.get(e.b)
+		if e.kind == "lesson":
+			# Two people who traded lessons give them one after the other.
+			if a == null or b == null or sim.total_minutes >= float(e.until):
+				after.erase(e)
+			elif a.goal_key != "kungfu:lesson" and b.goal_key != "kungfu:lesson" or a.activity != "train" and b.activity != "train":
+				after.erase(e)
+				Learning.begin(sim, b, a, str(e.id))
+			continue
+		after.erase(e)
 		if a == null or b == null or a.fight != null or b.fight != null or a.is_down() or b.is_down() or a.asleep or b.asleep:
 			continue
 		if a.tile.distance_to(b.tile) <= 4.0:

@@ -62,7 +62,9 @@ func enter(f) -> void:
 		f.school = Tech.pool(season_seed, style).school
 		f.style_name = str(style.get("name", ""))
 		var ident: int = int(f.who.id) if f.who != null and f.who.get("id") != null else hash(f.name)
-		f.techs = Tech.known_by(season_seed, style, ident, f.realm, f.wits, f.stolen)
+		var real: bool = f.gear != null and f.who.get("kungfu_learned") != null
+		f.techs = Tech.known_by(season_seed, style, ident, f.realm, f.wits, f.stolen + (f.who.kungfu_learned if real else []),
+			f.who.kungfu_carry if real else [])
 	place(f)
 
 
@@ -1160,7 +1162,7 @@ func _spots(seen: Dictionary, flaws: Dictionary, t: Dictionary, wits: float) -> 
 func _steal(d, seen: Dictionary, stolen: Array, t: Dictionary, wits: float, own: String) -> void:
 	if d == null or int(seen.get(t.id, 0)) < 4 or not t.has("school") or t.school == own:
 		return
-	if stolen.any(func(x): return x.id == t.id) or b.rng.randf() > 0.05 + wits * 0.12:
+	if stolen.any(func(x): return x.id == t.id) or d.kungfu_learned.any(func(x): return x.id == t.id) or b.rng.randf() > 0.05 + wits * 0.12:
 		return
 	stolen.append(Tech.copied(t))
 	b.say("%s has watched %s often enough to try it." % [d.short_name(), t.name], "insight")

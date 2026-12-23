@@ -3,6 +3,7 @@ extends RefCounted
 ## choosing partners, places, gatherings, witnesses and appraisal, rumours and gossip, and the
 ## special outcomes of library actions. One instance lives on the simulation as sim.minds.
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 
@@ -853,11 +854,11 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				if o.role == "prior" and o != d:
 					o.mind.feel("anger", 0.6)
 		"invent_technique":
-			var parts: Dictionary = p["technique_parts"]
-			var nm := "%s %s %s" % [parts["a"][rng.randi_range(0, parts["a"].size() - 1)], parts["b"][rng.randi_range(0, parts["b"].size() - 1)], parts["c"][rng.randi_range(0, parts["c"].size() - 1)]]
-			m.techniques.append(nm)
-			sim.log_event("%s names their new technique: [b]%s[/b]." % [sim.link(d), nm], true)
-			d.say(m.voiced("%s! Remember this name!" % nm))
+			var made: Dictionary = Learning.dream_up(sim, d)     # a real one, that works in a fight
+			if made.is_empty():
+				sim.log_event("%s works on a new technique until the sweat runs. Nothing comes." % sim.link(d), false)
+			else:
+				d.say(m.voiced("%s! Remember this name!" % made.name))
 			if rng.randf() < 0.3:
 				d.take_hit("bruise", 0.1)
 		"stone_head":

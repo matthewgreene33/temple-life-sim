@@ -7,6 +7,7 @@ extends RefCounted
 ## An idea: {i: intent, join: "and|but|because|if|else", re: {n, k} what it answers, <slot>: value,
 ##           mean: false when it is not sincere, secret: true, behalf: id of who it speaks for}
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const JOINS := [["and", "and"], ["but", "but"], ["because", "because"], ["if", "if"], ["or else", "else"]]
@@ -404,6 +405,8 @@ func _claim(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pr
 
 func _sources(sp, li, c: Dictionary) -> Array:
 	var out := [["Just say it", ""], ["I saw it", "saw"], ["I think so (honest guess)", "think"], ["I think so (I know better)", "think_lie"]]
+	if str(c.get("src", "")) == "told:%d" % li.id:
+		out.append(["You told me", c.src])
 	for r in people(sp, li, false, false):
 		out.append(["%s told me" % r[0], "told:%d" % r[1]])
 	return out
@@ -651,6 +654,12 @@ func _act(out: Array, d: Dictionary, s: String, doer, asker, sp, li, prefix: Arr
 				out.append(_field(path + ["msg", "i"], "Message", kinds.map(func(i): return [i.label, i.id]), msg.get("i") if msg is Dictionary else null, needed))
 				if msg is Dictionary and msg.has("i"):
 					out.append_array(fields(msg, asker, target, {}, path + ["msg"]))
+		"form":
+			var forms: Array = Learning.teachable(sim, doer, asker) if doer == sp else Learning.heard_of(sim, doer, asker)
+			var rows_f: Array = forms.map(func(f): return ["%s (%s)" % [f.name, Learning.Tech.tier_of(f).name], f.id])
+			if doer == li:
+				rows_f.push_front(["Whatever they think I am ready for", ""])
+			out.append(_field(path + ["id"], "Which", rows_f, a.get("id"), needed))
 		"stop":
 			out.append(_field(path + ["what"], "What", Data.rows("stops").map(func(r): return [r.label, r.id]), a.get("what"), needed))
 
@@ -680,6 +689,8 @@ func act_kinds(doer, asker, sp, li, s: String, advice: bool, prefix: Array) -> A
 	out.append(["Keep quiet", {"a": "quiet"}])
 	if prefix.is_empty() and doer == li:
 		out.append(["Carry a message to somebody", {"a": "carry"}])
+	if not Learning.teachable(sim, doer, asker).is_empty():
+		out.append(["Teach a technique", {"a": "form"}])
 	out.append(["Eat the evening meal together", {"a": "dinner"}])
 	if free and not t.open_times(sp, li).is_empty():
 		out.append(["Meet somewhere", {"a": "meet"}])

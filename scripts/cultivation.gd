@@ -19,6 +19,7 @@ extends RefCounted
 ## Per-person state lives on the disciple (skills, realm, layer, qi, meridians, techniques,
 ## deviation) so the inspect panel and other systems can read it. This object holds the rules.
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const TrainingStations = preload("res://scripts/training_stations.gd")
 ## Training at the Elder's chosen station while they lead the drill (elders.gd under_drill).
 const DRILL_BONUS := 1.5
@@ -338,6 +339,8 @@ func on_activity(d, act: String, m: float) -> void:
 		var mult := learn_mult(d, act) * BASE_RATE * practice_minutes
 		for k in weights.keys():
 			practise(d, k, float(weights[k]) * mult)
+	if act == "train":
+		Learning.practise(sim, d, m)
 	if act == "train" and not sim.social_threads_enabled:
 		var mate = training_partner(d)
 		if mate != null:
@@ -620,6 +623,11 @@ func _teach_tick(t, m: float) -> void:
 	if not teachable.is_empty() and rng.randf() < 0.15 + 0.2 * t.tv("kindness"):
 		var id: String = teachable[rng.randi_range(0, teachable.size() - 1)]
 		study(s, id, 0.5, t)
+	# And one of the school's fighting techniques, for whoever is sweating over the basics.
+	if s.activity == "train" and s.goal_key != "kungfu:lesson" and rng.randf() < 0.3 + 0.3 * t.tv("kindness"):
+		var form: Dictionary = Learning.meant(sim, t, s, "")
+		if not form.is_empty() and Learning.price(sim, t, s, form) < 0.4:
+			Learning.lesson(sim, t, s, form.id)
 
 
 # ---------------------------------------------------------------- techniques

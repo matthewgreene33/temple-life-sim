@@ -3,6 +3,7 @@ extends "res://tests/lib/test_case.gd"
 
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
 const Tech = preload("res://scripts/kungfu/technique.gd")
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const Arena = preload("res://scripts/kungfu/arena.gd")
 const Flow = preload("res://scripts/kungfu/flow.gd")
 const R = preload("res://scripts/battle/atb_rules.gd")
@@ -297,3 +298,124 @@ func test_a_senior_lets_a_junior_strike_first() -> void:
 		assert_false(b.result.is_empty())
 	var even = _fight(4)
 	assert_false(even.flow.gives_way(even.fighters[0]), "equals owe each other nothing")
+
+
+# ---------------------------------------------------------------- learning and making
+
+func _yard() -> Array:
+	var s = H.start(tree, 4242)
+	s.mode.set_watch(false)
+	var p = s.mode.player
+	var n = s.cast.filter(func(d): return d != p and d.age >= 18 and d.role == "outer")[0]
+	var i := 0
+	for d in [p, n]:
+		d._abort()
+		d.asleep = false
+		d.realm = 1
+		d.energy = 1.0
+		d.tile = s.map.BOARD_FRONT + Vector2i(0, i)
+		d.sync_pos()
+		i += 1
+	return [s, p, n]
+
+
+func test_a_lesson_passes_a_technique_and_its_flaw() -> void:
+	var y := _yard()
+	var s = y[0]
+	var p = y[1]
+	var n = y[2]
+	var list: Array = Learning.teachable(s, n, p)
+	assert_true(not list.is_empty(), "they know something you do not")
+	var t: Dictionary = list.back()
+	var days := 0
+	while Learning.find(s, p, t.id).is_empty() and days < 12:
+		p.kungfu_half.get(t.id, {}).erase("day")      # another day
+		Learning.lesson(s, n, p, t.id)
+		days += 1
+	assert_true(days >= 2 and days < 12, "it takes more than one lesson (%d)" % days)
+	assert_eq(int(Learning.find(s, p, t.id).from), n.id)
+	assert_true(p.kungfu_flaws.has(t.id), "they told you its flaw")
+	assert_true(p.kungfu_half.is_empty())
+	assert_true(Learning.carried(s, p).size() <= 2 * Tech.room(float(p.skills.scripture)))
+	H.stop(s)
+
+
+func test_one_lesson_a_day_and_training_alone_finishes_it() -> void:
+	var y := _yard()
+	var t: Dictionary = Learning.teachable(y[0], y[2], y[1]).back()
+	assert_false(Learning.lesson(y[0], y[2], y[1], t.id))
+	var after_one: float = y[1].kungfu_half[t.id].p
+	Learning.lesson(y[0], y[2], y[1], t.id)
+	assert_eq(float(y[1].kungfu_half[t.id].p), after_one, "their hands need the night")
+	Learning.practise(y[0], y[1], 1000.0)
+	assert_false(Learning.find(y[0], y[1], t.id).is_empty())
+	H.stop(y[0])
+
+
+func test_asking_for_a_lesson_in_talk_leads_to_one() -> void:
+	var y := _yard()
+	var s = y[0]
+	var p = y[1]
+	var n = y[2]
+	var act := {"a": "form", "id": ""}
+	var kinds: Array = s.conversations.pieces.act_kinds(n, p, p, n, "act", false, [])
+	assert_true(kinds.any(func(r): return r[1].a == "form"), "it is there to be asked for")
+	assert_eq(s.conversations.pieces.idea_problem({"i": "request", "act": act}, p, n, {}), "")
+	assert_true(s.conversations.deeds.commit(n, p, act))
+	s.conversations.deeds.step()
+	assert_eq(p.goal_key, "kungfu:lesson")
+	assert_eq(n.goal_key, "kungfu:lesson")
+	H.advance(s, 33)
+	assert_eq(p.kungfu_half.size() + p.kungfu_learned.size(), 1, "half an hour later you have some of it")
+	H.stop(s)
+
+
+func test_heaven_goes_to_one_heir() -> void:
+	var y := _yard()
+	var t: Dictionary = Tech.pool(int(y[0].season_seed), y[2].style).techs.filter(func(x): return x.tier == 4)[0].duplicate(true)
+	y[1].realm = 3
+	y[2].realm = 3
+	assert_true(Learning.can_teach(y[0], y[2], y[1], t))
+	y[2].kungfu_heir = y[0].cast.filter(func(d): return not d in [y[1], y[2]])[0].id
+	assert_false(Learning.can_teach(y[0], y[2], y[1], t))
+	H.stop(y[0])
+
+
+func test_you_make_one_from_pieces_you_have_and_always_know_its_flaw() -> void:
+	var y := _yard()
+	var s = y[0]
+	var p = y[1]
+	var have := Learning.mastered(s, p)
+	var made := {}
+	for st in have.stance:
+		for sp in have.step:
+			for sk in have.strike:
+				var q := {"stance": st, "step": sp, "strike": sk, "qi": "none"}
+				q.flaw = Learning.flaws_for(q)[0]
+				if made.is_empty() and Learning.problem(s, p, q) == "":
+					made = q
+	assert_true(not made.is_empty())
+	var wrong := made.duplicate()
+	wrong.stance = Data.rows("stances").filter(func(r): return not have.stance.has(r.id))[0].id
+	assert_true(Learning.problem(s, p, wrong) != "", "not from a stance you never learned")
+	s.mode.act("kungfu_make", [made, "Grandmother [b]Closes the Door"])
+	assert_true(p.kungfu_learned.is_empty(), "it takes an hour")
+	H.advance(s, 62)
+	assert_eq(p.kungfu_learned.size(), 1)
+	var t: Dictionary = p.kungfu_learned[0]
+	assert_false("[" in t.name)
+	assert_true(p.kungfu_flaws.has(t.id))
+	assert_true(Learning.problem(s, p, made) != "", "one a day")
+	s.mode.act("kungfu_carry", [[t.id]])
+	assert_true(Learning.carried(s, p).any(func(x): return x.id == t.id))
+	H.stop(s)
+
+
+func test_disciples_make_real_ones_too() -> void:
+	var y := _yard()
+	var t := Learning.dream_up(y[0], y[2])
+	assert_false(t.is_empty())
+	assert_eq(int(t.by), y[2].id)
+	assert_true(t.name in y[2].mind.techniques)
+	assert_true(Learning.dream_up(y[0], y[2]).is_empty(), "not twice in a day")
+	H.stop(y[0])
