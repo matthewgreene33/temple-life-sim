@@ -336,12 +336,16 @@ def ear_shape(S, h, w, tall, tuft=False, notch=False):
         w *= h.ear
         tall_ = tall - (1 - h.ear) * 6
         base, top = (x * 7.6, 8.4, -2.0), (x * (9.4 + tall_ * .12), 12.2 + tall_, -2.4)
+        if notch and x > 0:                              # torn: the ear stops short and splits into two ragged points
+            mid = tuple((p + q) / 2 for p, q in zip(base, top))
+            h.cone(S, 'ear', EAR, base, mid, w, w * .85, blend=1.0, amp=.2)
+            for dx, dy in ((-2.6, 4.6), (2.8, 1.8)):
+                h.cone(S, 'ear', EAR, (mid[0] + dx * .5, mid[1], mid[2]), (mid[0] + dx, mid[1] + dy, mid[2]), w * .45, w * .12, blend=.3, amp=.2)
+            continue
         h.cone(S, 'ear', EAR, base, top, w, w * .62, blend=1.0, amp=.2)
         h.cone(S, 'ear_in', EAR_IN, (x * 8.3, 10.2, .6 + w * .25), (x * (9.3 + tall * .1), 11.9 + tall * .8, .2), w * .40, w * .20, blend=.3)
         if tuft:
             h.cone(S, 'ruff', EAR, top, (x * (12 + tall * .2), 20 + tall * 1.5, -3), 2.0, .2, blend=1, amp=.3)
-        if notch and x > 0:
-            h.cone(S, 'scarcut', EAR_IN + 1, (x * 12.0, 15.5, .5), (x * 14.0, 19.0, -1), 1.6, 1.2)
 
 
 EARS = {'round': lambda S, h: ear_shape(S, h, 4.7, 1.2), 'tall': lambda S, h: ear_shape(S, h, 4.2, 4.6),
@@ -700,21 +704,7 @@ def shackles(S, st, B):
 GUARDS = {'none': None, 'bracers': bracers, 'wraps': wraps, 'shackles': shackles}
 
 
-def aura_pearl(S, st, B):
-    """The flaming pearl, circling the shoulders with a tail of living fire behind it."""
-    a = st['wag']
-    at = lambda t: st['chest'] + V(42 * np.cos(t), 26 + 4 * np.sin(2 * t), 32 * np.sin(t))
-    S.ball('orb', EXTRA + 122, at(a), (7.5, 7.5, 7.5))
-    for k in range(5):
-        p, q = at(a - .17 * k), at(a - .17 * (k + 1))
-        lift = V(0, 2.4 * np.sin(B['phase'] * 2 + k * 1.7), 0)
-        S.cone('fx_flame', EXTRA + 123, p + (V(0, 0, 0) if k == 0 else lift), q + lift, 7.0 - 1.3 * k, 5.6 - 1.3 * k + .2, blend=2.5)
-    for n, (dx, ln) in enumerate(((0, 19), (-.8, 13), (.8, 13))):
-        d = unit(V(dx, 1, -.2))
-        S.cone('fx_flame', EXTRA + 124, at(a) + d * 5, at(a) + d * (5 + ln * (1 + .2 * np.sin(B['phase'] * 2 + n * 2))), 3.6, .2, blend=2)
-
-
-AURAS = {'none': None, 'orbs': effects.spirit_orbs, 'pearl': aura_pearl}
+AURAS = {'none': None, 'orbs': effects.spirit_orbs}
 
 TAILS = tuple(TAIL_SHAPES)
 EYES_PLAIN = ('amber', 'gold', 'green', 'ice', 'copper', 'blind')
@@ -728,7 +718,7 @@ LAYERS = {
     'guards': list(GUARDS), 'paws': list(PAWS), 'aura': list(AURAS), 'marks': ['none', 'king', 'scar', 'war_paint', 'ink_seal'],
 }
 SUPERNATURAL = {'eyes': set(EYES_SPIRIT), 'eye_style': {'glow', *eyes.SPIRIT}, 'tail': {'twin'}, 'mane': {'sage', 'curls', 'flowing'}, 'horns': {'jade_horn', 'ox', 'antlers', 'demon'},
-                'brow': {'third_eye', 'talisman', 'jewel', 'circlet'}, 'back': {'crystals', 'flames'}, 'aura': {'orbs', 'pearl'}, 'fangs': {'tusks', 'saber'}}
+                'brow': {'third_eye', 'talisman', 'jewel', 'circlet'}, 'back': {'crystals', 'flames'}, 'aura': {'orbs'}, 'fangs': {'tusks', 'saber'}}
 
 
 def build(spec, st):

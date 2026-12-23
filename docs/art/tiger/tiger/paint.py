@@ -11,6 +11,7 @@ from . import anatomy as A, eyes
 from .anatomy import LAYERS, SUPERNATURAL, EYE_AT, EYE_R, EYES, HEAD_SCALE
 from .motion import STANCES, ANIMS, pose, stance as moving
 
+OUTLINE = (20, 14, 16)
 SIZE, PIVOT, SCALE = (464, 320), (232, 250), 1.66
 FACINGS = {'down': 0, 'left': -90, 'right': 90, 'up': 180, 'battle': -28}
 FRAMES = 6
@@ -463,7 +464,6 @@ def render(s=None, facing='battle'):
     for name in ('wrap', 'paper', 'tassel', 'dark', 'nose', 'mouth', 'tongue'):
         put(own == name, PLAIN['white_cloth' if name == 'wrap' else name])
     put(own == 'ear_in', ramp('2a1014 2a1014 4a1c22 7a3038 a05a5c bc8078 bc8078'))
-    put(own == 'scarcut', ramp('000000 000000 000000 000000 000000 000000 000000'))
     paper = own == 'paper'
     rgb[paper & (np.abs(hx) < .8) & (np.mod(hy, 3.0) < 1.4) & ~ink] = (172, 24, 20)
 
@@ -492,6 +492,9 @@ def render(s=None, facing='battle'):
             rgb[m & ink] = colours[1]
         else:
             put(m, colours)
+
+    # ---- one black line round the whole animal, whatever it is made of; only things that give off light go without
+    rgb[c['border'] & cov & ~np.isin(own, ('flame', *AP.GLOWING))] = OUTLINE
 
     # ---- face: nose, mouth line, whisker spots, eyes, marks
     skin = onhead & np.isin(own, ('muzzle', 'jaw'))

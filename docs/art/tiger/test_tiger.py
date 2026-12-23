@@ -49,7 +49,7 @@ for sp in NATURE:
 for sp in ('cougar', 'cheetah', 'lion'):
     for a, (n, _) in ANIMS.items():
         for i in (0, n // 2):
-            check(sp, 'right', species=sp, materials={'coat': 'living_flame'}, aura='pearl', anim=a, frame=i)
+            check(sp, 'right', species=sp, materials={'coat': 'living_flame'}, anim=a, frame=i)
         check(sp, 'battle', species=sp, materials={'coat': 'living_darkness'}, aura='orbs', back='crystals', anim=a, frame=n // 2)
 for stance in STANCES:
     check('fire', 'right', species='cheetah', materials={'coat': 'living_flame'}, stance=stance)

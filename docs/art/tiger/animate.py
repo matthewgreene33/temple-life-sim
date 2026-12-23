@@ -20,7 +20,7 @@ LOOKS = {
     'fire': dict(species='lion', materials={'coat': 'living_flame'}),
     'thunder': dict(materials={'coat': 'thunder'}),
     'dressed': dict(coat='white', belly='white', build='siberian', ruff='siberian', eyes='ice', marks='king', back='banners', neck='bell', guards='bracers'),
-    'spirit': dict(coat='black', belly='smoke', materials={'stripes': 'living_flame'}, back='flames', horns='demon', aura='pearl', eyes='topaz'),
+    'spirit': dict(coat='black', belly='smoke', materials={'stripes': 'living_flame'}, back='flames', horns='demon', eyes='topaz'),
 }
 
 
