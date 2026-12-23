@@ -49,7 +49,7 @@ def head(**kw):
     s = P.spec(**kw)
     cam = S3.Camera(*P.SIZE, P.PIVOT, yaw=0, pitch=24, scale=P.SCALE, ss=1)
     x, y = (cam.to_cam(build(s)['head'].c)[:2] * [P.SCALE, -P.SCALE] + np.array(P.PIVOT)).astype(int)
-    return Image.fromarray(P.render(s, 'down'), 'RGBA').crop((x - 44, y - 58, x + 44, y + 40))
+    return Image.fromarray(P.render(s, 'down'), 'RGBA').crop((x - 44, y - 58, x + 44, y + 44))
 
 
 def main():
@@ -82,6 +82,15 @@ def main():
              ('Quills', dict(back='quills')), ('War flags', dict(back='banners')), ('Stone', dict(growth='stone'))]
     board(os.path.join(out, 'back.png'), 'BACK PIECES, REBUILT',
           [(n, [('facing you', full(**kw)), ('side', full('left', **kw)), ('from behind', full('up', **kw))]) for n, kw in kinds], 3, (360, 400))
+    face = lambda key, names: [(label(n), head(**{key: n}, **({'mane': 'white'} if key in ('cheek_fur', 'hair') else {}))) for n in names]
+    board(os.path.join(out, 'face.png'), 'FACE ACCESSORIES', [
+        ('Put together', [(n, head(**kw)) for n, kw in (('cool', dict(eyewear='sunglasses', mouth='grass_stalk', outfit='vest', gi='black_cloth')),
+                                               ('old master', dict(eyewear='spectacles', mouth='pipe', cheek_fur='muttonchops', brows='long', mane='white')),
+                                               ('brawler', dict(marks='scar', mouth='tusks', jewellery='nose_ring', gloves='wraps', stance='guard')))]),
+        ('Cheek fur and forelocks', face('cheek_fur', P.LAYERS['cheek_fur'][1:]) + face('hair', ('forelock', 'bangs'))),
+        ('In the mouth', face('mouth', P.LAYERS['mouth'][1:])),
+        ('Eyes and jewels', face('eyewear', P.LAYERS['eyewear'][1:]) + face('jewellery', P.LAYERS['jewellery'][1:])),
+        ('Marks and paint', face('marks', P.LAYERS['marks'][1:]))], 3, (360, 340))
 
 
 if __name__ == '__main__':

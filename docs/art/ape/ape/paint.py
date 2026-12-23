@@ -80,11 +80,11 @@ EYE_COLOURS = {'amber': ((128, 72, 26), (214, 140, 40)), 'brown': ((46, 28, 20),
                'green': ((48, 70, 30), (132, 170, 60)), 'blind': ((150, 156, 164), (214, 220, 224)), 'blood': ((96, 8, 8), (222, 36, 24))}
 # surfaces that take a material, and what they are when left alone
 SLOTS = ('coat', 'mane', 'skin', 'nails', 'eyes', 'growth', 'horns', 'cloth', 'trim', 'wood', 'flame', 'gi', 'belt', 'glove', 'cuff', 'guru', 'wrap', 'straw', 'banner', 'feather', 'petal', 'quill', 'crystal', 'stem', 'cap', 'cloud', 'orb',
-         'tiger', 'robe', 'vest', 'drip', 'drip_skin', 'moss', 'crust', 'gills')
-DEFAULTS = {'growth': 'stone_slab', 'trim': 'gold', 'guru': 'jade', 'crystal': 'diamond'}
+         'tiger', 'robe', 'vest', 'drip', 'drip_skin', 'moss', 'crust', 'gills', 'ivory', 'stalk', 'seed', 'ember', 'smoke', 'tongue', 'leather', 'jewel', 'shades')
+DEFAULTS = {'growth': 'stone_slab', 'trim': 'gold', 'guru': 'jade', 'jewel': 'ruby', 'crystal': 'diamond'}
 NATURAL_MATERIALS = ('gold', 'silver', 'bronze', 'jade', 'ruby', 'sapphire', 'amethyst', 'royal_sapphire', 'stone_slab', 'pure_ice')
 OWNER_SLOT = {'fur': 'coat', 'mane': 'mane', 'face': 'skin', 'skin': 'skin', 'ridge': 'skin', 'stripe': 'skin', 'iron': 'iron', 'hollow': 'skin', 'nail': 'nails',
-              'claw': 'nails', 'growth': 'growth', 'horn': 'horns', 'cloth': 'cloth', 'trim': 'trim', 'gi': 'gi', 'belt': 'belt', 'wrap': 'wrap', 'straw': 'straw', 'banner': 'banner', 'feather': 'feather', 'petal': 'petal', 'quill': 'quill', 'crystal': 'crystal', 'stem': 'stem', 'cap': 'cap', 'cloud': 'cloud', 'orb': 'orb', 'tiger': 'tiger', 'robe': 'robe', 'vest': 'vest', 'drip': 'drip', 'drip_skin': 'drip_skin', 'moss': 'moss', 'crust': 'crust', 'gills': 'gills', 'glove': 'glove', 'cuff': 'cuff', 'guru': 'guru',
+              'claw': 'nails', 'growth': 'growth', 'horn': 'horns', 'cloth': 'cloth', 'trim': 'trim', 'gi': 'gi', 'belt': 'belt', 'wrap': 'wrap', 'straw': 'straw', 'banner': 'banner', 'feather': 'feather', 'petal': 'petal', 'quill': 'quill', 'crystal': 'crystal', 'stem': 'stem', 'cap': 'cap', 'cloud': 'cloud', 'orb': 'orb', 'tiger': 'tiger', 'robe': 'robe', 'vest': 'vest', 'drip': 'drip', 'drip_skin': 'drip_skin', 'moss': 'moss', 'crust': 'crust', 'gills': 'gills', 'ivory': 'ivory', 'stalk': 'stalk', 'seed': 'seed', 'ember': 'ember', 'smoke': 'smoke', 'tongue': 'tongue', 'leather': 'leather', 'jewel': 'jewel', 'shades': 'shades', 'glove': 'glove', 'cuff': 'cuff', 'guru': 'guru',
               'wood': 'wood', 'flame': 'flame'}
 for _n in range(4):
     OWNER_SLOT[f'finger{_n}'] = 'skin'
@@ -115,7 +115,7 @@ def roll(rng, supernatural=False):
     pick = lambda seq: seq[int(rng.integers(len(seq)))]
     kw = dict(coat=pick(['umber', 'black', 'russet', 'grey', 'golden', 'white', 'cream']), skin=pick(['slate', 'black', 'tan', 'pink', 'blue', 'red', 'pale']))
     rare = {'hair': .7, 'beard': .2, 'moustache': .15, 'brows': .45, 'tail': .4, 'tufts': .3, 'headwear': .35, 'back': .25, 'neck': .3,
-            'waist': .25, 'outfit': .3, 'gloves': .25, 'horns': .5, 'aura': .35, 'growth': .1, 'arm_count': .1, 'saddle': .2}
+            'waist': .25, 'outfit': .3, 'cheek_fur': .3, 'mouth': .25, 'eyewear': .18, 'jewellery': .18, 'marks': .22, 'gloves': .25, 'horns': .5, 'aura': .35, 'growth': .1, 'arm_count': .1, 'saddle': .2}
     for layer, choices in LAYERS.items():
         if layer == 'stance':
             continue
@@ -288,6 +288,16 @@ def render(s=None, facing='battle'):
             put(mask, PLAIN['iron'])
         elif slot == 'flame':
             put(mask, PLAIN['flame_red'])
+        elif slot in ('ivory', 'seed', 'stalk', 'ember', 'smoke', 'tongue', 'leather'):
+            put(mask, PLAIN[{'ivory': 'white_cloth', 'seed': 'straw', 'stalk': 'green_cloth', 'ember': 'flame_red',
+                             'smoke': 'cloud', 'tongue': 'cap', 'leather': 'black_cloth'}[slot]])
+        elif slot == 'shades':                       # near-black glass with a slanted glint on each lens
+            rgb[mask] = (18, 20, 30)
+            rgb[mask & (y < .2)] = (34, 44, 70)
+            slant = x + 1.1 * y - np.sign(x) * 4.9
+            rgb[mask & (slant > -.2) & (slant < 1.5) & (y > -.6)] = (196, 224, 255)
+            rgb[mask & (slant > 2.3) & (slant < 3.1) & (y > 0)] = (120, 160, 210)
+            rgb[mask & ink] = (8, 8, 12)
         elif slot == 'gills':
             put(mask, PLAIN['horn'])
         elif slot == 'wrap':
@@ -353,6 +363,29 @@ def render(s=None, facing='battle'):
         ny = -3.0 if muzzle == 'snub' else -3.9
         nz = {'long': 18.0, 'short': 12.0, 'snub': 14.0}.get(muzzle, 14.0)
         rgb[face & (z > nz) & (((ax - 2.3) / 1.15) ** 2 + ((y - ny) / .8) ** 2 < 1)] = skin_edge
+
+    # ---- marks painted on the bare face
+    mark = s['marks']
+    if mark != 'none':
+        bare = face & np.isin(own, ('face', 'ridge', 'stripe'))
+        def daub(where, colour):
+            rgb[bare & where & ~ink] = colour
+        if mark == 'scar':                              # one clean slash from brow to cheek, through the eye
+            slash = (face | (cov & (own == 'eye'))) & (np.abs(x - (5.0 + .26 * y)) < .65) & (y > -8) & (y < 9)
+            rgb[slash] = (236, 176, 160)
+        elif mark == 'war_paint':
+            daub((ax > 2.6) & (ax < 11) & (np.abs(y + 2.6 + .25 * ax - 1.2) < .85), (196, 40, 30))
+            daub((ax > 3.2) & (ax < 11) & (np.abs(y + 5.6 + .25 * ax - 1.2) < .75), (196, 40, 30))
+            daub((ax < 1.1) & (y > -2) & (y < 9), (196, 40, 30))
+        elif mark == 'opera_mask':                     # white round the eyes, red flare to the brow
+            ring = ((ax - 5.0) / 4.6) ** 2 + ((y - 1.0) / 4.8) ** 2
+            daub(ring < 1, (236, 232, 220))
+            daub((ring >= 1) & (ring < 1.45), (30, 24, 28))
+            daub((ax < 1.6 + np.maximum(0, y - 3) * .5) & (y > -3), (200, 34, 34))
+            daub((ax > 2) & (np.abs(y - 4.4 - .5 * (ax - 2)) < 1.0) & (ax < 9), (200, 34, 34))
+        else:
+            dots = (np.sin(x * 2.3) * np.sin(y * 2.7 + z) > .55) & (y < -1) & (y > -8)
+            daub(dots, SKINS[s['skin']][1])
 
     # ---- eyes
     gem = s['materials'].get('eyes') or (s['eyes'] if s['eyes'] in SUPERNATURAL['eyes'] else None)

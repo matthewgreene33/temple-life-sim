@@ -942,6 +942,120 @@ def back_mushrooms(S, st, B):
         S.ball('cap', TORSO + 220 + k, top + V(0, r * .46, 0), (r * .62, r * .34, r * .62), blend=3)
 
 
+# ---------------------------------------------------------------- face accessories
+MUZZLE_REACH = {'mandrill': 4.6, 'baboon': 5.4, 'chimpanzee': -2.2, 'orangutan': -2.2, 'macaque': -2.2, 'snub_nosed': -1.0}
+
+
+def hair_forelock(S, h):
+    crown_sagittal(S, h)
+    chain(S, h, 'mane', 1, ((0, 13, 3), (1, 15, 12), (5, 9, 15), (7, 4, 14)), (3.6, 3.4, 2.2, .3), blend=1.0, amp=.4, grp=HEAD + 70)
+
+
+def hair_bangs(S, h):
+    for x in (-9, -5.4, -1.8, 1.8, 5.4, 9):
+        chain(S, h, 'mane', 1, ((x * .8, 13, 4), (x, 10.5, 11), (x * 1.08, 6.6, 12.6)), (2.8, 2.6, .7), blend=.8, amp=.4, grp=HEAD + 71)
+
+
+def muttonchops(S, h):
+    for x in (-1, 1):
+        chain(S, h, 'mane', x, ((11, 1, 1), (13, -7, 5), (10, -13, 7)), (3.6, 5.2, 2.2), blend=1.5, amp=.6, grp=HEAD + 72)
+        chain(S, h, 'mane', x, ((13, -7, 5), (19, -12, 1)), (4.0, .4), blend=1.0, amp=.5, grp=HEAD + 72)
+
+
+def cheek_fluff(S, h):
+    for x in (-1, 1):
+        for y, z, r in ((-4, 4, 4.8), (-8.5, 3, 4.0), (-2, -1, 4.2)):
+            h.ball(S, 'mane', HEAD + 73, (x * 12, y, z), (r, r, r * .85), blend=2, amp=.9)
+
+
+def cheek_whiskers(S, h):
+    for x in (-1, 1):
+        for y in (3, -2, -7):
+            chain(S, h, 'mane', x, ((10, y, 3), (23, y * 1.7 + 1, -1)), (2.6, .2), blend=.6, amp=.3, grp=HEAD + 74)
+
+
+def mouth_z(h):
+    return 15.2 + h.reach
+
+
+def fangs(S, h):
+    z = mouth_z(h)
+    for x in (-1, 1):
+        chain(S, h, 'ivory', x, ((3.6, -8.4, z - .4), (4.0, -13.6, z)), (1.5, .2), blend=.2, grp=HEAD + 75)
+
+
+def tusks(S, h):
+    z = mouth_z(h)
+    for x in (-1, 1):
+        chain(S, h, 'ivory', x, ((4.8, -10, z - 1.5), (8.6, -8.4, z), (10, -3.4, z - .6)), (2.0, 1.4, .25), blend=.2, grp=HEAD + 76)
+
+
+def grass_stalk(S, h):
+    z = mouth_z(h)
+    chain(S, h, 'stalk', 1, ((2.5, -9.4, z - 1), (11, -12, z + 3), (18, -11, z + 2)), (.9, .75, .6), grp=HEAD + 77)
+    chain(S, h, 'seed', 1, ((18, -11, z + 2), (23, -9, z + 1)), (1.9, .4), grp=HEAD + 78)
+
+
+def pipe(S, h):
+    z = mouth_z(h)
+    chain(S, h, 'wood', 1, ((2.5, -9.4, z - 1), (8, -13, z + 3), (13, -13.5, z + 4)), (1.0, 1.0, 1.3), grp=HEAD + 79)
+    chain(S, h, 'wood', 1, ((13, -14, z + 4), (13.6, -9.5, z + 4)), (2.2, 2.9), grp=HEAD + 80)
+    h.ball(S, 'ember', HEAD + 81, (13.6, -8.8, z + 4), (1.9, .9, 1.9))
+    for dx, dy, r in ((1.5, -3.5, 1.3), (3.5, .5, 1.8), (2.0, 5.5, 2.3)):
+        h.ball(S, 'smoke', HEAD + 82, (13.6 + dx, dy, z + 3), (r, r, r))
+
+
+def tongue_out(S, h):
+    z = mouth_z(h)
+    chain(S, h, 'tongue', 1, ((0, -9.6, z - 2.5), (1.2, -13, z + .4), (2.0, -15.5, z + .6)), (2.2, 2.4, 1.9), grp=HEAD + 83)
+
+
+def ring_of(S, h, mat, grp, c, rx_, ry_, r, plane='xy'):
+    pts = [(c[0] + rx_ * np.cos(a), c[1] + ry_ * np.sin(a), c[2]) for a in np.linspace(0, 2 * np.pi, 13)]
+    for a, b in zip(pts, pts[1:]):
+        h.cone(S, mat, grp, a, b, r, r)
+
+
+def eyepatch(S, h):
+    h.ball(S, 'leather', HEAD + 84, (4.7, 1.3, 11.4), (3.7, 3.5, 1.8))
+    chain(S, h, 'leather', 1, ((-12.5, 8.5, -1), (-7, 8.0, 10), (2.0, 4.0, 12.8), (7.0, -.5, 12.2), (11, -2.5, 5), (13, -2, -3)),
+          (.85,) * 6, grp=HEAD + 85)
+
+
+def spectacles(S, h):
+    for x in (-1, 1):
+        ring_of(S, h, 'trim', HEAD + 86, (x * 4.7, .9, 13.4), 3.4, 3.2, .7)
+        chain(S, h, 'trim', x, ((8.1, 1.4, 13.2), (12.6, 2.0, 5), (13.6, 1.6, -2)), (.6, .6, .6), grp=HEAD + 86)
+    chain(S, h, 'trim', 1, ((-1.4, 2.0, 14.0), (0, 2.8, 14.2), (1.4, 2.0, 14.0)), (.55, .55, .55), grp=HEAD + 86)
+
+
+def sunglasses(S, h):
+    """Big dark wraparound shades: flat lenses, a heavy top bar, arms back to the ears."""
+    for x in (-1, 1):
+        h.ball(S, 'shades', HEAD + 92, (x * 4.9, 1.0, 13.6), (4.7, 3.3, 1.3))
+        chain(S, h, 'leather', x, ((8.8, 3.2, 13.0), (13.0, 3.2, 5), (14.0, 2.4, -2)), (.95, .95, .95), grp=HEAD + 93)
+    chain(S, h, 'leather', 1, ((-9.4, 3.6, 13.6), (-4.5, 4.2, 14.8), (0, 3.8, 14.8), (4.5, 4.2, 14.8), (9.4, 3.6, 13.6)),
+          (1.05,) * 5, grp=HEAD + 93)
+
+
+def blindfold(S, h):
+    pts = ((-13, -1.5, -3), (-10, .2, 8), (-5, 1.8, 12.0), (0, 2.4, 12.8), (5, 1.8, 12.0), (10, .2, 8), (13, -1.5, -3))
+    for a, b in zip(pts, pts[1:]):
+        h.cone(S, 'cloth', HEAD + 87, a, b, 2.5, 2.5)
+    for tip in ((19, -9, -9), (17, -13, -4)):
+        chain(S, h, 'cloth', 1, ((13, 1.5, -5), tip), (1.9, .9), grp=HEAD + 88)
+
+
+def nose_ring(S, h):
+    y, z = (-15.0, 18.4) if h.name == 'proboscis' else (-6.4, 15.8 + h.reach)
+    ring_of(S, h, 'trim', HEAD + 89, (0, y, z), 3.0, 2.8, .85)
+
+
+def forehead_jewel(S, h):
+    ring_of(S, h, 'trim', HEAD + 90, (0, 8.4, 11.4), 2.6, 3.0, .6)
+    h.ball(S, 'jewel', HEAD + 91, (0, 8.4, 11.6), (2.0, 2.4, 1.4))
+
+
 # a head is a face shape; ears, hair, whiskers and horns are their own choices
 HEADS = {
     'gorilla': (muzzle_broad, cheeks_ruff),
@@ -957,11 +1071,15 @@ HEADS = {
 HEAD_LAYERS = {
     'ears': {'small': ears_small, 'big': ears_big, 'pointed': ears_pointed, 'tufted': ears_tufted, 'gold_rings': ears_ringed},
     'hair': {'crest': crown_sagittal, 'smooth': None, 'spikes': crown_tuft, 'mohawk': crown_mohawk, 'topknot': hair_topknot,
-             'long_mane': hair_long, 'wild': hair_wild},
+             'long_mane': hair_long, 'wild': hair_wild, 'forelock': hair_forelock, 'bangs': hair_bangs},
     'beard': {'none': None, 'long': beard_long, 'forked': beard_forked, 'braided': beard_braid, 'chin_tuft': beard_chin},
     'moustache': {'none': None, 'long': moustache, 'curled': moustache_curled, 'bristles': moustache_bristle},
     'brows': {'none': None, 'long': brows_long, 'heavy': brows_heavy, 'arched': brows_arched, 'angry': brows_angry,
               'bushy': brows_bushy, 'flame': brows_flame, 'one_brow': brow_single},
+    'cheek_fur': {'none': None, 'muttonchops': muttonchops, 'fluffy': cheek_fluff, 'whiskers': cheek_whiskers},
+    'mouth': {'none': None, 'fangs': fangs, 'tusks': tusks, 'grass_stalk': grass_stalk, 'pipe': pipe, 'tongue_out': tongue_out},
+    'eyewear': {'none': None, 'sunglasses': sunglasses, 'eyepatch': eyepatch, 'spectacles': spectacles, 'blindfold': blindfold},
+    'jewellery': {'none': None, 'nose_ring': nose_ring, 'forehead_jewel': forehead_jewel},
     'horns': {'none': None, 'curved': horns_curved, 'crown': horns_crown, 'single': horn_single, 'ram': horns_ram, 'antlers': horns_antler},
     'headwear': {'none': None, 'headband': headband, 'circlet': circlet, 'bamboo_hat': bamboo_hat, 'king_plumes': plumes,
                  'lotus': lotus, 'crystal_crown': crystal_crown},
@@ -982,6 +1100,7 @@ LAYERS = {
     'head': list(HEADS), 'eyes': ['amber', 'brown', 'pale', 'green', 'blind', 'blood', 'sapphire', 'ruby', 'topaz', 'amethyst'], 'body': list(BODIES),
     'arms': list(ARMS), 'hands': list(HANDS), 'legs': list(LEGS),
     **{k: list(v) for k, v in {**HEAD_LAYERS, **BODY_LAYERS, **ACCESSORIES}.items()},
+    'marks': ['none', 'scar', 'war_paint', 'opera_mask', 'freckles'],
     'gloves': ['none', 'boxing', 'wraps'], 'saddle': ['none', 'silverback'], 'arm_count': ['two', 'four'], 'stance': list(STANCES),
 }
 SUPERNATURAL = {'horns': {'curved', 'crown', 'single', 'ram', 'antlers'}, 'eyes': {'sapphire', 'ruby', 'topaz', 'amethyst'},
@@ -1012,6 +1131,7 @@ def build(spec):
         for i in (0, 1):
             arm(S, other, i, B, spec['arms'], spec['hands'], grp_pair=(TORSO + 14 + i, TORSO + 16 + i), shift=drop, gloves=spec['gloves'] == 'boxing', wrapped=spec['gloves'] == 'wraps')
     h = Head(st)
+    h.name, h.reach = spec['head'], MUZZLE_REACH.get(spec['head'], 0.0)
     skull(S, h)
     for f in HEADS[spec['head']]:
         f(S, h)
