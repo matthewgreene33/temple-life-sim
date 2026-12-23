@@ -94,5 +94,23 @@ func test_small_talk_does_not_stop_somebody_who_is_expected() -> void:
 	assert_true(n.activity != "conversation", "they answer on the way")
 
 
+func test_nobody_stands_talking_in_a_doorway() -> void:
+	var gap := Vector2i(-1, -1)
+	for y in range(1, s.map.H - 1):
+		for x in range(1, s.map.W - 1):
+			var t := Vector2i(x, y)
+			if s.map.walkable(t) and not s.map.walkable(t + Vector2i.LEFT) and not s.map.walkable(t + Vector2i.RIGHT) and s.map.walkable(t + Vector2i.DOWN):
+				gap = t
+	assert_true(gap.x > 0, "the temple has a doorway")
+	n.goal_key = ""
+	n.activity = ""
+	friend.activity = ""
+	n.tile = gap
+	friend.tile = gap + Vector2i.DOWN
+	assert_true(c.open_with(friend, n, one(_line("frogs"))))
+	c._hold(c.talks.back())
+	assert_true(n.activity != "conversation", "they answer, and leave the way free")
+
+
 func _line(subject) -> Dictionary:
 	return {"i": "chat", "subject": subject, "think": {"k": "is", "v": "honest"}}

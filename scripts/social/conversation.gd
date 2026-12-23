@@ -184,8 +184,8 @@ func _launch(s: Dictionary, a, b, line: Dictionary) -> bool:
 		next_invitation_at = sim.total_minutes + INVITATION_COOLDOWN
 		active = s
 	else:
-		if b.approach_target != null or _expected(b):
-			s.passing = true   # on their way to somebody: a few words, without stopping them
+		if b.approach_target != null or _expected(b) or _in_the_way(a.tile) or _in_the_way(b.tile):
+			s.passing = true   # on their way to somebody, or in a doorway: a few words, without stopping
 		talks.append(s)
 	say(a, b, line, s)
 	if _played(a, b):
@@ -199,7 +199,7 @@ func approach(a, b) -> Array:
 	if not begin(a, b):
 		a._block("chat")
 		return []
-	return [{"act": "conversation", "mins": 3.0, "text": "Talking with %s" % b.short_name(), "face_who": b}]
+	return [{"act": "conversation", "mins": 1.0 if _in_the_way(a.tile) else 3.0, "text": "Talking with %s" % b.short_name(), "face_who": b}]
 
 
 ## Someone walked up to the player to ask a favour (scripts/player/favours.gd).
@@ -767,6 +767,13 @@ func _expected(d) -> bool:
 	if sim.word._is_player(d) and not sim.mode.watch:
 		return false   # the player's time is their own, and their goal is not part of a save
 	return ON_DUTY.any(func(k): return str(d.goal_key).begins_with(k))
+
+
+## A gap one tile wide, such as a doorway or a gate: standing there to talk shuts everybody else out.
+func _in_the_way(t: Vector2i) -> bool:
+	var m = sim.map
+	return (not m.walkable(t + Vector2i.LEFT) and not m.walkable(t + Vector2i.RIGHT)) \
+		or (not m.walkable(t + Vector2i.UP) and not m.walkable(t + Vector2i.DOWN))
 
 
 ## With nothing pressing to do, so they can stop and stand for a proper talk.
