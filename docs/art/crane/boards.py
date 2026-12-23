@@ -76,7 +76,7 @@ def main():
         cells.append((e.replace('_', ' '), im.crop((0, 0, 80, 70))))
     board('eyes', 'EYE STYLES', cells, 6, scale=5)
     rng = np.random.default_rng(5)
-    rolls = [(f'natural {i + 1}', full(**P.roll(rng))) for i in range(5)] + [(f'supernatural {i + 1}', full(**P.roll(rng, True))) for i in range(5)]
+    rolls = [(str(i + 1), full(**P.roll(rng))) for i in range(10)]
     board('random', 'TEN RANDOM CRANES', rolls, 5)
 
 

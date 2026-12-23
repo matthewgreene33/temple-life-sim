@@ -43,7 +43,7 @@ for m in P.universal():
     check(m, materials={k: m for k in ('body', 'covert', 'flight', 'tail', 'eyes')})
 rng = np.random.default_rng(1)
 for i in range(30):
-    s = P.roll(rng, i % 2 == 1)
+    s = P.roll(rng)
     check('roll', **s)
 assert np.array_equal(P.render(P.spec()), P.render(P.spec()))          # same spec, same picture
 assert not bad, bad[:20]

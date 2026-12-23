@@ -55,7 +55,7 @@ NATURE = {
 }
 # area colours and which material slot each belongs to
 AREAS = ('body', 'flight', 'covert', 'tail', 'neck', 'nape', 'head', 'crown', 'leg', 'beak')
-SLOTS = (*AREAS, 'marks', 'crest', 'claw', 'horn', 'eyes', 'trim', 'cloth', 'jewel', 'crystal', 'flame', 'wood', 'blade', 'cloud', 'orb', 'iron')
+SLOTS = (*AREAS, 'marks', 'brow', 'crest', 'claw', 'horn', 'eyes', 'trim', 'cloth', 'jewel', 'crystal', 'flame', 'wood', 'blade', 'cloud', 'orb', 'iron')
 DEFAULTS = {'trim': 'gold', 'jewel': 'ruby', 'crystal': 'diamond'}
 
 
@@ -69,7 +69,7 @@ def spec(**kw):
     s = {k: v[0] for k, v in LAYERS.items()}
     s.update(species=species, body=species, legs=species, skull=species)
     s.update(NATURE[species])
-    s.update(pattern='classic', marks_colour='auto', cloth='red_cloth', eye_style='round', materials={}, stance='stand', anim=None, frame=0)
+    s.update(pattern='classic', marks_colour='auto', cloth='red_cloth', eye_style='fierce', materials={}, stance='stand', anim=None, frame=0)
     for k, v in kw.items():
         assert k in s, k
         if k in LAYERS:
@@ -83,25 +83,26 @@ def spec(**kw):
     return s
 
 
-SPIRIT_MARKS = ('auto', 'auto', 'ink', 'gold', 'snow', 'crimson', 'azure', 'jade')
+MARK_COLOURS = ('auto', 'auto', 'ink', 'gold', 'snow', 'crimson', 'azure', 'jade')
+SHAPES = ('build', 'torso', 'neck_shape', 'head', 'beak', 'leg_shape', 'feet', 'wings', 'tail')
+EXTRAS = ('mane', 'brows', 'crest', 'neck', 'back', 'guards', 'aura')
 
 
-def roll(rng, supernatural=False, species=None):
+def roll(rng):
+    """A random crane. Every shape, colour and material is rolled on its own, with no natural or spirit
+    groups; each extra turns up about half the time so the bird is not buried in gear."""
     pick = lambda seq: seq[int(rng.integers(len(seq)))]
-    sp = species or pick(list(NATURE))
-    kw = dict(species=sp, build=pick(['sacred', 'sacred', 'mountain', 'reed', 'war_crane', 'elder']), stance=pick(list(STANCES)))
-    for layer, chance in (('neck', .3), ('back', .2), ('guards', .2)):
-        if rng.random() < chance:
-            kw[layer] = pick([c for c in LAYERS[layer][1:] if c not in SUPERNATURAL.get(layer, ())])
-    kw['cloth'] = pick(['red_cloth', 'blue_cloth', 'gold_cloth', 'green_cloth', 'saffron', 'black_cloth'])
-    if supernatural:
-        mat = pick(universal())
-        kw.update(materials={k: mat for k in ('body', 'covert')}, marks_colour=pick(SPIRIT_MARKS), pattern=pick(PATTERNS[:-1]),
-                  eyes=pick(['gold', 'ice', 'ruby', 'sapphire', 'topaz', 'amethyst']), eye_style=pick(['round', 'glow', 'fierce', *eyes.SPIRIT]))
-        if rng.random() < .5:
-            kw['materials'].update({k: pick(universal()) for k in ('flight', 'tail')})
-        for layer in rng.permutation(['wings', 'tail', 'aura', 'crest', 'neck_shape', 'back', 'beak'])[:int(rng.integers(2, 4))]:
-            kw[str(layer)] = pick(sorted(SUPERNATURAL[str(layer)]))
+    sp = pick(list(NATURE))
+    kw = dict(species=sp, stance=pick(list(STANCES)), pattern=pick(PATTERNS), marks_colour=pick(MARK_COLOURS),
+              eyes=pick([*EYE_COLOURS, 'ruby', 'sapphire', 'topaz', 'amethyst']), eye_style=pick(eyes.STYLES),
+              cloth=pick(['red_cloth', 'blue_cloth', 'gold_cloth', 'green_cloth', 'saffron', 'black_cloth']))
+    for layer in SHAPES:
+        kw[layer] = pick(LAYERS[layer])
+    for layer in EXTRAS:
+        kw[layer] = pick([c for c in LAYERS[layer] if c != 'none']) if rng.random() < .5 else 'none'
+    for area in AREAS:
+        kw[area + '_colour'] = pick(list(COLOURS))
+    kw['materials'] = {slot: pick(universal()) for slot in ('body', 'covert', 'flight', 'tail', 'neck') if rng.random() < .15}
     return spec(**kw)
 
 
@@ -239,7 +240,8 @@ def render(s=None, facing='battle'):
     put(own == 'gums', COLOURS['crimson'])
     surface(own == 'disc', 'nape', colour['nape'])
     surface(own == 'collar', 'body', colour['body'])
-    surface(own == 'brow', 'head', COLOURS['ink'])
+    surface(own == 'brow', 'brow', COLOURS['ink'])
+    surface(own == 'brow_pale', 'brow', COLOURS['snow'])
     surface(own == 'casque', 'beak', COLOURS['gold'])
     put(own == 'sac', COLOURS['crimson'] if not mats.get('neck') and not mats.get('body') else PLAIN['cloud'])
 

@@ -3,11 +3,11 @@ import numpy as np
 
 V = lambda *a: np.array(a, float)
 
-STAND = dict(
-    pelvis=(0, 51, -15), belly=(0, 53, -3), chest=(0, 56, 10), head=(0, 101, 27),
-    pitch=8.0, yaw=0.0, roll=0.0, gape=0.0, bow=1.0,
-    feet=((7.5, 0, 3), (7.5, 0, -6)), curl=(0.0, 0.0),
-    open=0.0, raise_=8.0, sweep=0.0, sway=.35, wag=0.0, blink=0.0, gust=0.0,
+STAND = dict(                                   # the base carriage: tall, alert, wings resting
+    pelvis=(0, 51, -15), belly=(0, 53, -3), chest=(0, 57, 11), head=(0, 104, 31),
+    pitch=13.0, yaw=0.0, roll=0.0, gape=5.0, bow=1.15,
+    feet=((9, 0, 8), (9, 0, -9)), curl=(0.0, 0.0),
+    open=.06, raise_=12.0, sweep=0.0, sway=.35, wag=0.0, blink=0.0, gust=0.0,
 )
 
 
@@ -28,8 +28,6 @@ def pose(**moves):
 
 STANCES = {
     'stand': {},
-    'poise': dict(open=.06, raise_=12.0, chest=(0, 57, 11), head=(0, 104, 31), pitch=13, gape=5, bow=1.15,
-                  feet=((9, 0, 8), (9, 0, -9))),
     'menace': dict(open=.66, raise_=32.0, sweep=6.0, chest=(0, 57, 12), belly=(0, 52, -2), pelvis=(0, 47, -15), head=(0, 96, 40),
                    pitch=16, gape=13, bow=.95, feet=((14, 0, 9), (14, 0, -10))),
     'loom': dict(open=.8, raise_=46.0, sweep=4.0, chest=(0, 62, 8), head=(0, 112, 22), pitch=20, gape=16, bow=1.25, feet=((13, 0, 7), (13, 0, -9))),

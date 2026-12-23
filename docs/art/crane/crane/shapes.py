@@ -41,27 +41,40 @@ NECKS_OF = {
     'twin': _neck(),
 }
 
-# ------------------------------------------------------------------ legs
-# length, thickness, thigh mass, toe length, toes as (across, forward, share of length)
-BIRD = ((-.62, .78, .83), (0, 1, 1.0), (.62, .78, .83), (0, -1, .52))
-
-
-def _legs(length=1.0, thick=1.0, thigh=1.0, toe=14.5, toes=BIRD, claw=1.0, web=False, spur=False, fluff=0.0):
-    return dict(length=length, thick=thick, thigh=thigh, toe=toe, toes=toes, claw=claw, web=web, spur=spur, fluff=fluff)
+# ------------------------------------------------------------------ legs and feet
+# legs: length, thickness, thigh mass, feathered trousers, knob at the joint. The first of each is the base.
+def _legs(length=1.0, thick=1.0, thigh=1.0, fluff=0.0, knob=1.0):
+    return dict(length=length, thick=thick, thigh=thigh, fluff=fluff, knob=knob)
 
 
 LEG_SHAPES = {
+    'graceful': _legs(length=1.36, thick=1.02),
     'classic': _legs(),
-    'graceful': _legs(length=1.36, thick=1.02, thigh=1.0, toe=17, claw=2.0),
-    'talons': _legs(length=1.0, thick=1.75, thigh=1.55, toe=20, claw=3.0, fluff=1.0, spur=True),
-    'stilts': _legs(length=1.55, thick=.78, thigh=.8, toe=13),
-    'stubby': _legs(length=.45, thick=1.7, thigh=1.1, toe=12),
-    'sturdy': _legs(length=.8, thick=2.2, thigh=1.35, toe=15, claw=1.3),
-    'raptor': _legs(length=.78, thick=1.7, thigh=1.5, toe=16, claw=3.2, fluff=1.0),
-    'strider': _legs(length=1.12, thick=1.5, thigh=2.0, toe=17, toes=((-.3, .95, .65), (.12, 1, 1.0)), claw=1.6),
-    'wader': _legs(length=1.15, thick=.9, toe=25, toes=((-.85, .55, .9), (0, 1, 1.0), (.85, .55, .9), (0, -1, .7))),
-    'webbed': _legs(length=.62, thick=1.45, toe=17, web=True),
-    'spurred': _legs(length=1.0, thick=1.4, thigh=1.2, claw=1.6, spur=True),
+    'stilts': _legs(length=1.75, thick=.78, thigh=.8),
+    'stubby': _legs(length=.55, thick=1.7, thigh=1.1),
+    'sturdy': _legs(length=.85, thick=2.2, thigh=1.35),
+    'trousered': _legs(length=1.0, thick=1.6, thigh=1.5, fluff=1.0),
+    'drumstick': _legs(length=1.12, thick=1.25, thigh=2.3),
+    'knotted': _legs(length=1.22, thick=1.1, knob=2.3),
+}
+
+# feet: toe length, toes as (across, forward, share of length), claw size, toe thickness, webbing, spur
+BIRD = ((-.62, .78, .83), (0, 1, 1.0), (.62, .78, .83), (0, -1, .52))
+
+
+def _foot(toe=17.0, toes=BIRD, claw=2.0, thick=1.0, web=False, spur=False):
+    return dict(toe=toe, toes=toes, claw=claw, thick=thick, web=web, spur=spur)
+
+
+FEET = {
+    'graceful': _foot(),
+    'small': _foot(toe=11, claw=.8),
+    'talons': _foot(toe=20, claw=4.2, thick=1.45),
+    'wader': _foot(toe=27, toes=((-.85, .55, .9), (0, 1, 1.0), (.85, .55, .9), (0, -1, .7)), claw=1.0, thick=.85),
+    'webbed': _foot(toe=18, claw=1.0, thick=1.2, web=True),
+    'two_toed': _foot(toe=19, toes=((-.3, .95, .65), (.12, 1, 1.0)), claw=2.4, thick=1.8),
+    'spurred': _foot(claw=2.2, thick=1.15, spur=True),
+    'sickle': _foot(toe=16, toes=((-.6, .8, .8), (.1, 1, 1.0), (.7, .7, .8), (0, -1, .5)), claw=2.0, thick=1.2),
 }
 
 
@@ -77,7 +90,7 @@ def classic(ball, cone):
     ball('head', (0, 0, 0), (6.4, 6.4, 7.2))
     ball('head', (0, -1.6, 3.6), (4.6, 4.2, 5.4), 3)
     ball('crown', (0, 4.6, 1.4), (4.2, 2.6, 5.0), .6)
-    return _rig()
+    return _rig(eye=(4.9, .8, 4.2), eye_r=2.9, turn=30, squint=.8)
 
 
 def domed(ball, cone):
@@ -86,7 +99,7 @@ def domed(ball, cone):
     ball('head', (0, 6.5, 1), (6.4, 8.0, 6.6), 4)
     ball('crown', (0, 13.0, 2), (4.6, 4.0, 4.8), 1)
     ball('head', (0, -1.8, 3.6), (4.6, 4.2, 5.4), 3)
-    return _rig(eye=(5.3, .4, 3.6), eye_r=2.0, beak=(-.6, .5, 1.0, .9))
+    return _rig(eye=(5.3, .4, 4.6), eye_r=2.8, beak=(-.6, .5, 1.0, .9), turn=30, squint=.8)
 
 
 def wedge(ball, cone):
@@ -94,7 +107,7 @@ def wedge(ball, cone):
     ball('head', (0, -.6, 1), (5.8, 4.2, 10.5))
     ball('head', (0, -1.8, 9), (3.8, 2.8, 7), 3)
     ball('crown', (0, 2.4, -.5), (3.2, 1.8, 8.5), .6)
-    return _rig(eye=(4.8, .4, 3.0), eye_r=2.1, beak=(-.4, 6.5, .9, 1.2))
+    return _rig(eye=(4.8, .6, 4.0), eye_r=2.7, beak=(-.4, 6.5, .9, 1.2), turn=30, squint=.8)
 
 
 def chick(ball, cone):
@@ -120,7 +133,7 @@ def shoebill(ball, cone):
     ball('head', (0, -1.4, 4.5), (6.8, 5.8, 6.0), 3)
     ball('crown', (0, 6.8, -1), (4.4, 2.6, 5.0), .6)
     cone('crown', (0, 7, -3), (0, 11.5, -9), 1.6, .3)
-    return _rig(eye=(6.6, 2.4, 3.6), eye_r=2.3, beak=(-1.0, 1.0, 2.5, .9))
+    return _rig(eye=(6.6, 2.4, 4.6), eye_r=3.0, beak=(-1.0, 1.0, 2.5, .9), turn=30, squint=.8)
 
 
 def casque(ball, cone):
@@ -141,7 +154,7 @@ def vulture(ball, cone):
     for n in range(11):
         a = n / 11 * 2 * np.pi
         cone('collar', (np.sin(a) * 2.5, np.cos(a) * 2.5, -5), (np.sin(a) * 9.5, np.cos(a) * 9.5 - 1.5, -9.5), 2.8, .5)
-    return _rig(eye=(3.7, .8, 4.0), eye_r=1.9, beak=(-.2, -.4, 1.15, .85))
+    return _rig(eye=(3.9, .8, 4.6), eye_r=2.5, beak=(-.2, -.4, 1.15, .85), turn=30, squint=.8, size=1.1)
 
 
 def raptor(ball, cone):
@@ -149,9 +162,7 @@ def raptor(ball, cone):
     ball('head', (0, 0, 0), (7.4, 6.0, 8.0))
     ball('head', (0, -1.8, 4.2), (5.2, 4.4, 5.6), 3)
     ball('crown', (0, 4.4, -1), (4.6, 2.0, 6.4), .8)
-    for x in (-1, 1):
-        cone('brow', (x * 2.2, 3.8, 8.4), (x * 7.6, 3.8, .2), 1.9, 1.2)
-    return _rig(eye=(5.6, .4, 4.0), eye_r=2.3, beak=(-.5, .6, 1.35, .75))
+    return _rig(eye=(5.8, .6, 4.8), eye_r=3.0, beak=(-.5, .6, 1.35, .75), turn=34, squint=.8)
 
 
 def hammer(ball, cone):
@@ -169,8 +180,6 @@ def fierce(ball, cone):
     ball('crown', (0, 6.4, -.5), (4.6, 3.0, 7.0), 1)
     for x in (-1, 1):
         ball('mask', (x * 5.6, 1.6, 2.4), (3.6, 5.0, 7.4), .6)          # bare red skin round each eye
-        cone('brow', (x * 2.4, 4.8, 12.6), (x * 8.0, 7.8, 8.0), 1.5, 2.1, .6)      # a heavy lid, low by the beak
-        cone('brow', (x * 8.0, 7.8, 8.0), (x * 9.4, 8.4, 3.0), 2.1, .4, .6)
     return _rig(eye=(6.3, 1.4, 8.6), eye_r=4.2, beak=(-2.0, 3.6, 1.45, 1.05), turn=48, size=1.2, squint=.66)
 
 
@@ -181,10 +190,64 @@ def regal(ball, cone):
     ball('crown', (0, 4.9, .2), (3.6, 2.2, 6.0), .8)
     for x in (-1, 1):
         ball('mask', (x * 4.3, 1.2, 1.2), (2.6, 3.6, 6.4), .5)
-        cone('brow', (x * 2.0, 3.4, 10.0), (x * 6.6, 5.6, 5.0), .9, 1.3, .5)
-        cone('brow', (x * 6.6, 5.6, 5.0), (x * 7.2, 7.4, -5.0), 1.3, .15, .5)
     return _rig(eye=(5.0, .9, 5.6), eye_r=3.1, beak=(-.8, 1.4, 1.12, 1.12), turn=34, size=1.1, squint=.74)
 
 
-HEADS = {'classic': classic, 'regal': regal, 'fierce': fierce, 'domed': domed, 'wedge': wedge, 'chick': chick, 'owl': owl, 'shoebill': shoebill,
-         'casque': casque, 'vulture': vulture, 'raptor': raptor, 'hammer': hammer}
+HEADS = {'regal': regal, 'classic': classic, 'fierce': fierce, 'domed': domed, 'wedge': wedge, 'chick': chick, 'owl': owl,
+         'shoebill': shoebill, 'casque': casque, 'vulture': vulture, 'raptor': raptor, 'hammer': hammer}
+
+
+# ------------------------------------------------------------------ brows (worn over any head, placed from its eyes)
+def _arc(x, rig):
+    """Three points over one eye: by the beak, over the pupil, back at the temple."""
+    ex, ey, ez = rig['eye']
+    r = rig['eye_r']
+    return ((x * ex * .36, ey + r * .95, ez + r * 1.3), (x * (ex * 1.22 + r * .12), ey + r * 1.5, ez + r * .55),
+            (x * (ex * 1.3 + r * .2), ey + r * 1.95, ez - r * 1.9))
+
+
+def brow_swept(ball, cone, leaf, rig, wag):
+    for x in (-1, 1):
+        a, b, c = _arc(x, rig)
+        cone('brow', a, b, .9, 1.35, .5)
+        cone('brow', b, c, 1.35, .15, .5)
+
+
+def brow_heavy(ball, cone, leaf, rig, wag):
+    for x in (-1, 1):
+        a, b, c = _arc(x, rig)
+        cone('brow', a, b, 2.2, 2.8, .8)
+        cone('brow', b, (b[0], b[1] - .6, b[2] - 6), 2.8, 1.4, .8)
+
+
+def brow_sage(ball, cone, leaf, rig, wag):
+    """An old master's long white brows, trailing past the neck."""
+    for x in (-1, 1):
+        a, b, c = _arc(x, rig)
+        cone('brow_pale', a, b, 1.3, 1.6, .5)
+        for n, (out, drop) in enumerate(((2.5, 10), (5.0, 18))):
+            mid = (b[0] + x * out, b[1] - drop * .3 + np.sin(wag + n + x), b[2] - 7 - n * 3)
+            end = (mid[0] + x * out * .4, mid[1] - drop * .8 + 1.5 * np.sin(wag + n + x + 1), mid[2] - 6)
+            leaf('brow_pale', b, mid, 2.8)
+            leaf('brow_pale', mid, end, 2.2)
+
+
+def brow_flare(ball, cone, leaf, rig, wag):
+    for x in (-1, 1):
+        a, b, c = _arc(x, rig)
+        cone('brow', a, b, 1.0, 1.4, .5)
+        for n in range(3):
+            tip = (b[0] + x * (3 + n * 1.6), b[1] + 11 - n * 2.5 + np.sin(wag + n), b[2] - 4 - n * 5)
+            leaf('brow', (b[0], b[1], b[2] - n * 1.6), tip, 3.4)
+
+
+def brow_horned(ball, cone, leaf, rig, wag):
+    for x in (-1, 1):
+        a, b, c = _arc(x, rig)
+        cone('brow', a, b, 1.1, 1.7, .6)
+        mid = (b[0] + x * 3.5, b[1] + 6, b[2] - 3)
+        cone('horn', b, mid, 2.0, 1.2, .4)
+        cone('horn', mid, (mid[0] - x * .5, mid[1] + 8, mid[2] + 3), 1.2, .15, .4)
+
+
+BROWS = {'none': None, 'swept': brow_swept, 'heavy': brow_heavy, 'sage': brow_sage, 'flare': brow_flare, 'horned': brow_horned}
