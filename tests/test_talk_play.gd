@@ -91,3 +91,17 @@ func test_surprise_me_always_gives_something_you_can_say() -> void:
 			var l := one(c.play.surprise({"i": id}, p, n, dice))
 			assert_eq(c.problem(l), "")
 			assert_false("{" in c.words.line(l, p, n), c.words.line(l, p, n))
+
+
+func test_a_grudge_alone_does_not_invent_a_theft() -> void:
+	n.rel_to(friend.id).grudge = 0.6
+	assert_eq(c.openers._wrong("blame", n, friend), {"f": "nothing"})
+	assert_true(c.pieces._wrongs("blame", p, n).any(func(r): return r[1].get("claim", {}).get("what", "") == "theft"), "the player may still invent one")
+
+
+func test_you_can_only_offer_the_coins_you_have() -> void:
+	talk()
+	p.coins = 1
+	var offer := func(count): return one({"i": "offer", "give": {"a": "coin", "n": count}})
+	assert_eq(c.problem(offer.call(1)), "")
+	assert_ne(c.problem(offer.call(2)), "")

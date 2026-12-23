@@ -570,7 +570,8 @@ func _merits(d: Dictionary, sp, li) -> Array:
 	return out
 
 
-func _wrongs(intent: String, sp, li) -> Array:
+## Wrongs that really happened, as far as the one who was hurt knows.
+func grievances(intent: String, sp, li) -> Array:
 	var sorry: bool = intent == "apologize"
 	var doer = sp if sorry else li
 	var hurt = li if sorry else sp
@@ -578,6 +579,15 @@ func _wrongs(intent: String, sp, li) -> Array:
 	var list: Array = facts.own_deeds(sp, false) if sorry else facts.known(sp).filter(func(c): return c.who == li.id and facts.valence(c) < 0.0)
 	for c in list:
 		out.append([words.cap(words.clause(words._flat(c), sp, li)), {"f": "claim", "claim": _bare(c)}])
+	return out
+
+
+## The same, and everything a person could say without it being so.
+func _wrongs(intent: String, sp, li) -> Array:
+	var sorry: bool = intent == "apologize"
+	var doer = sp if sorry else li
+	var hurt = li if sorry else sp
+	var out := grievances(intent, sp, li)
 	for b in Data.rows("bad"):
 		if b.id in ["lied", "broke_word", "theft", "assault", "intimidation", "slack"]:
 			var c := {"p": "did", "who": doer.id, "what": b.id}
@@ -647,7 +657,7 @@ func _act(out: Array, d: Dictionary, s: String, doer, asker, sp, li, prefix: Arr
 	var t = sim.conversations.threads
 	match a.a:
 		"coin":
-			out.append(_field(path + ["n"], "How many", [1, 2, 3, 5].map(func(n): return [str(n), n]), a.get("n"), needed))
+			out.append(_field(path + ["n"], "How many", [1, 2, 3, 5].filter(func(n): return doer != sp or n <= sp.coins).map(func(n): return [str(n), n]), a.get("n"), needed))
 		"quiet":
 			var keys := [["What we just said", ""]]
 			for c in facts.known(doer if doer != sp else sp):
@@ -697,7 +707,8 @@ func act_kinds(doer, asker, sp, li, s: String, advice: bool, prefix: Array) -> A
 			out.append(["Train together", {"a": "train"}])
 		out.append(["Spar", {"a": "spar"}])
 		return out
-	out.append(["Coins", {"a": "coin"}])
+	if doer != sp or sp.coins > 0:   # nobody can hand over what is not in their purse
+		out.append(["Coins", {"a": "coin"}])
 	out.append(["A favour, some day", {"a": "favor"}])
 	out.append(["Tell what is known about somebody", {"a": "tell"}])
 	out.append(["Keep quiet", {"a": "quiet"}])

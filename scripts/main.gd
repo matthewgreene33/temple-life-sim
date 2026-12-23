@@ -1240,6 +1240,7 @@ func _spill(d, neighbours: Array) -> void:
 			d.add_grudge(n, 0.12 + 0.3 * d.tv("pride"), "laughed when I spilled my food")
 			if social_threads_enabled:
 				conversations.history.remember(d,n,"mockery",dish)
+				conversations.deeds.note(n, "mock", d.id)
 		elif n.tv("kindness") > 0.6:
 			n.bark("help")
 			d.add_affection(n, 0.15)

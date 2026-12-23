@@ -1164,6 +1164,7 @@ func _kneel_onlookers() -> void:
 				o.say(pick("kneel_mock"))
 				d.add_grudge(o, 0.1, "mocked me while I knelt")
 				sim.log_event("%s mocks %s, kneeling in the courtyard." % [sim.link(o), sim.link(d)], true)
+				sim.conversations.deeds.note(o, "mock", d.id)   # somebody may have been promised this
 			elif o.tv("kindness") > 0.7:
 				o.say(pick("kneel_pity"))
 				d.add_affection(o, 0.15)

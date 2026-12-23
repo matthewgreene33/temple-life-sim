@@ -98,9 +98,10 @@ func business(a, b) -> Array:
 	return out
 
 
+## What this is really about. Somebody who only carries a grudge names nothing they did not see or hear of.
 func _wrong(intent: String, a, b) -> Dictionary:
-	var rows: Array = _c().pieces._wrongs(intent, a, b)
-	return rows.front()[1]
+	var rows: Array = _c().pieces.grievances(intent, a, b)
+	return rows.front()[1] if not rows.is_empty() else {"f": "nothing"}
 
 
 func _callbacks(a, b) -> Array:

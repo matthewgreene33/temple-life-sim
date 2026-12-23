@@ -32,6 +32,15 @@ func _place(sim, t: Vector2i) -> void:
 	p.facing = Vector2i(0, 1)
 
 
+## Sends anybody standing on or next to a spot away, so the player can get there.
+func _clear_spot(sim, t: Vector2i) -> void:
+	for o in sim.cast:
+		if o != sim.mode.player and Vector2(o.tile - t).length() < 2.0:
+			o._abort()
+			o.tile = o.bed_tile
+			o.sync_pos()
+
+
 func test_needs_tab_displays_satisfaction_and_prioritizes_high_deficits() -> void:
 	var sim = _start()
 	if sim == null:
@@ -993,6 +1002,7 @@ func test_player_meditates_and_breathes_from_the_menu() -> void:
 			c = cu
 			break
 	assert_ne(c, Vector2i(-1, -1), "a free cushion to sit on")
+	_clear_spot(sim, c)
 	m._order({"kind": "call", "tile": c, "fn": func(): m._do_meditate(c)})
 	_walk_out(m, p)
 	assert_eq(p.tile, c, "walked to the cushion")
@@ -1012,6 +1022,7 @@ func test_player_meditates_and_breathes_from_the_menu() -> void:
 	assert_gte(p.realm, 1, "meditation lets the player feel qi")
 	assert_gte(float(p.skills["breathing"]), b0, "breathing does not fall")
 	# Breathing exercises at the well.
+	_clear_spot(sim, sim.map.WELL_SIDE)
 	m._order({"kind": "call", "tile": sim.map.WELL_SIDE, "fn": func(): m._do_breathe()})
 	_walk_out(m, p)
 	assert_eq(p.activity, "breathe", "breathing exercises at the well")
