@@ -266,7 +266,7 @@ class Head:
             self.cone(S, mat, grp, (x * a[0], a[1], a[2]), (x * b[0], b[1], b[2]), r1, r2, blend=blend, amp=amp)
 
 
-def skull(S, h, eye=1.0):
+def skull(S, h, eye=1.0, scarred=False):
     b = h.ball
     dz, mw, md = h.muzzle
     c = h.cheek
@@ -274,7 +274,9 @@ def skull(S, h, eye=1.0):
     for x in (-1, 1):
         b(S, 'fur', HEAD, (x * 6.6 * c, -2.8, 1.2), (7.2 * c, 6.8 * c, 6.8), blend=4, amp=.3)            # cheeks
         h.cone(S, 'fur', HEAD, (x * 10.0, 4.6, 6.0), (x * 3.0, 4.8, 10.6), 2.2, 2.5, blend=1.6)          # heavy brow
-        b(S, 'eye', EYES, (x * EYE_AT[0], EYE_AT[1], EYE_AT[2]), tuple(EYE_R * eye))
+        # the scarred side has a shut lid in the eye's place, furred like the rest of the face
+        mat, grp = ('lid', HEAD) if scarred and x > 0 else ('eye', EYES)
+        b(S, mat, grp, (x * EYE_AT[0], EYE_AT[1], EYE_AT[2]), tuple(EYE_R * eye))
     h.cone(S, 'fur', HEAD, (0, 3.4, 8.0), h.m(0, -1.0, 13.6), 3.7, 3.5 * mw, blend=3)                     # nose bridge
     for x in (-1, 1):
         b(S, 'muzzle', FACE, h.m(x * 3.4, -5.0, 11.6), (4.8 * mw, 3.9 * md, 4.6), blend=1.4)             # whisker pads
@@ -748,7 +750,7 @@ def build(spec, st):
         leg(S, st, i, B, False)
     tail(S, st, B, spec['tail'], tail_rad)
     h = Head(st, q)
-    skull(S, h, eyes.size(spec['eye_style']))
+    skull(S, h, eyes.size(spec['eye_style']), spec['marks'] == 'scar')
     RUFFS[spec['ruff']](S, h)
     EARS[spec['ears']](S, h)
     for table, key in ((FANGS, 'fangs'), (HORNS, 'horns'), (BROWS, 'brow')):

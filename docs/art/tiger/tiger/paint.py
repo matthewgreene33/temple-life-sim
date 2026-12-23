@@ -259,7 +259,7 @@ def render(s=None, facing='battle'):
     pid = np.clip(c['pid'], -1, len(names) - 1)
     own = np.where(cov, names[pid], '')
     grp = c['grp']
-    fur = np.isin(own, ('fur', 'ruff', 'mane', 'muzzle', 'jaw', 'ear'))
+    fur = np.isin(own, ('fur', 'ruff', 'mane', 'muzzle', 'jaw', 'ear', 'lid'))
 
     ys, xs = np.mgrid[0:SIZE[1], 0:SIZE[0]]
     hp = (((xs + .5 - cam.pivot[0]) / SCALE)[..., None] * cam.right + ((cam.pivot[1] - ys - .5) / SCALE)[..., None] * cam.up
@@ -292,7 +292,7 @@ def render(s=None, facing='battle'):
 
     # ---- which surface is which
     toes = np.isin(own, ('toe0', 'toe1', 'toe2', 'toe3'))
-    pelt = np.isin(own, ('fur', 'ruff', 'ear', 'muzzle', 'jaw')) | toes
+    pelt = np.isin(own, ('fur', 'ruff', 'ear', 'muzzle', 'jaw', 'lid')) | toes
     onhead = pelt & np.isin(grp, (A.HEAD, A.FACE, A.EAR, A.JAW))
     pale = np.zeros(cov.shape, bool)
     dark = np.zeros(cov.shape, bool)
@@ -470,7 +470,7 @@ def render(s=None, facing='battle'):
             rgb[flame & ink] = (120, 26, 10)
 
     if mats.get('coat') == 'living_bone':                     # the hide sinks, as it does on the Ape, so the ribs read
-        hide_of = np.isin(own, ('fur', 'ruff', 'mane', 'muzzle', 'jaw', 'ear')) & ~ink
+        hide_of = np.isin(own, ('fur', 'ruff', 'mane', 'muzzle', 'jaw', 'ear', 'lid')) & ~ink
         rgb[hide_of] = (rgb[hide_of] * (.66, .62, .60)).astype(np.uint8)
 
     # ---- material effects, coloured exactly as on the Ape
@@ -524,6 +524,11 @@ def render(s=None, facing='battle'):
                 if len(yy):
                     k = np.lexsort((xx, yy))[0]
                     rgb[yy[k], xx[k]] = (255, 250, 222)
+    lid = cov & (own == 'lid')
+    if lid.any():                                         # one dark lash line where the eye is held shut
+        u = (hx - EYE_AT[0]) / (EYE_R[0] * model['eye_size'])
+        v = (hy - EYE_AT[1]) / (EYE_R[1] * model['eye_size'])
+        rgb[lid & (np.abs(v - .22 * u + .12 + .2 * (1 - u * u)) < .2) & (np.abs(u) < 1.0)] = (36, 20, 16)
     brow_eye = own == 'third_eye'
     rgb[brow_eye] = iris
     rgb[brow_eye & (np.abs(hx) < .55) & (np.abs(hy - 6.6) < 2.0)] = (16, 8, 8)
@@ -538,7 +543,7 @@ def render(s=None, facing='battle'):
         rgb[face & halo & ~brand & ~ink] = coat[np.clip(tt + 1, 1, 5)][face & halo & ~brand & ~ink]
         surface(brand, 'stripes', ramp_k)
     elif mark == 'scar':
-        slash = (face | e) & (np.abs(hx - (5.4 + .34 * hy)) < .6) & (hy > -5) & (hy < 9) & (hz > 6)
+        slash = face & (np.abs(hx - (5.4 + .34 * hy)) < .6) & (hy > -5) & (hy < 9) & (hz > 6)
         rgb[slash] = (240, 180, 168)
     elif mark == 'war_paint':
         daub = face & (np.abs(hx) > 4) & (hz > 4) & ((np.abs(hy + 2.2 + .3 * np.abs(hx) - 1.6) < .8) | (np.abs(hx) < .9) & (hy > 2))
