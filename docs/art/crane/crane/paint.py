@@ -253,14 +253,16 @@ def render(s=None, facing='battle'):
         big = feathers & (own != 'body')
         dark |= big & (r < 3.6) & (r > 1.7)
         bright |= big & (r <= 1.7)
-    elif pattern == 'clouds':
-        area_m = cov & np.isin(own, ('flight', 'covert', 'tail', 'body'))
-        if area_m.any():
-            P = hp[area_m] - st['belly']
+    elif pattern == 'clouds':                  # a cloud scroll on every other feather, so it rides the feather shut or open
+        x, y = (u - .6) * length[pid] / 1.2, v * width[pid] / 2
+        r = np.hypot(x, y)
+        dark |= feathers & (own != 'body') & (pid % 2 == 0) & (r < 5.2) & (np.mod(r - np.arctan2(y, x) * .45, 2.8) < 1.2)
+        trunk = cov & ~leaf & (own == 'body')  # the trunk never changes shape, so its scrolls sit on the trunk
+        if trunk.any():
+            P = hp[trunk] - st['belly']
             d, val = TP.hashed(P, 15.0, 9)
             ang = np.arctan2(P[:, 1] + P[:, 0] * .4, P[:, 2])
-            swirl = np.mod(d - ang * .85 + val * 6, 3.6)
-            dark[area_m] = (d < 6.2) & (swirl < 1.25)
+            dark[trunk] = (d < 6.2) & (np.mod(d - ang * .85 + val * 6, 3.6) < 1.25)
     for a in ('body', 'covert', 'flight', 'tail'):
         for mask, up in ((dark & (own == a), False), (bright & (own == a), True)):
             if not mask.any():

@@ -13,7 +13,7 @@ python docs/art/crane/animate.py out.gif [anim ...] [--look sacred|dressed|fire|
 
 - `crane/anatomy.py` - one function per part on a small skeleton. `LAYERS` lists what can be swapped: body, legs,
   skull, build, neck shape, beak, wings, tail, crest, neck gear, back, leg guards, aura. A species is only a
-  starting set of parts and colours. Feathers are flat ellipsoids that remember their quill, so patterns sit on them.
+  starting set of parts and colours. The wing is one set of feathers that folds and opens. Feathers are flat ellipsoids that remember their quill, so patterns sit on them.
 - `crane/motion.py` - stances (stand, one leg, display, guard) and animations (idle, walk, strike, gale, dance, fly).
 - `crane/paint.py` - species plumage, seven patterns, eye styles, and any universal material on any slot with the
   pattern kept on top. `roll(rng, supernatural)` makes a random crane.

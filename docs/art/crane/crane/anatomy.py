@@ -198,12 +198,11 @@ def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0
     up = unit((V(side, .25, 0) * (1 - open_)) + (spin @ V(0, .66, .75)) * open_)     # spread wings turn their face forward
     f = B['feather']
     shut = 1 - open_
-    # the arm itself: a rounded leading edge under small coverts (a shut wing tucks it under the shield)
-    if open_ >= .2:
-        r = .5 + .5 * open_
-        C.cone('covert', base, sh, el, 4.4 * k * r, 3.2 * k * r, blend=2)
-        C.cone('covert', base, el, wr, 3.2 * k * r, 2.4 * k * r, blend=2)
-        C.cone('covert', base, wr, tip, 2.4 * k * r, 1.0, blend=2)
+    # the arm itself: a rounded leading edge under small coverts, slimming as the wing shuts
+    r = .3 + .7 * open_
+    C.cone('covert', base, sh, el, 4.4 * k * r, 3.2 * k * r, blend=2)
+    C.cone('covert', base, el, wr, 3.2 * k * r, 2.4 * k * r, blend=2)
+    C.cone('covert', base, wr, tip, 2.4 * k * r, 1.0, blend=2)
     back_open, back_shut = V(.04, -.78, -.62), V(0, -.2, -1)
     trail = lambda shut_way, open_way: unit(shut_way * shut + (spin @ (open_way * m)) * open_)
     along = lambda t: sh + (el - sh) * min(1, t * 2) if t < .5 else el + (wr - el) * (t - .5) * 2
@@ -224,20 +223,21 @@ def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0
         ln = W['long'] * scale * W['shape'][n] * (.78 + .22 * open_)
         C.feather(mat_flight, vane + 3 + n % 3, root, trail(V(-side * .06 * t, -.22 + .05 * t, -1), spread_way), ln, W['wide'] * f, up)
     # three rows of coverts lie over the quills; folded, they stack down the flank like tiles
-    folded = open_ < .3
-    if folded:                                   # a shut wing is one smooth shield with a scalloped hem, not a stack of rolls
-        mid = st['chest'] + V(side * 10.6 * k, -.5 - drop, -13 * B['length'])
-        C.ball('covert', base, mid, (3.6 * k, 8.6 * k * min(1.2, f), 16 * k * B['length']), rot=rx(-9))
-        for n in range(7):
-            t = n / 6
-            root = mid + V(side * (1.7 + .5 * (n % 2)), -1.5 - 3.6 * np.sin(np.pi * t * .8), (11 - 21 * t) * k)
-            C.feather('covert', base + 1 + n % 3, root, V(-side * .05, -.34 + .2 * t, -1), (10 + 5 * t) * k * scale, 5.4 * f, V(side, .2, 0), thick=1.1)
-    for row, (ln, wide, lift, count, drop_row) in enumerate(() if folded else ((19, 7.0, 1.2, 7, 7.0), (13, 6.2, 2.1, 6, 3.0), (9, 5.6, 3.0, 5, -.8))):
+    # coverts: the same eighteen feathers shut or open. Shut, they tile the flank and melt into one smooth
+    # shield; open, each keeps its own edge. Anything painted on a feather therefore goes where it goes.
+    mid = st['chest'] + V(side * 10.8 * k, -.5 - drop, -9 * B['length'])
+    loose = min(1.0, max(0.0, (open_ - .1) / .3))
+    for row, (ln, wide, lift, count, high) in enumerate(((19, 7.0, 1.2, 7, -5.0), (13, 6.2, 2.1, 6, .5), (9, 5.6, 3.0, 5, 5.5))):
         for n in range(count):
             t = (n + .3 * (row % 2)) / (count - .4)
-            way = trail(back_shut + V(0, -.04 * row, 0), back_open + V(.05 + t * .25, 0, 0))
-            root = along(min(1, t)) + up * lift * (.4 + .6 * open_) + V(side * 1.2 * shut, -drop_row * shut, -3 * row * shut)
-            C.feather('covert', base + 1 + (n + row) % 3, root, way, ln * scale * k, wide * f, up, thick=1.25)
+            tile = mid + V(side * (.6 + .55 * row), high - 2.0 * np.sin(np.pi * min(1, t)) - 1.5 * t, (11 - 17 * t - 1.5 * row) * k)
+            spread = along(min(1, t)) + up * lift
+            root = tile * shut + spread * open_
+            way = trail(V(-side * .03, -.22 + .05 * row, -1), V(.05 + t * .25, -.78, -.62))
+            face = unit(V(side, .2, 0) * shut + up * open_)
+            size = (.72 + .28 * open_) * scale * k
+            C.feather('covert', base + 1 + ((n + row) % 3 if loose > .5 else 0), root, way, ln * size, wide * f * (1.15 - .15 * open_), face,
+                      thick=1.25 + .5 * shut, blend=2.2 * (1 - loose) if n else 0.)
     st.setdefault('wings', {})[i] = (sh, el, wr, tip, up)
 
 
@@ -276,7 +276,7 @@ def tail_phoenix(C, st, B):
 
 def tail_fan(C, st, B):
     pel = st['pelvis']
-    spread = .55 + .45 * st['open']
+    spread = .75                                 # one shape, wings down or up
     for n in range(11):
         a = (n - 5) / 5 * 1.25 * spread
         way = V(np.sin(a), .42 + .55 * np.cos(a) * spread, -.85)

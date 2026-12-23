@@ -29,6 +29,10 @@ for p in P.PATTERNS:
 for s in STANCES:
     for f in P.FACINGS:
         check('stance', f, stance=s)
+# one wing, shut or open: the same feathers exist, so whatever is painted on them is there both ways
+for w in LAYERS['wings']:
+    counts = {len(P.model_of(P.spec(wings=w, stance=st))['C'].info) for st in ('stand', 'guard', 'display')}
+    assert len(counts) == 1, (w, counts)
 # the biggest dressing through every frame of every animation, seen from both sides
 big = dict(wings='long', back='banners', crest='antlers', aura='orbs', tail='phoenix', species='sarus')
 for a, (n, _) in ANIMS.items():
