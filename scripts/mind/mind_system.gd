@@ -653,7 +653,7 @@ func rumour_text(b: Dictionary) -> String:
 ## Beliefs pass along with distortion from the teller's honesty, imagination and grudges (§6).
 func gossip(teller, listener) -> String:
 	if sim.conversations != null and sim.social_threads_enabled:
-		var leak: String = sim.conversations.obligations.leak(teller,listener)
+		var leak: String = sim.conversations.obligations.gossip(teller,listener)
 		if leak != "":
 			return leak
 	var tm = teller.mind

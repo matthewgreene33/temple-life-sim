@@ -1,0 +1,1393 @@
+{
+ "_doc": "The 56 things a line can do (docs/talk-to.md). needs/opt are slots (pieces.json). hang is what the line leaves open: question, request, claim, offer, feeling. replies are shortcut ids (replies.json). fx is how it lands on a listener who takes it well; hearing.gd scales or sours it by who they are. reply: only offered as an answer. adult: both people must be grown.",
+ "groups": [
+  {
+   "id": "find",
+   "label": "Find out"
+  },
+  {
+   "id": "tell",
+   "label": "Tell"
+  },
+  {
+   "id": "act",
+   "label": "Get action"
+  },
+  {
+   "id": "terms",
+   "label": "Terms"
+  },
+  {
+   "id": "bond",
+   "label": "Bond"
+  },
+  {
+   "id": "push",
+   "label": "Push away"
+  },
+  {
+   "id": "court",
+   "label": "Court"
+  },
+  {
+   "id": "self",
+   "label": "Yourself"
+  },
+  {
+   "id": "argue",
+   "label": "Argue"
+  },
+  {
+   "id": "play",
+   "label": "Play"
+  },
+  {
+   "id": "group",
+   "label": "Group"
+  },
+  {
+   "id": "wordless",
+   "label": "Wordless"
+  }
+ ],
+ "intents": [
+  {
+   "id": "ask",
+   "group": "find",
+   "label": "Ask",
+   "hang": "question",
+   "needs": [
+    "topic"
+   ],
+   "opt": [
+    "reason",
+    "secret"
+   ],
+   "tags": [
+    "curious"
+   ],
+   "replies": [
+    "tell",
+    "dunno",
+    "decline",
+    "ask_why",
+    "name_price"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "check",
+   "group": "find",
+   "label": "Check",
+   "hang": "question",
+   "needs": [
+    "claim"
+   ],
+   "opt": [
+    "proof"
+   ],
+   "tags": [
+    "curious"
+   ],
+   "replies": [
+    "confirm",
+    "dispute",
+    "correct",
+    "dunno",
+    "who_said"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "advice",
+   "group": "find",
+   "label": "Seek advice",
+   "hang": "question",
+   "needs": [
+    "problem"
+   ],
+   "opt": [
+    "choice",
+    "tried"
+   ],
+   "tags": [
+    "humble",
+    "curious"
+   ],
+   "replies": [
+    "advise",
+    "stay_out",
+    "offer_help"
+   ],
+   "fx": {
+    "aff": 0.02,
+    "pride": 0.1
+   }
+  },
+  {
+   "id": "interrogate",
+   "group": "find",
+   "label": "Interrogate",
+   "hang": "question",
+   "needs": [
+    "claim"
+   ],
+   "opt": [
+    "proof",
+    "witness",
+    "harm"
+   ],
+   "tags": [
+    "harsh",
+    "curious"
+   ],
+   "replies": [
+    "confess",
+    "dispute",
+    "stall",
+    "blame_other",
+    "walk_away"
+   ],
+   "fx": {
+    "aff": -0.03,
+    "fear": 0.12,
+    "anger": 0.1
+   }
+  },
+  {
+   "id": "inform",
+   "group": "tell",
+   "label": "Inform",
+   "hang": "claim",
+   "needs": [
+    "claim"
+   ],
+   "opt": [
+    "secret"
+   ],
+   "tags": [
+    "news"
+   ],
+   "replies": [
+    "thank",
+    "doubt",
+    "who_said",
+    "knew",
+    "shrug"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "warn",
+   "group": "tell",
+   "label": "Warn",
+   "hang": "claim",
+   "needs": [
+    "danger"
+   ],
+   "opt": [
+    "do",
+    "proof"
+   ],
+   "tags": [
+    "news",
+    "kind"
+   ],
+   "replies": [
+    "heed",
+    "doubt",
+    "laugh_off",
+    "take_threat"
+   ],
+   "fx": {
+    "aff": 0.03,
+    "fear": 0.15
+   }
+  },
+  {
+   "id": "teach",
+   "group": "tell",
+   "label": "Teach",
+   "hang": "offer",
+   "needs": [
+    "skill"
+   ],
+   "opt": [
+    "show",
+    "get"
+   ],
+   "tags": [
+    "kind",
+    "proud"
+   ],
+   "replies": [
+    "try_it",
+    "again",
+    "know_better",
+    "decline"
+   ],
+   "fx": {
+    "aff": 0.03,
+    "respect": 0.04
+   }
+  },
+  {
+   "id": "request",
+   "group": "act",
+   "label": "Request",
+   "hang": "request",
+   "needs": [
+    "act"
+   ],
+   "opt": [
+    "reason",
+    "when",
+    "give",
+    "secret"
+   ],
+   "tags": [
+    "ask"
+   ],
+   "replies": [
+    "agree",
+    "decline",
+    "ask_why",
+    "haggle",
+    "see_through"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "order",
+   "group": "act",
+   "label": "Order",
+   "hang": "request",
+   "needs": [
+    "act"
+   ],
+   "opt": [
+    "when",
+    "penalty"
+   ],
+   "tags": [
+    "ask",
+    "harsh",
+    "rank"
+   ],
+   "replies": [
+    "obey",
+    "object",
+    "empty_yes",
+    "decline"
+   ],
+   "fx": {
+    "anger": 0.06
+   }
+  },
+  {
+   "id": "threaten",
+   "group": "act",
+   "label": "Threaten",
+   "hang": "request",
+   "needs": [
+    "act",
+    "harm"
+   ],
+   "opt": [
+    "proof",
+    "when"
+   ],
+   "tags": [
+    "ask",
+    "harsh",
+    "cruel",
+    "threat"
+   ],
+   "replies": [
+    "give_in",
+    "call_bluff",
+    "threaten_back",
+    "will_report"
+   ],
+   "fx": {
+    "aff": -0.12,
+    "grudge": 0.15,
+    "fear": 0.3
+   }
+  },
+  {
+   "id": "plead",
+   "group": "act",
+   "label": "Plead for mercy",
+   "hang": "request",
+   "needs": [
+    "act"
+   ],
+   "opt": [
+    "reason",
+    "cost",
+    "secret"
+   ],
+   "tags": [
+    "ask",
+    "humble"
+   ],
+   "replies": [
+    "take_pity",
+    "decline",
+    "name_price",
+    "scorn",
+    "see_through"
+   ],
+   "fx": {
+    "respect": -0.03
+   }
+  },
+  {
+   "id": "offer",
+   "group": "terms",
+   "label": "Offer",
+   "hang": "offer",
+   "needs": [
+    "give"
+   ],
+   "opt": [
+    "reason"
+   ],
+   "tags": [
+    "kind",
+    "sweet"
+   ],
+   "replies": [
+    "take",
+    "decline",
+    "whats_catch",
+    "see_through"
+   ],
+   "fx": {
+    "aff": 0.02
+   }
+  },
+  {
+   "id": "bargain",
+   "group": "terms",
+   "label": "Bargain",
+   "hang": "offer",
+   "needs": [
+    "give",
+    "get"
+   ],
+   "opt": [
+    "when"
+   ],
+   "tags": [
+    "ask",
+    "deal"
+   ],
+   "replies": [
+    "take",
+    "decline",
+    "counter",
+    "pay_first",
+    "see_through"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "promise",
+   "group": "terms",
+   "label": "Promise",
+   "hang": "claim",
+   "needs": [
+    "give"
+   ],
+   "opt": [
+    "when"
+   ],
+   "tags": [
+    "vow"
+   ],
+   "replies": [
+    "rely",
+    "doubt",
+    "ask_oath"
+   ],
+   "fx": {
+    "aff": 0.02
+   }
+  },
+  {
+   "id": "swear",
+   "group": "terms",
+   "label": "Swear an oath",
+   "hang": "claim",
+   "needs": [
+    "give",
+    "swear_on"
+   ],
+   "opt": [
+    "witness"
+   ],
+   "tags": [
+    "vow",
+    "pious"
+   ],
+   "replies": [
+    "rely",
+    "swear_back",
+    "no_hear"
+   ],
+   "fx": {
+    "aff": 0.03,
+    "respect": 0.03
+   }
+  },
+  {
+   "id": "accept",
+   "group": "terms",
+   "label": "Accept",
+   "hang": "none",
+   "needs": [],
+   "opt": [
+    "condition",
+    "reason",
+    "warmth"
+   ],
+   "tags": [
+    "yes"
+   ],
+   "replies": [],
+   "fx": {},
+   "reply": true
+  },
+  {
+   "id": "refuse",
+   "group": "terms",
+   "label": "Refuse",
+   "hang": "none",
+   "needs": [],
+   "opt": [
+    "reason",
+    "warmth"
+   ],
+   "tags": [
+    "no"
+   ],
+   "replies": [
+    "drop_it",
+    "push_on",
+    "offer_more"
+   ],
+   "fx": {},
+   "reply": true
+  },
+  {
+   "id": "greet",
+   "group": "bond",
+   "label": "Greet",
+   "hang": "feeling",
+   "needs": [],
+   "opt": [
+    "warmth"
+   ],
+   "tags": [
+    "kind",
+    "small"
+   ],
+   "replies": [
+    "greet_back",
+    "nod",
+    "ignore"
+   ],
+   "fx": {
+    "aff": 0.01,
+    "social": 0.05
+   }
+  },
+  {
+   "id": "introduce",
+   "group": "bond",
+   "label": "Introduce",
+   "hang": "feeling",
+   "needs": [
+    "person"
+   ],
+   "opt": [
+    "for"
+   ],
+   "tags": [
+    "kind",
+    "small"
+   ],
+   "replies": [
+    "welcome",
+    "knew",
+    "cold_shoulder"
+   ],
+   "fx": {
+    "aff": 0.01
+   }
+  },
+  {
+   "id": "praise",
+   "group": "bond",
+   "label": "Praise",
+   "hang": "feeling",
+   "needs": [
+    "for"
+   ],
+   "opt": [],
+   "tags": [
+    "kind",
+    "sweet"
+   ],
+   "replies": [
+    "thank",
+    "modest",
+    "whats_catch"
+   ],
+   "fx": {
+    "aff": 0.04,
+    "joy": 0.15,
+    "pride": 0.15
+   }
+  },
+  {
+   "id": "encourage",
+   "group": "bond",
+   "label": "Encourage",
+   "hang": "feeling",
+   "needs": [
+    "trouble"
+   ],
+   "opt": [],
+   "tags": [
+    "kind",
+    "sweet"
+   ],
+   "replies": [
+    "thank",
+    "doubt_self",
+    "easy_for_you"
+   ],
+   "fx": {
+    "aff": 0.04,
+    "joy": 0.12,
+    "fear": -0.15
+   }
+  },
+  {
+   "id": "tease",
+   "group": "bond",
+   "label": "Tease",
+   "hang": "feeling",
+   "needs": [
+    "flaw"
+   ],
+   "opt": [],
+   "tags": [
+    "funny"
+   ],
+   "replies": [
+    "laugh",
+    "tease_back",
+    "offense"
+   ],
+   "fx": {
+    "aff": 0.02,
+    "fun": 0.12
+   }
+  },
+  {
+   "id": "thank",
+   "group": "bond",
+   "label": "Thank",
+   "hang": "feeling",
+   "needs": [
+    "for"
+   ],
+   "opt": [],
+   "tags": [
+    "kind",
+    "sweet"
+   ],
+   "replies": [
+    "was_nothing",
+    "owe_me"
+   ],
+   "fx": {
+    "aff": 0.04,
+    "joy": 0.1
+   }
+  },
+  {
+   "id": "apologize",
+   "group": "bond",
+   "label": "Apologize",
+   "hang": "offer",
+   "needs": [
+    "wrong"
+   ],
+   "opt": [],
+   "tags": [
+    "humble",
+    "sweet"
+   ],
+   "replies": [
+    "forgive",
+    "not_yet",
+    "too_late",
+    "see_through"
+   ],
+   "fx": {
+    "aff": 0.01
+   }
+  },
+  {
+   "id": "forgive",
+   "group": "bond",
+   "label": "Forgive",
+   "hang": "feeling",
+   "needs": [
+    "wrong"
+   ],
+   "opt": [],
+   "tags": [
+    "kind"
+   ],
+   "replies": [
+    "thank",
+    "no_wrong"
+   ],
+   "fx": {
+    "aff": 0.05,
+    "joy": 0.1,
+    "shame": -0.3
+   }
+  },
+  {
+   "id": "comfort",
+   "group": "bond",
+   "label": "Comfort",
+   "hang": "feeling",
+   "needs": [
+    "trouble"
+   ],
+   "opt": [],
+   "tags": [
+    "kind",
+    "sweet"
+   ],
+   "replies": [
+    "open_up",
+    "pull_away",
+    "cry"
+   ],
+   "fx": {
+    "aff": 0.05,
+    "grief": -0.25,
+    "fear": -0.1,
+    "shame": -0.1
+   }
+  },
+  {
+   "id": "goodbye",
+   "group": "bond",
+   "label": "Say goodbye",
+   "hang": "feeling",
+   "needs": [],
+   "opt": [
+    "meet_again"
+   ],
+   "tags": [
+    "small",
+    "leave"
+   ],
+   "replies": [
+    "goodbye_back",
+    "ask_stay",
+    "ignore"
+   ],
+   "fx": {
+    "aff": 0.01
+   }
+  },
+  {
+   "id": "mock",
+   "group": "push",
+   "label": "Mock",
+   "hang": "feeling",
+   "needs": [
+    "flaw"
+   ],
+   "opt": [],
+   "tags": [
+    "cruel",
+    "public"
+   ],
+   "replies": [
+    "laugh",
+    "mock_back",
+    "shrink",
+    "lash_out"
+   ],
+   "fx": {
+    "aff": -0.1,
+    "grudge": 0.1,
+    "shame": 0.3,
+    "anger": 0.25,
+    "face": -0.08
+   }
+  },
+  {
+   "id": "insult",
+   "group": "push",
+   "label": "Insult",
+   "hang": "feeling",
+   "needs": [
+    "name"
+   ],
+   "opt": [],
+   "tags": [
+    "cruel",
+    "public"
+   ],
+   "replies": [
+    "insult_back",
+    "go_cold",
+    "lash_out",
+    "will_report"
+   ],
+   "fx": {
+    "aff": -0.12,
+    "grudge": 0.14,
+    "anger": 0.35,
+    "face": -0.06
+   }
+  },
+  {
+   "id": "blame",
+   "group": "push",
+   "label": "Blame",
+   "hang": "claim",
+   "needs": [
+    "wrong"
+   ],
+   "opt": [],
+   "tags": [
+    "harsh"
+   ],
+   "replies": [
+    "own_it",
+    "dispute",
+    "blame_other"
+   ],
+   "fx": {
+    "aff": -0.04,
+    "grudge": 0.03,
+    "shame": 0.2,
+    "anger": 0.1
+   }
+  },
+  {
+   "id": "boundary",
+   "group": "push",
+   "label": "Set a boundary",
+   "hang": "request",
+   "needs": [
+    "stop"
+   ],
+   "opt": [
+    "harm"
+   ],
+   "tags": [
+    "harsh",
+    "ask"
+   ],
+   "replies": [
+    "respect_it",
+    "argue_it",
+    "ignore"
+   ],
+   "fx": {
+    "aff": -0.03,
+    "respect": 0.03
+   }
+  },
+  {
+   "id": "challenge",
+   "group": "push",
+   "label": "Challenge",
+   "hang": "offer",
+   "needs": [
+    "contest"
+   ],
+   "opt": [
+    "stakes"
+   ],
+   "tags": [
+    "harsh",
+    "brave",
+    "public"
+   ],
+   "replies": [
+    "take",
+    "decline",
+    "raise_stakes"
+   ],
+   "fx": {
+    "anger": 0.1,
+    "respect": 0.02
+   }
+  },
+  {
+   "id": "flirt",
+   "group": "court",
+   "label": "Flirt",
+   "hang": "feeling",
+   "needs": [
+    "admire"
+   ],
+   "opt": [],
+   "tags": [
+    "romantic",
+    "sweet"
+   ],
+   "replies": [
+    "flirt_back",
+    "blush",
+    "miss_it",
+    "brush_off"
+   ],
+   "fx": {
+    "joy": 0.1
+   },
+   "adult": true
+  },
+  {
+   "id": "declare",
+   "group": "court",
+   "label": "Declare love",
+   "hang": "offer",
+   "needs": [
+    "how"
+   ],
+   "opt": [],
+   "tags": [
+    "romantic"
+   ],
+   "replies": [
+    "return_it",
+    "need_time",
+    "turn_down"
+   ],
+   "fx": {
+    "joy": 0.1
+   },
+   "adult": true
+  },
+  {
+   "id": "invite",
+   "group": "court",
+   "label": "Invite",
+   "hang": "offer",
+   "needs": [
+    "outing"
+   ],
+   "opt": [
+    "reason"
+   ],
+   "tags": [
+    "kind",
+    "ask"
+   ],
+   "replies": [
+    "take",
+    "decline",
+    "another_time",
+    "bring_friend",
+    "see_through"
+   ],
+   "fx": {
+    "aff": 0.02
+   }
+  },
+  {
+   "id": "reject",
+   "group": "court",
+   "label": "Reject",
+   "hang": "claim",
+   "needs": [],
+   "opt": [
+    "how_gently"
+   ],
+   "tags": [
+    "no"
+   ],
+   "replies": [
+    "accept_it",
+    "plead_back",
+    "grow_bitter"
+   ],
+   "fx": {
+    "aff": -0.04,
+    "grief": 0.2
+   },
+   "reply": true
+  },
+  {
+   "id": "share",
+   "group": "self",
+   "label": "Share a feeling",
+   "hang": "feeling",
+   "needs": [
+    "feeling"
+   ],
+   "opt": [
+    "about",
+    "secret"
+   ],
+   "tags": [
+    "open"
+   ],
+   "replies": [
+    "sympathize",
+    "rejoice",
+    "share_back",
+    "change_subject"
+   ],
+   "fx": {
+    "aff": 0.03
+   }
+  },
+  {
+   "id": "complain",
+   "group": "self",
+   "label": "Complain",
+   "hang": "feeling",
+   "needs": [
+    "about"
+   ],
+   "opt": [
+    "secret"
+   ],
+   "tags": [
+    "open",
+    "sour"
+   ],
+   "replies": [
+    "agree_with",
+    "defend_it",
+    "offer_help",
+    "pass_on"
+   ],
+   "fx": {
+    "aff": 0.01
+   }
+  },
+  {
+   "id": "boast",
+   "group": "self",
+   "label": "Boast",
+   "hang": "feeling",
+   "needs": [
+    "mine"
+   ],
+   "opt": [],
+   "tags": [
+    "proud",
+    "showy"
+   ],
+   "replies": [
+    "admire",
+    "doubt",
+    "top_it",
+    "mock_back"
+   ],
+   "fx": {
+    "respect": 0.02
+   }
+  },
+  {
+   "id": "confess",
+   "group": "self",
+   "label": "Confess",
+   "hang": "claim",
+   "needs": [
+    "mydeed"
+   ],
+   "opt": [
+    "reason",
+    "secret"
+   ],
+   "tags": [
+    "open",
+    "honest"
+   ],
+   "replies": [
+    "forgive",
+    "be_shocked",
+    "keep_secret",
+    "will_report"
+   ],
+   "fx": {
+    "aff": 0.02
+   }
+  },
+  {
+   "id": "accuse",
+   "group": "argue",
+   "label": "Accuse",
+   "hang": "claim",
+   "needs": [
+    "claim"
+   ],
+   "opt": [
+    "proof"
+   ],
+   "tags": [
+    "harsh",
+    "news"
+   ],
+   "replies": [
+    "confess",
+    "dispute",
+    "justify",
+    "accuse_back",
+    "ask_proof",
+    "doubt"
+   ],
+   "fx": {
+    "aff": -0.05,
+    "anger": 0.12,
+    "shame": 0.1
+   }
+  },
+  {
+   "id": "defend",
+   "group": "argue",
+   "label": "Defend",
+   "hang": "claim",
+   "needs": [
+    "claim"
+   ],
+   "opt": [
+    "proof"
+   ],
+   "tags": [
+    "news",
+    "kind"
+   ],
+   "replies": [
+    "agree_with",
+    "doubt",
+    "why_protect"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "deny",
+   "group": "argue",
+   "label": "Deny",
+   "hang": "claim",
+   "needs": [
+    "claim"
+   ],
+   "opt": [
+    "reason"
+   ],
+   "tags": [
+    "no"
+   ],
+   "replies": [
+    "agree_with",
+    "show_proof",
+    "drop_it"
+   ],
+   "fx": {},
+   "reply": true
+  },
+  {
+   "id": "justify",
+   "group": "argue",
+   "label": "Justify",
+   "hang": "claim",
+   "needs": [
+    "reason"
+   ],
+   "opt": [],
+   "tags": [
+    "open"
+   ],
+   "replies": [
+    "agree_with",
+    "excuse",
+    "partly"
+   ],
+   "fx": {},
+   "reply": true
+  },
+  {
+   "id": "joke",
+   "group": "play",
+   "label": "Joke",
+   "hang": "feeling",
+   "needs": [
+    "target"
+   ],
+   "opt": [],
+   "tags": [
+    "funny"
+   ],
+   "replies": [
+    "laugh",
+    "groan",
+    "miss_it",
+    "offense"
+   ],
+   "fx": {
+    "fun": 0.18,
+    "joy": 0.12
+   }
+  },
+  {
+   "id": "story",
+   "group": "play",
+   "label": "Tell a story",
+   "hang": "feeling",
+   "needs": [
+    "memory"
+   ],
+   "opt": [
+    "embroider"
+   ],
+   "tags": [
+    "funny",
+    "news"
+   ],
+   "replies": [
+    "listen",
+    "more",
+    "doubt",
+    "interrupt"
+   ],
+   "fx": {
+    "fun": 0.12,
+    "novelty": 0.1,
+    "aff": 0.02
+   }
+  },
+  {
+   "id": "riddle",
+   "group": "play",
+   "label": "Riddle",
+   "hang": "question",
+   "needs": [
+    "riddle"
+   ],
+   "opt": [],
+   "tags": [
+    "funny"
+   ],
+   "replies": [
+    "guess",
+    "give_up",
+    "hint"
+   ],
+   "fx": {
+    "fun": 0.12,
+    "novelty": 0.1
+   }
+  },
+  {
+   "id": "bet",
+   "group": "play",
+   "label": "Bet",
+   "hang": "offer",
+   "needs": [
+    "wager",
+    "stakes"
+   ],
+   "opt": [],
+   "tags": [
+    "funny",
+    "deal"
+   ],
+   "replies": [
+    "take",
+    "decline",
+    "raise_stakes"
+   ],
+   "fx": {
+    "fun": 0.08
+   }
+  },
+  {
+   "id": "rally",
+   "group": "group",
+   "label": "Rally",
+   "hang": "offer",
+   "needs": [
+    "cause"
+   ],
+   "opt": [
+    "reason"
+   ],
+   "tags": [
+    "public",
+    "brave",
+    "group"
+   ],
+   "replies": [
+    "join",
+    "oppose",
+    "stay_out"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "plot",
+   "group": "group",
+   "label": "Plot",
+   "hang": "offer",
+   "needs": [
+    "plan"
+   ],
+   "opt": [
+    "who_does",
+    "secret"
+   ],
+   "tags": [
+    "scheming",
+    "group"
+   ],
+   "replies": [
+    "join",
+    "decline",
+    "stall",
+    "pretend_join"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "vote",
+   "group": "group",
+   "label": "Call a vote",
+   "hang": "question",
+   "needs": [
+    "motion"
+   ],
+   "opt": [],
+   "tags": [
+    "public",
+    "group"
+   ],
+   "replies": [
+    "vote_yes",
+    "vote_no",
+    "stay_out",
+    "argue_first"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "judge",
+   "group": "group",
+   "label": "Pass judgment",
+   "hang": "claim",
+   "needs": [
+    "claim",
+    "verdict"
+   ],
+   "opt": [
+    "penalty"
+   ],
+   "tags": [
+    "public",
+    "harsh",
+    "rank",
+    "group"
+   ],
+   "replies": [
+    "accept_it",
+    "plead_back",
+    "protest"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "silent",
+   "group": "wordless",
+   "label": "Stay silent",
+   "hang": "none",
+   "needs": [],
+   "opt": [],
+   "tags": [
+    "cold"
+   ],
+   "replies": [
+    "wait",
+    "press_on",
+    "give_up"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "change",
+   "group": "wordless",
+   "label": "Change subject",
+   "hang": "question",
+   "needs": [
+    "topic"
+   ],
+   "opt": [],
+   "tags": [
+    "dodge"
+   ],
+   "replies": [
+    "go_along",
+    "pull_back",
+    "grow_suspicious"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "gesture",
+   "group": "wordless",
+   "label": "Gesture",
+   "hang": "feeling",
+   "needs": [
+    "gesture"
+   ],
+   "opt": [
+    "item"
+   ],
+   "tags": [
+    "body"
+   ],
+   "replies": [
+    "return_gesture",
+    "ignore"
+   ],
+   "fx": {}
+  },
+  {
+   "id": "walk_away",
+   "group": "wordless",
+   "label": "Walk away",
+   "hang": "none",
+   "needs": [],
+   "opt": [],
+   "tags": [
+    "cold",
+    "leave"
+   ],
+   "replies": [
+    "let_go",
+    "call_after",
+    "follow"
+   ],
+   "fx": {}
+  }
+ ]
+}

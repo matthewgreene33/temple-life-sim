@@ -17,10 +17,13 @@ func test_composer_notice_board_damage_opens_chat_and_sentence_cannot_be_walked_
 	sim.total_minutes = 550.0
 	var player = sim.mode.player
 	var elder = _ready_pair(sim, player)
-	sim.law.punish["serious"] = {"kind": "kneel", "mins": 6.0, "text": "kneeling in the courtyard"}
+	sim.law.punish["minor"] = {"kind": "kneel", "mins": 6.0, "text": "kneeling in the courtyard"}
 	var board: Vector2i = sim.map.BOARD
+	player.fortune = -1.0   # the Elder beside them is sure to notice
 	sim.mode.act("smash", [board.x, board.y])
 	for minute in 30:
+		if sim.word.incidents.is_empty():
+			elder.tile = sim.map.BOARD_FRONT   # they stay near while the board is broken
 		sim._sim_step(1.0)
 		if sim.conversations.is_discipline():
 			break
@@ -29,19 +32,22 @@ func test_composer_notice_board_damage_opens_chat_and_sentence_cannot_be_walked_
 		H.stop(sim)
 		return
 	assert_not_null(sim.mode._conversation_panel, "the existing conversation UI shows the charge")
-	assert_true("damage to temple property" in sim.conversations.active["lines"][0]["text"], "the Elder names the offence")
+	assert_true("damaged temple property" in sim.conversations.active["log"][0]["text"], "the Elder names the offence")
 	var at_stop: Vector2i = player.tile
 	sim.mode._order({"kind": "walk", "tile": sim.map.GATE_INSIDE})
 	player.drive(Vector2i.RIGHT, 2.0, 8.0)
 	sim.mode.act("conversation_leave")
 	assert_eq(player.tile, at_stop, "the player cannot walk away during the charge")
 	assert_true(sim.conversations.is_discipline(), "the charge cannot be dismissed")
-	for key in ["discipline:listen","back","discipline:acknowledge","tone:0","volume:1"]:
-		sim.mode.act("conversation_choice", ["compose:" + key])
-		assert_eq(sim.word.stats["judged"],0)
-	sim.mode.act("conversation_choice", ["compose:say"])
+	var confess: Array = sim.conversations.quick_replies().filter(func(q): return q.id == "confess")
+	assert_eq(confess.size(), 1, "you can admit it")
+	assert_eq(sim.word.stats["judged"], 0)
+	if confess.is_empty():
+		H.stop(sim)
+		return
+	assert_true(sim.mode.say_line({"ideas": [confess[0].idea], "tone": 0, "volume": 1, "all": false}))
 	assert_true(sim.conversations.active.get("discipline_answered", false), "the chat gives the ruling")
-	assert_true("kneeling" in sim.conversations.active["lines"][-1]["text"], "it names the actual sentence")
+	assert_true("kneeling" in sim.conversations.active["log"][-1]["text"], "it names the actual sentence")
 	assert_eq(sim.word.stats["judged"], 1, "the reported deed is judged once")
 	sim.mode.act("conversation_leave")
 	sim.mode._order({"kind": "walk", "tile": sim.map.GATE_INSIDE})
@@ -116,3 +122,24 @@ func test_friendly_invitation_can_reach_someone_mid_step() -> void:
 	assert_true(sim.conversations.active.is_empty(), "a friendly invitation can still be declined")
 	H.stop(sim)
 
+
+
+func test_an_innocent_person_can_deny_a_charge_and_be_believed() -> void:
+	var sim := H.start(tree, 41)
+	var player = sim.mode.player
+	var elder = _ready_pair(sim, player)
+	elder.rel_to(player.id).affection = 1.0
+	elder.rel_to(player.id).respect = 1.0
+	elder.traits.kindness = 1.0
+	var inc: Dictionary = sim.word._incident(player, "property_damage", "damaging the notice board", null, {"false": true})
+	inc["false"] = true
+	sim.word._open_case(inc, elder, elder)
+	assert_true(sim.word.start_report_confrontation(elder, sim.word.cases[0]["id"]))
+	var deny: Array = sim.conversations.quick_replies().filter(func(q): return q.id == "dispute")
+	assert_eq(deny.size(), 1, "you can say it is not so")
+	if not deny.is_empty():
+		var line := {"ideas": [deny[0].idea], "tone": 0, "volume": 1, "all": false}
+		assert_false(sim.conversations.preview(line).begins_with("["), "and it is no lie: " + sim.conversations.preview(line))
+		sim.mode.say_line(line)
+	assert_true(sim.conversations.active.get("discipline_answered", false), "the Elder rules on it")
+	H.stop(sim)

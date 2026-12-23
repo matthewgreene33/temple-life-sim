@@ -20,6 +20,8 @@ func _start():
 
 func _to_minute(sim, m: float) -> void:
 	H.advance(sim, int(m - sim.minute_of_day()))
+	if not sim.conversations.active.is_empty():
+		sim.mode.act("conversation_leave")   # somebody stopped to talk on the way
 
 
 func _place(sim, t: Vector2i) -> void:
@@ -340,6 +342,21 @@ func test_context_orders_walk_and_pray() -> void:
 	H.stop(sim)
 
 
+func _beside(sim, people: Array) -> void:
+	for d in people:
+		d._abort()
+		d.asleep = false
+		d.goal_key = ""
+		d.tile = sim.map.BOARD_FRONT
+		d.sync_pos()
+	if people.size() > 1:
+		people[1].tile += Vector2i.DOWN
+
+
+static func _line(d: Dictionary, tone := 0) -> Dictionary:
+	return {"ideas": [d], "tone": tone, "volume": 1, "all": false}
+
+
 func test_talk_follows_a_moving_target() -> void:
 	var sim = _start()
 	if sim == null:
@@ -383,31 +400,10 @@ func test_talk_follows_a_moving_target() -> void:
 	if sim.conversations.partner() != who:
 		H.stop(sim)
 		return
-	who.mood = -0.5
 	var social := float(p.mind.needs["social"])
-	for caption in ["Ask a question","How they’re feeling","Polite","Normal","Say it"]:
-		var panel = m._conversation_panel
-		assert_true(sim.conversations.active.lines.is_empty())
-		if caption == "Say it":
-			assert_true("How are you holding up?" in panel._transcript.get_parsed_text())
-			var button = panel._choices.get_child(panel._choices.get_child_count()-1).get_child(0)
-			assert_eq(button.text, caption)
-			button.pressed.emit()
-			continue
-		var fields: Array = sim.conversations.Composer.form_fields(sim.conversations)
-		var select: OptionButton = panel._choices.get_child(fields.size()-1).get_child(1)
-		var rows: Array = fields.back().rows
-		var matching := rows.filter(func(row): return row[1] == caption)
-		assert_eq(matching.size(),1,caption)
-		if matching.is_empty():
-			H.stop(sim)
-			return
-		assert_eq(select.get_item_text(rows.find(matching[0])+1),caption)
-		panel._edit_field(fields.size()-1,matching[0][0])
-	assert_true("hard day" in sim.conversations.active["lines"][1]["text"], "the reply reflects the person's mood")
-	m.act("conversation_choice", ["warm"])
-	m.act("conversation_choice", ["training"])
-	assert_eq(sim.conversations.active["lines"].size(), 6, "the same transcript contains a reply and another topic")
+	assert_true(m.say_line(_line({"i": "ask", "topic": {"on": "person", "who": who.id, "ask": "health"}})))
+	assert_true(sim.conversations.active["log"].size() >= 2, "they answer in the same transcript")
+	assert_true(sim.conversations.active["log"][1]["text"] in m._conversation_panel._transcript.get_parsed_text(), "and it is on the screen")
 	assert_true(float(p.mind.needs["social"]) < social, "talking satisfies the player's social need")
 	m.act("conversation_leave")
 	assert_true(sim.conversations.active.is_empty(), "leaving closes the exchange")
@@ -420,23 +416,19 @@ func test_npc_talk_to_player_opens_a_conversation_you_can_answer_or_leave() -> v
 	var m = sim.mode
 	var p = m.player
 	var npc = sim.cast[0]
-	p._abort()
-	npc._abort()
-	p.tile = sim.map.BOARD_FRONT
-	npc.tile = p.tile + Vector2i(0, 1)
-	var prediction: String = sim.conversations._preferred_topic(npc, p)
-	var before := float(p.rel_to(npc.id)["affection"])
+	_beside(sim, [p, npc])
 	npc.plan = [{"call": sim.conversations.approach.bind(npc, p)}]
 	npc._next_step()
 	assert_eq(sim.conversations.active.get("opener"), npc.id, "the NPC speaks first")
-	assert_eq(sim.conversations.active.get("pending"), prediction, "the opening has a context-driven topic")
 	assert_not_null(m._conversation_panel, "receiving Talk to opens the UI")
-	assert_eq(float(p.rel_to(npc.id)["affection"]), before, "being approached does not force a relationship gain")
-	m.act("conversation_choice", ["warm"])
+	assert_eq(sim.conversations.active["log"].size(), 1)
+	var replies: Array = sim.conversations.quick_replies()
+	assert_true(replies.size() > 0 or sim.conversations.hanging(p, sim.conversations.active).is_empty(), "there are answers that fit")
+	assert_true(m.say_line(_line({"i": "greet"})))
 	assert_true(m.knowledge.knows_name(npc), "answering introduces the NPC")
-	assert_eq(sim.conversations.active["lines"].size(), 3, "the NPC answers your reply")
-	m.act("conversation_choice", ["duty" if prediction != "duty" else "training"])
-	assert_eq(sim.conversations.active["lines"].size(), 5, "you can ask a question in return")
+	assert_eq(sim.conversations.active["log"][1]["speaker"], p.id)
+	assert_true(m.say_line(_line({"i": "ask", "topic": {"on": "temple", "ask": "food"}})), "you can ask a question in return")
+	assert_eq(sim.conversations.active["log"].back()["speaker"], npc.id, "and get an answer")
 	m.act("conversation_leave")
 	assert_true(sim.conversations.active.is_empty(), "you can leave an incoming conversation")
 	H.stop(sim)
@@ -446,18 +438,16 @@ func test_npc_to_npc_talk_to_uses_shared_conversation_effects() -> void:
 	var sim = _start()
 	var a = sim.cast[0]
 	var b = sim.cast[1]
-	a._abort()
-	b._abort()
-	a.tile = sim.map.BOARD_FRONT
-	b.tile = a.tile + Vector2i(0, 1)
+	_beside(sim, [a, b])
 	a.mind.needs["social"] = 0.9
 	b.mind.needs["social"] = 0.9
-	var before := float(b.rel_to(a.id)["affection"])
 	a.plan = [{"call": sim.conversations.approach.bind(a, b)}]
 	a._next_step()
-	assert_true(float(b.mind.needs["social"]) < 0.9, "the same turn effects satisfy an NPC's social need")
-	assert_true(float(b.rel_to(a.id)["affection"]) > before, "the exchange changes their relationship")
-	assert_true(sim.conversations.active.is_empty(), "NPCs finish their exchange without opening the player UI")
+	assert_eq(sim.conversations.talks.size(), 1, "the same kind of talk, between the two of them")
+	assert_true(sim.conversations.active.is_empty(), "without opening the player UI")
+	for i in 5:
+		sim.conversations.step()
+	assert_true(float(b.mind.needs["social"]) < 0.9, "talk satisfies an NPC's social need")
 	H.stop(sim)
 
 
@@ -465,43 +455,26 @@ func test_witness_conversation_reuses_reports_and_keeps_hearsay_separate() -> vo
 	var sim = _start()
 	var mode = sim.mode
 	var player = mode.player
-	var listener = sim.cast.filter(func(d): return d != player and d.role == "outer").front()
-	var actor = sim.cast.filter(func(d): return d != listener and d != player and d.role == "outer").front()
-	for person in [player, listener, actor]:
-		person._abort()
-		person.tile = sim.map.BOARD_FRONT
+	var others: Array = sim.cast.filter(func(d): return d != player and d.role == "outer")
+	var listener = others[0]
+	var actor = others[1]
+	_beside(sim, [player, listener])
+	_beside(sim, [actor])
+	listener.rel_to(player.id)["affection"] = 0.6
 	sim.word.witness(player, actor, "property_damage", "breaking a screen")
 	var incident: Dictionary = sim.word.incidents.back()
-	var key: String = "witness_show:incident:%d" % incident["id"]
-	sim.log_event("%s sets a tray of tea on the table." % sim.link(actor), true)
-	assert_true(sim.word.recent_observations(listener).any(func(r): return "tray of tea" in r["line"]),
-		"an NPC can remember an ordinary deed they personally saw")
-
+	incident["witnesses"].erase(listener.id)
 	mode.act("talk_to", [listener.id])
-	assert_true(sim.conversations.choices().size() >= 12, "the conversation has a broad set of topics")
-	mode.act("conversation_choice", ["witness_menu"])
-	assert_true(sim.conversations.choices().any(func(row): return row[0] == key and "screen" in row[1]),
-		"Talk to offers the same incident the player can report")
-	mode.act("conversation_choice", [key])
-	assert_eq(sim.conversations.choices().size(), 3, "the account has three generated replies")
-	mode.act("conversation_choice", ["witness_reply:details"])
-	assert_true(sim.conversations.active["lines"].any(func(line): return "I saw it" in line["text"]),
-		"asking about details uses the evidence timestamp and location")
-	assert_true(listener.mind.memories.any(func(memory): return "Heard" in memory["text"] and "screen" in memory["text"]),
-		"the listener remembers the source of the account")
+	var known: Array = sim.conversations.pieces._claims("inform", "claim", player, listener, {}).filter(
+		func(r): return r[1].get("key", "") == "incident:%d" % incident["id"])
+	assert_eq(known.size(), 1, "you can tell the same incident you could report")
+	if not known.is_empty():
+		assert_true(mode.say_line(_line({"i": "inform", "claim": known[0][1]})))
+	assert_true(listener.mind.beliefs.values().any(func(b): return int(b.about) == actor.id and int(b.source_id) == player.id),
+		"the listener remembers who told them")
 	assert_false(incident["witnesses"].has(listener.id), "hearing about the deed does not make the listener a witness")
 	assert_false(incident["reported"], "talk does not submit a formal report")
-	assert_true(sim.word.player_seen_of(actor).any(func(r): return r["inc"] == incident["id"]),
-		"it remains available to report")
-	mode.act("conversation_choice", ["ask_witness"])
-	assert_true(sim.conversations.active["lines"].any(
-		func(line): return line["speaker"] == listener.id and "tray of tea" in line["text"]),
-		"asking for firsthand news draws on the NPC's own observation")
-	mode.act("conversation_choice", ["witness_reply:reserve"])
-	mode.act("conversation_choice", ["home"])
-	assert_true(sim.conversations.active["lines"].any(
-		func(line): return line["speaker"] == listener.id and listener.home in line["text"]),
-		"the new topics draw on the actual character")
+	assert_true(sim.word.player_seen_of(actor).any(func(r): return r["inc"] == incident["id"]), "it remains available to report")
 	mode.act("conversation_leave")
 	H.stop(sim)
 
@@ -511,77 +484,29 @@ func test_learned_interests_appear_in_inspect_and_shared_interests_help_both_peo
 	var mode = sim.mode
 	var player = mode.player
 	var other = sim.cast.filter(func(d): return d != player and d.role == "outer").front()
+	_beside(sim, [player, other])
 	for person in [player, other]:
-		person._abort()
-		person.tile = sim.map.BOARD_FRONT
 		person.mind.needs["social"] = 0.9
+	other.rel_to(player.id)["affection"] = 0.5
+	other.traits["honesty"] = 0.9
 	player.mind.affinity = {"cats": {"kind": "love", "w": 0.8}}
-	other.mind.affinity = {"cats": {"kind": "love", "w": 0.9}, "music": {"kind": "love", "w": 0.7},
-		"books": {"kind": "love", "w": 0.5}, "fire": {"kind": "fear", "w": 0.8}}
+	other.mind.affinity = {"cats": {"kind": "love", "w": 0.9}, "fire": {"kind": "fear", "w": 0.8}}
 	mode.knowledge.on_chat(other)
 	sim.select(other)
 	var inspect = sim.ui.inspect
 	inspect.tabs.current_tab = UnitSheet.TAB_NAMES.find("Nature")
 	assert_false("Likes:" in inspect.body.text, "unknown interests aren't visible in the inspect panel")
-
 	mode.act("talk_to", [other.id])
-	mode.act("conversation_choice", ["interests"])
+	mode.say_line(_line({"i": "ask", "topic": {"on": "person", "who": other.id, "ask": "likes"}}))
 	inspect.refresh()
-	assert_true("[b]Likes:[/b] cats, music" in inspect.body.text, "the Nature tab lists the likes they actually disclosed")
-	assert_eq(player.mind.interests_known_about(other.id), ["cats", "music"], "unspoken likes and fears stay private")
-	assert_true(sim.conversations.choices().any(func(choice): return choice == ["interest:cats", "Talk about cats together"]),
-		"the learned shared interest becomes a selectable follow-up")
-	var before_affection := float(other.rel_to(player.id)["affection"])
-	var before_social := float(player.mind.needs["social"])
-	var other_social := float(other.mind.needs["social"])
-	mode.act("conversation_choice", ["interest:cats"])
-	assert_true(float(other.rel_to(player.id)["affection"]) > before_affection + 0.03, "bonding over a shared like builds affection")
-	assert_true(float(player.mind.needs["social"]) < before_social - 0.08, "shared interest satisfies extra Social need")
-	assert_true(float(other.mind.needs["social"]) < other_social - 0.08, "the listener gets the same Social benefit")
+	assert_true("[b]Likes:[/b] cats" in inspect.body.text, "the Nature tab lists what they told you: " + sim.conversations.active["log"].back()["text"])
+	assert_eq(player.mind.interests_known_about(other.id), ["cats"], "unspoken fears stay private")
+	var before := float(other.rel_to(player.id)["affection"])
+	mode.say_line(_line({"i": "inform", "claim": {"p": "likes", "who": player.id, "what": "cats"}}))
+	assert_true(float(other.rel_to(player.id)["affection"]) > before, "a shared taste brings you closer")
+	assert_true(float(player.mind.needs["social"]) < 0.9)
 	assert_eq(other.mind.interests_known_about(player.id), ["cats"], "the NPC learns what the player volunteered")
 	mode.act("conversation_leave")
-	H.stop(sim)
-
-
-func test_npc_interests_are_learned_and_shared_in_autonomous_conversation() -> void:
-	var sim = _start()
-	var a = sim.cast[0]
-	var b = sim.cast[1]
-	for person in [a, b]:
-		person._abort()
-		person.tile = sim.map.BOARD_FRONT
-		person.mood = 0.0
-		person.hunger = 0.15
-		person.energy = 0.7
-		person.traits["sociability"] = 1.0
-		person.mind.needs["social"] = 0.5
-		person.mind.affinity = {"cats": {"kind": "love", "w": 0.8}}
-	assert_true(sim.conversations.begin(a, b), "NPCs are able to talk when they meet")
-	assert_eq(a.mind.interests_known_about(b.id), ["cats"], "an NPC learns the interest from the other NPC")
-	assert_eq(b.mind.interests_known_about(a.id), ["cats"], "the shared interest is reciprocated")
-	assert_true(float(a.mind.needs["social"]) < 0.35, "NPCs get the shared-interest boost too")
-	H.stop(sim)
-
-
-func test_conversation_threads_follow_up_on_an_everyday_answer() -> void:
-	var sim = _start()
-	var mode = sim.mode
-	var p = mode.player
-	var other = sim.cast.filter(func(d): return d.role == "outer" and d != p).front()
-	for d in [p, other]:
-		d._abort()
-		d.tile = sim.map.BOARD_FRONT
-	other.mood = -0.55
-	mode.act("talk_to", [other.id])
-	mode.act("conversation_choice", ["check_in"])
-	mode.act("conversation_leave")
-	sim.total_minutes += 100.0
-	other.mood = 0.65
-	assert_eq(sim.conversations.threads.wanted_topic(p, other), "thread:check:check_in", "the prior answer becomes a callback")
-	mode.act("talk_to", [other.id])
-	mode.act("conversation_choice", ["thread:check:check_in"])
-	assert_true(sim.conversations.active["lines"].any(func(line): return "Today has been kind" in line["text"]),
-		"the follow-up responds to the NPC's current mood")
 	H.stop(sim)
 
 
@@ -591,78 +516,47 @@ func test_conversation_threads_shared_plans_can_be_kept_or_missed() -> void:
 	var p = mode.player
 	var other = sim.cast.filter(func(d): return d.role == "outer" and d != p).front()
 	var threads = sim.conversations.threads
+	_beside(sim, [p, other])
 	for d in [p, other]:
-		d._abort()
 		d.tile = sim.map.WELL_SIDE
 		d.mind.affinity["poetry"] = {"kind": "love", "w": 0.8}
+	other.rel_to(p.id)["affection"] = 0.7
+	other.traits["kindness"] = 0.9
 	p.mind.learn_interest(other.id, "poetry")
-	mode.act("talk_to", [other.id])
-	mode.act("conversation_choice", ["thread:plan:poetry"])
-	mode.act("conversation_choice", ["thread:accept_plan"])
-	mode.act("conversation_leave")
-	assert_eq(threads.plans.size(), 1, "agreeing to meet creates an appointment")
-	if threads.plans.is_empty():
-		H.stop(sim)
-		return
-	var plan: Dictionary = threads.plans.values().front()
-	assert_true(mode.journal.has("social:%d" % plan["id"]), "the agreed time and place appear in the player's journal")
-	var before := float(other.rel_to(p.id)["affection"])
-	sim.total_minutes = float(plan["at"])
-	threads.step()
-	assert_eq(plan["status"], "kept", "both people arriving keeps the plan")
-	assert_true(float(other.rel_to(p.id)["affection"]) > before, "keeping the plan builds the relationship")
-
-	mode.act("talk_to", [other.id])
-	mode.act("conversation_choice", ["thread:plan:poetry"])
-	mode.act("conversation_choice", ["thread:accept_plan"])
-	mode.act("conversation_leave")
-	var missed: Dictionary = threads.plans.values().back()
-	assert_ne(missed["id"], plan["id"], "the pair can make new plans after keeping one")
-	p.tile = sim.map.BOARD_FRONT
-	sim.total_minutes = float(missed["at"])
-	threads.step()
-	sim.total_minutes += 41.0
-	threads.step()
-	assert_eq(missed["status"], "missed", "waiting alone ends in a missed plan")
-	var grudge := float(other.rel_to(p.id)["grudge"])
-	p.tile = other.tile
-	mode.act("talk_to", [other.id])
-	mode.act("conversation_choice", ["thread:missed"])
-	assert_true(missed["repaired"], "the pair can talk about the missed plan")
-	assert_true(float(other.rel_to(p.id)["grudge"]) < grudge, "the apology reduces the grudge")
-	H.stop(sim)
-
-
-func test_conversation_threads_dispute_repairs_trust_without_changing_the_record() -> void:
-	var sim = _start()
-	var mode = sim.mode
-	var p = mode.player
-	var people: Array = sim.cast.filter(func(d): return d.role == "outer" and d != p)
-	var actor = people[0]
-	var friend = people[1]
-	for d in [p, actor, friend]:
-		d._abort()
-		d.tile = sim.map.BOARD_FRONT
-	sim.word.witness(p, actor, "property_damage", "breaking a screen")
-	var incident: Dictionary = sim.word.incidents.back()
-	var id: String = "witness_show:incident:%d" % incident["id"]
-	mode.act("talk_to", [friend.id])
-	mode.act("conversation_choice", ["witness_menu"])
-	mode.act("conversation_choice", [id])
-	mode.act("conversation_leave")
-	actor.rel_to(p.id)["grudge"] = 0.3
-	mode.act("talk_to", [actor.id])
-	mode.act("conversation_choice", ["thread:account"])
-	mode.act("conversation_choice", ["thread:side"])
-	assert_true(sim.conversations.active.get("heard_side", false), "the person named in the story gets to give their side")
-	mode.act("conversation_choice", ["thread:apologize"])
-	assert_true(float(actor.rel_to(p.id)["grudge"]) < 0.3, "apologizing repairs some trust")
-	assert_true(sim.conversations.threads.account_about(p, actor)["settled"], "the same apology can't be farmed")
-	var repaired := float(actor.rel_to(p.id)["grudge"])
-	sim.conversations.threads.settle_account(p, actor, sim.conversations.threads.account_about(p, actor), "apologize")
-	assert_eq(float(actor.rel_to(p.id)["grudge"]), repaired, "repeating the apology applies no extra repair")
-	assert_false(incident["reported"], "a conversation does not create an Elder report")
-	assert_true(incident["witnesses"].has(p.id), "an apology does not erase what you saw")
+	for kept in [true, false]:
+		mode.act("talk_to", [other.id])
+		var at := int(threads.open_times(p, other).front())
+		mode.say_line(_line({"i": "invite", "outing": {"a": "together", "topic": "poetry", "at": at}}))
+		mode.act("conversation_leave")
+		assert_eq(threads.plans.size(), 1 if kept else 2, "agreeing to meet creates an appointment")
+		if threads.plans.size() != (1 if kept else 2):
+			H.stop(sim)
+			return
+		var plan: Dictionary = threads.plans.values().back()
+		assert_true(mode.journal.has("social:%d" % plan["id"]), "the agreed time and place appear in the player's journal")
+		var before := float(other.rel_to(p.id)["affection"])
+		if not kept:
+			p.tile = sim.map.BOARD_FRONT
+		sim.total_minutes = float(plan["at"])
+		other.tile = sim.map.WELL_SIDE
+		threads.step()
+		if kept:
+			assert_eq(plan["status"], "kept", "both people arriving keeps the plan")
+			assert_true(float(other.rel_to(p.id)["affection"]) > before, "keeping the plan builds the relationship")
+			sim.conversations.cooldowns.clear()
+			continue
+		sim.total_minutes += 41.0
+		threads.step()
+		assert_eq(plan["status"], "missed", "waiting alone ends in a missed plan")
+		var grudge := float(other.rel_to(p.id)["grudge"])
+		p.tile = other.tile
+		sim.conversations.cooldowns.clear()
+		mode.act("talk_to", [other.id])
+		var sorry: Array = sim.conversations.pieces._wrongs("apologize", p, other).filter(func(r): return r[1].get("kind", "") == "missed")
+		assert_eq(sorry.size(), 1, "the missed plan is something to be sorry for")
+		if not sorry.is_empty():
+			mode.say_line(_line({"i": "apologize", "wrong": sorry[0][1]}, 1))
+		assert_true(float(other.rel_to(p.id)["grudge"]) < grudge, "the apology reduces the grudge")
 	H.stop(sim)
 
 

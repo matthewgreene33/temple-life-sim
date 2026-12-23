@@ -815,6 +815,7 @@ func _walk(m: float) -> void:
 		else:
 			break   # blocked by people for now; wait (see _blocked_min)
 	_blocked_min = 0.0 if walked_any or path.is_empty() else _blocked_min + m
+	_jammed_min = 0.0 if walked_any or path.is_empty() else _jammed_min + m
 	move_progress = budget / float(map.TILE) if not path.is_empty() and walked_any else 0.0
 	if _approach_in_range():
 		path.clear()
@@ -838,9 +839,11 @@ const BODY_GAP := 14.0          # px between two people's middles: nobody stands
 const WALK_SUBSTEP_PX := 6.0    # one minute's walk is cut into steps this long to steer
 const LEASH_PX := 23.0          # how far from the middle of their tile someone may stand
 const REROUTE_AFTER_MIN := 3.0
+const SQUEEZE_AFTER_MIN := 6.0   # a crowd that has stuck fast lets people push through
 
 var pos := Vector2(INF, INF)    # where they stand, in map pixels; .tile is the tile they are on
 var _blocked_min := 0.0
+var _jammed_min := 0.0
 
 
 ## Keep pos with .tile: anything that moved them by tile (a drag, a load, a teleport) snaps them
@@ -926,7 +929,7 @@ func _step_toward(dir: Vector2, length: float) -> bool:
 		var c: Vector2 = pos + dir.rotated(a * side) * length
 		if not _spot_ok(c):
 			continue
-		if _crowded(pos, c):
+		if _crowded(pos, c) and _jammed_min < SQUEEZE_AFTER_MIN:
 			continue
 		pos = c
 		return true
@@ -958,8 +961,9 @@ static func settle_crowd(cast: Array) -> void:
 				continue
 			var away: Vector2 = (bp - ap) / gap if gap > 0.01 else Vector2.RIGHT.rotated(float(a.id * 7 + b.id) * 0.9)
 			var push: float = (BODY_GAP - gap) * 0.5 + 0.5
-			var a_moves: bool = a._can_be_nudged()
-			var b_moves: bool = b._can_be_nudged()
+			var stacked: bool = gap < 6.0   # walkers who pushed through a crowd step apart too
+			var a_moves: bool = a._can_be_nudged() or stacked
+			var b_moves: bool = b._can_be_nudged() or stacked
 			if a_moves and b_moves:
 				a._nudge(-away * push)
 				b._nudge(away * push)

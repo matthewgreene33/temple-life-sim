@@ -721,6 +721,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _hud != null and sim != null:
 		_hud.text = hud_text()
+		_hud_layer.visible = sim.mode == null or sim.mode._conversation_panel == null   # it would cover the Talk To window
 		# Sit just under the clock panel wherever it ends up.
 		if sim.ui != null and sim.ui.clock != null and sim.ui.clock.get_parent() != null:
 			var top: Control = sim.ui.clock.get_parent().get_parent()

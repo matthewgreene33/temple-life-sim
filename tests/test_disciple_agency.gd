@@ -113,10 +113,12 @@ func test_a_favour_is_asked_in_person_and_kept_for_merit() -> void:
 		return
 	var who = sim.conversations.partner()
 	assert_true(absi(who.tile.x - you.tile.x) + absi(who.tile.y - you.tile.y) <= 2, "face to face")
-	var ids: Array = sim.conversations.choices().map(func(c): return c[0])
-	assert_has(ids, "favour:accept", "you can agree")
-	assert_has(ids, "favour:decline", "or decline")
-	sim.mode.act("conversation_choice", ["favour:accept"])
+	var replies: Array = sim.conversations.quick_replies()
+	var ids: Array = replies.map(func(q): return q.idea.i)
+	assert_has(ids, "accept", "you can agree")
+	assert_has(ids, "refuse", "or decline")
+	var yes: Dictionary = replies.filter(func(q): return q.idea.i == "accept" and not q.idea.has("condition"))[0].idea
+	sim.mode.say_line({"ideas": [yes], "tone": 0, "volume": 1, "all": false})
 	assert_eq(sim.mode.favours.active.size(), 1, "agreeing makes it a promise")
 	var f: Dictionary = sim.mode.favours.active[0]
 	var merit: float = you.merit

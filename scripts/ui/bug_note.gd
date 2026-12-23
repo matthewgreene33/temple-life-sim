@@ -338,6 +338,8 @@ func simulation_state() -> Dictionary:
 		var c = sim.conversations
 		state.conversation = c.active.duplicate(true)
 		state.obligations = {"jobs":c.obligations.jobs.duplicate(true),"debts":c.obligations.debts.duplicate(true)}
+		state.pledges = c.deeds.pledges.duplicate(true)
+		state.errands = c.errands.jobs.duplicate(true)
 		state.restitution = c.restitution.cases.duplicate(true)
 	if sim.get("combat") != null and is_instance_valid(sim.combat.beast):
 		var b = sim.combat.beast

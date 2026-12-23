@@ -1,0 +1,1841 @@
+{
+ "_doc": "The pieces lines are built from. Each row can be picked, said, believed, doubted and repeated. said follows a name; negated follows 'did not'.",
+ "slots": {
+  "topic": "About",
+  "claim": "What",
+  "reason": "Because",
+  "secret": "Keep secret",
+  "proof": "Proof",
+  "problem": "Your problem",
+  "choice": "A choice you see",
+  "tried": "Already tried",
+  "witness": "Witness",
+  "harm": "Or else",
+  "danger": "The danger",
+  "do": "What to do",
+  "skill": "What",
+  "show": "Show them",
+  "get": "You get",
+  "act": "What you want",
+  "when": "By when",
+  "give": "You give",
+  "penalty": "Penalty",
+  "cost": "What it costs you",
+  "swear_on": "Swear on",
+  "condition": "Condition",
+  "warmth": "How warmly",
+  "person": "Who",
+  "for": "What for",
+  "trouble": "About",
+  "flaw": "About",
+  "wrong": "What for",
+  "meet_again": "Until",
+  "name": "Call them",
+  "stop": "What must stop",
+  "contest": "Contest",
+  "stakes": "Stakes",
+  "admire": "You admire",
+  "how": "How plainly",
+  "outing": "What",
+  "how_gently": "How gently",
+  "feeling": "Feeling",
+  "about": "About",
+  "mine": "What you did",
+  "mydeed": "What you did",
+  "target": "About",
+  "memory": "Which memory",
+  "embroider": "Embroider it",
+  "riddle": "Riddle",
+  "wager": "The claim",
+  "cause": "Stand",
+  "plan": "The plan",
+  "who_does": "Who does it",
+  "motion": "The question",
+  "verdict": "Verdict",
+  "gesture": "Gesture",
+  "item": "With",
+  "behalf": "Speaking for",
+  "mean": "Do you mean it?"
+ },
+ "bad": [
+  {
+   "id": "theft",
+   "label": "Stole something",
+   "said": "stole something",
+   "to": "stole from {to}",
+   "negated": "steal anything",
+   "offence": "theft",
+   "victim": true,
+   "weight": 0.6
+  },
+  {
+   "id": "assault",
+   "label": "Beat someone",
+   "said": "beat someone",
+   "to": "beat {to}",
+   "negated": "beat anyone",
+   "offence": "assault",
+   "victim": true,
+   "weight": 0.6
+  },
+  {
+   "id": "intimidation",
+   "label": "Threatened someone",
+   "said": "threatened someone",
+   "to": "threatened {to}",
+   "negated": "threaten anyone",
+   "offence": "intimidation",
+   "victim": true,
+   "weight": 0.5
+  },
+  {
+   "id": "blackmail",
+   "label": "Blackmailed someone",
+   "said": "blackmailed someone",
+   "to": "blackmailed {to}",
+   "negated": "blackmail anyone",
+   "offence": "blackmail",
+   "victim": true,
+   "weight": 0.6
+  },
+  {
+   "id": "bribery",
+   "label": "Offered a bribe",
+   "said": "offered a bribe",
+   "to": "offered {to} a bribe",
+   "negated": "bribe anyone",
+   "offence": "bribery",
+   "victim": true,
+   "weight": 0.4
+  },
+  {
+   "id": "lied",
+   "label": "Told a lie",
+   "said": "told a lie",
+   "to": "lied to {to}",
+   "negated": "lie",
+   "victim": true,
+   "weight": 0.3
+  },
+  {
+   "id": "broke_word",
+   "label": "Broke a promise",
+   "said": "broke a promise",
+   "to": "broke their word to {to}",
+   "negated": "break any promise",
+   "victim": true,
+   "weight": 0.4
+  },
+  {
+   "id": "slack",
+   "label": "Slept through chores",
+   "said": "slept through chores",
+   "negated": "sleep through any chores",
+   "offence": "slack",
+   "weight": 0.2
+  },
+  {
+   "id": "mischief",
+   "label": "Got up to forbidden mischief",
+   "said": "got up to forbidden mischief",
+   "negated": "get up to any mischief",
+   "offence": "mischief",
+   "weight": 0.2
+  },
+  {
+   "id": "trespass",
+   "label": "Crept where they should not",
+   "said": "crept where nobody should creep",
+   "negated": "creep anywhere",
+   "offence": "trespass",
+   "weight": 0.25
+  },
+  {
+   "id": "brawl",
+   "label": "Started a brawl",
+   "said": "started a brawl",
+   "negated": "brawl with anyone",
+   "offence": "brawl",
+   "weight": 0.3
+  },
+  {
+   "id": "wasting_stores",
+   "label": "Raided the kitchen",
+   "said": "raided the kitchen stores",
+   "negated": "raid the kitchen",
+   "offence": "wasting_stores",
+   "weight": 0.5
+  },
+  {
+   "id": "property_damage",
+   "label": "Damaged temple property",
+   "said": "damaged temple property",
+   "negated": "damage anything",
+   "offence": "property_damage",
+   "weight": 0.5
+  },
+  {
+   "id": "desecration",
+   "label": "Defiled the altar",
+   "said": "defiled the altar",
+   "negated": "defile the altar",
+   "offence": "desecration",
+   "weight": 0.7
+  },
+  {
+   "id": "poisoning",
+   "label": "Poisoned the food",
+   "said": "poisoned the food",
+   "negated": "poison any food",
+   "offence": "poisoning",
+   "weight": 0.9
+  },
+  {
+   "id": "arson",
+   "label": "Set a fire",
+   "said": "set a fire",
+   "negated": "set any fire",
+   "offence": "arson",
+   "weight": 0.9
+  },
+  {
+   "id": "murder",
+   "label": "Killed someone",
+   "said": "killed someone",
+   "to": "killed {to}",
+   "negated": "kill anyone",
+   "offence": "murder",
+   "victim": true,
+   "weight": 1.0
+  },
+  {
+   "id": "plotting",
+   "label": "Plotted in secret",
+   "said": "plotted in secret",
+   "to": "plotted against {to}",
+   "negated": "plot anything",
+   "offence": "plotting",
+   "victim": true,
+   "weight": 0.5
+  }
+ ],
+ "good": [
+  {
+   "id": "chores",
+   "label": "Finished their chores",
+   "said": "finished their chores properly",
+   "mine": "finished my chores properly",
+   "negated": "finish any chores",
+   "seen": [
+    "finishes "
+   ],
+   "weight": 0.2
+  },
+  {
+   "id": "served",
+   "label": "Served a meal",
+   "said": "served a meal for everyone",
+   "negated": "serve anyone",
+   "seen": [
+    "sets a tray ",
+    "lays "
+   ],
+   "weight": 0.3
+  },
+  {
+   "id": "kept_word",
+   "label": "Kept a promise",
+   "said": "kept a promise",
+   "negated": "keep any promise",
+   "weight": 0.4
+  },
+  {
+   "id": "trained",
+   "label": "Trained hard",
+   "said": "trained very hard",
+   "negated": "train at all",
+   "weight": 0.2
+  },
+  {
+   "id": "prayed",
+   "label": "Prayed this morning",
+   "said": "prayed this morning",
+   "negated": "pray this morning",
+   "weight": 0.2
+  },
+  {
+   "id": "won_fight",
+   "label": "Won a fight",
+   "said": "won a fight",
+   "negated": "win any fight",
+   "weight": 0.4
+  }
+ ],
+ "preds": [
+  {
+   "id": "did",
+   "label": "did something",
+   "words": ""
+  },
+  {
+   "id": "at",
+   "label": "is somewhere",
+   "words": ""
+  },
+  {
+   "id": "has",
+   "label": "has something",
+   "words": ""
+  },
+  {
+   "id": "likes",
+   "label": "likes something",
+   "words": ""
+  },
+  {
+   "id": "feels",
+   "label": "feels something",
+   "words": ""
+  },
+  {
+   "id": "is",
+   "label": "is some kind of person",
+   "words": ""
+  },
+  {
+   "id": "wants",
+   "label": "wants something",
+   "words": ""
+  },
+  {
+   "id": "loves",
+   "label": "is in love with someone",
+   "words": ""
+  },
+  {
+   "id": "will",
+   "label": "is going to do something",
+   "words": ""
+  }
+ ],
+ "qualities": [
+  {
+   "id": "kind",
+   "label": "kind",
+   "trait": "kindness",
+   "high": 1,
+   "good": 1
+  },
+  {
+   "id": "cruel",
+   "label": "cruel",
+   "trait": "kindness",
+   "high": 0,
+   "good": 0
+  },
+  {
+   "id": "brave",
+   "label": "brave",
+   "trait": "courage",
+   "high": 1,
+   "good": 1
+  },
+  {
+   "id": "coward",
+   "label": "a coward",
+   "trait": "courage",
+   "high": 0,
+   "good": 0
+  },
+  {
+   "id": "honest",
+   "label": "honest",
+   "trait": "honesty",
+   "high": 1,
+   "good": 1
+  },
+  {
+   "id": "liar",
+   "label": "a liar",
+   "trait": "honesty",
+   "high": 0,
+   "good": 0
+  },
+  {
+   "id": "hardworking",
+   "label": "hardworking",
+   "trait": "diligence",
+   "high": 1,
+   "good": 1
+  },
+  {
+   "id": "lazy",
+   "label": "lazy",
+   "trait": "diligence",
+   "high": 0,
+   "good": 0
+  },
+  {
+   "id": "clever",
+   "label": "clever",
+   "trait": "imagination",
+   "high": 1,
+   "good": 1
+  },
+  {
+   "id": "funny",
+   "label": "funny",
+   "trait": "humour",
+   "high": 1,
+   "good": 1
+  },
+  {
+   "id": "grim",
+   "label": "as cheerful as a wet broom",
+   "trait": "humour",
+   "high": 0,
+   "good": 0
+  },
+  {
+   "id": "proud",
+   "label": "too proud",
+   "trait": "pride",
+   "high": 1,
+   "good": 0
+  },
+  {
+   "id": "humble",
+   "label": "humble",
+   "trait": "pride",
+   "high": 0,
+   "good": 1
+  },
+  {
+   "id": "greedy",
+   "label": "greedy",
+   "trait": "greed",
+   "high": 1,
+   "good": 0
+  },
+  {
+   "id": "generous",
+   "label": "generous",
+   "trait": "greed",
+   "high": 0,
+   "good": 1
+  },
+  {
+   "id": "devout",
+   "label": "devout",
+   "trait": "piety",
+   "high": 1,
+   "good": 1
+  },
+  {
+   "id": "loyal",
+   "label": "loyal",
+   "trait": "loyalty",
+   "high": 1,
+   "good": 1
+  },
+  {
+   "id": "fickle",
+   "label": "fickle like weather",
+   "trait": "loyalty",
+   "high": 0,
+   "good": 0
+  },
+  {
+   "id": "nosy",
+   "label": "nosy",
+   "trait": "curiosity",
+   "high": 1,
+   "good": 0
+  },
+  {
+   "id": "vain",
+   "label": "vain",
+   "trait": "vanity",
+   "high": 1,
+   "good": 0
+  },
+  {
+   "id": "hot",
+   "label": "hot-headed",
+   "trait": "temper",
+   "high": 1,
+   "good": 0
+  },
+  {
+   "id": "calm",
+   "label": "calm like pond",
+   "trait": "temper",
+   "high": 0,
+   "good": 1
+  }
+ ],
+ "looks": [
+  {
+   "id": "eyes",
+   "label": "your eyes",
+   "words": "your eyes"
+  },
+  {
+   "id": "laugh",
+   "label": "your laugh",
+   "words": "your laugh"
+  },
+  {
+   "id": "stance",
+   "label": "your stance",
+   "words": "your horse stance"
+  },
+  {
+   "id": "voice",
+   "label": "your voice",
+   "words": "your voice"
+  },
+  {
+   "id": "hands",
+   "label": "your careful hands",
+   "words": "your careful hands"
+  },
+  {
+   "id": "courage",
+   "label": "your courage",
+   "words": "your courage"
+  }
+ ],
+ "feelings": [
+  {
+   "id": "happy",
+   "label": "happy",
+   "emo": "joy",
+   "good": 1
+  },
+  {
+   "id": "proud",
+   "label": "proud",
+   "emo": "pride",
+   "good": 1
+  },
+  {
+   "id": "afraid",
+   "label": "afraid",
+   "emo": "fear",
+   "good": 0
+  },
+  {
+   "id": "angry",
+   "label": "angry",
+   "emo": "anger",
+   "good": 0
+  },
+  {
+   "id": "ashamed",
+   "label": "ashamed",
+   "emo": "shame",
+   "good": 0
+  },
+  {
+   "id": "sad",
+   "label": "sad",
+   "emo": "grief",
+   "good": 0
+  },
+  {
+   "id": "jealous",
+   "label": "jealous",
+   "emo": "envy",
+   "good": 0
+  },
+  {
+   "id": "curious",
+   "label": "curious",
+   "emo": "curiosity",
+   "good": 1
+  },
+  {
+   "id": "suspicious",
+   "label": "suspicious",
+   "emo": "suspicion",
+   "good": 0
+  },
+  {
+   "id": "lonely",
+   "label": "lonely",
+   "emo": "",
+   "good": 0
+  },
+  {
+   "id": "tired",
+   "label": "tired",
+   "emo": "",
+   "good": 0
+  },
+  {
+   "id": "shy",
+   "label": "shy",
+   "emo": "",
+   "good": 0
+  },
+  {
+   "id": "in_love",
+   "label": "in love",
+   "emo": "love",
+   "good": 1
+  }
+ ],
+ "when": [
+  {
+   "id": "now",
+   "label": "Now",
+   "words": "right now"
+  },
+  {
+   "id": "today",
+   "label": "Today",
+   "words": "today",
+   "days": 0
+  },
+  {
+   "id": "last_night",
+   "label": "Last night",
+   "words": "last night",
+   "days": 1
+  },
+  {
+   "id": "yesterday",
+   "label": "Yesterday",
+   "words": "yesterday",
+   "days": 1
+  },
+  {
+   "id": "long_ago",
+   "label": "Long ago",
+   "words": "long ago"
+  },
+  {
+   "id": "tomorrow",
+   "label": "Tomorrow",
+   "words": "tomorrow"
+  }
+ ],
+ "deadlines": [
+  {
+   "id": "30",
+   "label": "Within half an hour",
+   "words": "within half an hour"
+  },
+  {
+   "id": "90",
+   "label": "Within an hour and a half",
+   "words": "within an hour and a half"
+  },
+  {
+   "id": "180",
+   "label": "Within three hours",
+   "words": "within three hours"
+  }
+ ],
+ "stock": [
+  {
+   "id": "dunno",
+   "label": "I don't know",
+   "words": "I do not know.",
+   "also": [
+    "I know nothing. Ask the cat.",
+    "This, I do not know.",
+    "If I knew, I would charge for it.",
+    "I have no idea.",
+    "You ask the wrong head."
+   ]
+  },
+  {
+   "id": "knew",
+   "label": "I already knew",
+   "words": "This I already know.",
+   "also": [
+    "Old news. The chickens also know.",
+    "You are the third one to tell me.",
+    "Yes, yes, I heard."
+   ]
+  },
+  {
+   "id": "partly",
+   "label": "That is partly true",
+   "words": "Half of this is true. The other half fell off the cart.",
+   "also": [
+    "You have the right cart but the wrong ox."
+   ]
+  },
+  {
+   "id": "mistaken",
+   "label": "I was only mistaken",
+   "words": "I was mistaken. Even monkey falls from tree.",
+   "also": [
+    "I had it wrong. It happens to me twice a year."
+   ]
+  },
+  {
+   "id": "not_mine",
+   "label": "It is not my business",
+   "words": "This is not my bowl of rice.",
+   "also": [
+    "I keep my nose out of it.",
+    "Leave me out of this one."
+   ]
+  },
+  {
+   "id": "excuse",
+   "label": "That is only an excuse",
+   "words": "This is excuse wearing the robe of reason.",
+   "also": [
+    "You practised that one, I can hear it."
+   ]
+  },
+  {
+   "id": "no_wrong",
+   "label": "I did nothing wrong",
+   "words": "I did nothing that need forgive.",
+   "also": [
+    "My hands are clean.",
+    "I have nothing to be sorry for."
+   ]
+  },
+  {
+   "id": "easy",
+   "label": "That is easy for you to say",
+   "words": "Easy for you to say. You are not the one standing in it.",
+   "also": [
+    "Come stand in my sandals and say it again."
+   ]
+  },
+  {
+   "id": "unsure",
+   "label": "I am not sure I can",
+   "words": "I am not sure I can do it.",
+   "also": [
+    "I might fall on my face with this."
+   ]
+  },
+  {
+   "id": "said",
+   "label": "I have said enough",
+   "words": "I have said enough.",
+   "also": [
+    "That is all you get from me.",
+    "My mouth is closed now."
+   ]
+  },
+  {
+   "id": "suspect",
+   "label": "You are avoiding something",
+   "words": "You step around this like it is wet floor.",
+   "also": [
+    "You answer a different question than the one I asked."
+   ]
+  },
+  {
+   "id": "doubt",
+   "label": "I do not believe it",
+   "words": "My ears hear it. My stomach does not believe.",
+   "also": [
+    "Hm. This story has no legs.",
+    "Are you sure you were awake?",
+    "I will believe it when the cat tells me too.",
+    "That does not sound right to me."
+   ]
+  },
+  {
+   "id": "better",
+   "label": "I know this better than you",
+   "words": "This I already know, and better than you.",
+   "also": [
+    "I could teach that with my eyes closed."
+   ]
+  },
+  {
+   "id": "bluff",
+   "label": "You would not dare",
+   "words": "You will not do it. You are all thunder and no rain.",
+   "also": [
+    "Go on, then. I am waiting.",
+    "You have said scarier things to a chicken."
+   ]
+  },
+  {
+   "id": "no_oath",
+   "label": "Do not swear in front of me",
+   "words": "Do not swear in front of me. Heaven has ears."
+  },
+  {
+   "id": "drop",
+   "label": "Then forget I said it",
+   "words": "Then forget it. I said nothing. The wind said it.",
+   "also": [
+    "Then we leave it here.",
+    "Good, good. Forget it.",
+    "Never mind.",
+    "Let it go. It was a small thought.",
+    "Forget I opened my mouth."
+   ]
+  },
+  {
+   "id": "modest",
+   "label": "It was only luck",
+   "words": "It was luck. Also breakfast.",
+   "also": [
+    "Anybody could do it. I was only closest.",
+    "I only did what was in front of me.",
+    "Even a blind cat find a fish one day."
+   ]
+  },
+  {
+   "id": "nothing",
+   "label": "It was nothing",
+   "words": "It was nothing. A small nothing.",
+   "also": [
+    "No need, no need.",
+    "Next time you carry my bucket.",
+    "You would do the same.",
+    "It cost me only a little sweat.",
+    "Do not mention it.",
+    "Any time.",
+    "Bah, it was easy."
+   ]
+  },
+  {
+   "id": "owe",
+   "label": "Now you owe me",
+   "words": "Good. Now you owe me one.",
+   "also": [
+    "I am writing it down. One favour."
+   ]
+  },
+  {
+   "id": "leave",
+   "label": "Leave me a while",
+   "words": "Leave me a little while. I will come back out.",
+   "also": [
+    "Not now. Let me sit with it.",
+    "Later, please. My head is full."
+   ]
+  },
+  {
+   "id": "what",
+   "label": "What do you mean?",
+   "words": "What do you mean by this? I am simple person.",
+   "also": [
+    "I do not follow you. Say it with smaller words.",
+    "My ears heard you, but my head did not.",
+    "Say that again, but forwards."
+   ]
+  },
+  {
+   "id": "fair",
+   "label": "I understand",
+   "words": "I understand. The soup is also salty, and I also eat it.",
+   "also": [
+    "It is like this for everybody. But still.",
+    "I know this feeling. It live next door to me.",
+    "That is how it goes.",
+    "I hear you.",
+    "Some days are like this.",
+    "Hang on. Better days are only slow, not dead."
+   ]
+  },
+  {
+   "id": "agree",
+   "label": "You are right",
+   "words": "You are right. I was about to say the same, but slower.",
+   "also": [
+    "True, true.",
+    "Yes! Finally somebody say it.",
+    "You took the words out of my mouth.",
+    "I could not say it better.",
+    "Exactly so."
+   ]
+  },
+  {
+   "id": "pass",
+   "label": "The Elders should hear this",
+   "words": "The Elders should hear this one day.",
+   "also": [
+    "Somebody with a longer beard should know this."
+   ]
+  },
+  {
+   "id": "shocked",
+   "label": "You? Really?",
+   "words": "Aiya! You?! I must sit down.",
+   "also": [
+    "No! I do not believe my ears!"
+   ]
+  },
+  {
+   "id": "glad",
+   "label": "I am glad to hear it",
+   "words": "This is good to hear.",
+   "also": [
+    "Good, good.",
+    "Then the day is not wasted.",
+    "That makes me happy.",
+    "Good. Very good.",
+    "I like to hear that."
+   ]
+  },
+  {
+   "id": "stay_away",
+   "label": "That is not a thing I will talk about",
+   "words": "I would rather talk about soup.",
+   "also": [
+    "Let us not open that door."
+   ]
+  },
+  {
+   "id": "motive",
+   "label": "So that is why you were nice",
+   "words": "So that is why you were being nice.",
+   "also": [
+    "Ah, now I see where the honey was going.",
+    "I knew there was a hook in that worm."
+   ]
+  },
+  {
+   "id": "right",
+   "label": "You guessed it",
+   "words": "Aiya, you are right! Who told you?",
+   "also": [
+    "Yes! Your head is not only for the hat.",
+    "Ha! You got it.",
+    "Correct. I must find harder ones."
+   ]
+  },
+  {
+   "id": "your_word",
+   "label": "Good to know",
+   "words": "Good to know.",
+   "also": [
+    "I will remember this.",
+    "Ah. So.",
+    "Interesting.",
+    "Is that so.",
+    "I did not know that about you.",
+    "Hm, hm. I see.",
+    "That explains some things."
+   ]
+  }
+ ],
+ "reasons": [
+  {
+   "id": "friend",
+   "label": "We are friends",
+   "words": "we are friends",
+   "moves": "affection"
+  },
+  {
+   "id": "need",
+   "label": "I need it",
+   "words": "I need this very much",
+   "moves": "kindness"
+  },
+  {
+   "id": "lonely",
+   "label": "I am lonely",
+   "words": "I am lonely",
+   "moves": "kindness"
+  },
+  {
+   "id": "shy",
+   "label": "I am shy",
+   "words": "I am shy",
+   "moves": "kindness"
+  },
+  {
+   "id": "love",
+   "label": "I am fond of them",
+   "words": "there is somebody in my heart",
+   "moves": "romance"
+  },
+  {
+   "id": "duty",
+   "label": "It is our duty",
+   "words": "this is our duty",
+   "moves": "diligence"
+  },
+  {
+   "id": "faith",
+   "label": "Heaven would want it",
+   "words": "Heaven is watching",
+   "moves": "piety"
+  },
+  {
+   "id": "honour",
+   "label": "It is the honourable thing",
+   "words": "honour ask it",
+   "moves": "pride"
+  },
+  {
+   "id": "afraid",
+   "label": "I am afraid",
+   "words": "I am afraid",
+   "moves": "kindness"
+  },
+  {
+   "id": "hungry",
+   "label": "I was hungry",
+   "words": "I was hungry",
+   "moves": "kindness"
+  },
+  {
+   "id": "forced",
+   "label": "Somebody made me",
+   "words": "somebody made me",
+   "moves": "kindness"
+  },
+  {
+   "id": "deserved",
+   "label": "They deserved it",
+   "words": "they deserved it",
+   "moves": "temper"
+  },
+  {
+   "id": "temple",
+   "label": "It is for the temple",
+   "words": "it is for the temple",
+   "moves": "loyalty"
+  },
+  {
+   "id": "fun",
+   "label": "It would be fun",
+   "words": "it will be fun",
+   "moves": "humour"
+  },
+  {
+   "id": "owe",
+   "label": "You owe me",
+   "words": "you owe me",
+   "moves": "honesty"
+  },
+  {
+   "id": "time",
+   "label": "I need time",
+   "words": "I need time",
+   "moves": ""
+  },
+  {
+   "id": "late",
+   "label": "It is too late",
+   "words": "it is too late now",
+   "moves": ""
+  },
+  {
+   "id": "busy",
+   "label": "I am busy",
+   "words": "my hands are full",
+   "moves": ""
+  },
+  {
+   "id": "dislike",
+   "label": "I don't trust you",
+   "words": "I do not trust you",
+   "moves": ""
+  },
+  {
+   "id": "wrong",
+   "label": "It is wrong",
+   "words": "this is not right",
+   "moves": ""
+  },
+  {
+   "id": "private",
+   "label": "I'd rather not say",
+   "words": "I would rather not say",
+   "moves": ""
+  }
+ ],
+ "harms": [
+  {
+   "id": "elder",
+   "label": "I tell an Elder",
+   "words": "I tell the Elder"
+  },
+  {
+   "id": "all",
+   "label": "I tell the whole temple",
+   "words": "the whole temple will hear"
+  },
+  {
+   "id": "hurt",
+   "label": "You will be hurt",
+   "words": "you will be collecting your teeth"
+  },
+  {
+   "id": "friend",
+   "label": "We are finished as friends",
+   "words": "we are finished, you and me"
+  },
+  {
+   "id": "debt",
+   "label": "I call in what you owe",
+   "words": "I call in everything you owe"
+  }
+ ],
+ "penalties": [
+  {
+   "id": "marks",
+   "label": "A mark in the Ledger",
+   "words": "the Ledger get your name"
+  },
+  {
+   "id": "chores",
+   "label": "More chores",
+   "words": "you will be sweep until spring"
+  },
+  {
+   "id": "kneel",
+   "label": "Kneeling",
+   "words": "you will kneel until the incense is ash"
+  }
+ ],
+ "verdicts": [
+  {
+   "id": "guilty",
+   "label": "Guilty",
+   "words": "guilty"
+  },
+  {
+   "id": "innocent",
+   "label": "Innocent",
+   "words": "innocent"
+  }
+ ],
+ "dangers": [
+  {
+   "id": "person",
+   "label": "Somebody",
+   "words": ""
+  },
+  {
+   "id": "beast",
+   "label": "A beast is about",
+   "words": "a beast is on the mountain"
+  },
+  {
+   "id": "fire",
+   "label": "Fire",
+   "words": "there is fire"
+  },
+  {
+   "id": "night",
+   "label": "The night is not safe",
+   "words": "the night is not safe"
+  },
+  {
+   "id": "elder",
+   "label": "The Elders are looking for you",
+   "words": "the Elders are looking for you"
+  }
+ ],
+ "skills": [
+  {
+   "id": "stance",
+   "label": "Stance",
+   "words": "how to stand"
+  },
+  {
+   "id": "strength",
+   "label": "Strength",
+   "words": "how to be strong"
+  },
+  {
+   "id": "striking",
+   "label": "Striking",
+   "words": "how to strike"
+  },
+  {
+   "id": "footwork",
+   "label": "Footwork",
+   "words": "how to move the feet"
+  },
+  {
+   "id": "breathing",
+   "label": "Breathing",
+   "words": "how to breathe"
+  }
+ ],
+ "swears": [
+  {
+   "id": "ancestors",
+   "label": "My ancestors",
+   "words": "my ancestors"
+  },
+  {
+   "id": "heaven",
+   "label": "Heaven",
+   "words": "Heaven"
+  },
+  {
+   "id": "buddha",
+   "label": "The Buddha",
+   "words": "the Buddha"
+  },
+  {
+   "id": "blade",
+   "label": "My own life",
+   "words": "my own life"
+  },
+  {
+   "id": "mother",
+   "label": "My mother",
+   "words": "my mother"
+  }
+ ],
+ "warmth": [
+  {
+   "id": "warm",
+   "label": "Warmly",
+   "words": "warm"
+  },
+  {
+   "id": "plain",
+   "label": "Plainly",
+   "words": "plain"
+  },
+  {
+   "id": "cold",
+   "label": "Coldly",
+   "words": "cold"
+  }
+ ],
+ "names": [
+  {
+   "id": "rice",
+   "label": "Rice bucket",
+   "trait": "diligence"
+  },
+  {
+   "id": "turtle",
+   "label": "Turtle egg",
+   "trait": "pride"
+  },
+  {
+   "id": "dog",
+   "label": "Dog's bone",
+   "trait": "loyalty"
+  },
+  {
+   "id": "rat",
+   "label": "Granary rat",
+   "trait": "honesty"
+  },
+  {
+   "id": "chicken",
+   "label": "Wet chicken",
+   "trait": "courage"
+  },
+  {
+   "id": "melon",
+   "label": "Stupid melon",
+   "trait": "curiosity"
+  },
+  {
+   "id": "ghost",
+   "label": "Hungry ghost",
+   "trait": "greed"
+  }
+ ],
+ "stops": [
+  {
+   "id": "mock",
+   "label": "Mocking me",
+   "words": "mocking me"
+  },
+  {
+   "id": "gossip",
+   "label": "Talking about me",
+   "words": "talking about me"
+  },
+  {
+   "id": "follow",
+   "label": "Following me",
+   "words": "following me"
+  },
+  {
+   "id": "order",
+   "label": "Ordering me around",
+   "words": "ordering me like a mule"
+  },
+  {
+   "id": "flirt",
+   "label": "Courting me",
+   "words": "courting me"
+  },
+  {
+   "id": "ask",
+   "label": "Asking about it",
+   "words": "asking me about this"
+  }
+ ],
+ "contests": [
+  {
+   "id": "duel",
+   "label": "A duel",
+   "words": "a duel"
+  },
+  {
+   "id": "spar",
+   "label": "A friendly spar",
+   "words": "a friendly spar"
+  },
+  {
+   "id": "dice",
+   "label": "Dice",
+   "words": "dice"
+  },
+  {
+   "id": "chores",
+   "label": "Who finishes chores first",
+   "words": "who finish chores first"
+  }
+ ],
+ "stakes": [
+  {
+   "id": "none",
+   "label": "Nothing but honour",
+   "words": "nothing but honour"
+  },
+  {
+   "id": "coin1",
+   "label": "One coin",
+   "words": "one coin",
+   "coins": 1
+  },
+  {
+   "id": "coin2",
+   "label": "Two coins",
+   "words": "two coins",
+   "coins": 2
+  },
+  {
+   "id": "coin3",
+   "label": "Three coins",
+   "words": "three coins",
+   "coins": 3
+  },
+  {
+   "id": "favor",
+   "label": "A favour",
+   "words": "one favour"
+  }
+ ],
+ "plainly": [
+  {
+   "id": "plain",
+   "label": "Plainly",
+   "words": "I love you"
+  },
+  {
+   "id": "poem",
+   "label": "In a poem",
+   "words": "moon is round, my heart also, and both are looking at you"
+  },
+  {
+   "id": "hint",
+   "label": "With a hint",
+   "words": "there is somebody I think about too much. They are standing here"
+  }
+ ],
+ "gently": [
+  {
+   "id": "gentle",
+   "label": "Gently",
+   "words": "gentle"
+  },
+  {
+   "id": "plain",
+   "label": "Plainly",
+   "words": "plain"
+  },
+  {
+   "id": "cold",
+   "label": "Coldly",
+   "words": "cold"
+  }
+ ],
+ "riddles": [
+  {
+   "id": "shadow",
+   "label": "What follows you and is never tired?",
+   "words": "What follow you all day and is never tired?",
+   "answer": "shadow"
+  },
+  {
+   "id": "candle",
+   "label": "What grows shorter as it stands?",
+   "words": "What stand all night and grow shorter?",
+   "answer": "candle"
+  },
+  {
+   "id": "echo",
+   "label": "Who answers without being asked?",
+   "words": "Who live on the mountain, have no mouth, and always answer?",
+   "answer": "echo"
+  },
+  {
+   "id": "broom",
+   "label": "What wears a skirt and sweeps the hall?",
+   "words": "What wear a skirt, have no legs, and visit every room?",
+   "answer": "broom"
+  },
+  {
+   "id": "bell",
+   "label": "What cries when it is struck?",
+   "words": "What have a tongue but only speak when beaten?",
+   "answer": "bell"
+  },
+  {
+   "id": "smoke",
+   "label": "What climbs to Heaven without legs?",
+   "words": "What climb to Heaven every morning, and have no legs?",
+   "answer": "smoke"
+  },
+  {
+   "id": "river",
+   "label": "What runs all day and never leaves?",
+   "words": "What run all day and all night, and is still here in the morning?",
+   "answer": "river"
+  },
+  {
+   "id": "name",
+   "label": "What is yours, but others use it more?",
+   "words": "What belong to you, but everybody else use it more?",
+   "answer": "your name"
+  },
+  {
+   "id": "egg",
+   "label": "What house has no door?",
+   "words": "What house have no door, and somebody inside who want out?",
+   "answer": "egg"
+  },
+  {
+   "id": "snow",
+   "label": "What falls without being hurt?",
+   "words": "What fall from the roof of the world and never break a bone?",
+   "answer": "snow"
+  },
+  {
+   "id": "teapot",
+   "label": "Who bows to every guest?",
+   "words": "Who bow to every guest and cry hot tears each time?",
+   "answer": "teapot"
+  },
+  {
+   "id": "hole",
+   "label": "What grows when you take from it?",
+   "words": "The more you take from me, the bigger I am. What am I?",
+   "answer": "hole"
+  }
+ ],
+ "gestures": [
+  {
+   "id": "bow",
+   "label": "Bow",
+   "words": "bows",
+   "like": "kind"
+  },
+  {
+   "id": "deep_bow",
+   "label": "Bow very low",
+   "words": "bows until the forehead almost touch the floor",
+   "like": "humble"
+  },
+  {
+   "id": "nod",
+   "label": "Nod",
+   "words": "nods",
+   "like": "kind"
+  },
+  {
+   "id": "smile",
+   "label": "Smile",
+   "words": "smiles",
+   "like": "kind"
+  },
+  {
+   "id": "laugh",
+   "label": "Laugh",
+   "words": "laughs",
+   "like": "funny"
+  },
+  {
+   "id": "groan",
+   "label": "Groan",
+   "words": "groans like old door",
+   "like": "funny"
+  },
+  {
+   "id": "shrug",
+   "label": "Shrug",
+   "words": "shrugs",
+   "like": "small"
+  },
+  {
+   "id": "blush",
+   "label": "Blush",
+   "words": "goes red like festival lantern",
+   "like": "romantic"
+  },
+  {
+   "id": "cry",
+   "label": "Cry",
+   "words": "has very wet eyes",
+   "like": "open"
+  },
+  {
+   "id": "pat",
+   "label": "Pat their shoulder",
+   "words": "pats a shoulder",
+   "like": "kind"
+  },
+  {
+   "id": "glare",
+   "label": "Glare",
+   "words": "glares",
+   "like": "harsh"
+  },
+  {
+   "id": "spit",
+   "label": "Spit on the ground",
+   "words": "spits on the ground",
+   "like": "cruel"
+  },
+  {
+   "id": "give",
+   "label": "Hand something over",
+   "words": "holds out something with both hands",
+   "like": "sweet"
+  },
+  {
+   "id": "show",
+   "label": "Show something",
+   "words": "holds something up to be seen",
+   "like": "news"
+  }
+ ],
+ "causes": [
+  {
+   "id": "for_temple",
+   "label": "For the temple",
+   "words": "stand up for the temple"
+  },
+  {
+   "id": "for_person",
+   "label": "For somebody",
+   "words": "stand up for {who}"
+  },
+  {
+   "id": "against_person",
+   "label": "Against somebody",
+   "words": "stand up against {who}"
+  },
+  {
+   "id": "for_work",
+   "label": "Fair sharing of chores",
+   "words": "share the chores fairly"
+  }
+ ],
+ "plans": [
+  {
+   "id": "steal",
+   "label": "Steal from somebody",
+   "words": "take something from {who}"
+  },
+  {
+   "id": "humble",
+   "label": "Humiliate somebody",
+   "words": "make {who} look foolish"
+  },
+  {
+   "id": "expose",
+   "label": "Get somebody caught",
+   "words": "make sure the Elders catch {who}"
+  },
+  {
+   "id": "sneak",
+   "label": "Slip out at night",
+   "words": "slip out over the wall tonight"
+  }
+ ],
+ "motions": [
+  {
+   "id": "trust",
+   "label": "Whether to trust somebody",
+   "words": "should we trust {who}?"
+  },
+  {
+   "id": "punish",
+   "label": "Whether somebody should be judged",
+   "words": "should {who} answer to the Hall?"
+  },
+  {
+   "id": "chores",
+   "label": "Whether to share the chores",
+   "words": "should we share the chores?"
+  },
+  {
+   "id": "watch",
+   "label": "Whether to keep a night watch",
+   "words": "should we keep a night watch?"
+  }
+ ],
+ "wagers": [
+  {
+   "id": "bell",
+   "label": "The Bell rings early this Season",
+   "words": "the Great Bell ring early"
+  },
+  {
+   "id": "beast",
+   "label": "Another beast will come tomorrow",
+   "words": "another beast come tomorrow"
+  },
+  {
+   "id": "duel",
+   "label": "There is a duel tomorrow",
+   "words": "somebody duel tomorrow"
+  },
+  {
+   "id": "rain",
+   "label": "It rains tomorrow",
+   "words": "it rain tomorrow"
+  }
+ ],
+ "facets": [
+  {
+   "id": "seen",
+   "label": "what they have done lately",
+   "on": "person",
+   "words": "What has {who} been doing?",
+   "you": "What have you been doing lately?"
+  },
+  {
+   "id": "where",
+   "label": "where they are",
+   "on": "person",
+   "words": "Where is {who}?",
+   "you": "Where are you going after this?"
+  },
+  {
+   "id": "last_night",
+   "label": "where they were last night",
+   "on": "person",
+   "words": "Where was {who} last night?",
+   "you": "Where were you last night?"
+  },
+  {
+   "id": "health",
+   "label": "how they are",
+   "on": "person",
+   "words": "How is {who}?",
+   "you": "How are you? The true answer, not the polite one."
+  },
+  {
+   "id": "think_me",
+   "label": "what they think of me",
+   "on": "person",
+   "words": "What does {who} think of me?",
+   "you": "What do you think of me?"
+  },
+  {
+   "id": "opinion",
+   "label": "what you think of them",
+   "on": "other",
+   "words": "What do you think of {who}?",
+   "you": ""
+  },
+  {
+   "id": "likes",
+   "label": "what they like",
+   "on": "person",
+   "words": "What does {who} like?",
+   "you": "What do you like?"
+  },
+  {
+   "id": "wants",
+   "label": "what they want",
+   "on": "person",
+   "words": "What does {who} want?",
+   "you": "What do you want from this Season?"
+  },
+  {
+   "id": "loves",
+   "label": "who they are in love with",
+   "on": "person",
+   "words": "Who is in {who}'s heart?",
+   "you": "Is there somebody in your heart?"
+  },
+  {
+   "id": "work",
+   "label": "how their work is going",
+   "on": "person",
+   "words": "Is {who}'s work finished?",
+   "you": "How is your work?"
+  },
+  {
+   "id": "training",
+   "label": "how their training is going",
+   "on": "person",
+   "words": "How is {who}'s training?",
+   "you": "How is your training?"
+  },
+  {
+   "id": "home",
+   "label": "where they come from",
+   "on": "person",
+   "words": "Where did {who} come from?",
+   "you": "Where did you grow up?"
+  },
+  {
+   "id": "rest",
+   "label": "when they last rested",
+   "on": "person",
+   "words": "Does {who} ever rest?",
+   "you": "When did you last rest?"
+  },
+  {
+   "id": "secrets",
+   "label": "what they are hiding",
+   "on": "person",
+   "words": "What is {who} hiding?",
+   "you": "What are you hiding?"
+  },
+  {
+   "id": "news",
+   "label": "what has happened",
+   "on": "temple",
+   "words": "What is the news of the temple?",
+   "you": ""
+  },
+  {
+   "id": "food",
+   "label": "the food",
+   "on": "temple",
+   "words": "How is the food?",
+   "you": ""
+  },
+  {
+   "id": "faith",
+   "label": "the practices",
+   "on": "temple",
+   "words": "What do you think of the practices here?",
+   "you": ""
+  },
+  {
+   "id": "hall",
+   "label": "your place here",
+   "on": "temple",
+   "words": "What is your place in the temple?",
+   "you": ""
+  },
+  {
+   "id": "story",
+   "label": "a story",
+   "on": "temple",
+   "words": "Tell me something you remember.",
+   "you": ""
+  },
+  {
+   "id": "love_it",
+   "label": "whether you like it",
+   "on": "idea",
+   "words": "Do you like {what}?",
+   "you": ""
+  },
+  {
+   "id": "who_has",
+   "label": "who has it",
+   "on": "item",
+   "words": "Who has the {what}?",
+   "you": ""
+  },
+  {
+   "id": "worth",
+   "label": "what it is worth",
+   "on": "item",
+   "words": "What is the {what} worth?",
+   "you": ""
+  },
+  {
+   "id": "happened",
+   "label": "what happened there",
+   "on": "place",
+   "words": "What happened at the {what}?",
+   "you": ""
+  },
+  {
+   "id": "why",
+   "label": "why",
+   "on": "line",
+   "words": "Why?",
+   "you": ""
+  },
+  {
+   "id": "source",
+   "label": "how you know",
+   "on": "line",
+   "words": "Who say so?",
+   "you": ""
+  },
+  {
+   "id": "proof",
+   "label": "your proof",
+   "on": "line",
+   "words": "Show me the proof.",
+   "you": ""
+  },
+  {
+   "id": "catch",
+   "label": "what the catch is",
+   "on": "line",
+   "words": "And what is the catch?",
+   "you": ""
+  },
+  {
+   "id": "care",
+   "label": "why you care",
+   "on": "line",
+   "words": "Why do you care?",
+   "you": ""
+  },
+  {
+   "id": "again",
+   "label": "to hear it again",
+   "on": "line",
+   "words": "Say it again, slowly.",
+   "you": ""
+  },
+  {
+   "id": "more",
+   "label": "for more",
+   "on": "line",
+   "words": "And then? And then?",
+   "you": ""
+  },
+  {
+   "id": "hint",
+   "label": "for a hint",
+   "on": "line",
+   "words": "Give me a hint.",
+   "you": ""
+  },
+  {
+   "id": "threat",
+   "label": "whether it is a warning or a threat",
+   "on": "line",
+   "words": "Is this a warning, or a threat?",
+   "you": ""
+  }
+ ]
+}

@@ -476,6 +476,9 @@ func test_chores_rotate_and_the_player_can_do_them_all() -> void:
 	p.job = "wood"
 	p.job_count = 0
 	p.chores_done = false
+	# A cook who fetches wood while we count would hide what was split.
+	k.split_wood = 0.0
+	k.firewood = k.BIN_MAX
 	var wood0: float = k.split_wood
 	m.start_chore("wood")
 	_drive_until(sim, func(): return p.job_count >= 2, 240)

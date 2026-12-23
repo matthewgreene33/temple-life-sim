@@ -123,12 +123,15 @@ static func fingerprint(sim) -> String:
 			h.append([sim.mode.player.id, sim.mode.watch, sim.mode.escort_route,
 				sim.mode.escort_was_watching, sim.mode.escort_needs_replacement])
 	if sim.conversations_enabled:
-		h.append([sim.conversations.active, sim.conversations.cooldowns, sim.conversations.next_invitation_at])
+		var talk = sim.conversations
+		h.append([talk.active, talk.talks, talk.cooldowns, talk.next_invitation_at, str(talk.rng.state)])
+		h.append([talk.deeds.pledges, talk.deeds.bets, talk.deeds.plots, talk.deeds.races, talk.deeds.limits])
+		h.append([talk.errands.jobs, talk.errands.dinners, talk.hearing.sweet, talk.hearing.caught, talk.hearing.lies, talk.hearing.small])
 	if sim.interest_conversations_enabled:
 		h.append(sim.cast.map(func(d): return [d.id, d.mind.learned_interests]))
 	if sim.social_threads_enabled:
 		var threads = sim.conversations.threads
-		h.append([threads.recall, threads.returns, threads.plans, threads.accounts, threads.serial])
+		h.append([threads.recall, threads.returns, threads.plans, threads.serial])
 		if not threads.practice_pairs.is_empty():
 			h.append(threads.practice_pairs)
 		if not sim.conversations.history.entries.is_empty():
@@ -139,8 +142,8 @@ static func fingerprint(sim) -> String:
 		if not meetings.pending.is_empty() or not meetings.settled.is_empty() or not meetings.inspections.is_empty():
 			h.append([meetings.pending, meetings.settled, meetings.inspections])
 		var intel = sim.conversations.information
-		if not intel.agreements.is_empty() or not intel.demands.is_empty() or not intel.accounts.is_empty():
-			h.append([intel.agreements,intel.accounts,intel.demands,intel.attempts])
+		if not intel.agreements.is_empty() or not intel.accounts.is_empty():
+			h.append([intel.agreements,intel.accounts,intel.attempts])
 		var book = sim.conversations.obligations
 		if not book.called_today.is_empty():
 			h.append(book.called_today)

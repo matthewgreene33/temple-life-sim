@@ -623,6 +623,8 @@ func _end_fight(f: Dictionary, winner, loser) -> void:
 		return
 	var yielded := "" if loser.is_down() else " yields"
 	sim.log_event("[b]%s wins the duel![/b] %s%s." % [winner.label(), loser.label(), yielded if yielded != "" else " lies in the dust"], true)
+	if sim.conversations != null:
+		sim.conversations.deeds.duel_over(winner, loser)
 	if sim.chronicle != null:
 		sim.chronicle.record("duel", 0.85, [winner, loser], {"winner": winner.short_name(), "loser": loser.short_name()}, "courtyard")
 		sim.chronicle.tag(winner, "duel_win")
@@ -661,10 +663,12 @@ func _end_watchers(ev: Dictionary) -> void:
 
 # ---------------------------------------------------------------- duels (systems-map.md §25c: public duel)
 
-func issue_challenge(challenger, target) -> void:
+## agreed: they already settled it by talking.
+func issue_challenge(challenger, target, agreed := false) -> void:
 	challenger.challenged[target.id] = true
-	var accepts: bool = rng.randf() < 0.3 + 0.4 * target.tv("pride") + 0.3 * target.tv("courage")
-	challenger.say("%s! I challenge you!" % target.given_name)
+	var accepts: bool = agreed or rng.randf() < 0.3 + 0.4 * target.tv("pride") + 0.3 * target.tv("courage")
+	if not agreed:
+		challenger.say("%s! I challenge you!" % target.given_name)
 	if not accepts:
 		target.face -= 0.15
 		challenger.face += 0.05

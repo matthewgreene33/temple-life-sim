@@ -621,6 +621,12 @@ func bury(d) -> void:
 		_to_bury.append(d)
 
 
+## One minute on demand, while the clock is stopped: a line of conversation takes that long.
+func pass_minute() -> void:
+	if not season.ended and not _battle_owns_clock():
+		_sim_step(1.0)
+
+
 func _sim_step(m: float) -> void:
 	if mode != null:
 		mode.before_step(steps)   # the player's journaled choices for this minute, tea parties
@@ -667,6 +673,7 @@ func _sim_step(m: float) -> void:
 		conversations.restitution.step()
 		conversations.threads.step()
 		conversations.obligations.step(m)
+		conversations.step()
 	if live_confrontations:
 		word.step_confrontations()
 	mode.check_conversation()
@@ -1118,6 +1125,7 @@ func choose_seat(d) -> Vector2i:
 	var best := Vector2i(-1, -1)
 	var best_score := -INF
 	var soc: float = d.tv("sociability")
+	var company: int = conversations.errands.companion(d)   # somebody they agreed to dine with
 	for s in map.seats:
 		if not kitchen.seat_usable(s) or seat_occ.has(s):
 			continue
@@ -1131,10 +1139,14 @@ func choose_seat(d) -> Vector2i:
 		for o in neighbours:
 			var r: Dictionary = d.rel_to(o.id)
 			score += (float(r["affection"]) - float(r["grudge"]) * 1.5 + 0.1) * soc
+			if o.id == company:
+				score += 5.0
 			if o.role == "prior":
 				score += d.tv("pride") * 0.3 - (1.0 - d.tv("courage")) * 0.3
 		if map.is_head_seat(s):
 			score += 2.0 if d.role == "prior" else -0.3
+		if company >= 0 and neighbours.is_empty() and map.seat_neighbors(s).any(func(n): return kitchen.seat_usable(n) and not seat_occ.has(n)):
+			score += 1.0   # leave them room to sit down too
 		if score > best_score:
 			best_score = score
 			best = s

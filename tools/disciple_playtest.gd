@@ -155,16 +155,17 @@ func _handle_conversation() -> void:
 		conversations += 1
 		if c.active["opener"] != p.id:
 			npc_approaches += 1
-	var ch: Array = c.choices()
-	if ch.is_empty():
+	var replies: Array = c.quick_replies()
+	if replies.is_empty():
 		mode.act("conversation_leave")
 		return
-	var pick = ch[randi() % ch.size()]
-	for c0 in ch:
-		if c0[0] == ("favour:accept" if persona == "diligent" else "favour:decline"):
-			pick = c0
-	mode.act("conversation_choice", [pick[0]])
-	if int(c.active.get("exchanges", 0)) >= 3:
+	var pick: Dictionary = replies[randi() % replies.size()]
+	if c.active.has("favour"):
+		for q in replies:
+			if q.idea.i == ("accept" if persona == "diligent" else "refuse") and not q.idea.has("condition"):
+				pick = q
+	mode.say_line({"ideas": [pick.idea], "tone": pick.tone, "volume": 1, "all": false})
+	if not c.active.is_empty() and c.active["log"].size() >= 6:
 		mode.act("conversation_leave")
 
 

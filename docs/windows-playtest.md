@@ -8,9 +8,9 @@ Start a fresh Season for the new behavior. Saves use input replay, so an old sav
 
 **Fastest test** — run Play_Talk_To.bat. The two staged scenes use a temporary Season. The theft and witness are set up deliberately. All responses and later decisions use the game systems.
 
-1. Play the thief. Choose the one-hour return offer, select a tone and volume and review the deadline. Cancel and try again. If accepted, leave and right-click the owner’s bed chest. Choose **Slip the item back**. A witness has to reach the chest after the deadline to see what is there.
-2. Play the witness. Give the thief an hour. At the deadline right-click the owner’s bed and choose **Check the promised return**. An empty chest restores your original report. An interrupted inspection expires after three more hours without inventing a verdict. Other witnesses retain their reports.
-3. In a fresh attempt, claim permission. A skeptical witness may refuse immediately. A trusting one can approach the owner, compare accounts and confront you later. A genuine apology can soften a grudge. It leaves the report intact.
+1. Play the thief. The witness opens the talk. Try the quick answers for returning the item, paying for silence, asking for mercy or saying the owner allowed it. Leave and right-click the owner's bed chest to choose **Slip the item back**.
+2. Play the witness. Give the thief time to return it. At the deadline right-click the owner's bed and choose **Check the promised return**. An empty chest restores your original report. Other witnesses keep their own reports.
+3. In a fresh attempt, say the owner gave permission. A sceptical witness may refuse at once. A trusting one can ask the owner and confront you later.
 4. In a regular Season, practise side by side for five minutes. Keep an eye out for your partner during free time. Memories can lead to conversations for three days. Try the same after a spill. A dirty robe travels through the laundry system, and a neighbor can remember a kind word or a slight.
 5. If you owe a disciple a favor, a dusty room can give them a reason to come collect. On acceptance, get a broom and clean a dirty patch in the agreed room before the deadline. Unfinished work restores the debt.
 6. If the hall closes after cooking, check the kitchen shelf for unissued servings. A carried or plated tray is already out of the kitchen. Smoke or fire can block the shelf too.
@@ -18,12 +18,16 @@ Start a fresh Season for the new behavior. Saves use input replay, so an old sav
 
 ## Talk To
 
-- [ ] Choose **Ask a question → How they’re feeling → Friendly → Normal**. Go back and change the tone. Check that the wording changes and the other disciple waits for **Say it**. Confirm once and compare your transcript with the preview.
-- [ ] Build a favor involving another disciple. Use **Start over** at the preview. Check that no coin changed hands and no task started. Repeat with a meeting and check that no appointment appeared.
-- [ ] With another disciple in earshot, whisper to an adjacent partner. Repeat a different line loudly. Check which line the bystander remembers.
-- [ ] After personally witnessing an offense, approach the offender. Check that **Accuse them** offers the right incident. A secondhand account alone should never unlock that accusation.
-- [ ] Review a bluff or deliberate lie. Check the warning on the choice, the preview, and the transcript. Check that the warning stays out of the words other disciples hear.
-- [ ] Ask for a practice partner and meet in the training yard. Compare both disciples’ relations before practice and after five minutes together. A missed appointment should give no practice bonus.
+[talk-to.md](talk-to.md) explains how a line is built.
+
+- [ ] Open Talk To on somebody. Choose **Find out**, then **Ask**, then a topic. Change the tone and check that the preview changes. Nothing happens until **Say it**. The transcript should match the preview.
+- [ ] Ask somebody to carry a dinner invitation: **Get action**, **Request**, **Carry a message to somebody**. The messenger should walk over and deliver it. They come back with the answer.
+- [ ] Join two ideas with **+ Another idea**, such as a piece of news and a request. The reply should deal with both.
+- [ ] Tell somebody a false story about another disciple. The preview is marked **[LIE]**. The person hearing it sees no mark. They may believe it, doubt it or ask how you know.
+- [ ] Promise to clean a room, then skip it. The other person should remember.
+- [ ] Refuse to answer an accusation. Say something unrelated and watch how it is taken.
+- [ ] With another disciple in earshot, whisper to an adjacent partner. Repeat something different loudly. Only the loud line should be remembered by the bystander.
+- [ ] Watch two disciples talk without you. Their answers should make sense.
 
 ## Swords and animation
 
@@ -57,8 +61,8 @@ The two scenarios use seed 4242 and disable Season persistence. They stage a fri
 
 ### Negotiating an incident
 
-- [ ] As the thief, explain what you did and ask what silence would cost. Neither line should pay a coin or remove the report. If your first offer is refused, try a different one.
-- [ ] Offer to dust the witness’s assigned room. Cancel at the preview and check that no deal exists. Accept the deal and dust a dirty patch in that room before the stated deadline. Repeat and miss the deadline: the original witness may resume their report. Other witnesses and evidence remain independent.
+- [ ] As the thief, ask what silence would cost. Asking should not pay a coin or remove the report. If the first offer is refused, try another.
+- [ ] Offer to dust the witness's room for silence. Leave without saying it and check that no deal exists. Then say it, dust a dirty patch there before the deadline and check that the deal holds. Repeat and miss the deadline: that witness may report you after all. Other witnesses decide for themselves.
 
 ## Robes and storage
 
@@ -70,8 +74,7 @@ The two scenarios use seed 4242 and disable Season persistence. They stage a fri
 
 ## First post-playtest implementation pass
 
-- Use the one-screen composer: select a subject, tone and volume, then change an earlier dropdown. The exact preview should update. Only **Say it** speaks; **Start over** cancels. Favor invitations should display the exact completion deadline.
-- Ask an unwell disciple how they feel, offer to notify the physician, and cancel once at the preview. Accept and find the actual physician; the care promise should remain pending until you tell them in person. The physician's examination and treatment report, not the promise, records what happens.
+- Ask an unwell disciple how they feel, offer to notify the physician. Find the actual physician; the care promise should remain pending until you tell them in person. The physician's examination and treatment report, not the promise, records what happens.
 - In a temple fire, observe a witness raising the alarm, nearby people moving clear, and a responder actually obtaining a bucket, filling it at the well and dousing reachable flames. No bucket or a blocked route must not produce a douse.
 - Compare breakfast after minor versus severe refectory damage. A lightly scorched but usable hall can serve normally. An unsafe hall explicitly cancels normal service and only offers emergency rations if the kitchen shelf is safe. When a batch is ready, check the shelf for remaining cooked portions.
 - Sever an eye or limb, let the same beast flee, then return to combat. Its severed target should remain unavailable. In a diorama live battle, actual combatants should be hidden from the overworld view rather than duplicated; unrelated disciples remain visible. Visual loss of individual procedural body parts and GPU camera quality still need a graphical playtest.
