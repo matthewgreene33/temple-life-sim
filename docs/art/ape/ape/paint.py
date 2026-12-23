@@ -6,7 +6,7 @@ import numpy as np
 from tortoise.paint import ramp, tones, flatten
 
 from . import engine
-from .anatomy import EYE_AT, EYE_R, FACE, EYES, LAYERS, SUPERNATURAL, build
+from .anatomy import EYE_AT, EYE_R, FACE, EYES, LAYERS, SUPERNATURAL, build, phase_of
 
 MANTIS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'mantis', 'restored'))
 if MANTIS not in sys.path:
@@ -75,6 +75,7 @@ PLAIN = {
     'spirit': ramp('0e3a44 1f7a86 38b4bc 6ce0da aaf6ea e4fffa e4fffa'),
     'cap': ramp('22080c 521216 861e1c b8322a dc563c f08462 f08462'),
     'flame_red': ramp('3a0804 6e1206 a8200a d23a0e ea5a14 f57e22 f57e22'),
+    'turtle': ramp('141a10 26301c 3c4a2a 586a39 7b8c4c a3b066 a3b066'),
     'ridge': ramp('101c33 1f3f70 2f5f9e 4a86c2 6fb0da 9fd6ea 9fd6ea'),
 }
 EYE_COLOURS = {'amber': ((128, 72, 26), (214, 140, 40)), 'brown': ((46, 28, 20), (110, 66, 36)), 'pale': ((90, 98, 96), (190, 204, 196)),
@@ -124,7 +125,7 @@ def universal():
 def spec(**kw):
     """A full layer selection; anything not named takes the layer's first choice."""
     s = {k: v[0] for k, v in LAYERS.items()}
-    s.update(coat='umber', skin='slate', mane='coat', cloth='red_cloth', gi='white_cloth', glove='red_cloth', materials={}, frame=0)
+    s.update(coat='umber', skin='slate', mane='coat', cloth='red_cloth', gi='white_cloth', glove='red_cloth', materials={}, frame=0, anim=None, graft_legs=None, graft_arms=None)
     for k, v in kw.items():
         assert k in s, k
         if k in LAYERS:
@@ -316,7 +317,7 @@ def render(s=None, facing='battle'):
         elif name:
             where = local
             if name in ('living_flame', 'fire', 'living_magma'):
-                beat = 2 * np.pi * s['frame'] / 6
+                beat = phase_of(s)
                 where = local + np.array([0.0, 2.6 * np.cos(beat), 2.6 * np.sin(beat)])
             rgb[mask] = shared(name, c, mask, tt, where, normal)
             edge = MAGMA.PALETTE[0] if name == 'living_magma' else STORM[0] if name == 'thunder' else GEMS[name][0] if name in GEMS else M.RAMPS[name][1] if name in M.INDEXED else G.P[M.ALIAS.get(name, name)][1]
@@ -398,7 +399,7 @@ def render(s=None, facing='battle'):
         ys, xs = np.mgrid[0:SIZE[1], 0:SIZE[0]]
         at = (((xs + .5 - cam.pivot[0]) / SCALE)[..., None] * cam.right + ((cam.pivot[1] - ys - .5) / SCALE)[..., None] * cam.up
               + (np.where(cov, c['depth'], 0) - 400.0)[..., None] * cam.fwd)
-        beat = 2 * np.pi * s['frame'] / 6
+        beat = phase_of(s)
         rise = at[..., 1] - model['stance']['hump'][1] + 4.5 * np.sin(at[..., 0] * .38 + at[..., 1] * .12 - beat) + 2.0 * np.sin(at[..., 0] * .9 + beat)
         rgb[fire] = PLAIN['flame_red'][np.clip(tt + 1, 1, 5)][fire]
         rgb[fire & (rise < 36)] = (232, 90, 20)
@@ -444,6 +445,18 @@ def render(s=None, facing='battle'):
         else:
             dots = (np.sin(x * 2.3) * np.sin(y * 2.7 + z) > .55) & (y < -1) & (y > -8)
             daub(dots, SKINS[s['skin']][1])
+
+    # ---- grafted Tortoise legs keep their own scaled hide
+    m = cov & (own == 'turtle_leg')
+    if m.any():
+        edge, _ = G.vor(local[m], 4.6)
+        put(m, PLAIN['turtle'])
+        seam = m.copy()
+        seam[m] = edge < .7
+        rgb[seam & ~ink] = PLAIN['turtle'][np.clip(tt - 1, 1, 5)][seam & ~ink]
+    put(cov & (own == 'turtle_claw'), PLAIN['claw'])
+    put(cov & (own == 'scythe'), M.RAMPS['chitin'][1:8])           # the Mantis's own chitin colours
+    put(cov & (own == 'scythe_spine'), PLAIN['claw'])
 
     # ---- material effects
     for name, colours in FX.items():
@@ -496,7 +509,7 @@ def render(s=None, facing='battle'):
             at = cam.to_cam(q)
             sx, sy = PIVOT[0] + at[0] * SCALE, PIVOT[1] - at[1] * SCALE
             dx, dy = (xs - sx) / (rx * SCALE), (ys - sy) / (ry * SCALE)
-            dy = dy + .35 * np.sin(dx * 2.4 + n - 2 * np.pi * s['frame'] / 6)                  # a slow curl through each ribbon
+            dy = dy + .35 * np.sin(dx * 2.4 + n - phase_of(s))                  # a slow curl through each ribbon
             z = (q - 0) @ cam.fwd + 400.0                        # this ribbon's depth, to tuck it behind the body
             thick += np.where(body > z - 4, np.exp(-(dx * dx + dy * dy) * 1.4), 0)
         strength = .9 if name == 'fx_shadow' else .75

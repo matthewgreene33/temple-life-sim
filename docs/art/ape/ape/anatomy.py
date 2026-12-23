@@ -188,7 +188,7 @@ def leg(S, st, i, B, style='crouched', hands='knuckled'):
         S.cone('fur', grp, root, root + V(side * 2, -ln, -2) * B['shag'], 3.2, .5, blend=1.2, amp=.5)
     fwd = unit(V(side * np.sin(np.radians(toe)), 0, np.cos(np.radians(toe))))
     across = np.cross(V(0, 1, 0), fwd) * side
-    heel = V(ankle[0], 3.6, ankle[2])
+    heel = V(ankle[0], 3.6 + max(0.0, ankle[1] - 7), ankle[2])     # a lifted leg takes its foot with it
     ball = heel + fwd * 10 * G['foot']
     S.cone('skin', fgrp, ankle + V(0, -1, 0), heel, 4.6, 4.4)
     S.cone('skin', fgrp, heel, ball, 4.6, 3.6, blend=2)
@@ -235,7 +235,7 @@ class Head:
     SCALE = 1.08
 
     def __init__(self, st):
-        self.F = Frame(rx(st['lean'] * .5), V(*st['head']))
+        self.F = Frame(ry(st.get('turn', 0.0) * .55) @ rx(st['lean'] * .5), V(*st['head']))
 
     def ball(self, S, mat, grp, c, r, blend=0., amp=0., rot=I, local_flow=None):
         """Head parts keep head-local coordinates, so painted features stay put."""
@@ -696,7 +696,7 @@ def drips(S, st, spec):
     if not wet:
         return
 
-    beat = 2 * np.pi * spec.get('frame', 0) / FRAMES
+    beat = phase_of(spec)
 
     def hang(p, ln, r):
         ln = ln * (1 + .22 * np.sin(beat + p[0] * .4))
@@ -1230,23 +1230,52 @@ def shaped(st, B):
     """Only the shoulder and hip width follow the trunk; limb lengths and poses do not change."""
     wide = lambda p, k: (p[0] * k, p[1], p[2])
     out = {k: st[k] for k in ('pelvis', 'belly', 'chest', 'hump', 'head', 'lean')}
+    out['turn'] = st.get('turn', 0.0)
     out['arms'] = [(wide(sh, B['chest'][0]), wide(el, 1 + (B['chest'][0] - 1) * .7), wr, aim, grip) for sh, el, wr, aim, grip in st['arms']]
     out['legs'] = [(wide(hip, B['hips'][0]), knee, ankle, toe) for hip, knee, ankle, toe in st['legs']]
     return out
 
 
+def phase_of(spec):
+    """Where the effects are in their loop: one turn per animation, or six frames when standing."""
+    if spec.get('anim'):
+        from .motion import ANIMS
+        return 2 * np.pi * spec.get('frame', 0) / ANIMS[spec['anim']][0]
+    return 2 * np.pi * spec.get('frame', 0) / FRAMES
+
+
 def build(spec):
     if spec['materials'].get('coat') in ('living_flame', 'fire'):      # a burning coat always burns off the back
         spec = dict(spec, aura='flame_mane', back='none')
-    B = dict(BODIES[spec['body']], shag=1.0, gi=spec['outfit'] != 'none', phase=2 * np.pi * spec.get('frame', 0) / FRAMES)
-    st = shaped(STANCES[spec['stance']], B)
+    B = dict(BODIES[spec['body']], shag=1.0, gi=spec['outfit'] != 'none', phase=phase_of(spec))
+    if spec.get('anim'):
+        from .motion import stance as moving
+        source = moving(spec['anim'], spec.get('frame', 0))
+    else:
+        source = STANCES[spec['stance']]
+    st = shaped(source, B)
     S = Sculpt()
     torso(S, st, B)
     for i in (0, 1):
-        arm(S, st, i, B, spec['arms'], spec['hands'], gloves=spec['gloves'] == 'boxing', wrapped=spec['gloves'] == 'wraps')
-        leg(S, st, i, B, spec['legs'], spec['hands'])
+        if not spec.get('graft_arms'):
+            arm(S, st, i, B, spec['arms'], spec['hands'], gloves=spec['gloves'] == 'boxing', wrapped=spec['gloves'] == 'wraps')
+        if not spec.get('graft_legs'):
+            leg(S, st, i, B, spec['legs'], spec['hands'])
+    if spec.get('graft_legs'):                                        # Chimera side test
+        from .graft import legs as graft
+        graft(S, st, spec['graft_legs'])
+    if spec.get('graft_arms'):
+        from .graft import scythes
+        st.setdefault('worn', {})
+        for i, side in ((0, -1), (1, 1)):                          # effects hang where the forearms were
+            st['worn'][i] = (np.array(st['arms'][i][1]) * (side, 1, 1), np.array(st['arms'][i][2]) * (side, 1, 1), 1.0, 1.0)
+        scythes(S, st, *spec['graft_arms'])
     if spec['arm_count'] == 'four':
-        other = shaped(STANCES['guard' if spec['stance'] == 'rest' else 'rest'], B)
+        if spec.get('anim'):
+            from .motion import stance as moving, ANIMS
+            other = shaped(moving(spec['anim'], spec.get('frame', 0) + ANIMS[spec['anim']][0] // 2), B)
+        else:
+            other = shaped(STANCES['guard' if spec['stance'] == 'rest' else 'rest'], B)
         drop = V(0, st['chest'][1] - other['chest'][1] - 15, st['chest'][2] - other['chest'][2] - 3)
         for i in (0, 1):
             arm(S, other, i, B, spec['arms'], spec['hands'], grp_pair=(TORSO + 14 + i, TORSO + 16 + i), shift=drop, gloves=spec['gloves'] == 'boxing', wrapped=spec['gloves'] == 'wraps')
