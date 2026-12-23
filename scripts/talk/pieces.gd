@@ -405,6 +405,8 @@ func _claim(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pr
 
 func _sources(sp, li, c: Dictionary) -> Array:
 	var out := [["Just say it", ""], ["I saw it", "saw"], ["I think so (honest guess)", "think"], ["I think so (I know better)", "think_lie"]]
+	if str(c.get("src", "")) == "told:%d" % li.id:
+		out.append(["You told me", c.src])
 	for r in people(sp, li, false, false):
 		out.append(["%s told me" % r[0], "told:%d" % r[1]])
 	return out
