@@ -218,3 +218,47 @@ func test_learning_by_watching() -> void:
 		b.flow.witness(b.fighters[1], t)
 	assert_true(me.flaws.has(t.id))
 	assert_eq(int(Tech.copied(t).grade), 2, "a copied technique leans further")
+
+
+func test_techniques_come_in_four_tiers() -> void:
+	var style := {"name": "Falling Plum Leg", "family": "leg"}
+	var techs: Array = Tech.pool(11, style).techs
+	var count := [0, 0, 0, 0, 0]
+	for t in techs:
+		count[int(t.tier)] += 1
+		assert_eq(t.secrets.size(), [0, 0, 0, 1, 2][int(t.tier)], "%s has its secrets" % t.name)
+		assert_eq(t.price != "", int(t.tier) == 4, "only Heaven asks a price")
+		if t.tier >= 3:
+			assert_true(Tech.secrets_text(t) in Tech.describe(t))
+	assert_eq(count, [0, 5, 4, 2, 1])
+	for realm in 4:
+		for who in 20:
+			for t in Tech.known_by(11, style, who, realm, 1.0):
+				assert_true(Tech.need_realm(t) <= realm, "nobody uses what their realm cannot carry")
+	var heirs := range(200).filter(func(w): return Tech.known_by(11, style, w, 3, 1.0).any(func(t): return t.tier == 4)).size()
+	assert_true(heirs > 10 and heirs < 100, "the Heaven technique goes to a few (%d of 200)" % heirs)
+	var best: Dictionary = techs.filter(func(t): return t.tier == 4)[0]
+	var c := Tech.copied(best)
+	assert_eq(c.tier, 3)
+	assert_eq(c.secrets.size(), 1)
+	assert_true(c.dmg < best.dmg)
+
+
+func test_a_secret_only_comes_true_at_its_moment() -> void:
+	for tw in Data.rows("twists"):
+		var b = _fight(3, 2)
+		var me = b.fighters[0]
+		var foe = b.fighters[2]
+		var t := Tech.build("tiger", "lunge", "fist", "none", "open_neck")
+		t.merge({"tier": 3, "secrets": [{"when": "foe_wounded", "twist": tw.id}], "price": ""}, true)
+		assert_eq(b.flow.awake(t, b.flow.facts(me, foe)).size(), 0, "not yet")
+		foe.hp = foe.max_hp * 0.4
+		assert_eq(b.flow.awake(t, b.flow.facts(me, foe)).size(), 1, "now")
+		var before: int = b.events.size()
+		b.flow.landed(_blow(b, me, foe, t), foe, b.flow.part_in(foe, "body"), 5.0, false)
+		assert_true(b.events.slice(before).any(func(e): return e.kind == "secret"), "%s shows" % tw.id)
+	for m in Data.rows("moments"):
+		assert_false(m.when.is_empty())
+	for p in Data.rows("prices"):
+		var b = _fight()
+		b.flow.apply(p["do"], b.fighters[0], b.fighters[1])

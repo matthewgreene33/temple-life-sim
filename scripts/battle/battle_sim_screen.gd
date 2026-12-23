@@ -1413,7 +1413,7 @@ func _flush_events() -> void:
 			_end_beat(true)
 		var col = {"attack": "#f0e6d0", "team": "#7fd6b8", "crit": "#ff7a5a", "sever": "#ff5a4a", "death": "#ff5a4a",
 			"cripple": "#f0a040", "crime": "#ff8a7a", "end": "#ffd24a", "miss": "#a8a090", "dodge": "#a8c8ff", "block": "#c8d0ff",
-			"trick": "#ffd9a0", "answer": "#bfe3ff", "opening": "#ffe28a", "exploit": "#ffb347", "tell": "#ff9a8a", "insight": "#c9f0b0",
+			"trick": "#ffd9a0", "answer": "#bfe3ff", "opening": "#ffe28a", "exploit": "#ffb347", "tell": "#ff9a8a", "insight": "#c9f0b0", "secret": "#ff9fe0",
 			"topple": "#ffb0a0", "splash": "#9ad0ff", "slam": "#e0b080", "shaken": "#d0a8ff", "blade": "#ffe9a8"}.get(e["kind"], "#d8d0c0")
 		_log.append_text("[color=#8a8070]%d′[/color] [color=%s]%s[/color]\n" % [e["t"], col, _story_text(e)])
 		_walk(e.get("moves", []))
@@ -2108,9 +2108,15 @@ func _draw_flow_actions(f, all: Array) -> void:
 		for a in list:
 			var sub := "%d qi" % int(a.cost)
 			var label: String = a.label
+			var tier := {}
 			if a.type == "tech":
 				label = "%s  %s" % [a.hz, a.label]
 				var fl := KF.row("flaws", a.tech.flaw)
+				tier = Tech.tier_of(a.tech)
+				sub = "%s %s  ·  %s" % [tier.hz, tier.name, sub]
+				if not a.tech.get("secrets", []).is_empty():
+					var secret: String = Tech.secrets_text(a.tech)
+					label += "\n" + secret.left(1).to_upper() + secret.substr(1)
 				sub += " · %s · leaves you with %s" % [KF.row("strikes", a.tech.strike).aim, fl.short]
 			elif a.type == "trick":
 				label = "%s  %s" % [a.hz, a.label]
@@ -2122,7 +2128,10 @@ func _draw_flow_actions(f, all: Array) -> void:
 				sub += " · breaks the duel's terms!"
 			if not a.ok:
 				sub += " · " + str(a.why)
-			_opt_button(row, label, sub, a.ok, _pick_action.bind(a)).tooltip_text = str(a.get("hint", ""))
+			var btn = _opt_button(row, label, sub, a.ok, _pick_action.bind(a))
+			btn.tooltip_text = str(a.get("hint", ""))
+			if not tier.is_empty():
+				btn.add_theme_color_override("font_color", Color.html(tier.colour))
 
 
 func _draw_answers(a: Dictionary) -> void:
@@ -2320,7 +2329,9 @@ func _title_card(id: int, mv: Dictionary) -> void:
 	var box := VBoxContainer.new()
 	box.set_meta("title", true)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for line in [[hz, 52], [str(mv.name), 22]]:
+	var tier := Tech.tier_of(f.last_tech) if f.last_tech != null and hz != "" else {}
+	var quality := "%s  %s technique" % [tier.hz, tier.name] if int(tier.get("n", 0)) >= 3 else ""
+	for line in [[quality, 18], [hz, 52 + 6 * maxi(0, int(tier.get("n", 1)) - 1)], [str(mv.name), 22]]:
 		if line[0] == "":
 			continue
 		var l := H.label(line[0], line[1], col.lerp(Color.WHITE, 0.25))

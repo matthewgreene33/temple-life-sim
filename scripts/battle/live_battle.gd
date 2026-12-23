@@ -184,7 +184,7 @@ func _tell() -> void:
 	var evs: Array = battle.events
 	var log_kinds: Array = {"duel": ["crit", "cripple", "sever", "disarm", "out", "death"],
 		"hunt": ["cripple", "sever", "death", "splash", "slam"], "spar": []}.get(mode, [])
-	log_kinds += {"duel": ["splash", "slam", "exploit", "insight", "blade"], "hunt": ["blade"], "spar": ["splash"]}.get(mode, [])
+	log_kinds += {"duel": ["splash", "slam", "exploit", "insight", "blade", "secret"], "hunt": ["blade", "secret"], "spar": ["splash"]}.get(mode, [])
 	while _ev_seen < evs.size():
 		var e: Dictionary = evs[_ev_seen]
 		_ev_seen += 1

@@ -169,6 +169,8 @@ func about(f, foe = null) -> Dictionary:
 	for p in f.parts:
 		if hurt.has(p.group) and (p.crippled or p.severed or p.hp < p.max * 0.5):
 			o[hurt[p.group]] = true
+	if f.hp < f.max_hp * 0.5:
+		o["wounded"] = true
 	if f.hp > f.max_hp * 0.8:
 		o["unhurt"] = true
 	if f.root < 40.0:
@@ -609,6 +611,8 @@ func do_tech(f, c: Dictionary) -> void:
 		f.status["veil"] = 1
 	var d: Dictionary = Data.row("qi", t.qi).get("do", {})
 	_shift_root(f, float(sp.get("do", {}).get("root", 0)) + float(d.get("me_root", 0)))
+	if t.get("price", "") != "":
+		apply(Data.row("prices", t.price)["do"], f, c.target)
 	b.declare(f, {"type": "sword" if t.blade else "kungfu", "target": c.target, "part": c.part, "tech": t, "fresh": c.fresh,
 		"move": {"name": t.name, "anim": t.anim, "stance": t.stance_anim, "tech": true, "qi": t.qi, "effect": ""}})
 
@@ -798,6 +802,33 @@ func apply(do: Dictionary, me, foe) -> void:
 				if t != null: _smash(t)
 			"go":
 				_go(str(v), me, foe)
+			"again":
+				if foe != null and foe.alive(): hurt(me, foe, float(v), str(do.get("group", "body")), false)
+			"sweep_all":
+				for g in b.foes(me):
+					if g != foe and g.alive() and gap(me, g) <= NEAR: hurt(me, g, float(v), "body", false)
+
+
+## Which of a technique's secrets are true at this moment.
+func awake(t: Dictionary, fx: Dictionary) -> Array:
+	return t.get("secrets", []).filter(func(s): return s.when == "" or Data.allows(Data.row("moments", s.when).when, fx))
+
+
+func _secrets(a: Dictionary, target, part, live: Array) -> void:
+	for s in live:
+		if not target.alive():
+			return
+		var tw := Data.row("twists", s.twist)
+		var line := words(tw.story, a.att, target)
+		b.say(line, "secret", {"att": a.att.id, "target": target.id})
+		var do: Dictionary = tw["do"].duplicate()
+		if do.has("no_flaw"):
+			a.no_flaw = true
+		do.group = part.group
+		apply(do, a.att, target)
+		if s.when != "":
+			var when := Data.row("moments", s.when)
+			moment(0.8, "%s showed %s the secret of %s, %s." % [a.att.name, target.name, a.tech.name, when.get("told", when.text)], [a.att, target])
 
 
 func _go(how: String, me, foe) -> void:
@@ -1034,7 +1065,7 @@ func witness(att, t) -> void:
 
 func _spots(seen: Dictionary, flaws: Dictionary, t: Dictionary, wits: float) -> bool:
 	seen[t.id] = int(seen.get(t.id, 0)) + 1
-	if b.rng.randf() < 0.06 + 0.10 * int(seen[t.id]) + 0.35 * wits:
+	if b.rng.randf() < (0.06 + 0.10 * int(seen[t.id]) + 0.35 * wits) * float(Tech.tier_of(t).spot):
 		flaws[t.id] = true
 		return true
 	return false
@@ -1192,6 +1223,7 @@ func landed(a: Dictionary, target, part, dmg: float, blocked: bool) -> void:
 	if not target.alive():
 		return
 	var soft := 0.45 if blocked else 1.0
+	var live: Array = awake(t, facts(att, target)) if t != null and not blocked and not t.get("secrets", []).is_empty() else []
 	var o := opening_at(target, part)
 	if not o.is_empty() and not blocked:
 		target.openings.erase(o)
@@ -1229,6 +1261,8 @@ func landed(a: Dictionary, target, part, dmg: float, blocked: bool) -> void:
 	_shift_root(target, -root * soft)
 	if push * soft >= 0.5 and target.alive():
 		knock(target, target.pos - att.pos if target.pos != att.pos else Vector2.RIGHT, push * soft, att)
+	if not live.is_empty():
+		_secrets(a, target, part, live)
 
 
 ## A blow is over, hit or miss: the attacker is left standing in what they did.
@@ -1244,7 +1278,8 @@ func finished(a: Dictionary, hit: bool) -> void:
 	if a.tech != null and not a.get("done", false):
 		a.done = true
 		witness(att, a.tech)
-		leave_flaw(att, a.tech, hit)
+		if not a.get("no_flaw", false):
+			leave_flaw(att, a.tech, hit)
 
 
 # ================================================================ answers
@@ -1391,6 +1426,7 @@ func ai_choice(f, foe) -> Dictionary:
 			continue
 		var w := 1.2 * float(t.dmg) * 100.0 / cost + float(t.get("root", Data.row("strikes", t.strike).get("root", 0))) * 0.01
 		w /= 1.0 + 0.6 * int(f.tried.get(t.id, 0))
+		w *= 1.0 + 0.5 * awake(t, fx).size()       # they wait for the rain, too
 		if foe.flaws.has(t.id):
 			w *= 0.6
 		var aim: String = Data.row("strikes", t.strike).aim

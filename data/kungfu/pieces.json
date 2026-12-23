@@ -73,5 +73,56 @@
  {"id":"open_neck","hz":"露頸","group":"neck","grade":1,"text":"the neck bare","short":"a bare neck","worse":["me:low_root","me:foe_high"],"story":"with a bare neck"}
 ],
 "schools": ["Three Pines","Cold Spring","Iron Broom","White Ox","Ninth Bell","Leaking Roof","Old Plum","Black Teapot","Listening Crane","Broken Oar","Wandering Turnip","Seven Lamps","Quiet Butcher","Paper Tiger","Muddy Lotus","Snoring Buddha"],
-"school_ends": ["Gate","School","Hall","Hut","Cliff","Brotherhood"]
+"school_ends": ["Gate","School","Hall","Hut","Cliff","Brotherhood"],
+"tiers": [
+ {"id": "yellow", "n": 1, "hz": "黃", "name": "Yellow", "realm": 0, "taught": 1.0, "dmg": 0.0, "aim": 0, "cost": 0, "spot": 1.0, "secrets": 0, "price": 0, "colour": "#e8d9a8", "text": "taught to anyone who sweeps the yard"},
+ {"id": "mystic", "n": 2, "hz": "玄", "name": "Mystic", "realm": 1, "taught": 1.0, "dmg": 0.08, "aim": 3, "cost": 0, "spot": 0.8, "secrets": 0, "price": 0, "colour": "#9ad0ff", "text": "taught to those who have opened their qi"},
+ {"id": "earth", "n": 3, "hz": "地", "name": "Earth", "realm": 1, "taught": 0.5, "dmg": 0.15, "aim": 5, "cost": 6, "spot": 0.6, "secrets": 1, "price": 0, "colour": "#e0a860", "text": "taught behind a closed door"},
+ {"id": "heaven", "n": 4, "hz": "天", "name": "Heaven", "realm": 2, "taught": 0.34, "dmg": 0.25, "aim": 8, "cost": 12, "spot": 0.4, "secrets": 2, "price": 1, "colour": "#ff8f7a", "text": "taught to one heir at a time"}
+],
+"moments": [
+ {"id": "rain", "when": ["rain"], "text": "in the rain"},
+ {"id": "night", "when": ["night"], "text": "at night"},
+ {"id": "snow", "when": ["snow"], "text": "in snow"},
+ {"id": "low_sun", "when": ["low_sun"], "text": "while the sun is low"},
+ {"id": "wounded", "when": ["me:wounded"], "text": "when you are badly hurt", "told": "while badly hurt"},
+ {"id": "foe_wounded", "when": ["foe:wounded"], "text": "against someone badly hurt"},
+ {"id": "foe_unhurt", "when": ["foe:unhurt"], "text": "against someone still unhurt"},
+ {"id": "outnumbered", "when": ["outnumbered"], "text": "when you are outnumbered", "told": "while outnumbered"},
+ {"id": "ally_down", "when": ["ally_down"], "text": "when a friend has fallen"},
+ {"id": "beside_friend", "when": ["ally_close"], "text": "with a friend at your side", "told": "with a friend standing close"},
+ {"id": "water", "when": ["me:near_water"], "text": "beside water"},
+ {"id": "wall", "when": ["foe:wall_behind"], "text": "against someone with a wall behind them"},
+ {"id": "from_above", "when": ["me:high"], "text": "from above"},
+ {"id": "foe_slick", "when": ["foe:slick"], "text": "against someone on slick ground"},
+ {"id": "foe_afraid", "when": ["foe:low_heart"], "text": "against someone losing their nerve"},
+ {"id": "foe_loose", "when": ["foe:low_root"], "text": "against someone losing their footing"},
+ {"id": "opening", "when": ["foe:open"], "text": "into an opening"},
+ {"id": "low_heart", "when": ["me:low_heart"], "text": "when your own nerve is gone", "told": "with no nerve left"},
+ {"id": "low_root", "when": ["me:low_root"], "text": "when your own footing is gone", "told": "with no footing left"},
+ {"id": "grudge", "when": ["grudge"], "text": "against someone you hate", "told": "out of an old hatred"},
+ {"id": "crowd", "when": ["crowd"], "text": "in front of a crowd"},
+ {"id": "master", "when": ["master_watching"], "text": "under your master's eyes", "told": "under their master's eyes"},
+ {"id": "read", "when": ["knows_foe_move"], "text": "against a move you have seen through", "told": "after seeing through every move"}
+],
+"twists": [
+ {"id": "echo", "do": {"again": 0.45}, "text": "it lands twice", "story": "The blow lands a second time, from nowhere."},
+ {"id": "all", "do": {"sweep_all": 0.5}, "text": "it strikes every enemy near you", "story": "Everyone near {me} feels the same blow."},
+ {"id": "fall", "do": {"foe_root": -42}, "text": "it takes their footing away", "story": "The ground stops holding {foe} up."},
+ {"id": "dread", "do": {"foe_heart": -38}, "text": "it breaks their nerve", "story": "{foe} hears their own name read from the book of the dead."},
+ {"id": "still", "do": {"foe_atb": -32}, "text": "it stops their qi", "story": "{foe}'s qi stops like a held breath."},
+ {"id": "return", "do": {"me_atb": 45}, "text": "it gives half your qi back", "story": "The qi comes back to {me} as if it had never left."},
+ {"id": "traceless", "do": {"no_flaw": 1}, "text": "it leaves no opening behind", "story": "{me} is already standing as if nothing had happened."},
+ {"id": "calm", "do": {"me_root": 40, "me_heart": 30}, "text": "it restores your footing and your nerve", "story": "{me} breathes out, and is whole."},
+ {"id": "gate", "do": {"open": ["wide", "body", "with every gate open"]}, "text": "it leaves them wide open", "story": "Every gate in {foe}'s body swings open."},
+ {"id": "gale", "do": {"push": 3.0}, "text": "it throws them across the yard", "story": "The wind of it takes {foe} off their feet."},
+ {"id": "blindness", "do": {"blind": 1}, "text": "it blinds them", "story": "For a moment {foe} sees only white."},
+ {"id": "banner", "do": {"allies_atb": 18, "ally_heart": 20}, "text": "it lifts every friend's qi", "story": "{me}'s friends feel it in their own hands."}
+],
+"prices": [
+ {"id": "nerve", "do": {"me_heart": -24}, "text": "it costs you nerve", "story": ""},
+ {"id": "footing", "do": {"me_root": -28}, "text": "it costs you your footing", "story": ""},
+ {"id": "bared", "do": {"open_me": ["gap", "body", "spent"]}, "text": "it leaves you spent, with an open chest", "story": ""},
+ {"id": "breath", "do": {"me_atb": -24}, "text": "it costs you breath you haven't drawn yet", "story": ""}
+]
 }

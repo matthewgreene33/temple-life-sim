@@ -8,6 +8,9 @@ extends RefCounted
 
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
 const POOL := 12
+## The tier of each technique in a school's pool: 黃 Yellow, 玄 Mystic, 地 Earth, 天 Heaven. The last
+## two are one Earth and one Heaven, in either order, so a school's best may be a fist or a blade.
+const SPREAD := [1, 1, 1, 2, 2, 3, 1, 1, 2, 2]
 
 ## Which pieces each family of style leans on.
 const FAMILY := {
@@ -71,6 +74,48 @@ static func random(rng: RandomNumberGenerator, blade: bool, family: String, with
 	return build(st, sp.id, sk.id, qi, flaw, grade, rng.randi_range(0, 9))
 
 
+static func tier_of(t: Dictionary) -> Dictionary:
+	return Data.row("tiers", ["yellow", "mystic", "earth", "heaven"][clampi(int(t.get("tier", 1)), 1, 4) - 1])
+
+
+## Give a technique its quality. Earth and Heaven ones carry secrets: a twist that only comes true at
+## one kind of moment. A Heaven technique has a second twist that is always true, and a price.
+static func refine(rng: RandomNumberGenerator, t: Dictionary, tier: int) -> Dictionary:
+	t.secrets = []
+	t.price = ""
+	_set_tier(t, tier)
+	var row := tier_of(t)
+	var twists := Data.rows("twists").duplicate()
+	for i in int(row.secrets):
+		var tw: Dictionary = twists.pop_at(rng.randi_range(0, twists.size() - 1))
+		t.secrets.append({"when": "" if i > 0 else str(_pick(rng, Data.rows("moments")).id), "twist": tw.id})
+	if int(row.price) > 0:
+		t.price = _pick(rng, Data.rows("prices")).id
+	return t
+
+
+static func _set_tier(t: Dictionary, tier: int) -> void:
+	for k in ["dmg", "aim", "cost"]:
+		if not t.has("base_" + k):
+			t["base_" + k] = t[k]
+	t.tier = tier
+	var row := tier_of(t)
+	t.dmg = float(t.base_dmg) * (1.0 + float(row.dmg))
+	t.aim = float(t.base_aim) + float(row.aim)
+	t.cost = float(t.base_cost) + float(row.cost)
+
+
+## The secrets in words: "in the rain, it lands twice".
+static func secrets_text(t: Dictionary) -> String:
+	var out: Array = []
+	for s in t.get("secrets", []):
+		var tw: String = Data.row("twists", s.twist).text
+		out.append(tw if s.when == "" else "%s, %s" % [Data.row("moments", s.when).text, tw])
+	if t.get("price", "") != "":
+		out.append(str(Data.row("prices", t.price).text))
+	return "; ".join(out)
+
+
 ## The techniques a style's school teaches this Season. Half are for bare hands, half for a blade.
 static func pool(season_seed: int, style: Dictionary) -> Dictionary:
 	var sname := str(style.get("name", "Temple Boxing"))
@@ -82,6 +127,7 @@ static func pool(season_seed: int, style: Dictionary) -> Dictionary:
 	var techs: Array = []
 	var used := {}
 	var guard := 0
+	var spread := SPREAD + ([3, 4] if rng.randf() < 0.5 else [4, 3])
 	while techs.size() < POOL and guard < 300:
 		guard += 1
 		var i := techs.size()
@@ -92,6 +138,7 @@ static func pool(season_seed: int, style: Dictionary) -> Dictionary:
 		used[look] = true
 		used[t.name] = true
 		t.school = sname
+		refine(rng, t, spread[i])
 		techs.append(t)
 	var school := "%s %s" % [_pick(rng, Data.rows("schools")), _pick(rng, Data.rows("school_ends"))]
 	var out := {"school": school, "techs": techs}
@@ -104,8 +151,9 @@ static func room(scripture: float) -> int:
 	return clampi(2 + int(floorf(clampf(scripture, 0.0, 1.0) * 4.0 + 0.25)), 2, 6)
 
 
-static func qi_realm(t: Dictionary) -> int:
-	return int(Data.row("qi", t.qi).realm)
+## The realm it takes to use this at all.
+static func need_realm(t: Dictionary) -> int:
+	return maxi(int(Data.row("qi", t.qi).realm), int(tier_of(t).realm))
 
 
 ## What one person knows of their school: bare-handed and blade techniques in turn, only those
@@ -116,24 +164,31 @@ static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, 
 	rng.seed = hash("%d/%d/%s" % [season_seed, who, style.get("name", "")])
 	var piles := [[], []]
 	for t in techs:
-		if qi_realm(t) <= realm:
+		if need_realm(t) <= realm and rng.randf() < float(tier_of(t).taught):
 			piles[1 if t.blade else 0].append(t)
 	var n := room(scripture)
-	var out: Array = stolen.filter(func(t): return qi_realm(t) <= realm).slice(-2)
+	var out: Array = stolen.filter(func(t): return need_realm(t) <= realm).slice(-2)
 	var side := 0
 	while out.size() < n + mini(2, stolen.size()) and not (piles[0].is_empty() and piles[1].is_empty()):
 		var pile: Array = piles[side % 2]
 		side += 1
 		if not pile.is_empty():
-			out.append(pile.pop_at(rng.randi_range(0, pile.size() - 1)))
+			# Of two they were shown, they practised the better one.
+			var i := rng.randi_range(0, pile.size() - 1)
+			var j := rng.randi_range(0, pile.size() - 1)
+			out.append(pile.pop_at(i if int(pile[i].tier) >= int(pile[j].tier) else j))
 	return out
 
 
-## Somebody else's technique, copied by eye: it works, but its flaw is wider.
+## Somebody else's technique, copied by eye: it works, but it is a tier lower, its flaw is wider,
+## and eyes alone keep at most one of its secrets.
 static func copied(t: Dictionary) -> Dictionary:
 	var c := t.duplicate(true)
 	c.grade = mini(3, int(t.grade) + 1)
 	c.copied = true
+	_set_tier(c, maxi(1, int(t.get("tier", 1)) - 1))
+	c.secrets = c.get("secrets", []).slice(0, int(tier_of(c).secrets))
+	c.price = ""
 	return c
 
 
@@ -157,6 +212,7 @@ static func of_blade(bd, who: int) -> Array:
 		var q: Dictionary = Data.row("qi", BLADE_QI.get(effect, "none"))
 		t.merge({"id": "blade." + str(m.name), "qi": q.id, "name": str(m.name).capitalize(), "hz": "神兵",
 			"dmg": t.dmg * float(m.get("power", 1.0)), "legend": str(bd.blade_name), "cost": 110.0,
+			"tier": {"lesser": 2, "great": 3}.get(bd.rank, 4),
 			"element": str(bd.MATERIALS[bd.material]["phase"]), "verb": str(m.get("verb", ""))}, true)
 		out.append(t)
 	return out
@@ -169,6 +225,9 @@ static func describe(t: Dictionary, show_flaw := true) -> String:
 		Data.row("steps", t.step).text, Data.row("strikes", t.strike).verb, Data.row("strikes", t.strike).aim]
 	if t.qi != "none":
 		s += " " + str(q.text).capitalize().left(1) + str(q.text).substr(1) + "."
+	var secret := secrets_text(t)
+	if secret != "":
+		s += " Secret: %s." % secret
 	if show_flaw:
 		s += " Its flaw: %s." % Data.row("flaws", t.flaw).text
 	return s

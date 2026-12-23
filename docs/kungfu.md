@@ -32,6 +32,19 @@ Watching a technique at least four times gives a chance to steal it; a stolen co
 A legendary blade brings techniques of its own from the parts it still has: lose the tip and the
 thrust is gone. Its banes and its wear, part by part, count in ATB fights again.
 
+### Tiers
+
+| Tier | In a school of 12 | Who | What it adds |
+|---|---|---|---|
+| 黃 Yellow | 5 | anyone | the pieces alone |
+| 玄 Mystic | 4 | Qi Condensation | a little damage and aim, harder to see through |
+| 地 Earth | 2 | Qi Condensation, half of those strong enough | more of both, and one **secret** |
+| 天 Heaven | 1 | Foundation, about one in three of those strong enough | the most, two secrets and a price |
+
+A secret is generated from a **moment** and a **twist**: "in the rain, it lands twice". It shows only when the blow
+lands unblocked at that moment. A Heaven technique's second twist needs no moment. Disciples favour a technique when its
+moment has come. A stolen copy drops a tier. Moments, twists and prices are rows in `pieces.json`.
+
 ## Openings
 
 A flaw leaves an opening on part of the body until that fighter's next turn. It has a grade:

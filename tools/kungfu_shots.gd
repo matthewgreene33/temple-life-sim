@@ -42,7 +42,7 @@ func _run() -> void:
 		bs._preset(w)
 		for s in bs.setup.allies + bs.setup.enemies:
 			if s.kind == "disciple":
-				s.realm = maxi(1, int(s.realm))
+				s.realm = 2
 				s.stats = {"breathing": 0.6, "body": 0.6, "fighting": 0.5, "striking": 0.55, "footwork": 0.7, "stance": 0.5}
 		bs.start_fight()
 		await _frames(70)
@@ -62,6 +62,9 @@ func _run() -> void:
 					seen[k] = true
 					await _frames(25)
 					await _shot("%s_1_%s" % [w, k])
+					bs._decide.get_parent().scroll_vertical = 9999
+					await _frames(4)
+					await _shot("%s_1_%s_more" % [w, k])
 				bs._auto_answer()
 			while last < bs._ev_seen and last < bs.battle.events.size():
 				var e: Dictionary = bs.battle.events[last]
