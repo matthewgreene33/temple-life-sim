@@ -482,6 +482,10 @@ def render(s=None, facing='battle'):
             rgb[flame & (rise < 3)] = (255, 240, 160)
             rgb[flame & ink] = (120, 26, 10)
 
+    if mats.get('coat') == 'living_bone':                     # the hide sinks, as it does on the Ape, so the ribs read
+        hide_of = np.isin(own, ('fur', 'ruff', 'mane', 'muzzle', 'jaw', 'ear')) & ~ink
+        rgb[hide_of] = (rgb[hide_of] * (.66, .62, .60)).astype(np.uint8)
+
     # ---- material effects, coloured exactly as on the Ape
     for name, colours in AP.FX.items():
         m = own == name
