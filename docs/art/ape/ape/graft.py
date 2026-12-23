@@ -45,6 +45,8 @@ def reined(p, limit=48.0):
 
 def scythes(S, st, anim='idle', frame=0, size=1.75):
     """The Great Mantis's scythe arms in place of the Ape's own, posed by the Mantis's own animation."""
+    if anim == 'gorilla':
+        return stride_scythes(S, st, size)
     import mantis_material_gallery as G
     parts = G.model(anim, frame, anatomy=True)
     for i, name in ((0, 'arm_right'), (1, 'arm_left')):         # the Mantis 'right' arm is at -x, like our arm 0
@@ -56,3 +58,21 @@ def scythes(S, st, anim='idle', frame=0, size=1.75):
             a, b, ra, rb = prim.args
             a, b = (reined((np.array(p, float) - root) * size + shoulder) for p in (a, b))
             S.cone('scythe_spine' if n >= 5 else 'scythe', 50 + i + 2 * (n >= 4), a, b, ra * size, rb * size, blend=1.0 if n < 4 else 0)
+
+
+def stride_scythes(S, st, size=1.75):
+    """The scythes walking as the Ape's arms do: they step on the folded joint, blades tucked back."""
+    for i in (0, 1):
+        side = -1 if i == 0 else 1
+        sh, el, wr = (np.array(p, float) * (side, 1, 1) for p in st['arms'][i][:3])
+        sh = sh + (side * 4.0, -2.0, 3.0)
+        wr = wr + (side * 3.0, -1.0, 2.0)
+        mid = el + (wr - el) * .45 + (side * 1.0, 1.5, 0)
+        fold, tip = wr + (side * 10.0, 15.0, -4.0), wr + (side * 17.0, 7.0, -17.0)
+        S.ball('scythe', 50 + i, sh, (8.5, 8.0, 8.5), blend=2)
+        for a, b, ra, rb, g in ((sh, el, 2.6, 1.9, 0), (el, mid, 2.1, 3.7, 0), (mid, wr, 3.7, 2.0, 0),
+                                (wr, fold, 2.2, 1.6, 2), (fold, tip, 1.6, .25, 2)):
+            S.cone('scythe', 50 + i + g, a, b, ra * size, rb * size, blend=1.0 if not g else 0)
+        for t in (.3, .55, .8):                                 # the spines along the blade
+            p = wr + (fold - wr) * t
+            S.cone('scythe_spine', 54 + i, p, p + (side * 5.0, -2.0, -2.0), 1.0 * size, .25 * size, blend=0)
