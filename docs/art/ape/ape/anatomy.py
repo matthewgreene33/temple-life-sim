@@ -580,50 +580,11 @@ def tufts_arms(S, st, B):
 
 
 def tufts_spine(S, st, B):
-    hump, pel = V(*st['hump']), V(*st['pelvis'])
-    for i, t in enumerate(np.linspace(0, 1, 6)):
-        root = hump + (pel - hump) * t + V(0, 9 - 2 * t, -7 - 3 * np.sin(t * 3))
-        S.cone('mane', TORSO + 110 + i, root, root + V(0, 22 - 7 * t, -11), 5.4, .3, blend=1.0, amp=.5)
-
-
-def back_crystals(S, st, B):
-    c = V(*st['hump'])
-    for n, (x, y, z, ln, r) in enumerate(((0, 9, -8, 30, 6.5), (-11, 7, -8, 23, 5.2), (11, 8, -8, 24, 5.2), (-20, 2, -5, 17, 4.2), (20, 1, -5, 16, 4.2))):
-        root = c + V(x, y, z)
-        tip = root + unit(V(x * .045, 1, -.45)) * ln
-        S.cone('crystal', TORSO + 70 + n, root, root + (tip - root) * .68, r * .75, r)
-        S.cone('crystal', TORSO + 70 + n, root + (tip - root) * .68, tip, r, .3)
-
-
-def back_quills(S, st, B):
-    c = V(*st['hump'])
-    for n, x in enumerate(np.linspace(-1, 1, 9)):
-        for row, (y, z, ln) in enumerate(((9, -5, 24), (1, -10, 21))):
-            root = c + V(x * 19 + row * 2, y - 5 * abs(x), z)
-            S.cone('quill', TORSO + 76 + row, root, root + unit(V(x * .7, .8, -.75)) * (ln - 5 * abs(x)), 1.9, .25)
-
-
-def back_banners(S, st, B):
-    """Opera general's back flags."""
-    c = V(*st['hump'])
-    for n, (x, lean) in enumerate(((-1, -.55), (-.5, -.25), (.5, .25), (1, .55))):
-        root = c + V(x * 9, 3, -10)
-        top = root + unit(V(lean, 1, -.3)) * 31
-        S.cone('wood', TORSO + 80 + n, root, top, 1.3, 1.1)
-        side = V(np.sign(x) * 9, -3, 0)
-        for k, (f, r) in enumerate(((.98, 3.4), (.86, 3.0), (.74, 2.4), (.62, 1.6))):
-            a = root + (top - root) * f
-            S.cone('banner', TORSO + 84 + n, a, a + side * (1.15 - k * .18), r, r * .5, blend=2.5)
-        S.ball('trim', TORSO + 88 + n, top + V(0, 1.5, 0), (2.2, 3.0, 2.2))
-
-
-def back_mushrooms(S, st, B):
-    c = V(*st['hump'])
-    for n, (x, y, z, h_, r) in enumerate(((-13, 7, -7, 13, 8.5), (2, 11, -8, 20, 9.5), (16, 6, -6, 9, 6.5), (-3, 8, -12, 7, 5))):
-        root = c + V(x, y, z)
-        top = root + V(x * .2, h_, -3)
-        S.cone('stem', TORSO + 90 + n, root, top, 2.6, 2.0)
-        S.ball('cap', TORSO + 94 + n, top, (r, r * .55, r))
+    for i, t in enumerate(np.linspace(0, 1.15, 9)):
+        for a, f in ((0, 1.0), (-.28, .7), (.28, .7)):
+            root, d = on_back(st, B, t, a)
+            ln = (13 + 17 * np.sin(t * 2.4)) * f
+            S.cone('mane', TORSO + 110 + i % 3, root, root + unit(d + V(0, .5, -.55)) * ln, 4.8 * f, .3, blend=1.0, amp=.5)
 
 
 def cloud(S, st, B):
@@ -773,23 +734,6 @@ def horns_crown(S, h):
         h.cone(S, 'horn', HEAD, (x * .85, 9, z), (x * 1.2, y, z - 1), 3.4, .3, blend=.3)
 
 
-def flame_mane(S, st, B):
-    chest = V(*st['hump'])
-    for i, x in enumerate((-1, -.66, -.33, 0, .33, .66, 1)):
-        root = chest + V(x * 21, 7 - 4 * abs(x), -7)
-        tall = 26 if i % 2 else 18
-        S.cone('flame', TORSO, root, root + V(x * 7, tall * .6, -8), 4.6, 2.6, blend=1.0)
-        S.cone('flame', TORSO, root + V(x * 7, tall * .6, -8), root + V(x * 4, tall, -6), 2.6, .25, blend=1.0)
-
-
-def stone_growth(S, st, B):
-    c = V(*st['hump'])
-    for x, y, z, r in ((-17, 9, -4, 7), (-10, 13, -8, 5), (-23, 3, -6, 5), (14, 11, -8, 4.5)):
-        q = c + V(x, y, z)
-        S.ball('growth', TORSO, q, (r, r * .8, r))
-        S.cone('growth', TORSO, q, q + V(-1.5, r * 1.8, -1.5), r * .65, .4)
-
-
 # ---------------------------------------------------------------- accessories, one per area
 def headband(S, h):
     pts = [(-11.8, 6.5, -1), (-8.5, 8, 7), (0, 8.6, 10.6), (8.5, 8, 7), (11.8, 6.5, -1)]
@@ -867,6 +811,135 @@ BODIES = {  # the trunk only: chest, hump, belly and hips. Arms and legs are the
         ('lean', (.86, .9, .84), (.82, .8, .82), (.72, .9, .74), (.82, .9, .84)),
         ('pot_belly', (.95, .92, .95), (.85, .85, .9), (1.3, 1.2, 1.4), (1.12, 1.0, 1.1)),
         ('humped', (1.0, 1.0, 1.0), (1.2, 1.75, 1.25), (.9, .95, .9), (.92, .95, .92)))}
+
+
+# ---------------------------------------------------------------- things that grow from the back
+def on_back(st, B, t, a, sink=3.0):
+    """A point on the back and the way out of it: t runs hips (0) to shoulders (1), a rolls round the
+    spine (0 = straight out the back). Roots are sunk in, so nothing floats or looks stuck on."""
+    pel, belly, chest, hump = (V(*st[k]) for k in ('pelvis', 'belly', 'chest', 'hump'))
+    hulls = ((chest, np.multiply((23, 19, 17), B['chest'])), (hump, np.multiply((19, 12, 13), B['hump'])),
+             (belly, np.multiply((16, 15, 14), B['belly'])), (pel, np.multiply((15, 12, 13), B['hips'])),
+             *((V(x * st['arms'][i][0][0], *st['arms'][i][0][1:]) + V(x * .5, 0, -1), np.array((11.5, 11, 11))) for i, x in ((0, -1), (1, 1))))
+    u = unit(hump - pel)
+    n = V(0, .6, -1)
+    n = unit(n - u * (n @ u))
+    d = n * np.cos(a) + V(1, 0, 0) * np.sin(a)
+    at = pel + (hump - pel) * t
+    reach = next((r for r in np.arange(48, 0, -.5) if any(np.sum(((at + d * r - c) / e) ** 2) <= 1 for c, e in hulls)), 8.0)
+    return at + d * (reach - sink), d
+
+
+def grow(d, up=.6, back=0.0):
+    return unit(d + V(0, up, -back))
+
+
+def spike(S, mat, grp, root, way, length, r, swell=.62):
+    """A faceted prism: widest part way up, then a point."""
+    mid = root + way * length * swell
+    S.cone(mat, grp, root, mid, r * .72, r)
+    S.cone(mat, grp, mid, root + way * length, r, .3)
+
+
+def flame_mane(S, st, B):
+    """One body of fire: thick overlapping tongues from the hips over both shoulders, each curling
+    up and back, with loose embers above."""
+    for n, (t, a, ln, r) in enumerate((
+            (1.12, 0, 54, 9.5), (1.1, -.55, 48, 8.5), (1.1, .55, 50, 8.5), (1.12, -1.15, 46, 8.5), (1.12, 1.15, 43, 8.5),
+            (1.15, -1.75, 34, 7.5), (1.15, 1.75, 36, 7.5), (.95, -1.5, 30, 7.0), (.95, 1.5, 28, 7.0),
+            (.82, -.3, 44, 9.0), (.82, .3, 40, 9.0), (.78, -.95, 32, 7.5), (.78, .95, 34, 7.5), (.55, 0, 38, 8.5),
+            (.52, -.6, 28, 7.0), (.52, .6, 30, 7.0), (.3, -.2, 28, 7.0), (.3, .35, 24, 6.0), (.08, 0, 20, 5.5))):
+        root, d = on_back(st, B, t, a)
+        flare = V(np.sin(a) * .75, 0, 0)                      # side tongues lick outward past the arms
+        way = unit(grow(d, 1.25, .2) + flare)
+        side = V(1 if n % 2 else -1, 0, 0)
+        p1 = root + way * ln * .42 + side * ln * .11
+        p2 = p1 + unit(way + V(0, .8, 0)) * ln * .34 - side * ln * .14
+        tip = p2 + unit(way + V(0, 1.2, -.2)) * ln * .30 + side * ln * .08
+        S.cone('flame', TORSO + 130, root, p1, r, r * .70, blend=4)
+        S.cone('flame', TORSO + 130, p1, p2, r * .70, r * .38, blend=3)
+        S.cone('flame', TORSO + 130, p2, tip, r * .38, .25, blend=2)
+    for t, a, lift, r in ((1.1, -.4, 56, 2.0), (1.0, .7, 45, 1.7), (.7, .1, 50, 1.4), (.9, -1.2, 36, 1.5), (.45, .6, 38, 1.2)):
+        root, d = on_back(st, B, t, a)
+        q = root + grow(d, 1.3, .3) * lift
+        S.cone('flame', TORSO + 131, q, q + V(1.0, r * 2.6, -.8), r, .2)
+
+
+def stone_growth(S, st, B):
+    """Boulders half sunk in the shoulders and spine, moss in the seams."""
+    for k, (t, a, r) in enumerate(((1.05, -.75, 11), (1.1, .65, 9.5), (.85, -.1, 10), (.9, -1.35, 7.5), (.62, .5, 8), (.45, -.35, 7), (.25, .1, 5.5), (1.15, -1.7, 10), (1.15, 1.65, 8.5))):
+        root, d = on_back(st, B, t, a, sink=r * .45)
+        S.ball('growth', TORSO + 140 + k % 3, root + d * r * .35, (r, r * .82, r * .92))
+        spike(S, 'growth', TORSO + 140 + k % 3, root + d * r * .5, grow(d, .7, .15), r * 1.5, r * .5)
+        S.ball('moss', TORSO + 143 + k % 2, root + d * r * .15 + V(r * .55, -r * .25, 0), (r * .55, r * .4, r * .55))
+
+
+def back_crystals(S, st, B):
+    """A cluster breaking out of a rocky crust, big in the middle, splinters round the edge."""
+    main = ((1.05, 0, 48, 9.0), (1.0, -.65, 38, 7.5), (1.02, .7, 34, 7.0), (.75, -.15, 36, 7.5), (.72, .55, 27, 6.0),
+            (.68, -.85, 25, 5.5), (.45, .1, 27, 6.0), (.2, -.2, 17, 4.5), (1.15, -1.55, 31, 7.0), (1.15, 1.5, 28, 6.5))
+    for k, (t, a, ln, r) in enumerate(main):
+        root, d = on_back(st, B, t, a, sink=5)
+        way = unit(grow(d, .75, .15) + V(np.sin(a) * .25, 0, 0))
+        spike(S, 'crystal', TORSO + 150 + k, root, way, ln, r)
+        S.ball('crust', TORSO + 160 + k % 2, root + d * 2.5, (r * 1.25, r * .7, r * 1.15))
+        for side, f in ((-1, .46), (1, .34)):
+            spike(S, 'crystal', TORSO + 162 + k, root + V(side * r * .9, 0, side * 2.0), unit(way + V(side * .55, -.05, side * .15)), ln * f, r * .42)
+
+
+def back_quills(S, st, B):
+    """A porcupine coat: rows of long quills raked back over the whole of the back."""
+    for row, (t, ln) in enumerate(((1.15, 30), (.98, 36), (.8, 34), (.62, 29), (.44, 24), (.26, 19), (.08, 15))):
+        spread = 1.35 - .08 * row
+        count = 9 - row % 2
+        for k, a in enumerate(np.linspace(-spread, spread, count)):
+            root, d = on_back(st, B, t, a, sink=2)
+            way = unit(d * .75 + V(np.sin(a) * .5, .95 - .05 * row, -.55))
+            length = ln * (1 - .22 * abs(a) / spread) * (1.0 if (k + row) % 3 else .78)
+            S.cone('quill', TORSO + 170 + (k + row * 3) % 6, root, root + way * length, 1.9, .2)
+
+
+def back_banners(S, st, B):
+    """Opera general's back flags, held in a lacquered frame and strapped over the shoulders."""
+    frame, d = on_back(st, B, .92, 0, sink=1)
+    frame = frame + d * 3
+    S.ball('wood', TORSO + 180, frame, (12, 11, 4.6))
+    S.ball('trim', TORSO + 181, frame + d * 4.6, (4.2, 4.2, 2.4))
+    for x in (-1, 1):
+        shoulder, _ = on_back(st, B, 1.12, x * .7, sink=-1.5)
+        chest = V(*st['chest']) + V(x * 13 * B['chest'][0], 6, 17 * B['chest'][2] + (2 if B.get('gi') else 0))
+        low = V(*st['belly']) + V(-x * 7, 0, 15.5 * B['belly'][2] + (2 if B.get('gi') else 0))
+        for a, b in ((frame, shoulder), (shoulder, chest), (chest, low)):
+            S.cone('belt', TORSO + 182, a, b, 2.0, 2.0)
+    for n, (lean, length) in enumerate(((-1.05, 45), (-.40, 54), (.40, 54), (1.05, 45))):
+        root = frame + V(lean * 8, 4, -2 - abs(lean))
+        way = unit(V(lean * .75, 1, -.28))
+        top = root + way * length
+        S.cone('wood', TORSO + 184 + n, root, top, 1.7, 1.5)
+        S.ball('trim', TORSO + 188 + n, top + way * 2.5, (2.8, 3.8, 2.8))
+        out = unit(V(np.sign(lean), -.12, -.05))
+        for k in range(8):                                    # a pennant: rows that shorten toward the foot
+            at = top - way * (1.5 + k * 3.9)
+            S.cone('banner', TORSO + 192 + n, at, at + out * (29 - k * 2.9), 3.1, 2.1, blend=2.0)
+        S.cone('trim', TORSO + 196 + n, top + out * .5, top + out * 30, 1.5, 1.1)
+
+
+def back_mushrooms(S, st, B):
+    """An old growth: a mossy bed along the back with broad caps standing out of it."""
+    for k, (t, a) in enumerate(((1.08, -.45), (1.05, .5), (.82, -.05), (.82, -1.0), (.62, .65), (.55, -.4), (.35, .15), (1.0, 1.15))):
+        root, d = on_back(st, B, t, a, sink=3)
+        S.ball('moss', TORSO + 200, root + d * 1.5, (9.5, 5.5, 9.0), blend=4)
+    for k, (t, a, ln, r) in enumerate(((1.05, -.5, 24, 15), (1.0, .55, 31, 13), (.72, -.1, 17, 12), (.85, -1.15, 11, 8), (.55, .7, 12, 9),
+                                       (.4, -.4, 9, 7.5), (1.15, .05, 12, 7), (.2, .15, 6, 5.5), (1.15, -1.65, 17, 11), (1.15, 1.7, 12, 9))):
+        root, d = on_back(st, B, t, a, sink=3)
+        way = grow(d, .9, .05)
+        mid = root + way * ln * .55 + V(np.sin(a) * 2.5, 0, 0)
+        top = root + way * ln + V(np.sin(a) * 3.0, 1.5, 0)
+        S.cone('stem', TORSO + 201 + k, root, mid, r * .36, r * .27, blend=1.5)
+        S.cone('stem', TORSO + 201 + k, mid, top, r * .27, r * .25, blend=1.5)
+        S.ball('gills', TORSO + 210 + k, top + V(0, -.6, 0), (r * .82, r * .18, r * .82))
+        S.ball('cap', TORSO + 220 + k, top + V(0, r * .2, 0), (r, r * .48, r))
+        S.ball('cap', TORSO + 220 + k, top + V(0, r * .46, 0), (r * .62, r * .34, r * .62), blend=3)
 
 
 # a head is a face shape; ears, hair, whiskers and horns are their own choices

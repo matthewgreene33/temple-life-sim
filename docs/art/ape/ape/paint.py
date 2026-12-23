@@ -73,17 +73,18 @@ PLAIN = {
     'cloud': ramp('5a6478 8c9ab2 b4c2d6 d4e0ee ecf4fa ffffff ffffff'),
     'spirit': ramp('0e3a44 1f7a86 38b4bc 6ce0da aaf6ea e4fffa e4fffa'),
     'cap': ramp('22080c 521216 861e1c b8322a dc563c f08462 f08462'),
+    'flame_red': ramp('3a0804 6e1206 a8200a d23a0e ea5a14 f57e22 f57e22'),
     'ridge': ramp('101c33 1f3f70 2f5f9e 4a86c2 6fb0da 9fd6ea 9fd6ea'),
 }
 EYE_COLOURS = {'amber': ((128, 72, 26), (214, 140, 40)), 'brown': ((46, 28, 20), (110, 66, 36)), 'pale': ((90, 98, 96), (190, 204, 196)),
                'green': ((48, 70, 30), (132, 170, 60)), 'blind': ((150, 156, 164), (214, 220, 224)), 'blood': ((96, 8, 8), (222, 36, 24))}
 # surfaces that take a material, and what they are when left alone
 SLOTS = ('coat', 'mane', 'skin', 'nails', 'eyes', 'growth', 'horns', 'cloth', 'trim', 'wood', 'flame', 'gi', 'belt', 'glove', 'cuff', 'guru', 'wrap', 'straw', 'banner', 'feather', 'petal', 'quill', 'crystal', 'stem', 'cap', 'cloud', 'orb',
-         'tiger', 'robe', 'vest', 'drip', 'drip_skin')
-DEFAULTS = {'growth': 'stone_slab', 'trim': 'gold', 'flame': 'living_flame', 'guru': 'jade', 'crystal': 'diamond'}
+         'tiger', 'robe', 'vest', 'drip', 'drip_skin', 'moss', 'crust', 'gills')
+DEFAULTS = {'growth': 'stone_slab', 'trim': 'gold', 'guru': 'jade', 'crystal': 'diamond'}
 NATURAL_MATERIALS = ('gold', 'silver', 'bronze', 'jade', 'ruby', 'sapphire', 'amethyst', 'royal_sapphire', 'stone_slab', 'pure_ice')
 OWNER_SLOT = {'fur': 'coat', 'mane': 'mane', 'face': 'skin', 'skin': 'skin', 'ridge': 'skin', 'stripe': 'skin', 'iron': 'iron', 'hollow': 'skin', 'nail': 'nails',
-              'claw': 'nails', 'growth': 'growth', 'horn': 'horns', 'cloth': 'cloth', 'trim': 'trim', 'gi': 'gi', 'belt': 'belt', 'wrap': 'wrap', 'straw': 'straw', 'banner': 'banner', 'feather': 'feather', 'petal': 'petal', 'quill': 'quill', 'crystal': 'crystal', 'stem': 'stem', 'cap': 'cap', 'cloud': 'cloud', 'orb': 'orb', 'tiger': 'tiger', 'robe': 'robe', 'vest': 'vest', 'drip': 'drip', 'drip_skin': 'drip_skin', 'glove': 'glove', 'cuff': 'cuff', 'guru': 'guru',
+              'claw': 'nails', 'growth': 'growth', 'horn': 'horns', 'cloth': 'cloth', 'trim': 'trim', 'gi': 'gi', 'belt': 'belt', 'wrap': 'wrap', 'straw': 'straw', 'banner': 'banner', 'feather': 'feather', 'petal': 'petal', 'quill': 'quill', 'crystal': 'crystal', 'stem': 'stem', 'cap': 'cap', 'cloud': 'cloud', 'orb': 'orb', 'tiger': 'tiger', 'robe': 'robe', 'vest': 'vest', 'drip': 'drip', 'drip_skin': 'drip_skin', 'moss': 'moss', 'crust': 'crust', 'gills': 'gills', 'glove': 'glove', 'cuff': 'cuff', 'guru': 'guru',
               'wood': 'wood', 'flame': 'flame'}
 for _n in range(4):
     OWNER_SLOT[f'finger{_n}'] = 'skin'
@@ -280,6 +281,15 @@ def render(s=None, facing='battle'):
             if slot == 'robe':                       # patchwork seams and a gold border
                 seam = mask & ((np.abs(np.mod(hp[..., 0] + hp[..., 1] * .6, 15) - 7.5) > 6.7) | (np.abs(np.mod(hp[..., 1] - hp[..., 0] * .3, 17) - 8.5) > 7.7))
                 rgb[seam & ~ink] = PLAIN['gold_cloth'][tt[seam & ~ink]]
+        elif slot == 'moss':
+            put(mask, PLAIN['green_cloth'])
+            put(mask & (np.sin(local[..., 0] * 1.7) * np.sin(local[..., 2] * 1.9) > .45), PLAIN['straw'])
+        elif slot == 'crust':
+            put(mask, PLAIN['iron'])
+        elif slot == 'flame':
+            put(mask, PLAIN['flame_red'])
+        elif slot == 'gills':
+            put(mask, PLAIN['horn'])
         elif slot == 'wrap':
             put(mask, PLAIN['white_cloth'])
         elif slot == 'straw':
@@ -292,6 +302,7 @@ def render(s=None, facing='battle'):
             put(mask & (np.mod(c['loc'][..., 2], 7.0) < 2.4), PLAIN['gold_cloth'])
         elif slot == 'quill':
             put(mask, PLAIN['horn'])
+            put(mask & (np.mod(c['loc'][..., 2], 14.0) < 3.5), PLAIN['black_cloth'])
         elif slot == 'stem':
             put(mask, PLAIN['horn'])
         elif slot == 'cap':
@@ -313,6 +324,20 @@ def render(s=None, facing='battle'):
             put(mask, PLAIN[s['cloth']])
         else:
             put(mask, PLAIN['wood'])
+
+    fire = cov & (own == 'flame')
+    if fire.any() and not s['materials'].get('flame'):
+        cam = c['cam']                                 # height above the shoulders, with a ragged edge
+        ys, xs = np.mgrid[0:SIZE[1], 0:SIZE[0]]
+        at = (((xs + .5 - cam.pivot[0]) / SCALE)[..., None] * cam.right + ((cam.pivot[1] - ys - .5) / SCALE)[..., None] * cam.up
+              + (np.where(cov, c['depth'], 0) - 400.0)[..., None] * cam.fwd)
+        rise = at[..., 1] - model['stance']['hump'][1] + 4.5 * np.sin(at[..., 0] * .38 + at[..., 1] * .12) + 2.0 * np.sin(at[..., 0] * .9)
+        rgb[fire] = PLAIN['flame_red'][np.clip(tt + 1, 1, 5)][fire]
+        rgb[fire & (rise < 36)] = (232, 90, 20)
+        rgb[fire & (rise < 24)] = (246, 140, 28)
+        rgb[fire & (rise < 12)] = (255, 200, 56)
+        rgb[fire & (rise < 1)] = (255, 236, 150)
+        rgb[fire & ink] = (120, 26, 10)
 
     # ---- features painted in head-local coordinates, so they turn with the head
     face = cov & (grp == FACE)

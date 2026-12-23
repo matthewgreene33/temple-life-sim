@@ -78,6 +78,10 @@ def main():
         ('Fur spikes', [(label(n), full(tufts=n, mane='white')) for n in P.LAYERS['tufts'][1:]]),
         ('Clothes', [('monk robe', full(outfit='monk_robe', gi='saffron', stance='guard')), ('tiger kilt', full(waist='tiger_kilt', stance='guard'))]),
         ('Auras', [('cloud', full(aura='cloud')), ('spirit orbs', full(aura='spirit_orbs'))])], 2, (540, 480))
+    kinds = [('Fire', dict(aura='flame_mane')), ('Crystals', dict(back='crystals')), ('Mushrooms', dict(back='mushrooms')),
+             ('Quills', dict(back='quills')), ('War flags', dict(back='banners')), ('Stone', dict(growth='stone'))]
+    board(os.path.join(out, 'back.png'), 'BACK PIECES, REBUILT',
+          [(n, [('facing you', full(**kw)), ('side', full('left', **kw)), ('from behind', full('up', **kw))]) for n, kw in kinds], 3, (360, 400))
 
 
 if __name__ == '__main__':
