@@ -11,7 +11,7 @@ from tortoise.paint import ramp, tones, flatten
 from tiger import eyes, paint as TP
 
 SIZE, PIVOT, SCALE = (520, 440), (260, 356), 1.66
-FACINGS = {'down': 0, 'left': -90, 'right': 90, 'up': 180, 'battle': -40}
+FACINGS = {'down': 0, 'left': -90, 'right': 90, 'up': 180, 'battle': -28}
 FRAMES = 6
 
 COLOURS = {   # outline, five tones dark to light, sheen

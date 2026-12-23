@@ -204,8 +204,8 @@ def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0
         C.cone('covert', base, sh, el, 4.4 * k * r, 3.2 * k * r, blend=2)
         C.cone('covert', base, el, wr, 3.2 * k * r, 2.4 * k * r, blend=2)
         C.cone('covert', base, wr, tip, 2.4 * k * r, 1.0, blend=2)
-    back_open, back_shut = V(side * .04, -.78, -.62), V(0, -.2, -1)
-    trail = lambda shut_way, open_way: unit(shut_way * shut + (spin @ (open_way * m) * m) * open_)
+    back_open, back_shut = V(.04, -.78, -.62), V(0, -.2, -1)
+    trail = lambda shut_way, open_way: unit(shut_way * shut + (spin @ (open_way * m)) * open_)
     along = lambda t: sh + (el - sh) * min(1, t * 2) if t < .5 else el + (wr - el) * (t - .5) * 2
     # secondaries trail from the forearm and upper arm
     for n in range(W['sn']):
