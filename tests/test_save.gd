@@ -206,12 +206,15 @@ func test_obligations_replay_reserved_coin() -> void:
 	var ask := {"i": "request", "act": {"a": "guard"}, "give": {"a": "coin", "n": 1}, "when": "90"}
 	var near: Array = sim.cast.filter(func(d): return sim.conversations.can_approach(p,d) and d.health() > 0.5)
 	near.sort_custom(func(a, b): return sim.conversations.answers.willing(a, p, ask.act, ask) > sim.conversations.answers.willing(b, p, ask.act, ask))
-	var other = near.front()
 	var end: Vector2i = p.NO_STEP
-	sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
-	sim.mode.act("talk_to", [other.id])
 	var before: int = p.coins
-	sim.mode.say_line({"ideas": [ask], "tone": 0, "volume": 1, "all": false})
+	for other in near.slice(0, 4):      # some answer with a question of their own: ask the next
+		sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
+		sim.mode.act("talk_to", [other.id])
+		sim.mode.say_line({"ideas": [ask], "tone": 0, "volume": 1, "all": false})
+		if p.coins < before:
+			break
+		sim.mode.act("conversation_leave")
 	assert_eq(p.coins,before-1)
 	var expected: Dictionary = sim.conversations.obligations.jobs.duplicate(true)
 	assert_false(expected.is_empty())
@@ -286,4 +289,34 @@ func test_outdoor_robe_excursion_replays_from_player_journal() -> void:
 	assert_eq(restored.law.robe_excursions,expected)
 	assert_eq(SeasonSave.fingerprint(restored),str(data.check),"active excursion replays exactly")
 	assert_false(restored.gear.robes.has(restored.mode.player.id))
+	H.stop(restored)
+
+
+func test_your_own_technique_replays() -> void:
+	const Learning := preload("res://scripts/kungfu/learning.gd")
+	var sim := H.start(tree, SEED)
+	H.advance(sim, 40)
+	var p = sim.mode.player
+	var have := Learning.mastered(sim, p)
+	var pieces := {}
+	for stance in have.stance:
+		for strike in have.strike:
+			var q := {"stance": stance, "step": have.step[0], "strike": strike, "qi": "none"}
+			q.flaw = Learning.flaws_for(q)[0]
+			if pieces.is_empty() and Learning.problem(sim, p, q) == "":
+				pieces = q
+	sim.mode.act("kungfu_make", [pieces, "The Cook Forgives Nobody"])
+	H.advance(sim, 65)
+	assert_eq(p.kungfu_learned.size(), 1)
+	sim.mode.act("kungfu_carry", [[p.kungfu_learned[0].id]])
+	var made: Dictionary = p.kungfu_learned[0].duplicate(true)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SeasonSave.snapshot(sim)))
+	H.stop(sim)
+	MainScript._pending_load = data
+	var restored := H.start(tree, 1)
+	while restored.replaying:
+		restored._replay_chunk()
+	assert_eq(SeasonSave.fingerprint(restored), str(data["check"]))
+	assert_eq(restored.mode.player.kungfu_learned, [made])
+	assert_eq(restored.mode.player.kungfu_carry, [made.id])
 	H.stop(restored)
