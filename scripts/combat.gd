@@ -6,6 +6,7 @@ extends RefCounted
 ## (battle_sim_screen.gd) runs it instead and hands the outcome back. exchange() (one blow, the
 ## older rules) is still how a hunting beast lashes out at bystanders who are not fighting it.
 
+const Why = preload("res://scripts/why/why.gd")
 const Beast = preload("res://scripts/beast.gd")
 const MA = preload("res://scripts/martial_arts.gd")
 const Encounter = preload("res://scripts/beast_encounter.gd")
@@ -594,8 +595,8 @@ func _end_fight(f: Dictionary, winner, loser) -> void:
 	if f["kind"] == "spar":
 		for d in [a, b]:
 			d.fighting = minf(1.0, d.fighting + 0.01)
-		a.add_affection(b, 0.05)
-		b.add_affection(a, 0.05)
+		a.add_affection(b, 0.05, "we sparred")
+		b.add_affection(a, 0.05, "we sparred")
 		if winner != null:
 			sim.log_event("%s wins the spar against %s. Both bow." % [winner.label(), loser.label()], true)
 		return
@@ -618,8 +619,8 @@ func _end_fight(f: Dictionary, winner, loser) -> void:
 			sim.chronicle.record("duel_draw", 0.7, [a, b])
 		var ra: Dictionary = a.rel_to(b.id)
 		var rb: Dictionary = b.rel_to(a.id)
-		ra["respect"] = float(ra["respect"]) + 0.15
-		rb["respect"] = float(rb["respect"]) + 0.15
+		Why.shift(a, b, "respect", float(ra["respect"]) + 0.15, "we fought a fine duel")
+		Why.shift(b, a, "respect", float(rb["respect"]) + 0.15, "we fought a fine duel")
 		return
 	var yielded := "" if loser.is_down() else " yields"
 	sim.log_event("[b]%s wins the duel![/b] %s%s." % [winner.label(), loser.label(), yielded if yielded != "" else " lies in the dust"], true)
@@ -641,18 +642,18 @@ func _end_fight(f: Dictionary, winner, loser) -> void:
 	var other = b if challenger == a else a
 	var r: Dictionary = challenger.rel_to(other.id)
 	if challenger == winner:
-		r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.4)
+		Why.shift(winner, loser, "grudge", maxf(0.0, float(r["grudge"]) - 0.4), "I beat them, and that settles it")
 		challenger.add_memory("Honour is satisfied.", 0.5)
 	else:
-		r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.2)
-		r["respect"] = float(r["respect"]) + 0.2
+		Why.shift(loser, winner, "grudge", maxf(0.0, float(r["grudge"]) - 0.2), "the duel let some of it out")
+		Why.shift(loser, winner, "respect", float(r["respect"]) + 0.2, "beat me fairly")
 	# The loser may now resent the winner, if they are the proud sort.
 	if loser.tv("pride") > 0.7:
 		loser.add_grudge(winner, 0.15, "beat me in front of everyone")
 	for d in sim.cast:
 		if d != winner and d != loser and d.goal_key == "attend:" + ev["id"]:
 			var rr: Dictionary = d.rel_to(winner.id)
-			rr["respect"] = float(rr["respect"]) + 0.1
+			Why.shift(d, winner, "respect", float(rr["respect"]) + 0.1, "I watched them win a duel")
 
 
 func _end_watchers(ev: Dictionary) -> void:

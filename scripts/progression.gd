@@ -16,6 +16,7 @@ extends RefCounted
 ##
 ## Per-person state lives on the disciple (rank_level, merit, job, ordained, hair...).
 
+const Why = preload("res://scripts/why/why.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const LectureTopics = preload("res://scripts/elders/lecture_topics.gd")
 const Cultivation = preload("res://scripts/cultivation.gd")
@@ -1026,7 +1027,7 @@ func _resolve_lecture(ev: Dictionary) -> void:
 					s.mind.feel("fear", -0.35)
 					s.mind.feel("anger", -0.35)
 		var r: Dictionary = s.rel_to(t.id)
-		r["respect"] = float(r["respect"]) + 0.03
+		Why.shift(s, t, "respect", float(r["respect"]) + 0.03, "gave a lecture I sat through")
 		var sc: float = s.tv("curiosity") + rng.randf() * 0.5
 		if sc > best_s:
 			best_s = sc
@@ -1034,7 +1035,7 @@ func _resolve_lecture(ev: Dictionary) -> void:
 	if best != null:
 		best.merit += 1.0
 		var rr: Dictionary = t.rel_to(best.id)
-		rr["respect"] = float(rr["respect"]) + 0.1
+		Why.shift(t, best, "respect", float(rr["respect"]) + 0.1, "listened best at my lecture")
 		best.add_memory("Asked a question at the lecture and %s nodded at me." % t.short_name(), 0.6)
 		sim.log_event("%s asks a sharp question at the end. %s nods slowly; %s has caught an Elder's eye." % [sim.link(best), sim.link(t), best.given_name], true)
 	sim.log_event("%s's lecture ends. %d listened." % [sim.link(t), listeners.size()], true)
@@ -1064,9 +1065,9 @@ func _resolve_exam(ev: Dictionary) -> void:
 		if sim.roll(d, 0.5 + (score - need) * 3.0):
 			promote(d, ex)
 			for o in spectators:
-				o.rel_to(d.id)["respect"] = float(o.rel_to(d.id)["respect"]) + 0.08
+				Why.shift(o, d, "respect", float(o.rel_to(d.id)["respect"]) + 0.08, "I watched them pass their examination")
 				if float(d.rel_to(o.id)["affection"]) >= 0.3:
-					d.add_affection(o, 0.08)
+					d.add_affection(o, 0.08, "came to see my examination")
 		else:
 			exam_cooldown[cid] = sim.day() + 2
 			d.merit = maxf(0.0, d.merit - 2.0)
@@ -1094,8 +1095,8 @@ func _resolve_ordination(ev: Dictionary) -> void:
 		if o == cand or o == off:
 			continue
 		came.append(o)
-		cand.add_affection(o, 0.12)
-		o.add_affection(cand, 0.05)
+		cand.add_affection(o, 0.12, "came to my ordination")
+		o.add_affection(cand, 0.05, "I saw them ordained")
 		if float(cand.rel_to(o.id)["affection"]) >= 0.3:
 			o.add_memory("Went to %s's ordination." % cand.short_name(), 0.4)
 	if not came.is_empty():

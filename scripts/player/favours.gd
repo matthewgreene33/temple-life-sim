@@ -2,6 +2,7 @@ extends RefCounted
 ## Favours: people ask the player for things (systems-map.md §1: a life, not a spectator seat).
 ##
 ## Is this person waiting on you to spar? (lets you spar them even if they're not mid-drill)
+const Why = preload("res://scripts/why/why.gd")
 func wants_spar(who) -> bool:
 	return active.any(func(f): return f["kind"] == "spar" and int(f["who"]) == who.id)
 
@@ -204,7 +205,7 @@ func _decline(f: Dictionary) -> void:
 	var r: Dictionary = who.rel_to(mode.player.id)
 	if f.get("call_debt",false):
 		who.add_grudge(mode.player,0.06,"refused to repay a favor")
-	r["affection"] = float(r["affection"]) - 0.02
+	Why.shift(who, mode.player, "affection", float(r["affection"]) - 0.02, "refused to repay a favour")
 
 
 # ---------------------------------------------------------------- checking
@@ -256,8 +257,8 @@ func _kept(f: Dictionary, who) -> void:
 	var merit: float = 1.0 if elder else 0.5
 	p.merit += merit
 	var r: Dictionary = who.rel_to(p.id)
-	r["affection"] = float(r["affection"]) + 0.15
-	r["respect"] = float(r["respect"]) + (0.15 if elder else 0.08)
+	Why.shift(who, p, "affection", float(r["affection"]) + 0.15, "did a favour for me")
+	Why.shift(who, p, "respect", float(r["respect"]) + (0.15 if elder else 0.08), "did a favour for me")
 	p.mood = minf(1.0, p.mood + 0.1)
 	who.say("You kept your word. Thank you.")
 	sim.log_event("[color=#e0c070]Favour kept:[/color] you %s. %s is grateful. (Merit +%s)" % [f["short"], sim.link(who), str(merit)], true)
@@ -267,6 +268,6 @@ func _broke(f: Dictionary, who) -> void:
 	active.erase(f)
 	broken += 1
 	var r: Dictionary = who.rel_to(mode.player.id)
-	r["respect"] = float(r["respect"]) - 0.1
-	r["affection"] = float(r["affection"]) - 0.05
+	Why.shift(who, mode.player, "respect", float(r["respect"]) - 0.1, "promised a favour and failed me")
+	Why.shift(who, mode.player, "affection", float(r["affection"]) - 0.05, "promised a favour and failed me")
 	sim.log_event("You did not %s. %s looks disappointed." % [f["short"], sim.link(who)], true)

@@ -260,12 +260,12 @@ func hear(sp, li, d: Dictionary, ctx: Dictionary) -> void:
 		ctx.liked = false
 		li.mind.feel("anger", 0.1)
 	if ctx.liked:
-		li.add_affection(sp, 0.01 * mini(n, 3))
+		li.add_affection(sp, 0.01 * mini(n, 3), "played a word game I enjoyed")
 		for need in ["fun", "novelty"]:
 			if li.mind.needs.has(need):
 				li.mind.needs[need] = maxf(0.0, float(li.mind.needs[need]) - 0.04 * n)
 	elif not ctx.swallowed:
-		li.add_affection(sp, -0.01)
+		li.add_affection(sp, -0.01, "tried a trick on me that fell flat")
 	if (ctx.liked or ctx.swallowed) and d.memory.get("made", false):
 		_keep(sp, li, d)
 

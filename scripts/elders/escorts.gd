@@ -2,6 +2,7 @@ extends RefCounted
 ## The Elders commission one off-map party at a time. Decisions and reports share the
 ## same meeting agenda in play and watch mode. The Season journal reproduces the journey.
 
+const Why = preload("res://scripts/why/why.gd")
 const ROUTES := [
 	{"client": "A medicine trader", "road": "Pine Pass", "cargo": "winter remedies",
 		"problem": "a rockslide cut the pass", "risk": 0.48, "days": 1, "reward": "notoginseng"},
@@ -512,8 +513,8 @@ func _finish() -> void:
 	if returning.size() == 2 and not returning[0].dead and not returning[1].dead:
 		var bond: float = journey["bonds"]
 		if bond >= 0.0:
-			returning[0].add_affection(returning[1], bond)
-			returning[1].add_affection(returning[0], bond)
+			returning[0].add_affection(returning[1], bond, "we went on an escort together")
+			returning[1].add_affection(returning[0], bond, "we went on an escort together")
 		else:
 			returning[0].add_grudge(returning[1], -bond, "what happened on the escort")
 			returning[1].add_grudge(returning[0], -bond, "what happened on the escort")
@@ -623,7 +624,7 @@ func review(elder, id: int, response: int) -> bool:
 				continue
 			var other = partner if d == lead else lead
 			var rel: Dictionary = d.rel_to(other.id)
-			rel["grudge"] = maxf(0.0, float(rel["grudge"]) - 0.18)
+			Why.shift(d, other, "grudge", maxf(0.0, float(rel["grudge"]) - 0.18), "their escort was looked over and put right")
 			d.mood = minf(1.0, d.mood + 0.12)
 			d.add_memory("%s heard my account of the escort." % elder.short_name(), 0.7)
 	_notice("Elders reviewed the escort", line)

@@ -11,6 +11,7 @@ extends RefCounted
 ##
 ## It uses its own RNG, so a Season with no history plays exactly as before.
 
+const Why = preload("res://scripts/why/why.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
 
 const ZODIAC := ["Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"]
@@ -133,19 +134,20 @@ static func _event(rng: RandomNumberGenerator, sim, ago: int, here: Array, add: 
 	if a == b:
 		b = here[(here.find(a) + 1) % here.size()]
 	if r < 0.36:
-		_bump(a, b, "affection", rng.randf_range(0.12, 0.25))
-		_bump(b, a, "affection", rng.randf_range(0.12, 0.25))
+		_bump(a, b, "affection", rng.randf_range(0.12, 0.25), "we became close friends %d years ago" % ago)
+		_bump(b, a, "affection", rng.randf_range(0.12, 0.25), "we became close friends %d years ago" % ago)
 		add.call("%s and %s became close friends." % [a.short_name(), b.short_name()], false)
 		a.add_memory("%d years ago %s and I became friends." % [ago, b.short_name()], 0.5)
 		b.add_memory("%d years ago %s and I became friends." % [ago, a.short_name()], 0.5)
 	elif r < 0.52:
-		_bump(a, b, "grudge", rng.randf_range(0.1, 0.22))
+		var size := rng.randf_range(0.1, 0.22)
 		var why: String = ["over a broken tea bowl", "over a seat at the Refectory", "over who was to blame for a burnt pot of rice", "over a borrowed brush never returned", "over a joke at the morning bell"][rng.randi_range(0, 4)]
+		_bump(a, b, "grudge", size, "quarrelled with me %s, %d years ago" % [why, ago])
 		add.call("%s quarrelled with %s %s." % [a.short_name(), b.short_name(), why], false)
 		a.add_memory("%d years ago %s wronged me %s. I have not forgotten." % [ago, b.short_name(), why], 0.6)
 	elif r < 0.62:
-		_bump(b, a, "affection", 0.2)
-		_bump(b, a, "respect", 0.25)
+		_bump(b, a, "affection", 0.2, "pulled me out of the icy pond %d years ago" % ago)
+		_bump(b, a, "respect", 0.25, "pulled me out of the icy pond %d years ago" % ago)
 		a.fame += 0.1
 		add.call("%s pulled %s out of the icy pond." % [a.short_name(), b.short_name()], true)
 		b.add_memory("%d years ago %s saved my life at the pond." % [ago, a.short_name()], 0.75)
@@ -155,8 +157,8 @@ static func _event(rng: RandomNumberGenerator, sim, ago: int, here: Array, add: 
 		win.fighting = minf(0.95, win.fighting + 0.03)
 		lose.fighting = minf(0.95, lose.fighting + 0.02)
 		win.fame += 0.15
-		_bump(lose, win, "grudge", 0.12)
-		_bump(lose, win, "respect", 0.1)
+		_bump(lose, win, "grudge", 0.12, "beat me in a duel %d years ago" % ago)
+		_bump(lose, win, "respect", 0.1, "beat me in a duel %d years ago" % ago)
 		add.call("%s beat %s in a duel in the training yard." % [win.short_name(), lose.short_name()], true)
 		lose.add_memory("%d years ago %s beat me in a duel in front of everyone." % [ago, win.short_name()], 0.65)
 		win.add_memory("%d years ago I beat %s in a duel." % [ago, lose.short_name()], 0.4)
@@ -169,7 +171,7 @@ static func _event(rng: RandomNumberGenerator, sim, ago: int, here: Array, add: 
 		if s == t:
 			return
 		s.fighting = minf(0.95, s.fighting + 0.04)
-		_bump(s, t, "respect", 0.2)
+		_bump(s, t, "respect", 0.2, "taught me for a year, %d years ago" % ago)
 		add.call("%s took %s as a student for a year." % [t.short_name(), s.short_name()], false)
 		s.add_memory("%d years ago %s taught me for a whole year." % [ago, t.short_name()], 0.5)
 	else:
@@ -185,9 +187,8 @@ static func _event(rng: RandomNumberGenerator, sim, ago: int, here: Array, add: 
 			p.add_memory("%d years ago I passed the examination. The Prior nodded at me." % ago, 0.55)
 
 
-static func _bump(from, to, key: String, amount: float) -> void:
-	var rel: Dictionary = from.rel_to(to.id)
-	rel[key] = clampf(float(rel[key]) + amount, 0.0, 1.0)
+static func _bump(from, to, key: String, amount: float, why: String) -> void:
+	Why.shift(from, to, key, clampf(float(from.rel_to(to.id)[key]) + amount, 0.0, 1.0), why, 0)
 
 
 ## The annals as text for the temple page.

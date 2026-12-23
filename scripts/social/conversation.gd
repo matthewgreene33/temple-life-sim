@@ -6,6 +6,7 @@ extends RefCounted
 ## way anything is ever said. One line takes one temple minute, so the answer comes a minute later
 ## and other people have time to walk over.
 
+const Why = preload("res://scripts/why/why.gd")
 const ConversationThreads = preload("res://scripts/social/conversation_threads.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
@@ -627,7 +628,7 @@ func finish() -> void:
 			elif h.hang in ["request", "offer"]:
 				if h.idea.get("act", {}).get("a", "") == "favour":
 					sim.mode.favours._decline(h.idea.act.f)
-				other.add_affection(p, -0.01)
+				other.add_affection(p, -0.01, "asked me a favour and was turned down")
 	_part(active, was)
 	for id in [active.opener, active.other] + active.get("joined", []):
 		_release(sim.by_id.get(id))
@@ -916,6 +917,6 @@ func _tally(rec: Dictionary, sp, s: Dictionary) -> void:
 			var good: bool = (yes > no) == (d.motion.id == "trust")
 			for id in s.votes:
 				var r: Dictionary = sim.by_id[id].rel_to(who.id)
-				r.respect = clampf(float(r.respect) + (0.05 if good else -0.05), -1.0, 1.0)
+				Why.shift(sim.by_id[id], who, "respect", clampf(float(r.respect) + (0.05 if good else -0.05), -1.0, 1.0), "the vote went that way")
 			who.face += 0.05 if good else -0.05
 	s.erase("votes")

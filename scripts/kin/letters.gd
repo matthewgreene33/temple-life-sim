@@ -6,6 +6,7 @@ extends RefCounted
 ## pressure. Some letters make people leave. Letters are objects: they sit in the chest as an item,
 ## can be snooped on, stolen from the porter's bag, forged by a schemer, or lost in the rain.
 
+const Why = preload("res://scripts/why/why.gd")
 const PORTER_BAG := "post:porter_bag"
 const PORTER_MINUTE := 600.0          # Hour of the Snake
 const KINDS := ["ill", "visit", "harvest", "debt", "marriage", "money", "funeral", "pressure", "gift"]
@@ -157,7 +158,7 @@ func _pill_goals_daily() -> void:
 			ks["goal"] = ""
 			var doc = sim.by_id.get(od.physician_id) if od.physician_id >= 0 else null
 			if doc != null and doc != d:
-				d.add_affection(doc, 0.25)
+				d.add_affection(doc, 0.25, "gave me medicine for someone at home")
 				d.add_memory("%s gave me a %s for my sick family." % [doc.short_name(), med.remedy_name(got)], 0.8)
 			kin.mood(d, 0.3)
 			_write(d, "I send a %s from the temple. Take it with warm water. Get well." % med.remedy_name(got), "pill_sent")
@@ -447,7 +448,7 @@ func _expose_forger(forger, d) -> void:
 	for o in sim.cast:
 		if o != forger:
 			var r: Dictionary = o.rel_to(forger.id)
-			r["respect"] = float(r["respect"]) - 0.15
+			Why.shift(o, forger, "respect", float(r["respect"]) - 0.15, "forged a letter")
 	kin.notify("forgery_exposed", {"forger": forger.id, "victim": d.id})
 	kin.feuds.accident(forger, d, "a forged letter", 0.35)
 

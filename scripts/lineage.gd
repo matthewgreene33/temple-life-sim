@@ -25,6 +25,7 @@ extends RefCounted
 ## and, past a point, turns into qi deviation on its own: injury, a wild temper, a rampage, or (new
 ## here) MADNESS, days of delusion that a healer can shorten. The player can do all of this too.
 
+const Why = preload("res://scripts/why/why.gd")
 const FAMILY_STYLES := [
 	{"name": "Withered Plum Fist", "kind": "strike", "dmg": "bruise", "power": 1.7, "effect": "", "verb": "lands a withered-plum fist on", "need": {"striking": 0.3}, "desc": "looks feeble, hits like a falling branch"},
 	{"name": "Nine-Turn Palm", "kind": "strike", "dmg": "internal", "power": 1.75, "effect": "", "verb": "turns a palm nine times into", "need": {"striking": 0.3}, "desc": "the ninth turn is the one that hurts"},
@@ -323,9 +324,9 @@ func bind(e, d) -> void:
 	e.say(_pick("accept"))
 	d.add_memory("Kowtowed three times to %s. I am their personal disciple now." % e.short_name(), 1.0)
 	e.add_memory("Took %s as my personal disciple." % d.short_name(), 0.8)
-	d.add_affection(e, 0.25)
-	e.add_affection(d, 0.2)
-	d.rel_to(e.id)["respect"] = float(d.rel_to(e.id)["respect"]) + 0.2
+	d.add_affection(e, 0.25, "took me as a personal disciple")
+	e.add_affection(d, 0.2, "became my personal disciple")
+	Why.shift(d, e, "respect", float(d.rel_to(e.id)["respect"]) + 0.2, "took me as a personal disciple")
 	d.face += 0.15
 	d.fame += 0.05
 	if d.mind != null:
@@ -699,7 +700,7 @@ func _mad_flare(d) -> void:
 		if del["id"] == "fox" or del["id"] == "emperor":
 			near.add_grudge(d, 0.04, "called me names in their madness")
 		elif near.tv("kindness") > 0.6:
-			near.add_affection(d, 0.03)
+			near.add_affection(d, 0.03, "raved at me in their madness, and I pitied them")
 		sim.log_event("%s, who %s, corners %s about it." % [sim.link(d), del["text"], sim.link(near)], true)
 
 
@@ -838,7 +839,7 @@ func _lesson_done(e, s) -> void:
 	lessons.erase(s.id)
 	if absi(s.tile.x - e.tile.x) + absi(s.tile.y - e.tile.y) > 3:
 		e.say("...Hm. Late. Lazy. I will remember.")
-		e.rel_to(s.id)["affection"] = float(e.rel_to(s.id)["affection"]) - 0.05
+		Why.shift(e, s, "affection", float(e.rel_to(s.id)["affection"]) - 0.05, "came late to my lesson")
 		return
 	var cult = sim.cultivation
 	var id: String = family[e.id]
@@ -850,7 +851,7 @@ func _lesson_done(e, s) -> void:
 		cult.practise(s, k, 0.025)
 	var prog: float = float(s.tech_progress.get(id, 0.0)) + 0.34 * (0.7 + 0.5 * s.tv("diligence"))
 	s.tech_progress[id] = prog
-	s.add_affection(e, 0.05)
+	s.add_affection(e, 0.05, "gave me a lesson")
 	if prog >= 1.0 and cult.meets(s, t, 0.0):
 		cult.learn(s, id, false)
 		s.add_memory("%s taught me the %s. It is ours alone." % [e.short_name(), t["name"]], 1.0)

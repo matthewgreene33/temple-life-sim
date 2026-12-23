@@ -1,6 +1,7 @@
 extends RefCounted
 ## Things two people can return to after the conversation that started them.
 
+const Why = preload("res://scripts/why/why.gd")
 const FOLLOW_AFTER := 90.0
 const MEET_TIME := 945.0  # 3:45 p.m., after the morning duties
 const MEET_WINDOW := 40.0
@@ -266,9 +267,9 @@ func meeting_steps(person) -> Array:
 func _bond(a,b) -> void:
 	for pair in [[a,b],[b,a]]:
 		sim.conversations.history.remember(pair[0],pair[1],"practice","our training")
-		pair[0].add_affection(pair[1],PRACTICE_AFFECTION)
+		pair[0].add_affection(pair[1],PRACTICE_AFFECTION, "we practised together")
 		var rel = pair[0].rel_to(pair[1].id)
-		rel.respect = clampf(rel.respect + PRACTICE_RESPECT,-1.0,1.0)
+		Why.shift(pair[0], pair[1], "respect", clampf(rel.respect + PRACTICE_RESPECT,-1.0,1.0), "we practised together")
 
 
 func _practice_partners() -> void:
@@ -362,8 +363,8 @@ func step() -> void:
 		else:
 			sim.conversations.history.remember(a,b,"meeting",place_name(plan.place))
 			sim.conversations.history.remember(b,a,"meeting",place_name(plan.place))
-			a.add_affection(b,0.09)
-			b.add_affection(a,0.09)
+			a.add_affection(b,0.09, "met me as we agreed")
+			b.add_affection(a,0.09, "met me as we agreed")
 		for d in present:
 			d.mind.needs["social"] = maxf(0.0, float(d.mind.needs["social"]) - 0.24)
 			d.add_memory("%s and I %s." % [b.short_name() if d == a else a.short_name(), action], 0.65)

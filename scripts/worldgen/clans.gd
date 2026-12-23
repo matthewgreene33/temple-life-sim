@@ -12,6 +12,7 @@ extends RefCounted
 ##                                              feelings toward the families of the others
 
 ## Every surname the cast generator can roll is a clan, plus some more for the wider world.
+const Why = preload("res://scripts/why/why.gd")
 const SURNAMES := ["Zhao", "Qian", "Sun", "Li", "Zhou", "Wu", "Zheng", "Wang", "Feng", "Chen",
 	"Xu", "Lin", "Pang", "Bai", "Tang", "Han", "Lu", "Gao", "Song", "Yan",
 	"Ma", "Hu", "Guo", "He", "Luo", "Liang", "Xie", "Cao", "Deng", "Jiang", "Shi", "Ye"]
@@ -193,9 +194,10 @@ static func apply_to_cast(cast: Array, clans: Array, rng: RandomNumberGenerator)
 				unknown.append(b.id)
 				continue
 			var r: Dictionary = a.rel_to(b.id)
-			r["affection"] = clampf(float(r["affection"]) + m["affection"], -1.0, 1.0)
-			r["respect"] = clampf(float(r["respect"]) + m["respect"], -1.0, 1.0)
-			r["grudge"] = clampf(float(r["grudge"]) + m["grudge"], 0.0, 1.0)
+			var family := "between our families: %s" % m["reasons"][0]
+			Why.shift(a, b, "affection", clampf(float(r["affection"]) + m["affection"], -1.0, 1.0), family, 0)
+			Why.shift(a, b, "respect", clampf(float(r["respect"]) + m["respect"], -1.0, 1.0), family, 0)
+			Why.shift(a, b, "grudge", clampf(float(r["grudge"]) + m["grudge"], 0.0, 1.0), family, 0)
 			r["family"] = m["reasons"][0]
 			applied.append({"from": a.id, "to": b.id, "kind": m["kind"], "reason": m["reasons"][0]})
 			if m["kind"] == "blood_feud":

@@ -2222,7 +2222,7 @@ func _do_lesson(t) -> void:
 	var id: String = ls[0]
 	player.say("Teacher, would you show me?")
 	var learned: bool = sim.cultivation.study(player, id, 0.4, t)
-	player.add_affection(t, 0.05)
+	player.add_affection(t, 0.05, "gave me a lesson")
 	_toast("%s shows you the %s%s" % [t.short_name(), sim.cultivation.by_id[id]["name"], " and you have it!" if learned else ". You are getting there."])
 
 
@@ -2913,8 +2913,8 @@ func _finish_tea(ev: Dictionary) -> void:
 	for d in came:
 		names.append(sim.link(d))
 		if host_there:
-			d.add_affection(player, 0.12)
-			player.add_affection(d, 0.12)
+			d.add_affection(player, 0.12, "we shared tea")
+			player.add_affection(d, 0.12, "we shared tea")
 			d.add_memory("Drank tea with %s by %s." % [player.short_name(), sim.map.room_name(ev["room"])], 0.4)
 			sim.share_gossip(d, player)
 			sim.share_gossip(player, d)
@@ -2923,7 +2923,7 @@ func _finish_tea(ev: Dictionary) -> void:
 	for a in came:
 		for b in came:
 			if a != b:
-				a.add_affection(b, 0.04)
+				a.add_affection(b, 0.04, "we shared tea")
 	if host_there:
 		player.mood = minf(1.0, player.mood + 0.1 * came.size())
 		sim.log_event("%s: %s came. Tea, gossip, one cup broken." % [ev["name"], ", ".join(PackedStringArray(names))], true)
@@ -3223,7 +3223,7 @@ func _exec(c: String, a: Array):
 			if _can_move_items() and target!=null:
 				player._start("share_snack",2.0,"Sharing a snack",func():
 					if sim.kitchen.share_snack(player,target,int(a[1])):
-						target.add_affection(player,0.1))
+						target.add_affection(player,0.1, "shared a snack with me"))
 		"guided_search":
 			var guide: Dictionary = sim.kin.ghosts.guide_for(player)
 			if _can_move_items() and not guide.is_empty() and guide.id == int(a[0]) and player.tile == guide.site.tile:

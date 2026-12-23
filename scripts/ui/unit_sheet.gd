@@ -36,13 +36,15 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	for n in TAB_NAMES:
 		t[n] = ""
 	var m = d.mind
+	# The Why Scroll is part of All-seeing, which is watch mode only.
+	var asking: bool = all_seeing and sim.mode != null and sim.mode.watch
 
 	# --- Overview: who they are and what they're doing.
 	var doing: String = d.goal_text
 	if not all_seeing and d.cover_text != "":
 		doing = d.cover_text
 	t["Overview"] += "%s · %s · from %s\n" % [d.hall, "dorm: " + sim.map.room_name(d.dorm), d.home]
-	t["Overview"] += "\n[b]Right now:[/b] %s\n" % doing
+	t["Overview"] += "\n[b]Right now:[/b] %s%s\n" % [doing, "   [url=why:doing:%d][color=#d8b060]why?[/color][/url]" % d.id if asking else ""]
 	t["Overview"] += "[b]Mood:[/b] %s%s\n" % [_mood_word(d.mood), ("   [b]Seems:[/b] " + m._emotion_word(m.dominant_emotion(0.2))) if m != null and m.dominant_emotion(0.2) != "" else ""]
 	if d.is_down():
 		t["Overview"] += "[color=#ff8080][b]DOWN[/b][/color]  (see Health)\n"
@@ -177,7 +179,8 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 		var o = sim.by_id[row[1]]
 		var word := _rel_word(r)
 		if all_seeing:
-			pe += "  [url=%d]%s[/url]: %s  [color=#a89a80](affection %.2f, grudge %.2f)[/color]\n" % [o.id, o.short_name(), word, r["affection"], r["grudge"]]
+			pe += "  [url=%d]%s[/url]: %s  [color=#a89a80](affection %.2f, grudge %.2f)[/color]%s\n" % [o.id, o.short_name(), word, r["affection"], r["grudge"],
+				"   [url=why:bond:%d:%d][color=#d8b060]why?[/color][/url]" % [d.id, o.id] if asking else ""]
 		elif word != "neutral":
 			pe += "  [url=%d]%s[/url]: %s\n" % [o.id, o.short_name(), word]
 		else:

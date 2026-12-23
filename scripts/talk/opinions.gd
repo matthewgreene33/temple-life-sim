@@ -9,6 +9,7 @@ extends RefCounted
 ## swayed    how far talk has moved somebody on one thought
 ## jokes     odd thoughts two people laughed at together
 
+const Why = preload("res://scripts/why/why.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Small = preload("res://scripts/talk/small_talk.gd")
 const PLEASED := ["liked", "agrees", "injoke", "convinced", "crush"]
@@ -472,7 +473,7 @@ func talk_over(a, b, s: Dictionary, how: int) -> void:
 	for two in [[a, b], [b, a]]:
 		var d = two[0]
 		var o = two[1]
-		d.add_affection(o, (0.05 if how > 0 else -0.03) / (1.0 + today))
+		d.add_affection(o, (0.05 if how > 0 else -0.03) / (1.0 + today), "we had a good talk" if how > 0 else "we had a bad talk")
 		if how > 0:
 			d.mind.needs.social = maxf(0.0, float(d.mind.needs.social) - 0.1)
 			if today == 0:
@@ -520,7 +521,7 @@ func hear(sp, li, d: Dictionary, ctx: Dictionary, rec: Dictionary) -> void:
 		# Somebody who asks about the thing you love is good company, and asking twice is not only manners.
 		_notes(sp, li.id, s).get_or_add("asks", []).append(_question_key(d.topic))
 		if loves or s is Dictionary and s.has("own") and int(s.who) == li.id:
-			li.add_affection(sp, 0.03 if first else 0.01)
+			li.add_affection(sp, 0.03 if first else 0.01, "asked about something dear to me")
 			notes.questions = int(notes.get("questions", 0)) + 1
 			if notes.questions == 2:
 				sim.conversations.history.remember(li, sp, "interest", _small()._name(s, li, sp))
@@ -559,7 +560,7 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 			old = {}
 		ctx.changed_mind = not old.is_empty() and old.think.get("not", false) != th.get("not", false)
 		if ctx.changed_mind:
-			li.add_affection(sp, -0.01)
+			li.add_affection(sp, -0.01, "changed their story")
 		elif not old.is_empty():
 			_old_joke(sp, li, s, th, ctx)
 			return
@@ -578,7 +579,7 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 	if ctx.liked and odd and not d.has("heard"):
 		_joke(sp, li, s, th)
 	if not d.has("heard") and ctx.agrees and (Small.is_taste(s) or Small.is_person(s)):
-		li.add_affection(sp, 0.01)   # it is pleasant to be agreed with
+		li.add_affection(sp, 0.01, "agreed with me")   # it is pleasant to be agreed with
 	if not th.k in ["did", "want", "cause", "there"] and not decides(li):
 		_persuade(sp, li, d, s, th, before, ctx, rec)
 	_taste(sp, li, d, s, ctx)
@@ -594,13 +595,13 @@ func _testimony(sp, li, s, th: Dictionary, before: float, ctx: Dictionary) -> vo
 		ctx.differs = false
 		if _news().saw(li, s) and _news().was(sp, s, th.v) == th.get("not", false):
 			ctx.not_there = not th.get("not", false)
-			li.add_affection(sp, -0.03)
-			li.rel_to(sp.id).respect = clampf(float(li.rel_to(sp.id).respect) - 0.04, -1.0, 1.0)
+			li.add_affection(sp, -0.03, "claimed something I know is not so")
+			Why.shift(li, sp, "respect", clampf(float(li.rel_to(sp.id).respect) - 0.04, -1.0, 1.0), "claimed something I know is not so")
 			li.mind.remember("%s was not honest about %s." % [sp.short_name(), _news().name(s, null, null)], 0.45, [], [], [sp.id], -0.3)
 	elif th.k == "blame" and Small.is_person(th.thing) and not th.get("not", false) and not decides(li):
 		var who := int(th.thing.who)
 		if who == li.id:
-			li.add_affection(sp, -0.05)
+			li.add_affection(sp, -0.05, "blamed me for something")
 			li.mind.feel("anger", 0.15)
 			ctx.differs = true
 			ctx.liked = false
@@ -614,10 +615,10 @@ func _check_messenger(sp, li, s, old: Dictionary, th: Dictionary, ctx: Dictionar
 	if m == null or m == li:
 		return
 	if old.think.get("not", false) == th.get("not", false):
-		li.add_affection(m, 0.02)   # so it was true
+		li.add_affection(m, 0.02, "what they told me turned out true")   # so it was true
 		return
 	ctx.not_what_i_heard = true
-	li.add_affection(m, -0.06)
+	li.add_affection(m, -0.06, "what they told me was not so")
 	li.mind.remember("%s told me something about %s that %s never said." % [m.short_name(), _small()._name(s, null, null), sp.short_name()], 0.5, [], [], [m.id], -0.3)
 
 
@@ -625,10 +626,10 @@ func _check_messenger(sp, li, s, old: Dictionary, th: Dictionary, ctx: Dictionar
 func _reminded(sp, li, s, th: Dictionary, ctx: Dictionary) -> void:
 	ctx.misquoted = not _ever_said(li, s, th)
 	if ctx.misquoted:
-		li.add_affection(sp, -0.01)
+		li.add_affection(sp, -0.01, "got my words wrong")
 		return
 	# Somebody who remembers what you said was listening.
-	li.add_affection(sp, 0.02)
+	li.add_affection(sp, 0.02, "remembered what I said")
 	ctx.agrees = true
 	_old_joke(sp, li, s, th, ctx)
 
@@ -647,20 +648,20 @@ func _personal(sp, li, d: Dictionary, s, th: Dictionary, ctx: Dictionary) -> voi
 	if d.has("heard") and sim.by_id.has(int(d.heard)) and int(d.heard) != li.id:
 		# The one who said it is to blame for it, not the one who passes it on.
 		if Small.is_person(s) and int(s.who) == li.id or th.k == "blame" and Small.is_person(th.thing) and int(th.thing.who) == li.id:
-			li.add_affection(sp, 0.01)
+			li.add_affection(sp, 0.01, "spoke of something that concerns me")
 			sp = sim.by_id[int(d.heard)]
 	if Small.is_person(s):
 		var who: int = int(s.who)
 		if who == li.id:
-			li.add_affection(sp, 0.02 * v if v >= 0 or not ctx.liked else 0.0)
+			li.add_affection(sp, 0.02 * v if v >= 0 or not ctx.liked else 0.0, "told me what they think of me")
 			li.mind.feel("pride" if v > 0 else "shame", 0.05 * absf(v))
 			ctx.about_me = v < 0
 		elif who != sp.id:
 			var fond := fondness(li, s)
 			if absf(fond) > 0.25 and v != 0:
-				li.add_affection(sp, 0.015 * v * signf(fond))
+				li.add_affection(sp, 0.015 * v * signf(fond), "spoke of somebody I have feelings about")
 			if v != 0 and not decides(li) and float(li.rel_to(sp.id).affection) > 0.0:
-				li.add_affection(sim.by_id[who], 0.008 * v)   # what friends say about people sticks a little
+				li.add_affection(sim.by_id[who], 0.008 * v, "I heard about them from a friend")   # what friends say about people sticks a little
 	var t = th.get("thing")
 	if t != null and Small.is_person(t) and int(t.who) == li.id:
 		var kind: float = fondness(li, s)
@@ -673,7 +674,7 @@ func _personal(sp, li, d: Dictionary, s, th: Dictionary, ctx: Dictionary) -> voi
 		if kind < 0.0 and li.tv("humour") > 0.55:
 			ctx.liked = true
 		else:
-			li.add_affection(sp, 0.03 * kind)
+			li.add_affection(sp, 0.03 * kind, "we shared a thought")
 			if kind < -0.2 and li.tv("pride") > 0.5:
 				li.mind.feel("anger", 0.1)
 				ctx.liked = false
@@ -722,9 +723,9 @@ func _taste(sp, li, d: Dictionary, s, ctx: Dictionary) -> void:
 		return
 	if li.mind.loves(s):
 		if taste[1]:
-			li.add_affection(sp, 0.02)
+			li.add_affection(sp, 0.02, "got me liking something")
 		elif li.tv("humour") < 0.4:
-			li.add_affection(sp, -0.01)   # not everybody can hear that about frogs
+			li.add_affection(sp, -0.01, "went on about something odd")   # not everybody can hear that about frogs
 			ctx.liked = false
 	elif not decides(li) and not li.mind.affinity.has(s):
 		var pull: float = SWAY * (0.6 + float(li.rel_to(sp.id).affection)) * (1.0 if taste[1] else -1.0)
@@ -733,7 +734,7 @@ func _taste(sp, li, d: Dictionary, s, ctx: Dictionary) -> void:
 			li.mind.affinity[s] = {"kind": "love", "w": 0.5}
 			var n: String = _small()._name(s, null, null)
 			li.mind.remember("%s talked about %s until I liked %s too." % [sp.short_name(), n, n], 0.6, [], [s], [sp.id], 0.4)
-			li.add_affection(sp, 0.05)
+			li.add_affection(sp, 0.05, "talked me into liking something")
 			sim.log_event("%s has come to love %s, thanks to %s." % [sim.link(li), n, sim.link(sp)], false)
 
 
@@ -785,7 +786,7 @@ func _old_joke(sp, li, s, th: Dictionary, ctx: Dictionary) -> void:
 		ctx.liked = true
 		for d in [sp, li]:
 			var o = li if d == sp else sp
-			d.add_affection(o, 0.02)
+			d.add_affection(o, 0.02, "we have an old joke")
 			if d.mind.needs.has("fun"):
 				d.mind.needs.fun = maxf(0.0, float(d.mind.needs.fun) - 0.1)
 			if j.times == 3:
@@ -808,7 +809,7 @@ func named(sp, li, d: Dictionary, ctx: Dictionary) -> void:
 	var r: Dictionary = li.rel_to(sp.id)
 	if who == li.id:
 		ctx.liked = li.tv("humour") * 0.7 + float(r.affection) * 0.6 - li.tv("pride") * 0.4 - float(r.grudge) > 0.12
-		li.add_affection(sp, 0.03 if ctx.liked else -0.03)
+		li.add_affection(sp, 0.03 if ctx.liked else -0.03, "gave me a nickname I like" if ctx.liked else "gave me a nickname I hate")
 		li.mind.feel("joy" if ctx.liked else "anger", 0.12)
 		li.mind.remember("%s calls me %s now." % [sp.short_name(), d.nick], 0.45, [], [], [sp.id], 0.3 if ctx.liked else -0.3)
 		return
@@ -884,7 +885,7 @@ func _hear_would(sp, li, d: Dictionary, ctx: Dictionary) -> void:
 	var mine := would(li, d.suppose)
 	ctx.agrees = mine == d.would
 	ctx.liked = d.would in ["laugh", "nothing", "cry"] and li.tv("humour") > 0.4
-	li.add_affection(sp, 0.02 if ctx.agrees else 0.0)
+	li.add_affection(sp, 0.02 if ctx.agrees else 0.0, "imagined the same as I did")
 	var row := Small.piece("would", d.would)
 	var old := heard_vow(li.id, sp.id, d.suppose)
 	ctx.changed_mind = not old.is_empty() and old.would != d.would
@@ -892,7 +893,7 @@ func _hear_would(sp, li, d: Dictionary, ctx: Dictionary) -> void:
 	var c := {"p": "is", "who": sp.id, "what": row.shows}
 	if d.suppose.has("who") and int(d.suppose.who) == li.id:
 		# It is about them. Now they know where they stand.
-		li.add_affection(sp, 0.05 * int(row.nice))
+		li.add_affection(sp, 0.05 * int(row.nice), "told me what they would do about me")
 		if int(row.nice) < 0:
 			li.mind.feel("suspicion", 0.15)
 	if row.shows != "" and not ctx.changed_mind and sim.conversations.facts.knows(li, c) == 0.0 and sim.conversations.hearing.credence(li, sp, c, d) >= 0.6:

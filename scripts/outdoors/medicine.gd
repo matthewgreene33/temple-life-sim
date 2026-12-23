@@ -370,7 +370,7 @@ func treat(doc, d) -> String:
 		d.qi = minf(0.99, float(d.qi) + 0.15 * pw2)
 		done.append("gives %s a %s to help their cultivation" % [d.short_name(), remedy_name("qi_pill")])
 	d.hunger = minf(d.hunger, 0.3)
-	d.add_affection(doc, 0.06)
+	d.add_affection(doc, 0.06, "treated me")
 	d.add_memory("Was cared for by %s in the Medicine Hall." % doc.short_name(), 0.3)
 	if done.is_empty():
 		done.append("checks the pulse and says rest is the best medicine")
