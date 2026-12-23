@@ -52,6 +52,7 @@ def _legs(length=1.0, thick=1.0, thigh=1.0, toe=14.5, toes=BIRD, claw=1.0, web=F
 
 LEG_SHAPES = {
     'classic': _legs(),
+    'graceful': _legs(length=1.36, thick=1.02, thigh=1.0, toe=17, claw=2.0),
     'talons': _legs(length=1.0, thick=1.75, thigh=1.55, toe=20, claw=3.0, fluff=1.0, spur=True),
     'stilts': _legs(length=1.55, thick=.78, thigh=.8, toe=13),
     'stubby': _legs(length=.45, thick=1.7, thigh=1.1, toe=12),
@@ -173,5 +174,17 @@ def fierce(ball, cone):
     return _rig(eye=(6.3, 1.4, 8.6), eye_r=4.2, beak=(-2.0, 3.6, 1.45, 1.05), turn=48, size=1.2, squint=.66)
 
 
-HEADS = {'fierce': fierce, 'classic': classic, 'domed': domed, 'wedge': wedge, 'chick': chick, 'owl': owl, 'shoebill': shoebill,
+def regal(ball, cone):
+    """A fine, narrow head with a clear eye under a swept brow and a slim red flash behind it."""
+    ball('head', (0, .3, -.5), (6.4, 6.2, 8.0))
+    ball('head', (0, -1.8, 4.2), (4.6, 4.0, 6.0), 3)
+    ball('crown', (0, 4.9, .2), (3.6, 2.2, 6.0), .8)
+    for x in (-1, 1):
+        ball('mask', (x * 4.3, 1.2, 1.2), (2.6, 3.6, 6.4), .5)
+        cone('brow', (x * 2.0, 3.4, 10.0), (x * 6.6, 5.6, 5.0), .9, 1.3, .5)
+        cone('brow', (x * 6.6, 5.6, 5.0), (x * 7.2, 7.4, -5.0), 1.3, .15, .5)
+    return _rig(eye=(5.0, .9, 5.6), eye_r=3.1, beak=(-.8, 1.4, 1.12, 1.12), turn=34, size=1.1, squint=.74)
+
+
+HEADS = {'classic': classic, 'regal': regal, 'fierce': fierce, 'domed': domed, 'wedge': wedge, 'chick': chick, 'owl': owl, 'shoebill': shoebill,
          'casque': casque, 'vulture': vulture, 'raptor': raptor, 'hammer': hammer}

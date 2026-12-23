@@ -323,7 +323,7 @@ def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0
     st.setdefault('wings', {})[i] = (sh, el, wr, tip, up)
 
 
-WING_SIZE = 1.4
+WING_SIZE = 1.24
 
 
 # ------------------------------------------------------------------ tails
