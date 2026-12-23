@@ -3,39 +3,65 @@
  "lines": {
   "ask": {
    "": [
-    "{topic}"
+    "{topic}",
+    "{topic} I was wondering.",
+    "Before I forget. {topic}"
    ],
    "polite": [
     "{topic}",
     "Forgive me for asking. {topic}",
-    "Small question. {topic}"
+    "Small question. {topic}",
+    "If it is not a bother. {topic}",
+    "I hope this is not rude. {topic}",
+    "May I ask? {topic}",
+    "A question has been following me. {topic}",
+    "You do not have to answer. {topic}"
    ],
    "warm": [
-    "Tell me, friend. {topic}"
+    "Tell me, friend. {topic}",
+    "Sit with me a moment. {topic}",
+    "I want to know you better. {topic}",
+    "Come, talk to me. {topic}",
+    "Friend, I was thinking about you. {topic}",
+    "You can tell me. {topic}"
    ],
    "blunt": [
-    "{topic} Speak plainly."
+    "{topic} Speak plainly.",
+    "Short question, short answer. {topic}",
+    "{topic} Do not decorate it.",
+    "Tell me now. {topic}"
    ]
   },
   "check": {
    "": [
     "Is it true that {claim}?",
-    "I must check one thing. {claim.cap}?"
+    "I must check one thing. {claim.cap}?",
+    "They say {claim}. Is it so?",
+    "Correct me if I am wrong. {claim.cap}?",
+    "I heard a thing. {claim.cap}. True?"
    ],
    "blunt": [
-    "Yes or no. {claim.cap}?"
+    "Yes or no. {claim.cap}?",
+    "{claim.cap}. True or not?",
+    "Do not dance around it. {claim.cap}?"
    ]
   },
   "advice": {
    "": [
     "What would you do in my shoes? {problem.cap}.",
-    "I need wise head. {problem.cap}. What to do?"
+    "I need wise head. {problem.cap}. What to do?",
+    "Lend me your head for one minute. {problem.cap}. What do I do?",
+    "I thought about it until my ears were hot. {problem.cap}. What would you do?",
+    "You see things clearly. {problem.cap}. Which way do I walk?"
    ]
   },
   "interrogate": {
    "": [
     "Look at me. {claim.cap}. Is it so?",
-    "I ask one time only. {claim.cap}?"
+    "I ask one time only. {claim.cap}?",
+    "Do not look at the door. {claim.cap}. Yes?",
+    "I already know half. {claim.cap}. Now you tell me the rest.",
+    "Breathe, then answer. {claim.cap}?"
    ]
   },
   "inform": {
@@ -45,355 +71,592 @@
    "news": [
     "{claim.cap}.",
     "You should know. {claim.cap}.",
-    "Listen. {claim.cap}."
+    "Listen. {claim.cap}.",
+    "Did you hear? {claim.cap}.",
+    "The whole kitchen is talking. {claim.cap}.",
+    "Here is some news. {claim.cap}.",
+    "I thought you should hear it from me. {claim.cap}.",
+    "Now this is interesting. {claim.cap}.",
+    "Put down the bucket and hear this. {claim.cap}."
    ],
    "secret": [
-    "Come closer, I tell you. {claim.cap}."
+    "Come closer, I tell you. {claim.cap}.",
+    "Not so loud. {claim.cap}.",
+    "The walls have ears, so I whisper. {claim.cap}.",
+    "I should not say this. {claim.cap}.",
+    "Lean in. {claim.cap}.",
+    "You did not hear it from me. {claim.cap}."
+   ],
+   "own": [
+    "Well. {claim.cap}.",
+    "The honest answer: {claim}.",
+    "Truth be told, {claim}.",
+    "Since you ask, {claim}."
    ]
   },
   "warn": {
    "": [
     "Be careful. {danger.cap}.",
-    "Listen, this is not a joke. {danger.cap}."
+    "Listen, this is not a joke. {danger.cap}.",
+    "I say this for your own good. {danger.cap}.",
+    "Keep your eyes open. {danger.cap}.",
+    "My left ear is itching, and it is never wrong. {danger.cap}."
    ],
    "blunt": [
-    "Danger. {danger.cap}."
+    "Danger. {danger.cap}.",
+    "Wake up. {danger.cap}.",
+    "No time for tea. {danger.cap}."
    ]
   },
   "teach": {
    "": [
     "Come, I show you {skill}.",
-    "Watch my feet, not my face. I teach you {skill}."
+    "Watch my feet, not my face. I teach you {skill}.",
+    "Give me one hour and I give you {skill}.",
+    "Stand here. No, here. Today we do {skill}.",
+    "I was also bad at it once. Let me show you {skill}."
    ]
   },
   "request": {
    "": [
-    "{act.cap}, please."
+    "{act.cap}, please.",
+    "Would you {act}?",
+    "Do me one kindness and {act}.",
+    "{act.cap}, if you can."
    ],
    "polite": [
-    "Could I trouble you? Please {act}."
+    "Could I trouble you? Please {act}.",
+    "I hope I do not ask too much. Please {act}.",
+    "If your hands are free, please {act}.",
+    "I bow first, then I ask. Please {act}.",
+    "Would you be so kind and {act}?",
+    "Only if it is no trouble. Please {act}."
    ],
    "warm": [
-    "Friend, help me a little. {act.cap}?"
+    "Friend, help me a little. {act.cap}?",
+    "You are the first one I thought of. {act.cap}?",
+    "Be good to me today. {act.cap}?",
+    "I ask because it is you. {act.cap}?"
    ],
    "blunt": [
-    "{act.cap}."
+    "{act.cap}.",
+    "I need you to {act}.",
+    "No long speech. {act.cap}."
    ]
   },
   "order": {
    "": [
     "{act.cap}. This is an order.",
-    "You will {act}."
+    "You will {act}.",
+    "The matter is decided. {act.cap}.",
+    "{act.cap}. The temple does not run on wishes."
    ],
    "warm": [
-    "Go on now, {act}."
+    "Go on now, {act}.",
+    "Be a good disciple and {act}.",
+    "I trust you with this. {act.cap}."
    ],
    "blunt": [
-    "{act.cap}. Now. I will not say it two times."
+    "{act.cap}. Now. I will not say it two times.",
+    "Why are you still standing here? {act.cap}.",
+    "{act.cap}. Feet first, questions later."
    ]
   },
   "threaten": {
    "": [
     "{act.cap}, or {harm}.",
-    "Think carefully. {act.cap}. If not, {harm}."
+    "Think carefully. {act.cap}. If not, {harm}.",
+    "I ask nicely only once. {act.cap}, or {harm}.",
+    "You have two roads. {act.cap}. On the other one, {harm}.",
+    "{act.cap}. I would hate it if {harm}."
    ]
   },
   "plead": {
    "": [
     "Please, I beg. {act.cap}.",
-    "Have mercy on a small person. {act.cap}."
+    "Have mercy on a small person. {act.cap}.",
+    "I am on my knees, look. {act.cap}.",
+    "I ask with both hands empty. {act.cap}.",
+    "If you ever had pity for anything, {act}."
    ]
   },
   "offer": {
    "": [
     "I can {give}.",
-    "Let me {give}."
+    "Let me {give}.",
+    "I have been thinking. I could {give}.",
+    "If it helps, I will {give}.",
+    "Say the word and I {give}."
    ],
    "warm": [
-    "No, no, I insist. I will {give}."
+    "No, no, I insist. I will {give}.",
+    "Do not argue with me. I will {give}.",
+    "It would make me happy. Let me {give}."
    ]
   },
   "bargain": {
    "": [
     "I {give}, and you {get}. Fair?",
-    "Let us be merchants. I {give}. You {get}."
+    "Let us be merchants. I {give}. You {get}.",
+    "One hand wash the other. I {give}. You {get}.",
+    "Here is a fair scale. I {give}, you {get}.",
+    "Let us both leave smiling. I {give}, and you {get}."
    ],
    "blunt": [
-    "I {give}. You {get}. Deal."
+    "I {give}. You {get}. Deal.",
+    "No haggling. I {give}, you {get}.",
+    "Simple trade. I {give}. You {get}."
    ]
   },
   "promise": {
    "": [
     "I will {give}. You have my word.",
-    "I promise to {give}."
+    "I promise to {give}.",
+    "You can count on it. I will {give}.",
+    "Hold me to this. I will {give}.",
+    "If I forget, kick me. I will {give}."
    ]
   },
   "swear": {
    "": [
     "I swear on {swear_on}, I will {give}.",
-    "May {swear_on} hear me. I will {give}."
+    "May {swear_on} hear me. I will {give}.",
+    "By {swear_on}, I will {give}. If not, let my rice always be burnt.",
+    "{swear_on.cap} is my witness. I will {give}."
    ]
   },
   "accept": {
    "": [
     "Yes.",
     "Very well.",
-    "Good."
+    "Good.",
+    "All right.",
+    "It can be done.",
+    "Why not.",
+    "Agreed.",
+    "So be it.",
+    "That is fine with me."
    ],
    "polite": [
-    "Yes. It is my honour."
+    "Yes. It is my honour.",
+    "Of course.",
+    "Gladly.",
+    "Consider it done.",
+    "You only had to ask.",
+    "It is no trouble at all.",
+    "With pleasure."
    ],
    "warm": [
-    "Yes! Of course, yes."
+    "Yes! Of course, yes.",
+    "For you, always.",
+    "Ha! I was hoping you would say that.",
+    "Yes, yes, a hundred times yes.",
+    "Happily! My feet are already moving."
    ],
    "blunt": [
-    "Fine."
+    "Fine.",
+    "Good enough.",
+    "Yes. Next.",
+    "If I must.",
+    "Done."
    ]
   },
   "refuse": {
    "": [
     "No.",
-    "I cannot."
+    "I cannot.",
+    "Not today.",
+    "That will not work.",
+    "Better not.",
+    "My answer is no."
    ],
    "polite": [
-    "Sorry, sorry. No."
+    "Sorry, sorry. No.",
+    "Forgive me, but no.",
+    "It shames me to say it, but no.",
+    "Please ask somebody luckier. No.",
+    "With respect, no."
    ],
    "warm": [
-    "Ah, friend, not this time."
+    "Ah, friend, not this time.",
+    "I wish I could, friend. No.",
+    "Do not look at me like that. No.",
+    "Ask me another day, and with cake."
    ],
    "blunt": [
-    "No. Do not ask again."
+    "No. Do not ask again.",
+    "Never.",
+    "No, and the answer will not grow.",
+    "Absolutely not.",
+    "Are you joking? No."
    ]
   },
   "greet": {
    "warm": [
     "{you}! Have you eaten?",
-    "{you}! The day is better now."
+    "{you}! The day is better now.",
+    "{you}! I was just thinking about you.",
+    "There you are, {you}!",
+    "{you}, my friend! Come, stand in the sun.",
+    "Look who it is! {you}!",
+    "{you}! You look well. Did you sleep?"
    ],
    "plain": [
     "Good day, {you}.",
-    "{you}. You are well?"
+    "{you}. You are well?",
+    "Peace to you, {you}.",
+    "{you}. A fine day for it.",
+    "Greetings, {you}.",
+    "Ah, {you}.",
+    "{you}, good to see you.",
+    "May your bowl be full, {you}.",
+    "Hello, {you}. The mountain is still here, I see."
    ],
    "cold": [
     "{you}.",
-    "Hm. It is you."
+    "Hm. It is you.",
+    "Oh. {you}.",
+    "{you}. I did not see you. I was happy.",
+    "So. {you}.",
+    "You again, {you}."
    ]
   },
   "introduce": {
    "": [
     "This is {person}. Now you know each other.",
-    "You should know {person}."
+    "You should know {person}.",
+    "Come, meet {person}.",
+    "You two should have met long ago. This is {person}."
    ]
   },
   "praise": {
    "": [
     "{for}",
-    "I must say it. {for}"
+    "I must say it. {for}",
+    "Somebody should tell you this. {for}",
+    "Let me say it before I get shy. {for}",
+    "{for} Not everybody would.",
+    "{for} People notice, you know.",
+    "I was telling the cat about you. {for}"
    ]
   },
   "encourage": {
    "": [
     "{trouble.cap}, but the mountain also began as small stone.",
-    "{trouble.cap}? You will manage. I bet my breakfast on it."
+    "{trouble.cap}? You will manage. I bet my breakfast on it.",
+    "{trouble.cap}, yes. But you are still standing, and that is most of kung fu.",
+    "{trouble.cap}. Good. Now it can only go up.",
+    "{trouble.cap}, and tomorrow it will be smaller. I have seen it many times."
    ]
   },
   "tease": {
    "": [
     "{flaw} Do not be angry, it is only true.",
-    "Ha! {flaw}"
+    "Ha! {flaw}",
+    "I say this with love. {flaw}",
+    "Everybody is thinking it. {flaw}",
+    "{flaw} But we keep you anyway."
    ]
   },
   "thank": {
    "": [
     "Thank you. {for}",
-    "I do not forget. {for}"
+    "I do not forget. {for}",
+    "Many thanks. {for}",
+    "I am in your debt. {for}",
+    "My grandmother would bow to you. {for}",
+    "{for} I thank you for it.",
+    "I will remember this. {for}",
+    "Thank you, truly. {for}"
    ]
   },
   "apologize": {
    "": [
     "I am sorry. {wrong}",
-    "Sorry, sorry, very sorry. {wrong}"
+    "Sorry, sorry, very sorry. {wrong}",
+    "Forgive me. {wrong}",
+    "I have been carrying this. {wrong} I am sorry.",
+    "{wrong} It was wrong of me.",
+    "I bow my head. {wrong}"
    ],
    "blunt": [
-    "Sorry. {wrong} There, I said it."
+    "Sorry. {wrong} There, I said it.",
+    "I am sorry. {wrong} Do not make me say it again."
    ]
   },
   "forgive": {
    "": [
     "{wrong} I put it down now, like heavy bucket.",
-    "It is finished. {wrong} I forgive it."
+    "It is finished. {wrong} I forgive it.",
+    "{wrong} But it is an old leaf now. Let the wind have it.",
+    "{wrong} I am tired of being angry about it.",
+    "{wrong} We say no more about it."
    ]
   },
   "comfort": {
    "": [
     "{trouble.cap}. I am here. Sit.",
-    "{trouble.cap}. Even winter get tired and go home."
+    "{trouble.cap}. Even winter get tired and go home.",
+    "{trouble.cap}. Do not say anything. I sit here with you.",
+    "{trouble.cap}, I can see it. Cry if you want, the floor need washing anyway.",
+    "{trouble.cap}. It will pass. Everything pass, even the cook’s stew.",
+    "{trouble.cap}. Lean on me a while."
    ]
   },
   "goodbye": {
    "": [
     "I go now. Walk slowly.",
-    "Until next time."
+    "Until next time.",
+    "I must go. Stay warm.",
+    "That is enough talking for my mouth. Goodbye.",
+    "Go well.",
+    "My feet are calling. Goodbye.",
+    "We talk again."
    ],
    "meet": [
-    "I go now. {meet_again}"
+    "I go now. {meet_again}",
+    "I leave you now. {meet_again}",
+    "Enough for today. {meet_again}"
    ]
   },
   "mock": {
    "": [
     "Everybody, look! {flaw}",
-    "{flaw} Even the cat is laughing."
+    "{flaw} Even the cat is laughing.",
+    "{flaw} I am not the first to say it.",
+    "Somebody ring the Bell! {flaw}",
+    "{flaw} My ribs hurt from laughing."
    ]
   },
   "insult": {
    "": [
     "You {name}!",
-    "{name.cap}! Your ancestors are hiding their faces."
+    "{name.cap}! Your ancestors are hiding their faces.",
+    "You are a {name}, and I say sorry to every other {name}.",
+    "Go back to the yard, you {name}!",
+    "{name.cap}! I have met wiser soup."
    ]
   },
   "blame": {
    "": [
     "This is your fault. {wrong}",
-    "{wrong} Do not look at the ceiling, I am speaking to you."
+    "{wrong} Do not look at the ceiling, I am speaking to you.",
+    "{wrong} Did you think I would forget?",
+    "{wrong} And you still smile at me.",
+    "I have a bone to pick. {wrong}",
+    "{wrong} I want to hear you say something about it.",
+    "Let us not pretend. {wrong}"
    ]
   },
   "boundary": {
    "": [
     "Enough. Stop {stop}.",
-    "I say this one time. No more {stop}."
+    "I say this one time. No more {stop}.",
+    "Here is a line on the floor. No more {stop}.",
+    "I am asking you clearly. Stop {stop}.",
+    "I have been patient. It is finished. Stop {stop}."
    ]
   },
   "challenge": {
    "": [
     "I challenge you to {contest}. For {stakes}.",
-    "You and me. {contest.cap}. We play for {stakes}."
+    "You and me. {contest.cap}. We play for {stakes}.",
+    "Let us see who is better. {contest.cap}, for {stakes}.",
+    "Your mouth is quick. Are your feet? {contest.cap}, for {stakes}."
    ]
   },
   "flirt": {
    "": [
     "Somebody should write poem about {admire}.",
-    "I tried to look at the sutra, but there was {admire}."
+    "I tried to look at the sutra, but there was {admire}.",
+    "I lost count of my prayers. It was because of {admire}.",
+    "The moon is jealous of {admire}. I asked it.",
+    "I came to sweep, and now I only think of {admire}.",
+    "Forgive me for staring. It is {admire}."
    ]
   },
   "declare": {
    "": [
-    "{how.cap}."
+    "{how.cap}.",
+    "I practised this in front of a tree. {how.cap}.",
+    "My knees are shaking, so I say it fast. {how.cap}."
    ]
   },
   "invite": {
    "": [
     "Will you {outing}?",
-    "I have small idea. {outing.cap}?"
+    "I have small idea. {outing.cap}?",
+    "It would be nicer with two. {outing.cap}?",
+    "If you have nothing better, will you {outing}?",
+    "I was hoping you would {outing}."
    ],
    "warm": [
-    "{outing.cap}? The company is the best part."
+    "{outing.cap}? The company is the best part.",
+    "Say yes before I get nervous. {outing.cap}?",
+    "I saved the idea for you. {outing.cap}?"
    ]
   },
   "reject": {
    "gentle": [
     "You are good person. My heart is walking another road.",
-    "I am honoured. But no."
+    "I am honoured. But no.",
+    "You honour me, and I must say no. Please stay my friend.",
+    "Your words are beautiful. They belong to somebody else."
    ],
    "plain": [
-    "I do not feel this. Sorry."
+    "I do not feel this. Sorry.",
+    "It is not the same for me. Sorry.",
+    "No. I would be lying if I said yes."
    ],
    "cold": [
-    "No. Never. Not in ten thousand years."
+    "No. Never. Not in ten thousand years.",
+    "I would sooner marry the broom.",
+    "Put that idea back where you found it."
    ]
   },
   "share": {
    "": [
     "I am {feeling}{about}.",
-    "Truly, I am {feeling}{about}."
+    "Truly, I am {feeling}{about}.",
+    "To be honest, I am {feeling}{about}.",
+    "I do not say this often. I am {feeling}{about}.",
+    "If you must know, I am {feeling}{about}.",
+    "Can I tell you something? I am {feeling}{about}."
    ]
   },
   "complain": {
    "": [
     "I am tired of it. {about_say}",
-    "Somebody should say it. {about_say}"
+    "Somebody should say it. {about_say}",
+    "I will say it once and then I will say it again. {about_say}",
+    "Heaven give me patience. {about_say}",
+    "Do you know what bothers me? {about_say}",
+    "I am not one to complain. {about_say}"
    ]
   },
   "boast": {
    "": [
     "{mine.cap}. You may clap.",
-    "Did you hear? {mine.cap}."
+    "Did you hear? {mine.cap}.",
+    "I do not like to brag, but {mine}.",
+    "Write this down somewhere. {mine.cap}.",
+    "{mine.cap}. Songs have been written about less.",
+    "Ask anybody. {mine.cap}."
    ]
   },
   "confess": {
    "": [
     "I must say it. {mydeed.cap}.",
-    "It is sitting in my stomach like stone. {mydeed.cap}."
+    "It is sitting in my stomach like stone. {mydeed.cap}.",
+    "I cannot sleep with this. {mydeed.cap}.",
+    "Be angry if you want, but hear me. {mydeed.cap}.",
+    "Better you hear it from my own mouth. {mydeed.cap}."
    ]
   },
   "accuse": {
    "": [
     "{claim.cap}!",
-    "I say it to the face. {claim.cap}."
+    "I say it to the face. {claim.cap}.",
+    "Do not bother to look surprised. {claim.cap}.",
+    "I know what you did. {claim.cap}.",
+    "We both know it. {claim.cap}."
    ],
    "polite": [
-    "Forgive me, but {claim}."
+    "Forgive me, but {claim}.",
+    "I take no joy in this. {claim.cap}.",
+    "I would like to be wrong, but {claim}."
    ]
   },
   "defend": {
    "": [
     "You are wrong about this. {claim.cap}.",
-    "I speak for them. {claim.cap}."
+    "I speak for them. {claim.cap}.",
+    "Leave them alone. {claim.cap}.",
+    "I will not stand here and listen to this. {claim.cap}.",
+    "Be fair. {claim.cap}."
    ]
   },
   "deny": {
    "": [
     "{deny}",
-    "Not true. {deny}"
+    "Not true. {deny}",
+    "No, no, no. {deny}",
+    "You have the wrong person. {deny}",
+    "May the soup choke me if I lie. {deny}",
+    "Who told you this? {deny}"
    ]
   },
   "justify": {
    "": [
     "There is a reason. {reason.cap}.",
-    "Yes, but {reason}."
+    "Yes, but {reason}.",
+    "You were not there. {reason.cap}.",
+    "Before you judge me: {reason}.",
+    "What else could I do? {reason.cap}."
    ]
   },
   "joke": {
    "": [
-    "{joke}"
+    "{joke}",
+    "Stop me if you heard it. {joke}",
+    "{joke} I have more.",
+    "I made this one while sweeping. {joke}"
    ]
   },
   "story": {
    "": [
     "I tell you a story. {memory}",
-    "This one is true. {memory}"
+    "This one is true. {memory}",
+    "Did I ever tell you? {memory}",
+    "{memory} I still think about it.",
+    "Not many people know this. {memory}",
+    "Sit, this is a good one. {memory}",
+    "When I cannot sleep I remember this. {memory}",
+    "You will not believe me. {memory}"
    ]
   },
   "riddle": {
    "": [
-    "Riddle! {riddle}"
+    "Riddle! {riddle}",
+    "Use your head for this one. {riddle}",
+    "My uncle asked me this for ten years. {riddle}",
+    "No cheating. {riddle}"
    ]
   },
   "bet": {
    "": [
-    "I bet {stakes} that {wager}."
+    "I bet {stakes} that {wager}.",
+    "I put down {stakes} and say {wager}. Do you dare?",
+    "{stakes.cap} say that {wager}."
    ]
   },
   "rally": {
    "": [
     "Brothers! Sisters! Let us {cause}!",
-    "Who is with me? We {cause}!"
+    "Who is with me? We {cause}!",
+    "Put down the brooms! We {cause}!",
+    "Are we mice or disciples? Let us {cause}!"
    ]
   },
   "plot": {
    "": [
     "Speak low. We {plan}.{who_does}",
-    "I have a plan. We {plan}.{who_does}"
+    "I have a plan. We {plan}.{who_does}",
+    "Nobody is listening? Good. We {plan}.{who_does}",
+    "It came to me during prayers. We {plan}.{who_does}"
    ]
   },
   "vote": {
    "": [
     "We decide together. {motion} Hands up.",
-    "Let everybody say yes or no. {motion}"
+    "Let everybody say yes or no. {motion}",
+    "Everybody gets one say, even the small ones. {motion}"
    ]
   },
   "judge": {
    "": [
-    "Hear this. {claim.cap}. I say {verdict}.{penalty}"
+    "Hear this. {claim.cap}. I say {verdict}.{penalty}",
+    "I have weighed it. {claim.cap}. I say {verdict}.{penalty}"
    ]
   },
   "silent": {
@@ -404,7 +667,9 @@
   "change": {
    "": [
     "Anyway. {topic}",
-    "Look, a bird. Also: {topic}"
+    "Look, a bird. Also: {topic}",
+    "That remind me of something. {topic}",
+    "Let us talk about anything else. {topic}"
    ]
   },
   "gesture": {
@@ -429,24 +694,40 @@
   "me": [
    "I tried to meditate on nothing. I was so good, I forgot to come back.",
    "I swept the whole courtyard. Then I sneezed. Now I sweep it again.",
-   "The master told me to empty my mind. It took no time at all."
+   "The master told me to empty my mind. It took no time at all.",
+   "I asked the mirror who is the best disciple. The mirror asked for more time.",
+   "I practised the silent step all night. Everybody complained about the noise.",
+   "I made a vow of silence once. I told everybody about it.",
+   "They told me to be like water. So I lay down."
   ],
   "you": [
    "You sweep so slowly, the dust file a complaint.",
-   "Two monks and {name} walk into a temple. The temple walk out."
+   "Two monks and {name} walk into a temple. The temple walk out.",
+   "I heard {name} fight a pillow last night. The pillow is ahead.",
+   "{name} prayed for wisdom. Heaven said the line is long.",
+   "If {name} meditate any harder, moss will grow."
   ],
   "who": [
    "{name} fasted for three days. Then breakfast ended.",
    "Why does {name} bow so low? Looking for lunch.",
-   "{name} walk so slowly, yesterday a snail said excuse me."
+   "{name} walk so slowly, yesterday a snail said excuse me.",
+   "{name} sharpened the spoon by mistake. Now it is the best weapon in the temple.",
+   "{name} went looking for inner peace and came back with a snack.",
+   "I asked {name} for the time. I got a story about a goat."
   ],
   "topic": [
-   "What does the monk say about {what}? Nothing. He made a vow. Ha!"
+   "What does the monk say about {what}? Nothing. He made a vow. Ha!",
+   "I know everything about {what}. Please do not ask me any questions.",
+   "A master of {what} walk into a wall. He says the wall was not ready."
   ],
   "food": [
    "The soup today is very spiritual. You cannot see anything in it.",
    "I found one bean in my soup today. We looked at each other. We both felt alone.",
-   "The cook ask Heaven for a new recipe. Heaven also has no idea."
+   "The cook ask Heaven for a new recipe. Heaven also has no idea.",
+   "The rice today has a strong character. It would not let go of the pot.",
+   "The tofu and I have the same plan for today. Sit still and hope.",
+   "They say hunger is the best sauce. It is also the only one we have.",
+   "My dumpling was empty inside. Finally, a dumpling that reached enlightenment."
   ]
  },
  "flaws": {
@@ -509,5 +790,437 @@
   "Youngest of nine. Nobody noticed when they left.": "I am the youngest of nine. Nobody noticed when I left.",
   "Walked up the mountain alone, in winter, at twelve.": "I walked up this mountain alone, in winter, when I was twelve.",
   "Was a pickpocket in the capital. Says reformed.": "I was a pickpocket in the capital. Now I am reformed."
+ },
+ "also": {
+  "How are you? The true answer, not the polite one.": [
+   "How is life treating you?",
+   "How do you feel today?",
+   "Are you well, or only standing?",
+   "How is the body? And the heart?",
+   "Did today go easy on you?"
+  ],
+  "How is your work?": [
+   "Is the work behaving itself?",
+   "Are your chores finished?",
+   "How much is left on your list?",
+   "Has the broom defeated you yet?",
+   "How goes the day’s work?"
+  ],
+  "How is your training?": [
+   "What are you best at in the yard?",
+   "Is the training going well?",
+   "Which part of your kung fu is strongest?",
+   "What does the yard teach you these days?",
+   "How are the fists and the feet?"
+  ],
+  "What do you want from this Season?": [
+   "What are you hoping for before the Great Bell?",
+   "If Heaven gave you one wish this Season, what is it?",
+   "What are you working toward?",
+   "When this Season end, what must be true?",
+   "What is the big dream?"
+  ],
+  "Where did you grow up?": [
+   "Where is home for you?",
+   "What place did you come from?",
+   "Where were you before the mountain?",
+   "Which village do we blame for you?",
+   "Where are your people from?"
+  ],
+  "What do you like?": [
+   "What makes you happy?",
+   "What do you do when nobody give you a broom?",
+   "What are you fond of?",
+   "What could you talk about all night?"
+  ],
+  "What have you been doing lately?": [
+   "What keeps you busy?",
+   "What have you been up to?"
+  ],
+  "What do you think of me?": [
+   "How do I look from where you stand?",
+   "Be honest. What am I to you?"
+  ],
+  "When did you last rest?": [
+   "Do you ever sleep?",
+   "When did those eyes last close?"
+  ],
+  "What are you hiding?": [
+   "What is it that you do not say?",
+   "There is something behind your teeth. What is it?"
+  ],
+  "Is there somebody in your heart?": [
+   "Who makes you drop your chopsticks?",
+   "Do you like somebody?"
+  ],
+  "Where were you last night?": [
+   "Did you sleep last night, or did you walk?",
+   "What did you do last night?"
+  ],
+  "Where are you going after this?": [
+   "Where do your feet go next?",
+   "What are you doing after this?"
+  ],
+  "What is the news of the temple?": [
+   "What did I miss?",
+   "What are people whispering about?",
+   "Any news?",
+   "What does the kitchen say today?",
+   "Has anything happened that I should know?",
+   "Who did what to whom?"
+  ],
+  "How is the food?": [
+   "Do you survive the food here?",
+   "What do you say about the food?"
+  ],
+  "Tell me something you remember.": [
+   "Tell me a story from before.",
+   "Give me one old memory."
+  ],
+  "And what is the catch?": [
+   "What will this cost me?",
+   "Hm. And what do you want?",
+   "Why do I hear a second half coming?",
+   "That is nice. Now tell me the rest."
+  ],
+  "Why?": [
+   "Why so?",
+   "For what reason?",
+   "And why is that?"
+  ],
+  "Who say so?": [
+   "Who told you?",
+   "Where did you hear it?",
+   "From whose mouth?"
+  ],
+  "Show me the proof.": [
+   "Can you prove it?",
+   "I want to see it, not hear it."
+  ],
+  "Why do you care?": [
+   "What is it to you?",
+   "Why does this matter to you?"
+  ],
+  "Say it again, slowly.": [
+   "One more time?",
+   "Say that again."
+  ],
+  "And then? And then?": [
+   "Go on, go on!",
+   "Do not stop there!",
+   "What happened next?"
+  ],
+  "Give me a hint.": [
+   "Help me a little.",
+   "One small hint?"
+  ],
+  "{who} {is} well": [
+   "{who} {is} fine",
+   "nothing hurts and {who} {is} content",
+   "{who} {is} healthy as a donkey",
+   "{who} have no complaint today"
+  ],
+  "{who} {is} not well": [
+   "{who} {is} feeling poorly",
+   "{who} have been better",
+   "{who} {is} held together with tea"
+  ],
+  "{who} finished today’s work": [
+   "{who} {is} done with the chores",
+   "all of today’s work is finished, and {who} did it",
+   "{who} have nothing left to do today, the chores are done"
+  ],
+  "{who} still have work to do": [
+   "{who} {is} not finished with the chores",
+   "there is still a pile of work waiting for {whom}",
+   "the chores are winning and {who} {is} losing",
+   "{who} have half the work done and half the day gone"
+  ],
+  "{who} have no work today": [
+   "{who} {is} free of chores today",
+   "nobody gave {whom} any work today"
+  ],
+  "{who} slept enough": [
+   "{who} {is} well rested",
+   "{who} slept like a stone"
+  ],
+  "{who} have not slept enough": [
+   "{who} need more sleep",
+   "{who} could sleep standing up"
+  ],
+  "{who} slept the whole night": [
+   "{who} slept from dark to Bell",
+   "{who} did not leave the bed all night"
+  ],
+  "{who} walked about in the night": [
+   "{who} could not sleep and went walking in the night",
+   "{who} {is} the one who was up in the night"
+  ],
+  "{who} think the food here is good": [
+   "{who} like the food here",
+   "{who} always want a second bowl"
+  ],
+  "{who} think the food here is a punishment": [
+   "{who} do not like the food here",
+   "{who} eat the food here only to stay alive"
+  ],
+  "{who} believe in the practices": [
+   "{who} trust in the practices",
+   "the practices mean a lot to {whom}"
+  ],
+  "{who} belong to no hall yet": [
+   "no hall has taken {whom} yet",
+   "{who} {is} still without a hall"
+  ],
+  "{who} come from *": [
+   "{who} grew up in *",
+   "home for {whom} was *",
+   "{who} walked here all the way from *"
+  ],
+  "{who} {is} strongest in *": [
+   "{who} {is} best at *",
+   "* is what {who} do best",
+   "of everything in the yard, {who} {is} proudest of *",
+   "{who} trust in * more than the rest"
+  ],
+  "{who} serve in *": [
+   "{who} belong to *",
+   "* is where {who} serve"
+  ],
+  "{who} do not know yet what {who} want": [
+   "{who} {is} still looking for a dream",
+   "{who} have not decided what to wish for"
+  ],
+  "{who} have nothing to do after this": [
+   "{who} {is} free after this",
+   "{who} have no plan after this"
+  ],
+  "{who} go to finish the work after this": [
+   "{who} go back to work after this",
+   "after this, the chores are waiting for {whom}"
+  ],
+  "It is good that you told me.": [
+   "I would rather know than not know.",
+   "Now I know, and that is better.",
+   "You did right to tell me."
+  ],
+  "Your words are warm like fresh bun.": [
+   "You are kind to say it.",
+   "I needed to hear that.",
+   "I will keep those words in my sleeve.",
+   "My ears are red now.",
+   "That is worth more than a second bowl."
+  ],
+  "You did not have to.": [
+   "Not everybody would do this.",
+   "You saved me a headache.",
+   "It helps more than you know.",
+   "That was good of you."
+  ],
+  "You are most excellent.": [
+   "You are the good kind of person.",
+   "The temple is better with you in it."
+  ],
+  "You are *.": [
+   "You are truly *.",
+   "I think you are *, and I am hard to impress.",
+   "People should know that you are *."
+  ],
+  "You trained beside me.": [
+   "It is good to train beside you.",
+   "My practice is better when you are in the yard.",
+   "We sweated in the same yard, and it was a good day.",
+   "You kept me going in practice."
+  ],
+  "You were kind when I spill the *.": [
+   "When I spill the *, you did not laugh.",
+   "You helped me feel human after I spill the *."
+  ],
+  "You laugh when I spill the *.": [
+   "I spill the * and you thought it was a show.",
+   "You had your fun when I spill the *."
+  ],
+  "You kept your word about *.": [
+   "You said you would, and you did. I mean *.",
+   "About *: you did what you promised."
+  ],
+  "You came to meet me at the *.": [
+   "You came to the *, as you said.",
+   "I waited at the * and you were really there."
+  ],
+  "I waited and you never come.": [
+   "We had a time and a place, and I was there alone.",
+   "I stood there like a post, and you did not come."
+  ],
+  "I made you wait and I never come.": [
+   "You waited for me and I was not there.",
+   "I should have come, and I did not."
+  ],
+  "You insulted me before everybody.": [
+   "You made me small in front of everybody.",
+   "I still hear what you called me."
+  ],
+  "It was well done.": [
+   "I could not do it better.",
+   "That is how it should be done.",
+   "Good work."
+  ],
+  "I need this very much": [
+   "it would save my day",
+   "I do not know who else to ask",
+   "I cannot manage it alone",
+   "it is important to me",
+   "I am in a difficult spot"
+  ],
+  "we are friends": [
+   "that is what friends do",
+   "you and I are friends"
+  ],
+  "this is our duty": [
+   "duty is duty",
+   "somebody must do it, and it is us"
+  ],
+  "it is for the temple": [
+   "the temple need it",
+   "it is good for all of us"
+  ],
+  "it will be fun": [
+   "we will laugh about it",
+   "life is short and the chores are long"
+  ],
+  "my hands are full": [
+   "there is too much on my shoulders today",
+   "I am already late for two things"
+  ],
+  "I do not trust you": [
+   "I have seen how you treat people",
+   "trust is a bowl, and ours is cracked"
+  ],
+  "I would rather not say": [
+   "that stays with me",
+   "some doors stay closed"
+  ],
+  "this is not right": [
+   "it sits badly with me",
+   "I could not look at the altar after"
+  ],
+  "I will owe you one favour.": [
+   "I will pay it back one day.",
+   "Then I owe you one.",
+   "You can ask me for something later.",
+   "I return favours, ask anybody."
+  ],
+  "Keep this between us.": [
+   "Tell nobody.",
+   "This stay here, with us.",
+   "Not a word to the others.",
+   "If anybody ask, we talked about soup."
+  ],
+  "The chores have children, and the children also need sweeping.": [
+   "I sweep, the wind laughs, I sweep again.",
+   "There are more buckets than arms in this temple.",
+   "My broom is thinner every day, and so am I."
+  ],
+  "The soup is warm water with a memory.": [
+   "I have seen the same turnip three days in a row.",
+   "The congee looked at me first.",
+   "I dream about salt."
+  ],
+  "I sleep three hours, and one of them is standing.": [
+   "The Bell ring before my dream even begin.",
+   "My bed does not know my face anymore.",
+   "I yawned in the hall and a bird flew in."
+  ],
+  "* is too much for one mountain.": [
+   "I cannot be in the same yard with * for one more hour.",
+   "* get under my skin like bamboo splinter.",
+   "If I hear * one more time, I will go live in the well."
+  ],
+  "There is too much work": [
+   "The work never end",
+   "The chores are piling up"
+  ],
+  "Life is heavy": [
+   "The days are long",
+   "Things are not easy now"
+  ],
+  "nods": [
+   "nods slowly",
+   "nods twice",
+   "nods and looks at the sky",
+   "makes a small sound, meaning yes"
+  ],
+  "laughs": [
+   "laughs into a sleeve",
+   "laughs too loud",
+   "tries not to laugh, and fails",
+   "laughs and slaps a knee"
+  ],
+  "groans like old door": [
+   "groans and covers both ears",
+   "shakes the head sadly",
+   "groans, but is smiling a little"
+  ],
+  "smiles": [
+   "smiles a little",
+   "smiles with the whole face"
+  ],
+  "shrugs": [
+   "shrugs with one shoulder",
+   "lifts both hands, meaning who knows"
+  ],
+  "Your heart is so small, the mouse use it as a pillow.": [
+   "Ice come to you to get cold."
+  ],
+  "You run from your own shadow, and the shadow is winning.": [
+   "A leaf fell and you climbed a tree."
+  ],
+  "The broom has forgotten your face.": [
+   "You are so slow, the dust settle on you too.",
+   "You could be late to your own nap."
+  ],
+  "Your nose is so high, the birds are nesting.": [
+   "You bow to the mirror first.",
+   "Even your shadow walk behind you with respect."
+  ],
+  "You count the rice before you chew it.": [
+   "You would sell the echo if you could catch it."
+  ],
+  "Your words are like wet noodles. Nothing stand up.": [
+   "When you say good morning, I go and check the sun."
+  ],
+  "You would fight a door because it is closed.": [
+   "The kettle asked you how to boil faster."
+  ],
+  "Your nose arrive one hour before you.": [
+   "If a secret is under a rock, you are also under the rock."
+  ],
+  "Your smile is like a door that need oil.": [
+   "You heard a joke once, and reported it."
+  ],
+  "The puddle is tired of your reflection.": [
+   "You comb your hair before you sleep. For who?"
+  ],
+  "You snore in the key of the sutra.": [
+   "Your prayers are so short, Heaven thought it was a sneeze."
+  ],
+  "You talk to the wall because the wall is polite.": [
+   "You hide so well from people, I think you are furniture."
+  ],
+  "Your horse stance is like a goat on ice.": [
+   "You stand like the wind is asking you to leave."
+  ],
+  "You have one idea, and it is lonely.": [
+   "Your thoughts walk in single file, and there are two."
+  ],
+  "You turn like a weathervane.": [
+   "You had three best friends today, and it is still morning."
+  ],
+  "You would climb over your mother for a nicer belt.": [
+   "You look at the Elder’s chair like it is a dumpling."
+  ],
+  "You sigh so much, the candles go out.": [
+   "You fall in love every time somebody hand you a bowl."
+  ]
  }
 }

@@ -645,7 +645,10 @@
    "words": "I do not know.",
    "also": [
     "I know nothing. Ask the cat.",
-    "This, I do not know."
+    "This, I do not know.",
+    "If I knew, I would charge for it.",
+    "I have no idea.",
+    "You ask the wrong head."
    ]
   },
   {
@@ -653,74 +656,113 @@
    "label": "I already knew",
    "words": "This I already know.",
    "also": [
-    "Old news. The chickens also know."
+    "Old news. The chickens also know.",
+    "You are the third one to tell me.",
+    "Yes, yes, I heard."
    ]
   },
   {
    "id": "partly",
    "label": "That is partly true",
-   "words": "Half of this is true. The other half fell off the cart."
+   "words": "Half of this is true. The other half fell off the cart.",
+   "also": [
+    "You have the right cart but the wrong ox."
+   ]
   },
   {
    "id": "mistaken",
    "label": "I was only mistaken",
-   "words": "I was mistaken. Even monkey falls from tree."
+   "words": "I was mistaken. Even monkey falls from tree.",
+   "also": [
+    "I had it wrong. It happens to me twice a year."
+   ]
   },
   {
    "id": "not_mine",
    "label": "It is not my business",
-   "words": "This is not my bowl of rice."
+   "words": "This is not my bowl of rice.",
+   "also": [
+    "I keep my nose out of it.",
+    "Leave me out of this one."
+   ]
   },
   {
    "id": "excuse",
    "label": "That is only an excuse",
-   "words": "This is excuse wearing the robe of reason."
+   "words": "This is excuse wearing the robe of reason.",
+   "also": [
+    "You practised that one, I can hear it."
+   ]
   },
   {
    "id": "no_wrong",
    "label": "I did nothing wrong",
    "words": "I did nothing that need forgive.",
    "also": [
-    "My hands are clean."
+    "My hands are clean.",
+    "I have nothing to be sorry for."
    ]
   },
   {
    "id": "easy",
    "label": "That is easy for you to say",
-   "words": "Easy for you to say. You are not the one standing in it."
+   "words": "Easy for you to say. You are not the one standing in it.",
+   "also": [
+    "Come stand in my sandals and say it again."
+   ]
   },
   {
    "id": "unsure",
    "label": "I am not sure I can",
-   "words": "I am not sure I can do it."
+   "words": "I am not sure I can do it.",
+   "also": [
+    "I might fall on my face with this."
+   ]
   },
   {
    "id": "said",
    "label": "I have said enough",
-   "words": "I have said enough."
+   "words": "I have said enough.",
+   "also": [
+    "That is all you get from me.",
+    "My mouth is closed now."
+   ]
   },
   {
    "id": "suspect",
    "label": "You are avoiding something",
-   "words": "You step around this like it is wet floor."
+   "words": "You step around this like it is wet floor.",
+   "also": [
+    "You answer a different question than the one I asked."
+   ]
   },
   {
    "id": "doubt",
    "label": "I do not believe it",
    "words": "My ears hear it. My stomach does not believe.",
    "also": [
-    "Hm. This story has no legs."
+    "Hm. This story has no legs.",
+    "Are you sure you were awake?",
+    "I will believe it when the cat tells me too.",
+    "That does not sound right to me."
    ]
   },
   {
    "id": "better",
    "label": "I know this better than you",
-   "words": "This I already know, and better than you."
+   "words": "This I already know, and better than you.",
+   "also": [
+    "I could teach that with my eyes closed."
+   ]
   },
   {
    "id": "bluff",
    "label": "You would not dare",
-   "words": "You will not do it. You are all thunder and no rain."
+   "words": "You will not do it. You are all thunder and no rain.",
+   "also": [
+    "Go on, then. I am waiting.",
+    "You have said scarier things to a chicken."
+   ]
   },
   {
    "id": "no_oath",
@@ -733,7 +775,10 @@
    "words": "Then forget it. I said nothing. The wind said it.",
    "also": [
     "Then we leave it here.",
-    "Good, good. Forget it."
+    "Good, good. Forget it.",
+    "Never mind.",
+    "Let it go. It was a small thought.",
+    "Forget I opened my mouth."
    ]
   },
   {
@@ -741,7 +786,9 @@
    "label": "It was only luck",
    "words": "It was luck. Also breakfast.",
    "also": [
-    "Anybody could do it. I was only closest."
+    "Anybody could do it. I was only closest.",
+    "I only did what was in front of me.",
+    "Even a blind cat find a fish one day."
    ]
   },
   {
@@ -750,20 +797,29 @@
    "words": "It was nothing. A small nothing.",
    "also": [
     "No need, no need.",
-    "Next time you carry my bucket."
+    "Next time you carry my bucket.",
+    "You would do the same.",
+    "It cost me only a little sweat.",
+    "Do not mention it.",
+    "Any time.",
+    "Bah, it was easy."
    ]
   },
   {
    "id": "owe",
    "label": "Now you owe me",
-   "words": "Good. Now you owe me one."
+   "words": "Good. Now you owe me one.",
+   "also": [
+    "I am writing it down. One favour."
+   ]
   },
   {
    "id": "leave",
    "label": "Leave me a while",
    "words": "Leave me a little while. I will come back out.",
    "also": [
-    "Not now. Let me sit with it."
+    "Not now. Let me sit with it.",
+    "Later, please. My head is full."
    ]
   },
   {
@@ -771,7 +827,9 @@
    "label": "What do you mean?",
    "words": "What do you mean by this? I am simple person.",
    "also": [
-    "I do not follow you. Say it with smaller words."
+    "I do not follow you. Say it with smaller words.",
+    "My ears heard you, but my head did not.",
+    "Say that again, but forwards."
    ]
   },
   {
@@ -780,7 +838,11 @@
    "words": "I understand. The soup is also salty, and I also eat it.",
    "also": [
     "It is like this for everybody. But still.",
-    "I know this feeling. It live next door to me."
+    "I know this feeling. It live next door to me.",
+    "That is how it goes.",
+    "I hear you.",
+    "Some days are like this.",
+    "Hang on. Better days are only slow, not dead."
    ]
   },
   {
@@ -789,18 +851,27 @@
    "words": "You are right. I was about to say the same, but slower.",
    "also": [
     "True, true.",
-    "Yes! Finally somebody say it."
+    "Yes! Finally somebody say it.",
+    "You took the words out of my mouth.",
+    "I could not say it better.",
+    "Exactly so."
    ]
   },
   {
    "id": "pass",
    "label": "The Elders should hear this",
-   "words": "The Elders should hear this one day."
+   "words": "The Elders should hear this one day.",
+   "also": [
+    "Somebody with a longer beard should know this."
+   ]
   },
   {
    "id": "shocked",
    "label": "You? Really?",
-   "words": "Aiya! You?! I must sit down."
+   "words": "Aiya! You?! I must sit down.",
+   "also": [
+    "No! I do not believe my ears!"
+   ]
   },
   {
    "id": "glad",
@@ -808,25 +879,37 @@
    "words": "This is good to hear.",
    "also": [
     "Good, good.",
-    "Then the day is not wasted."
+    "Then the day is not wasted.",
+    "That makes me happy.",
+    "Good. Very good.",
+    "I like to hear that."
    ]
   },
   {
    "id": "stay_away",
    "label": "That is not a thing I will talk about",
-   "words": "I would rather talk about soup."
+   "words": "I would rather talk about soup.",
+   "also": [
+    "Let us not open that door."
+   ]
   },
   {
    "id": "motive",
    "label": "So that is why you were nice",
-   "words": "So that is why you were being nice."
+   "words": "So that is why you were being nice.",
+   "also": [
+    "Ah, now I see where the honey was going.",
+    "I knew there was a hook in that worm."
+   ]
   },
   {
    "id": "right",
    "label": "You guessed it",
    "words": "Aiya, you are right! Who told you?",
    "also": [
-    "Yes! Your head is not only for the hat."
+    "Yes! Your head is not only for the hat.",
+    "Ha! You got it.",
+    "Correct. I must find harder ones."
    ]
   },
   {
@@ -835,7 +918,12 @@
    "words": "Good to know.",
    "also": [
     "I will remember this.",
-    "Ah. So."
+    "Ah. So.",
+    "Interesting.",
+    "Is that so.",
+    "I did not know that about you.",
+    "Hm, hm. I see.",
+    "That explains some things."
    ]
   }
  ],
@@ -1306,6 +1394,48 @@
    "label": "What cries when it is struck?",
    "words": "What have a tongue but only speak when beaten?",
    "answer": "bell"
+  },
+  {
+   "id": "smoke",
+   "label": "What climbs to Heaven without legs?",
+   "words": "What climb to Heaven every morning, and have no legs?",
+   "answer": "smoke"
+  },
+  {
+   "id": "river",
+   "label": "What runs all day and never leaves?",
+   "words": "What run all day and all night, and is still here in the morning?",
+   "answer": "river"
+  },
+  {
+   "id": "name",
+   "label": "What is yours, but others use it more?",
+   "words": "What belong to you, but everybody else use it more?",
+   "answer": "your name"
+  },
+  {
+   "id": "egg",
+   "label": "What house has no door?",
+   "words": "What house have no door, and somebody inside who want out?",
+   "answer": "egg"
+  },
+  {
+   "id": "snow",
+   "label": "What falls without being hurt?",
+   "words": "What fall from the roof of the world and never break a bone?",
+   "answer": "snow"
+  },
+  {
+   "id": "teapot",
+   "label": "Who bows to every guest?",
+   "words": "Who bow to every guest and cry hot tears each time?",
+   "answer": "teapot"
+  },
+  {
+   "id": "hole",
+   "label": "What grows when you take from it?",
+   "words": "The more you take from me, the bigger I am. What am I?",
+   "answer": "hole"
   }
  ],
  "gestures": [

@@ -62,7 +62,7 @@ Saves replay the player's input. Each spoken line is stored in the journal, and 
 
 ## Adding to it
 
-- **A new phrasing:** add it to `words.json`.
+- **A new phrasing:** add it to `words.json`, under `lines` for an intent, or under `also` for a small fixed phrase. `*` stands for the part that changes. The phrase unsaid for the longest is picked, so more rows mean fewer repeats.
 - **A new piece:** add a row to the right list in `pieces.json`.
 - **A new quick answer:** add it to `replies.json`, then name it in an intent's `replies`.
 - **A new thing people can ask for:** add the act in `deeds.gd` and its words in `words.gd`, and offer it in `pieces.gd`.

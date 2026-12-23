@@ -129,3 +129,25 @@ func test_no_answer_repeats_or_contradicts_itself() -> void:
 	c.active.get_or_add("said", {})[n.id] = [{"p": "did", "who": n.id, "what": "theft", "not": true}]
 	assert_true(c.answers._clash(n, c.active, {"i": "inform", "claim": {"p": "did", "who": n.id, "what": "theft"}}))
 	assert_false(c.answers._clash(n, c.active, {"i": "confess", "mydeed": {"p": "did", "who": n.id, "what": "theft"}}), "giving in is allowed")
+
+
+func test_phrases_do_not_come_back_until_the_others_are_used() -> void:
+	talk()
+	var seen := {}
+	var l := {"ideas": [{"i": "greet", "warmth": "plain"}], "tone": 0, "volume": 1, "all": false}
+	var ways: int = Data.file("words").lines.greet.plain.size()
+	for i in ways:
+		var shown: String = c.words.line(l, p, n)
+		assert_eq(c.words.line(l, p, n), shown, "looking at a line does not change it")
+		assert_false(seen.has(shown), "said already: " + shown)
+		seen[shown] = true
+		c.words.spoken()
+	assert_eq(seen.size(), ways, "every greeting gets its turn")
+
+
+func test_every_other_wording_is_whole() -> void:
+	var also: Dictionary = Data.file("words").also
+	for k in also:
+		for row in also[k]:
+			assert_eq(row.contains("*"), k.contains("*"), "keeps the changing part: " + row)
+			assert_eq(row.contains("{who"), k.contains("{who"), "keeps the person: " + row)

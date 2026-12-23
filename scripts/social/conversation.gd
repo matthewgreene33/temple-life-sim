@@ -264,7 +264,7 @@ func hanging(p, s: Dictionary) -> Array:
 			var kind: String = "offer" if d.has("condition") or rec.get("terms", {}).has(k) else Data.intent(d.i).hang
 			if s.closed.has(_key(re)) or (kind in ["feeling", "none"] and i < s.log.size() - 2):
 				continue
-			out.append({"re": re, "idea": d, "hang": kind, "who": rec.speaker, "words": words.idea(rec.line.ideas[k], sim.by_id[rec.speaker], p, int(rec.line.tone))})
+			out.append({"re": re, "idea": d, "hang": kind, "who": rec.speaker, "words": rec.parts[k] if rec.has("parts") else rec.text})
 	return out
 
 
@@ -308,7 +308,8 @@ func marks(line: Dictionary, sp, li) -> Array:
 func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 	speaking = sp.id
 	var player: bool = not sim.mode.watch and sp == sim.mode.player
-	var rec := {"n": s.log.size(), "speaker": sp.id, "to": li.id, "line": line, "at": sim.total_minutes, "text": words.line(line, sp, li)}
+	var rec := {"n": s.log.size(), "speaker": sp.id, "to": li.id, "line": line, "at": sim.total_minutes, "text": words.line(line, sp, li), "parts": words.parts}
+	words.spoken()
 	if not player:
 		rec.text = words.voiced(sp, rec.text, rec.n)
 	else:
@@ -602,7 +603,8 @@ func discipline_session(a, accused, inc: Dictionary) -> Dictionary:
 	if not Data.row("bad", inc.offence).has("offence"):
 		c = {"p": "fact", "who": accused.id, "key": c.key, "val": -0.5, "text": "{who} {is} accused of %s" % sim.word.name_of(inc.offence)}
 	var line: Dictionary = openers.one({"i": "accuse", "claim": c})
-	var rec := {"n": 0, "speaker": a.id, "to": accused.id, "line": line, "at": sim.total_minutes, "text": words.line(line, a, accused), "heard": {}}
+	var rec := {"n": 0, "speaker": a.id, "to": accused.id, "line": line, "at": sim.total_minutes, "text": words.line(line, a, accused), "parts": words.parts, "heard": {}}
+	words.spoken()
 	var ctx := {"about_me": true}
 	ctx["guilty" if facts.knows(accused, c) > 0.0 else "innocent"] = true
 	rec.heard[accused.id] = [ctx]
@@ -623,7 +625,8 @@ func discipline_answer(s: Dictionary, a, accused) -> String:
 	var line: Dictionary = answers.reply(accused, a, s.log[0], s)
 	if line.is_empty():
 		line = openers.one({"i": "silent"})
-	s.log.append({"n": 1, "speaker": accused.id, "to": a.id, "line": line, "at": sim.total_minutes, "text": words.voiced(accused, words.line(line, accused, a), 1), "heard": {}})
+	s.log.append({"n": 1, "speaker": accused.id, "to": a.id, "line": line, "at": sim.total_minutes, "text": words.voiced(accused, words.line(line, accused, a), 1), "parts": words.parts, "heard": {}})
+	words.spoken()
 	return _plea(line)
 
 

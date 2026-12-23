@@ -1,6 +1,7 @@
 extends RefCounted
-## Turns the meaning of a line into words. The same meaning always gives the same words on the
-## same day, so the preview a player reads is exactly what gets said.
+## Turns the meaning of a line into words. The phrase that has gone unsaid the longest is picked,
+## so the temple works through all of them before one comes back. Only spoken() moves that on, so
+## the preview a player reads is exactly what gets said.
 
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
@@ -8,6 +9,12 @@ const PAST := ["Saw", "Was", "Got", "Lost", "Beat", "Took", "Set", "Put", "Swear
 const TONES := ["polite", "warm", "blunt"]
 
 var sim
+var parts: Array = []        # the words of each idea in the line written last
+var _said := {}              # phrase -> when it was last said, counted in lines
+var _count := 0
+var _picked: Array = []      # phrases the line written last would use
+var _speaking := 0           # above 0 while a line is being written, not a drop-down label or a record
+var _patterns: Array = []    # [text before *, text after *, phrases]
 
 
 func _init(world) -> void:
@@ -15,7 +22,40 @@ func _init(world) -> void:
 
 
 func _pick(rows: Array, seed_parts: Array) -> String:
-	return str(rows[posmod(hash(seed_parts + [sim.day()]), rows.size())])
+	var from := posmod(hash(seed_parts + [sim.day()]), rows.size())
+	var best := str(rows[from])
+	for i in rows.size():
+		var row := str(rows[(from + i) % rows.size()])
+		if int(_said.get(row, 0)) < int(_said.get(best, 0)):
+			best = row
+	_picked.append(best)
+	return best
+
+
+## The line written last was really said.
+func spoken() -> void:
+	_count += 1
+	for row in _picked:
+		_said[row] = _count
+	_picked.clear()
+
+
+## Another way to say one of the small fixed phrases (words.json "also"). * stands for a changing part.
+func vary(text: String) -> String:
+	if _speaking == 0 or text == "":
+		return text
+	var also: Dictionary = Data.file("words").also
+	if also.has(text):
+		return _pick([text] + also[text], [text])
+	if _patterns.is_empty():
+		for k in also:
+			if "*" in k:
+				_patterns.append([k.get_slice("*", 0), k.get_slice("*", 1), [k] + also[k]])
+	for p in _patterns:
+		if text.length() > p[0].length() + p[1].length() and text.begins_with(p[0]) and text.ends_with(p[1]):
+			var middle := text.substr(p[0].length(), text.length() - p[0].length() - p[1].length())
+			return _pick(p[2], [text]).replace("*", middle)
+	return text
 
 
 static func cap(t: String) -> String:
@@ -55,6 +95,8 @@ func place(id: String) -> String:
 func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 	if c.p == "stock":
 		var row := Data.row("stock", c.what)
+		if _speaking == 0:
+			return str(row.words).trim_suffix(".")
 		return _pick([row.words] + row.get("also", []), [sp.id if sp != null else 0, li.id if li != null else 0, c.what]).trim_suffix(".")
 	if c.p == "answer":
 		return "it is " + str(c.what)
@@ -63,7 +105,7 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 	var s := ""
 	match c.p:
 		"fact":
-			s = str(c.text).replace("{who}", who).replace("{is}", {"I": "am", "you": "are"}.get(who, "is")).trim_suffix(".")
+			s = vary(str(c.text)).replace("{whom}", "me" if who == "I" else who).replace("{who}", who).replace("{is}", {"I": "am", "you": "are"}.get(who, "is")).trim_suffix(".")
 			if neg:
 				s = "it is not so that " + s
 		"did":
@@ -171,6 +213,8 @@ func action(a: Dictionary, doer, asker, sp, li) -> String:
 
 
 static func cap_low(t: String) -> String:
+	if t.begins_with("I ") or t.begins_with("I’"):
+		return t
 	return t.left(1).to_lower() + t.substr(1)
 
 
@@ -207,16 +251,16 @@ func _known_by_key(key: String, p) -> Dictionary:
 func reason_for(f: Dictionary, sp, li, intent: String) -> String:
 	match f.f:
 		"claim":
-			return cap(clause(_flat(f.claim), sp, li)) + "." + (" It was well done." if intent == "praise" else "")
+			return cap(clause(_flat(f.claim), sp, li)) + "." + (" " + vary("It was well done.") if intent == "praise" else "")
 		"quality":
 			var q := Data.row("qualities", f.what)
-			return "You are %s." % q.label
+			return "They are %s." % q.label if intent == "introduce" else vary("You are %s." % q.label)
 		"memory":
-			return str(f.words)
-		"telling": return "It is good that you told me."
-		"kind_words": return "Your words are warm like fresh bun."
+			return vary(str(f.words))
+		"telling": return vary("It is good that you told me.")
+		"kind_words": return vary("Your words are warm like fresh bun.")
 		"nothing":
-			return {"thank": "You did not have to.", "apologize": "For everything. Also for the weather.", "praise": "You are most excellent.", "forgive": "What happened, happened."}.get(intent, "You know what I mean.")
+			return vary({"thank": "You did not have to.", "apologize": "For everything. Also for the weather.", "praise": "You are most excellent.", "forgive": "What happened, happened."}.get(intent, "You know what I mean."))
 	return ""
 
 
@@ -225,7 +269,7 @@ func topic(t: Dictionary, sp, li) -> String:
 	var id: int = int(t.get("who", -1))
 	if t.on == "person":
 		if li != null and id == li.id:
-			return f.you
+			return vary(f.you)
 		if sp != null and id == sp.id:
 			return "What do people say about me?" if t.ask == "seen" else str(f.words).replace("{who}’s", "my").replace("{who}'s", "my").replace("{who}", "I")
 		return str(f.words).replace("{who}", name(id, sp, li))
@@ -233,11 +277,18 @@ func topic(t: Dictionary, sp, li) -> String:
 	match t.on:
 		"idea": what = topic_name(what)
 		"place": what = place(what).trim_prefix("the ")
-	return str(f.words).replace("{what}", what)
+	return vary(str(f.words)).replace("{what}", what)
 
 
 ## One idea as finished words. n varies the choice of phrase; on_behalf writes it as its owner would.
 func idea(d: Dictionary, sp, li, tone := 0, owner = null) -> String:
+	_speaking += 1
+	var text := _idea(d, sp, li, tone, owner)
+	_speaking -= 1
+	return text
+
+
+func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 	var it: Dictionary = Data.file("words").lines[d.i]
 	var rows: Array = it.get(TONES[tone], [])
 	if d.i in ["greet"]:
@@ -247,7 +298,15 @@ func idea(d: Dictionary, sp, li, tone := 0, owner = null) -> String:
 	elif d.i == "goodbye" and d.has("meet_again"):
 		rows = it.meet
 	elif d.i == "inform":
-		rows = it.secret if d.get("secret", false) else (it.news if int(d.claim.get("who", -1)) != (sp.id if sp != null else -1) and not d.claim.p in ["stock", "answer"] else it[""])
+		var bare: bool = d.claim.p in ["stock", "answer"]
+		if d.get("secret", false):
+			rows = it.secret
+		elif not bare and int(d.claim.get("who", -1)) != (sp.id if sp != null else -1):
+			rows = it.news
+		else:   # an answer about oneself mostly needs no run-up
+			rows = it.own if not bare and _count % 4 == 0 else it[""]
+	elif d.i == "ask" and (d.topic.on == "line" or _count % 2 == 0):
+		rows = ["{topic}"]
 	elif rows.is_empty():
 		rows = it.get("", it.values().front())
 	elif it.has("") and posmod(hash([sp.id if sp != null else 0, d.i, sim.day()]), 3) == 0:
@@ -262,9 +321,9 @@ func idea(d: Dictionary, sp, li, tone := 0, owner = null) -> String:
 		if d.has("condition"):
 			text += " But only if you %s." % action(d.condition, li, sp, sp, li)
 		if d.has("reason"):
-			text += " " + cap(Data.row("reasons", d.reason).words) + "."
+			text += " " + cap(vary(Data.row("reasons", d.reason).words)) + "."
 	elif d.has("reason") and d.i != "justify":
-		text += " " + cap(Data.row("reasons", d.reason).words) + "."
+		text += " " + cap(vary(Data.row("reasons", d.reason).words)) + "."
 	if d.has("when") and d.i != "invite":
 		text = text.trim_suffix(".") + ", " + str(Data.row("deadlines", str(d.when)).words) + "."
 	if d.has("harm") and d.i in ["interrogate", "boundary"]:
@@ -272,7 +331,7 @@ func idea(d: Dictionary, sp, li, tone := 0, owner = null) -> String:
 	if d.has("penalty") and d.i == "order":
 		text += " If not, %s." % Data.row("penalties", d.penalty).words
 	if d.has("give") and d.i == "request":
-		text += " I will %s." % action(d.give, sp, li, sp, li)
+		text += " " + vary("I will %s." % action(d.give, sp, li, sp, li))
 	if d.has("get") and d.i == "teach":
 		text += " In return, %s." % action(d["get"], li, sp, sp, li)
 	if d.has("show"):
@@ -290,9 +349,9 @@ func idea(d: Dictionary, sp, li, tone := 0, owner = null) -> String:
 	if d.has("witness"):
 		text += " %s is my witness." % cap(name(int(d.witness), sp, li))
 	if d.has("for") and d.i == "introduce":
-		text += " " + reason_for(d.for, sp, sim.by_id.get(int(d.person)), "praise").replace("You are", "They are")
+		text += " " + reason_for(d.for, sp, sim.by_id.get(int(d.person)), "introduce")
 	if d.get("secret", false):
-		text += " Keep this between us."
+		text += " " + vary("Keep this between us.")
 	if d.has("behalf") and int(d.behalf) != (owner.id if owner != null else -1):
 		text = "%s ask me to say this. %s" % [cap(name(int(d.behalf), sp, li)), text]
 	return text
@@ -365,7 +424,7 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 		"for", "wrong":
 			return reason_for(d[key], sp, li, d.i)
 		"flaw":
-			return Data.file("words").flaws.get(d.flaw, "You are you.")
+			return vary(Data.file("words").flaws.get(d.flaw, "You are you."))
 		"person":
 			return name(int(d.person), sp, li)
 		"skill": return Data.row("skills", d.skill).words
@@ -382,12 +441,12 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 		"about_say":
 			var a: Dictionary = d.about
 			match a.k:
-				"person": return "%s is too much for one mountain." % cap(name(int(a.who), sp, li))
+				"person": return vary("%s is too much for one mountain." % cap(name(int(a.who), sp, li)))
 				"claim": return cap(clause(_flat(a.claim), sp, li)) + ", and nobody say anything."
-			return {"work": "The chores have children, and the children also need sweeping.", "food": "The soup is warm water with a memory.", "rest": "I sleep three hours, and one of them is standing."}.get(a.get("what", ""), "All of it.")
+			return vary({"work": "The chores have children, and the children also need sweeping.", "food": "The soup is warm water with a memory.", "rest": "I sleep three hours, and one of them is standing."}.get(a.get("what", ""), "All of it."))
 		"meet_again":
 			return "I see you at the evening meal." if d.meet_again == "meal" else "I see you tomorrow."
-		"reason": return Data.row("reasons", d.reason).words
+		"reason": return vary(Data.row("reasons", d.reason).words)
 		"joke":
 			var jokes: Dictionary = Data.file("words").jokes
 			var t: Dictionary = d.target
@@ -407,7 +466,7 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 		"verdict": return Data.row("verdicts", d.verdict).words
 		"penalty": return " %s." % cap(Data.row("penalties", d.penalty).words) if d.has("penalty") else ""
 		"gesture":
-			return str(Data.row("gestures", d.gesture).words) + (", the %s" % d.item.name if d.has("item") else "")
+			return vary(str(Data.row("gestures", d.gesture).words)) + (", the %s" % d.item.name if d.has("item") else "")
 	return ""
 
 
@@ -429,7 +488,7 @@ func trouble(t: Dictionary, sp, li, mine: bool) -> String:
 			return clause(_flat(t.claim), sp, li)
 		"person":
 			return "%s and %s are like cat and wet bath" % [name(int(t.who), sp, li), "I" if mine else "you"]
-	return {"work": "There is too much work", "exam": "The examination is coming", "road": "The escort leave soon and the road is long", "health": "The body is not well", "love": "The heart is making trouble", "debt": "There is a debt", "crime": "I did something, and I cannot carry it"}.get(t.get("what", ""), "Life is heavy")
+	return vary({"work": "There is too much work", "exam": "The examination is coming", "road": "The escort leave soon and the road is long", "health": "The body is not well", "love": "The heart is making trouble", "debt": "There is a debt", "crime": "I did something, and I cannot carry it"}.get(t.get("what", ""), "Life is heavy"))
 
 
 func _about(a: Dictionary, sp, li) -> String:
@@ -464,8 +523,11 @@ func line(l: Dictionary, sp, li) -> String:
 	var joins: Dictionary = Data.file("words").join
 	var out := ""
 	var before := ""
+	_picked.clear()
+	parts = []
 	for d in l.ideas:
 		var words := idea(d, sp, li, int(l.get("tone", 0)))
+		parts.append(words)
 		var join: String = d.get("join", "")
 		if before == "greet":
 			join = "greet"
@@ -490,6 +552,6 @@ func voiced(sp, text: String, n: int) -> String:
 	if text.begins_with("(") or text == "...":
 		return text
 	var tics: Array = sp.mind.voice.get("tics", [])
-	if not tics.is_empty() and posmod(hash([sp.id, n, text]), 5) == 0:
+	if not tics.is_empty() and posmod(hash([sp.id, n, text]), 8) == 0:
 		return text + " " + str(tics[posmod(hash([n, sp.id]), tics.size())])
 	return text
