@@ -9,8 +9,8 @@ extends RefCounted
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
 const POOL := 12
 ## The tier of each technique in a school's pool: 黃 Yellow, 玄 Mystic, 地 Earth, 天 Heaven. The last
-## two are one Earth and one Heaven, in either order, so a school's best may be a fist or a blade.
-const SPREAD := [1, 1, 1, 2, 2, 3, 1, 1, 2, 2]
+## two are one Mystic and one Heaven, in either order, so a school's best may be a fist or a blade.
+const SPREAD := [1, 1, 2, 2, 3, 3, 1, 1, 2, 2]
 
 ## Which pieces each family of style leans on.
 const FAMILY := {
@@ -86,9 +86,13 @@ static func refine(rng: RandomNumberGenerator, t: Dictionary, tier: int) -> Dict
 	_set_tier(t, tier)
 	var row := tier_of(t)
 	var twists := Data.rows("twists").duplicate()
+	var moments: Array = []
+	for m in Data.rows("moments"):      # some moments come up in most fights, some once a Season
+		for k in int(m.get("often", 1)):
+			moments.append(str(m.id))
 	for i in int(row.secrets):
 		var tw: Dictionary = twists.pop_at(rng.randi_range(0, twists.size() - 1))
-		t.secrets.append({"when": "" if i > 0 else str(_pick(rng, Data.rows("moments")).id), "twist": tw.id})
+		t.secrets.append({"when": "" if i > 0 else _pick(rng, moments), "twist": tw.id})
 	if int(row.price) > 0:
 		t.price = _pick(rng, Data.rows("prices")).id
 	return t
@@ -127,7 +131,7 @@ static func pool(season_seed: int, style: Dictionary) -> Dictionary:
 	var techs: Array = []
 	var used := {}
 	var guard := 0
-	var spread := SPREAD + ([3, 4] if rng.randf() < 0.5 else [4, 3])
+	var spread := SPREAD + ([2, 4] if rng.randf() < 0.5 else [4, 2])
 	while techs.size() < POOL and guard < 300:
 		guard += 1
 		var i := techs.size()
@@ -156,7 +160,7 @@ static func need_realm(t: Dictionary) -> int:
 	return maxi(int(Data.row("qi", t.qi).realm), int(tier_of(t).realm))
 
 
-## What one person knows of their school: bare-handed and blade techniques in turn, only those
+## What one person knows of their school, bare-handed and with a blade: only those
 ## their realm can power. `stolen`: techniques learned by watching others.
 static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, scripture: float, stolen: Array = []) -> Array:
 	var techs: Array = pool(season_seed, style).techs
@@ -164,15 +168,13 @@ static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, 
 	rng.seed = hash("%d/%d/%s" % [season_seed, who, style.get("name", "")])
 	var piles := [[], []]
 	for t in techs:
-		if need_realm(t) <= realm and rng.randf() < float(tier_of(t).taught):
+		if need_realm(t) <= realm and rng.randf() < float(tier_of(t).taught) + 0.33 * (realm - int(tier_of(t).realm)):
 			piles[1 if t.blade else 0].append(t)
+	# So many for the hands and so many for the blade: whichever they fight with, they have a full set.
 	var n := room(scripture)
 	var out: Array = stolen.filter(func(t): return need_realm(t) <= realm).slice(-2)
-	var side := 0
-	while out.size() < n + mini(2, stolen.size()) and not (piles[0].is_empty() and piles[1].is_empty()):
-		var pile: Array = piles[side % 2]
-		side += 1
-		if not pile.is_empty():
+	for pile in piles:
+		for k in mini(n, pile.size()):
 			# Of two they were shown, they practised the better one.
 			var i := rng.randi_range(0, pile.size() - 1)
 			var j := rng.randi_range(0, pile.size() - 1)

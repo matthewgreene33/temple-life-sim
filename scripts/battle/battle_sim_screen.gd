@@ -1411,7 +1411,7 @@ func _flush_events() -> void:
 		_ev_seen += 1
 		if not _beat.is_empty() and e["kind"] in ["attack", "team"]:
 			_end_beat(true)
-		var col = {"attack": "#f0e6d0", "team": "#7fd6b8", "crit": "#ff7a5a", "sever": "#ff5a4a", "death": "#ff5a4a",
+		var col = {"attack": "#f0e6d0", "team": "#7fd6b8", "crit": "#ff7a5a", "sever": "#ff5a4a", "death": "#ff5a4a", "fallen": "#ff5a4a",
 			"cripple": "#f0a040", "crime": "#ff8a7a", "end": "#ffd24a", "miss": "#a8a090", "dodge": "#a8c8ff", "block": "#c8d0ff",
 			"trick": "#ffd9a0", "answer": "#bfe3ff", "opening": "#ffe28a", "exploit": "#ffb347", "tell": "#ff9a8a", "insight": "#c9f0b0", "secret": "#ff9fe0",
 			"topple": "#ffb0a0", "splash": "#9ad0ff", "slam": "#e0b080", "shaken": "#d0a8ff", "blade": "#ffe9a8"}.get(e["kind"], "#d8d0c0")
@@ -2397,7 +2397,7 @@ func _draw_done(res: Dictionary) -> void:
 	if not fled.is_empty():
 		txt += " Fled: %s." % ", ".join(fled)
 	if not dead.is_empty():
-		txt += " Dead: %s." % ", ".join(dead)
+		txt += (" Fallen: %s." if is_real() else " Dead: %s.") % ", ".join(dead)
 	_say_decide(txt, 14, H.PAPER)
 	var row = _flow()
 	if is_real():

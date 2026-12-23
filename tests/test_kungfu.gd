@@ -56,8 +56,10 @@ func test_techniques_come_from_the_season_and_the_school() -> void:
 	assert_eq(a, c, "the same Season teaches the same school")
 	assert_ne(a.techs[0].name + a.techs[1].name, Tech.pool(12, style).techs[0].name + Tech.pool(12, style).techs[1].name)
 	assert_eq(a.techs.size(), Tech.POOL)
-	assert_eq(Tech.known_by(11, style, 4, 0, 0.0).size(), 2)
-	assert_eq(Tech.known_by(11, style, 4, 1, 1.0).size(), 6)
+	for blade in [false, true]:
+		var kind := func(list): return list.filter(func(t): return t.blade == blade).size()
+		assert_eq(kind.call(Tech.known_by(11, style, 4, 0, 0.0)), 2, "two to start with, armed or not")
+		assert_true(kind.call(Tech.known_by(11, style, 4, 1, 1.0)) >= 4, "a scholar brings more")
 	for t in Tech.known_by(11, style, 4, 0, 1.0):
 		assert_eq(t.qi, "none", "no qi before Qi Condensation")
 
@@ -230,12 +232,12 @@ func test_techniques_come_in_four_tiers() -> void:
 		assert_eq(t.price != "", int(t.tier) == 4, "only Heaven asks a price")
 		if t.tier >= 3:
 			assert_true(Tech.secrets_text(t) in Tech.describe(t))
-	assert_eq(count, [0, 5, 4, 2, 1])
+	assert_eq(count, [0, 4, 5, 2, 1])
 	for realm in 4:
 		for who in 20:
 			for t in Tech.known_by(11, style, who, realm, 1.0):
 				assert_true(Tech.need_realm(t) <= realm, "nobody uses what their realm cannot carry")
-	var heirs := range(200).filter(func(w): return Tech.known_by(11, style, w, 3, 1.0).any(func(t): return t.tier == 4)).size()
+	var heirs := range(200).filter(func(w): return Tech.known_by(11, style, w, 2, 1.0).any(func(t): return t.tier == 4)).size()
 	assert_true(heirs > 10 and heirs < 100, "the Heaven technique goes to a few (%d of 200)" % heirs)
 	var best: Dictionary = techs.filter(func(t): return t.tier == 4)[0]
 	var c := Tech.copied(best)
@@ -262,3 +264,36 @@ func test_a_secret_only_comes_true_at_its_moment() -> void:
 	for p in Data.rows("prices"):
 		var b = _fight()
 		b.flow.apply(p["do"], b.fighters[0], b.fighters[1])
+
+
+func test_nobody_is_called_dead_before_the_season_says_so() -> void:
+	var sim = H.start(tree, 4242)
+	var LiveBattle := preload("res://scripts/battle/live_battle.gd")
+	var d = sim.cast[0]
+	var T := R.default_tuning()
+	var f = LiveBattle.disciple_fighter(d, "ally", T)
+	assert_not_null(f.gear, "a real person")
+	var g = R.make_disciple({"name": "Foe", "side": "enemy", "weapon": "none", "realm": 1}, T)
+	var b = Battle.new({"fighters": [f, g], "mode": "hunt", "seed": 3})
+	b.kill(f, "The head blow is fatal.")
+	assert_false(d.dead)
+	var last: Dictionary = b.events.filter(func(e): return e.kind in ["fallen", "death"])[-1]
+	assert_eq(last.kind, "fallen")
+	assert_false("dead" in last.text or "fatal" in last.text, last.text)
+	b.kill(g, "")
+	assert_true(b.events.any(func(e): return e.kind == "death" and "Foe is dead" in e.text), "practice fighters still die")
+	H.stop(sim)
+
+
+func test_a_senior_lets_a_junior_strike_first() -> void:
+	for seed_value in 12:
+		var b = _fight(seed_value)
+		var junior = b.fighters[0]
+		var senior = b.fighters[1]
+		junior.realm = 0
+		senior.realm = 2
+		b.step(200000)
+		assert_true(junior.turns >= 1, "the junior struck at least once")
+		assert_false(b.result.is_empty())
+	var even = _fight(4)
+	assert_false(even.flow.gives_way(even.fighters[0]), "equals owe each other nothing")

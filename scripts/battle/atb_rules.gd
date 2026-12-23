@@ -220,6 +220,7 @@ class Fighter:
 	var flaws := {}            # technique id -> true once they see through it
 	var stolen: Array = []     # techniques copied by watching
 	var dirty := 0             # tricks no gentleman would use
+	var turns := 0            # blows thrown in this fight
 	var turn_tick := -1
 	var drained := 0.0         # qi knocked out of them since their last turn
 	var next_move = null       # a beast's next move, shown before it comes

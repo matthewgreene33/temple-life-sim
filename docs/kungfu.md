@@ -27,7 +27,7 @@ it. The browser copy in `tools/battle_sim/engine.js` has only the plain rules.
 
 Stance + step + strike + qi + flaw. The pieces give the name (Chinese and English), the pose, the reach,
 the damage, the qi effect and how it is beaten. Each school's pool is generated from the Season seed.
-Scripture skill sets how many techniques a disciple brings (2 to 6) and realm limits which qi they can power.
+Scripture skill sets how many techniques a disciple brings (2 to 6 for the hands, and as many for the blade) and realm limits which qi they can power.
 Watching a technique at least four times gives a chance to steal it; a stolen copy has a wider flaw.
 A legendary blade brings techniques of its own from the parts it still has: lose the tip and the
 thrust is gone. Its banes and its wear, part by part, count in ATB fights again.
@@ -36,14 +36,14 @@ thrust is gone. Its banes and its wear, part by part, count in ATB fights again.
 
 | Tier | In a school of 12 | Who | What it adds |
 |---|---|---|---|
-| 黃 Yellow | 5 | anyone | the pieces alone |
-| 玄 Mystic | 4 | Qi Condensation | a little damage and aim, harder to see through |
+| 黃 Yellow | 4 | anyone | the pieces alone |
+| 玄 Mystic | 5 | Qi Condensation | a little damage and aim, harder to see through |
 | 地 Earth | 2 | Qi Condensation, half of those strong enough | more of both, and one **secret** |
 | 天 Heaven | 1 | Foundation, about one in three of those strong enough | the most, two secrets and a price |
 
 A secret is generated from a **moment** and a **twist**: "in the rain, it lands twice". It shows only when the blow
 lands unblocked at that moment. A Heaven technique's second twist needs no moment. Disciples favour a technique when its
-moment has come. A stolen copy drops a tier. Moments, twists and prices are rows in `pieces.json`.
+moment has come. The higher somebody's realm, the likelier they were taught the best ones. A stolen copy drops a tier. Moments, twists and prices are rows in `pieces.json`.
 
 ## Openings
 
@@ -68,6 +68,8 @@ extra ground cost qi by the tile, a step piece carries you part of the way for f
 into whatever is really there: a pond, a wall, a table. Furniture close to the fight, or between it and the camera, steps
 aside for both the view and the rules (`Arena.steps_aside`).
 
+A clever fighter comes in from the side that leaves a hazard behind you, and walks to where one of their secrets comes true.
+
 ## Facts
 
 `flow.gd facts(me, foe)` turns the situation into a flat set such as `me:near_water`, `foe:slick`, `ally`, `rain`.
@@ -85,10 +87,16 @@ Beasts have no duel manners and no five-piece techniques. They give a tell befor
 it. Allies can bait, ride, stand in front of each other and throw each other. A charge you bait into
 a wall or a pond stops there, and leaves the beast wide open.
 
+## Giving way (讓招)
+
+In a duel or a spar, a senior two realms above their opponent lets them strike first, and a proud one gives three
+moves. A senior who hates you, or is already badly hurt, does not (`flow.gd gives_way`).
+
 ## Stories
 
 `story.gd` runs once when a real fight ends. The heaviest moments go to the event feed, the memories and gossip of
 those who saw them, and a line of the Chronicle, and a humiliation can become a grudge. Practice fights change nobody.
+The battle says a real person has fallen, never that they are dead: `live_battle.gd` decides that, and `disciple.gd die` announces it.
 
 ## Not built yet
 

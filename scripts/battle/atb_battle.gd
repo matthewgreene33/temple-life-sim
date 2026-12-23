@@ -275,6 +275,7 @@ func declare(att, c: Dictionary) -> void:
 	var kind: String = c["type"]
 	if not legal_strike(att, kind):
 		return
+	att.turns += 1
 	var move = R.tool_move(att) if kind == "tool" else c.get("move", null)
 	var uid := -1
 	if att.gear != null and att.gear.hand_of(att.who) != null:
@@ -652,8 +653,8 @@ func damage(att, f, part: Dictionary, dmg: float, o: Dictionary) -> void:
 	if att != null:
 		att.dealt += dmg
 	if not o.get("fire", false):
-		var extra := " (+%d%% to the limb)" % int(roundf((limb_x - 1.0) * 100.0)) if limb_x > 1.0 else ""
-		say("%s's %s takes %d%s.%s" % [f.name, part["name"], int(dmg), extra, " CRITICAL!" if o.get("crit", false) else ""],
+		var extra := " (+%d%% to the limb)" % int(roundf((limb_x - 1.0) * 100.0)) if limb_x > 1.0 and flow == null else ""
+		say("%s's %s takes %d%s.%s" % [f.name, part["name"], int(dmg), extra, " CRITICAL!" if o.get("crit", false) and (flow == null or dmg >= f.max_hp * 0.03) else ""],
 			"crit" if o.get("crit", false) else "hit", {"target": f.id, "wound": o.get("wound", "cut"), "technique": o.get("technique", "strike"), "dmg": int(dmg), "part_key": part["key"], "part_kind": part["kind"], "att": att.id if att != null else 0})
 	var cripple_now: bool = before > 0.0 and part["hp"] <= 0.0
 	if o.get("crit", false) and part["kind"] in R.LIMBS and not part["crippled"]:
@@ -740,13 +741,18 @@ func check_fighter(f) -> void:
 			out_of(f, "yields", "%s raises a hand and yields." % f.name)
 
 func kill(f, text: String) -> void:
-	out_of(f, "dead", "%s %s is dead." % [text, f.name])
+	# A real person is out of the fight, but only the Season decides whether they die of it
+	# (live_battle.gd sync), and it announces that itself. Saying it here started false mourning.
+	if f.gear != null:
+		out_of(f, "dead", text if "does not rise" in text else ("%s %s does not get up." % [text.replace("is fatal", "lands terribly"), f.name]).strip_edges())
+	else:
+		out_of(f, "dead", "%s %s is dead." % [text, f.name])
 
 func out_of(f, why: String, text: String) -> void:
 	if not f.alive():
 		return
 	f.out = why
-	say(text, "death" if why == "dead" else "out", {"target": f.id, "out": why})
+	say(text, "out" if why != "dead" else ("fallen" if f.gear != null else "death"), {"target": f.id, "out": why})
 	if f.team != null:
 		var g = f.team.get("partner")
 		cancel_team(f, "The team attack falls through." if g != null else "")
@@ -792,6 +798,8 @@ func ai_turn(f) -> void:
 			cancel_team(lead)
 			return
 		cancel_team(f)
+	if flow != null and flow.gives_way(f):
+		return
 	var c := ai_choice(f)
 	if c["type"] == "wait":
 		return

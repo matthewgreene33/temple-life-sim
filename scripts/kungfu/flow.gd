@@ -576,9 +576,13 @@ func do_move(f, c: Dictionary) -> void:
 	for p in places(f):
 		if p.id == c.id and f.atb >= p.cost:
 			f.atb -= p.cost
+			f.used["@walk"] = int(f.used.get("@walk", 0)) + 1
 			go(f, p.to)
 			f.openings.clear()
-			b.say("%s: %s." % [f.name, str(p.label).left(1).to_lower() + str(p.label).substr(1)], "move", {"walk": f.id})
+			var foe_name: String = closest(f, b.foes(f)).name if not b.foes(f).is_empty() else ""
+			b.say({"water": "%s backs to the water's edge.", "wall": "%s puts a wall at one shoulder.", "tree": "%s drifts to the foot of the tree.",
+				"back": "%s gives ground.", "down": "%s climbs down.", "table": "%s moves to where the furniture is.",
+				"close": "%s closes in on " + foe_name + ".", "behind": "%s slips round behind " + foe_name + "."}[p.id] % f.name, "move", {"walk": f.id})
 			if p.id == "behind":
 				var foe = closest(f, b.foes(f))
 				if foe != null:
@@ -625,10 +629,73 @@ func approach(f, foe, flank := false) -> void:
 		dir = Vector2.LEFT
 	if flank:
 		dir = -dir
+	elif f.kind == "disciple" and b.rng.randf() < f.wits:
+		dir = _herd(foe, dir)
 	var want: float = foe.radius + f.radius + 0.35
-	if flank or f.pos.distance_to(foe.pos) > want + 0.2:
+	if flank or f.pos.distance_to(foe.pos + dir * want) > 0.3:
 		f.pos = arena.land(foe.pos + dir * want)
 		f.moved = true
+
+
+## A clever fighter comes in from the side that leaves the pond, the wall or the table behind you.
+func _herd(foe, dir: Vector2) -> Vector2:
+	var best := Vector2.ZERO
+	var bd := 5.0
+	for what in [Arena.WATER, Arena.WALL, Arena.TABLE, Arena.TREE]:
+		var t = arena.nearest(foe.pos, what, bd)
+		if t != null:
+			best = foe.pos - (Vector2(t) + Vector2(0.5, 0.5))
+			bd = best.length()
+	if best.length() < 0.1:
+		return dir
+	return dir.rotated(clampf(dir.angle_to(best), -1.2, 1.2))
+
+
+## Which places are worth walking to: where a secret comes true, or behind somebody's back.
+func _walks(f, foe, fx: Dictionary) -> Array:
+	var out: Array = []
+	var techs := usable_techs(f)
+	var here := {}
+	for t in techs:
+		here[t.id] = awake(t, fx).size()
+	for p in places(f):
+		if p.id == "close" or f.atb < p.cost:
+			continue
+		var was: Vector2 = f.pos
+		f.pos = p.to
+		var there := facts(f, foe)
+		f.pos = was
+		var w := 0.0
+		for t in techs:
+			w += 0.6 * maxi(0, awake(t, there).size() - int(here[t.id]))
+		match p.id:
+			"behind": w += 0.3 * f.wits
+			"back": w += 0.4 if f.root < 40.0 or f.heart < 40.0 else 0.0
+			_: w += 0.15 * f.wits
+		out.append([w / (1.0 + float(f.used.get("@walk", 0))), {"type": "move", "id": p.id, "target": foe}])
+	return out
+
+
+## 讓招: in a duel or a spar, a senior two realms up lets a junior have the first moves, so nobody is
+## beaten before they have done anything. The proud give three. Hatred gives none.
+func gives_way(f) -> bool:
+	if b.mode == "hunt" or f.kind == "beast" or f.hp < f.max_hp * 0.5:
+		return false
+	var foes: Array = b.foes(f)
+	if foes.size() != 1 or foes[0].kind == "beast" or f.realm < foes[0].realm + 2:
+		return false
+	var foe = foes[0]
+	var fx := facts(f, foe)
+	var give := 3 if fx.has("me:proud") else 1
+	var waited := int(f.used.get("@waited", 0))
+	if fx.has("grudge") or foe.turns >= give or waited >= 10:
+		return false
+	if waited == 0:
+		b.say("%s puts one hand behind their back. \"%s. I will not strike before that.\"" % [f.name,
+			"Three moves" if give == 3 else "You first"], "trick", {"target": f.id})
+	f.used["@waited"] = waited + 1
+	f.atb = minf(f.atb, 40.0)
+	return true
 
 
 func do_trick(f, c: Dictionary) -> void:
@@ -1254,6 +1321,8 @@ func landed(a: Dictionary, target, part, dmg: float, blocked: bool) -> void:
 	elif att.kind == "beast":
 		root = 26.0
 		push = 2.4 if "rush" in a.tags else (1.6 if "heavy" in a.tags else 0.6)
+	if not blocked and dmg > target.max_hp * 0.04 and target.kind == "disciple":
+		push = maxf(push, 0.7)          # a clean blow always moves you
 	# Drunk on wet stones, one leg in the air: footing is what the ground says it is.
 	if about(target).has("slick"):
 		root *= 1.3
@@ -1425,7 +1494,8 @@ func ai_choice(f, foe) -> Dictionary:
 		if f.atb < minf(f.cap, 100.0):
 			continue
 		var w := 1.2 * float(t.dmg) * 100.0 / cost + float(t.get("root", Data.row("strikes", t.strike).get("root", 0))) * 0.01
-		w /= 1.0 + 0.6 * int(f.tried.get(t.id, 0))
+		w /= 1.0 + 1.0 * int(f.tried.get(t.id, 0))
+		w *= 1.0 + 0.15 * (int(t.get("tier", 1)) - 1)
 		w *= 1.0 + 0.5 * awake(t, fx).size()       # they wait for the rain, too
 		if foe.flaws.has(t.id):
 			w *= 0.6
@@ -1442,6 +1512,7 @@ func ai_choice(f, foe) -> Dictionary:
 		var w: float = float(t.ai) * trick_odds(f, foe, t) / 100.0 * (0.32 if b.mode == "hunt" else 0.5)
 		w /= 1.0 + 1.5 * int(f.used.get(t.id, 0))
 		choices.append([w, {"type": "trick", "id": t.id, "target": foe}])
+	choices.append_array(_walks(f, foe, fx))
 	if choices.is_empty():
 		return {}
 	var total := 0.6
