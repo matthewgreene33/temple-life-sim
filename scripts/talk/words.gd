@@ -3,6 +3,7 @@ extends RefCounted
 ## so the temple works through all of them before one comes back. Only spoken() moves that on, so
 ## the preview a player reads is exactly what gets said.
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const PAST := ["Saw", "Was", "Got", "Lost", "Beat", "Took", "Set", "Put", "Swear", "Went", "Woke", "Found", "Told", "Heard", "Had", "Stood", "Dreamt", "Became", "Fell", "Kept", "Won", "Gave", "Made", "Ate", "Fought", "Cannot", "Caught", "Spent", "Wrote", "Read", "Began", "Ran", "Hid", "Sat", "Slept", "Built", "Left", "Met", "Rubbed", "Tended"]
@@ -210,6 +211,9 @@ func action(a: Dictionary, doer, asker, sp, li) -> String:
 		"back": return "stand on %s side" % ("my" if me == "me" else ("your" if me == "you" else me + "’s"))
 		"rest": return "go and rest"
 		"physician": return "tell the physician about %s" % who
+		"form":
+			var form: Dictionary = Learning.find(sim, doer, str(a.get("id", ""))) if doer != null and str(a.get("id", "")) != "" else {}
+			return "teach %s %s" % [me, form.name if not form.is_empty() else "one of the techniques"]
 		"spar": return "spar with %s" % me
 		"swear": return "swear it before Heaven"
 		"stay": return "stay a little longer"

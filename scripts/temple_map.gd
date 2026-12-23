@@ -567,6 +567,10 @@ func spare_plot_tiles() -> Array:
 	return out
 
 
+## Things a fight has knocked from one tile to another: old tile -> new tile.
+var moved := {}
+
+
 func _rebuild_courtyard_list() -> void:
 	courtyard_tiles.clear()
 	for y in temple_h:

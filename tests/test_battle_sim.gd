@@ -71,21 +71,29 @@ func test_f6_opens_it_over_the_temple_and_every_quick_setup_plays_out() -> void:
 				assert_true(node is Node2D and node.beast_name != "", "%s: the beast is a real generated Beast" % which)
 		var done := false
 		var aimed := false
-		for i in 4000:
-			bs._process(0.25)
-			# A cultivator can spend 100 qi before the full 500-qi bar.
-			# Play the preset using that actual button instead of waiting helplessly.
-			if not aimed and bs.need.is_empty() and bs._strike_btn.visible:
-				bs._strike_now()
-			if not bs.need.is_empty():
-				if bs.need["need"] == "done":
-					done = true
-					break
-				if bs.need["need"] == "turn" and not aimed:
-					aimed = true
-					_aim_with_the_mouse(bs, which)
-					continue
-				bs._auto_answer()
+		# A stronger fighter can fairly knock the player out in one blow, so fight again if that happens.
+		for attempt in 4:
+			if attempt > 0:
+				bs._preset(which)
+				bs.start_fight()
+			done = false
+			for i in 4000:
+				bs._process(0.25)
+				# A cultivator can spend 100 qi before the full 500-qi bar.
+				# Play the preset using that actual button instead of waiting helplessly.
+				if not aimed and bs.need.is_empty() and bs._strike_btn.visible:
+					bs._strike_now()
+				if not bs.need.is_empty():
+					if bs.need["need"] == "done":
+						done = true
+						break
+					if bs.need["need"] == "turn" and not aimed:
+						aimed = true
+						_aim_with_the_mouse(bs, which)
+						continue
+					bs._auto_answer()
+			if aimed or not done:
+				break
 		assert_true(aimed, "%s: the player got a turn to aim" % which)
 		assert_true(done, "%s: the fight reaches an end" % which)
 	bs._unhandled_input(_key(KEY_F6))
@@ -125,35 +133,40 @@ func test_with_qi_to_spare_you_may_chain_a_combo_or_pass() -> void:
 	var sim = H.start(tree, 779)
 	var bs = sim.battle_sim
 	bs.open()
-	bs._preset("core")
-	bs.start_fight()
-	var me = bs.battle.fighters.filter(func(f): return f.control == "player")[0]
 	var combos := 0
 	var passed := false
-	for i in 8000:
-		bs._process(0.1)
-		if bs.need.is_empty():
-			if me.atb >= 260.0 and bs._strike_btn.visible:
-				bs._strike_now()
-			continue
-		if bs.need["need"] == "done":
-			break
-		if bs.need["need"] == "turn" and bs._turn.get("step", "") == "combo":
-			combos += 1
-			assert_true(me.atb >= 100.0, "a combo is offered only with 100 qi left (%d)" % me.atb)
-			if combos == 1:
-				bs._unhandled_input(_key(KEY_SPACE))
-				assert_eq(bs._turn.get("step", ""), "action", "Space continues the combo into the move menu")
-				bs._auto_answer()
-			else:
-				var before: float = me.atb
-				bs._pass_turn()
-				assert_true(bs.need.is_empty(), "passing hands the fight back to the bars")
-				assert_eq(me.atb, before, "passing keeps the qi")
-				passed = true
+	# A lucky blow can end a beast fight before the second combo comes up, so fight again if it does.
+	for attempt in 4:
+		combos = 0
+		bs._preset("core")
+		bs.start_fight()
+		var me = bs.battle.fighters.filter(func(f): return f.control == "player")[0]
+		for i in 8000:
+			bs._process(0.1)
+			if bs.need.is_empty():
+				if me.atb >= 260.0 and bs._strike_btn.visible:
+					bs._strike_now()
+				continue
+			if bs.need["need"] == "done":
 				break
-			continue
-		bs._auto_answer()
+			if bs.need["need"] == "turn" and bs._turn.get("step", "") == "combo":
+				combos += 1
+				assert_true(me.atb >= 100.0, "a combo is offered only with 100 qi left (%d)" % me.atb)
+				if combos == 1:
+					bs._unhandled_input(_key(KEY_SPACE))
+					assert_eq(bs._turn.get("step", ""), "action", "Space continues the combo into the move menu")
+					bs._auto_answer()
+				else:
+					var before: float = me.atb
+					bs._pass_turn()
+					assert_true(bs.need.is_empty(), "passing hands the fight back to the bars")
+					assert_eq(me.atb, before, "passing keeps the qi")
+					passed = true
+					break
+				continue
+			bs._auto_answer()
+		if passed:
+			break
 	assert_true(combos >= 2, "a cultivator with a deep bar was offered a combo (%d)" % combos)
 	assert_true(passed, "and could pass")
 	bs.close()

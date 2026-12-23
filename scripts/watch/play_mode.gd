@@ -12,6 +12,7 @@ extends Node
 ##   _ready (create), speed()/set_speed() (skip and cap), _move_camera(), _unhandled_input(),
 ##   log_event() (on_event + entry_visible), set_all_seeing() (allows_all_seeing).
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const TrainingStations = preload("res://scripts/training_stations.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
@@ -632,6 +633,8 @@ func _journal_player_pose(aborted: bool) -> void:
 func _held_direction() -> Vector2:
 	# Free movement: any of eight ways (two keys at once walk diagonally), in pixels.
 	var v := Vector2.ZERO
+	if sim.get_viewport().gui_get_focus_owner() is LineEdit:
+		return v      # they are typing a name, not walking
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 		v.y -= 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
@@ -758,6 +761,10 @@ func handle_input(event: InputEvent) -> bool:
 		KEY_E:
 			if not watch:
 				sim.ui.toggle_inventory()
+			return true
+		KEY_U:
+			if not watch:
+				sim.ui.toggle_kungfu()
 			return true
 		KEY_P:
 			set_watch(not watch)
@@ -921,6 +928,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
 			if not watch and sim.lineage != null:
+				add.call(title, "Your kung fu", func(): sim.ui.toggle_kungfu())
 				add.call(title, "Meditate here", func(): _toast(sim.lineage.player_meditate(player, false)))
 				add.call(title, "Force your qi (fast, risky)", func(): _toast(sim.lineage.player_meditate(player, true)))
 				var held: Dictionary = sim.lineage.manual_held_by(player)
@@ -2214,6 +2222,16 @@ func _lessons_from(t) -> Array:
 	return t.techniques.filter(func(id): return not player.techniques.has(id) and sim.cultivation.meets(player, sim.cultivation.by_id[id], 0.0))
 
 
+## An hour in the yard over a technique of your own (scripts/kungfu/learning.gd).
+func _make_technique(pieces: Dictionary, title: String) -> void:
+	var wrong := Learning.problem(sim, player, pieces)
+	if wrong != "" or player.is_down() or player.fight != null:
+		_toast(wrong if wrong != "" else "Not now.")
+		return
+	player._abort()
+	player._start("train", Learning.MAKE_MINS, "Working out a technique of your own", func(): Learning.invent(sim, player, pieces, title))
+
+
 func _do_lesson(t) -> void:
 	var ls := _lessons_from(t)
 	if ls.is_empty():
@@ -3082,6 +3100,10 @@ func _exec(c: String, a: Array):
 			_do_pickpocket(_who(a[0]))
 		"spar":
 			_do_spar(_who(a[0]))
+		"kungfu_carry":
+			player.kungfu_carry = Array(a[0]).map(func(id): return str(id))
+		"kungfu_make":
+			_make_technique(Dictionary(a[0]), str(a[1]))
 		"lesson":
 			_do_lesson(_who(a[0]))
 		"confront":

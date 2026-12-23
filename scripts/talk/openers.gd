@@ -2,6 +2,7 @@ extends RefCounted
 ## Why a computer character starts talking. Unfinished business first, then what is on their mind,
 ## then small talk that fits who they are. Every opener is a line the player could have built.
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 
 var sim
@@ -284,6 +285,23 @@ func idle(a, b) -> Array:
 		if float(a.skills.get(k, 0.0)) - float(b.skills.get(k, 0.0)) > 0.25 and warm > 0.0:
 			put.call(0.25 * a.tv("kindness"), one({"i": "teach", "skill": k}))
 			break
+	# Kung fu: wanting what somebody else can do, and passing on what you can.
+	if a.tv("diligence") + a.tv("ambition") > 1.0 and warm > -0.1:
+		var wish: Array = Learning.heard_of(sim, b, a)
+		if not wish.is_empty():
+			# A stranger asks for something small. A friend asks for the good one.
+			for f in wish:
+				if a.kungfu_half.has(f.id):
+					wish = [f]        # finish what you started
+			var act := {"a": "form", "id": wish.front().id if warm > 0.4 else wish.back().id}
+			var ask := {"i": "request", "act": act}
+			if warm < 0.25 and a.coins > 1:
+				ask = {"i": "bargain", "give": {"a": "coin", "n": 2}, "get": act}
+			put.call((0.8 if a.kungfu_half.has(act.id) else 0.35) * (a.tv("diligence") + a.tv("ambition")), one(ask))
+	if warm > 0.3 and a.tv("kindness") > 0.5:
+		var gift: Dictionary = Learning.meant(sim, a, b, "")
+		if not gift.is_empty() and Learning.price(sim, a, b, gift) < 0.3:
+			put.call(0.35 * a.tv("kindness"), one({"i": "offer", "give": {"a": "form", "id": gift.id}}))
 	if a.tv("loyalty") > 0.7 and a.tv("courage") > 0.6:
 		put.call(0.1, one({"i": "rally", "cause": {"id": "for_work" if a.job != "" else "for_temple"}}, 1, 2))
 	# Simple curiosity.

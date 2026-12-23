@@ -100,6 +100,8 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	if d.down:
 		h += "[color=#ff8080][b]DOWN[/b][/color]: cannot stand\n"
 	var wr: Array = []
+	for part in d.lost:
+		h += "[color=#e08070]Lost their %s on day %d. It will not grow back.[/color]\n" % [d.LIMB_NAMES[part], int(d.lost[part])]
 	for k in d.wounds.keys():
 		var v: float = float(d.wounds[k])
 		if v > 0.03:

@@ -589,6 +589,8 @@ func _end_fight(f: Dictionary, winner, loser) -> void:
 	fights.erase(f)
 	var a = f["a"]
 	var b = f["b"]
+	if f.get("atb") != null:
+		f["atb"].conclude()
 	a.leave_fight()
 	b.leave_fight()
 	if f["kind"] == "spar":
@@ -883,8 +885,11 @@ func _pick_target(targets: Array):
 ## leaves, then a battle minute is fought and written back (live_battle.gd).
 func _beast_battle_minute(fighting: Array) -> void:
 	if beast_battle != null and (beast_battle.over() or beast_battle.fighter_of(beast) == null or not beast_battle.fighter_of(beast).alive()):
+		beast_battle.conclude()
 		beast_battle = null
 	if fighting.is_empty():
+		if beast_battle != null:
+			beast_battle.conclude()
 		beast_battle = null
 		return
 	if beast_battle == null:
@@ -903,6 +908,8 @@ func _beast_battle_minute(fighting: Array) -> void:
 			beast_battle.real.erase(f.id)
 			beast_battle.add(d, "ally")
 	beast_battle.step_minute()
+	if beast_battle.over():
+		beast_battle.conclude()
 
 
 ## The battle view took the beast fight over and wrote its result back: the live battle is

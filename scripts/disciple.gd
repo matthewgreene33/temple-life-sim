@@ -99,6 +99,21 @@ const LIMB_NAMES := {"head": "head", "eyes": "eyes", "torso": "ribs", "arm_l": "
 	"leg_l": "left leg", "leg_r": "right leg"}
 
 
+var lost := {}                 # limbs cut off for good: part -> day it happened
+
+
+## Cut off, not just hurt: it never grows back.
+func lose_limb(part: String) -> void:
+	if not limbs.has(part) or lost.has(part):
+		return
+	lost[part] = sim.day() if sim != null else 0
+	limbs[part] = 1.0
+	mood = maxf(-1.0, mood - 0.4)
+	add_memory("Lost my %s in a fight. I still feel it." % LIMB_NAMES[part], 1.0)
+	if sim != null:
+		sim.log_event("%s has lost their %s. It will not grow back." % [sim.link(self), LIMB_NAMES[part]], true)
+
+
 func limb(part: String) -> float:
 	return float(limbs.get(part, 0.0))
 
@@ -165,6 +180,14 @@ var qi := 0.0                  # progress through the current layer, 0..1
 var meridians := 1.0           # second health bar for cultivation (systems-map.md §6)
 var techniques: Array = []     # technique ids
 var tech_progress := {}        # technique id -> 0..1 (half-learned)
+var kungfu_seen := {}          # technique id -> times watched (scripts/kungfu/flow.gd)
+var kungfu_flaws := {}         # technique id -> true once they see through it
+var kungfu_stolen: Array = []  # techniques copied by watching
+var kungfu_learned: Array = [] # techniques they were taught or made themselves (scripts/kungfu/learning.gd)
+var kungfu_half := {}          # technique id -> {p, tech, from, day}: lessons not finished yet
+var kungfu_carry: Array = []   # ids they chose to bring to a fight; empty means their best
+var kungfu_heir := -1          # who they are passing a Heaven technique to
+var kungfu_made_day := -1      # the last day they made one of their own
 var deviation := {}            # {kind: "wild"/"rampage", left: minutes}
 var teach_acc := 0.0
 var treated_day := 0
@@ -548,6 +571,8 @@ func _heal(m: float) -> void:
 			continue   # bleeding out: only a healer can turn this around
 		wounds[k] = maxf(0.0, float(wounds[k]) - float(rates[k]) * m * mult)
 	for part in limbs.keys():
+		if lost.has(part):
+			continue
 		limbs[part] = maxf(0.0, float(limbs[part]) - 0.00025 * m * mult)   # a broken arm takes days
 	if down and health() > 0.35:
 		down = false
@@ -775,7 +800,7 @@ func _walk(m: float) -> void:
 		if not detour.is_empty():
 			path = detour
 	var hurry := 1.35 if pursuing and not approach_case.is_empty() and map.in_view(tile, approach_target.tile) else 1.0
-	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry
+	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry * (0.55 if lost.has("leg_l") or lost.has("leg_r") else 1.0)
 	if burden != "" and sim.get("cultivation") != null:
 		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
 	# Walk in pixels along the tile path, steering round other people (see _step_toward). The

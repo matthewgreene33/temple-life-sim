@@ -99,7 +99,7 @@ func test_npc_reaction_and_disarm_use_physical_inventory() -> void:
 	b.disarm(f, "disarmed")
 	assert_true(g.ground_at(enemy.tile).has(blade), "disarm put the same sword on the ground")
 	assert_false(R.has_sword(f), "no sword available")
-	assert_eq(b.ai_choice(f).type, "kungfu", "AI cannot recover a phantom blade")
+	assert_true(b.ai_choice(f).type in ["kungfu", "tech", "trick"], "AI cannot recover a phantom blade")
 	g.receive(enemy, g.make("hatchet"))
 	assert_eq(b.ai_choice(f).type, "tool", "NPC chooses the held hatchet")
 	b.mode = "spar"

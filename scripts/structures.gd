@@ -22,6 +22,7 @@ extends Node2D
 ## closes, sim.weather.storm_strength() for storms. The fire system calls burn_tile itself.
 
 signal structure_changed(tile: Vector2i, broken: bool, cause: String)
+signal debris_changed
 signal roof_changed
 
 const TempleMap = preload("res://scripts/temple_map.gd")
@@ -267,6 +268,56 @@ func damage_tile(t: Vector2i, amount: float, cause: String = "blow", by = null) 
 	return false
 
 
+## A fight sent this piece of furniture flying and it broke where it landed. The Hall of Works
+## mends it like anything else; until then the place where it stood is empty.
+func wreck(t: Vector2i, landed: Vector2i, part_name: String, mat: String) -> void:
+	if not map.objects.has(t):
+		return
+	if not parts.has(t):
+		_add_part(t, mat, 0.6, "furniture", part_name)
+	var p: Dictionary = parts[t]
+	if p["broken"]:
+		return
+	p["hp"] = 0.0
+	p["broken"] = true
+	p["cracked"] = true
+	if map.kind[map.idx(t)] == TempleMap.SOLID:
+		p["opened"] = true
+		map.kind[map.idx(t)] = _floor_beside(t)
+		map.astar.set_point_solid(t, not map.walkable(t))
+	add_debris(landed, 0.7, mat)
+	sim.log_event("The %s is smashed to splinters in the fight." % part_name, true)
+	structure_changed.emit(t, true, "fight")
+
+
+## A fight sent this thing flying and it landed in one piece. It stands there from now on.
+func shift_object(from: Vector2i, to: Vector2i) -> void:
+	if not map.objects.has(from) or map.objects.has(to) or not map.walkable(to):
+		return
+	map.objects[to] = map.objects[from]
+	map.objects.erase(from)
+	map.moved.erase(to)
+	map.moved[from] = to
+	var kind: int = map.kind[map.idx(from)]
+	map.kind[map.idx(from)] = _floor_beside(from) if kind == TempleMap.SOLID else kind
+	if kind == TempleMap.SOLID:
+		map.kind[map.idx(to)] = kind
+	if parts.has(from):
+		parts[to] = parts[from]
+		parts.erase(from)
+	for t in [from, to]:
+		map.astar.set_point_solid(t, not map.walkable(t))
+	structure_changed.emit(to, false, "moved")
+
+
+## What the ground is under a solid thing: the same as beside it.
+func _floor_beside(t: Vector2i) -> int:
+	for off in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+		if map.in_bounds(t + off) and map.kind[map.idx(t + off)] in [TempleMap.GROUND, TempleMap.FLOOR]:
+			return map.kind[map.idx(t + off)]
+	return TempleMap.GROUND
+
+
 func burn_tile(t: Vector2i, heat: float) -> bool:
 	return damage_tile(t, heat, "fire")
 
@@ -438,6 +489,7 @@ func add_debris(t: Vector2i, amount: float, mat: String) -> void:
 	d["amount"] = minf(1.0, float(d["amount"]) + amount)
 	d["mat"] = mat
 	debris[t] = d
+	debris_changed.emit()
 	# Rubble is dusty: it powders the floor it lands on.
 	if map.is_indoor_floor(t):
 		var i: int = map.idx(t)
@@ -875,6 +927,10 @@ func repair_tile(t: Vector2i, quality: float, _by = null) -> bool:
 		p["broken"] = false
 		if p["kind"] in ["wall", "outer", "gate", "screen"]:
 			_open_tile(t, false)
+		elif p.has("opened"):
+			p.erase("opened")
+			map.kind[map.idx(t)] = p["orig_kind"]
+			map.astar.set_point_solid(t, true)
 		structure_changed.emit(t, false, "repair")
 	elif was_cracked and not p["cracked"]:
 		structure_changed.emit(t, false, "repair")
@@ -949,6 +1005,7 @@ func _cleared(d, t: Vector2i) -> void:
 			stock[key] = float(stock[key]) + take * 0.25
 			if a - take <= 0.02:
 				debris.erase(n)
+				debris_changed.emit()
 			else:
 				debris[n]["amount"] = a - take
 	if salvaged > 0.0:
@@ -1065,6 +1122,7 @@ func player_repair(t: Vector2i) -> void:
 		var mat: String = debris[t]["mat"]
 		stock[MATERIALS[mat]["stock"]] = float(stock[MATERIALS[mat]["stock"]]) + float(debris[t]["amount"]) * 0.25
 		debris.erase(t)
+		debris_changed.emit()
 		sim.log_event("You clear the rubble by hand.", true)
 
 

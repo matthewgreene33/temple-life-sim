@@ -117,6 +117,31 @@ static func place(map, rng: RandomNumberGenerator, theme: String, wealth: float)
 		if _lantern_clearance(map, t) and map.place_lantern_span(t, need):
 			strings += 1
 			placed += 2
+	return placed + _tea_corners(map, try)
+
+
+## A few tea tables out in the open, each with a bench and a water jar beside it. People gossip
+## here, and a fight here has something to kick. Placed last and without dice, so nothing else moves.
+static func _tea_corners(map, try: Callable) -> int:
+	var placed := 0
+	var corners: Array = []
+	for t in map.courtyard_tiles.duplicate():
+		if corners.size() >= 4:
+			break
+		var clear := not corners.any(func(c): return Vector2(c).distance_to(Vector2(t)) < 10.0)
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				var n: Vector2i = t + Vector2i(x, y)
+				clear = clear and map.walkable(n) and map.room_at(n) == "courtyard" and not map.objects.has(n)
+			if not clear:
+				break
+		if not clear or not try.call(t, "tea_table"):
+			continue
+		corners.append(t)
+		placed += 1
+		for row in [[Vector2i(0, 2), "bench"], [Vector2i(2, -1), "jar"]]:
+			if try.call(t + row[0], row[1]):
+				placed += 1
 	return placed
 
 

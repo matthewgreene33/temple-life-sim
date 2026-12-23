@@ -109,6 +109,7 @@
     "ghost": ["{text}", "Something cold walk the halls. {text}"],
     "letter": ["{text}"],
     "confession": ["{text}"],
+    "kungfu": ["{text}", "The one who hold the brush was there. {text}", "Nobody believe this later, but: {text}"],
     "generic": ["{text}"]
   },
 

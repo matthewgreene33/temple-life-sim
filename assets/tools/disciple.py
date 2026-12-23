@@ -106,6 +106,80 @@ ATTACKS['empty'] = [dict(_EMPTY, aL=(62, 40), aR=(30, 100)), dict(_EMPTY, aL=(66
 # bare-handed guard between blows: lead hand out, rear fist by the chin, a light bounce
 ATTACKS['fist_guard'] = [dict(L=(30, 40), R=(-28, 12), aL=(72, 48), aR=(46, 108), lean=6 + d)
                          for d in (0, 0.8, 1.5, 0.8, 0)]
+# Contextual kung fu (docs/kungfu.md): battle-view poses only (build_battle.py). A technique is
+# drawn from its pieces: its stance's held pose, then its strike's. Extra keys: air (feet leave
+# the ground, sprite px), tilt (deg, sideways lean), oL/oR (deg, arm swung out to its own side).
+def _hold(a, b):
+    return [a, a, b, b, a]
+
+
+_LOW = dict(L=(78, 92), R=(-30, 40))
+_ONE = dict(L=(2, 4), R=(78, 112))
+_SIT = dict(L=(88, 84), R=(76, 96))
+ATTACKS.update({
+    # --- stances, armed or not
+    'st_horse': _hold(dict(_HORSE, aL=(62, 62), aR=(28, 100), blade=10), dict(_HORSE, aL=(66, 56), aR=(28, 100), blade=14, lean=6)),
+    'st_crane': _hold(dict(_ONE, aL=(10, 22), aR=(14, 26), oL=100, oR=112, blade=-24, lean=-2),
+                      dict(_ONE, aL=(12, 14), aR=(16, 18), oL=112, oR=122, blade=-32, lean=-3)),
+    'st_tiger': _hold(dict(_LOW, aL=(74, 40), aR=(58, 70), oL=26, oR=26, blade=70, lean=24),
+                      dict(_LOW, aL=(80, 34), aR=(54, 76), oL=26, oR=26, blade=74, lean=28)),
+    'st_snake': _hold(dict(L=(56, 104), R=(-8, 62), aL=(96, 26), aR=(36, 112), blade=84, lean=12),
+                      dict(L=(56, 104), R=(-8, 62), aL=(106, 8), aR=(36, 112), blade=90, lean=8)),
+    'st_mantis': _hold(dict(L=(48, 20), R=(28, 82), aL=(96, 72), aR=(80, 96), blade=40, lean=2),
+                       dict(L=(48, 20), R=(28, 82), aL=(90, 84), aR=(86, 88), blade=44, lean=4)),
+    'st_drunk': _hold(dict(L=(26, 30), R=(-6, 26), aL=(84, 70), aR=(46, 60), oR=40, blade=120, lean=-12, tilt=15),
+                      dict(L=(8, 30), R=(14, 20), aL=(70, 86), aR=(56, 40), oR=30, blade=100, lean=8, tilt=-16)),
+    'st_immortal': _hold(dict(L=(58, 14), R=(34, 92), aL=(86, 4), aR=(158, 18), blade=78, lean=-4),
+                         dict(L=(58, 14), R=(34, 92), aL=(88, 0), aR=(162, 14), blade=82, lean=-2)),
+    # --- strikes, bare-handed
+    'spin_kick': [_K(tilt=8), dict(L=(14, 40), R=(30, 90), aL=(80, 60), aR=(20, 40), oL=50, oR=50, lean=6, air=3),
+                  dict(L=(30, 100), R=(96, 4), sR=(22, 16), aL=(60, 30), aR=(40, 20), oL=70, oR=70, lean=-16, air=9),
+                  dict(L=(20, 80), R=(84, 14), sR=(30, 20), aL=(60, 40), aR=(40, 30), oL=60, oR=60, lean=-12, air=6), _K()],
+    'fly_kick': [dict(L=(70, 100), R=(20, 70), aL=_GC, aR=_GC, lean=16), dict(L=(60, 110), R=(20, 90), aL=(60, 60), aR=(40, 80), lean=4, air=8),
+                 dict(L=(46, 124), R=(92, 0), aL=(70, 60), aR=(-30, 20), lean=-20, air=13),
+                 dict(L=(46, 120), R=(90, 2), aL=(70, 60), aR=(-30, 20), lean=-20, air=9), _K(lean=6)],
+    'flurry': [_K(aL=(88, 0), aR=_GC, lean=8), _K(aL=_GC, aR=(96, 0), lean=10), _K(aL=(74, 6), aR=_GC, lean=10),
+               _K(aL=_GC, aR=(88, 0), lean=12), _K(aL=(60, 40), aR=(60, 60))],
+    'point': [_K(aR=(70, 110), lean=-4), _K(aR=(80, 70), aL=_GC), dict(_DEEP, aL=(-30, 20), aR=(98, 0), lean=12),
+              dict(_DEEP, aL=(-30, 20), aR=(96, 2), lean=12), _K()],
+    'elbow': [_K(aR=(40, 120), lean=-6), dict(_BOW, aL=(80, 60), aR=(70, 130), lean=6), dict(_DEEP, aL=(70, 80), aR=(98, 142), lean=22),
+              dict(_DEEP, aL=(70, 80), aR=(92, 142), lean=20), _K()],
+    'claw': [_K(aL=(130, 30), aR=(140, 40), oR=20, lean=-8), _K(aL=(110, 30), aR=(120, 20), oR=16),
+             dict(_LOW, aL=(70, 20), aR=(76, 6), lean=28), dict(_LOW, aL=(40, 40), aR=(36, 20), lean=30), _K(lean=8)],
+    # --- strikes with a blade
+    'low_cut': [_K(aR=(60, 60), blade=40, lean=6), dict(L=(70, 118), R=(20, 70), aL=_G, aR=(60, 20), blade=100, lean=20),
+                dict(L=(76, 124), R=(10, 76), aL=(30, 60), aR=(46, 0), blade=112, lean=28),
+                dict(L=(76, 124), R=(10, 76), aL=(30, 60), aR=(20, 0), oR=20, blade=122, lean=26), _K(aR=(40, 60), blade=50)],
+    'leap_cut': [dict(L=(70, 100), R=(20, 70), aL=_G, aR=(100, 60), blade=0, lean=16),
+                 dict(L=(56, 110), R=(10, 90), aL=(80, 60), aR=(165, 20), blade=-50, lean=-10, air=11),
+                 dict(L=(60, 90), R=(-10, 70), aL=(60, 60), aR=(110, 0), blade=80, lean=16, air=9),
+                 dict(_DEEP, aL=_GC, aR=(60, 0), blade=130, lean=24), _K(aR=(40, 60), blade=50)],
+    'flick': [_K(aR=(60, 80), blade=80), _K(aR=(80, 30), blade=100, lean=6), dict(_DEEP, aL=(20, 100), aR=(92, 0), blade=70, lean=8),
+              dict(_DEEP, aL=(20, 100), aR=(104, 0), blade=36, lean=4), _K(aR=(50, 60), blade=40)],
+    # --- answers and mishaps
+    'sway': [_K(lean=-6), _K(aL=(60, 40), aR=(-10, 30), lean=-30), _K(aL=(66, 30), aR=(-24, 20), lean=-46),
+             _K(aL=(66, 30), aR=(-24, 20), lean=-46), _K(lean=-10)],
+    'duck': [_K(blade=60), dict(_LOW, aL=(80, 90), aR=(40, 100), lean=30, blade=80), dict(L=(98, 130), R=(30, 118), aL=(90, 90), aR=(30, 100), lean=40, blade=90),
+             dict(L=(98, 130), R=(30, 118), aL=(90, 90), aR=(30, 100), lean=40, blade=90), _K(blade=60)],
+    'hop': [dict(L=(70, 100), R=(30, 80), aL=_G, aR=_G, lean=14, blade=60), dict(L=(80, 120), R=(60, 120), aL=(80, 40), aR=(70, 40), oL=40, oR=40, lean=6, air=10, blade=40),
+            dict(L=(88, 128), R=(76, 128), aL=(90, 30), aR=(80, 30), oL=60, oR=60, lean=6, air=15, blade=30),
+            dict(L=(60, 90), R=(40, 90), aL=(80, 30), aR=(70, 30), oL=50, oR=50, lean=6, air=8, blade=40), _K(blade=60)],
+    'parry': [_K(blade=40), _K(aL=(100, 80), aR=(104, 70), blade=20, lean=-4), _K(aL=(112, 70), aR=(118, 60), blade=8, lean=-8),
+              _K(aL=(112, 70), aR=(118, 60), blade=8, lean=-8), _K(blade=40)],
+    'catch': [_K(), _K(aL=(100, 50), aR=(100, 50), oL=30, oR=30), dict(_BOW, aL=(108, 26), aR=(108, 26), lean=-4),
+              dict(_BOW, aL=(108, 26), aR=(108, 26), lean=-4), _K()],
+    'fling': [_K(aR=(-30, 40), lean=-6, blade=60), dict(_LOW, aL=_G, aR=(10, 10), lean=26, blade=100), dict(_BOW, aL=_GC, aR=(110, 0), lean=8, blade=60),
+              dict(_BOW, aL=_GC, aR=(120, 6), lean=4, blade=50), _K(blade=40)],
+    'stagger': _hold(dict(L=(30, 30), R=(-30, 40), aL=(10, 20), aR=(-10, 30), oL=95, oR=70, lean=-24, tilt=12, blade=130),
+                     dict(L=(16, 40), R=(-22, 50), aL=(20, 30), aR=(6, 40), oL=70, oR=95, lean=-14, tilt=-10, blade=140)),
+    'kneel': _hold(dict(L=(88, 88), R=(4, 92), aL=(56, 20), aR=(40, 10), lean=26, blade=170), dict(L=(88, 88), R=(4, 92), aL=(52, 24), aR=(38, 12), lean=32, blade=170)),
+    'sit': _hold(dict(_SIT, aL=(-40, 10), aR=(-46, 6), oL=20, oR=20, lean=-26, blade=100), dict(_SIT, aL=(-36, 10), aR=(-42, 6), oL=20, oR=20, lean=-18, blade=100)),
+    'salute': _hold(dict(L=(4, 4), R=(-4, 4), aL=(72, 72), aR=(72, 72), lean=4, blade=170), dict(L=(4, 4), R=(-4, 4), aL=(76, 66), aR=(76, 66), lean=20, blade=170)),
+})
+BATTLE_STANCES = ['st_horse', 'st_crane', 'st_tiger', 'st_snake', 'st_mantis', 'st_drunk', 'st_immortal']
+BATTLE_BARE = ['palm', 'sweep', 'rising', 'spin_kick', 'fly_kick', 'flurry', 'point', 'elbow', 'claw']
+BATTLE_BLADE = ['rising_cut', 'low_cut', 'leap_cut', 'flick']
+BATTLE_ANSWERS = ['sway', 'duck', 'hop', 'parry', 'catch', 'fling', 'stagger', 'kneel', 'sit', 'salute']
 UNARMED_ATTACKS = ['punch', 'palm', 'kick', 'sweep', 'rising']
 SWORD_ATTACKS = ['slash', 'thrust', 'rising_cut']
 STANCES = ['guard']
@@ -168,6 +242,7 @@ def pose(body, anim, frame, nframes):
         lean = k.get('lean', 0.0)
         if 'blade' in k:
             J['blade_ang'] = k['blade']
+    extra = k if anim in ATTACKS else {}
     ankle_h = 1.9
     hipY = ankle_h + thigh + shin
     # legs (hip -> knee -> ankle), angle +forward (toward +z)
@@ -182,7 +257,7 @@ def pose(body, anim, frame, nframes):
         J['hip' + side], J['knee' + side], J['ankle' + side] = hp, kn, an
     # plant the lowest foot on the ground, snap bob to whole pixels
     low = min(J['ankleL'][1], J['ankleR'][1])
-    bob = round(ankle_h - low)
+    bob = round(ankle_h - low) + extra.get('air', 0)
     for k in list(J):
         if isinstance(J[k], np.ndarray):
             J[k] = J[k] + V(0, bob, 0)
@@ -190,6 +265,9 @@ def pose(body, anim, frame, nframes):
     pelvis = V(0, hipY + 1.0, 0)
     stoop = math.radians(body['stoop'] + lean)
     up = V(0, math.cos(stoop), math.sin(stoop))
+    if extra.get('tilt'):
+        tl = math.radians(extra['tilt'])
+        up = V(math.sin(tl), up[1] * math.cos(tl), up[2])
     chest = pelvis + up * torso + V(0, breathe * 0.45, 0)
     J['pelvis'], J['chest'], J['up'] = pelvis, chest, up
     J['waist'] = pelvis + up * 2.0
@@ -200,11 +278,12 @@ def pose(body, anim, frame, nframes):
         aa, eb = arms[side]
         sh = chest + V(sx * body['sw'], -0.9, 0)
         a = math.radians(aa + body['stoop'] * 0.5)
-        el = sh + np.array([sx * 0.16, -math.cos(a), math.sin(a)]) / 1.013 * upper
+        out = extra.get('o' + side, 0)       # arm swung out to its own side
+        el = sh + _abduct(np.array([sx * 0.16, -math.cos(a), math.sin(a)]), sx, out) / 1.013 * upper
         b = math.radians(aa + eb + body['stoop'] * 0.5)
-        wr = el + np.array([sx * 0.05, -math.cos(b), math.sin(b)]) * fore
+        wr = el + _abduct(np.array([sx * 0.05, -math.cos(b), math.sin(b)]), sx, out) * fore
         J['shoulder' + side], J['elbow' + side], J['wrist' + side] = sh, el, wr
-        J['hand' + side] = wr + np.array([0, -math.cos(b), math.sin(b)]) * 1.1
+        J['hand' + side] = wr + _abduct(np.array([0, -math.cos(b), math.sin(b)]), sx, out) * 1.1
     return J
 
 
