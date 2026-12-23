@@ -80,7 +80,7 @@ func _ready() -> void:
 	_bench = VBoxContainer.new()
 	right.add_child(_bench)
 	_build_bench()
-	z_index = 60      # over the alerts
+	z_index = 1000      # over the passing notices
 	visible = false
 
 
