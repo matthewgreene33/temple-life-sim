@@ -57,6 +57,10 @@ for stance in STANCES:
 for style in eyes.STYLES:
     check(style, eye_style=style, eyes='sapphire')
     check(style, eye_style=style, materials={'eyes': 'jade'}, anim='idle', frame=ANIMS['idle'][0] - 1)
+# big paws stay on the canvas through every animation
+for sp in NATURE:
+    for a, (n, _) in ANIMS.items():
+        check('big paws', 'right', species=sp, paws='big', anim=a, frame=n // 2)
 # every universal material takes on stripes, coat and eyes without crashing
 for m in P.universal():
     check(m, materials={'stripes': m, 'coat': m, 'eyes': m})

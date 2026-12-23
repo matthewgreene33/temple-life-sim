@@ -29,8 +29,8 @@ together before marching. The same three lines would speed up the other creature
 ## Living materials
 
 Thunder, living fire, ice, plague, stone, thicket, living bone, mist and living darkness call the Great Ape's own effect
-functions (`tiger/effects.py`), so they look and move as they do on the Ape. The `flames`, `crystals`, `great_cloud` and
-`orbs` choices are the Ape's too. `cloud` is the cats' own small puff under each paw.
+functions (`tiger/effects.py`), so they look and move as they do on the Ape. The `flames`, `crystals` and `orbs` choices are
+the Ape's too.
 
 ## Eyes
 

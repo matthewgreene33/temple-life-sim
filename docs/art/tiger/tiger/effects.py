@@ -31,10 +31,6 @@ def flame_mane(S, st, B):
         p.update(a=mid + (p['a'] - mid) * .74, b=mid + (p['b'] - mid) * .74, r1=p['r1'] * .74, r2=p['r2'] * .74)
 
 
-def cloud(S, st, B):
-    _on_cat(AA.cloud, S, st, B)
-
-
 def spirit_orbs(S, st, B):
     _on_cat(AA.spirit_orbs, S, st, B)
 

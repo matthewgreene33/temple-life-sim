@@ -50,13 +50,13 @@ MIXED = [
     ('tiger, flowing mane', dict(legs='lion', tail='tufted', mane='flowing')),
 ]
 DRESSED = [
-    ('White Tiger of the West', dict(coat='white', belly='white', build='siberian', ruff='siberian', eyes='ice', marks='king', neck='bell', aura='cloud')),
+    ('White Tiger of the West', dict(coat='white', belly='white', build='siberian', ruff='siberian', eyes='ice', marks='king', neck='bell', paws='big')),
     ('War mount', dict(build='war_beast', back='saddle', guards='bracers', fangs='saber', ruff='guardian', neck='torque', brow='circlet')),
     ('Old master', dict(back='sutras', neck='beads', guards='wraps', mane='sage', build='old_master', coat='maltese', stripes='ash')),
     ('Opera general', dict(back='banners', neck='scarf', marks='king', coat='golden', ruff='sumatran', cloth='blue_cloth')),
     ('The one that got away', dict(back='swords', guards='shackles', marks='scar', ears='torn', fangs='bared', coat='black', belly='smoke', stripes='crimson', eyes='ruby')),
     ('Demon of the pass', dict(coat='vermilion', back='flames', horns='demon', brow='third_eye', aura='orbs', tail='twin', eyes='topaz')),
-    ('Jade antlers', dict(back='crystals', horns='antlers', aura='cloud', coat='white', belly='white', materials={'stripes': 'jade'})),
+    ('Jade antlers', dict(back='crystals', horns='antlers', paws='big', coat='white', belly='white', materials={'stripes': 'jade'})),
     ('Burning stripes', dict(materials={'stripes': 'living_flame'}, coat='black', belly='smoke', horns='jade_horn', aura='pearl')),
     ('Sealed', dict(coat='maltese', belly='smoke', brow='talisman', guards='shackles', neck='beads', eyes='blind', fangs='tusks')),
     ('Living fire lion', dict(species='lion', materials={'coat': 'living_flame'})),
