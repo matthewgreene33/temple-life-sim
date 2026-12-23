@@ -72,7 +72,8 @@ var real := {}
 var _batch := {}
 var _stage_spot: Array = []     # [middle of the fight, camera yaw]
 var _reframe := false           # people have moved: fit the whole fight in view again
-var _build := {}                # the response being built: {feet, hands, voice}
+var _build := {}                # the response being built: {feet, hands, scene, voice}
+var _read := "real"              # whether you answer the blow you see, or wait for the one behind it
 var _live := false              # the fight stands in the live 3D temple view
 var _live_nodes: Array = []     # its fighters (in the 3D view's world, not under this layer)
 var _clash := {}                # the close-up on an incoming blow: {att, def, focus, dist}
@@ -1947,6 +1948,7 @@ func _draw_turn() -> void:
 				_turn["part"] = p
 				_turn["step"] = "confirm"
 				_draw_turn())
+		_draw_feint(tg)
 	elif step == "confirm":
 		var tg = _turn["target"]
 		if _turn["type"] == "disarm":
@@ -1962,12 +1964,25 @@ func _draw_turn() -> void:
 		var row = _flow()
 		var verb: String = "Call on %s" % _turn["partner"].name if _turn["type"] == "team" else ("Sever it" if _turn["type"] == "sever" else "Strike")
 		_opt_button(row, verb, "", true, func():
-			battle.choose_turn({"type": _turn["type"], "target": _turn["target"], "part": _turn.get("part", _turn["target"].parts[0]), "partner": _turn.get("partner"), "tech": _turn.get("tech")})
+			battle.choose_turn({"type": _turn["type"], "target": _turn["target"], "part": _turn.get("part", _turn["target"].parts[0]), "partner": _turn.get("partner"), "tech": _turn.get("tech"), "feint": _turn.get("feint", false)})
 			_resume())
 		_opt_button(row, "Back", "", true, back)
 		return
 	var row2 = _flow()
 	_opt_button(row2, "Back", "", true, back)
+
+
+## An empty blow before the real one (虛招). Only a technique can lie, and only to a person.
+func _draw_feint(tg) -> void:
+	if battle.flow == null or tg.kind == "beast" or _turn.get("tech") == null or _turn.tech.strike == "":
+		_turn["feint"] = false
+		return
+	var btn: Button = H.button("虛  Feint first  (%d more qi)" % int(battle.flow.FEINT_COST))
+	btn.toggle_mode = true
+	btn.set_pressed_no_signal(_turn.get("feint", false))
+	btn.tooltip_text = "Show one blow and land another. Clever answers miss it, but it hits less hard. Anybody who sees through it catches you wide open, and people learn to expect it from you."
+	btn.toggled.connect(func(on): _turn["feint"] = on)
+	_flow().add_child(btn)
 
 
 func _pick_action(a: Dictionary) -> void:
@@ -1987,6 +2002,7 @@ func _pick_action(a: Dictionary) -> void:
 		return
 	_turn["type"] = t
 	_turn["tech"] = a.get("tech")
+	_turn["feint"] = false
 	if t == "trick":
 		if a.targets.size() == 1:
 			battle.choose_turn({"type": "trick", "id": a.id, "target": a.targets[0]})
@@ -2055,6 +2071,9 @@ func _draw_react(a: Dictionary) -> void:
 		note = "%s  %s.  %s" % [str(a.tech.get("hz", "")), a.tech.name, note]
 		if def.flaws.has(a.tech.id) and a.tech.flaw != "":
 			note += "  You have seen through this one: it always ends %s." % KF.row("flaws", a.tech.flaw).story
+	if a.get("cue", false):
+		note += "  虛 Something about this blow is wrong. It may be a feint."
+	_read = "real"
 	_say_decide(note, 14, H.PAPER)
 	var row = _flow()
 	if mine:
@@ -2143,6 +2162,8 @@ func _draw_flow_actions(f, all: Array) -> void:
 
 func _draw_answers(a: Dictionary) -> void:
 	var special: Array = a.options.filter(func(o): return o.type == "kf")
+	if a.get("tech") != null and not a.area and a.att.kind != "beast":
+		_draw_read()
 	if not special.is_empty():
 		_decide.add_child(H.heading("應", "Answers to this blow", 14))
 		var row = _flow()
@@ -2152,24 +2173,45 @@ func _draw_answers(a: Dictionary) -> void:
 				sub += " · you take it too"
 			elif o.take > 0.0:
 				sub += " · some gets through"
-			_opt_button(row, "%s  %s" % [o.hz, o.label], sub + ("" if o.ok else " · not enough qi"), o.ok,
-				func(): battle.choose_reaction(o); _resume())
+			var btn = _opt_button(row, "%s  %s" % [o.hz, o.label], sub + ("" if o.ok else " · not enough qi"), o.ok,
+				func(): battle.choose_reaction(o.merged({"read": _read})); _resume())
+			var made: Array = [0, 1, 2].map(func(i): return KF.row(battle.flow.PARTS[i], o.pieces[i], "answers"))
+			btn.tooltip_text = "A shortcut. Build it yourself from: " + battle.flow.words(" + ".join(made.map(func(r): return r.name)), a.def, a.att, a.fill)
 	if a.options.any(func(o): return o.type == "build"):
 		_decide.add_child(H.heading("變", "Build a response", 14))
 		_draw_builder(a)
 
 
-## Feet, hands and voice: pick one of each and see what they add up to.
+## Do you believe the blow you see? It goes for the answers above and for the one you build.
+func _draw_read() -> void:
+	var line = _flow()
+	line.add_child(H.label("觀 Read", 13, H.GOLD))
+	var btns := {}
+	for r in [["real", "實  It is what it looks like", "Answer the blow you see."],
+			["feint", "虛  It is a feint", "Wait for the blow behind this one. If you are right, they are caught wide open. If you are wrong, you are late."]]:
+		var btn: Button = H.button(r[1])
+		btn.toggle_mode = true
+		btn.set_pressed_no_signal(_read == r[0])
+		btn.tooltip_text = r[2]
+		btn.pressed.connect(func():
+			_read = r[0]
+			for k in btns:
+				btns[k].set_pressed_no_signal(k == _read))
+		line.add_child(btn)
+		btns[r[0]] = btn
+
+
+## Feet, hands, what is around you and voice: pick one of each and see what they add up to.
 func _draw_builder(a: Dictionary) -> void:
 	var rows: Dictionary = battle.flow.builder(a.def, a)
 	for part in rows:
 		if not rows[part].any(func(r): return r.id == _build.get(part, "")):
-			_build[part] = {"feet": "aside", "hands": "cover", "voice": "silent"}[part]
+			_build[part] = {"feet": "aside", "hands": "cover", "scene": "none", "voice": "silent"}[part]
 	var picks := {}
 	var result := H.label("", 14, H.PAPER)
 	var go: Button
 	var refresh := func():
-		var x: Dictionary = battle.flow.built(a.def, a, _build.feet, _build.hands, _build.voice)
+		var x: Dictionary = battle.flow.built(a.def, a, _build)
 		result.text = "%s  %s: %d qi · %s%s" % [x.hz, x.label, int(x.cost), H.chance_word(x.chance),
 			"" if x.take <= 0.05 else (" · some gets through" if x.take < 0.5 else " · most gets through")]
 		for part in picks:
@@ -2179,7 +2221,7 @@ func _draw_builder(a: Dictionary) -> void:
 			b.disabled = not x.ok
 	for part in rows:
 		var line = _flow()
-		line.add_child(H.label({"feet": "足 Feet", "hands": "手 Hands", "voice": "聲 Voice"}[part], 13, H.GOLD))
+		line.add_child(H.label({"feet": "足 Feet", "hands": "手 Hands", "scene": "境 Around you", "voice": "聲 Voice"}[part], 13, H.GOLD))
 		picks[part] = {}
 		for r in rows[part]:
 			var btn: Button = H.button(battle.flow.words(r.name, a.def, a.att, a.fill))
@@ -2189,7 +2231,7 @@ func _draw_builder(a: Dictionary) -> void:
 			picks[part][r.id] = btn
 	_decide.add_child(result)
 	go = _opt_button(_flow(), "出  Do it", "", true, func():
-		battle.choose_reaction({"type": "build", "feet": _build.feet, "hands": _build.hands, "voice": _build.voice})
+		battle.choose_reaction(_build.merged({"type": "build", "read": _read}))
 		_resume())
 	result.set_meta("go", [go])
 	refresh.call()
@@ -2283,6 +2325,12 @@ func _show_flow(e: Dictionary) -> void:
 				var parts: PackedStringArray = str(e.text).split("\"")
 				if parts.size() >= 3:
 					_bark(who, parts[1])
+			if e.kind == "answer" and e.get("feint", false):
+				# The blow you saw stops short, and the real one follows it.
+				var liar = _nodes.get(int(e.def), {}).get("f3d")
+				if liar != null and is_instance_valid(liar):
+					liar.perform("hit" if e.called and e.won else str(e.get("foe_anim", "")))
+				_float(int(e.def), "虛 Seen through!" if e.called and e.won else "虛 A feint!", Color(0.82, 0.66, 1.0))
 			if e.kind == "answer" and not e.get("miss", false):
 				_float(who, "Answered!" if e.won else "Too late!", Color(0.75, 0.9, 1.0) if e.won else Color(1.0, 0.7, 0.6))
 			if e.kind == "trick":
@@ -2733,7 +2781,7 @@ func _on_shade_input(ev: InputEvent) -> void:
 
 func _aim_pick(tg, part: Dictionary) -> void:
 	Sfx.play(self, "swing", -10.0)
-	battle.choose_turn({"type": _turn["type"], "target": tg, "part": part, "partner": _turn.get("partner"), "tech": _turn.get("tech")})
+	battle.choose_turn({"type": _turn["type"], "target": tg, "part": part, "partner": _turn.get("partner"), "tech": _turn.get("tech"), "feint": _turn.get("feint", false)})
 	_resume()
 
 

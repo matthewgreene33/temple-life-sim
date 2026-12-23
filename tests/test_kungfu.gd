@@ -140,10 +140,61 @@ func test_a_built_response_is_judged_by_its_pieces() -> void:
 	var me = b.fighters[0]
 	me.atb = 100.0
 	var a := _blow(b, b.fighters[1], me, Tech.build("horse", "rooted", "sweep", "none", "open_neck"))
-	assert_true(b.flow.built(me, a, "up", "cover", "silent").chance > b.flow.built(me, a, "down", "cover", "silent").chance + 20.0)
+	assert_true(b.flow.built(me, a, {"feet": "up", "hands": "cover"}).chance > b.flow.built(me, a, {"feet": "down", "hands": "cover"}).chance + 20.0)
 	b.pending = a
 	b.choose_reaction({"type": "build", "feet": "up", "hands": "cover", "voice": "laugh"})
 	assert_true(b.events.any(func(e): return e.kind == "answer"))
+
+
+func test_every_ready_made_answer_can_be_built() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	me.atb = 100.0
+	var a := _blow(b, b.fighters[1], me, Tech.build("horse", "rooted", "sweep", "none", "open_neck"))
+	var made := {}
+	for r in Data.rows("answers", "answers"):
+		assert_false(made.has(r.pieces), "%s has its own pieces" % r.id)
+		made[r.pieces] = r.id
+		a.facts = {}
+		for w in r.when:
+			if not str(w).begins_with("!"):
+				for one in str(w).split("|"):
+					a.facts[one] = true
+		var rows: Dictionary = b.flow.builder(me, a)
+		for i in 3:
+			assert_true(rows[b.flow.PARTS[i]].any(func(x): return x.id == r.pieces[i]), "%s: %s is offered" % [r.id, r.pieces[i]])
+		var x: Dictionary = b.flow.built(me, a, {"feet": r.pieces[0], "hands": r.pieces[1], "scene": r.pieces[2], "voice": "silent"})
+		assert_eq(x.named, r.id)
+
+
+func test_leaning_on_one_answer_wears_it_out() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	me.atb = 100.0
+	var a := _blow(b, b.fighters[1], me, Tech.build("horse", "rooted", "sweep", "none", "open_neck"))
+	var c := {"feet": "up", "hands": "cover"}
+	var before: float = b.flow.built(me, a, c).chance
+	me.used["feet:up"] = 3
+	assert_true(b.flow.built(me, a, c).chance < before - 10.0)
+
+
+func test_a_feint_beats_a_clever_answer_and_loses_to_a_reader() -> void:
+	var won := {"real": 0, "feint": 0}
+	var caught := 0
+	for read in won:
+		for i in 80:
+			var b = _fight(500 + i)
+			var me = b.fighters[0]
+			var foe = b.fighters[1]
+			me.atb = 100.0
+			var a := _blow(b, foe, me, Tech.build("horse", "rooted", "sweep", "none", "open_neck"))
+			b.flow.disguise(a, true)
+			if b.flow.answer(me, a, {"type": "build", "feet": "up", "hands": "cover", "read": read}) < 1.0:
+				won[read] += 1
+				if read == "feint" and foe.openings.any(func(o): return o.grade == 3):
+					caught += 1
+	assert_true(won.feint > won.real + 20, str(won))
+	assert_true(caught > 0)
 
 
 func test_crowded_fights_finish_and_make_stories() -> void:

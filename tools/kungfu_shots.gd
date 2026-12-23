@@ -42,6 +42,10 @@ func _run() -> void:
 		await _things(bs)
 		quit()
 		return
+	if "build" in which:
+		await _builder(bs)
+		quit()
+		return
 	for w in which:
 		bs._preset(w)
 		for s in bs.setup.allies + bs.setup.enemies:
@@ -84,6 +88,39 @@ func _run() -> void:
 		await _frames(10)
 	bs.close()
 	quit()
+
+
+## Build a response with every row showing, and a feint that is seen through.
+func _builder(bs) -> void:
+	bs._preset("duel")
+	bs.start_fight()
+	await _frames(70)
+	for i in 2600:
+		await process_frame
+		if bs.battle == null or bs.need.get("need", "") == "done":
+			break
+		if bs.need.is_empty():
+			continue
+		var a = bs.battle.pending
+		if bs.need.need == "react" and a != null and a.get("tech") != null and a.options.any(func(o): return o.type == "kf"):
+			a.def.atb = 100.0
+			a.options = bs.battle.reactions(a.def, a)
+			bs.battle.flow.disguise(a, true)
+			a.cue = true
+			bs._draw_react(a)
+			await _frames(25)
+			await _shot("build_0_answers")
+			bs._decide.get_parent().scroll_vertical = 9999
+			await _frames(4)
+			await _shot("build_1_rows")
+			a.def.root = 400.0       # a sure answer, for the picture
+			bs.battle.choose_reaction({"type": "build", "feet": "aside", "hands": "turn", "voice": "laugh", "read": "feint"})
+			bs._resume()
+			for n in 5:
+				await _frames(8)
+				await _shot("build_2_%d" % n)
+			break
+		bs._auto_answer()
 
 
 ## The scene itself taking part: a thing kicked across the yard frame by frame, the pieces left

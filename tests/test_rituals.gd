@@ -5,8 +5,8 @@ const H := preload("res://tests/lib/sim_harness.gd")
 const SEED := 123
 
 
-func _start():
-	var sim = H.start(tree, SEED)
+func _start(seed := SEED):
+	var sim = H.start(tree, seed)
 	if sim == null or sim.get("rituals") == null:
 		fail("main scene or rituals did not load")
 		return null
@@ -43,7 +43,7 @@ func test_season_calendar() -> void:
 
 
 func test_founders_day_runs_and_hosts_remember() -> void:
-	var sim = _start()
+	var sim = _start(126)       # a Season where no fire or fight puts the feast off
 	if sim == null:
 		return
 	H.advance(sim, 60)

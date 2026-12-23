@@ -7,6 +7,13 @@ extends RefCounted
 ## An opening has a grade: 1 a hint, 2 a gap, 3 wide open. It is real whether or not anyone has
 ## noticed it, and lasts until that fighter's next turn.
 
+## The rows of the builder, in the order they read.
+const PARTS := ["feet", "hands", "scene", "voice"]
+const HABIT := 6.0            # lost from the odds each time somebody leans on the same feet or hands again
+const FEINT_COST := 12.0      # qi, on top of the technique
+const FEINT_DMG := 0.75       # what is left of a blow after half of it went into lying
+const FOOLED := 32.0          # answering the lie, or waiting for a lie that never comes
+const READ_RIGHT := 15.0
 const LEG_STRIKES := ["sweep", "spin_kick", "fly_kick", "leap_cut"]
 const LEG_STEPS := ["leap", "skim", "spin", "lunge"]
 const TWO_ARMS := ["flurry", "claw"]
@@ -19,6 +26,9 @@ const GRADES := {"hint": 1, "gap": 2, "wide": 3}
 const GRADE_WORD := ["", "a hint of an opening", "a gap", "wide open"]
 const OPEN_AIM := [0.0, 10.0, 20.0, 35.0]
 const OPEN_DMG := [1.0, 1.12, 1.35, 1.7]
+## Against people an opening counts for itself: this share of their full health, whoever strikes.
+## A throat left open is the same throat on a master.
+const OPEN_BITE := [0.0, 0.02, 0.065, 0.14]
 const TILE_COST := 8.0
 const DEBT := -80.0          # how far below empty a costly move can push the bar
 const MAX_DRAIN := 40.0      # the most qi others can knock out of you between your turns
@@ -676,7 +686,7 @@ func do_tech(f, c: Dictionary) -> void:
 	_shift_root(f, float(sp.get("do", {}).get("root", 0)) + float(d.get("me_root", 0)))
 	if t.get("price", "") != "":
 		apply(Data.row("prices", t.price)["do"], f, c.target)
-	b.declare(f, {"type": "sword" if t.blade else "kungfu", "target": c.target, "part": c.part, "tech": t, "fresh": c.fresh,
+	b.declare(f, {"type": "sword" if t.blade else "kungfu", "target": c.target, "part": c.part, "tech": t, "fresh": c.fresh, "feint": c.get("feint"),
 		"move": {"name": t.name, "anim": t.anim, "stance": t.stance_anim, "tech": true, "qi": t.qi, "effect": ""}})
 
 
@@ -1296,12 +1306,19 @@ func aim_bonus(att, def, part, t = null, tags: Array = []) -> float:
 	return n
 
 
+func open_bite(def, part) -> float:
+	var o := opening_at(def, part)
+	return 0.0 if o.is_empty() or def.kind == "beast" else def.max_hp * OPEN_BITE[o.grade]
+
+
 func dmg_mult(att, def, part, a: Dictionary) -> float:
 	var x := 1.0
 	var o := opening_at(def, part)
 	if not o.is_empty():
 		x *= OPEN_DMG[o.grade]
 	var t = a.get("tech")
+	if a.get("feint", false):
+		x *= FEINT_DMG
 	if t != null:
 		x *= float(t.dmg)
 		if t.get("soft", false):
@@ -1489,47 +1506,110 @@ func answers(def, a: Dictionary) -> Array:
 	a.facts = fx
 	for r in Data.rows("answers", "answers"):
 		if Data.allows(r.when, fx):
-			out.append({"type": "kf", "id": r.id, "label": words(r.name, def, a.att, fill), "hz": r.hz, "cost": float(r.cost),
-				"ok": def.atb >= float(r.cost), "chance": answer_odds(def, a, r), "take": float(r.take)})
+			var x := built(def, a, {"feet": r.pieces[0], "hands": r.pieces[1], "scene": r.pieces[2]})
+			if x.named == r.id:
+				out.append({"type": "kf", "id": r.id, "label": words(r.name, def, a.att, fill), "hz": r.hz, "cost": x.cost,
+					"ok": x.ok, "chance": x.chance, "take": x.take, "pieces": r.pieces})
 	out.append({"type": "build", "label": "Build a response", "cost": 0.0, "ok": true})
 	return out
 
 
+## How much better or worse the defender is than whoever is striking. Knowing exactly how a move is
+## thrown makes up for being weaker: the gap in it is there for anybody.
+func edge(def, a: Dictionary, skill: float) -> float:
+	var n: float = (skill - R.precision(a.att)) * 35.0 + (def.realm - R.realm_of(a.att, b.T)) * 4.0
+	return maxf(0.0, n) if a.facts.has("in:known") else n
+
+
 func answer_odds(def, a: Dictionary, r: Dictionary) -> float:
-	var att = a.att
-	var c: float = float(r.odds) + (stat(def, r.get("stat", "")) - R.precision(att)) * 35.0
+	var c: float = float(r.odds) + edge(def, a, stat(def, r.get("stat", "")))
 	c += (def.root - 70.0) * 0.12
 	c += float(Data.row("stances", def.stance).get("holds", {}).get("answer", 0)) if def.stance != "" else 0.0
-	c -= 10.0 * int(def.used.get(r.id, 0))
 	if def.status.has("blind"):
 		c -= 25.0
-	c += (def.realm - R.realm_of(att, b.T)) * 4.0
-	return clampf(c, 4.0, 96.0)
+	return c
 
 
 ## The builder's rows, filtered to what makes sense now.
 func builder(def, a: Dictionary) -> Dictionary:
 	var out := {}
-	for part in ["feet", "hands", "voice"]:
+	for part in PARTS:
 		out[part] = Data.rows(part, "answers").filter(func(r): return Data.allows(r.get("when", []), a.facts))
 	return out
 
 
-## A built response, joined from one row each: {cost, chance, take, label, hz}
-func built(def, a: Dictionary, feet: String, hands: String, voice: String) -> Dictionary:
-	var rows := [Data.row("feet", feet, "answers"), Data.row("hands", hands, "answers"), Data.row("voice", voice, "answers")]
-	var cost := 8.0
-	var odds := 40.0
-	for r in rows:
-		cost += float(r.cost)
-		odds += float(r.odds) + Data.weigh(r, a.facts)
-	var skill: float = (def.stats.footwork + def.stats.fighting) * 0.5
-	odds += (skill - R.precision(a.att)) * 35.0 + (def.root - 70.0) * 0.12 + (def.realm - R.realm_of(a.att, b.T)) * 4.0
-	var take: float = float(rows[1].take)
-	if rows[0].has("evade"):
-		take *= 0.4
-	return {"cost": cost, "chance": clampf(odds, 4.0, 95.0), "take": take, "rows": rows, "ok": def.atb >= cost,
-		"label": "%s, %s" % [rows[0].name, str(rows[1].name).to_lower()], "hz": "".join(rows.map(func(r): return r.hz))}
+## What somebody has leaned on in this fight, the other side has learned to expect.
+func habit(def, feet: String, hands: String) -> float:
+	return HABIT * (mini(4, int(def.used.get("feet:" + feet, 0))) + 0.7 * mini(4, int(def.used.get("hands:" + hands, 0))))
+
+
+## A response, joined from one row each: {cost, chance, take, label, hz, rows, named}. When the
+## pieces are the ones a known answer is made of, it is that answer. The chance is for a blow that
+## is what it looks like (see feints).
+func built(def, a: Dictionary, c: Dictionary) -> Dictionary:
+	var ids := {"feet": c.get("feet", "hold"), "hands": c.get("hands", "cover"), "scene": c.get("scene", "none"), "voice": c.get("voice", "silent")}
+	var rows: Array = PARTS.map(func(p): return Data.row(p, ids[p], "answers"))
+	var voice: Dictionary = rows[3]
+	var row := {}
+	for r in Data.rows("answers", "answers"):
+		if r.pieces == [ids.feet, ids.hands, ids.scene] and Data.allows(r.when, a.facts):
+			row = r
+	var cost := 0.0
+	var odds := 0.0
+	var take := 0.0
+	var allowed: bool = rows.all(func(r): return not r.is_empty() and Data.allows(r.get("when", []), a.facts))
+	if not row.is_empty():
+		cost = float(row.cost) + float(voice.get("cost", 0))
+		odds = answer_odds(def, a, row) + float(voice.get("odds", 0)) + Data.weigh(voice, a.facts)
+		take = float(row.take)
+		allowed = Data.allows(voice.get("when", []), a.facts)
+	else:
+		cost = 8.0
+		odds = 36.0
+		for r in rows:
+			cost += float(r.get("cost", 0))
+			odds += float(r.get("odds", 0)) + Data.weigh(r, a.facts)
+		var skill: float = (def.stats.footwork + def.stats.fighting) * 0.5
+		odds += edge(def, a, skill) + (def.root - 70.0) * 0.12 - (25.0 if def.status.has("blind") else 0.0)
+		take = float(rows[1].get("take", 1.0)) * float(rows[2].get("take_mult", 1.0))
+		if rows[0].has("evade"):
+			take *= 0.4
+	odds = minf(odds, 92.0) - habit(def, ids.feet, ids.hands)       # a sure thing wears out too
+	var label: String = words(str(row.name), def, a.att, a.fill) if not row.is_empty() else "%s, %s" % [rows[0].get("name", ""), str(rows[1].get("name", "")).to_lower()]
+	return {"cost": cost, "chance": maxf(odds, 4.0), "take": take, "rows": rows, "ids": ids, "ok": allowed and def.atb >= cost,
+		"named": row.get("id", ""), "row": row, "label": label,
+		"hz": str(row.hz) if not row.is_empty() else "".join(rows.map(func(r): return r.get("hz", "")))}
+
+
+# ---------------------------------------------------------------- feints (虛實)
+
+## How likely this fighter is to throw an empty blow (虛招) before the real one. The more often the
+## other side has read them right, the more they lie.
+func feint_chance(att, def) -> float:
+	if att.kind == "beast" or def.kind == "beast":
+		return 0.0
+	return clampf(0.06 + 0.26 * att.wits + 0.07 * int(def.used.get("~read", 0)), 0.0, 0.45)
+
+
+## Chance that the defender notices something wrong with the blow: when it is a feint, and when it isn't.
+func cue_chance(att, def, t, feint: bool) -> float:
+	if t != null and def.flaws.has(t.id):
+		return 1.0 if feint else 0.0       # they know how this one is really thrown
+	return clampf(0.35 + 0.5 * def.wits - 0.3 * att.wits + 0.1 * (int(att.used.get("~feint", 0)) - 1), 0.1, 0.9) if feint else 0.1
+
+
+## Settle whether this blow is what it looks like, and what the defender sees of that.
+func disguise(a: Dictionary, wanted = null) -> void:
+	var att = a.att
+	a.feint = false
+	a.cue = false
+	if a.get("tech") == null or a.area or att.kind == "beast" or a.def.kind == "beast" or a.tech.get("strike", "") == "":
+		return
+	a.feint = bool(wanted) if wanted != null else b.rng.randf() < feint_chance(att, a.def)
+	if a.feint:
+		_bar(att, -FEINT_COST)
+		att.used["~feint"] = int(att.used.get("~feint", 0)) + 1       # a liar gets known for it
+	a.cue = b.rng.randf() < cue_chance(att, a.def, a.tech, a.feint)
 
 
 ## Try an answer. Returns the share of the blow that still gets through (0: none of it).
@@ -1537,53 +1617,68 @@ func answer(def, a: Dictionary, r: Dictionary) -> float:
 	var att = a.att
 	if not a.has("facts"):
 		answers(def, a)
-	if r.type == "build":
-		return _answer_built(def, a, r)
-	var row := Data.answer(r.id)
-	if row.is_empty() or def.atb < float(row.cost) or not Data.allows(row.when, a.facts):
-		return 1.0
-	def.atb -= float(row.cost)
-	var won: bool = b.rng.randf() * 100.0 < answer_odds(def, a, row)
-	def.used[row.id] = int(def.used.get(row.id, 0)) + 1
-	var line := words(str(row.win if won else row.lose), def, att, a.fill)
-	b.say(line, "answer", {"att": def.id, "def": att.id, "target": def.id, "anim": row.anim, "won": won, "miss": won and float(row.take) <= 0.0, "speak": row.has("speak")})
-	moment(float(row.get("story", 0)) * (1.0 if won else 0.4), line, [def, att])
-	if row.id == "spring_trap":
-		def.status.erase("trap")
-	if won:
-		apply(row["do"], def, att)
-		return float(row.take)
-	apply(row.get("fail", {}), def, att)
-	return float(row.get("fail_mult", 1.0))
-
-
-func _answer_built(def, a: Dictionary, r: Dictionary) -> float:
-	var att = a.att
-	var x := built(def, a, r.get("feet", "hold"), r.get("hands", "cover"), r.get("voice", "silent"))
-	for row in x.rows:
-		if row.is_empty() or not Data.allows(row.get("when", []), a.facts):
+	var pick := r
+	if r.type == "kf":
+		var known := Data.answer(r.id)
+		if known.is_empty():
 			return 1.0
+		pick = {"feet": known.pieces[0], "hands": known.pieces[1], "scene": known.pieces[2], "voice": r.get("voice", "silent"), "read": r.get("read", "real")}
+	var x := built(def, a, pick)
 	if not x.ok:
 		return 1.0
 	def.atb -= x.cost
-	var won: bool = b.rng.randf() * 100.0 < x.chance
-	var line := words("%s and %s." % [x.rows[0].text, x.rows[1].text], def, att, a.fill)
-	line = line.replace(" and and ", " and ")
-	if x.rows[2].has("line"):
-		line = words(str(x.rows[2].line), def, att, a.fill) + " " + line
-	line += "" if won else " It is not enough."
-	var anim: String = x.rows[1].get("anim", "parry")
-	if x.rows[1].has("blade_anim") and R.has_sword(def):
-		anim = x.rows[1].blade_anim
-	elif x.rows[0].has("anim") and x.rows[1].id in ["empty", "cover"]:
-		anim = x.rows[0].anim
-	b.say(line, "answer", {"att": def.id, "def": att.id, "target": def.id, "anim": anim, "won": won, "miss": won and x.take <= 0.0, "speak": x.rows[2].has("line")})
-	moment(0.35 if won else 0.1, line, [def, att])
-	if not won:
-		return 1.05
-	for row in x.rows:
-		apply(row["do"], def, att)
-	return x.take
+	var feint: bool = a.get("feint", false)
+	var called: bool = pick.get("read", "real") == "feint"
+	var chance: float = x.chance + (0.0 if feint == called else -FOOLED) + (READ_RIGHT if feint and called else 0.0)
+	var won: bool = b.rng.randf() * 100.0 < chance
+	for key in ["feet:" + str(x.ids.feet), "hands:" + str(x.ids.hands)]:
+		def.used[key] = int(def.used.get(key, 0)) + 1
+	def.used["~read"] = maxi(0, int(def.used.get("~read", 0)) + (1 if won else -1))
+	var row: Dictionary = x.row
+	var voice: Dictionary = x.rows[3]
+	var line := ""
+	var anim: String
+	var story := 0.35 if won else 0.1
+	if not row.is_empty():
+		line = words(str(row.win if won else row.lose), def, att, a.fill)
+		anim = row.anim
+		story = float(row.get("story", 0)) * (1.0 if won else 0.4)
+	else:
+		var scene: String = str(x.rows[2].get("text", ""))
+		line = words("%s and %s%s." % [x.rows[0].text, x.rows[1].text, "" if scene == "" else ", " + scene], def, att, a.fill).replace(" and and ", " and ")
+		line += "" if won else " It is not enough."
+		anim = x.rows[1].get("anim", "parry")
+		if x.rows[1].has("blade_anim") and R.has_sword(def):
+			anim = x.rows[1].blade_anim
+		elif x.rows[0].has("anim") and x.rows[1].id in ["empty", "cover"]:
+			anim = x.rows[0].anim
+	if voice.has("line"):
+		line = words(str(voice.line), def, att, a.fill) + " " + line
+	if feint and called:
+		line = words("%s does not look at the blow. It was never the real one. " % def.name, def, att, a.fill) + line
+	elif feint and not won:
+		line = "The blow was a lie. The real one comes from the other side. " + line
+	elif called and not feint:
+		line = "%s waits for the real blow. That was the real blow. " % def.name + line
+	b.say(line, "answer", {"att": def.id, "def": att.id, "target": def.id, "anim": anim, "won": won, "miss": won and x.take <= 0.0,
+		"speak": row.has("speak") or voice.has("line"), "feint": feint, "called": called,
+		"foe_anim": str(a.tech.get("anim", "")) if a.get("tech") != null else ""})
+	moment(story, line, [def, att])
+	if row.get("id", "") == "spring_trap":
+		def.status.erase("trap")
+	if won:
+		if not row.is_empty():
+			apply(row["do"], def, att)
+			apply(voice.get("do", {}), def, att)
+		else:
+			for piece in x.rows:
+				apply(piece["do"], def, att)
+		if feint and called and att.alive():
+			add_open(att, 3, "body", "caught in the middle of a lie", def)
+			moment(0.8, "%s saw through %s's feint." % [def.name, att.name], [def, att])
+		return x.take
+	apply(row.get("fail", {}), def, att)
+	return float(row.get("fail_mult", 1.05))
 
 
 # ================================================================ the AI's judgement
@@ -1649,6 +1744,8 @@ func ai_answer(a: Dictionary) -> Dictionary:
 	var def = a.def
 	var best := {}
 	var score := 0.0
+	# Something about the blow is wrong: most people trust that feeling, the slow ones less.
+	var read := "feint" if a.get("cue", false) and b.rng.randf() < 0.45 + 0.5 * def.wits else "real"
 	for o in a.options:
 		if not o.ok:
 			continue
@@ -1661,13 +1758,14 @@ func ai_answer(a: Dictionary) -> Dictionary:
 			"deflect":
 				s = 0.72
 			"kf":
+				o = o.merged({"read": read})
 				s = float(o.chance) / 100.0 * (1.15 - float(o.take)) + 0.04 * float(Data.answer(o.id).get("ai", 1))
 			"build":
 				var pick := _ai_build(def, a)
 				if pick.is_empty():
 					continue
 				s = float(pick.chance) / 100.0 * (1.1 - float(pick.take))
-				o = pick
+				o = pick.merged({"read": read})
 			_:
 				continue
 		s -= float(o.cost) / 260.0
@@ -1684,8 +1782,8 @@ func _ai_build(def, a: Dictionary) -> Dictionary:
 	var rows := builder(def, a)
 	var best := {}
 	for _i in 4:
-		var p := {"feet": b.pick(rows.feet).id, "hands": b.pick(rows.hands).id, "voice": b.pick(rows.voice).id}
-		var x := built(def, a, p.feet, p.hands, p.voice)
+		var p := {"feet": b.pick(rows.feet).id, "hands": b.pick(rows.hands).id, "scene": b.pick(rows.scene).id, "voice": b.pick(rows.voice).id}
+		var x := built(def, a, p)
 		if x.ok and (best.is_empty() or x.chance * (1.1 - x.take) > best.chance * (1.1 - best.take)):
 			best = {"type": "build", "chance": x.chance, "take": x.take, "cost": x.cost}
 			best.merge(p)

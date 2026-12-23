@@ -99,7 +99,20 @@ only needed for a new fact or a new effect.
 ## Answers
 
 Dodge, block, deflect and taking the hit are always there. Beside them come the answers this blow and this moment
-allow, and **Build a response**, which joins one choice each for feet, hands and voice.
+allow, and **Build a response**, which joins one choice each for feet, hands, what is around you (`scene`) and voice.
+
+Every ready-made answer is only a shortcut: its `pieces` are the feet, hands and scene it is made of, and building those
+pieces gives you the same answer. A new answer needs pieces no other answer has, and `test_kungfu.gd` checks it.
+
+No answer should always work. Three things see to that:
+
+- **Habits:** leaning on the same feet or hands again costs odds each time (`HABIT`).
+- **Feints (虛招):** a technique can be a lie. A clever answer given to a feint usually fails, and calling it (**Read**)
+  catches the liar wide open. Calling a real blow a feint makes you late. A defender may notice something wrong, more
+  often against somebody who has lied before, and the feeling is sometimes mistaken. Block and deflect don't care.
+- **Knowing a technique:** when you have seen through it, its feints don't fool you and being weaker than its owner
+  doesn't count against your answer (`edge`). Openings also hurt by a share of full health (`OPEN_BITE`), so a throat
+  left open is the same on a master. Studying somebody is how a junior beats a senior.
 
 ## Beasts and groups
 

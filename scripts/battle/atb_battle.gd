@@ -299,7 +299,7 @@ func declare(att, c: Dictionary) -> void:
 			if part == null:
 				part = def.parts[0]
 		queue.append({"uid": uid, "execution": c.get("execution", false), "att": att, "def": def, "part": part, "kind": kind, "move": move, "area": area, "team": team,
-			"sever": kind == "sever", "disarm": kind == "disarm", "tech": tech, "tags": tags})
+			"sever": kind == "sever", "disarm": kind == "disarm", "tech": tech, "tags": tags, "feint": c.get("feint") if att.control != "player" else c.get("feint", false) == true})
 	var t0 = targets[0]
 	if kind == "beast":
 		last_beast_target = t0.who.id if not area and t0.gear != null else -1
@@ -346,6 +346,8 @@ func next_in_queue() -> void:
 				say("%s is standing in the way." % shield.name, "guard", {"guard": shield.id})
 				a["def"] = shield
 				a["part"] = flow.part_in(shield, a["part"]["group"])
+		if flow != null:
+			flow.disguise(a, a.get("feint"))
 		a["options"] = reactions(a["def"], a)
 		a["guards"] = guards(a)
 		if a["def"].control == "player" or a["guards"].any(func(g): return g["f"].control == "player"):
@@ -590,7 +592,7 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 		return
 	var dmg: float = raw_damage(att, target, hit_part, a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0) * (0.85 + rng.randf() * 0.3) * through
 	if flow != null:
-		dmg *= flow.dmg_mult(att, target, hit_part, a)
+		dmg = dmg * flow.dmg_mult(att, target, hit_part, a) + flow.open_bite(target, hit_part) * through
 	var crit := false
 	if reaction == "block" or reaction == "deflect":
 		var swordish: bool = a["kind"] in ["sword", "sever"]
