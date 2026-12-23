@@ -25,3 +25,9 @@ Not done: injury states, Chimera grafting, Monster Builder and game wiring.
 
 Speed note: the marcher walks every blend-group id up to the largest one, so `render` packs the ids
 together before marching. The same three lines would speed up the other creatures on this renderer.
+
+## Living materials
+
+Thunder, living fire, ice, plague, stone, thicket, living bone, mist and living darkness call the Great Ape's own effect
+functions (`tiger/effects.py`), so they look and move as they do on the Ape. The `flames`, `crystals`, `cloud` and
+`orbs` choices are the Ape's too.

@@ -45,6 +45,14 @@ for sp in NATURE:
     for a, (n, _) in ANIMS.items():
         for i in sorted({0, n // 4, n // 2, 3 * n // 4}):
             check(sp, 'right', species=sp, mane='king', back='banners', anim=a, frame=i)
+# living fire and the other effects stand tallest and widest on the long-tailed cats, mid-animation
+for sp in ('cougar', 'cheetah', 'lion'):
+    for a, (n, _) in ANIMS.items():
+        for i in (0, n // 2):
+            check(sp, 'right', species=sp, materials={'coat': 'living_flame'}, aura='pearl', anim=a, frame=i)
+        check(sp, 'battle', species=sp, materials={'coat': 'living_darkness'}, aura='orbs', back='crystals', anim=a, frame=n // 2)
+for stance in STANCES:
+    check('fire', 'right', species='cheetah', materials={'coat': 'living_flame'}, stance=stance)
 # every universal material takes on stripes, coat and eyes without crashing
 for m in P.universal():
     check(m, materials={'stripes': m, 'coat': m, 'eyes': m})

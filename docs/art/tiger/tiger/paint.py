@@ -458,6 +458,7 @@ def render(s=None, facing='battle'):
     surface(own == 'cloud', 'cloud', PLAIN['cloud'])
     surface(own == 'orb', 'orb', PLAIN['spirit'])
     surface(own == 'iron', 'iron', PLAIN['iron'])
+    surface(own == 'crust', 'iron', PLAIN['iron'])             # the rock the Ape's crystals break out of
     surface(np.isin(own, ('cloth', 'banner')), 'cloth', PLAIN[s['cloth']])
     for name in ('wrap', 'paper', 'tassel', 'dark', 'nose', 'mouth', 'tongue'):
         put(own == name, PLAIN['white_cloth' if name == 'wrap' else name])
@@ -472,7 +473,7 @@ def render(s=None, facing='battle'):
             surface(flame, 'flame', None)
         else:
             top = st['hump'][1]
-            beat = 2 * np.pi * s['frame'] / 6
+            beat = model['phase']
             rise = hp[..., 1] - top + 4.0 * np.sin(hp[..., 2] * .34 - beat) + 2.0 * np.sin(hp[..., 0] * .9 + beat)
             rgb[flame] = (178, 36, 12)
             rgb[flame & (rise < 30)] = (232, 90, 20)
@@ -480,6 +481,17 @@ def render(s=None, facing='battle'):
             rgb[flame & (rise < 11)] = (255, 200, 56)
             rgb[flame & (rise < 3)] = (255, 240, 160)
             rgb[flame & ink] = (120, 26, 10)
+
+    # ---- material effects, coloured exactly as on the Ape
+    for name, colours in AP.FX.items():
+        m = own == name
+        if not m.any():
+            continue
+        if name in AP.GLOWING:                                # light of its own: no shadow side, no black outline
+            rgb[m] = colours[np.clip(tt + 1, 2, 5)[m]]
+            rgb[m & ink] = colours[1]
+        else:
+            put(m, colours)
 
     # ---- face: nose, mouth line, whisker spots, eyes, marks
     skin = onhead & np.isin(own, ('muzzle', 'jaw'))
@@ -592,4 +604,24 @@ def render(s=None, facing='battle'):
             for a0 in (-2.3, -.85, .55, 1.95):
                 pts = [mouth + fwd * (dist + 3 * (s['frame'] % 2)) + (side * np.sin(t) + upv * np.cos(t)) * r for t in np.linspace(a0, a0 + .75, 6)]
                 stroke(pts, (255, 236, 190) if k < 2 else (230, 180, 120), bias=40, a=int(255 * st['roar']))
+    # ---- mist and living darkness drift round the cat as soft ribbons, as on the Ape
+    for name in ('fx_mist', 'fx_shadow'):
+        blobs = [v for v in model['veils'] if v[0] == name]
+        if not blobs:
+            continue
+        ys2, xs2 = np.mgrid[0:SIZE[1], 0:SIZE[0]] + .5
+        thick = np.zeros(cov.shape)
+        behind_of = np.where(cov, c['depth'], 1e9)
+        for n, (_, q, wide, tall) in enumerate(blobs):
+            (sx, sy), z = screen(q)
+            dx, dy = (xs2 - sx) / (wide * SCALE), (ys2 - sy) / (tall * SCALE)
+            dy = dy + .35 * np.sin(dx * 2.4 + n - model['phase'])
+            thick += np.where(behind_of > z - 4, np.exp(-(dx * dx + dy * dy) * 1.4), 0)
+        a = np.round(np.minimum(1 - np.exp(-thick * 1.1), .9 if name == 'fx_shadow' else .75) * 6) / 6
+        m = a > .1
+        col = AP.FX[name][np.clip(np.round(2 + a * 3).astype(int), 1, 5)]
+        over = m & cov
+        rgb[over] = (rgb[over] * (1 - a[over][:, None]) + col[over] * a[over][:, None]).astype(np.uint8)
+        rgb[m & ~cov] = col[m & ~cov]
+        alpha = np.where(m & ~cov, np.maximum(alpha, (a * 255).astype(int)), alpha)
     return np.dstack([rgb, alpha]).astype(np.uint8)

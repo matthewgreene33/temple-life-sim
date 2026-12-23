@@ -628,30 +628,6 @@ def back_banners(S, st, B):
             S.cone('banner', EXTRA + 28 + n, at, at + out * (24 - k * 2.2) + wave, 2.6, 1.8, blend=2)
 
 
-def back_spikes(S, st, B, mat='crystal'):
-    for n, (t, a, ln, r) in enumerate(((.95, 0, 24, 5.4), (.76, 0, 30, 6.0), (.57, 0, 24, 5.4), (.39, 0, 19, 4.6), (.21, 0, 14, 3.8),
-                                        (.86, -.65, 18, 4.6), (.86, .65, 18, 4.6), (.62, -.7, 15, 4.0), (.62, .7, 15, 4.0))):
-        root, d = on_back(st, B, t, a, sink=3.5)
-        way = unit(d + V(0, .25, -.55))
-        mid = root + way * ln * .55
-        S.cone(mat, EXTRA + 40 + n, root, mid, r * .7, r)
-        S.cone(mat, EXTRA + 40 + n, mid, root + way * ln, r, .25)
-
-
-def back_flames(S, st, B):
-    """Fire running the length of the spine, licking up and back."""
-    for n, (t, a, ln, r) in enumerate(((1.08, 0, 34, 7.5), (1.0, -.7, 26, 6.0), (1.0, .7, 26, 6.0), (.8, 0, 38, 8.0), (.64, -.55, 24, 6.0),
-                                        (.64, .55, 24, 6.0), (.48, 0, 30, 7.0), (.26, -.4, 20, 5.0), (.26, .4, 20, 5.0), (.08, 0, 22, 5.5))):
-        root, d = on_back(st, B, t, a, sink=3)
-        beat = st['wag'] + n * 2.1
-        ln *= 1 + .16 * np.sin(beat)
-        way = unit(d * .5 + V(0, 1, -.65))
-        p1 = root + way * ln * .5 + V(np.sin(beat + 1.3) * 2.0, 0, 0)
-        tip = p1 + unit(way + V(0, .7, 0)) * ln * .5 + V(np.sin(beat + 2.6) * 3.4, 0, 0)
-        S.cone('flame', EXTRA + 50, root, p1, r, r * .6, blend=3.5)
-        S.cone('flame', EXTRA + 50, p1, tip, r * .6, .2, blend=2.5)
-
-
 def back_swords(S, st, B):
     """The swords of everyone who tried."""
     for n, (t, a, lean) in enumerate(((.92, -.35, -.5), (.72, .3, .35), (.5, -.15, -.1), (.34, .55, .6), (.8, -.8, -.9))):
@@ -666,8 +642,10 @@ def back_swords(S, st, B):
         S.cone('tassel', EXTRA + 78 + n, guard + way * 9, guard + way * 6 + V(6 * np.sign(lean), -8, -3), .9, 2.0)
 
 
-BACKS = {'none': None, 'saddle': back_saddle, 'sutras': back_scroll, 'banners': back_banners, 'crystals': back_spikes,
-         'flames': back_flames, 'swords': back_swords}
+from . import effects  # noqa: E402  (needs the names above)
+
+BACKS = {'none': None, 'saddle': back_saddle, 'sutras': back_scroll, 'banners': back_banners, 'crystals': effects.crystals,
+         'flames': effects.flame_mane, 'swords': back_swords}
 
 
 def band(S, mat, grp, p, way, r, thick):
@@ -721,35 +699,21 @@ def shackles(S, st, B):
 GUARDS = {'none': None, 'bracers': bracers, 'wraps': wraps, 'shackles': shackles}
 
 
-def aura_cloud(S, st, B):
-    """The cloud under the feet."""
-    for i, key in enumerate((('f', 0), ('f', 1), ('h', 0), ('h', 1))):
-        foot = st['limbs'][key][3]
-        for n, (dx, dy, dz, r) in enumerate(((0, -1, 0, 8.5), (-7, -2, -3, 6), (7, -2, -2, 6), (0, -2, -9, 6.5), (2, -2.5, 7, 5.5))):
-            q = foot + V(dx + 1.2 * np.sin(st['wag'] + n), dy, dz)
-            q[1] = max(q[1], r * .55)
-            S.ball('cloud', EXTRA + 110 + i, q, (r, r * .66, r), blend=2.5)
-
-
-def aura_orbs(S, st, B):
-    c = st['chest']
-    for n, (x, y, z, r) in enumerate(((-40, 26, 6, 4.6), (40, 32, -6, 4.0), (-28, 44, -26, 3.2), (36, 4, 24, 3.4), (16, 46, -36, 2.8))):
-        q = c + V(x, y + 4 * np.sin(st['wag'] + n * 1.4), z)
-        S.ball('orb', EXTRA + 116 + n, q, (r, r, r))
-        S.cone('orb', EXTRA + 116 + n, q, q + V(2 * np.sin(st['wag'] * 2 + n), r * 2.8, -2), r * .8, .2, blend=2)
-
-
 def aura_pearl(S, st, B):
-    """A flaming pearl circling the shoulders."""
+    """The flaming pearl, circling the shoulders with a tail of living fire behind it."""
     a = st['wag']
-    q = st['chest'] + V(34 * np.cos(a), 22 + 3 * np.sin(2 * a), 26 * np.sin(a))
-    S.ball('orb', EXTRA + 122, q, (6, 6, 6))
-    for n, (dx, dy, ln) in enumerate(((0, 1, 15), (-.7, .8, 10), (.7, .8, 10))):
-        d = unit(V(dx, dy, -.3))
-        S.cone('flame', EXTRA + 123, q + d * 5, q + d * (5 + ln * (1 + .2 * np.sin(a * 3 + n))), 3.4, .2)
+    at = lambda t: st['chest'] + V(42 * np.cos(t), 26 + 4 * np.sin(2 * t), 32 * np.sin(t))
+    S.ball('orb', EXTRA + 122, at(a), (7.5, 7.5, 7.5))
+    for k in range(5):
+        p, q = at(a - .17 * k), at(a - .17 * (k + 1))
+        lift = V(0, 2.4 * np.sin(B['phase'] * 2 + k * 1.7), 0)
+        S.cone('fx_flame', EXTRA + 123, p + (V(0, 0, 0) if k == 0 else lift), q + lift, 7.0 - 1.3 * k, 5.6 - 1.3 * k + .2, blend=2.5)
+    for n, (dx, ln) in enumerate(((0, 19), (-.8, 13), (.8, 13))):
+        d = unit(V(dx, 1, -.2))
+        S.cone('fx_flame', EXTRA + 124, at(a) + d * 5, at(a) + d * (5 + ln * (1 + .2 * np.sin(B['phase'] * 2 + n * 2))), 3.6, .2, blend=2)
 
 
-AURAS = {'none': None, 'cloud': aura_cloud, 'orbs': aura_orbs, 'pearl': aura_pearl}
+AURAS = {'none': None, 'cloud': effects.cloud, 'orbs': effects.spirit_orbs, 'pearl': aura_pearl}
 
 TAILS = tuple(TAIL_SHAPES)
 EYES_PLAIN = ('amber', 'gold', 'green', 'ice', 'copper', 'blind')
@@ -765,6 +729,10 @@ SUPERNATURAL = {'eyes': set(EYES_SPIRIT), 'tail': {'twin'}, 'mane': {'sage', 'cu
 
 
 def build(spec, st):
+    from .motion import ANIMS
+    mats = spec['materials']
+    if mats.get('coat') in effects.FIRE:                           # a burning coat always burns off the back, as the Ape's does
+        spec = dict(spec, back='flames')
     body, legs, skull_q = FRAMES_OF[spec['body']], LEGS[spec['legs']], SKULLS[spec['skull']]
     tail_len, tail_rad = TAIL_SHAPES[spec['tail']]
     st = shaped(st, body['length'], legs['height'], tail_len)
@@ -774,6 +742,7 @@ def build(spec, st):
     for k in ('limb', 'paw'):
         B[k] *= legs[k]
     B['hump'] = body['hump']
+    B['phase'] = 2 * np.pi * spec['frame'] / (ANIMS[spec['anim']][0] if spec['anim'] else 6)
     q = dict(skull_q, ear=.85 if spec['ears'] == 'small' else 1.0)
     S = Sculpt()
     torso(S, st, B)
@@ -793,4 +762,5 @@ def build(spec, st):
     for table, key in ((NECKS, 'neck'), (BACKS, 'back'), (GUARDS, 'guards'), (AURAS, 'aura')):
         if table[spec[key]]:
             table[spec[key]](S, st, B)
-    return dict(prims=S.prims, owner=S.owner, head=h.F, head_scale=h.scale, muzzle=h.muzzle, stance=st)
+    veils = effects.living(S, st, B, mats)
+    return dict(veils=veils, phase=B['phase'], prims=S.prims, owner=S.owner, head=h.F, head_scale=h.scale, muzzle=h.muzzle, stance=st)
