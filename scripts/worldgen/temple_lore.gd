@@ -95,7 +95,13 @@ static func _fill(s: String, god: String, r: RandomNumberGenerator, disaster: St
 	return s.replace("{finder}", _pick(r, FINDERS)).replace("{era}", _pick(r, ERAS)).replace("{god}", god).replace("{disaster}", disaster)
 
 
-static func focus_page(t: Dictionary, focus: Dictionary) -> Dictionary:
+## Which of the kind's origin stories this temple tells (focus_design.gd builds to match).
+static func origin_index(t: Dictionary, focus: Dictionary) -> int:
+	var pool: Array = ORIGINS.get(focus.get("id", ""), ORIGINS["buddha"])
+	return _rng(t, focus, "focus").randi_range(0, pool.size() - 1)
+
+
+static func focus_page(t: Dictionary, focus: Dictionary, marks: Array = []) -> Dictionary:
 	var r := _rng(t, focus, "focus")
 	var kind: String = focus["id"]
 	var god_name: String = focus.get("god_name", "the Honoured One")
@@ -105,6 +111,11 @@ static func focus_page(t: Dictionary, focus: Dictionary) -> Dictionary:
 	var pool: Array = ORIGINS.get(kind, ORIGINS["buddha"])
 	var body := "[b]Origin[/b]\n%s\n\n" % _fill(_pick(r, pool), god_name, r, disaster)
 	body += "[b]Why it is here[/b]\n%s\n\n" % _bond(t, focus, r)
+	if not marks.is_empty():
+		body += "[b]What you can see[/b]\n"
+		for m in marks:
+			body += "  %s\n" % m
+		body += "\n"
 	body += "[b]What it does[/b]\n%s Praying before it at dawn brings %s.\n\n" % [CONSEQUENCES.get(kind, ""), focus["blessing_text"]]
 	body += "[b]What the pilgrims say[/b]\nOne year, %s. %s\n\n" % [_pick(r, PILGRIMS), _pick(r, PRICES)]
 	if not t.is_empty():

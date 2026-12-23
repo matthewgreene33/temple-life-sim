@@ -15,6 +15,7 @@ const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
 const WorldGen = preload("res://scripts/worldgen/world_gen.gd")
 const TempleLore = preload("res://scripts/worldgen/temple_lore.gd")
+const FocusDesign = preload("res://scripts/worldgen/focus_design.gd")
 const Clans = preload("res://scripts/worldgen/clans.gd")
 const MindSystem = preload("res://scripts/mind/mind_system.gd")
 const Progression = preload("res://scripts/progression.gd")
@@ -324,6 +325,7 @@ func _ready() -> void:
 		annals = HistorySim.run(self, GameSetup.history_years)
 		if not temple.is_empty():
 			temple["annals"] = annals
+	map.focus_design = FocusDesign.make(temple, focus, annals)   # after the annals: they leave marks too
 	progression = Progression.new()
 	progression.setup(self)
 	for d in cast:
@@ -1465,6 +1467,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_all_seeing(not all_seeing)
 			KEY_T:
 				show_temple_info()
+			KEY_I:
+				visit_focus()
 			KEY_F:
 				follow = selected != null and not follow
 			KEY_R:
@@ -1712,8 +1716,23 @@ func tile_subtitle(t: Vector2i) -> String:
 
 func show_focus_info() -> void:
 	select(null)
-	info = TempleLore.focus_page(temple, focus)
+	info = TempleLore.focus_page(temple, focus, map.focus_design.get("marks", []))
 	ui.refresh()
+
+
+## "Focus (I)": the camera goes to the Sacred Focus and its page opens beside it.
+func visit_focus() -> void:
+	for t in map.objects:
+		if map.objects[t] == "statue" and map.objects.get(t - Vector2i(1, 0), "") != "statue":
+			show_focus_info()
+			mode.jump_camera_to(t)
+			# Aim just west and short of the wall behind (beyond it, the wall would fade), so it
+			# sits clear of the clock above and the page beside it.
+			camera.position = Vector2(t.x + 0.3, t.y + 0.1) * TempleMap.TILE
+			camera.zoom = Vector2(2.3, 2.3 * TempleMap.OBLIQUE_Y)
+			if _diorama_shown():
+				diorama_view.view_pitch = 34.0   # low enough that the hall's roof lifts
+			return
 
 
 func show_temple_info() -> void:

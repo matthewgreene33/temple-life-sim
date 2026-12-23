@@ -81,6 +81,7 @@ when you start a new Season.
 | **.** | | Skip to the next scheduled event (stops early if something big happens) |
 | **G** | | Auto-director: the camera cuts between highlights, with "meanwhile" shots between |
 | **Tab** | | All-seeing (traits, schemes, secret feed lines) |
+| **I** | Go and see the Sacred Focus: the camera goes to it and its page opens, listing what you can see and why | Same |
 | **O** | Switch between the diorama view (the lit HD-2D temple, on by default) and the flat map | Same |
 | **Middle-drag** | Diorama: turn the camera round the spot you look at, and tilt it | Same |
 | **[** / **]** | Diorama: turn the camera 45° | Same |
@@ -208,6 +209,10 @@ docs/                  Design documents
 ## Next steps (from systems-map.md §21)
 
 - Room temperature (§4b), now in the design.
+- Every temple's Sacred Focus is its own model in the diorama (press **I**): eleven kinds, shaped by
+  its origin story, its god (sacred animal, plant, colour, number, domains, temper), its founder, its
+  disasters and its wealth (`scripts/worldgen/focus_design.gd`, `scripts/render/temple_foci.gd`,
+  `scripts/render/focus_details.gd`).
 - The diorama view (**O** in a Season) shows the live temple and its people in the HD-2D lit
   scene (`scripts/render/diorama_view.gd`, see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)). It has
   curved roofs that fade to show inside and layered foliage. Next: animals, items, fire and emotes in 3D.

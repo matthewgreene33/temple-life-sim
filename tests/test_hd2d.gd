@@ -12,6 +12,8 @@ const DayNightCycle = preload("res://scripts/render/day_night_cycle.gd")
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const TempleFoci = preload("res://scripts/render/temple_foci.gd")
 const WorldGen = preload("res://scripts/worldgen/world_gen.gd")
+const FocusDesign = preload("res://scripts/worldgen/focus_design.gd")
+const TempleLore = preload("res://scripts/worldgen/temple_lore.gd")
 
 
 func test_palette_bank_defaults_and_glow() -> void:
@@ -35,6 +37,27 @@ func test_every_sacred_focus_has_a_diorama_model() -> void:
 	for kind in WorldGen.FOCUS_KINDS:
 		assert_true(foci.has_method("_build_%s" % kind), "model for %s" % kind)
 	foci.free()
+
+
+func test_focus_design_is_stable_and_follows_the_temple() -> void:
+	var world = WorldGen.get_world(7)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var seen := {}
+	for i in 6:
+		var t := WorldGen.generate_temple(world, rng)
+		var a := FocusDesign.make(t, t["focus"])
+		var b := FocusDesign.make(t, t["focus"])
+		assert_eq(a["seed"], b["seed"], "same temple, same Focus")
+		assert_eq(a["marks"], b["marks"], "same temple, same marks")
+		assert_between(a["variant"], 0, 2, "one of the origin stories")
+		assert_eq(a["number"], t["god"]["sacred"]["number"], "sacred number")
+		assert_true(a["founder"] != "", "the founder is found in the history")
+		assert_eq(a["disasters"].size(), 1, "the disaster is found in the history")
+		var page := TempleLore.focus_page(t, t["focus"], a["marks"])
+		assert_true(String(page["body"]).contains("What you can see"), "the page explains it")
+		seen[a["seed"]] = true
+	assert_eq(seen.size(), 6, "six temples, six Foci")
 
 
 func test_layout_from_art_sheet_json() -> void:

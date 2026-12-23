@@ -540,6 +540,7 @@ func _place_focus(t: Vector2i) -> void:
 		focus_node = TempleFoci.new()
 		focus_node.name = "SacredFocus"
 		focus_node.kind = map.focus_id
+		focus_node.design = map.focus_design
 		add_child(focus_node)
 	focus_node.visible = here
 	if here:
