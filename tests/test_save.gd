@@ -118,15 +118,24 @@ func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
 	if neighbors.is_empty():
 		H.stop(sim)
 		return
-	var other = neighbors.front()
-	var other_id: int = other.id
+	var other_id := -1
 	var end: Vector2i = p.NO_STEP
-	sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
-	sim.mode.act("talk_to", [other.id])
 	var line := func(d: Dictionary) -> Dictionary: return {"ideas": [d], "tone": 1, "volume": 1, "all": false}
-	sim.mode.say_line(line.call({"i": "ask", "topic": {"on": "person", "who": other.id, "ask": "likes"}}))
-	sim.mode.say_line(line.call({"i": "ask", "topic": {"on": "person", "who": other.id, "ask": "health"}}))
-	sim.mode.say_line(line.call({"i": "request", "act": {"a": "coin", "n": 1}, "reason": "hungry"}))
+	for other in neighbors:      # some are called away after one question: talk to the next
+		other_id = other.id
+		sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
+		sim.mode.act("talk_to", [other.id])
+		for idea in [{"i": "ask", "topic": {"on": "person", "who": other.id, "ask": "likes"}},
+				{"i": "ask", "topic": {"on": "person", "who": other.id, "ask": "health"}},
+				{"i": "request", "act": {"a": "coin", "n": 1}, "reason": "hungry"}]:
+			if not sim.conversations.active.is_empty():
+				sim.mode.say_line(line.call(idea))
+		if not sim.conversations.active.is_empty():
+			break
+	assert_false(sim.conversations.active.is_empty(), "somebody stayed to talk")
+	if sim.conversations.active.is_empty():
+		H.stop(sim)
+		return
 	assert_true(sim.conversations.active.log.size() >= 6, "they talked")
 	var expected: Dictionary = sim.conversations.active.duplicate(true)
 	var expected_interests: Array = p.mind.interests_known_about(other_id).duplicate()
