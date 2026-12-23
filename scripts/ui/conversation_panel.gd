@@ -27,6 +27,8 @@ var _transcript: RichTextLabel
 var _quick: VBoxContainer
 var _build: VBoxContainer
 var _scroll: ScrollContainer
+var _quick_scroll: ScrollContainer
+var _frame: Control
 var _foot: VBoxContainer
 var _preview: RichTextLabel
 var _why: Label
@@ -49,6 +51,7 @@ func _ready() -> void:
 	add_child(center)
 	var frame := Style.panel(Color(0.11, 0.08, 0.06, 0.97))
 	center.add_child(frame)
+	_frame = frame
 	var column := VBoxContainer.new()
 	var view := get_viewport_rect().size
 	column.custom_minimum_size.x = clampf(view.x - 48.0, 320.0, 780.0)
@@ -79,7 +82,12 @@ func _ready() -> void:
 	_transcript.scroll_following = true
 	column.add_child(_transcript)
 	_quick = VBoxContainer.new()
-	column.add_child(_quick)
+	_quick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quick_scroll = ScrollContainer.new()
+	_quick_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_quick_scroll.follow_focus = true
+	column.add_child(_quick_scroll)
+	_quick_scroll.add_child(_quick)
 	column.add_child(HSeparator.new())
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -100,7 +108,22 @@ func _ready() -> void:
 	_say = _button("Say it", _on_say)
 	_say.custom_minimum_size.y = 38
 	_foot.add_child(_say)
+	for part in [_quick, _build, _foot, _transcript]:
+		part.minimum_size_changed.connect(_fit)
 	clear()
+
+
+## Shares the height between the ready answers and the builder, so "Say it" is always on the screen.
+func _fit() -> void:
+	var answers := _quick.get_combined_minimum_size().y
+	var parts := _build.get_combined_minimum_size().y if _scroll.visible else 0.0
+	var rest := _frame.get_combined_minimum_size().y - _quick_scroll.custom_minimum_size.y - (_scroll.custom_minimum_size.y if _scroll.visible else 0.0)
+	var room := maxf(get_viewport_rect().size.y - 24.0 - rest, 120.0)
+	if answers + parts > room:
+		answers = minf(answers, maxf(room * 0.42, room - parts))
+		parts = minf(parts, room - answers)
+	_quick_scroll.custom_minimum_size.y = answers
+	_scroll.custom_minimum_size.y = parts
 
 
 func _wrapped(text: String, size: int, color: Color) -> Label:
@@ -183,6 +206,7 @@ func refresh() -> void:
 	_fill_quick(done)
 	_scroll.visible = not done
 	_foot.visible = not done
+	_fit()
 	if not done:
 		_fill_builder()
 	else:
@@ -354,7 +378,7 @@ func _fill_builder() -> void:
 		var whom: Array = people.map(func(o): return ["To " + o.short_name(), o.id]) + [["To everybody here", -1]]
 		_select(how, whom, -1 if line.all else li.id, _set_listener)
 	_show_preview()
-	_scroll.custom_minimum_size.y = clampf(_build.get_combined_minimum_size().y, 60.0, clampf(get_viewport_rect().size.y * 0.42, 120.0, 400.0))
+	_fit()
 
 
 func _pairs(names: Array) -> Array:
