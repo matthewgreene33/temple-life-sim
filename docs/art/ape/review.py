@@ -86,7 +86,7 @@ def main():
     board(os.path.join(out, 'face.png'), 'FACE ACCESSORIES', [
         ('Put together', [(n, head(**kw)) for n, kw in (('cool', dict(eyewear='sunglasses', mouth='grass_stalk', outfit='vest', gi='black_cloth')),
                                                ('old master', dict(eyewear='spectacles', mouth='pipe', cheek_fur='muttonchops', brows='long', mane='white')),
-                                               ('brawler', dict(marks='scar', mouth='tusks', jewellery='nose_ring', gloves='wraps', stance='guard')))]),
+                                               ('brawler', dict(marks='scar', mouth='tusks', gloves='wraps', stance='guard')))]),
         ('Cheek fur and forelocks', face('cheek_fur', P.LAYERS['cheek_fur'][1:]) + face('hair', ('forelock', 'bangs'))),
         ('In the mouth', face('mouth', P.LAYERS['mouth'][1:])),
         ('Eyes and jewels', face('eyewear', P.LAYERS['eyewear'][1:]) + face('jewellery', P.LAYERS['jewellery'][1:])),

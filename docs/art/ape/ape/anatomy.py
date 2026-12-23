@@ -1046,11 +1046,6 @@ def blindfold(S, h):
         chain(S, h, 'cloth', 1, ((13, 1.5, -5), tip), (1.9, .9), grp=HEAD + 88)
 
 
-def nose_ring(S, h):
-    y, z = (-15.0, 18.4) if h.name == 'proboscis' else (-6.4, 15.8 + h.reach)
-    ring_of(S, h, 'trim', HEAD + 89, (0, y, z), 3.0, 2.8, .85)
-
-
 def forehead_jewel(S, h):
     ring_of(S, h, 'trim', HEAD + 90, (0, 8.4, 11.4), 2.6, 3.0, .6)
     h.ball(S, 'jewel', HEAD + 91, (0, 8.4, 11.6), (2.0, 2.4, 1.4))
@@ -1079,7 +1074,7 @@ HEAD_LAYERS = {
     'cheek_fur': {'none': None, 'muttonchops': muttonchops, 'fluffy': cheek_fluff, 'whiskers': cheek_whiskers},
     'mouth': {'none': None, 'fangs': fangs, 'tusks': tusks, 'grass_stalk': grass_stalk, 'pipe': pipe, 'tongue_out': tongue_out},
     'eyewear': {'none': None, 'sunglasses': sunglasses, 'eyepatch': eyepatch, 'spectacles': spectacles, 'blindfold': blindfold},
-    'jewellery': {'none': None, 'nose_ring': nose_ring, 'forehead_jewel': forehead_jewel},
+    'jewellery': {'none': None, 'forehead_jewel': forehead_jewel},
     'horns': {'none': None, 'curved': horns_curved, 'crown': horns_crown, 'single': horn_single, 'ram': horns_ram, 'antlers': horns_antler},
     'headwear': {'none': None, 'headband': headband, 'circlet': circlet, 'bamboo_hat': bamboo_hat, 'king_plumes': plumes,
                  'lotus': lotus, 'crystal_crown': crystal_crown},
