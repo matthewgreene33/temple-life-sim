@@ -517,7 +517,8 @@ def render(s=None, facing='battle'):
         u = (hx - sg * EYE_AT[0]) * sg / (EYE_R[0] * big)
         v = (hy - EYE_AT[1]) / (EYE_R[1] * big)
         shut = st['blink'] > .5
-        lit = eyes.shade(rgb, e, s['eye_style'], u, v, deep, iris, cut, c['light'], shut)
+        lit = eyes.shade(rgb, e, s['eye_style'], u, v, deep, iris, cut, c['light'], shut,
+                         blind=s['eyes'] == 'blind' and not gem)
         # skin right round the eye goes dark too, so the eye reads on any coat
         rim = face_pix & cov & (own != 'eye') & (np.roll(e, 1, 0) | np.roll(e, -1, 0) | np.roll(e, 1, 1) | np.roll(e, -1, 1))
         rgb[rim] = (36, 20, 16)

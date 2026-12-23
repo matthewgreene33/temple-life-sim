@@ -15,7 +15,7 @@ def size(style):
     return NATURAL[style][0] if style in NATURAL else 1.3
 
 
-def shade(rgb, e, style, u, v, deep, iris, ramp, light, shut):
+def shade(rgb, e, style, u, v, deep, iris, ramp, light, shut, blind=False):
     """Paint the eye pixels `e`; u runs outward and v up, -1..1 across the eyeball. Returns the pixels that take
     the glint. `ramp` recolours a spirit design when a colour or material was chosen for the eyes."""
     spirit = style not in NATURAL
@@ -28,6 +28,11 @@ def shade(rgb, e, style, u, v, deep, iris, ramp, light, shut):
     r = np.hypot(a, b)
     rgb[e] = (30, 16, 12)                                 # the liner
     rgb[open_] = deep
+    if blind:                                             # clouded over: no pupil, nothing to catch the light
+        rgb[open_] = (178, 190, 200)
+        rgb[open_ & (r < .62)] = (206, 216, 222)          # a faint ghost of the iris under the film
+        rgb[open_ & (np.abs(r - .62) < .1)] = (146, 160, 174)
+        return open_ & False
     ball = open_ & (r * r < .42)
     if spirit:
         design = FANTASY_EYES[style]
