@@ -1,11 +1,20 @@
 extends "res://tests/lib/talk_case.gd"
-## Small talk: anything somebody mentions can be asked about, shared or argued with, and it is remembered.
-const FROGS := {"p": "likes", "what": "frogs"}
+## Talk about anything, built from parts: thoughts, questions, opinions that move, and "what if".
+const HONEST := {"k": "is", "v": "honest"}
 
 
-func _hear_from_n(idea: Dictionary) -> void:
-	c.say(n, p, {"ideas": [idea], "tone": 0, "volume": 1, "all": false}, c.active)
+func _chat(subject, think: Dictionary, more := {}) -> Dictionary:
+	var d := {"i": "chat", "subject": subject, "think": think}
+	d.merge(more)
+	return d
+
+
+func _from_n(idea: Dictionary) -> Dictionary:
 	c.active.pending = []
+	assert_eq(c.pieces.idea_problem(idea, n, p, {}), "", str(idea))
+	var rec: Dictionary = c.say(n, p, one(idea), c.active)
+	c.active.pending = []
+	return rec
 
 
 func _ids() -> Array:
@@ -15,27 +24,142 @@ func _ids() -> Array:
 func _quick(id: String) -> Dictionary:
 	for r in c.quick_replies():
 		if r.id == id:
-			return {"ideas": [r.idea], "tone": 0, "volume": 1, "all": false}
+			return one(r.idea)
 	return {}
+
+
+## Everything a disciple may say about anything has to be something the player can put together.
+func test_every_shortcut_and_answer_can_be_built_by_hand() -> void:
+	talk()
+	var subjects := ["frogs", "goat", "weather", {"own": "mother", "who": n.id}, {"own": "luck", "who": p.id}, {"who": friend.id}, {"who": n.id}, {"place": s.map.rooms.keys()[0]}]
+	for subj in subjects:
+		for i in 9:
+			var q: Dictionary = c.opinions.question(subj, p, n, {"log": []}, i)
+			if q.is_empty():
+				continue
+			c.active.log.clear()
+			c.active.pending = []
+			var ask := one({"i": "ask", "topic": q})
+			assert_eq(c.problem(ask), "", str(q))
+			assert_false(c.words.line(ask, p, n).contains("{"), c.words.line(ask, p, n))
+			c.say(p, n, ask, c.active)
+			var a: Dictionary = c.answers.answer(n, p, ask.ideas[0], c.active)
+			assert_false(a.is_empty(), "an answer to " + c.words.line(ask, p, n))
+			if not a.is_empty():
+				assert_eq(c.pieces.idea_problem(a, n, p, ask.ideas[0]), "", str(a))
+				assert_false(c.words.line(one(a), n, p).contains("{"), c.words.line(one(a), n, p))
+		if not c.small.is_person(subj) or int(subj.who) != p.id:
+			c.active.log.clear()
+			_from_n({"i": "ask", "topic": c.opinions.question(subj, n, p, {"log": []})} if not c.small.is_person(subj) or int(subj.who) != n.id else {"i": "ask", "topic": {"on": "person", "who": p.id, "ask": "is"}})
+			for r in c.quick_replies():
+				assert_eq(c.problem(one(r.idea)), "", "%s: %s" % [r.id, r.idea])
+
+
+func test_every_piece_makes_a_sentence() -> void:
+	talk()
+	for subj in ["frogs", "gold", {"own": "mother", "who": p.id}]:
+		for kind in c.small.kinds(subj, p):
+			var list: Array = c.small.pieces(kind, subj, p) if kind == "feel" or c.small.LISTS.has(kind) else [["", null]]
+			for r in list:
+				for no in [false, true]:
+					var th := {"k": kind}
+					if r[1] != null:
+						th.v = r[1]
+					if kind in c.small.NEEDS_THING:
+						th.thing = "moon"
+					if no:
+						th["not"] = true
+					var l := one(_chat(subj, th))
+					assert_eq(c.problem(l), "", str(th))
+					for heard in [null, n.id, friend.id]:
+						assert_false(c.small.quoted(subj, th, heard, p, n).contains("{"), c.small.quoted(subj, th, heard, p, n))
+
+
+func test_the_words_fit_together() -> void:
+	talk()
+	var say_it := func(subj, th, heard = null): return c.small.quoted(subj, th, heard, p, n)
+	assert_eq(say_it.call("frogs", {"k": "is", "v": "honest", "not": true}), "frogs are not honest")
+	assert_eq(say_it.call("goat", {"k": "does", "v": "fear", "thing": "bell"}), "I think goats fear bells")
+	assert_eq(say_it.call("gold", {"k": "did", "v": "chased", "place": "roof"}), "I was chased by gold on the roof")
+	assert_eq(say_it.call("frogs", {"k": "did", "v": "chased"}, n.id), "you told me you were chased by frogs")
+	assert_eq(say_it.call({"own": "mother", "who": n.id}, {"k": "like", "thing": "sun"}), "your mother reminds me of the sun")
+	assert_eq(c.words.topic({"on": "idea", "what": "frogs", "ask": "does", "with": "dream"}, p, n), "What do frogs dream about?")
+
+
+func test_two_ideas_and_a_reason() -> void:
+	talk()
+	var l := {"ideas": [_chat("frogs", HONEST), _chat("frogs", {"k": "did", "v": "friends"}, {"join": "because"})], "tone": 0, "volume": 1, "all": false}
+	assert_eq(c.problem(l), "")
+	assert_true(c.words.line(l, p, n).ends_with("rogs are honest. Because I made friends with them."), c.words.line(l, p, n))
+
+
+func test_a_reason_and_a_friend_can_change_a_mind() -> void:
+	var th := {}
+	for v in ["honest", "brave", "wise", "polite", "holy", "funny", "delicious", "beautiful"]:
+		if c.opinions.lean(n, "goat", {"k": "is", "v": v}) < -0.1:
+			th = {"k": "is", "v": v}
+	if th.is_empty():
+		th = {"k": "is", "v": "honest"}
+		c.opinions.swayed[n.id] = {"goat|" + c.small.sig(th): -0.4}
+	n.rel_to(p.id).affection = 0.7
+	var before: float = c.opinions.lean(n, "goat", th)
+	talk()
+	var convinced := false
+	for i in 4:
+		c.active.pending = []
+		c.opinions.heard.clear()
+		var line := {"ideas": [_chat("goat", th), _chat("goat", {"k": "did", "v": "saved"}, {"join": "because"})], "tone": 0, "volume": 1, "all": false}
+		var rec: Dictionary = c.say(p, n, line, c.active)
+		convinced = convinced or rec.heard[n.id][0].get("convinced", false)
+	assert_true(c.opinions.lean(n, "goat", th) > before, "their opinion moved")
+	assert_true(convinced, "and in the end they were talked into it")
+
+
+func test_they_notice_when_you_change_your_story() -> void:
+	talk()
+	c.say(p, n, one(_chat("frogs", HONEST)), c.active)
+	var no := HONEST.duplicate()
+	no["not"] = true
+	var rec: Dictionary = c.say(p, n, one(_chat("frogs", no)), c.active)
+	assert_true(rec.heard[n.id][0].get("changed_mind", false))
+
+
+func test_quoting_somebody() -> void:
+	talk()
+	var quote := _chat("frogs", HONEST, {"heard": friend.id})
+	assert_eq(c.marks(one(quote), p, n), ["LIE"], "they never told you this")
+	c.say(friend, p, one(_chat("frogs", HONEST)), {"id": -1, "opener": friend.id, "other": p.id, "log": [], "closed": {}, "met": true, "pending": []})
+	assert_eq(c.marks(one(quote), p, n), [], "now they did")
+	c.say(p, n, one(quote), c.active)
+	assert_true(c.opinions.told_me(n, friend.id, "frogs", HONEST), "and now it is known what they said")
+	var rec: Dictionary = c.say(n, p, one(_chat("frogs", HONEST, {"heard": p.id})), c.active)
+	assert_true(rec.heard[p.id][0].get("misquoted", false), "but you never said it yourself")
+
+
+func test_a_joke_can_become_an_old_joke() -> void:
+	n.traits.humour = 1.0
+	talk()
+	var th := {"k": "does", "v": "fear", "thing": "sneeze"}
+	c.say(p, n, one(_chat("prior", th)), c.active)
+	c.opinions.jokes[c.opinions._pair(p.id, n.id)][0].day -= 1
+	var rec: Dictionary = c.say(p, n, one(_chat("prior", th)), c.active)
+	assert_true(rec.heard[n.id][0].get("injoke", false), "they remember")
 
 
 func test_somebody_likes_frogs() -> void:
 	p.mind.affinity.erase("frogs")
 	n.mind.affinity["frogs"] = {"kind": "love", "w": 0.8}
 	talk()
-	_hear_from_n({"i": "inform", "claim": {"p": "likes", "who": n.id, "what": "frogs"}})
+	_from_n({"i": "inform", "claim": {"p": "likes", "who": n.id, "what": "frogs"}})
 	for id in ["me_too", "not_for_me", "ask_taste", "ask_subject", "ask_subject2"]:
 		assert_true(id in _ids(), "you can answer with " + id)
-	var labels: Array = c.quick_replies().map(func(r): return r.label)
-	assert_true("Say you like frogs" in labels, str(labels))
 	var before: float = n.rel_to(p.id).affection
 	var answer: Dictionary = say(_quick("ask_subject"))
 	assert_eq(answer.line.ideas[0].get("subject", ""), "frogs", answer.text)
 	assert_true(n.rel_to(p.id).affection > before, "being asked about frogs is nice")
-	assert_true("I like frogs too" in c.words.line(_quick("me_too"), p, n) or _quick("me_too").is_empty())
-	say(one({"i": "ask", "topic": {"on": "idea", "what": "frogs", "ask": "q1"}}))
+	c.active.pending = []
+	say(one({"i": "ask", "topic": {"on": "idea", "what": "frogs", "ask": "did"}}))
 	assert_true(c.history.entries.get(n.id, []).any(func(m): return m.kind == "interest" and m.other == p.id), "and they remember who asked")
-	assert_true("chat_back" in _ids() or "ask_subject" in _ids(), "the talk can go on: " + str(_ids()))
 
 
 func test_you_decide_what_you_like() -> void:
@@ -45,10 +169,8 @@ func test_you_decide_what_you_like() -> void:
 	assert_eq(c.marks(yes, p, n), [], "your tastes are never a lie")
 	say(yes)
 	assert_true(p.mind.loves("frogs"), "now your disciple likes frogs")
-	assert_true("frogs" in n.mind.interests_known_about(p.id), "and they know it")
 	var no: Dictionary = yes.duplicate(true)
 	no.ideas[0].claim["not"] = true
-	assert_eq(c.marks(no, p, n), [])
 	var rec: Dictionary = c.say(p, n, no, c.active)
 	assert_true(rec.heard[n.id][0].get("changed_mind", false), "they notice you said the opposite before")
 	assert_false(p.mind.loves("frogs"))
@@ -58,41 +180,50 @@ func test_enough_good_words_win_somebody_over() -> void:
 	n.mind.affinity.erase("frogs")
 	n.mind.topic_op.erase("frogs")
 	talk()
-	for r in c.small.remarks("frogs"):
-		if not r[1].begins_with("bad"):
-			c.small.hear(p, n, {"i": "chat", "subject": "frogs", "remark": r[1]}, {})
-			c.small.hear(p, n, {"i": "chat", "subject": "frogs", "remark": r[1]}, {})
+	for v in ["honest", "brave", "wise", "polite", "funny", "holy", "beautiful", "quiet"]:
+		for i in 2:
+			c.opinions.hear(p, n, _chat("frogs", {"k": "is", "v": v}), {}, {"line": {"ideas": []}})
 	assert_true(n.mind.loves("frogs"), "they have come to like frogs: %s" % n.mind.topic_op.get("frogs"))
 
 
-func test_everything_people_say_about_themselves_can_be_picked_up() -> void:
+func test_what_would_you_do() -> void:
+	n.traits.honesty = 1.0
+	n.traits.greed = 0.0
 	talk()
-	for ask in ["home", "work", "training", "rest", "health", "wants", "likes"]:
-		var d: Dictionary = c.answers.answer(n, p, {"i": "ask", "topic": {"on": "person", "who": n.id, "ask": ask}}, c.active)
-		if d.is_empty():
-			continue
-		c.active.log.clear()
-		_hear_from_n(d)
-		assert_true("ask_subject" in _ids() or "ask_taste" in _ids(), "%s: %s" % [ask, _ids()])
+	var got: Dictionary = say(one({"i": "ask", "topic": {"on": "suppose", "ask": "do", "e": "purse"}}))
+	assert_eq(got.line.ideas[0].i, "would", got.text)
+	assert_eq(got.line.ideas[0].would, "give_back", got.text)
+	assert_false(c.opinions.heard_vow(p.id, n.id, {"e": "purse"}).is_empty(), "and you will remember it")
+	n.traits.honesty = 0.0
+	n.traits.greed = 1.0
+	assert_eq(c.opinions.would(n, {"e": "purse"}), "keep", "a greedy person keeps it")
 
 
-func test_every_subject_can_be_said_and_asked() -> void:
+func test_when_they_ask_you_there_are_ready_answers() -> void:
 	talk()
-	for s in Data.file("small_talk").subjects:
-		if s.group == "feeling":
-			assert_ne(Data.row("feelings", s.id), {}, s.id)
-			continue
-		for r in c.small.remarks(s.id):
-			var l := one({"i": "chat", "subject": s.id, "remark": r[1]})
-			assert_eq(c.problem(l), "", s.id)
-			assert_true(r[0].trim_suffix(".").right(12) in c.words.line(l, p, n), c.words.line(l, p, n))
-		for q in c.small.questions(s.id):
-			assert_eq(c.problem(one({"i": "ask", "topic": {"on": "idea", "what": s.id, "ask": q[1]}})), "", s.id)
-
-
-func test_when_they_ask_you_there_are_three_answers() -> void:
-	talk()
-	_hear_from_n({"i": "ask", "topic": {"on": "idea", "what": "frogs", "ask": "q0"}})
+	_from_n({"i": "ask", "topic": {"on": "idea", "what": "frogs", "ask": "is", "with": "honest"}})
 	for id in ["say_a", "say_b", "say_c"]:
 		assert_true(id in _ids(), id)
 	say(_quick("say_b"))
+	_from_n({"i": "ask", "topic": {"on": "suppose", "ask": "do", "e": "beast"}})
+	assert_true("say_a" in _ids())
+	say(_quick("say_a"))
+
+
+func test_a_nickname_sticks_and_spreads() -> void:
+	for d in [n, friend]:
+		d.traits.humour = 1.0
+	talk()
+	c.say(p, n, one({"i": "nickname", "person": friend.id, "nick": "the Radish"}), c.active)
+	assert_eq(c.opinions.nick_of(n, friend.id), "the Radish")
+	assert_eq(c.opinions.nick_of(friend, friend.id), "", "nobody told them yet")
+
+
+func test_surprise_me_always_makes_something_that_can_be_said() -> void:
+	talk()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	for i in 60:
+		for d in [{"i": "chat"}, {"i": "chat", "subject": "frogs"}, {"i": "ask", "topic": {"on": "idea", "what": "frogs"}}, {"i": "ask", "topic": {"on": "suppose", "ask": "do"}}, {"i": "would"}]:
+			var made: Dictionary = c.small.surprise(d, p, n, dice)
+			assert_eq(c.problem(one(made)), "", str(made))

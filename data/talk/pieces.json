@@ -60,8 +60,11 @@
   "embroider3": "And on top of that",
   "heard": "Who told you",
   "subject": "About what",
-  "remark": "What you say",
-  "too": "You feel the same"
+  "too": "You feel the same",
+  "think": "Say",
+  "suppose": "If",
+  "would": "You would",
+  "nick": "From now on"
  },
  "bad": [
   {
@@ -860,7 +863,15 @@
     "Yes! Finally somebody say it.",
     "You took the words out of my mouth.",
     "I could not say it better.",
-    "Exactly so."
+    "Exactly so.",
+    "So it is.",
+    "I have said this for years, and nobody listened.",
+    "Yes. Even the cat would agree.",
+    "This is the first sensible thing I hear today.",
+    "My grandfather said the same, and he was right two times.",
+    "I was afraid I was the only one who noticed.",
+    "You see it too! Good.",
+    "Nobody can argue with that. I tried once."
    ]
   },
   {
@@ -978,6 +989,43 @@
    "also": [
     "Wait. That is not what you said before.",
     "You change like the weather, and I liked the old weather."
+   ]
+  },
+  {
+   "id": "turned",
+   "label": "You changed my mind",
+   "words": "I never looked at it like that. Now I think you are right.",
+   "also": [
+    "Hm. I came here with one opinion, and I leave with yours.",
+    "You turned my head around. It was stuck anyway.",
+    "Fine. You win this one. I will think it your way."
+   ]
+  },
+  {
+   "id": "never_said",
+   "label": "I never said that",
+   "words": "I never said that. Who told you I said that?",
+   "also": [
+    "Those are not my words. Somebody is using my mouth.",
+    "I say many stupid things, but not this one."
+   ]
+  },
+  {
+   "id": "our_joke",
+   "label": "That one again!",
+   "words": "Ha! That one again. It gets better every time.",
+   "also": [
+    "Stop, stop. My stomach still hurts from the first time.",
+    "You remember it! I tell it to myself when I sweep."
+   ]
+  },
+  {
+   "id": "same_would",
+   "label": "I would do the same",
+   "words": "I would do the same.",
+   "also": [
+    "Yes. The same, and maybe faster.",
+    "Then there are two of us."
    ]
   }
  ],

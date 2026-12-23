@@ -684,13 +684,33 @@
   },
   "chat": {
    "": [
-    "{remark}."
+    "{think}."
    ],
    "open": [
-    "I was thinking about {subject}. {remark}.",
-    "You know what I think about {subject}? {remark}.",
-    "{remark}. I mean {subject}.",
-    "About {subject}. {remark}."
+    "{think}.",
+    "You know what I think? {think}.",
+    "I was sweeping, and it came to me. {think}.",
+    "Can I tell you something? {think}.",
+    "I have thought about this for days. {think}.",
+    "{think}. That is what I think."
+   ]
+  },
+  "would": {
+   "": [
+    "{would}."
+   ],
+   "open": [
+    "{would}.",
+    "I thought about it in bed. {would}.",
+    "Listen. {would}."
+   ]
+  },
+  "nickname": {
+   "": [
+    "{nick}.",
+    "I have decided something. {nick}.",
+    "From today, {nick_low}.",
+    "Everybody listen. {nick}."
    ]
   }
  },

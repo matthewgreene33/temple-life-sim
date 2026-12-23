@@ -590,8 +590,10 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 			ctx.merge(_vow(sp, li, d), true)
 		"walk_away":
 			li.add_affection(sp, -0.015)
-	_c().small.hear(sp, li, d, ctx)
-	_c().small.asked(sp, li, d)
+	_c().opinions.hear(sp, li, d, ctx, rec)
+	_c().opinions.passed_on(sp, li, d)
+	if d.i == "nickname":
+		_c().opinions.named(sp, li, d, ctx)
 	if d.has("item") or d.get("proof", {}).get("k", "") == "item":
 		_show(sp, li, d.item.name if d.has("item") else d.proof.name)
 

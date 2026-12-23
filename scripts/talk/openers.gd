@@ -47,11 +47,16 @@ func _fine(l: Dictionary, a, b, s: Dictionary) -> bool:
 func _raised(d: Dictionary, s: Dictionary) -> bool:
 	for rec in s.log:
 		for o in rec.line.ideas:
-			if o.i == d.i and (not d.i in ["ask", "inform", "request"] or str(o.get("topic", o.get("claim", o.get("act", 0)))) == str(d.get("topic", d.get("claim", d.get("act", 0))))):
+			if o.i == d.i and (not d.i in ["ask", "inform", "request", "chat", "would"] or _core(o) == _core(d)):
 				return true
-			if d.i == "ask" and d.topic.get("ask", "") == o.get("topic", {}).get("ask", "-"):
+			if d.i == "ask" and d.topic.get("on", "") in ["person", "temple"] and d.topic.get("ask", "") == o.get("topic", {}).get("ask", "-"):
 				return true
 	return false
+
+
+## What an idea is about, without how it is joined or answered.
+static func _core(d: Dictionary) -> String:
+	return str(d.get("topic", d.get("claim", d.get("act", [d.get("subject"), d.get("think"), d.get("suppose")]))))
 
 
 func _greet(l: Dictionary, a, b) -> Dictionary:
@@ -255,9 +260,9 @@ func idle(a, b) -> Array:
 	var heard: Dictionary = c.play.retell(a, b, c.rng)
 	if not heard.is_empty():
 		put.call(0.7 * a.tv("sociability"), one(heard))
-	for row in c.small.openers(a, b, c.rng):
+	for row in c.opinions.openers(a, b, c.rng):
 		if warm > -0.1:
-			put.call(row[0], one(row[1]))
+			put.call(row[0], {"ideas": row[1], "tone": 0, "volume": 1, "all": false})
 	# Play.
 	put.call(0.7 * maxf(0.0, a.tv("humour") - 0.3), one({"i": "joke", "target": {"k": "food"} if posmod(a.id + sim.day(), 2) == 0 else {"k": "person", "who": a.id}}))
 	put.call(0.4 * maxf(0.0, a.tv("imagination") - 0.4), one({"i": "riddle", "riddle": c.play.new_riddle(a, b, c.rng) if c.rng.randf() < 0.6 else Data.rows("riddles")[posmod(hash([a.id, sim.day()]), Data.rows("riddles").size())].id}))

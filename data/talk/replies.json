@@ -81,7 +81,8 @@
     "costly": 0.3,
     "private": 0.2,
     "has_reason": -0.6,
-    "willing": -0.1
+    "willing": -0.1,
+    "differs": 0.25
    },
    "no": [
     "asked_why",
@@ -1153,7 +1154,8 @@
     "grudge": -0.8
    },
    "ctx": {
-    "public": -0.1
+    "public": -0.1,
+    "liked": 0.3
    }
   },
   "tease_back": {
@@ -1875,8 +1877,14 @@
     "grudge": -0.4
    },
    "ctx": {
-    "disbelieved": -0.6
-   }
+    "disbelieved": -0.6,
+    "agrees": 0.45,
+    "differs": -0.9,
+    "mocked": -0.5
+   },
+   "no": [
+    "personal"
+   ]
   },
   "defend_it": {
    "label": "Defend them",
@@ -2821,7 +2829,7 @@
    "idea": {
     "i": "chat",
     "subject": "$subject",
-    "remark": "$remark"
+    "think": "$think"
    },
    "base": 0.3,
    "traits": {
@@ -2836,9 +2844,7 @@
    "label": "Answer",
    "stance": "help",
    "idea": {
-    "i": "chat",
-    "subject": "$subject",
-    "remark": "$say_a"
+    "i": "$say_a"
    },
    "base": 0.3
   },
@@ -2846,9 +2852,7 @@
    "label": "Answer",
    "stance": "help",
    "idea": {
-    "i": "chat",
-    "subject": "$subject",
-    "remark": "$say_b"
+    "i": "$say_b"
    },
    "base": 0.3
   },
@@ -2856,9 +2860,7 @@
    "label": "Answer",
    "stance": "help",
    "idea": {
-    "i": "chat",
-    "subject": "$subject",
-    "remark": "$say_c"
+    "i": "$say_c"
    },
    "base": 0.3
   },
@@ -2896,6 +2898,148 @@
    },
    "need": [
     "changed_mind"
+   ]
+  },
+  "differ": {
+   "label": "Disagree",
+   "stance": "push",
+   "idea": {
+    "i": "chat",
+    "subject": "$subject",
+    "think": "$differ"
+   },
+   "base": 0.05,
+   "traits": {
+    "honesty": 0.3,
+    "courage": 0.2,
+    "kindness": -0.1
+   },
+   "ctx": {
+    "differs": 0.6
+   },
+   "need": [
+    "differs"
+   ]
+  },
+  "same_here": {
+   "label": "Say it happened to you too",
+   "stance": "help",
+   "idea": {
+    "i": "chat",
+    "subject": "$subject",
+    "think": "$same_did"
+   },
+   "base": 0.3,
+   "traits": {
+    "sociability": 0.2
+   },
+   "need": [
+    "same_did"
+   ]
+  },
+  "turned": {
+   "label": "Say they changed your mind",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "turned"
+    }
+   },
+   "base": 1.0,
+   "traits": {
+    "pride": -0.3
+   },
+   "need": [
+    "convinced"
+   ]
+  },
+  "never_said": {
+   "label": "Say you never said that",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "never_said"
+    }
+   },
+   "base": 1.2,
+   "need": [
+    "misquoted"
+   ]
+  },
+  "our_joke": {
+   "label": "Laugh at your old joke",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "our_joke"
+    }
+   },
+   "base": 1.0,
+   "rel": {
+    "aff": 0.3,
+    "grudge": -1.0
+   },
+   "need": [
+    "injoke"
+   ]
+  },
+  "would_back": {
+   "label": "Say what you would do",
+   "stance": "help",
+   "idea": {
+    "i": "would",
+    "suppose": "$suppose",
+    "would": "$would"
+   },
+   "base": 0.45,
+   "traits": {
+    "sociability": 0.3
+   },
+   "rel": {
+    "aff": 0.2,
+    "grudge": -0.4
+   },
+   "no": [
+    "agrees"
+   ]
+  },
+  "same_would": {
+   "label": "Say you would do the same",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "same_would"
+    }
+   },
+   "base": 0.6,
+   "need": [
+    "agrees"
+   ]
+  },
+  "stand_by": {
+   "label": "Say why you think so",
+   "stance": "push",
+   "idea": {
+    "i": "$because"
+   },
+   "base": 0.7,
+   "traits": {
+    "pride": 0.3,
+    "courage": 0.2
+   },
+   "need": [
+    "contested"
+   ],
+   "no": [
+    "again"
    ]
   }
  }

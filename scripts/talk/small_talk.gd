@@ -1,336 +1,484 @@
 extends RefCounted
-## Small talk: frogs, home, bad knees, why somebody is sad (data/talk/small_talk.json).
+## Saying what you think, and asking what others think, about anything at all.
+## The pieces are in data/talk/small_talk.json. What people make of it is in opinions.gd.
 ##
-## {i: chat, subject: frogs, remark: good0}   something said about a subject
-## {i: ask, topic: {on: idea, what: frogs, ask: q1}}   a question about it
-## A remark is good0-2, bad0-1, or an answer: 1a2 is the third answer to question 1.
-##
-## It matters: people remember who asked about the things they love and bring it up again later,
-## and enough good words about frogs can make somebody start to love frogs.
+## A subject:   "frogs", {who: id} a person, {own: "mother", who: id} somebody's mother, {place: room}
+## A thought:   {k: kind, v: piece, thing: subject, not: true, place, when}
+##     is       frogs are honest                {k: is, v: honest}
+##     like     frogs remind me of the Prior    {k: like, thing: prior}
+##     better   frogs are better than dogs      {k: better, thing: dogs}
+##     feel     frogs make me happy             {k: feel, v: happy}
+##     does     I think frogs fear the moon     {k: does, v: fear, thing: moon}
+##     did      I was chased by frogs           {k: did, v: chased, place: roof, when: winter}
+##     want     I want to live with frogs       {k: want, v: live}
+##     cause    I miss my mother                {k: cause, v: miss, thing: ...}, why somebody feels as they do
+## A question:  {on: idea, what: subject, ask: kind, with: piece, thing: subject}. Without a piece it is open.
 
 const Data = preload("res://scripts/talk/talk_data.gd")
+const KINDS := ["is", "like", "better", "feel", "does", "did", "want", "cause"]
+const LISTS := {"is": "is", "does": "does", "did": "did", "want": "want", "cause": "cause"}   # where a kind's pieces are
+const NEEDS_THING := ["like", "better", "does", "cause"]
+const CAN_NOT := ["is", "like", "better", "feel", "does", "did", "want"]
 const LIFE := {"home": "home", "work": "work", "training": "training", "health": "health", "rest": "rest",
 	"last_night": "rest", "food": "food", "faith": "faith", "hall": "hall", "wants": "wants", "next": "work"}
-const SWAY := 0.12       # how far one remark moves somebody who has no opinion yet
 
 var sim
-var talked := {}         # listener -> {speaker -> {subject: {day, said: [remarks], likes: bool}}}
 
 
 func _init(world) -> void:
 	sim = world
 
 
-static func subject(id) -> Dictionary:
-	return Data.row("subjects", id, "small_talk")
+static func rows(list: String) -> Array:
+	return Data.file("small_talk")[list]
 
 
-static func is_taste(id) -> bool:
-	return subject(id).get("group", "") == "topic"
+static func piece(list: String, id) -> Dictionary:
+	return Data.row(list, id, "small_talk")
 
 
-## The player decides their own tastes, as they decide their own feelings.
-func decides(p) -> bool:
-	return p == sim.mode.player and not sim.mode.watch
+# ---------------------------------------------------------------- subjects
+
+## What is known about a subject: its name, and the pieces that come to mind first.
+static func subject(s) -> Dictionary:
+	if s is Dictionary:
+		return piece("subjects", s.own) if s.has("own") else {}
+	var row := piece("subjects", s)
+	if row.is_empty():
+		var t := Data.row("things", s, "play")
+		if not t.is_empty():
+			var name := plural(t.words)
+			return {"id": s, "name": name, "group": "thing", "many": name != t.words}
+	return row
 
 
-# ---------------------------------------------------------------- what an idea is about
+## "a goat" is goats when all of them are meant. The moon stays the moon.
+static func plural(words: String) -> String:
+	if words == "a pair of chopsticks":
+		return "chopsticks"
+	var bare := words.trim_prefix("a ").trim_prefix("an ")
+	if bare == words:
+		return words
+	return bare + ("es" if bare.right(1) in ["o", "s"] else "s")
 
-## The subject of something said, or "" when there is nothing to pick up on.
-func subject_of(d: Dictionary) -> String:
+
+## One text for each subject, so books can be kept about it. Saves turn 3 into 3.0, hence the int.
+static func key(s) -> String:
+	if s is Dictionary:
+		return "own:%s:%d" % [s.own, int(s.who)] if s.has("own") else ("place:%s" % s.place if s.has("place") else "who:%d" % int(s.who))
+	return str(s)
+
+
+static func is_person(s) -> bool:
+	return s is Dictionary and s.has("who") and not s.has("own")
+
+
+static func is_taste(s) -> bool:
+	return s is String and piece("subjects", s).get("group", "") == "topic"
+
+
+static func is_feeling(s) -> bool:
+	return s is String and piece("subjects", s).get("group", "") == "feeling"
+
+
+func exists(s) -> bool:
+	if is_person(s):
+		return sim.by_id.has(int(s.who))
+	if s is Dictionary and s.has("place"):
+		return sim.map.rooms.has(s.place)
+	return not subject(s).is_empty()
+
+
+## The subject of something said, or null when there is nothing to pick up on.
+func subject_of(d: Dictionary):
 	var c: Dictionary = d.get("claim", {})
-	var id := ""
+	var s = null
 	if d.get("i", "") == "chat":
-		id = str(d.get("subject", ""))
+		s = d.get("subject")
 	elif d.get("i", "") == "share":
-		id = str(d.get("feeling", ""))
-	elif d.get("i", "") == "ask" and d.get("topic", {}).get("on", "") == "idea":
-		id = str(d.topic.what)
+		s = str(d.get("feeling", ""))
+	elif d.get("i", "") == "ask":
+		s = topic_subject(d.get("topic", {}))
 	elif c.get("p", "") == "likes" and c.get("what") is String:
-		id = c.what
+		s = c.what
 	elif c.get("p", "") == "wants":
-		id = "wants"
+		s = "wants"
 	elif c.get("p", "") == "feels":
-		id = str(c.get("what", ""))
+		s = str(c.get("what", ""))
 	elif str(c.get("key", "")).begins_with("me:"):
-		id = LIFE.get(str(c.key).get_slice(":", 2), "")
-	return id if not subject(id).is_empty() else ""
+		s = LIFE.get(str(c.key).get_slice(":", 2), "")
+	return s if s != null and exists(s) else null
+
+
+## What a question about an idea or a person is about, or null when it is another kind of question.
+static func topic_subject(t: Dictionary):
+	if t.get("on", "") == "idea":
+		return t.get("what")
+	if t.get("on", "") == "person" and t.get("ask", "") in KINDS:
+		return {"who": int(t.who)}
+	return null
+
+
+## Is this a question that a thought answers?
+static func is_open_talk(t: Dictionary) -> bool:
+	return topic_subject(t) != null and t.get("ask", "") != "love_it"
+
+
+# ---------------------------------------------------------------- thoughts
+
+## The same thought gets the same text, whether it is said to be so or not to be so.
+static func sig(th: Dictionary) -> String:
+	return "%s:%s:%s" % [th.get("k", ""), th.get("v", ""), key(th.thing) if th.get("thing") != null else ""]
+
+
+## 1 when a thought speaks well of its subject, -1 when it speaks badly, 0 for neither.
+static func valence(th: Dictionary) -> int:
+	var v := 0
+	match str(th.get("k", "")):
+		"is", "did", "want": v = int(piece(th.k, th.get("v")).get("good", 0))
+		"better": v = 1
+		"feel": v = 1 if Data.row("feelings", th.get("v")).get("good", 0) == 1 else -1
+	return -v if th.get("not", false) and th.k != "did" else v
 
 
 ## [subject, likes it] when this says what the speaker likes, or [].
 func taste_in(d: Dictionary) -> Array:
-	var id := subject_of(d)
-	if not is_taste(id):
+	var s = subject_of(d)
+	if s == null or not is_taste(s):
 		return []
 	if d.i == "chat":
-		return [id, not str(d.get("remark", "")).begins_with("bad")]
+		var v := valence(d.get("think", {}))
+		return [s, v > 0] if v != 0 and not d.has("heard") else []
 	if d.get("claim", {}).get("p", "") == "likes":
-		return [id, not d.claim.get("not", false)]
+		return [s, not d.claim.get("not", false)]
 	return []
 
 
-# ---------------------------------------------------------------- the drop-downs
+## Which kinds of thought make sense about a subject.
+static func kinds(s, sp) -> Array:
+	if is_feeling(s):
+		return ["cause"]
+	if is_person(s) and sp != null and int(s.who) == sp.id:
+		return ["is", "better", "does"]
+	return ["is", "like", "better", "feel", "does", "did", "want"]
+
+
+## The pieces that fit a kind of thought about a subject, as rows for a drop-down.
+func pieces(kind: String, s, sp) -> Array:
+	if kind == "feel":
+		return Data.rows("feelings").filter(func(r): return r.id != "in_love").map(func(r): return [sim.conversations.words.cap(r.label), r.id])
+	var list: Array = rows(LISTS[kind])
+	if is_person(s):
+		if kind in ["did", "want"]:
+			list = list.filter(func(r): return r.person)
+		if sp != null and int(s.who) == sp.id:
+			list = list.filter(func(r): return not "{me}" in r.get("many", "") and not "{my}" in r.get("many", ""))
+	return list.map(func(r): return [r.label, r.id])
+
 
 ## Everything there is to talk about. Why somebody feels a certain way only comes up once they said so.
-func subjects(target: Dictionary) -> Array:
-	var now := subject_of(target)
+func subjects(sp, li, target: Dictionary) -> Array:
+	var w = sim.conversations.words
+	var now = subject_of(target)
 	var out := []
-	for s in Data.file("small_talk").subjects:
-		if s.group != "feeling" or s.id == now:
-			out.append([sim.conversations.words.cap(s.name), s.id])
+	if now != null and not (is_person(now) and int(now.who) == sp.id):
+		out.append(["What you just said: " + _name(now, sp, li), now])
+	for r in sim.conversations.pieces.people(sp, li, true):
+		out.append([r[0], {"who": r[1]}])
+	for s in rows("subjects"):
+		if s.group == "own":
+			for who in [sp, li]:
+				out.append([w.cap(_name({"own": s.id, "who": who.id}, sp, li)), {"own": s.id, "who": who.id}])
+		elif s.group != "feeling":
+			out.append([w.cap(s.name), s.id])
+	for t in Data.file("play").things:
+		if not t.id in Data.file("small_talk").doubles and piece("subjects", t.id).is_empty():
+			out.append([w.cap(plural(t.words)), t.id])
+	for id in sim.map.rooms:
+		out.append([w.cap(w.place(id)), {"place": id}])
 	return out
 
 
-func remarks(id) -> Array:
-	var s := subject(id)
-	if s.is_empty():
+## What a subject can be compared to: anything at all.
+func things(sp, li, s) -> Array:
+	var w = sim.conversations.words
+	var out: Array = sim.conversations.pieces.people(sp, li, true).map(func(r): return [r[0], {"who": r[1]}])
+	for t in Data.file("play").things:
+		out.append([t.label, t.id])
+	for r in rows("subjects"):
+		if r.group == "own":
+			for who in [sp, li]:
+				out.append([w.cap(_name({"own": r.id, "who": who.id}, sp, li)), {"own": r.id, "who": who.id}])
+		elif r.group != "feeling" and not out.any(func(o): return o[1] is String and o[1] == r.id):
+			out.append([w.cap(r.name), r.id])
+	for id in sim.map.rooms:
+		out.append([w.cap(w.place(id)), {"place": id}])
+	return out.filter(func(r): return key(r[1]) != key(s))
+
+
+## The drop-downs for a thought, each as [path, label, rows, value, needed].
+func thought_fields(d: Dictionary, sp, li) -> Array:
+	var s = d.get("subject")
+	if s == null:
 		return []
+	var th: Dictionary = d.get("think", {})
+	var out := [[["k"], "Say", kinds(s, sp).map(func(k): return [piece("kinds", k).label, k]), th.get("k"), true]]
+	if not th.has("k"):
+		return out
+	if th.k == "feel" or LISTS.has(th.k):
+		out.append([["v"], {"is": "Which one", "feel": "What feeling", "does": "What it does", "did": "What happened", "want": "What you want", "cause": "Because"}[th.k], pieces(th.k, s, sp), th.get("v"), true])
+	if th.k in NEEDS_THING:
+		out.append([["thing"], "Of what" if th.k == "like" else ("Than what" if th.k == "better" else "Who or what"), things(sp, li, s), th.get("thing"), true])
+	if th.k in CAN_NOT:
+		out.append([["not"], "So or not", [["It is so", null], ["It is not so" if th.k != "did" else "It never happened", true]], th.get("not"), false])
+	if th.k in ["feel", "did", "want"]:
+		out.append([["too"], "You as well", [["Not saying", null], ["You too", true]], th.get("too"), false])
+	if th.k == "did" and not th.get("not", false):
+		out.append([["place"], "Where", [["Not saying", null]] + _pairs("places"), th.get("place"), false])
+		out.append([["when"], "When", [["Not saying", null]] + _pairs("whens"), th.get("when"), false])
+	return out
+
+
+static func _pairs(list: String) -> Array:
+	return Data.file("play")[list].map(func(r): return [r.label, r.id])
+
+
+## The kinds of question that can be asked about a subject.
+func asks(s, li) -> Array:
+	var them: bool = is_person(s) and int(s.who) == li.id
 	var out := []
-	for i in s.good.size():
-		out.append([s.good[i], "good%d" % i])
-	for i in s.bad.size():
-		out.append([s.bad[i], "bad%d" % i])
-	for q in s.asks.size():
-		for i in s.asks[q].a.size():
-			out.append([s.asks[q].a[i], "%da%d" % [q, i]])
+	for r in rows("asks"):
+		if is_feeling(s):
+			return [["Why they feel like that", "why_like"]]
+		if r.id in ["why_like", "why_not"]:
+			if not them:
+				out.append([r.label, r.id])
+		elif r.id in kinds(s, li):
+			out.append([r.label, r.id])
 	return out
 
 
-func questions(id) -> Array:
-	var s := subject(id)
-	if s.is_empty():
-		return []
-	var out := [["What is good about it", "why_like"]] if s.group != "feeling" else [["Why they feel like that", "why_like"]]
-	if not s.bad.is_empty():
-		out.append(["What is bad about it", "why_not"])
-	for q in s.asks.size():
-		out.append([s.asks[q].q, "q%d" % q])
+## The drop-downs that make a question more exact.
+func ask_fields(t: Dictionary, sp, li) -> Array:
+	var s = topic_subject(t)
+	var out := []
+	if s == null or not t.get("ask", "") in KINDS:
+		return out
+	var open := ["Let them choose", null]
+	if t.ask == "feel" or LISTS.has(t.ask):
+		out.append([["with"], "Exactly", [open] + pieces(t.ask, s, li), t.get("with"), false])
+	if t.ask in ["like", "better"] or (t.ask == "does" and t.has("with")):
+		out.append([["thing"], "Who or what", [open] + things(sp, li, s), t.get("thing"), false])
 	return out
-
-
-## "I like it" and "I do not", when that is what the talk is about.
-func tastes(p, target: Dictionary) -> Array:
-	var id := subject_of(target)
-	if not is_taste(id):
-		return []
-	return [{"p": "likes", "who": p.id, "what": id}, {"p": "likes", "who": p.id, "what": id, "not": true}]
-
-
-## Did this person just say the opposite of what they told p before?
-func changed(p, sp, id: String) -> bool:
-	return talked.get(p.id, {}).get(sp.id, {}).get(id, {}).get("changed", false)
 
 
 # ---------------------------------------------------------------- the words
 
-func remark_words(id, remark: String) -> String:
-	var s := subject(id)
-	if remark.begins_with("good"):
-		return s.good[int(remark.trim_prefix("good"))]
-	if remark.begins_with("bad"):
-		return s.bad[int(remark.trim_prefix("bad"))]
-	return s.asks[int(remark.get_slice("a", 0))].a[int(remark.get_slice("a", 1))]
+func _name(s, sp, li) -> String:
+	var w = sim.conversations.words
+	if is_person(s):
+		return w.name(int(s.who), sp, li)
+	if s is Dictionary and s.has("place"):
+		return w.place(s.place)
+	var n := str(subject(s).get("name", "something"))
+	if s is Dictionary:
+		var whose: String = w.name(int(s.who), sp, li)
+		n = n.replace("{my}", {"me": "my", "you": "your"}.get(whose, whose + "’s"))
+	return n
 
 
-func ask_words(id, ask: String) -> String:
-	var s := subject(id)
-	if ask.begins_with("q"):
-		return s.asks[int(ask.trim_prefix("q"))].q
-	if s.group == "feeling":
-		return "Why are you %s?" % str(s.name).trim_prefix("feeling ")
-	return ("What do you like about *?" if ask == "why_like" else "What do you have against *?").replace("*", s.name)
+func _thing(t, sp, li, all := false) -> String:
+	if t is String:
+		var row := Data.row("things", t, "play")
+		if not row.is_empty():
+			return plural(row.words) if all else str(row.words)
+	return _name(t, sp, li)
 
 
-# ---------------------------------------------------------------- choosing what to say
-
-func _log_has(s: Dictionary, test: Callable) -> bool:
-	return s.get("log", []).any(func(r): return r.line.ideas.any(test))
-
-
-func _said_before(p, sp, id: String, remark: String, s: Dictionary) -> bool:
-	return _log_has(s, func(d): return d.i == "chat" and d.get("subject", "") == id and d.get("remark", "") == remark) \
-		or remark in talked.get(sp.id, {}).get(p.id, {}).get(id, {}).get("said", [])
-
-
-## Does this person speak well of it?
-func fond(p, id: String) -> bool:
-	if is_taste(id):
-		return p.mind.loves(id) or (p.mind.affinity_of(id) >= 0.0 and posmod(hash([p.id, id]), 3) == 0)
-	return p.tv("kindness") + p.tv("diligence") + 0.01 * posmod(hash([p.id, id]), 60) > 1.1
+## How to talk about a subject: {subj, be, many, it, its}. again uses they or it instead of the name.
+func _grammar(s, sp, li, again := false) -> Dictionary:
+	if is_person(s):
+		if sp != null and int(s.who) == sp.id:
+			return {"subj": "I", "be": "am", "many": true, "it": "me", "its": "my"}
+		if li != null and int(s.who) == li.id:
+			return {"subj": "you", "be": "are", "many": true, "it": "you", "its": "your"}
+		return {"subj": "they" if again else _name(s, sp, li), "be": "are" if again else "is", "many": again, "it": "them", "its": "their"}
+	var many: bool = subject(s).get("many", false)
+	if s is String and s == "prior" or s is Dictionary and s.get("own", "") in ["mother", "father", "grandmother", "sibling", "teacher", "old_friend"]:
+		return {"subj": "they" if again else _name(s, sp, li), "be": "are" if again else "is", "many": again, "it": "them", "its": "their"}
+	return {"subj": ("they" if many else "it") if again else _name(s, sp, li), "be": "are" if many else "is", "many": many, "it": "them" if many else "it", "its": "their" if many else "its"}
 
 
-## One remark they have not made to this person yet, "" when they have nothing left to say.
-func remark(p, sp, id: String, s: Dictionary, good = null) -> String:
-	var row := subject(id)
-	if row.is_empty():
-		return ""
-	var kind: String = "good" if (fond(p, id) if good == null else good) or row.bad.is_empty() else "bad"
-	var n: int = row[kind].size()
-	for i in n:
-		var r := "%s%d" % [kind, posmod(hash([p.id, id]) + i, n)]
-		if not _said_before(p, sp, id, r, s):
-			return r
+## Who "I" is in a thought: the speaker, or the person whose words are being passed on.
+const VOICES := {"me": {"i": "I", "me": "me", "my": "my", "was": "was"}, "you": {"i": "you", "me": "you", "my": "your", "was": "were"},
+	"them": {"i": "they", "me": "them", "my": "their", "was": "were"}}
+
+
+func _put(text: String, g: Dictionary, voice: Dictionary, thing: String) -> String:
+	return text.replace("{it}", g.it).replace("{its}", g.its).replace("{x}", g.it if g.subj in ["it", "they", "you", "I"] else g.subj) \
+		.replace("{me}", voice.me).replace("{i}", voice.i).replace("{my}", voice.my).replace("{thing}", thing)
+
+
+## A thought as a clause: "frogs are honest".
+func say(s, th: Dictionary, sp, li, heard = null, again := false) -> String:
+	var text := _say(s, th, sp, li, heard, again)
+	if not th.get("too", false):
+		return text
+	return text + (" either" if th.get("not", false) else " too") if th.k != "did" or th.get("not", false) else text
+
+
+func _say(s, th: Dictionary, sp, li, heard = null, again := false) -> String:
+	var g := _grammar(s, sp, li, again)
+	var voice: Dictionary = VOICES.me
+	if heard != null:
+		voice = VOICES.you if li != null and int(heard) == li.id else (VOICES.me if sp != null and int(heard) == sp.id else VOICES.them)
+	var no: bool = th.get("not", false)
+	var thing: String = _thing(th.thing, sp, li, th.k in ["does", "better"]) if th.get("thing") != null else ""
+	var dont: String = "do not" if g.many else "does not"
+	match str(th.k):
+		"is":
+			var q := piece("is", th.v)
+			if q.has("adj"):
+				return "%s %s %s%s" % [g.subj, g.be, "not " if no else "", q.adj]
+			return "%s %s" % [g.subj, dont + " " + _put(q.many, g, voice, "") if no else _put(q.many if g.many else q.one, g, voice, "")]
+		"like": return "%s %s %s of %s" % [g.subj, dont + " remind" if no else ("remind" if g.many else "reminds"), voice.me, thing]
+		"better": return "%s %s %sbetter than %s" % [g.subj, g.be, "not " if no else "", thing]
+		"feel": return "%s %s %s %s" % [g.subj, dont + " make" if no else ("make" if g.many else "makes"), voice.me, Data.row("feelings", th.v).label]
+		"does":
+			var a := piece("does", th.v)
+			var guess: String = "%s %sthink " % [voice.i, "do not " if no else ""]
+			if g.subj == "I":
+				return "I %s%s" % ["do not " if no else "", _put(a.many, g, voice, thing)]
+			return "%s%s %s" % [guess, g.subj, _put(a.many if g.many else a.one, g, voice, thing)]
+		"did":
+			var e := piece("did", th.v)
+			if no:
+				return "%s have never %s" % [voice.i, _put(e.ever, g, voice, "")]
+			var text: String = _put(e.words, g, voice, "")
+			if text.begins_with("was "):
+				text = voice.was + text.substr(3)
+			if th.get("too", false):
+				text += " too"
+			for part in [["place", "places"], ["when", "whens"]]:
+				if th.get(part[0]) != null:
+					text += " " + str(Data.row(part[1], th[part[0]], "play").words).replace("I was", voice.i + " " + voice.was).replace("I had", voice.i + " had")
+			return "%s %s" % [voice.i, text]
+		"want": return "%s %swant to %s" % [voice.i, "do not " if no else "", _put(piece("want", th.v).words, g, voice, "")]
+		"cause": return _put(piece("cause", th.v).words, g, voice, thing)
 	return ""
 
 
-## Their answer to a question about a subject. Each person has their own, and it stays the same.
-func answer(p, sp, q: Dictionary, s: Dictionary) -> Dictionary:
-	var id := str(q.what)
-	var r := ""
-	if str(q.ask).begins_with("q"):
-		var k := int(str(q.ask).trim_prefix("q"))
-		r = "%da%d" % [k, posmod(hash([p.id, id, k]), subject(id).asks[k].a.size())]
-	else:
-		r = remark(p, sp, id, s, q.ask == "why_like")
-	return {"i": "chat", "subject": id, "remark": r} if r != "" else {}
+## Somebody's thought passed on: "Tang Wen says frogs are honest", "You told me frogs are honest".
+func quoted(s, th: Dictionary, who, sp, li, again := false) -> String:
+	var text := say(s, th, sp, li, who, again)
+	if who == null:
+		return text
+	if sim.by_id.has(int(who)):
+		text = text.replace(sim.by_id[int(who)].short_name() + "’s", "their")
+	return ("you told me %s" if li != null and int(who) == li.id else "%s says %%s" % sim.conversations.words.name(int(who), sp, li)) % text
 
 
-## The nth question about this subject that nobody has asked in this talk.
-func question(id: String, s: Dictionary, nth := 0) -> Dictionary:
-	for k in subject(id).get("asks", []).size():
-		var ask := "q%d" % k
-		if _log_has(s, func(d): return d.i == "ask" and d.topic.get("what", "") is String and d.topic.get("what", "") == id and d.topic.ask == ask):
-			continue
-		if nth == 0:
-			return {"on": "idea", "what": id, "ask": ask}
-		nth -= 1
-	return {}
+func ask_words(t: Dictionary, sp, li) -> String:
+	var s = topic_subject(t)
+	var g := _grammar(s, sp, li)
+	var you: Dictionary = VOICES.you
+	var cap: Callable = sim.conversations.words.cap
+	var x: String = g.it if g.subj in ["I", "you"] else g.subj
+	var do: String = "do" if g.many else "does"
+	var w = t.get("with")
+	var thing: String = _thing(t.thing, sp, li, t.ask in ["does", "better"]) if t.get("thing") != null else ""
+	match str(t.ask):
+		"why_like":
+			if is_feeling(s):
+				return "Why are you %s?" % Data.row("feelings", s).label
+			return "What do you like about %s?" % x
+		"why_not": return "What do you have against %s?" % x
+		"is":
+			if w == null:
+				return "What %s %s like?" % [g.be, g.subj]
+			var q := piece("is", w)
+			return cap.call("%s %s %s?" % ([g.be, g.subj, q.adj] if q.has("adj") else [do, g.subj, _put(q.many, g, you, "")]))
+		"like": return cap.call("%s %s remind you of %s?" % [do, g.subj, thing]) if thing != "" else "What %s %s remind you of?" % [do, g.subj]
+		"better": return cap.call("%s %s better than %s?" % [g.be, g.subj, thing]) if thing != "" else "What is better than %s?" % x
+		"feel": return cap.call("%s %s make you %s?" % [do, g.subj, Data.row("feelings", w).label]) if w != null else "How %s %s make you feel?" % [do, g.subj]
+		"does":
+			if w == null:
+				return "What %s %s do when nobody is looking?" % [do, g.subj]
+			var a := piece("does", w)
+			if thing != "":
+				return cap.call("%s %s %s?" % [do, g.subj, _put(a.many, g, you, thing)])
+			return "What %s %s %s?" % [do, g.subj, _put(a.many.replace(" {thing}", ""), g, you, "")]
+		"did": return "Have you ever %s?" % _put(piece("did", w).ever, g, you, "") if w != null else "What happened between you and %s?" % x
+		"want": return "Do you want to %s?" % _put(piece("want", w).words, g, you, "") if w != null else "What would you do with %s?" % x
+	return "What do you think of %s?" % x
 
 
-func why(t: Dictionary, s: Dictionary) -> Dictionary:
-	var id := subject_of(t)
-	if id == "":
-		return {}
-	var taste := taste_in(t)
-	var ask: String = "why_like" if taste.is_empty() or taste[1] else "why_not"
-	if t.i == "chat" or _log_has(s, func(d): return d.i == "ask" and d.topic.get("on", "") == "idea" and d.topic.what == id and d.topic.ask == ask):
-		return {}
-	return {"on": "idea", "what": id, "ask": ask}
+# ---------------------------------------------------------------- what if
 
-
-## What p would say of their own taste after hearing somebody else's: the same, or the opposite.
-func own_taste(p, sp, t: Dictionary, same: bool, s: Dictionary):
-	var taste := taste_in(t)
-	if t.get("i", "") == "ask" and t.topic.get("on", "") == "idea" and t.topic.ask == "love_it" and is_taste(t.topic.what):
-		taste = [t.topic.what, true]
-	if taste.is_empty() or s.get("said", {}).get(p.id, []).any(func(c): return c.p == "likes" and c.what is String and c.what == taste[0]):
-		return null
-	var likes: bool = taste[1] == same
-	if not decides(p) and p.mind.loves(taste[0]) != likes:
-		return null
-	var c := {"p": "likes", "who": p.id, "what": taste[0]}
-	if not likes:
-		c["not"] = true
-	return c
-
-
-# ---------------------------------------------------------------- how it lands
-
-func _notes(li, sp, id: String) -> Dictionary:
-	return talked.get_or_add(li.id, {}).get_or_add(sp.id, {}).get_or_add(id, {"day": 0, "said": []})
-
-
-func hear(sp, li, d: Dictionary, ctx: Dictionary) -> void:
-	var id := subject_of(d)
-	if id == "" or d.i == "share":
-		return
-	var notes := _notes(li, sp, id)
-	var first: bool = notes.day != sim.day()
-	notes.day = sim.day()
-	var loves: bool = is_taste(id) and li.mind.loves(id)
-	if d.i == "ask":
-		# Somebody who asks about the thing you love is good company, and asking twice is not only manners.
-		if loves:
-			li.add_affection(sp, 0.03 if first else 0.01)
-			notes.questions = int(notes.get("questions", 0)) + 1
-			if notes.questions == 2:
-				sim.conversations.history.remember(li, sp, "interest", subject(id).name)
-		return
-	var taste := taste_in(d)
-	if d.get("claim", {}).get("p", "") == "likes":
-		notes.changed = notes.has("likes") and notes.likes != taste[1]
-		ctx.changed_mind = notes.changed
-		notes.likes = taste[1]
-		if not taste[1]:
-			li.mind.learned_interests.get(sp.id, []).erase(id)
-		_adopt(sp, id, taste[1])
-		return
-	if d.i != "chat" or d.remark in notes.said:
-		return
-	notes.said.append(d.remark)
-	ctx.liked = li.tv("humour") > 0.4 or loves
-	for need in ["fun", "social"]:
-		if li.mind.needs.has(need):
-			li.mind.needs[need] = maxf(0.0, float(li.mind.needs[need]) - 0.05)
-	if taste.is_empty():
-		return
-	if loves:
-		if taste[1]:
-			li.add_affection(sp, 0.02)
-		elif li.tv("humour") < 0.4:
-			li.add_affection(sp, -0.01)   # not everybody can hear that about frogs
-			ctx.liked = false
-	elif not decides(li) and not li.mind.affinity.has(id):
-		var pull: float = SWAY * (0.6 + float(li.rel_to(sp.id).affection)) * (1.0 if taste[1] else -1.0)
-		li.mind.topic_op[id] = clampf(float(li.mind.topic_op.get(id, 0.0)) + pull, -0.5, 1.0)
-		if li.mind.topic_op[id] > 0.6:
-			li.mind.affinity[id] = {"kind": "love", "w": 0.5}
-			li.mind.remember("%s talked about %s until I liked %s too." % [sp.short_name(), subject(id).name, subject(id).name], 0.6, [], [id], [sp.id], 0.4)
-			li.add_affection(sp, 0.05)
-			sim.log_event("%s has come to love %s, thanks to %s." % [sim.link(li), subject(id).name, sim.link(sp)], false)
-
-
-## What the player says they like becomes what their disciple likes.
-func _adopt(p, id: String, likes: bool) -> void:
-	if not decides(p) or p.mind.loves(id) == likes:
-		return
-	if likes:
-		p.mind.affinity[id] = {"kind": "love", "w": 0.6}
-	else:
-		p.mind.affinity.erase(id)
-
-
-# ---------------------------------------------------------------- bringing it up again
-
-## Lines a might start with, as [weight, idea].
-func openers(a, b, rng: RandomNumberGenerator) -> Array:
-	var out := []
-	var none := {"log": []}
-	var known: Array = a.mind.interests_known_about(b.id).filter(func(t): return is_taste(t))
-	if not known.is_empty():
-		var id: String = known[rng.randi_range(0, known.size() - 1)]
-		var asked: Array = _notes(a, b, id).get_or_add("asks", [])
-		for q in subject(id).asks.size():
-			if not q in asked:
-				out.append([0.25 + 0.4 * a.tv("curiosity"), {"i": "ask", "topic": {"on": "idea", "what": id, "ask": "q%d" % q}}])
-				break
-		if a.mind.loves(id):
-			var r := remark(a, b, id, none, true)
-			if r != "":
-				out.append([0.3 + 0.4 * a.tv("sociability"), {"i": "chat", "subject": id, "remark": r}])
-		# Somebody else who likes the same.
-		for d in sim.cast:
-			if d != a and d != b and not d.dead and not d.gone and id in a.mind.interests_known_about(d.id) and not id in b.mind.interests_known_about(d.id):
-				out.append([0.3 * a.tv("sociability"), {"i": "inform", "claim": {"p": "likes", "who": d.id, "what": id}}])
-				break
-	var mine: Array = a.mind.favorite_topics().filter(func(t): return is_taste(t))
-	if not mine.is_empty():
-		var id: String = mine[rng.randi_range(0, mini(mine.size(), 3) - 1)]
-		if not id in b.mind.interests_known_about(a.id):
-			out.append([0.3 * a.tv("sociability"), {"i": "inform", "claim": {"p": "likes", "who": a.id, "what": id}}])
-		var r := remark(a, b, id, none, true)
-		if r != "":
-			out.append([0.45 * a.tv("sociability"), {"i": "chat", "subject": id, "remark": r}])
-	var life: Array = ["weather", "work", "training", "rest", "home"]
-	var about: String = life[rng.randi_range(0, life.size() - 1)]
-	var r := remark(a, b, about, none)
-	if r != "":
-		out.append([0.2 * a.tv("sociability"), {"i": "chat", "subject": about, "remark": r}])
+func would_fields(d: Dictionary, sp, li) -> Array:
+	var out := _suppose_fields(d.get("suppose", {}), sp, li, ["suppose"])
+	if d.has("suppose") and d.suppose.has("e"):
+		out.append([["would"], "You would", rows("would").map(func(r): return [r.label, r.id]), d.get("would"), true])
 	return out
 
 
-func asked(sp, li, d: Dictionary) -> void:
-	if d.i == "ask" and d.topic.get("on", "") == "idea" and str(d.topic.ask).begins_with("q"):
-		var list: Array = _notes(sp, li, d.topic.what).get_or_add("asks", [])
-		if not int(str(d.topic.ask).trim_prefix("q")) in list:
-			list.append(int(str(d.topic.ask).trim_prefix("q")))
+func suppose_fields(t: Dictionary, sp, li) -> Array:
+	return _suppose_fields(t, sp, li, [])
+
+
+func _suppose_fields(e: Dictionary, sp, li, path: Array) -> Array:
+	var out := [[path + ["e"], "What if", rows("suppose").map(func(r): return [r.label, r.id]), e.get("e"), true]]
+	if piece("suppose", e.get("e")).get("who", false):
+		out.append([path + ["who"], "Who", sim.conversations.pieces.people(sp, li, true).map(func(r): return [r[0], r[1]]), e.get("who"), true])
+	return out
+
+
+## The imagined thing as a clause. voice is who it would happen to, other is who they are talking to.
+func suppose_words(e: Dictionary, sp, li, voice := "me") -> String:
+	var v: Dictionary = VOICES[voice]
+	var text: String = str(piece("suppose", e.e).words).replace("{i}", v.i).replace("{was}", v.was).replace("{me}", v.me).replace("{my}", v.my) \
+		.replace("{other}", {"me": "you", "you": "I"}.get(voice, "somebody"))
+	if e.has("who"):
+		var n: String = sim.conversations.words.name(int(e.who), sp, li)
+		var they: String = "I" if n == "me" else n
+		text = text.replace("{who} was", {"I": "I was", "you": "you were"}.get(they, they + " was"))
+		text = text.replace("saw {who}", "saw " + n).replace("for {who}", "for " + n).replace("{who}", they)
+	return text
+
+
+## What somebody said they would do: "if a beast came over the wall tonight, I would run and not look back".
+func would_words(d: Dictionary, sp, li) -> String:
+	var voice := "me"
+	if d.has("heard"):
+		voice = "you" if li != null and int(d.heard) == li.id else "them"
+	var text := "if %s, %s would %s" % [suppose_words(d.suppose, sp, li, voice), VOICES[voice].i, str(piece("would", d.would).words).replace("{me}", VOICES[voice].me).replace("{i}", VOICES[voice].i).replace("{am}", "am" if voice == "me" else "are")]
+	if voice == "you":
+		return "you told me that " + text
+	return "%s says that %s" % [sim.conversations.words.name(int(d.heard), sp, li), text] if voice == "them" else text
+
+
+## Fills a thought or a question in at random, for the player's "Surprise me". The subject stays if there is one.
+func surprise(d: Dictionary, sp, li, rng: RandomNumberGenerator) -> Dictionary:
+	var out := d.duplicate(true)
+	var pick := func(list: Array): return list[rng.randi_range(0, list.size() - 1)]
+	var base := [] if d.i != "ask" else ["topic"]
+	if d.i == "chat":
+		if not out.has("subject"):
+			out.subject = pick.call(subjects(sp, li, {}))[1]
+		out.erase("think")
+	elif d.i == "ask":
+		for part in ["ask", "with", "thing", "e", "who"]:
+			out.topic.erase(part)
+		if out.topic.on == "suppose":
+			out.topic.ask = "do"
+	else:
+		out.erase("suppose")
+		out.erase("would")
+	for i in 12:
+		var open: Array = sim.conversations.pieces.fields(out, sp, li).filter(func(f): return f.value == null and not f.rows.is_empty() and (f.needed or f.path.back() in ["with", "place"]) and (base.is_empty() or f.path[0] == "topic") and not (f.path.back() in ["with", "place"] and i > 6))
+		if open.is_empty():
+			break
+		var f: Dictionary = open[0]
+		var v = pick.call(f.rows)[1]
+		sim.conversations.pieces.put(out, f.path, v)
+	return out

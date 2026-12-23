@@ -12,7 +12,7 @@ const MindData = preload("res://scripts/mind/mind_data.gd")
 const Play = preload("res://scripts/talk/play.gd")
 const JOINS := [["and", "and"], ["but", "but"], ["because", "because"], ["if", "if"], ["or else", "else"]]
 const MEANT := ["promise", "swear", "accept", "offer", "bargain", "praise", "thank", "apologize", "forgive", "comfort",
-	"encourage", "flirt", "declare", "invite", "share", "greet", "threaten", "plead", "boast"]
+	"encourage", "flirt", "declare", "invite", "share", "greet", "threaten", "plead", "boast", "would"]
 const CARRIED := ["request", "invite", "inform", "ask", "apologize", "thank", "praise", "warn", "declare", "threaten", "goodbye"]
 const DARK := ["mockery", "broken", "betrayed", "deceit", "missed", "insulted"]
 const TOOLS := ["bucket", "broom", "rake", "hatchet", "hoe", "trowel", "pruners"]
@@ -30,6 +30,10 @@ func _init(world, f, w) -> void:
 
 func _small():
 	return sim.conversations.small
+
+
+func _opinions():
+	return sim.conversations.opinions
 
 
 func _play():
@@ -221,15 +225,27 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 			var shown = value
 			if value is Dictionary:
 				shown = value.duplicate()
-				shown.erase("ask")
+				for part in ["ask", "with", "thing"]:
+					shown.erase(part)
+				if value.on == "suppose":
+					shown = {"on": "suppose", "ask": "do"}
 			out.append(_field(path, label, rows, shown, needed))
-			if value is Dictionary:
-				out.append(_field(path + ["ask"], "What about it", _facets(value, sp, li) + (_small().questions(value.get("what")) if value.on == "idea" else []), value.get("ask"), needed))
+			if value is Dictionary and value.on == "suppose":
+				_more(out, path, _small().suppose_fields(value, sp, li))
+			elif value is Dictionary:
+				var about = _small().topic_subject({"on": value.on, "what": value.get("what"), "who": value.get("who", -1), "ask": "is"})
+				out.append(_field(path + ["ask"], "What about it", _facets(value, sp, li) + (_small().asks(about, li) if about != null else []), value.get("ask"), needed))
+				_more(out, path, _small().ask_fields(value, sp, li))
 		"subject":
-			out.append(_field(path, label, _small().subjects(target), value, needed))
-		"remark":
-			if d.has("subject"):
-				out.append(_field(path, label, _small().remarks(d.subject), value, needed))
+			out.append(_field(path, label, _small().subjects(sp, li, target), value, needed))
+		"think":
+			_more(out, path, _small().thought_fields(d, sp, li))
+		"nick":
+			out.append(_field(path, label, _small().rows("nicks").map(func(r): return [words.cap(r.label), r.id]), value, needed))
+		"suppose":
+			_more(out, prefix, _small().would_fields(d, sp, li))
+		"would":
+			pass   # comes with the imagined thing it answers
 		"danger":
 			var rows: Array = Data.rows("dangers").map(func(r): return [r.label, {"d": r.id}])
 			for c in facts.known(sp):
@@ -259,7 +275,7 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 					rows.push_front(["The escort", {"k": "escort", "text": sim.conversations.threads.road_words(sp, li)}])
 			out.append(_field(path, label, rows, value, needed))
 		"person":
-			out.append(_field(path, label, people(sp, li, true, false), value, needed))
+			out.append(_field(path, label, people(sp, li, true, d.i == "nickname"), value, needed))
 		"witness":
 			out.append(_field(path, label, people(sp, li, false, false), value, needed))
 		"proof":
@@ -279,7 +295,7 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 		"riddle":
 			out.append_array(_play().fields(s, value, sp, li, path, label, Data.rows("riddles").map(func(r): return [r.label, r.id]), needed))
 		"heard":
-			out.append(_field(path, label, people(sp, li, false, false), value, needed))
+			out.append(_field(path, label, people(sp, li, false, d.i != "story"), value, needed))
 		"cause", "plan", "motion":
 			var list: String = {"cause": "causes", "plan": "plans", "motion": "motions"}[s]
 			var rows: Array = Data.rows(list).map(func(r): return [r.label, {"id": r.id}])
@@ -302,10 +318,15 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 		"who_does":
 			out.append(_field(path, label, [["You", "you"], ["Me", "me"]], value, needed))
 		"too":
-			if not _small().taste_in(target).is_empty():
+			if not _opinions().tastes(sp, target).is_empty():
 				out.append(_field(path, label, [["Yes", true]], value, needed))
 		"secret", "show", "cost":
 			out.append(_field(path, label, [["Yes", true]], value, needed))
+
+
+func _more(out: Array, path: Array, list: Array) -> void:
+	for f in list:
+		out.append(_field(path + f[0], f[1], f[2], f[3], f[4]))
 
 
 func _with_who(out: Array, path: Array, label: String, rows: Array, value, needed: bool, sp, li, key: String, kinds: Array) -> void:
@@ -355,8 +376,10 @@ func _topics(sp, li, target: Dictionary) -> Array:
 		rows.append(["The " + n, {"on": "item", "what": n}])
 	for id in sim.map.rooms:
 		rows.append([words.cap(words.place(id)), {"on": "place", "what": id}])
-	for r in _small().subjects(target):
-		rows.append([r[0], {"on": "idea", "what": r[1]}])
+	rows.append(["What if…", {"on": "suppose", "ask": "do"}])
+	for r in _small().subjects(sp, li, target):
+		if not _small().is_person(r[1]):
+			rows.append([r[0], {"on": "idea", "what": r[1]}])
 	return rows
 
 
@@ -470,7 +493,7 @@ func _claims(intent: String, s: String, sp, li, target: Dictionary) -> Array:
 		elif intent != "deny":
 			list += facts.known(sp)
 			if intent == "inform":
-				list = _small().tastes(sp, target) + list + _about_me(sp, li)
+				list = _opinions().tastes(sp, target) + list + _about_me(sp, li)
 		if intent in ["check", "interrogate", "accuse"]:
 			for r in list.duplicate():
 				if intent == "accuse" and r.who == sp.id:

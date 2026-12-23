@@ -1,1589 +1,4267 @@
 {
- "_doc": "Small talk (scripts/talk/small_talk.gd). good/bad are things to say for and against a subject; asks are questions with the answers people give. topic subjects are tastes, life subjects come up in answers about oneself, feeling subjects say why somebody feels that way.",
+ "_doc": "Small talk is built from these pieces (scripts/talk/small_talk.gd, docs/talk-to.md). Nothing here is a whole line. says/does/did/want/cause are the choices for each kind of thought: good is 1 when it speaks well of the subject, -1 when it speaks badly. A subject's own lists are only what comes to people's minds first; anybody may say any of it about anything.",
+ "kinds": [
+  {
+   "id": "is",
+   "label": "A quality"
+  },
+  {
+   "id": "like",
+   "label": "A likeness"
+  },
+  {
+   "id": "better",
+   "label": "A comparison"
+  },
+  {
+   "id": "feel",
+   "label": "A feeling it gives"
+  },
+  {
+   "id": "does",
+   "label": "A secret habit"
+  },
+  {
+   "id": "did",
+   "label": "Something that happened"
+  },
+  {
+   "id": "want",
+   "label": "A wish"
+  },
+  {
+   "id": "cause",
+   "label": "A reason"
+  }
+ ],
+ "asks": [
+  {
+   "id": "why_like",
+   "label": "What is good about it"
+  },
+  {
+   "id": "why_not",
+   "label": "What is bad about it"
+  },
+  {
+   "id": "is",
+   "label": "A quality"
+  },
+  {
+   "id": "like",
+   "label": "A likeness"
+  },
+  {
+   "id": "better",
+   "label": "A comparison"
+  },
+  {
+   "id": "feel",
+   "label": "A feeling it gives"
+  },
+  {
+   "id": "does",
+   "label": "A secret habit"
+  },
+  {
+   "id": "did",
+   "label": "Something that happened"
+  },
+  {
+   "id": "want",
+   "label": "A wish"
+  }
+ ],
+ "is": [
+  {
+   "id": "honest",
+   "label": "Honest",
+   "adj": "honest",
+   "good": 1,
+   "trait": [
+    "honesty",
+    1
+   ]
+  },
+  {
+   "id": "brave",
+   "label": "Brave",
+   "adj": "brave",
+   "good": 1,
+   "trait": [
+    "courage",
+    1
+   ]
+  },
+  {
+   "id": "wise",
+   "label": "Wise",
+   "adj": "wise",
+   "good": 1,
+   "trait": [
+    "curiosity",
+    1
+   ]
+  },
+  {
+   "id": "polite",
+   "label": "Polite",
+   "adj": "polite",
+   "good": 1,
+   "trait": [
+    "kindness",
+    1
+   ]
+  },
+  {
+   "id": "beautiful",
+   "label": "Beautiful",
+   "adj": "beautiful",
+   "good": 1
+  },
+  {
+   "id": "delicious",
+   "label": "Delicious",
+   "adj": "delicious",
+   "good": 1
+  },
+  {
+   "id": "quiet",
+   "label": "Quiet",
+   "adj": "quiet",
+   "good": 1,
+   "trait": [
+    "sociability",
+    -1
+   ]
+  },
+  {
+   "id": "funny",
+   "label": "Funny",
+   "adj": "funny",
+   "good": 1,
+   "trait": [
+    "humour",
+    1
+   ]
+  },
+  {
+   "id": "holy",
+   "label": "Holy",
+   "adj": "holy",
+   "good": 1,
+   "trait": [
+    "piety",
+    1
+   ]
+  },
+  {
+   "id": "patient",
+   "label": "More patient than the Elders",
+   "adj": "more patient than the Elders",
+   "good": 1,
+   "trait": [
+    "temper",
+    -1
+   ]
+  },
+  {
+   "id": "knees",
+   "label": "Good for the knees",
+   "adj": "good for the knees",
+   "good": 1
+  },
+  {
+   "id": "misunderstood",
+   "label": "Misunderstood",
+   "adj": "misunderstood",
+   "good": 1
+  },
+  {
+   "id": "free",
+   "label": "Free of charge",
+   "adj": "free of charge",
+   "good": 1
+  },
+  {
+   "id": "wet",
+   "label": "Wet",
+   "adj": "wet",
+   "good": 0
+  },
+  {
+   "id": "round",
+   "label": "Round",
+   "adj": "round",
+   "good": 0
+  },
+  {
+   "id": "old",
+   "label": "Older than the temple",
+   "adj": "older than the temple",
+   "good": 0
+  },
+  {
+   "id": "sad",
+   "label": "Sad",
+   "adj": "sad",
+   "good": 0
+  },
+  {
+   "id": "shameless",
+   "label": "Shameless",
+   "adj": "shameless",
+   "good": 0,
+   "trait": [
+    "vanity",
+    1
+   ]
+  },
+  {
+   "id": "bigger",
+   "label": "Bigger than people think",
+   "adj": "bigger than people think",
+   "good": 0
+  },
+  {
+   "id": "smaller",
+   "label": "Smaller than people think",
+   "adj": "smaller than people think",
+   "good": 0
+  },
+  {
+   "id": "midnight",
+   "label": "Better after midnight",
+   "adj": "better after midnight",
+   "good": 0
+  },
+  {
+   "id": "strange",
+   "label": "Strange",
+   "adj": "strange",
+   "good": 0,
+   "trait": [
+    "imagination",
+    1
+   ]
+  },
+  {
+   "id": "loud",
+   "label": "Too loud",
+   "adj": "too loud",
+   "good": -1,
+   "trait": [
+    "sociability",
+    1
+   ]
+  },
+  {
+   "id": "greedy",
+   "label": "Greedy",
+   "adj": "greedy",
+   "good": -1,
+   "trait": [
+    "greed",
+    1
+   ]
+  },
+  {
+   "id": "suspicious",
+   "label": "Suspicious",
+   "adj": "suspicious",
+   "good": -1,
+   "trait": [
+    "honesty",
+    -1
+   ]
+  },
+  {
+   "id": "dangerous",
+   "label": "Dangerous",
+   "adj": "dangerous",
+   "good": -1,
+   "trait": [
+    "temper",
+    1
+   ]
+  },
+  {
+   "id": "slippery",
+   "label": "Slippery",
+   "adj": "slippery",
+   "good": -1,
+   "trait": [
+    "loyalty",
+    -1
+   ]
+  },
+  {
+   "id": "lazy",
+   "label": "Lazy",
+   "adj": "lazy",
+   "good": -1,
+   "trait": [
+    "diligence",
+    -1
+   ]
+  },
+  {
+   "id": "proud",
+   "label": "Too proud",
+   "adj": "too proud",
+   "good": -1,
+   "trait": [
+    "pride",
+    1
+   ]
+  },
+  {
+   "id": "boring",
+   "label": "Boring",
+   "adj": "boring",
+   "good": -1,
+   "trait": [
+    "imagination",
+    -1
+   ]
+  },
+  {
+   "id": "sticky",
+   "label": "Sticky",
+   "adj": "sticky",
+   "good": -1
+  },
+  {
+   "id": "expensive",
+   "label": "Too expensive",
+   "adj": "too expensive",
+   "good": -1
+  },
+  {
+   "id": "overrated",
+   "label": "Not worth the walk",
+   "adj": "not worth the walk",
+   "good": -1
+  },
+  {
+   "id": "one_word",
+   "label": "Say one word all night and mean it",
+   "one": "says one word all night and means it",
+   "many": "say one word all night and mean it",
+   "good": 1
+  },
+  {
+   "id": "promises",
+   "label": "Keep every promise",
+   "one": "keeps every promise",
+   "many": "keep every promise",
+   "good": 1,
+   "trait": [
+    "loyalty",
+    1
+   ]
+  },
+  {
+   "id": "nothing",
+   "label": "Ask for nothing",
+   "one": "asks for nothing",
+   "many": "ask for nothing",
+   "good": 1,
+   "trait": [
+    "greed",
+    -1
+   ]
+  },
+  {
+   "id": "statue",
+   "label": "Deserve a small statue",
+   "one": "deserves a small statue",
+   "many": "deserve a small statue",
+   "good": 1
+  },
+  {
+   "id": "beats",
+   "label": "Beat any Elder",
+   "one": "beats any Elder",
+   "many": "beat any Elder",
+   "good": 1
+  },
+  {
+   "id": "listens",
+   "label": "Listen better than people do",
+   "one": "listens better than people do",
+   "many": "listen better than people do",
+   "good": 1,
+   "trait": [
+    "kindness",
+    1
+   ]
+  },
+  {
+   "id": "warms",
+   "label": "Warm the bones",
+   "one": "warms the bones",
+   "many": "warm the bones",
+   "good": 1,
+   "trait": [
+    "kindness",
+    1
+   ]
+  },
+  {
+   "id": "forgives",
+   "label": "Forgive me every morning",
+   "one": "forgives {me} every morning",
+   "many": "forgive {me} every morning",
+   "good": 1
+  },
+  {
+   "id": "kitchen",
+   "label": "Belong in the kitchen",
+   "one": "belongs in the kitchen",
+   "many": "belong in the kitchen",
+   "good": 0
+  },
+  {
+   "id": "changes",
+   "label": "Change when nobody looks",
+   "one": "changes when nobody looks",
+   "many": "change when nobody looks",
+   "good": 0
+  },
+  {
+   "id": "follows",
+   "label": "Follow me around",
+   "one": "follows {me} around",
+   "many": "follow {me} around",
+   "good": 0
+  },
+  {
+   "id": "owes",
+   "label": "Look at me like I owe them money",
+   "one": "looks at {me} like {i} owe {it} money",
+   "many": "look at {me} like {i} owe {it} money",
+   "good": -1,
+   "trait": [
+    "greed",
+    1
+   ]
+  },
+  {
+   "id": "knows",
+   "label": "Know something and will not say it",
+   "one": "knows something and will not say it",
+   "many": "know something and will not say it",
+   "good": -1,
+   "trait": [
+    "curiosity",
+    1
+   ]
+  },
+  {
+   "id": "smells",
+   "label": "Smell like a wet temple",
+   "one": "smells like a wet temple",
+   "many": "smell like a wet temple",
+   "good": -1
+  },
+  {
+   "id": "worst_time",
+   "label": "Come at the worst time",
+   "one": "comes at the worst time",
+   "many": "come at the worst time",
+   "good": -1
+  },
+  {
+   "id": "eats",
+   "label": "Eat too much",
+   "one": "eats too much",
+   "many": "eat too much",
+   "good": -1,
+   "trait": [
+    "greed",
+    1
+   ]
+  },
+  {
+   "id": "bites",
+   "label": "Bite",
+   "one": "bites",
+   "many": "bite",
+   "good": -1
+  },
+  {
+   "id": "early",
+   "label": "Get up too early",
+   "one": "gets up too early",
+   "many": "get up too early",
+   "good": -1,
+   "trait": [
+    "diligence",
+    1
+   ]
+  },
+  {
+   "id": "sorry",
+   "label": "Blame other people",
+   "one": "blames other people",
+   "many": "blame other people",
+   "good": -1,
+   "trait": [
+    "pride",
+    1
+   ]
+  },
+  {
+   "id": "back",
+   "label": "Hurt {my} back",
+   "one": "hurts {my} back",
+   "many": "hurt {my} back",
+   "good": -1
+  }
+ ],
+ "does": [
+  {
+   "id": "dream",
+   "label": "Dream about …",
+   "one": "dreams about {thing}",
+   "many": "dream about {thing}"
+  },
+  {
+   "id": "whisper",
+   "label": "Whisper about …",
+   "one": "whispers about {thing}",
+   "many": "whisper about {thing}"
+  },
+  {
+   "id": "fear",
+   "label": "Fear …",
+   "one": "fears {thing}",
+   "many": "fear {thing}"
+  },
+  {
+   "id": "hide",
+   "label": "Hide … under the floor",
+   "one": "hides {thing} under the floor",
+   "many": "hide {thing} under the floor"
+  },
+  {
+   "id": "remember",
+   "label": "Remember …",
+   "one": "remembers {thing}",
+   "many": "remember {thing}"
+  },
+  {
+   "id": "argue",
+   "label": "Argue about … all night",
+   "one": "argues about {thing} all night",
+   "many": "argue about {thing} all night"
+  },
+  {
+   "id": "pray",
+   "label": "Pray for …",
+   "one": "prays for {thing}",
+   "many": "pray for {thing}"
+  },
+  {
+   "id": "poems",
+   "label": "Write poems about …",
+   "one": "writes poems about {thing}",
+   "many": "write poems about {thing}"
+  },
+  {
+   "id": "collect",
+   "label": "Collect …",
+   "one": "collects {thing}",
+   "many": "collect {thing}"
+  },
+  {
+   "id": "count",
+   "label": "Count … every night",
+   "one": "counts {thing} every night",
+   "many": "count {thing} every night"
+  },
+  {
+   "id": "rule",
+   "label": "Secretly rule over …",
+   "one": "secretly rules over {thing}",
+   "many": "secretly rule over {thing}"
+  },
+  {
+   "id": "wait",
+   "label": "Wait for …",
+   "one": "waits for {thing}",
+   "many": "wait for {thing}"
+  },
+  {
+   "id": "laugh",
+   "label": "Laugh at …",
+   "one": "laughs at {thing}",
+   "many": "laugh at {thing}"
+  },
+  {
+   "id": "owe",
+   "label": "Owe money to …",
+   "one": "owes money to {thing}",
+   "many": "owe money to {thing}"
+  },
+  {
+   "id": "sing",
+   "label": "Sing about …",
+   "one": "sings about {thing}",
+   "many": "sing about {thing}"
+  },
+  {
+   "id": "guard",
+   "label": "Guard …",
+   "one": "guards {thing}",
+   "many": "guard {thing}"
+  },
+  {
+   "id": "envy",
+   "label": "Envy …",
+   "one": "envies {thing}",
+   "many": "envy {thing}"
+  },
+  {
+   "id": "become",
+   "label": "Turn into … at night",
+   "one": "turns into {thing} at night",
+   "many": "turn into {thing} at night"
+  }
+ ],
+ "did": [
+  {
+   "id": "ate",
+   "label": "Ate …",
+   "words": "ate {x}",
+   "ever": "eaten {x}",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "chased",
+   "label": "Was chased by …",
+   "words": "was chased by {x}",
+   "ever": "been chased by {x}",
+   "good": -1,
+   "person": false
+  },
+  {
+   "id": "dreamed",
+   "label": "Dreamed about …",
+   "words": "dreamed about {x}",
+   "ever": "dreamed about {x}",
+   "good": 0,
+   "person": true
+  },
+  {
+   "id": "bet",
+   "label": "Lost … in a bet",
+   "words": "lost {x} in a bet",
+   "ever": "lost {x} in a bet",
+   "good": -1,
+   "person": false
+  },
+  {
+   "id": "argued",
+   "label": "Argued with …",
+   "words": "argued with {x}",
+   "ever": "argued with {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "hid",
+   "label": "Hid from …",
+   "words": "hid from {x}",
+   "ever": "hidden from {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "sang",
+   "label": "Sang to …",
+   "words": "sang to {x}",
+   "ever": "sung to {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "slept",
+   "label": "Slept next to …",
+   "words": "slept next to {x}",
+   "ever": "slept next to {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "tripped",
+   "label": "Tripped over …",
+   "words": "tripped over {x}",
+   "ever": "tripped over {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "cried",
+   "label": "Cried because of …",
+   "words": "cried because of {x}",
+   "ever": "cried because of {x}",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "followed",
+   "label": "Followed … for a whole day",
+   "words": "followed {x} for a whole day",
+   "ever": "followed {x} for a whole day",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "breakfast",
+   "label": "Shared my breakfast with …",
+   "words": "shared {my} breakfast with {x}",
+   "ever": "shared {my} breakfast with {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "friends",
+   "label": "Made friends with …",
+   "words": "made friends with {x}",
+   "ever": "made friends with {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "bowed",
+   "label": "Bowed to … by mistake",
+   "words": "bowed to {x} by mistake",
+   "ever": "bowed to {x} by mistake",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "learned",
+   "label": "Learned something from …",
+   "words": "learned something from {x}",
+   "ever": "learned something from {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "sold",
+   "label": "Sold … to a monk",
+   "words": "sold {x} to a monk",
+   "ever": "sold {x} to a monk",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "saved",
+   "label": "Was saved by …",
+   "words": "was saved by {x}",
+   "ever": "been saved by {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "stared",
+   "label": "Stared at … until dawn",
+   "words": "stared at {x} until dawn",
+   "ever": "stared at {x} until dawn",
+   "good": 0,
+   "person": false
+  }
+ ],
+ "want": [
+  {
+   "id": "live",
+   "label": "Live with …",
+   "words": "live with {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "like",
+   "label": "Be more like …",
+   "words": "be more like {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "fight",
+   "label": "Fight …",
+   "words": "fight {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "eat",
+   "label": "Eat …",
+   "words": "eat {x}",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "name",
+   "label": "Give … a name",
+   "words": "give {x} a name",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "run",
+   "label": "Run away from …",
+   "words": "run away from {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "read",
+   "label": "Teach … to read",
+   "words": "teach {x} to read",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "paint",
+   "label": "Paint …",
+   "words": "paint {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "hide",
+   "label": "Hide … in the Prior’s room",
+   "words": "hide {x} in the Prior’s room",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "protect",
+   "label": "Protect …",
+   "words": "protect {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "become",
+   "label": "Become …",
+   "words": "become {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "sell",
+   "label": "Sell …",
+   "words": "sell {x}",
+   "good": -1,
+   "person": false
+  },
+  {
+   "id": "temple",
+   "label": "Build a temple for …",
+   "words": "build a temple for {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "mother",
+   "label": "Introduce … to my mother",
+   "words": "introduce {x} to {my} mother",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "understand",
+   "label": "Understand …",
+   "words": "understand {x}",
+   "good": 0,
+   "person": true
+  },
+  {
+   "id": "forget",
+   "label": "Forget …",
+   "words": "forget {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "ban",
+   "label": "Forbid …",
+   "words": "forbid {x}",
+   "good": -1,
+   "person": false
+  },
+  {
+   "id": "dance",
+   "label": "Dance with …",
+   "words": "dance with {x}",
+   "good": 1,
+   "person": false
+  }
+ ],
+ "cause": [
+  {
+   "id": "miss",
+   "label": "I miss …",
+   "words": "I miss {thing}"
+  },
+  {
+   "id": "lost",
+   "label": "I lost …",
+   "words": "I lost {thing}"
+  },
+  {
+   "id": "found",
+   "label": "I found …",
+   "words": "I found {thing}"
+  },
+  {
+   "id": "dreamed",
+   "label": "I dreamed about …",
+   "words": "I dreamed about {thing}"
+  },
+  {
+   "id": "thinking",
+   "label": "I cannot stop thinking about …",
+   "words": "I cannot stop thinking about {thing}"
+  },
+  {
+   "id": "laughed",
+   "label": "… laughed at me",
+   "words": "{thing} laughed at me"
+  },
+  {
+   "id": "smiled",
+   "label": "… smiled at me",
+   "words": "{thing} smiled at me"
+  },
+  {
+   "id": "nobody",
+   "label": "Nobody asks me about …",
+   "words": "nobody asks me about {thing}"
+  },
+  {
+   "id": "believe",
+   "label": "Nobody believes me about …",
+   "words": "nobody believes me about {thing}"
+  },
+  {
+   "id": "won",
+   "label": "I won against …",
+   "words": "I won against {thing}"
+  },
+  {
+   "id": "lost_to",
+   "label": "I lost to …",
+   "words": "I lost to {thing}"
+  },
+  {
+   "id": "ate",
+   "label": "I ate …",
+   "words": "I ate {thing}"
+  },
+  {
+   "id": "waiting",
+   "label": "I am waiting for …",
+   "words": "I am waiting for {thing}"
+  },
+  {
+   "id": "left",
+   "label": "… left without me",
+   "words": "{thing} left without me"
+  },
+  {
+   "id": "forgave",
+   "label": "… forgave me",
+   "words": "{thing} forgave me"
+  },
+  {
+   "id": "knows",
+   "label": "… knows what I did",
+   "words": "{thing} knows what I did"
+  },
+  {
+   "id": "tomorrow",
+   "label": "Tomorrow I must face …",
+   "words": "tomorrow I must face {thing}"
+  },
+  {
+   "id": "carried",
+   "label": "I carried … all day",
+   "words": "I carried {thing} all day"
+  }
+ ],
+ "doubles": [
+  "frog",
+  "cat",
+  "crane",
+  "dragon",
+  "ghost",
+  "kite",
+  "mountain"
+ ],
  "subjects": [
   {
    "id": "frogs",
    "name": "frogs",
    "group": "topic",
+   "many": true,
    "good": [
-    "They say one word all night, and they mean it",
-    "A frog is wet and it is not ashamed",
-    "They have the face of an Elder after lunch"
+    "one_word",
+    "honest",
+    "shameless",
+    "wet"
    ],
    "bad": [
-    "They look at me like I owe them something",
-    "One jump into my sleeve, long ago. I do not discuss it"
+    "owes",
+    "slippery",
+    "loud"
    ],
-   "asks": [
-    {
-     "q": "What is the best frog you ever met?",
-     "a": [
-      "A fat green one at the pond. It did not move for me, and I respect that",
-      "A small one in my shoe. We were both surprised",
-      "I called him Uncle. He never answered, like my real uncle"
-     ]
-    },
-    {
-     "q": "What do you think frogs talk about?",
-     "a": [
-      "The rain, and who is sitting on the good stone",
-      "Us. And it is not kind",
-      "They count each other, and always one is missing"
-     ]
-    }
+   "does": [
+    [
+     "sing",
+     "rain"
+    ],
+    [
+     "count",
+     "moon"
+    ],
+    [
+     "whisper",
+     "soup"
+    ]
+   ],
+   "did": [
+    "followed",
+    "tripped",
+    "friends"
+   ],
+   "want": [
+    "name",
+    "live"
+   ],
+   "like": [
+    "beard",
+    "sneeze"
    ]
   },
   {
    "id": "cats",
    "name": "cats",
    "group": "topic",
+   "many": true,
    "good": [
-    "They sleep all day and everybody admires them",
-    "A cat chose my lap once. I did not stand up for three hours",
-    "They bow to nobody, not even the Prior"
+    "wise",
+    "quiet",
+    "beautiful"
    ],
    "bad": [
-    "They know something, and they will not say it",
-    "I share my fish one time, and now I have a master"
+    "knows",
+    "proud",
+    "lazy"
    ],
-   "asks": [
-    {
-     "q": "Would you want to be a cat?",
-     "a": [
-      "I would be good at it. I already nap",
-      "No. They wash with the tongue, and I know where I sit",
-      "Only on days with lecture"
-     ]
-    },
-    {
-     "q": "Which cat runs this temple?",
-     "a": [
-      "The one that is on your bed right now",
-      "All of them. We only sweep",
-      "The cat of the kitchen. The cook just thinks it is the cook"
-     ]
-    }
+   "does": [
+    [
+     "rule",
+     "soup"
+    ],
+    [
+     "laugh",
+     "dogs"
+    ],
+    [
+     "guard",
+     "soup"
+    ]
+   ],
+   "did": [
+    "breakfast",
+    "slept",
+    "bowed"
+   ],
+   "want": [
+    "like",
+    "name"
+   ],
+   "like": [
+    "prior",
+    "pillow"
    ]
   },
   {
    "id": "dogs",
    "name": "dogs",
    "group": "topic",
+   "many": true,
    "good": [
-    "A dog is glad to see me even when I am late",
-    "They forgive before you finish the mistake",
-    "My old dog walked me to school and then walked back alone"
+    "promises",
+    "brave",
+    "forgives"
    ],
    "bad": [
-    "They smell your secrets, and then they are happy about it",
-    "One bit my father. He deserved it, but still"
+    "loud",
+    "smells",
+    "eats"
    ],
-   "asks": [
-    {
-     "q": "Did you ever have a dog?",
-     "a": [
-      "Yes. His name was Second Uncle. The first uncle was angry",
-      "No, but one followed me for nine days and I think about it",
-      "We had half a dog. The other half was the neighbour's"
-     ]
-    },
-    {
-     "q": "What would you name a dog?",
-     "a": [
-      "Soup. Then everybody comes when I call",
-      "Little Prior, and I would deny it",
-      "Dog. He has enough to remember"
-     ]
-    }
+   "does": [
+    [
+     "wait",
+     "dumpling"
+    ],
+    [
+     "dream",
+     "bun"
+    ],
+    [
+     "guard",
+     "door"
+    ]
+   ],
+   "did": [
+    "chased",
+    "friends",
+    "breakfast"
+   ],
+   "want": [
+    "protect",
+    "live"
+   ],
+   "like": [
+    "bun",
+    "bell"
    ]
   },
   {
    "id": "cranes",
    "name": "cranes",
    "group": "topic",
+   "many": true,
    "good": [
-    "They stand on one leg and nobody calls it showing off",
-    "When a crane flies over, my shoulders come down",
-    "They marry one time and dance about it"
+    "beautiful",
+    "polite",
+    "holy"
    ],
    "bad": [
-    "Too elegant. I feel my robe when I see one",
-    "Look at the beak and tell me it is a peaceful bird"
+    "proud",
+    "expensive"
    ],
-   "asks": [
-    {
-     "q": "Have you tried to stand like one?",
-     "a": [
-      "Every morning. I fall every morning",
-      "One time, over the pond. Now I know the pond",
-      "Yes, and the crane left"
-     ]
-    },
-    {
-     "q": "Where do you think they go?",
-     "a": [
-      "Somewhere warm, where no one rings a gong",
-      "To the same place as lost socks, only higher",
-      "They go around the mountain and come back to test us"
-     ]
-    }
+   "does": [
+    [
+     "envy",
+     "hat"
+    ],
+    [
+     "remember",
+     "capital"
+    ],
+    [
+     "poems",
+     "river"
+    ]
+   ],
+   "did": [
+    "followed",
+    "stared",
+    "bowed"
+   ],
+   "want": [
+    "dance",
+    "paint"
+   ],
+   "like": [
+    "robe",
+    "ladder"
    ]
   },
   {
    "id": "insects",
    "name": "insects",
    "group": "topic",
+   "many": true,
    "good": [
-    "An ant carries more than me and complains less",
-    "A cricket is one leg and a big heart",
-    "They have so many knees. Imagine it"
+    "brave",
+    "patient",
+    "smaller"
    ],
    "bad": [
-    "They are in the rice. They were always in the rice",
-    "A moth ate my good sleeve and left the bad one"
+    "bites",
+    "early",
+    "follows"
    ],
-   "asks": [
-    {
-     "q": "What insect would win a tournament?",
-     "a": [
-      "The beetle. It is already wearing the armour",
-      "The mosquito. It lands every strike",
-      "The ant, because it brings the family"
-     ]
-    },
-    {
-     "q": "Do you save them from the water?",
-     "a": [
-      "Always. Then I say, tell your friends",
-      "Yes, and one time it bit me for it",
-      "The slow ones. The fast ones have to learn"
-     ]
-    }
+   "does": [
+    [
+     "collect",
+     "radish"
+    ],
+    [
+     "count",
+     "sandal"
+    ],
+    [
+     "rule",
+     "soup"
+    ]
+   ],
+   "did": [
+    "argued",
+    "learned",
+    "slept"
+   ],
+   "want": [
+    "understand",
+    "run"
+   ],
+   "like": [
+    "mosquito",
+    "foreigners"
    ]
   },
   {
    "id": "animals",
    "name": "animals",
    "group": "topic",
+   "many": true,
    "good": [
-    "They never ask if my chores are finished",
-    "You sit still, and after a while one of them decides you are a rock",
-    "The donkey and I understand each other. We both carry things"
+    "honest",
+    "listens",
+    "nothing"
    ],
    "bad": [
-    "They stare. All of them stare",
-    "A goose chased me when I was six. I am still running"
+    "smells",
+    "eats",
+    "loud"
    ],
-   "asks": [
-    {
-     "q": "Which animal is most like you?",
-     "a": [
-      "The ox. Slow, and then suddenly dinner time",
-      "A sparrow. Small, busy, always near food",
-      "The turtle, but I have less house"
-     ]
-    },
-    {
-     "q": "Would you talk to one if you could?",
-     "a": [
-      "I do. The hard part is the answer",
-      "Yes. I would ask the goose why",
-      "Only to apologize for the soup"
-     ]
-    }
+   "does": [
+    [
+     "laugh",
+     "robe"
+    ],
+    [
+     "whisper",
+     "goat"
+    ],
+    [
+     "fear",
+     "broom"
+    ]
+   ],
+   "did": [
+    "friends",
+    "followed",
+    "chased"
+   ],
+   "want": [
+    "live",
+    "read"
+   ],
+   "like": [
+    "donkey",
+    "shadow"
    ]
   },
   {
    "id": "flowers",
    "name": "flowers",
    "group": "topic",
+   "many": true,
    "good": [
-    "They do one thing, and it is enough",
-    "My grandmother put one in her hair to go feed the pigs",
-    "They smell like somebody forgave you"
+    "beautiful",
+    "quiet",
+    "nothing"
    ],
    "bad": [
-    "I sneeze, and then everybody bless me, and it take all morning",
-    "They die on the table and we call it decoration"
+    "boring",
+    "expensive"
    ],
-   "asks": [
-    {
-     "q": "Which flower is yours?",
-     "a": [
-      "The plum. It comes in the snow, when nobody asked",
-      "The lotus. Mud below, good manners above",
-      "The weed by the latrine. Nobody plant it, and it is winning"
-     ]
-    },
-    {
-     "q": "Who would you give one to?",
-     "a": [
-      "Whoever cooks. I am not a fool",
-      "My mother. It would need long legs",
-      "Myself, some day when I sweep it all alone"
-     ]
-    }
+   "does": [
+    [
+     "wait",
+     "sun"
+    ],
+    [
+     "fear",
+     "goat"
+    ],
+    [
+     "dream",
+     "river"
+    ]
+   ],
+   "did": [
+    "sang",
+    "cried",
+    "stared"
+   ],
+   "want": [
+    "paint",
+    "name"
+   ],
+   "like": [
+    "candle",
+    "poetry"
    ]
   },
   {
    "id": "kites",
    "name": "kites",
    "group": "topic",
+   "many": true,
    "good": [
-    "It is a piece of paper that got out",
-    "You hold the sky by a string, and it pulls back",
-    "I cut one from a sutra page once. It flew very holy"
+    "brave",
+    "free",
+    "funny"
    ],
    "bad": [
-    "I run, it falls, I run. That is training, not fun",
-    "Mine is in a tree since I was nine. We do not speak"
+    "slippery",
+    "changes"
    ],
-   "asks": [
-    {
-     "q": "What shape is the best kite?",
-     "a": [
-      "A dragon, long enough to need three friends",
-      "A fish. It is confused up there, and so happy",
-      "A square. It has nothing to prove"
-     ]
-    },
-    {
-     "q": "Where would you fly one here?",
-     "a": [
-      "From the wall by the gate, when the Elders sleep",
-      "The training yard. You kick, I fly, everybody is busy",
-      "From the roof. Tell nobody. Bring string"
-     ]
-    }
+   "does": [
+    [
+     "envy",
+     "cranes"
+    ],
+    [
+     "fear",
+     "ladder"
+    ],
+    [
+     "dream",
+     "moon"
+    ]
+   ],
+   "did": [
+    "followed",
+    "bet",
+    "tripped"
+   ],
+   "want": [
+    "become",
+    "dance"
+   ],
+   "like": [
+    "sneeze",
+    "robe"
    ]
   },
   {
    "id": "music",
    "name": "music",
    "group": "topic",
+   "many": false,
    "good": [
-    "My feet hear it before me",
-    "A bad flute at night is still better than my thoughts",
-    "When we all sing I cannot hear that I am the wrong one"
+    "beautiful",
+    "warms",
+    "forgives"
    ],
    "bad": [
-    "Everybody who learns the flute learns it next to my bed",
-    "The gong is also music. That is my whole complaint"
+    "loud",
+    "worst_time"
    ],
-   "asks": [
-    {
-     "q": "Do you play something?",
-     "a": [
-      "The bowl. Two sticks, one bowl, much anger from the kitchen",
-      "Three notes on the flute. I play them in every order",
-      "I hum. The cow at home was moved by it"
-     ]
-    },
-    {
-     "q": "What song is stuck in you?",
-     "a": [
-      "The one about the ferryman. Now it is stuck in you also",
-      "The supper gong. I wake up humming it",
-      "A song of my mother. I lost the words and kept the shape"
-     ]
-    }
+   "does": [
+    [
+     "remember",
+     "home"
+    ],
+    [
+     "sing",
+     "river"
+    ],
+    [
+     "become",
+     "smoke"
+    ]
+   ],
+   "did": [
+    "cried",
+    "dreamed",
+    "slept"
+   ],
+   "want": [
+    "dance",
+    "understand"
+   ],
+   "like": [
+    "river",
+    "wind"
    ]
   },
   {
    "id": "poetry",
    "name": "poetry",
    "group": "topic",
+   "many": false,
    "good": [
-    "It is a small box, and somehow a river fits in it",
-    "You say the moon, and everybody thinks of a different person",
-    "It is the only place where being sad looks good"
+    "wise",
+    "misunderstood",
+    "free"
    ],
    "bad": [
-    "Why does everybody stand on a bridge? Go home",
-    "The moon this, the moon that. Nobody writes about the bucket"
+    "boring",
+    "overrated"
    ],
-   "asks": [
-    {
-     "q": "Do you write any?",
-     "a": [
-      "One. It is about soup. People cried, but there was onion",
-      "Many. I keep them under the bed, where they can do no harm",
-      "I wrote half of one. The other half left with somebody"
-     ]
-    },
-    {
-     "q": "Say one for me.",
-     "a": [
-      "The rain come. The bucket is outside. Good",
-      "Moon in the well. I pull it up. Only water again",
-      "Snow on the broom. Today it also rests"
-     ]
-    }
+   "does": [
+    [
+     "hide",
+     "love"
+    ],
+    [
+     "argue",
+     "moon"
+    ],
+    [
+     "wait",
+     "nothing"
+    ]
+   ],
+   "did": [
+    "cried",
+    "sold",
+    "learned"
+   ],
+   "want": [
+    "understand",
+    "like"
+   ],
+   "like": [
+    "shadow",
+    "smoke"
    ]
   },
   {
    "id": "books",
    "name": "books",
    "group": "topic",
+   "many": true,
    "good": [
-    "Somebody dead tells me a joke, and I laugh. Is that not magic?",
-    "They smell like dust and good decisions",
-    "I read under the blanket until the blanket is on fire. Almost"
+    "wise",
+    "patient",
+    "quiet"
    ],
    "bad": [
-    "The letters are small and they move when I am tired",
-    "Books say many things about sweeping, and all from a chair"
+    "boring",
+    "back"
    ],
-   "asks": [
-    {
-     "q": "What is the best book you read?",
-     "a": [
-      "The one about the general and the pears. I will not tell you the end",
-      "A cook book. I read it hungry, like a love story",
-      "The end was torn out. It is the best one. I decide it every night"
-     ]
-    },
-    {
-     "q": "What book is missing in the world?",
-     "a": [
-      "How to say sorry to a goose",
-      "A list of what everybody really thinks. One copy. For me",
-      "The life of a very ordinary man who was fine"
-     ]
-    }
+   "does": [
+    [
+     "remember",
+     "capital"
+    ],
+    [
+     "whisper",
+     "ghost"
+    ],
+    [
+     "guard",
+     "abacus"
+    ]
+   ],
+   "did": [
+    "slept",
+    "learned",
+    "stared"
+   ],
+   "want": [
+    "protect",
+    "read"
+   ],
+   "like": [
+    "pillow",
+    "door"
    ]
   },
   {
    "id": "stars",
    "name": "the stars",
    "group": "topic",
+   "many": true,
    "good": [
-    "They do not need sweeping",
-    "I look up, and my trouble becomes a small thing with small legs",
-    "The same ones are over my mother's house"
+    "old",
+    "beautiful",
+    "one_word"
    ],
    "bad": [
-    "Too many. Nobody needs so many",
-    "They wink. At who? About what?"
+    "knows",
+    "overrated"
    ],
-   "asks": [
-    {
-     "q": "Do you have a star?",
-     "a": [
-      "The one by the roof corner. It is shy",
-      "I had one. A cloud took it and I am still waiting",
-      "The red one. We are both a bit angry"
-     ]
-    },
-    {
-     "q": "What do you think they are?",
-     "a": [
-      "Holes in the roof of heaven. They also do not repair",
-      "Lamps of people who also cannot sleep",
-      "Far fires, with somebody next to them talking like us"
-     ]
-    }
+   "does": [
+    [
+     "count",
+     "sandal"
+    ],
+    [
+     "laugh",
+     "mountain"
+    ],
+    [
+     "remember",
+     "home"
+    ]
+   ],
+   "did": [
+    "stared",
+    "sang",
+    "argued"
+   ],
+   "want": [
+    "understand",
+    "name"
+   ],
+   "like": [
+    "candle",
+    "ghost"
    ]
   },
   {
    "id": "mountains",
    "name": "the mountain",
    "group": "topic",
+   "many": false,
    "good": [
-    "It holds us all up and never mentions it",
-    "In the morning it wears fog like a big robe",
-    "I shouted at it once. It gave me my own words back, but better"
+    "old",
+    "patient",
+    "statue"
    ],
    "bad": [
-    "Everything is up. Even down is up later",
-    "My knees have opinions about this mountain"
+    "back",
+    "proud"
    ],
-   "asks": [
-    {
-     "q": "Have you been to the top?",
-     "a": [
-      "Once. There was another top behind it",
-      "Almost. I sat down to rest, and it was a very good rest",
-      "In my dream. No stairs. That is how I knew"
-     ]
-    },
-    {
-     "q": "Do you think it likes us?",
-     "a": [
-      "It has not fallen on us. That is a kind of love",
-      "It likes the frogs. We are guests",
-      "Ask it in winter, and hold on to something"
-     ]
-    }
+   "does": [
+    [
+     "wait",
+     "snow"
+    ],
+    [
+     "count",
+     "sandal"
+    ],
+    [
+     "dream",
+     "river"
+    ]
+   ],
+   "did": [
+    "argued",
+    "tripped",
+    "learned"
+   ],
+   "want": [
+    "fight",
+    "like"
+   ],
+   "like": [
+    "prior",
+    "tofu"
    ]
   },
   {
    "id": "water",
    "name": "water",
    "group": "topic",
+   "many": false,
    "good": [
-    "It goes around everything and still arrives",
-    "The first cup in the morning. I need no other religion",
-    "You throw a stone in it, and it only draws circles"
+    "free",
+    "honest",
+    "wet"
    ],
    "bad": [
-    "It is heavy. I carry it. This is personal",
-    "It was in my shoes before I was in them"
+    "changes",
+    "slippery"
    ],
-   "asks": [
-    {
-     "q": "Can you swim?",
-     "a": [
-      "Like a door. I float and I do not steer",
-      "Yes. My father threw me in, and I came out a fish and angry",
-      "I can drown slowly. It is almost the same"
-     ]
-    },
-    {
-     "q": "River or sea?",
-     "a": [
-      "River. The sea has no other side to complain about",
-      "Sea. I never saw it, so it never disappointed me",
-      "The bath. It knows my name"
-     ]
-    }
+   "does": [
+    [
+     "remember",
+     "moon"
+    ],
+    [
+     "argue",
+     "bucket"
+    ],
+    [
+     "become",
+     "snow"
+    ]
+   ],
+   "did": [
+    "saved",
+    "argued",
+    "stared"
+   ],
+   "want": [
+    "like",
+    "understand"
+   ],
+   "like": [
+    "shadow",
+    "soup"
    ]
   },
   {
    "id": "fire",
    "name": "fire",
    "group": "topic",
+   "many": false,
    "good": [
-    "It eats and dances at the same time. I only manage one",
-    "Everybody tells the truth beside it",
-    "A small one in a stove is like a cat that cooks"
+    "warms",
+    "beautiful",
+    "brave"
    ],
    "bad": [
-    "It took my eyebrows, and it was not even angry",
-    "You turn around one time, and the roof is gone"
+    "dangerous",
+    "eats",
+    "greedy"
    ],
-   "asks": [
-    {
-     "q": "What do you see in the flames?",
-     "a": [
-      "Horses. Always horses, running away from work",
-      "Faces. Nobody I owe money, thank heaven",
-      "Supper, a little early"
-     ]
-    },
-    {
-     "q": "What would you save from a fire?",
-     "a": [
-      "People first. Then the pickles",
-      "My shoes, because then I must run",
-      "The broom. No. Let the broom go"
-     ]
-    }
+   "does": [
+    [
+     "fear",
+     "bucket"
+    ],
+    [
+     "laugh",
+     "snow"
+    ],
+    [
+     "dream",
+     "kite"
+    ]
+   ],
+   "did": [
+    "stared",
+    "hid",
+    "saved"
+   ],
+   "want": [
+    "fight",
+    "protect"
+   ],
+   "like": [
+    "dogs",
+    "sun"
    ]
   },
   {
    "id": "weapons",
    "name": "weapons",
    "group": "topic",
+   "many": true,
    "good": [
-    "A good blade is quiet, like somebody who really knows",
-    "I like the weight. It makes the hand behave",
-    "They have better names than us"
+    "honest",
+    "beautiful",
+    "promises"
    ],
    "bad": [
-    "It is a long way to say I am afraid",
-    "Somebody has to clean it after. Think of that person"
+    "dangerous",
+    "back",
+    "proud"
    ],
-   "asks": [
-    {
-     "q": "Which one would you choose?",
-     "a": [
-      "The staff. In the evening you can also lean on it",
-      "A sword with a silly name, so I use it rarely",
-      "The spear. I like people, but over there"
-     ]
-    },
-    {
-     "q": "What would you name your sword?",
-     "a": [
-      "Last Argument. Or Second Breakfast",
-      "Patience. So I can say I lost it",
-      "My mother's name. Nobody would dare"
-     ]
-    }
+   "does": [
+    [
+     "dream",
+     "radish"
+    ],
+    [
+     "remember",
+     "blood"
+    ],
+    [
+     "owe",
+     "hat"
+    ]
+   ],
+   "did": [
+    "tripped",
+    "slept",
+    "bet"
+   ],
+   "want": [
+    "understand",
+    "paint"
+   ],
+   "like": [
+    "broom",
+    "nose"
    ]
   },
   {
    "id": "dragon",
    "name": "dragons",
    "group": "topic",
+   "many": true,
    "good": [
-    "So long, and still it finds its own tail",
-    "They bring rain, and ask nobody's opinion",
-    "I think one sleeps under us. The kitchen floor is warm"
+    "wise",
+    "holy",
+    "misunderstood"
    ],
    "bad": [
-    "They collect gold and never buy anything. What is the point?",
-    "Too many teeth for a thing that also flies"
+    "greedy",
+    "dangerous",
+    "bigger"
    ],
-   "asks": [
-    {
-     "q": "Did you ever see one?",
-     "a": [
-      "A cloud with elbows. I am almost sure",
-      "My cousin did. My cousin also saw a talking pear",
-      "Yes, and it saw me, and we both decided to leave it there"
-     ]
-    },
-    {
-     "q": "What would you say to one?",
-     "a": [
-      "Welcome. Mind the roof",
-      "I would ask if it is tired. I think nobody asks",
-      "Nothing. I would become a stone with a hat"
-     ]
-    }
+   "does": [
+    [
+     "collect",
+     "sandal"
+    ],
+    [
+     "guard",
+     "soup"
+    ],
+    [
+     "poems",
+     "rain"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "bowed",
+    "chased"
+   ],
+   "want": [
+    "become",
+    "mother"
+   ],
+   "like": [
+    "river",
+    "beard"
    ]
   },
   {
    "id": "ghost",
    "name": "ghosts",
    "group": "topic",
+   "many": true,
    "good": [
-    "They stayed. You have to admire it",
-    "They have all the time in the world, and they use it for doors",
-    "Somebody still remembers them, or they remember us. It is nice"
+    "polite",
+    "patient",
+    "sad"
    ],
    "bad": [
-    "I do not like a guest who comes through the wall",
-    "They are cold, and they sit on my feet"
+    "worst_time",
+    "follows",
+    "suspicious"
    ],
-   "asks": [
-    {
-     "q": "Do you think there are some here?",
-     "a": [
-      "The one in the corridor sighs. Or it is the cook",
-      "Of course. Who do you think moves the slippers?",
-      "Only one. We share the late shift"
-     ]
-    },
-    {
-     "q": "What kind of ghost would you be?",
-     "a": [
-      "A helpful one. I would fold things, and they would scream",
-      "I would stand behind the Prior and breathe",
-      "A lazy one. I would haunt one chair"
-     ]
-    }
+   "does": [
+    [
+     "count",
+     "bun"
+    ],
+    [
+     "argue",
+     "door"
+    ],
+    [
+     "wait",
+     "love"
+    ]
+   ],
+   "did": [
+    "argued",
+    "slept",
+    "hid"
+   ],
+   "want": [
+    "mother",
+    "understand"
+   ],
+   "like": [
+    "smoke",
+    "robe"
    ]
   },
   {
    "id": "beast",
    "name": "monsters",
    "group": "topic",
+   "many": true,
    "good": [
-    "They are honest. They come to eat you, and they say so",
-    "Somewhere it has a mother who thinks it is thin",
-    "Without them the wall is only a wall"
+    "misunderstood",
+    "brave",
+    "shameless"
    ],
    "bad": [
-    "I saw the footprints. I do not need to meet the foot",
-    "They always come when the soup is ready"
+    "dangerous",
+    "eats",
+    "smells"
    ],
-   "asks": [
-    {
-     "q": "What is the worst one?",
-     "a": [
-      "The one you hear and do not see. Second is the goose",
-      "The serpent. It has no shoulders, so you cannot trust it",
-      "The one in the bath that turned out to be a sponge"
-     ]
-    },
-    {
-     "q": "Would you keep a small one?",
-     "a": [
-      "Yes, and I would say it is a dog until it is too late",
-      "If it eats rats and not me, we can write a contract",
-      "I did, for one day. Then it kept me"
-     ]
-    }
+   "does": [
+    [
+     "dream",
+     "pillow"
+    ],
+    [
+     "fear",
+     "mosquito"
+    ],
+    [
+     "pray",
+     "dumpling"
+    ]
+   ],
+   "did": [
+    "chased",
+    "hid",
+    "friends"
+   ],
+   "want": [
+    "fight",
+    "name"
+   ],
+   "like": [
+    "donkey",
+    "goat"
    ]
   },
   {
    "id": "alchemy",
    "name": "alchemy",
    "group": "topic",
+   "many": false,
    "good": [
-    "You cook a stone for ninety days. That is hope, in a pot",
-    "Sometimes it explodes, and the lecture ends early",
-    "Everything can become another thing. I need that to be true"
+    "wise",
+    "strange",
+    "midnight"
    ],
    "bad": [
-    "I took a pill for wisdom, and I had wisdom all night behind the bushes",
-    "They seek long life and breathe that smoke. Hm"
+    "expensive",
+    "smells",
+    "dangerous"
    ],
-   "asks": [
-    {
-     "q": "What would you brew?",
-     "a": [
-      "A pill that sweeps",
-      "Something for my mother's back. The gold can wait",
-      "Courage, with honey, because courage is bitter"
-     ]
-    },
-    {
-     "q": "Would you want to live forever?",
-     "a": [
-      "Only with breaks",
-      "A few hundred years. I have a lot of laundry",
-      "Not alone. Forever is long when you eat by yourself"
-     ]
-    }
+   "does": [
+    [
+     "hide",
+     "gold"
+    ],
+    [
+     "become",
+     "smoke"
+    ],
+    [
+     "fear",
+     "sneeze"
+    ]
+   ],
+   "did": [
+    "ate",
+    "learned",
+    "tripped"
+   ],
+   "want": [
+    "understand",
+    "sell"
+   ],
+   "like": [
+    "soup",
+    "teapot"
    ]
   },
   {
    "id": "prophecy",
    "name": "prophecy",
    "group": "topic",
+   "many": false,
    "good": [
-    "It is nice to be told there is a plan",
-    "An old woman read my hand and then gave me her bun. What did she see?",
-    "It is a riddle that waits for you at home"
+    "wise",
+    "old",
+    "strange"
    ],
    "bad": [
-    "It says beware of water. Everything has water",
-    "It always comes true after somebody explains it for an hour"
+    "suspicious",
+    "worst_time",
+    "knows"
    ],
-   "asks": [
-    {
-     "q": "Did you ever get one?",
-     "a": [
-      "That I would travel far. I went to the well. It is far",
-      "Yes. It said maybe. I think about it every day",
-      "My cookie was empty. That is the darkest kind"
-     ]
-    },
-    {
-     "q": "Would you want to know your end?",
-     "a": [
-      "No. I like to be surprised, one last time",
-      "Only the hour, so I can finish my tea",
-      "If I am brave in it, tell me. If not, talk about frogs"
-     ]
-    }
+   "does": [
+    [
+     "whisper",
+     "prior"
+    ],
+    [
+     "laugh",
+     "abacus"
+    ],
+    [
+     "wait",
+     "rain"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "cried",
+    "argued"
+   ],
+   "want": [
+    "forget",
+    "understand"
+   ],
+   "like": [
+    "egg",
+    "echo"
    ]
   },
   {
    "id": "curse",
    "name": "curses",
    "group": "topic",
+   "many": true,
    "good": [
-    "A good curse takes real attention. Who else gives you that?",
-    "They are poems with a bad mood",
-    "It explains my left foot"
+    "promises",
+    "patient",
+    "strange"
    ],
    "bad": [
-    "My aunt cursed a pear tree, and then we had no pears. Think ahead",
-    "You throw it away, and it comes home for supper"
+    "follows",
+    "expensive",
+    "worst_time"
    ],
-   "asks": [
-    {
-     "q": "Are you cursed, do you think?",
-     "a": [
-      "Only on washing day",
-      "Yes, by a goose. It was very formal",
-      "I asked, and they said no, I am only clumsy"
-     ]
-    },
-    {
-     "q": "What curse would you use?",
-     "a": [
-      "That your sleeve is always a little wet",
-      "That you hear one frog, forever, and never find it",
-      "That you must like me. It would confuse everybody"
-     ]
-    }
+   "does": [
+    [
+     "collect",
+     "name"
+    ],
+    [
+     "remember",
+     "nose"
+    ],
+    [
+     "owe",
+     "ghost"
+    ]
+   ],
+   "did": [
+    "hid",
+    "learned",
+    "saved"
+   ],
+   "want": [
+    "run",
+    "understand"
+   ],
+   "like": [
+    "mosquito",
+    "belt"
    ]
   },
   {
    "id": "relic",
    "name": "relics",
    "group": "topic",
+   "many": true,
    "good": [
-    "Somebody great held this spoon",
-    "I touch it, and a thousand years touch back",
-    "It did nothing for centuries, and we light candles for it"
+    "holy",
+    "old",
+    "quiet"
    ],
    "bad": [
-    "Three temples have the same left foot of the same saint",
-    "I am not allowed to breathe near it, and I need to breathe"
+    "expensive",
+    "suspicious",
+    "overrated"
    ],
-   "asks": [
-    {
-     "q": "Which one here do you like?",
-     "a": [
-      "The bone. It is always calm",
-      "The chipped bowl. It is the only one that looks used",
-      "The one they say does not exist. That one is best"
-     ]
-    },
-    {
-     "q": "What will be your relic?",
-     "a": [
-      "My sandal. It has suffered enough for enlightenment",
-      "Half a bun. They will argue about whose bite it is",
-      "This broom. Let it rest behind glass"
-     ]
-    }
+   "does": [
+    [
+     "remember",
+     "tiger"
+    ],
+    [
+     "pray",
+     "sun"
+    ],
+    [
+     "whisper",
+     "bell"
+    ]
+   ],
+   "did": [
+    "tripped",
+    "bowed",
+    "sold"
+   ],
+   "want": [
+    "protect",
+    "sell"
+   ],
+   "like": [
+    "sandal",
+    "pillow"
    ]
   },
   {
    "id": "treasure",
    "name": "treasure",
    "group": "topic",
+   "many": false,
    "good": [
-    "I like the map more than the box",
-    "It waits for you in the dark. Not many things do",
-    "When I was small I buried a button. I am still rich somewhere"
+    "beautiful",
+    "misunderstood",
+    "quiet"
    ],
    "bad": [
-    "You find it, and next day you have eleven cousins",
-    "It is always under something heavy or something angry"
+    "suspicious",
+    "expensive",
+    "back"
    ],
-   "asks": [
-    {
-     "q": "What would you do with a chest of it?",
-     "a": [
-      "Fix the roof, and then buy one stupid hat",
-      "Hide it again. The best part was looking",
-      "Send it home, and say I won it honestly"
-     ]
-    },
-    {
-     "q": "Did you ever find something?",
-     "a": [
-      "A tooth. It was not mine. I put it back",
-      "One coin in the pond. The frogs watched me take it",
-      "A letter for somebody who left. I could not throw it away"
-     ]
-    }
+   "does": [
+    [
+     "wait",
+     "donkey"
+    ],
+    [
+     "hide",
+     "hole"
+    ],
+    [
+     "fear",
+     "ant"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "followed",
+    "bet"
+   ],
+   "want": [
+    "understand",
+    "hide"
+   ],
+   "like": [
+    "radish",
+    "hole"
    ]
   },
   {
    "id": "gold",
    "name": "gold",
    "group": "topic",
+   "many": false,
    "good": [
-    "It never rusts, and I do nothing but",
-    "It is the sun, but it fits in the pocket",
-    "It opens doors, and I like doors"
+    "beautiful",
+    "warms",
+    "promises"
    ],
    "bad": [
-    "It is yellow and heavy, like bad news",
-    "I had some one afternoon. I slept worse"
+    "greedy",
+    "overrated",
+    "back"
    ],
-   "asks": [
-    {
-     "q": "What would you buy first?",
-     "a": [
-      "A pillow that has never met another head",
-      "A cow, and then a field, because now I have a cow",
-      "Silence from my cousin"
-     ]
-    },
-    {
-     "q": "How much would be enough?",
-     "a": [
-      "A little more. My father said it every year",
-      "Enough to stop counting it",
-      "One coin in a jar that nobody asks about"
-     ]
-    }
+   "does": [
+    [
+     "rule",
+     "capital"
+    ],
+    [
+     "envy",
+     "sun"
+    ],
+    [
+     "whisper",
+     "wine"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "bet",
+    "stared"
+   ],
+   "want": [
+    "hide",
+    "sell"
+   ],
+   "like": [
+    "sun",
+    "egg"
    ]
   },
   {
    "id": "red",
    "name": "the colour red",
    "group": "topic",
+   "many": false,
    "good": [
-    "It is the only colour that comes toward you",
-    "My sister's wedding was so red that the bull left",
-    "Lanterns, chilli, cheeks. Everything good is red"
+    "beautiful",
+    "brave",
+    "warms"
    ],
    "bad": [
-    "It shouts. I came to the mountain for less shouting",
-    "I washed one red sock with all the robes. Everybody remembers"
+    "loud",
+    "proud"
    ],
-   "asks": [
-    {
-     "q": "What is the best red thing?",
-     "a": [
-      "The gate at sunset. It looks like it forgives us",
-      "A chilli, until later",
-      "The Prior's face when the bell is late"
-     ]
-    },
-    {
-     "q": "What colour are you?",
-     "a": [
-      "Grey. But a good grey, like a pigeon that travelled",
-      "Green, on the inside, from the soup",
-      "Yellow in the morning, and blue after the lecture"
-     ]
-    }
+   "does": [
+    [
+     "fear",
+     "snow"
+    ],
+    [
+     "envy",
+     "radish"
+    ],
+    [
+     "remember",
+     "blood"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "stared",
+    "cried"
+   ],
+   "want": [
+    "paint",
+    "become"
+   ],
+   "like": [
+    "nose",
+    "tiger"
    ]
   },
   {
    "id": "food",
    "name": "food",
    "group": "topic",
+   "many": false,
    "good": [
-    "Whatever happened to you, there is still supper",
-    "A dumpling is a letter that you can eat",
-    "I pray better after. I think everybody does"
+    "delicious",
+    "warms",
+    "forgives"
    ],
    "bad": [
-    "It is gone, and then there are dishes",
-    "You begin to think about it at breakfast, and the day is lost"
+    "eats",
+    "changes",
+    "expensive"
    ],
-   "asks": [
-    {
-     "q": "What did they cook at your home?",
-     "a": [
-      "Noodles, pulled so thin that we argued if they were there",
-      "Cabbage. In every disguise",
-      "A pepper stew. My uncle ate it and forgave his brother"
-     ]
-    },
-    {
-     "q": "What is the worst thing you ate?",
-     "a": [
-      "A hundred-year egg. It was younger, and that was the problem",
-      "My own cooking. I still have the spoon. It is bent",
-      "Glue. It was next to the porridge, and I did not notice"
-     ]
-    }
+   "does": [
+    [
+     "owe",
+     "goat"
+    ],
+    [
+     "dream",
+     "wine"
+    ],
+    [
+     "wait",
+     "nothing"
+    ]
+   ],
+   "did": [
+    "cried",
+    "dreamed",
+    "stared"
+   ],
+   "want": [
+    "protect",
+    "eat"
+   ],
+   "like": [
+    "love",
+    "home"
    ]
   },
   {
    "id": "wine",
    "name": "wine",
    "group": "topic",
+   "many": false,
    "good": [
-    "It makes everybody a singer, and nobody a judge",
-    "One cup, and my shoulders stop being my boss",
-    "My grandfather told the truth only on two cups"
+    "honest",
+    "warms",
+    "funny"
    ],
    "bad": [
-    "It is a loan from tomorrow, and tomorrow wants it back",
-    "I said a thing to a statue once. The statue was the abbot"
+    "slippery",
+    "back",
+    "knows"
    ],
-   "asks": [
-    {
-     "q": "What is the best thing to drink?",
-     "a": [
-      "Tea, when your fingers are frozen and it burns a little",
-      "The plum wine of my aunt. We cleaned lamps with the rest",
-      "Water from the well, after training, like an animal"
-     ]
-    },
-    {
-     "q": "Did you ever drink too much?",
-     "a": [
-      "I proposed to a gate. It was open to the idea",
-      "Never. That was my twin. I have no twin",
-      "One time. The mountain moved, and I apologized to it"
-     ]
-    }
+   "does": [
+    [
+     "whisper",
+     "love"
+    ],
+    [
+     "laugh",
+     "prior"
+    ],
+    [
+     "owe",
+     "pillow"
+    ]
+   ],
+   "did": [
+    "sang",
+    "argued",
+    "sold"
+   ],
+   "want": [
+    "hide",
+    "understand"
+   ],
+   "like": [
+    "river",
+    "donkey"
    ]
   },
   {
    "id": "gambling",
    "name": "dice",
    "group": "topic",
+   "many": true,
    "good": [
-    "For one moment it is still in the air, and I am rich",
-    "It is the only teacher who never explains",
-    "The dice do not care who your father is"
+    "honest",
+    "funny",
+    "brave"
    ],
    "bad": [
-    "I lost my hat, then my belt. It was a cold walk home",
-    "The house wins. I would like to be a house"
+    "suspicious",
+    "expensive",
+    "slippery"
    ],
-   "asks": [
-    {
-     "q": "What was your best win?",
-     "a": [
-      "A duck. It lived with us nine years",
-      "Two weeks without latrine duty. I wept",
-      "I won back what I lost. I call it victory"
-     ]
-    },
-    {
-     "q": "Do you believe in luck?",
-     "a": [
-      "Only in the bad one. It has proof",
-      "I believe in feeding it. I leave one grain of rice",
-      "Luck is work with better clothes. Or not. I lost today"
-     ]
-    }
+   "does": [
+    [
+     "laugh",
+     "abacus"
+    ],
+    [
+     "owe",
+     "cats"
+    ],
+    [
+     "fear",
+     "prior"
+    ]
+   ],
+   "did": [
+    "argued",
+    "bet",
+    "cried"
+   ],
+   "want": [
+    "fight",
+    "forget"
+   ],
+   "like": [
+    "egg",
+    "goat"
    ]
   },
   {
    "id": "heights",
    "name": "heights",
    "group": "topic",
+   "many": true,
    "good": [
-    "From the roof everybody has a small bald secret",
-    "The wind up there has not been used yet",
-    "You look down, and your quarrel is this big"
+    "beautiful",
+    "quiet",
+    "free"
    ],
    "bad": [
-    "My feet say yes, and my stomach writes a will",
-    "The ground is where they keep the soup"
+    "dangerous",
+    "proud",
+    "owes"
    ],
-   "asks": [
-    {
-     "q": "What is the highest you climbed?",
-     "a": [
-      "The bell tower. Then I needed three people and a rope",
-      "A pine at home. My brother took the ladder. I lived there until supper",
-      "The big stair, with water. It counts double"
-     ]
-    },
-    {
-     "q": "Do you dream that you fly?",
-     "a": [
-      "Yes, but low. I am always near the cabbage",
-      "Yes, and in the dream I complain about my arms",
-      "I dream I fall, and I land in lecture"
-     ]
-    }
+   "does": [
+    [
+     "laugh",
+     "hat"
+    ],
+    [
+     "whisper",
+     "wind"
+    ],
+    [
+     "envy",
+     "mountain"
+    ]
+   ],
+   "did": [
+    "cried",
+    "hid",
+    "stared"
+   ],
+   "want": [
+    "run",
+    "fight"
+   ],
+   "like": [
+    "ladder",
+    "prior"
    ]
   },
   {
    "id": "darkness",
    "name": "the dark",
    "group": "topic",
+   "many": false,
    "good": [
-    "It fits everybody",
-    "My ears wake up, and it is like another house",
-    "Nobody asks how you look in it"
+    "quiet",
+    "polite",
+    "listens"
    ],
    "bad": [
-    "I know the table is there, and the table knows me",
-    "It breathes. If it is my own breath, do not tell me"
+    "suspicious",
+    "follows",
+    "bigger"
    ],
-   "asks": [
-    {
-     "q": "What do you do when you cannot sleep?",
-     "a": [
-      "I count the people snoring and give them points",
-      "I sit by the pond. It also does not sleep",
-      "I plan what I should have said nine years ago"
-     ]
-    },
-    {
-     "q": "Were you afraid of it as a child?",
-     "a": [
-      "Yes. My brother said it had teeth. My brother had the teeth",
-      "No. I was the thing under the bed",
-      "I still am. I only walk slower now, so it looks like peace"
-     ]
-    }
+   "does": [
+    [
+     "hide",
+     "sandal"
+    ],
+    [
+     "collect",
+     "sneeze"
+    ],
+    [
+     "fear",
+     "candle"
+    ]
+   ],
+   "did": [
+    "argued",
+    "hid",
+    "slept"
+   ],
+   "want": [
+    "understand",
+    "name"
+   ],
+   "like": [
+    "soup",
+    "hole"
    ]
   },
   {
    "id": "blood",
    "name": "blood",
    "group": "topic",
+   "many": false,
    "good": [
-    "It works all night, and never asks for thanks",
-    "It is a red river, and I am the whole country",
-    "When I see it I know the lesson was real"
+    "honest",
+    "brave",
+    "warms"
    ],
    "bad": [
-    "It should be inside. That is my only teaching",
-    "One drop, and I lie down beside the injured one"
+    "sticky",
+    "dangerous",
+    "expensive"
    ],
-   "asks": [
-    {
-     "q": "Do you faint when you see it?",
-     "a": [
-      "With grace. They say I fold",
-      "No. I was raised by a butcher and four brothers",
-      "Only my own. Yours is interesting"
-     ]
-    },
-    {
-     "q": "What is your best scar?",
-     "a": [
-      "This one, from a duel with a pot lid",
-      "The knee. I say it was a wolf. It was a step",
-      "It is on the inside, and its name is my cousin"
-     ]
-    }
+   "does": [
+    [
+     "remember",
+     "home"
+    ],
+    [
+     "sing",
+     "weapons"
+    ],
+    [
+     "fear",
+     "rain"
+    ]
+   ],
+   "did": [
+    "cried",
+    "stared",
+    "tripped"
+   ],
+   "want": [
+    "protect",
+    "forget"
+   ],
+   "like": [
+    "wine",
+    "river"
    ]
   },
   {
    "id": "foreigners",
    "name": "foreigners",
    "group": "topic",
+   "many": true,
    "good": [
-    "They bring a new way to be wrong about soup",
-    "We had no words together, and we laughed the whole evening",
-    "They ask why, and I notice that I do not know"
+    "polite",
+    "brave",
+    "funny"
    ],
    "bad": [
-    "They shake my hand and do not give it back",
-    "He said my name four ways, and I answered to all of them"
+    "strange",
+    "loud"
    ],
-   "asks": [
-    {
-     "q": "Where is the farthest somebody you met?",
-     "a": [
-      "A man from past the desert. He cried when he saw snow, and then he ate it",
-      "A woman with hair like fire. The hens followed her",
-      "My neighbour. He lived near, but he was very far"
-     ]
-    },
-    {
-     "q": "Where would you go, if you could go?",
-     "a": [
-      "To the sea, to check if it is true",
-      "Where they grow pepper. I have questions",
-      "Home, but by a very long way around"
-     ]
-    }
+   "does": [
+    [
+     "dream",
+     "home"
+    ],
+    [
+     "poems",
+     "tofu"
+    ],
+    [
+     "argue",
+     "chopsticks"
+    ]
+   ],
+   "did": [
+    "learned",
+    "friends",
+    "bowed"
+   ],
+   "want": [
+    "understand",
+    "mother"
+   ],
+   "like": [
+    "cranes",
+    "wind"
    ]
   },
   {
    "id": "capital",
    "name": "the capital",
    "group": "topic",
+   "many": false,
    "good": [
-    "They sell noodles at midnight. Midnight!",
-    "Nobody knows you there. You can be a new person by lunch",
-    "The lanterns stand so close that the dark gives up"
+    "beautiful",
+    "bigger",
+    "funny"
    ],
    "bad": [
-    "A man sold me the bridge. I was already on it",
-    "Everybody hurries, and then they stand in line"
+    "expensive",
+    "loud",
+    "smells"
    ],
-   "asks": [
-    {
-     "q": "Have you been there?",
-     "a": [
-      "One day. I looked up the whole time and lost my shoe",
-      "No, but my cousin tells it, and each time it has more floors",
-      "I passed through asleep in a cabbage cart. It smelled busy"
-     ]
-    },
-    {
-     "q": "What would you do there first?",
-     "a": [
-      "Eat from the first stall, and then all the stalls",
-      "See the palace gate, and nod, like I know somebody",
-      "Get lost, on purpose, so nobody can say I got lost"
-     ]
-    }
+   "does": [
+    [
+     "fear",
+     "mountain"
+    ],
+    [
+     "laugh",
+     "frogs"
+    ],
+    [
+     "owe",
+     "river"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "cried",
+    "followed"
+   ],
+   "want": [
+    "forget",
+    "live"
+   ],
+   "like": [
+    "tiger",
+    "cats"
    ]
   },
   {
    "id": "prior",
    "name": "the Prior",
    "group": "topic",
+   "many": false,
    "good": [
-    "That voice could make a river sit down straight",
-    "I saw the Prior feed a sparrow. Nobody believes me",
-    "Somebody has to know where everything is"
+    "wise",
+    "patient",
+    "promises"
    ],
    "bad": [
-    "Those eyebrows. I confess things that I did not do",
-    "He appears. He does not walk, he appears"
+    "knows",
+    "early",
+    "owes"
    ],
-   "asks": [
-    {
-     "q": "What do you think the Prior dreams about?",
-     "a": [
-      "Clean floors, to the horizon",
-      "Us, all on time. Then the Prior wakes up",
-      "A goose. I feel it"
-     ]
-    },
-    {
-     "q": "Did you ever make the Prior laugh?",
-     "a": [
-      "I fell in the soup. There was a sound. It could be a laugh",
-      "Once, and I was punished, so it counts",
-      "Nobody has. There is a bet about it"
-     ]
-    }
+   "does": [
+    [
+     "count",
+     "bun"
+    ],
+    [
+     "whisper",
+     "mountain"
+    ],
+    [
+     "hide",
+     "dumpling"
+    ]
+   ],
+   "did": [
+    "hid",
+    "bowed",
+    "learned"
+   ],
+   "want": [
+    "like",
+    "understand"
+   ],
+   "like": [
+    "tofu",
+    "great_bell"
    ]
   },
   {
    "id": "love",
    "name": "love",
    "group": "topic",
+   "many": false,
    "good": [
-    "My grandparents fought each day and shared one blanket",
-    "It makes brave people hide behind doors",
-    "You save the good dumpling for somebody. That is all of it"
+    "brave",
+    "beautiful",
+    "strange"
    ],
    "bad": [
-    "It is a fever, and everybody brings poems and nobody brings medicine",
-    "My cousin fell in love, and he walked into the pond"
+    "dangerous",
+    "worst_time",
+    "expensive"
    ],
-   "asks": [
-    {
-     "q": "What is the kindest thing you saw?",
-     "a": [
-      "An old man carried his wife's basket, and said it was his",
-      "Somebody put a blanket on me. I never learned who",
-      "Two people shared an umbrella, and both were wet on one side"
-     ]
-    },
-    {
-     "q": "How do you know that it is real?",
-     "a": [
-      "They know how you take your tea, and they judge you, and they make it",
-      "You are bored together, and you do not want to go",
-      "Ask the ones who still laugh at the same bad joke"
-     ]
-    }
+   "does": [
+    [
+     "hide",
+     "poetry"
+    ],
+    [
+     "laugh",
+     "abacus"
+    ],
+    [
+     "become",
+     "snow"
+    ]
+   ],
+   "did": [
+    "cried",
+    "hid",
+    "tripped"
+   ],
+   "want": [
+    "understand",
+    "run"
+   ],
+   "like": [
+    "sneeze",
+    "soup"
    ]
   },
   {
    "id": "home",
    "name": "home",
    "group": "life",
+   "many": false,
    "good": [
-    "The roof leaked in the same place all my life. I miss that drip",
-    "Somebody there still sets out my bowl",
-    "Our dog knew my steps from the bridge"
+    "warms",
+    "forgives",
+    "smaller"
    ],
    "bad": [
-    "I left so I could stop being somebody's little brother",
-    "There were nine of us and one blanket. I remember the edge of it"
+    "loud",
+    "follows",
+    "changes"
    ],
-   "asks": [
-    {
-     "q": "What do you miss from there?",
-     "a": [
-      "The smell after rain, and nobody telling me to breathe correctly",
-      "My mother calling us in. All the names, and then the dog",
-      "The noise. Here even the silence is swept"
-     ]
-    },
-    {
-     "q": "Would you go back?",
-     "a": [
-      "To visit. I want them to see me stand up straight",
-      "Some day, with shoes, and gifts, and a better story",
-      "I go back each night. Then the gong"
-     ]
-    }
+   "does": [
+    [
+     "remember",
+     "pillow"
+    ],
+    [
+     "wait",
+     "river"
+    ],
+    [
+     "sing",
+     "rain"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "cried",
+    "sang"
+   ],
+   "want": [
+    "protect",
+    "understand"
+   ],
+   "like": [
+    "bun",
+    "candle"
    ]
   },
   {
    "id": "work",
    "name": "work",
    "group": "life",
+   "many": false,
    "good": [
-    "When the floor is clean, for one breath I am a good person",
-    "My hands know it, so my head can go for a walk",
-    "We carry together, and we complain together. That is a family"
+    "honest",
+    "nothing",
+    "knees"
    ],
    "bad": [
-    "I sweep it, and the wind says no",
-    "The bucket is heavier in the afternoon. I have proof"
+    "back",
+    "early",
+    "greedy"
    ],
-   "asks": [
-    {
-     "q": "What is the worst chore?",
-     "a": [
-      "The latrine in summer. We do not speak of the summer",
-      "Dusting the high beams. The dust there is older than the Prior",
-      "Water on the stairs. The water also does not want to go up"
-     ]
-    },
-    {
-     "q": "What chore would you keep forever?",
-     "a": [
-      "The garden. The cabbage never criticizes",
-      "Stirring the pot. You stand warm and you look important",
-      "Lighting the lamps. Everybody is glad to see you"
-     ]
-    }
+   "does": [
+    [
+     "laugh",
+     "sandal"
+    ],
+    [
+     "count",
+     "ant"
+    ],
+    [
+     "become",
+     "mountain"
+    ]
+   ],
+   "did": [
+    "argued",
+    "hid",
+    "cried"
+   ],
+   "want": [
+    "run",
+    "forget"
+   ],
+   "like": [
+    "donkey",
+    "bucket"
    ]
   },
   {
    "id": "training",
    "name": "training",
    "group": "life",
+   "many": false,
    "good": [
-    "On one morning in ten, the body just understands",
-    "I hit the post, and the post never holds a grudge",
-    "My mother would not know these arms"
+    "brave",
+    "honest",
+    "knees"
    ],
    "bad": [
-    "Again, says the teacher. I hear it when I chew",
-    "I have pain in a place that I did not own before"
+    "back",
+    "early",
+    "sticky"
    ],
-   "asks": [
-    {
-     "q": "What do you find the hardest?",
-     "a": [
-      "Standing still. All of me wants to leave in different directions",
-      "Breathing. I did it fine until somebody explained it",
-      "To lose, and then bow, and mean it"
-     ]
-    },
-    {
-     "q": "Who do you want to beat one day?",
-     "a": [
-      "Myself, from last year. That one was soft",
-      "My older brother. He does not know that we are in a war",
-      "The wooden post. It has never lost"
-     ]
-    }
+   "does": [
+    [
+     "laugh",
+     "nose"
+    ],
+    [
+     "envy",
+     "cats"
+    ],
+    [
+     "owe",
+     "belt"
+    ]
+   ],
+   "did": [
+    "cried",
+    "slept",
+    "argued"
+   ],
+   "want": [
+    "understand",
+    "fight"
+   ],
+   "like": [
+    "ladder",
+    "goat"
    ]
   },
   {
    "id": "health",
    "name": "the body",
    "group": "life",
+   "many": false,
    "good": [
-    "It carried me here, and I only shouted at it",
-    "After soup I can feel every toe, and they are happy",
-    "It heals while I sleep. Who asked it to? Nobody. It is kind"
+    "honest",
+    "forgives",
+    "funny"
    ],
    "bad": [
-    "My back speaks when the weather changes, and it speaks first",
-    "I sneezed, and something in my neck resigned"
+    "back",
+    "loud",
+    "lazy"
    ],
-   "asks": [
-    {
-     "q": "What do you do when you are sick?",
-     "a": [
-      "I lie down and become very polite, and everybody worries",
-      "Ginger. Then more ginger. Then the illness leaves because of the ginger",
-      "I say I am fine from under the blanket"
-     ]
-    },
-    {
-     "q": "What does your grandmother say helps?",
-     "a": [
-      "An onion in the sock. She lived to ninety, but alone",
-      "To shout at the illness in the morning, before it is ready",
-      "Soup. For the leg, soup. For the heart, also soup"
-     ]
-    }
+   "does": [
+    [
+     "remember",
+     "ladder"
+    ],
+    [
+     "argue",
+     "soup"
+    ],
+    [
+     "dream",
+     "pillow"
+    ]
+   ],
+   "did": [
+    "argued",
+    "cried",
+    "bet"
+   ],
+   "want": [
+    "understand",
+    "protect"
+   ],
+   "like": [
+    "donkey",
+    "teapot"
    ]
   },
   {
    "id": "rest",
    "name": "sleep",
    "group": "life",
+   "many": false,
    "good": [
-    "Nobody has ever been stupid while asleep",
-    "My blanket and I have an understanding",
-    "In my dream there was a second supper"
+    "warms",
+    "free",
+    "polite"
    ],
    "bad": [
-    "I close my eyes, and the gong was waiting behind them",
-    "The one beside me snores in two voices. They argue"
+    "worst_time",
+    "slippery",
+    "overrated"
    ],
-   "asks": [
-    {
-     "q": "What did you dream last?",
-     "a": [
-      "I was a bucket, and people were proud of me",
-      "The stairs went down, only down. I woke up smiling",
-      "I was late. I am late there also"
-     ]
-    },
-    {
-     "q": "What is the best place for a nap?",
-     "a": [
-      "Behind the rice sacks. You did not hear it from me",
-      "In lecture, with the eyes open. It takes years",
-      "Under the plum tree, until something falls on you"
-     ]
-    }
+   "does": [
+    [
+     "hide",
+     "bell"
+    ],
+    [
+     "fear",
+     "mosquito"
+    ],
+    [
+     "laugh",
+     "candle"
+    ]
+   ],
+   "did": [
+    "followed",
+    "bet",
+    "dreamed"
+   ],
+   "want": [
+    "live",
+    "protect"
+   ],
+   "like": [
+    "river",
+    "cats"
    ]
   },
   {
    "id": "wants",
    "name": "dreams for the Season",
    "group": "life",
+   "many": true,
    "good": [
-    "I say it quietly each morning, so it does not get scared",
-    "It gives the bucket a direction",
-    "If I do not want it, who will want it for me?"
+    "brave",
+    "free",
+    "bigger"
    ],
    "bad": [
-    "A big wish is like a big hat. Everybody sees when it falls",
-    "I wished once for rain. Everybody was angry with me"
+    "follows",
+    "expensive"
    ],
-   "asks": [
-    {
-     "q": "What will you do if you get it?",
-     "a": [
-      "Sit down, look around, and be afraid of the next one",
-      "Write home. One line. They will know",
-      "Dance, alone, in the woodshed, with dignity"
-     ]
-    },
-    {
-     "q": "And if you do not get it?",
-     "a": [
-      "Then I have a story, and somebody will buy me soup for it",
-      "I will say I never wanted it. Please pretend with me",
-      "There is another Season. The mountain is patient"
-     ]
-    }
+   "does": [
+    [
+     "wait",
+     "snow"
+    ],
+    [
+     "whisper",
+     "name"
+    ],
+    [
+     "envy",
+     "kites"
+    ]
+   ],
+   "did": [
+    "cried",
+    "followed",
+    "learned"
+   ],
+   "want": [
+    "protect",
+    "understand"
+   ],
+   "like": [
+    "kites",
+    "egg"
    ]
   },
   {
    "id": "faith",
    "name": "the practices",
    "group": "life",
+   "many": true,
    "good": [
-    "For one breath I forgot myself. It was very restful",
-    "When all of us chant, the cups shake a little",
-    "I do not understand it, and it does not mind"
+    "holy",
+    "quiet",
+    "knees"
    ],
    "bad": [
-    "My legs reach nothingness long before me",
-    "I tried to think of nothing, and I thought of noodles"
+    "early",
+    "boring"
    ],
-   "asks": [
-    {
-     "q": "What do you think about when you meditate?",
-     "a": [
-      "Nothing. And then I am proud of it, and it is gone",
-      "My breath, my breath, my breath, supper, my breath",
-      "Whether I left the lamp on. In my childhood house"
-     ]
-    },
-    {
-     "q": "What do you pray for?",
-     "a": [
-      "The people I left. Then knees",
-      "That everybody comes back from the road",
-      "I only say thank you. It saves time"
-     ]
-    }
+   "does": [
+    [
+     "pray",
+     "soup"
+    ],
+    [
+     "count",
+     "candle"
+    ],
+    [
+     "remember",
+     "bell"
+    ]
+   ],
+   "did": [
+    "slept",
+    "learned",
+    "cried"
+   ],
+   "want": [
+    "understand",
+    "like"
+   ],
+   "like": [
+    "ladder",
+    "river"
    ]
   },
   {
    "id": "hall",
    "name": "the temple",
    "group": "life",
+   "many": false,
    "good": [
-    "It is crooked, and it holds. I feel understood",
-    "Every step has a dip where people stepped for three hundred years",
-    "I came for one winter. That was some winters ago"
+    "holy",
+    "statue",
+    "warms"
    ],
    "bad": [
-    "It leaks holy water, and also normal water",
-    "There are forty doors, and I am always behind the wrong one"
+    "smells",
+    "loud"
    ],
-   "asks": [
-    {
-     "q": "What is your favourite spot here?",
-     "a": [
-      "The step by the kitchen. It is warm, and things fall",
-      "The pond, very early, before anybody is wise",
-      "Under the bell, just after. The air is still shaking"
-     ]
-    },
-    {
-     "q": "What would you change here?",
-     "a": [
-      "The hour of the gong. By about four hours",
-      "One more window, and one less lecture",
-      "Nothing. If you fix it, it will know it was broken"
-     ]
-    }
+   "does": [
+    [
+     "remember",
+     "sandal"
+    ],
+    [
+     "hide",
+     "cats"
+    ],
+    [
+     "argue",
+     "wind"
+    ]
+   ],
+   "did": [
+    "tripped",
+    "learned",
+    "slept"
+   ],
+   "want": [
+    "protect",
+    "paint"
+   ],
+   "like": [
+    "teapot",
+    "beard"
    ]
   },
   {
    "id": "weather",
    "name": "the weather",
    "group": "life",
+   "many": false,
    "good": [
-    "When it rains, nobody can say you are lazy. You are waiting",
-    "That small wind before the evening. I could live in it",
-    "The sun was on my back today like a hand"
+    "free",
+    "honest",
+    "funny"
    ],
    "bad": [
-    "The wind has no job, and it does it all day",
-    "The rain asked no one, and it came in my window"
+    "worst_time",
+    "changes",
+    "sorry"
    ],
-   "asks": [
-    {
-     "q": "What is your favourite weather?",
-     "a": [
-      "Fog. Everybody is a mystery, even the cook",
-      "The first snow, before somebody gives us a shovel",
-      "Rain on the roof, and me under the roof. The order matters"
-     ]
-    },
-    {
-     "q": "Will it rain, do you think?",
-     "a": [
-      "My knee says yes. My knee is wrong only when it matters",
-      "The ants are moving house. Take your washing in",
-      "If I say no, it will. So, yes. Now we are safe"
-     ]
-    }
+   "does": [
+    [
+     "laugh",
+     "hat"
+    ],
+    [
+     "argue",
+     "mountain"
+    ],
+    [
+     "owe",
+     "river"
+    ]
+   ],
+   "did": [
+    "argued",
+    "cried",
+    "bowed"
+   ],
+   "want": [
+    "ban",
+    "understand"
+   ],
+   "like": [
+    "prior",
+    "cats"
    ]
   },
   {
    "id": "proud",
    "name": "feeling proud",
    "group": "feeling",
-   "good": [
-    "I did a thing, and I saw myself do it",
-    "I walked past the mirror slowly",
-    "Somebody said well done, and I pretended I did not hear, so they said it again"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "won",
+    "forgave",
+    "carried"
+   ]
   },
   {
    "id": "afraid",
    "name": "feeling afraid",
    "group": "feeling",
-   "good": [
-    "I hear a thing behind me, and it is only later",
-    "I counted who came back, and I counted again",
-    "I do not know yet of what. That is the worst size"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "tomorrow",
+    "knows",
+    "dreamed"
+   ]
   },
   {
    "id": "angry",
    "name": "feeling angry",
    "group": "feeling",
-   "good": [
-    "I had the perfect answer, and it came an hour late",
-    "Somebody smiled at me in the wrong way",
-    "It started with a small thing, and it brought its brothers"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "laughed",
+    "lost_to",
+    "believe"
+   ]
   },
   {
    "id": "ashamed",
    "name": "feeling ashamed",
    "group": "feeling",
-   "good": [
-    "I said a thing, and I can still hear it in the room",
-    "I could have helped, and I looked at my shoes",
-    "Everybody forgot it. I check every night if they forgot it"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "knows",
+    "lost",
+    "ate"
+   ]
   },
   {
    "id": "sad",
    "name": "feeling sad",
    "group": "feeling",
-   "good": [
-    "I turned to tell somebody something, and they were not there",
-    "No reason came. Only the sad came",
-    "I heard a song from home, and it did not stop at the ears"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "miss",
+    "lost",
+    "left"
+   ]
   },
   {
    "id": "jealous",
    "name": "feeling jealous",
    "group": "feeling",
-   "good": [
-    "They got it without trying, and I tried without getting it",
-    "Somebody laughed with my friend, and it was a better joke",
-    "I counted what they have. I should not count"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "nobody",
+    "thinking",
+    "laughed"
+   ]
   },
   {
    "id": "curious",
    "name": "feeling curious",
    "group": "feeling",
-   "good": [
-    "There is a door I never saw open",
-    "Two people stopped talking when I came. Now I must know all of it",
-    "I began to wonder what is under the bell"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "found",
+    "dreamed",
+    "thinking"
+   ]
   },
   {
    "id": "suspicious",
    "name": "feeling suspicious",
    "group": "feeling",
-   "good": [
-    "They were too nice, and it was only Tuesday",
-    "My sandals were turned the other way",
-    "Everybody says nothing happened, and nobody asked them"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "smiled",
+    "dreamed",
+    "knows"
+   ]
   },
   {
    "id": "lonely",
    "name": "feeling lonely",
    "group": "feeling",
-   "good": [
-    "I ate next to eleven people, and nobody said pass the salt",
-    "I had a good joke all day, and no one to put it in",
-    "It is loud here, and none of it is for me"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "miss",
+    "nobody",
+    "left"
+   ]
   },
   {
    "id": "tired",
    "name": "feeling tired",
    "group": "feeling",
-   "good": [
-    "I sat down for a moment, and it was afternoon",
-    "I slept, but I think somebody else used it",
-    "My bones asked me for a meeting"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "carried",
+    "thinking",
+    "waiting"
+   ]
   },
   {
    "id": "shy",
    "name": "feeling shy",
    "group": "feeling",
-   "good": [
-    "I had the words ready, and then there was a face in front of them",
-    "When people look at me I forget how arms work",
-    "I waved at somebody. They were waving at somebody else"
-   ],
-   "bad": [],
-   "asks": []
+   "cause": [
+    "smiled",
+    "tomorrow",
+    "thinking"
+   ]
   },
   {
    "id": "happy",
    "name": "feeling happy",
    "group": "feeling",
+   "cause": [
+    "found",
+    "smiled",
+    "forgave"
+   ]
+  },
+  {
+   "id": "mother",
+   "name": "{my} mother",
+   "group": "own",
+   "many": false,
    "good": [
-    "The bun was still warm. That is all, and it was enough",
-    "I woke up before the gong, and I heard one bird",
-    "Somebody saved me a seat"
+    "warms",
+    "brave",
+    "listens",
+    "forgives"
    ],
-   "bad": [],
-   "asks": []
+   "bad": [
+    "loud",
+    "early",
+    "sorry"
+   ],
+   "does": [
+    [
+     "pray",
+     "rain"
+    ],
+    [
+     "count",
+     "bun"
+    ],
+    [
+     "hide",
+     "gold"
+    ],
+    [
+     "remember",
+     "sneeze"
+    ]
+   ],
+   "did": [
+    "learned",
+    "argued",
+    "saved",
+    "cried"
+   ],
+   "want": [
+    "understand",
+    "protect"
+   ],
+   "like": [
+    "sun",
+    "teapot"
+   ]
+  },
+  {
+   "id": "father",
+   "name": "{my} father",
+   "group": "own",
+   "many": false,
+   "good": [
+    "honest",
+    "patient",
+    "quiet"
+   ],
+   "bad": [
+    "proud",
+    "back",
+    "owes"
+   ],
+   "does": [
+    [
+     "argue",
+     "donkey"
+    ],
+    [
+     "guard",
+     "radish"
+    ],
+    [
+     "fear",
+     "nothing"
+    ]
+   ],
+   "did": [
+    "argued",
+    "hid",
+    "learned"
+   ],
+   "want": [
+    "understand",
+    "like"
+   ],
+   "like": [
+    "mountain",
+    "door"
+   ]
+  },
+  {
+   "id": "grandmother",
+   "name": "{my} grandmother",
+   "group": "own",
+   "many": false,
+   "good": [
+    "wise",
+    "funny",
+    "beats",
+    "strange"
+   ],
+   "bad": [
+    "knows",
+    "eats",
+    "loud"
+   ],
+   "does": [
+    [
+     "rule",
+     "goat"
+    ],
+    [
+     "laugh",
+     "prior"
+    ],
+    [
+     "owe",
+     "ghost"
+    ]
+   ],
+   "did": [
+    "learned",
+    "breakfast",
+    "sang",
+    "hid"
+   ],
+   "want": [
+    "like",
+    "paint"
+   ],
+   "like": [
+    "dragon",
+    "soup"
+   ]
+  },
+  {
+   "id": "sibling",
+   "name": "{my} little brother",
+   "group": "own",
+   "many": false,
+   "good": [
+    "brave",
+    "funny",
+    "shameless"
+   ],
+   "bad": [
+    "loud",
+    "sticky",
+    "follows"
+   ],
+   "does": [
+    [
+     "collect",
+     "frogs"
+    ],
+    [
+     "fear",
+     "bell"
+    ],
+    [
+     "envy",
+     "hat"
+    ]
+   ],
+   "did": [
+    "argued",
+    "saved",
+    "followed"
+   ],
+   "want": [
+    "protect",
+    "sell"
+   ],
+   "like": [
+    "sneeze",
+    "goat"
+   ]
+  },
+  {
+   "id": "village",
+   "name": "the village of {my} childhood",
+   "group": "own",
+   "many": false,
+   "good": [
+    "warms",
+    "smaller",
+    "honest"
+   ],
+   "bad": [
+    "boring",
+    "smells"
+   ],
+   "does": [
+    [
+     "remember",
+     "river"
+    ],
+    [
+     "argue",
+     "mountain"
+    ],
+    [
+     "wait",
+     "rain"
+    ]
+   ],
+   "did": [
+    "cried",
+    "dreamed",
+    "learned"
+   ],
+   "want": [
+    "understand",
+    "live"
+   ],
+   "like": [
+    "bun",
+    "bucket"
+   ]
+  },
+  {
+   "id": "teacher",
+   "name": "{my} first teacher",
+   "group": "own",
+   "many": false,
+   "good": [
+    "wise",
+    "patient",
+    "strange"
+   ],
+   "bad": [
+    "early",
+    "owes",
+    "sorry"
+   ],
+   "does": [
+    [
+     "count",
+     "sandal"
+    ],
+    [
+     "hide",
+     "wine"
+    ],
+    [
+     "poems",
+     "tofu"
+    ]
+   ],
+   "did": [
+    "hid",
+    "learned",
+    "bowed"
+   ],
+   "want": [
+    "like",
+    "understand"
+   ],
+   "like": [
+    "crane",
+    "ladder"
+   ]
+  },
+  {
+   "id": "first_day",
+   "name": "{my} first day in this temple",
+   "group": "own",
+   "many": false,
+   "good": [
+    "funny",
+    "sad",
+    "strange"
+   ],
+   "bad": [
+    "worst_time",
+    "overrated"
+   ],
+   "does": [
+    [
+     "remember",
+     "bucket"
+    ],
+    [
+     "laugh",
+     "hat"
+    ]
+   ],
+   "did": [
+    "tripped",
+    "cried",
+    "hid"
+   ],
+   "want": [
+    "forget",
+    "understand"
+   ],
+   "like": [
+    "soup",
+    "smoke"
+   ]
+  },
+  {
+   "id": "old_friend",
+   "name": "{my} friend from before",
+   "group": "own",
+   "many": false,
+   "good": [
+    "brave",
+    "funny",
+    "promises"
+   ],
+   "bad": [
+    "slippery",
+    "follows",
+    "owes"
+   ],
+   "does": [
+    [
+     "envy",
+     "robe"
+    ],
+    [
+     "dream",
+     "capital"
+    ],
+    [
+     "owe",
+     "donkey"
+    ]
+   ],
+   "did": [
+    "argued",
+    "breakfast",
+    "bet"
+   ],
+   "want": [
+    "understand",
+    "forget"
+   ],
+   "like": [
+    "kite",
+    "cat"
+   ]
+  },
+  {
+   "id": "robe_mine",
+   "name": "{my} old robe",
+   "group": "own",
+   "many": false,
+   "good": [
+    "patient",
+    "honest",
+    "warms"
+   ],
+   "bad": [
+    "smells",
+    "sticky",
+    "smaller"
+   ],
+   "does": [
+    [
+     "remember",
+     "soup"
+    ],
+    [
+     "fear",
+     "river"
+    ]
+   ],
+   "did": [
+    "slept",
+    "tripped",
+    "bet"
+   ],
+   "want": [
+    "protect",
+    "forget"
+   ],
+   "like": [
+    "shadow",
+    "tofu"
+   ]
+  },
+  {
+   "id": "luck",
+   "name": "{my} luck",
+   "group": "own",
+   "many": false,
+   "good": [
+    "funny",
+    "strange",
+    "free"
+   ],
+   "bad": [
+    "slippery",
+    "lazy",
+    "worst_time"
+   ],
+   "does": [
+    [
+     "laugh",
+     "hat"
+    ],
+    [
+     "wait",
+     "donkey"
+    ]
+   ],
+   "did": [
+    "argued",
+    "followed",
+    "cried"
+   ],
+   "want": [
+    "understand",
+    "run"
+   ],
+   "like": [
+    "cat",
+    "egg"
+   ]
+  },
+  {
+   "id": "snoring",
+   "name": "{my} snoring",
+   "group": "own",
+   "many": false,
+   "good": [
+    "brave",
+    "honest",
+    "loud"
+   ],
+   "bad": [
+    "loud",
+    "follows",
+    "sorry"
+   ],
+   "does": [
+    [
+     "argue",
+     "wind"
+    ],
+    [
+     "envy",
+     "bell"
+    ]
+   ],
+   "did": [
+    "argued",
+    "cried",
+    "slept"
+   ],
+   "want": [
+    "sell",
+    "understand"
+   ],
+   "like": [
+    "tiger",
+    "river"
+   ]
+  }
+ ],
+ "would": [
+  {
+   "id": "report",
+   "label": "Tell an Elder",
+   "words": "tell an Elder",
+   "traits": {
+    "honesty": 0.6,
+    "loyalty": 0.4,
+    "kindness": -0.2
+   },
+   "shows": "honest",
+   "nice": 0
+  },
+  {
+   "id": "keep",
+   "label": "Keep it and say nothing",
+   "words": "keep it and say nothing",
+   "traits": {
+    "greed": 0.8,
+    "honesty": -0.6
+   },
+   "shows": "greedy",
+   "nice": -1
+  },
+  {
+   "id": "give_back",
+   "label": "Give it back",
+   "words": "give it back",
+   "traits": {
+    "honesty": 0.7,
+    "greed": -0.5
+   },
+   "shows": "honest",
+   "nice": 1
+  },
+  {
+   "id": "fight",
+   "label": "Fight",
+   "words": "fight",
+   "traits": {
+    "courage": 0.6,
+    "temper": 0.5
+   },
+   "shows": "brave",
+   "nice": 0
+  },
+  {
+   "id": "run",
+   "label": "Run and not look back",
+   "words": "run and not look back",
+   "traits": {
+    "courage": -0.8
+   },
+   "shows": "coward",
+   "nice": -1
+  },
+  {
+   "id": "forgive",
+   "label": "Forgive it",
+   "words": "forgive it",
+   "traits": {
+    "kindness": 0.7,
+    "pride": -0.4,
+    "temper": -0.3
+   },
+   "shows": "kind",
+   "nice": 1
+  },
+  {
+   "id": "nobody",
+   "label": "Tell nobody",
+   "words": "tell nobody",
+   "traits": {
+    "loyalty": 0.5,
+    "sociability": -0.4
+   },
+   "shows": "loyal",
+   "nice": 0
+  },
+  {
+   "id": "everybody",
+   "label": "Tell everybody before breakfast",
+   "words": "tell everybody before breakfast",
+   "traits": {
+    "sociability": 0.6,
+    "loyalty": -0.5
+   },
+   "shows": "nosy",
+   "nice": -1
+  },
+  {
+   "id": "ask_first",
+   "label": "Ask them about it first",
+   "words": "ask them about it first",
+   "traits": {
+    "kindness": 0.3,
+    "curiosity": 0.4,
+    "courage": 0.2
+   },
+   "shows": "calm",
+   "nice": 1
+  },
+  {
+   "id": "help",
+   "label": "Go and help",
+   "words": "go and help",
+   "traits": {
+    "kindness": 0.6,
+    "courage": 0.5
+   },
+   "shows": "kind",
+   "nice": 1
+  },
+  {
+   "id": "pray",
+   "label": "Pray, and then look again",
+   "words": "pray, and then look again",
+   "traits": {
+    "piety": 0.8
+   },
+   "shows": "devout",
+   "nice": 0
+  },
+  {
+   "id": "revenge",
+   "label": "Wait three years and then take revenge",
+   "words": "wait three years and then take revenge",
+   "traits": {
+    "pride": 0.5,
+    "temper": 0.4,
+    "kindness": -0.6
+   },
+   "shows": "cruel",
+   "nice": -1
+  },
+  {
+   "id": "nothing",
+   "label": "Do nothing and drink tea",
+   "words": "do nothing and drink tea",
+   "traits": {
+    "diligence": -0.5,
+    "temper": -0.4
+   },
+   "shows": "lazy",
+   "nice": 0
+  },
+  {
+   "id": "cry",
+   "label": "Cry a little, and then a lot",
+   "words": "cry a little, and then a lot",
+   "traits": {
+    "courage": -0.4,
+    "kindness": 0.2
+   },
+   "shows": "",
+   "nice": 0
+  },
+  {
+   "id": "laugh",
+   "label": "Laugh until somebody stops me",
+   "words": "laugh until somebody stops {me}",
+   "traits": {
+    "humour": 0.7
+   },
+   "shows": "funny",
+   "nice": 0
+  },
+  {
+   "id": "share",
+   "label": "Share it with everybody",
+   "words": "share it with everybody",
+   "traits": {
+    "kindness": 0.5,
+    "greed": -0.7
+   },
+   "shows": "generous",
+   "nice": 1
+  },
+  {
+   "id": "sell",
+   "label": "Sell it before lunch",
+   "words": "sell it before lunch",
+   "traits": {
+    "greed": 0.7,
+    "piety": -0.2
+   },
+   "shows": "greedy",
+   "nice": -1
+  },
+  {
+   "id": "price",
+   "label": "Name a price",
+   "words": "name a price",
+   "traits": {
+    "greed": 0.7,
+    "honesty": -0.3
+   },
+   "shows": "greedy",
+   "nice": -1
+  },
+  {
+   "id": "work",
+   "label": "Work twice as hard",
+   "words": "work twice as hard",
+   "traits": {
+    "diligence": 0.8
+   },
+   "shows": "hardworking",
+   "nice": 1
+  },
+  {
+   "id": "change_all",
+   "label": "Change every rule before noon",
+   "words": "change every rule before noon",
+   "traits": {
+    "ambition": 0.6,
+    "pride": 0.4
+   },
+   "shows": "proud",
+   "nice": 0
+  },
+  {
+   "id": "leave",
+   "label": "Leave and send letters",
+   "words": "leave and send letters",
+   "traits": {
+    "curiosity": 0.5,
+    "loyalty": -0.6
+   },
+   "shows": "fickle",
+   "nice": 0
+  },
+  {
+   "id": "stay",
+   "label": "Stay where I am",
+   "words": "stay where {i} {am}",
+   "traits": {
+    "loyalty": 0.7
+   },
+   "shows": "loyal",
+   "nice": 1
+  },
+  {
+   "id": "look",
+   "label": "Go and look closer",
+   "words": "go and look closer",
+   "traits": {
+    "curiosity": 0.8,
+    "courage": 0.2
+   },
+   "shows": "brave",
+   "nice": 0
+  },
+  {
+   "id": "tea",
+   "label": "Make tea for everybody there",
+   "words": "make tea for everybody there",
+   "traits": {
+    "kindness": 0.4,
+    "humour": 0.4,
+    "courage": 0.2
+   },
+   "shows": "calm",
+   "nice": 1
+  },
+  {
+   "id": "bell",
+   "label": "Forbid the morning bell",
+   "words": "forbid the morning bell",
+   "traits": {
+    "diligence": -0.7,
+    "humour": 0.3
+   },
+   "shows": "lazy",
+   "nice": 0
+  },
+  {
+   "id": "eat",
+   "label": "Eat until I cannot stand",
+   "words": "eat until {i} cannot stand",
+   "traits": {
+    "greed": 0.6,
+    "piety": -0.4
+   },
+   "shows": "greedy",
+   "nice": 0
+  },
+  {
+   "id": "no",
+   "label": "Say no, and then say it louder",
+   "words": "say no, and then say it louder",
+   "traits": {
+    "honesty": 0.7,
+    "courage": 0.4
+   },
+   "shows": "honest",
+   "nice": 1
+  },
+  {
+   "id": "lie",
+   "label": "Say I saw nothing",
+   "words": "say {i} saw nothing",
+   "traits": {
+    "honesty": -0.7,
+    "loyalty": 0.2
+   },
+   "shows": "liar",
+   "nice": -1
+  }
+ ],
+ "suppose": [
+  {
+   "id": "stole",
+   "label": "Somebody stole from you",
+   "words": "{who} stole from {me}",
+   "who": true,
+   "would": [
+    "report",
+    "fight",
+    "forgive",
+    "ask_first",
+    "revenge",
+    "cry",
+    "nothing"
+   ],
+   "about": "theft"
+  },
+  {
+   "id": "purse",
+   "label": "You found a purse full of coins",
+   "words": "{i} found a purse full of coins",
+   "who": false,
+   "would": [
+    "keep",
+    "give_back",
+    "share",
+    "report",
+    "look"
+   ],
+   "about": "theft"
+  },
+  {
+   "id": "saw_steal",
+   "label": "You saw somebody steal",
+   "words": "{i} saw {who} steal",
+   "who": true,
+   "would": [
+    "report",
+    "nobody",
+    "ask_first",
+    "everybody",
+    "price",
+    "lie"
+   ],
+   "about": "theft"
+  },
+  {
+   "id": "last_coin",
+   "label": "Somebody asked you for your last coin",
+   "words": "{who} asked {me} for {my} last coin",
+   "who": true,
+   "would": [
+    "help",
+    "laugh",
+    "price",
+    "share",
+    "cry"
+   ],
+   "about": ""
+  },
+  {
+   "id": "elder_asks",
+   "label": "An Elder asked you what somebody did last night",
+   "words": "an Elder asked {me} what {who} did last night",
+   "who": true,
+   "would": [
+    "ask_first",
+    "lie",
+    "nobody",
+    "everybody",
+    "pray"
+   ],
+   "about": ""
+  },
+  {
+   "id": "fire",
+   "label": "Somebody was trapped in a fire",
+   "words": "{who} was trapped in a fire",
+   "who": true,
+   "would": [
+    "help",
+    "run",
+    "pray",
+    "cry",
+    "report"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "prior",
+   "label": "You were the Prior for one day",
+   "words": "{i} {was} the Prior for one day",
+   "who": false,
+   "would": [
+    "change_all",
+    "bell",
+    "nothing",
+    "work",
+    "laugh"
+   ],
+   "about": ""
+  },
+  {
+   "id": "free",
+   "label": "The gate stood open and nobody was looking",
+   "words": "the gate stood open and nobody was looking",
+   "who": false,
+   "would": [
+    "leave",
+    "stay",
+    "look",
+    "report",
+    "pray"
+   ],
+   "about": ""
+  },
+  {
+   "id": "secret",
+   "label": "I told you a secret",
+   "words": "{other} told {me} a secret",
+   "who": false,
+   "would": [
+    "nobody",
+    "everybody",
+    "price",
+    "laugh",
+    "pray"
+   ],
+   "about": "tell"
+  },
+  {
+   "id": "beast",
+   "label": "A beast came over the wall tonight",
+   "words": "a beast came over the wall tonight",
+   "who": false,
+   "would": [
+    "fight",
+    "run",
+    "look",
+    "pray",
+    "help"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "bribe",
+   "label": "Somebody paid you to lie",
+   "words": "somebody paid {me} to lie",
+   "who": false,
+   "would": [
+    "keep",
+    "report",
+    "laugh",
+    "price",
+    "no"
+   ],
+   "about": "honest"
+  },
+  {
+   "id": "hungry",
+   "label": "You were hungry and the kitchen was open",
+   "words": "{i} {was} hungry and the kitchen was open",
+   "who": false,
+   "would": [
+    "eat",
+    "ask_first",
+    "nothing",
+    "pray",
+    "look"
+   ],
+   "about": "theft"
+  },
+  {
+   "id": "duel",
+   "label": "Somebody challenged you to a duel",
+   "words": "{who} challenged {me} to a duel",
+   "who": true,
+   "would": [
+    "fight",
+    "laugh",
+    "run",
+    "forgive",
+    "report"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "immortal",
+   "label": "You could live forever",
+   "words": "{i} could live forever",
+   "who": false,
+   "would": [
+    "nothing",
+    "work",
+    "laugh",
+    "cry",
+    "leave"
+   ],
+   "about": ""
+  },
+  {
+   "id": "rich",
+   "label": "You woke up rich",
+   "words": "{i} woke up rich",
+   "who": false,
+   "would": [
+    "share",
+    "keep",
+    "leave",
+    "stay",
+    "work",
+    "eat"
+   ],
+   "about": ""
+  },
+  {
+   "id": "ghost",
+   "label": "A ghost sat down next to you at dinner",
+   "words": "a ghost sat down next to {me} at dinner",
+   "who": false,
+   "would": [
+    "tea",
+    "run",
+    "look",
+    "pray",
+    "laugh"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "exam",
+   "label": "You failed the examination",
+   "words": "{i} failed the examination",
+   "who": false,
+   "would": [
+    "cry",
+    "work",
+    "laugh",
+    "leave",
+    "nothing"
+   ],
+   "about": ""
+  },
+  {
+   "id": "insult",
+   "label": "Somebody laughed at you before everybody",
+   "words": "{who} laughed at {me} before everybody",
+   "who": true,
+   "would": [
+    "fight",
+    "laugh",
+    "forgive",
+    "cry",
+    "revenge",
+    "ask_first"
+   ],
+   "about": ""
+  },
+  {
+   "id": "frog",
+   "label": "You woke up as a frog",
+   "words": "{i} woke up as a frog",
+   "who": false,
+   "would": [
+    "laugh",
+    "look",
+    "nothing",
+    "cry",
+    "leave"
+   ],
+   "about": ""
+  },
+  {
+   "id": "friend_expelled",
+   "label": "Somebody was sent away from the temple",
+   "words": "{who} was sent away from the temple",
+   "who": true,
+   "would": [
+    "help",
+    "cry",
+    "nothing",
+    "leave",
+    "laugh"
+   ],
+   "about": ""
+  },
+  {
+   "id": "beast_friend",
+   "label": "A small monster followed you home",
+   "words": "a small monster followed {me} home",
+   "who": false,
+   "would": [
+    "tea",
+    "report",
+    "run",
+    "look",
+    "nobody"
+   ],
+   "about": ""
+  },
+  {
+   "id": "letter",
+   "label": "You got a letter meant for somebody",
+   "words": "{i} got a letter meant for {who}",
+   "who": true,
+   "would": [
+    "look",
+    "give_back",
+    "nobody",
+    "everybody",
+    "laugh"
+   ],
+   "about": "honest"
+  },
+  {
+   "id": "war",
+   "label": "Soldiers came to the gate",
+   "words": "soldiers came to the gate",
+   "who": false,
+   "would": [
+    "fight",
+    "run",
+    "pray",
+    "stay",
+    "leave",
+    "tea"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "love",
+   "label": "Somebody loved somebody they should not",
+   "words": "{who} loved somebody they should not",
+   "who": true,
+   "would": [
+    "nobody",
+    "everybody",
+    "laugh",
+    "cry",
+    "help"
+   ],
+   "about": "tell"
+  }
+ ],
+ "nicks": [
+  {
+   "id": "the Unwashed",
+   "label": "the Unwashed"
+  },
+  {
+   "id": "the Thunder",
+   "label": "the Thunder"
+  },
+  {
+   "id": "the Dumpling",
+   "label": "the Dumpling"
+  },
+  {
+   "id": "the Second Moon",
+   "label": "the Second Moon"
+  },
+  {
+   "id": "the Almost Elder",
+   "label": "the Almost Elder"
+  },
+  {
+   "id": "the Radish",
+   "label": "the Radish"
+  },
+  {
+   "id": "the Sneeze",
+   "label": "the Sneeze"
+  },
+  {
+   "id": "the Wet Broom",
+   "label": "the Wet Broom"
+  },
+  {
+   "id": "the Iron Belly",
+   "label": "the Iron Belly"
+  },
+  {
+   "id": "the Nine-Fingered",
+   "label": "the Nine-Fingered"
+  },
+  {
+   "id": "the Silent Goose",
+   "label": "the Silent Goose"
+  },
+  {
+   "id": "the Tiger of the Kitchen",
+   "label": "the Tiger of the Kitchen"
+  },
+  {
+   "id": "the Last to Wake",
+   "label": "the Last to Wake"
+  },
+  {
+   "id": "the Great Eyebrow",
+   "label": "the Great Eyebrow"
+  },
+  {
+   "id": "the Leaking Bucket",
+   "label": "the Leaking Bucket"
+  },
+  {
+   "id": "the Wise Donkey",
+   "label": "the Wise Donkey"
+  },
+  {
+   "id": "the Terror of Frogs",
+   "label": "the Terror of Frogs"
+  },
+  {
+   "id": "the Moon Thief",
+   "label": "the Moon Thief"
+  },
+  {
+   "id": "the Honest Bandit",
+   "label": "the Honest Bandit"
+  },
+  {
+   "id": "the Soup General",
+   "label": "the Soup General"
+  },
+  {
+   "id": "the Small Mountain",
+   "label": "the Small Mountain"
+  },
+  {
+   "id": "the Flying Sandal",
+   "label": "the Flying Sandal"
+  },
+  {
+   "id": "the Butterfly",
+   "label": "the Butterfly"
+  },
+  {
+   "id": "the Old Ghost",
+   "label": "the Old Ghost"
   }
  ]
 }

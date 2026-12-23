@@ -216,10 +216,12 @@ func _fill_quick(done: bool) -> void:
 		return
 	var row: HFlowContainer = null
 	var answering = null
-	for r in _talk().quick_replies():
-		if r.re != answering:
+	var ready: Array = _talk().quick_replies()
+	for i in ready.size():
+		var r: Dictionary = ready[i]
+		if row == null or r.re != answering:
 			answering = r.re
-			_quick.add_child(_wrapped("%s: %s" % [mode.sim.by_id[_talk().owner_of(_talk().active, r.re)].short_name(), r.words], 13, SOFT))
+			_quick.add_child(_wrapped("%s: %s" % [mode.sim.by_id[_talk().owner_of(_talk().active, r.re)].short_name(), r.words] if r.re != null else "From before:", 13, SOFT))
 			row = HFlowContainer.new()
 			_quick.add_child(row)
 		var whole := {"ideas": [r.idea], "tone": r.tone, "volume": 1, "all": false}
@@ -229,6 +231,41 @@ func _fill_quick(done: bool) -> void:
 		if not tags.is_empty():
 			b.add_theme_color_override("font_color", TALL if tags == ["TALL TALE"] else LIE)
 		row.add_child(b)
+		if r.re != null and (i == ready.size() - 1 or ready[i + 1].re != r.re):
+			_own_words(row, r.re)
+
+
+## The way into the builder with the subject already filled in. The ready answers are only a start.
+func _own_words(row: HFlowContainer, re: Dictionary) -> void:
+	var t: Dictionary = _talk().target_of(_talk().active, re)
+	var starts := []
+	var subj = _talk().small.subject_of(t)
+	if t.get("topic", {}).get("on", "") == "suppose":
+		var e: Dictionary = t.topic.duplicate()
+		e.erase("on")
+		e.erase("ask")
+		starts.append(["Make your own answer…", {"i": "would", "suppose": e}])
+	elif t.has("suppose"):
+		starts.append(["Say what you would do…", {"i": "would", "suppose": t.suppose.duplicate(true)}])
+	elif subj != null:
+		var about_me: bool = _talk().small.is_person(subj) and int(subj.who) == mode.player.id
+		if not about_me or t.i == "ask":
+			starts.append(["Make your own answer…" if t.i == "ask" else "Say your own thing…", {"i": "chat", "subject": subj}])
+		if not about_me:
+			starts.append(["Ask your own question…", {"i": "ask", "topic": {"on": "person", "who": int(subj.who)} if _talk().small.is_person(subj) else {"on": "idea", "what": subj}}])
+	for r in starts:
+		var b := _button(r[0], _start_own.bind(r[1], re))
+		b.add_theme_color_override("font_color", Style.GOLD)
+		row.add_child(b)
+
+
+func _start_own(d: Dictionary, re: Dictionary) -> void:
+	d = d.duplicate(true)
+	d.re = re.duplicate()
+	line = {"ideas": [d], "tone": 0, "volume": 1, "all": false}
+	at = 0
+	group = Data.intent(d.i).group
+	redraw()
 
 
 ## A bare yes, no or nod is one tap. Everything else opens in the builder, ready to say or change.
@@ -272,7 +309,7 @@ func _fill_builder() -> void:
 		if ideas.size() < 3 and at < ideas.size() and talk.problem(line, li) == "":
 			tabs.add_child(_button("+ Another idea", _open_idea.bind(ideas.size())))
 		if at < ideas.size():
-			if ideas[at].i in ["riddle", "story"]:
+			if ideas[at].i in ["riddle", "story", "chat", "would"] or ideas[at].i == "ask" and ideas[at].get("topic", {}).get("on", "") in ["idea", "suppose"]:
 				var lucky := _button("Surprise me", _surprise)
 				lucky.tooltip_text = "Make one up at random. You can change any part of it."
 				tabs.add_child(lucky)
@@ -397,7 +434,8 @@ func _open_idea(k: int) -> void:
 
 
 func _surprise() -> void:
-	line.ideas[at] = _talk().play.surprise(line.ideas[at], mode.player, _listener(), _dice)
+	var d: Dictionary = line.ideas[at]
+	line.ideas[at] = _talk().play.surprise(d, mode.player, _listener(), _dice) if d.i in ["riddle", "story"] else _talk().small.surprise(d, mode.player, _listener(), _dice)
 	redraw()
 
 
@@ -445,8 +483,29 @@ func _set_answering(re) -> void:
 
 
 func _set_piece(value, path: Array) -> void:
+	_loosen(line.ideas[at], path, value)
 	Pieces.put(line.ideas[at], path, value)
 	redraw()
+
+
+## Another kind of thought or question starts empty, and a new subject keeps only what still fits.
+func _loosen(d: Dictionary, path: Array, value) -> void:
+	if path == ["think", "k"]:
+		d.erase("think")
+	elif path == ["subject"] and d.has("think") and d.think.has("k"):
+		var small = _talk().small
+		if not d.think.k in small.kinds(value, mode.player) or (small.LISTS.has(d.think.k) and d.think.has("v") and not small.pieces(d.think.k, value, mode.player).any(func(r): return r[1] == d.think.v)):
+			d.erase("think")
+	elif path == ["topic", "ask"]:
+		d.topic.erase("with")
+		d.topic.erase("thing")
+	elif path == ["suppose", "e"]:
+		d.erase("suppose")
+		d.erase("would")
+	elif path == ["topic", "e"]:
+		d.topic.erase("who")
+	elif path == ["topic", "with"] and value == null:
+		d.topic.erase("thing")
 
 
 func _add_piece(slot: String) -> void:

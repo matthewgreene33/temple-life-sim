@@ -13,6 +13,7 @@ var parts: Array = []        # the words of each idea in the line written last
 var segs: Array = []         # the same with the joining words, so they add up to the whole line
 var _said := {}              # phrase -> when it was last said, counted in lines
 var _count := 0
+var _before := ""             # what the idea before this one was about, so it can become "they"
 var _picked: Array = []      # phrases the line written last would use
 var _speaking := 0           # above 0 while a line is being written, not a drop-down label or a record
 var _patterns: Array = []    # [text before *, text after *, phrases]
@@ -70,7 +71,10 @@ func name(id: int, sp, li) -> String:
 	if li != null and id == li.id:
 		return "you"
 	var who = sim.by_id.get(id)
-	return who.short_name() if who != null else "somebody"
+	if who == null:
+		return "somebody"
+	var nick: String = sim.conversations.opinions.nick_of(sp, id) if _speaking > 0 and sp != null else ""
+	return who.short_name() + (" " + nick if nick != "" and _count % 3 != 0 else "")
 
 
 func _subject(id: int, sp, li, stand_in: String) -> String:
@@ -268,8 +272,10 @@ func reason_for(f: Dictionary, sp, li, intent: String) -> String:
 
 
 func topic(t: Dictionary, sp, li) -> String:
-	if t.on == "idea" and t.ask != "love_it":
-		return vary(sim.conversations.small.ask_words(t.what, t.ask))
+	if t.on == "suppose":
+		return "What would you do if %s?" % sim.conversations.small.suppose_words(t, sp, li, "you")
+	if sim.conversations.small.is_open_talk(t):
+		return sim.conversations.small.ask_words(t, sp, li)
 	var f := Data.row("facets", t.ask)
 	var id: int = int(t.get("who", -1))
 	if t.on == "person":
@@ -302,8 +308,9 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it[d.get("how_gently", "plain")]
 	elif d.i == "goodbye" and d.has("meet_again"):
 		rows = it.meet
-	elif d.i == "chat":
-		rows = it[""] if d.has("re") else it.open   # out of the blue, they say what it is about
+	elif d.i in ["chat", "would"]:
+		# Nobody makes a speech before an answer, or before the second half of a line.
+		rows = it[""] if d.has("re") or d.has("join") or d.has("heard") or _count % 2 == 0 else it.open
 	elif d.i == "inform":
 		var bare: bool = d.claim.p in ["stock", "answer", "clue"]
 		if d.get("secret", false):
@@ -312,7 +319,7 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 			rows = it.news
 		else:   # an answer about oneself mostly needs no run-up
 			rows = it.own if not bare and _count % 4 == 0 else it[""]
-	elif d.i == "ask" and (d.topic.on == "line" or _count % 2 == 0):
+	elif d.i == "ask" and (d.topic.on == "line" or d.has("join") or _count % 2 == 0):
 		rows = ["{topic}"]
 	elif rows.is_empty():
 		rows = it.get("", it.values().front())
@@ -357,7 +364,7 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		text += " %s is my witness." % cap(name(int(d.witness), sp, li))
 	if d.has("for") and d.i == "introduce":
 		text += " " + reason_for(d.for, sp, sim.by_id.get(int(d.person)), "introduce")
-	if d.has("heard"):
+	if d.has("heard") and d.i == "story":
 		text = vary("* told me this one.".replace("*", cap(name(int(d.heard), sp, li)))) + " " + text
 	if d.get("secret", false):
 		text += " " + vary("Keep this between us.")
@@ -468,8 +475,11 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 		"memory":
 			var play = sim.conversations.play
 			return (told(str(d.memory.text)) if d.memory.has("text") else play.tale(d.memory, sp, li)) + play.extra(d, sp, li)
-		"subject": return str(sim.conversations.small.subject(d.subject).name)
-		"remark": return sim.conversations.small.remark_words(d.subject, d.remark)
+		"nick", "nick_low":
+			var called: String = "%s %s" % [{"me": "I am", "you": "you are"}.get(name(int(d.person), sp, li), sim.by_id[int(d.person)].short_name() + " is"), d.nick]
+			return cap(called) if key == "nick" else called
+		"think": return cap(sim.conversations.small.quoted(d.subject, d.think, d.get("heard"), sp, li, _before == sim.conversations.small.key(d.subject)))
+		"would": return cap(sim.conversations.small.would_words(d, sp, li))
 		"riddle": return sim.conversations.play.riddle_words(d.riddle)
 		"wager": return Data.row("wagers", d.wager).words
 		"cause", "plan", "motion":
@@ -539,11 +549,18 @@ func line(l: Dictionary, sp, li) -> String:
 	var before := ""
 	_picked.clear()
 	parts = []
+	_before = ""
+	var last := {}
 	for d in l.ideas:
 		var words := idea(d, sp, li, int(l.get("tone", 0)))
+		if d.i == "ask" and last.get("i", "") == "chat" and _same_question(d.topic, last):
+			words = "You?"
+		last = d
+		var subj = sim.conversations.small.subject_of(d) if d.i in ["chat", "ask", "inform"] else null
+		_before = sim.conversations.small.key(subj) if subj != null else ""
 		parts.append(words)
 		var join: String = d.get("join", "")
-		if before == "greet":
+		if before in ["greet", "gesture"]:
 			join = "greet"
 		before = d.i
 		if segs.is_empty():
@@ -555,7 +572,14 @@ func line(l: Dictionary, sp, li) -> String:
 			segs.append(joins["if"] + cap_low(words))
 		else:
 			segs.append(joins.get(join, " ") + (words if words.begins_with("I ") or words.begins_with("I’") or join == "else" else cap_low(words) if not _starts_with_name(words) else words))
+	_before = ""
 	return "".join(PackedStringArray(segs))
+
+
+## "Frogs are wet. And you?" is enough when the question is the one just answered.
+func _same_question(t: Dictionary, said: Dictionary) -> bool:
+	var small = sim.conversations.small
+	return small.is_open_talk(t) and small.key(small.topic_subject(t)) == small.key(said.subject) and t.ask == said.think.k and t.get("with", said.think.get("v")) == said.think.get("v")
 
 
 func _starts_with_name(t: String) -> bool:

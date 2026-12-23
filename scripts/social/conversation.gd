@@ -23,7 +23,8 @@ const FREE := ["", "look", "sit", "read", "wander", "train"]
 var sim
 var rng := RandomNumberGenerator.new()   # talk rolls its own dice, so chatting never shifts the rest of the Season
 var facts
-var small                      # small talk: tastes, everyday things, who asked about what
+var small                      # thoughts and questions about anything, and their words
+var opinions                   # what people think, who told them, and how talk changes it
 var play                       # made-up riddles and stories
 var words
 var pieces
@@ -62,6 +63,7 @@ func _init(temple) -> void:
 	pieces = preload("res://scripts/talk/pieces.gd").new(sim, facts, words)
 	play = preload("res://scripts/talk/play.gd").new(sim)
 	small = preload("res://scripts/talk/small_talk.gd").new(sim)
+	opinions = preload("res://scripts/talk/opinions.gd").new(sim)
 	deeds = preload("res://scripts/talk/deeds.gd").new(sim)
 	hearing = preload("res://scripts/talk/hearing.gd").new(sim)
 	answers = preload("res://scripts/talk/answers.gd").new(sim)
@@ -293,6 +295,9 @@ func _marks_of(d: Dictionary, sp, li) -> Array:
 				c.erase("src")
 			if facts.is_lie(sp, c, mean):
 				return [["LIE", _why_lie(sp, c)]]
+	if d.has("heard") and d.i == "chat" and not opinions.told_me(sp, int(d.heard), d.subject, d.think) \
+			or d.has("heard") and d.i == "would" and not opinions.vowed(sp, int(d.heard), d):
+		return [["LIE", "%s never told you this." % sim.by_id[int(d.heard)].short_name()]]
 	if d.has("behalf") and not errands.jobs.any(func(j): return j.by == sp.id and j.asker == int(d.behalf) and j.who == li.id and j.msg.i == d.i):
 		return [["LIE", "%s did not ask you to say this." % sim.by_id[int(d.behalf)].short_name()]]
 	var proof: String = d.get("proof", {}).get("k", "")
@@ -355,6 +360,7 @@ func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 		var o = sim.by_id.get(id)
 		if line.all and o != null and o != sp and o != li and hearing.can_hear(o, sp, int(line.volume)):
 			rec.heard[id] = hearing.receive(sp, o, rec, s, near)
+	opinions.overheard(sp, li, rec.text)
 	for k in line.ideas.size():
 		var d: Dictionary = line.ideas[k]
 		if d.has("behalf"):
@@ -584,7 +590,11 @@ func quick_replies() -> Array:
 			var d: Dictionary = answers.build(id, p, li, h.idea, h.re, active, true)
 			if d.is_empty() or pieces.idea_problem(d, p, li, h.idea) != "":
 				continue
-			out.append({"id": id, "label": answers.label(id, d), "idea": d, "tone": int(Data.reply(id).get("tone", 0)), "re": h.re, "words": h.words})
+			out.append({"id": id, "label": answers.label(id, d, p, li), "idea": d, "tone": int(Data.reply(id).get("tone", 0)), "re": h.re, "words": h.words})
+	if out.is_empty():
+		for d in opinions.starters(p, li):
+			if pieces.idea_problem(d, p, li, {}) == "":
+				out.append({"id": "start", "label": answers.label("start", d, p, li), "idea": d, "tone": 0, "re": null, "words": ""})
 	return out
 
 
@@ -675,7 +685,7 @@ func step() -> void:
 	for s in talks.duplicate():
 		var a = sim.by_id.get(s.opener)
 		var b = sim.by_id.get(s.other)
-		if s.get("over", false) or s.pending.is_empty() or not _able(a, s) or not _able(b, s) or _distance(a, b) > 4 or s.log.size() > 8:
+		if s.get("over", false) or s.pending.is_empty() or not _able(a, s) or not _able(b, s) or _distance(a, b) > 4 or s.log.size() > 13:
 			talks.erase(s)
 			_release(a)
 			_release(b)

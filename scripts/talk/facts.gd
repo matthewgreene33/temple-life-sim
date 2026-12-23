@@ -296,7 +296,7 @@ func _about_self(p, c: Dictionary) -> float:
 		"did": yes = _did(p, c)
 		"at": yes = sim.map.room_at(p.tile) == c.what if c.get("when", "now") == "now" else false
 		"has": yes = holds(p, c.what)
-		"likes": yes = (not c.get("not", false) if sim.conversations.small.decides(p) else p.mind.loves(str(c.what))) if c.what is String else float(p.rel_to(c.what).affection) > 0.15
+		"likes": yes = (not c.get("not", false) if sim.conversations.opinions.decides(p) else p.mind.loves(str(c.what))) if c.what is String else float(p.rel_to(c.what).affection) > 0.15
 		"feels": yes = _feels(p, c.what)
 		"is":
 			var q := Data.row("qualities", c.what)
