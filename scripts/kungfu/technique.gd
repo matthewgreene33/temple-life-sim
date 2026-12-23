@@ -1,0 +1,174 @@
+extends RefCounted
+## A kung fu or sword technique, built from five pieces: stance, step, strike, qi and a flaw
+## (docs/kungfu.md). The pieces decide its name, how it looks, what it does and how it is beaten.
+## "Drunken Crane Steals the Moon": drunken step, Crane stance, a flick at the sword hand, water qi.
+##
+## Every fighting style in the temple belongs to a school with its own pool of techniques. The
+## pool comes only from the Season's seed and the style, so it needs no saving.
+
+const Data = preload("res://scripts/kungfu/kungfu_data.gd")
+const POOL := 12
+
+## Which pieces each family of style leans on.
+const FAMILY := {
+	"fist": ["tiger", "drunk", "monkey", "horse", "mantis"],
+	"palm": ["horse", "tortoise", "arhat", "dragon"],
+	"leg": ["crane", "phoenix", "monkey", "drunk"],
+	"sword": ["immortal", "crane", "snake", "phoenix", "dragon"],
+	"staff": ["crane", "horse", "tiger", "tortoise"],
+	"hidden": ["snake", "mantis", "arhat", "immortal"],
+}
+static var _pools := {}
+
+
+static func _pick(rng: RandomNumberGenerator, a: Array):
+	return a[rng.randi_range(0, a.size() - 1)]
+
+
+## Put five pieces together. grade: how bad the flaw is before the situation makes it worse.
+static func build(stance: String, step: String, strike: String, qi: String, flaw: String, grade := 1, qi_word := 0) -> Dictionary:
+	var st := Data.row("stances", stance)
+	var sp := Data.row("steps", step)
+	var sk := Data.row("strikes", strike)
+	var q := Data.row("qi", qi)
+	var holds: Dictionary = st.get("holds", {})
+	var sd: Dictionary = sp.get("do", {})
+	var w: int = qi_word % q.name.size()
+	var tags: Array = sk.tags.duplicate()
+	if sp.get("air", 0) and not tags.has("leap"):
+		tags.append("leap")
+	for t in ["low", "high"]:
+		if sd.has(t) and not tags.has("low") and not tags.has("high"):
+			tags.append(t)
+	return {
+		"id": "%s.%s.%s.%s.%s" % [stance, step, strike, qi, flaw],
+		"stance": stance, "step": step, "strike": strike, "qi": qi, "flaw": flaw, "grade": grade,
+		"name": "%s %s %s %s" % ["Stumbling" if str(sp.name) in str(st.name) else sp.name, st.name, sk.name, q.name[w]],
+		"hz": str(sp.hz) + str(st.hz) + str(sk.hz) + str(q.hz[w]),
+		"blade": sk.hands == "blade", "tags": tags, "anim": sk.anim, "stance_anim": st.anim,
+		"cost": roundf(100.0 + float(sd.get("cost", 0)) + float(q.cost)),
+		"dmg": float(sk.dmg) * float(sk.get("hits", 1)) * (1.0 + float(holds.get("dmg", 0)) + float(sd.get("dmg", 0)) + float(q.get("do", {}).get("dmg", 0))),
+		"aim": float(holds.get("aim", 0)) + float(sd.get("aim", 0)) + float(sk.get("point", 0)),
+		"dash": float(sp.dash), "element": str(q.get("element", "")),
+	}
+
+
+static func random(rng: RandomNumberGenerator, blade: bool, family: String, with_qi: bool) -> Dictionary:
+	var likes: Array = FAMILY.get(family, FAMILY["fist"])
+	var st: String = _pick(rng, likes) if rng.randf() < 0.75 else _pick(rng, Data.rows("stances")).id
+	var sp: Dictionary = _pick(rng, Data.rows("steps"))
+	var strikes := Data.rows("strikes").filter(func(s): return (s.hands == "blade") == blade)
+	var sk: Dictionary = _pick(rng, strikes)
+	var qi := "none"
+	if with_qi:
+		qi = _pick(rng, Data.rows("qi").filter(func(q): return q.id != "none")).id
+	var leans: Array = Data.row("stances", st).leans + sp.leans + sk.leans
+	var flaw: String = _pick(rng, leans)
+	# The harder it hits, the more it gives away.
+	var grade := int(Data.row("flaws", flaw).grade)
+	if float(sk.dmg) >= 1.25 and grade < 2:
+		grade += 1
+	return build(st, sp.id, sk.id, qi, flaw, grade, rng.randi_range(0, 9))
+
+
+## The techniques a style's school teaches this Season. Half are for bare hands, half for a blade.
+static func pool(season_seed: int, style: Dictionary) -> Dictionary:
+	var sname := str(style.get("name", "Temple Boxing"))
+	var key := "%d/%s" % [season_seed, sname]
+	if _pools.has(key):
+		return _pools[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var techs: Array = []
+	var used := {}
+	var guard := 0
+	while techs.size() < POOL and guard < 300:
+		guard += 1
+		var i := techs.size()
+		var t := random(rng, i % 2 == 1, str(style.get("family", "fist")), i % 6 >= 2)
+		var look := "%s.%s" % [t.stance, t.strike]
+		if used.has(look) or used.has(t.name):
+			continue
+		used[look] = true
+		used[t.name] = true
+		t.school = sname
+		techs.append(t)
+	var school := "%s %s" % [_pick(rng, Data.rows("schools")), _pick(rng, Data.rows("school_ends"))]
+	var out := {"school": school, "techs": techs}
+	_pools[key] = out
+	return out
+
+
+## How many techniques someone can carry into a fight: 2, rising to 6 with Scripture.
+static func room(scripture: float) -> int:
+	return clampi(2 + int(floorf(clampf(scripture, 0.0, 1.0) * 4.0 + 0.25)), 2, 6)
+
+
+static func qi_realm(t: Dictionary) -> int:
+	return int(Data.row("qi", t.qi).realm)
+
+
+## What one person knows of their school: bare-handed and blade techniques in turn, only those
+## their realm can power. `stolen`: techniques learned by watching others.
+static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, scripture: float, stolen: Array = []) -> Array:
+	var techs: Array = pool(season_seed, style).techs
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/%s" % [season_seed, who, style.get("name", "")])
+	var piles := [[], []]
+	for t in techs:
+		if qi_realm(t) <= realm:
+			piles[1 if t.blade else 0].append(t)
+	var n := room(scripture)
+	var out: Array = stolen.filter(func(t): return qi_realm(t) <= realm).slice(-2)
+	var side := 0
+	while out.size() < n + mini(2, stolen.size()) and not (piles[0].is_empty() and piles[1].is_empty()):
+		var pile: Array = piles[side % 2]
+		side += 1
+		if not pile.is_empty():
+			out.append(pile.pop_at(rng.randi_range(0, pile.size() - 1)))
+	return out
+
+
+## Somebody else's technique, copied by eye: it works, but its flaw is wider.
+static func copied(t: Dictionary) -> Dictionary:
+	var c := t.duplicate(true)
+	c.grade = mini(3, int(t.grade) + 1)
+	c.copied = true
+	return c
+
+
+const BLADE_EFFECT := {"stun": "pommel", "sweep": "mow", "combo": "petals", "sever": "cleave", "shatter": "leap_cut",
+	"disrupt": "thrust", "drain": "raise", "guard": "flick"}
+const NEEDS := {"tip": "thrust", "edge": "cleave", "hook": "raise", "fork": "thrust"}
+const BLADE_QI := {"drain": "blood", "shatter": "metal", "stun": "thunder", "disrupt": "silk"}
+
+
+## A legendary blade's own techniques (blade.gd usable_moves): lose the tip and the thrust is gone.
+static func of_blade(bd, who: int) -> Array:
+	var out: Array = []
+	if bd == null or bd.is_broken():
+		return out
+	for m in bd.usable_moves():
+		if m.name == "plain cut":
+			continue
+		var effect := str(m.get("effect", ""))
+		var strike: String = BLADE_EFFECT.get(effect, NEEDS.get(str(m.get("needs", "")), "cleave"))
+		var t := build("immortal", "slip" if effect == "guard" else "lunge", strike, "none", Data.row("strikes", strike).leans[0], 1)
+		var q: Dictionary = Data.row("qi", BLADE_QI.get(effect, "none"))
+		t.merge({"id": "blade." + str(m.name), "qi": q.id, "name": str(m.name).capitalize(), "hz": "神兵",
+			"dmg": t.dmg * float(m.get("power", 1.0)), "legend": str(bd.blade_name), "cost": 110.0,
+			"element": str(bd.MATERIALS[bd.material]["phase"]), "verb": str(m.get("verb", ""))}, true)
+		out.append(t)
+	return out
+
+
+## One line that says what the pieces say.
+static func describe(t: Dictionary, show_flaw := true) -> String:
+	var q := Data.row("qi", t.qi)
+	var s := "%s stance, %s, %s. It %s the %s." % [Data.row("stances", t.stance).name, Data.row("stances", t.stance).text,
+		Data.row("steps", t.step).text, Data.row("strikes", t.strike).verb, Data.row("strikes", t.strike).aim]
+	if t.qi != "none":
+		s += " " + str(q.text).capitalize().left(1) + str(q.text).substr(1) + "."
+	if show_flaw:
+		s += " Its flaw: %s." % Data.row("flaws", t.flaw).text
+	return s

@@ -1,0 +1,220 @@
+extends "res://tests/lib/test_case.gd"
+## Contextual kung fu (scripts/kungfu, docs/kungfu.md): pieces, ground, openings, tricks, answers.
+
+const Data = preload("res://scripts/kungfu/kungfu_data.gd")
+const Tech = preload("res://scripts/kungfu/technique.gd")
+const Arena = preload("res://scripts/kungfu/arena.gd")
+const Flow = preload("res://scripts/kungfu/flow.gd")
+const R = preload("res://scripts/battle/atb_rules.gd")
+const H = preload("res://tests/lib/sim_harness.gd")
+const Battle = preload("res://scripts/battle/atb_battle.gd")
+
+
+func _fight(seed_value := 5, n := 1, mode := "duel", spec := {}) -> Object:
+	var T := R.default_tuning()
+	var fs: Array = []
+	for side in ["ally", "enemy"]:
+		for i in n:
+			var s := {"name": "%s%d" % [side, i], "side": side, "weapon": ["sword", "none"][i % 2], "realm": 1, "affection": 0.8,
+				"stats": {"footwork": 0.6, "striking": 0.5, "fighting": 0.5, "stance": 0.5, "body": 0.5, "breathing": 0.5}}
+			s.merge(spec, true)
+			fs.append(R.make_disciple(s, T))
+	return Battle.new({"fighters": fs, "mode": mode, "seed": seed_value, "kungfu": Arena.practice()})
+
+
+func _blow(b, att, def, t) -> Dictionary:
+	var a := {"att": att, "def": def, "part": b.flow.part_in(def, "body"), "kind": "sword" if t != null and t.blade else "kungfu", "move": null, "area": false,
+		"team": null, "sever": false, "disarm": false, "execution": false, "uid": -1, "tech": t, "tags": b.flow.tags_of(att, "kungfu", null, t), "guards": []}
+	a.options = b.reactions(def, a)
+	return a
+
+
+func test_every_piece_is_something_a_fight_can_act_on() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	var foe = b.fighters[1]
+	var src := FileAccess.get_file_as_string("res://scripts/kungfu/flow.gd")
+	var effects := {}
+	for r in Data.rows("tricks", "tricks") + Data.rows("answers", "answers") + Data.rows("feet", "answers") + Data.rows("hands", "answers") + Data.rows("voice", "answers"):
+		for table in [r.get("do", {}), r.get("fail", {})]:
+			for k in table:
+				effects[k] = true
+	for k in effects:
+		if k not in ["group", "soft", "close", "save_ally"]:
+			assert_true('"%s"' % k in src, "effect %s is carried out" % k)
+	for s in Data.rows("stances") + Data.rows("steps") + Data.rows("strikes"):
+		for l in s.leans:
+			assert_false(Data.row("flaws", l).is_empty(), "%s leans on a real flaw: %s" % [s.id, l])
+	assert_false(b.flow.facts(me, foe).is_empty())
+
+
+func test_techniques_come_from_the_season_and_the_school() -> void:
+	var style := {"name": "Falling Plum Leg", "family": "leg"}
+	var a: Dictionary = Tech.pool(11, style)
+	Tech._pools.clear()
+	var c: Dictionary = Tech.pool(11, style)
+	assert_eq(a, c, "the same Season teaches the same school")
+	assert_ne(a.techs[0].name + a.techs[1].name, Tech.pool(12, style).techs[0].name + Tech.pool(12, style).techs[1].name)
+	assert_eq(a.techs.size(), Tech.POOL)
+	assert_eq(Tech.known_by(11, style, 4, 0, 0.0).size(), 2)
+	assert_eq(Tech.known_by(11, style, 4, 1, 1.0).size(), 6)
+	for t in Tech.known_by(11, style, 4, 0, 1.0):
+		assert_eq(t.qi, "none", "no qi before Qi Condensation")
+
+
+func test_the_name_says_what_it_does() -> void:
+	var t := Tech.build("drunk", "stumble", "flick", "water", "loose_grip")
+	assert_eq(t.name, "Stumbling Drunken Immortal Steals the Moon")
+	assert_true(t.blade)
+	assert_eq(t.anim, "flick")
+	t = Tech.build("crane", "leap", "sweep", "none", "raised_leg")
+	assert_true("low" in t.tags and "leap" in t.tags)
+
+
+func test_an_opening_is_real_whether_or_not_you_know() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	var foe = b.fighters[1]
+	var t := Tech.build("crane", "lunge", "fly_kick", "none", "raised_leg", 2)
+	foe.last_tech = t
+	b.flow.leave_flaw(foe, t, true)
+	var leg: Dictionary = b.flow.part_in(foe, "leg")
+	assert_true(b.flow.aim_bonus(me, foe, leg) > b.flow.aim_bonus(me, foe, b.flow.part_in(foe, "arm")), "sweeping the leg works by guesswork")
+	assert_true(b.flow.known_opening(me, foe) == null)
+	me.flaws[t.id] = true
+	assert_true(b.flow.known_opening(me, foe) != null)
+	b.flow.turn_starts(foe)
+	assert_true(foe.openings.is_empty(), "it closes when their turn comes")
+
+
+func test_openings_come_in_degrees() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	var foe = b.fighters[1]
+	var body: Dictionary = b.flow.part_in(foe, "body")
+	var last := 1.0
+	for g in [1, 2, 3]:
+		foe.openings = [{"grade": g, "group": "body", "text": "x", "seen": true}]
+		var x: float = b.flow.dmg_mult(me, foe, body, {"kind": "kungfu"})
+		assert_true(x > last, "grade %d hurts more" % g)
+		last = x
+
+
+func test_the_ground_joins_in() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	var foe = b.fighters[1]
+	me.pos = Vector2(1.0, 2.5)
+	foe.pos = Vector2(2.3, 2.5)
+	var fx: Dictionary = b.flow.facts(me, foe)
+	assert_true(fx.has("foe:water_behind"))
+	b.flow.knock(foe, foe.pos - me.pos, 3.0, me)
+	assert_true(b.events.any(func(e): return e.kind == "splash"))
+	assert_true(foe.status.has("wet"))
+	assert_true(b.flow.arena.open(foe.pos), "they climb out")
+	foe.pos = Vector2(-2.5, -1.5)
+	var hp: float = foe.hp
+	b.flow.knock(foe, Vector2.UP, 5.0, me)
+	assert_true(foe.hp < hp, "furniture and walls hurt")
+
+
+func test_answers_fit_the_blow() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	var foe = b.fighters[1]
+	me.atb = 100.0
+	var ids := func(t): return _blow(b, foe, me, t).options.filter(func(o): return o.type == "kf").map(func(o): return o.id)
+	var low: Array = ids.call(Tech.build("horse", "rooted", "sweep", "none", "open_neck"))
+	assert_true("hop" in low and not "duck" in low)
+	var high: Array = ids.call(Tech.build("horse", "rooted", "spin_kick", "none", "turned_back"))
+	assert_true("duck" in high and not "hop" in high)
+
+
+func test_a_built_response_is_judged_by_its_pieces() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	me.atb = 100.0
+	var a := _blow(b, b.fighters[1], me, Tech.build("horse", "rooted", "sweep", "none", "open_neck"))
+	assert_true(b.flow.built(me, a, "up", "cover", "silent").chance > b.flow.built(me, a, "down", "cover", "silent").chance + 20.0)
+	b.pending = a
+	b.choose_reaction({"type": "build", "feet": "up", "hands": "cover", "voice": "laugh"})
+	assert_true(b.events.any(func(e): return e.kind == "answer"))
+
+
+func test_crowded_fights_finish_and_make_stories() -> void:
+	var kinds := {}
+	var told := 0
+	for i in 24:
+		var b = _fight(100 + i, [1, 1, 2, 3][i % 4], ["duel", "spar"][i % 2], {"realm": i % 3})
+		var s: Dictionary = b.step(60000)
+		assert_eq(s.need, "done", "fight %d ends" % i)
+		for e in b.events:
+			kinds[e.kind] = int(kinds.get(e.kind, 0)) + 1
+		told += b.flow.moments.size()
+	for k in ["opening", "exploit", "answer", "trick"]:
+		assert_true(kinds.get(k, 0) > 0, "some %s" % k)
+	assert_true(told > 24)
+	print("        ", kinds, " moments ", told)
+
+
+func test_a_beast_shows_its_move_first_and_can_be_led_into_a_wall() -> void:
+	var sim = H.start(tree, 4261)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	sim.combat.summon_beast()
+	var T := R.default_tuning()
+	var bf = R.make_beast(sim.combat.beast, T)
+	bf.moves = [{"name": "charge", "verb": "charges into", "power": 1.0}]
+	var me = R.make_disciple({"name": "Me", "stats": {"footwork": 1.0}, "realm": 1}, T)
+	var mate = R.make_disciple({"name": "Mate", "stats": {"footwork": 1.0}, "realm": 1, "affection": 0.9}, T)
+	var b = Battle.new({"fighters": [me, mate, bf], "mode": "hunt", "seed": 3, "kungfu": Arena.practice()})
+	bf.atb = 60.0
+	b.flow.tick(bf)
+	assert_true(b.events.any(func(e): return e.kind == "tell"), "it shows what is coming")
+	me.pos = Vector2(0.5, -3.5)
+	bf.pos = Vector2(0.5, 0.0)
+	assert_true(b.flow.offers(me).any(func(o): return o.type == "trick" and o.id == "lead_wall"))
+	me.atb = 100.0
+	b.flow.do_trick(me, {"id": "lead_wall", "target": bf})
+	assert_eq(b.ai_choice(bf).target, me, "it goes for the one who waved")
+	b.flow.apply({"crash": 1}, me, bf)
+	assert_true(bf.openings.any(func(o): return o.grade == 3), "and the wall wins")
+	bf.openings.clear()
+	b.flow.apply({"go": "ride"}, me, bf)
+	assert_true(b.flow.facts(me, bf).has("me:riding"))
+	H.stop(sim)
+
+
+func test_real_fights_leave_stories_and_blades_wear_again() -> void:
+	var sim = H.start(tree, 4262)
+	if sim == null:
+		fail("main scene did not start")
+		return
+	var a = sim.cast[1]
+	var c = sim.cast[2]
+	c.tile = a.tile
+	sim.combat.start_fight("duel", a, c, {"id": "t", "a": a.id})
+	var lb = sim.combat.fights.back()["atb"]
+	assert_not_null(lb.battle.flow)
+	var fa = lb.fighter_of(a)
+	assert_true(fa.techs.size() >= 2 and fa.school != "")
+	assert_true(fa.seen == a.kungfu_seen)
+	lb.battle.flow.moment(1.0, "Somebody did something splendid.", [fa])
+	lb.battle.flow.watchers = [sim.cast[3]]
+	lb.conclude()
+	assert_true(a.memories.any(func(m): return "splendid" in m.text))
+	assert_true(sim.cast[3].mind.beliefs.values().any(func(x): return "splendid" in str(x.get("text", ""))), "onlookers gossip")
+	H.stop(sim)
+
+
+func test_learning_by_watching() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	me.wits = 1.0
+	var t := Tech.build("crane", "leap", "palm", "none", "raised_leg")
+	t.school = "Somebody Else"
+	for i in 12:
+		b.flow.witness(b.fighters[1], t)
+	assert_true(me.flaws.has(t.id))
+	assert_eq(int(Tech.copied(t).grade), 2, "a copied technique leans further")

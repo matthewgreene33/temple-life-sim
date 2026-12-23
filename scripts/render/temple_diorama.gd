@@ -7,6 +7,7 @@ extends Node3D
 ##
 ## One map tile = one world unit = 32 sprite pixels. Tile (x, y) sits at (x + 0.5, 0, y + 0.5).
 
+const Arena := preload("res://scripts/kungfu/arena.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const TempleProps = preload("res://scripts/render/temple_props.gd")
 const TempleTraits = preload("res://scripts/worldgen/temple_traits.gd")
@@ -441,18 +442,31 @@ static func _box(st: SurfaceTool, origin: Vector3, size: Vector3, col: Color) ->
 ## them back with center = null.
 var clear_center = null          # Vector2 in tiles, or null
 var clear_radius := 0.0
+var clear_toward := Vector2.ZERO    # and the lane to the camera
 
 
-func set_clear_area(center, radius: float) -> void:
-	if center == clear_center and radius == clear_radius:
+var smashed := {}                # furniture broken in the fight on stage; it is mended afterwards
+
+
+func smash_prop(t: Vector2i) -> void:
+	smashed[t] = true
+	_props_dirty = has_node("Props")
+	_build_props()
+
+
+func set_clear_area(center, radius: float, toward := Vector2.ZERO) -> void:
+	if center == clear_center and radius == clear_radius and toward == clear_toward:
 		return
+	if center == null:
+		smashed.clear()
 	clear_center = center
 	clear_radius = radius
+	clear_toward = toward
 	_props_dirty = has_node("Props")
 	_build_props()
 	for l in lights:     # standing braziers too (lanterns hang on the walls and stay)
 		if is_instance_valid(l) and l.kind == "brazier":
-			l.visible = center == null or Vector2(l.position.x, l.position.z).distance_to(center) >= radius
+			l.visible = center == null or not Arena.steps_aside(Arena.tile_of(Vector2(l.position.x, l.position.z)), center, radius, toward)
 
 
 func _build_props() -> void:
@@ -460,7 +474,9 @@ func _build_props() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for t in map.objects.keys():
 		var what: String = map.objects[t]
-		if clear_center != null and (Vector2(t) + Vector2(0.5, 0.5)).distance_to(clear_center) < clear_radius:
+		if clear_center != null and Arena.steps_aside(t, clear_center, clear_radius, clear_toward):
+			continue
+		if smashed.has(t):
 			continue
 		var o := Vector3(t.x, 0, t.y)
 		if structures != null and structures.parts.get(t, {}).get("broken", false):

@@ -193,6 +193,38 @@ class Fighter:
 	var who = null             # the temple disciple this fighter stands for, if any
 	var prefer = null          # a foe it goes after first (a live beast's grudge, beast_mind.gd)
 
+	# contextual kung fu (scripts/kungfu/flow.gd, docs/kungfu.md)
+	var kf_ready := false
+	var pos := Vector2.ZERO    # where they stand, in tiles
+	var real_tile := Vector2i(-9999, -9999)
+	var moved := false         # the battle view walks them there
+	var radius := 0.5
+	var root := 100.0          # footing: at 0 they go down
+	var heart := 100.0         # nerve: at 0 they freeze or give up
+	var wits := 0.3
+	var stance := ""
+	var high := ""             # "up" on a perch, "ride" on a beast's back
+	var perch := Vector2.ZERO
+	var mount = null
+	var warding = null
+	var lured_by = null
+	var openings: Array = []   # {grade, group, text, seen, tech}
+	var status := {}           # blind, veil, wet, trap, bait, ward, matador...
+	var school := ""
+	var style_name := ""
+	var techs: Array = []
+	var last_tech = null
+	var tried := {}            # technique id -> times used in this fight
+	var used := {}             # trick or answer id -> times used in this fight
+	var seen := {}             # technique id -> times seen
+	var flaws := {}            # technique id -> true once they see through it
+	var stolen: Array = []     # techniques copied by watching
+	var dirty := 0             # tricks no gentleman would use
+	var turn_tick := -1
+	var drained := 0.0         # qi knocked out of them since their last turn
+	var next_move = null       # a beast's next move, shown before it comes
+	var told := false
+
 	func alive() -> bool:
 		return out == ""
 

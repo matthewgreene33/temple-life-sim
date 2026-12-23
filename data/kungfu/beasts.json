@@ -1,0 +1,11 @@
+{
+"_doc": "How a Great Beast's own moves give it away. Each move belongs to a manner, by the part it needs. tell: said while it gathers itself. after: the opening it leaves. miss: how much wider if it hits nothing.",
+"manners": {
+ "bite": {"needs":["head","mouth","whiskers","face","fangs"],"tell":"The {foe} draws its head back.","tags":["straight","limb"],"after":["hint","neck","its neck stretched out"],"miss":1,"lunge":3.5},
+ "rush": {"needs":["horn","tusk"],"words":["charge","ram","pounce","trample"],"tell":"The {foe} lowers its head and paws the ground.","tags":["heavy","rush","straight","body_blow"],"after":["gap","body","its side turned"],"miss":1,"lunge":7},
+ "claw": {"needs":["leg","arm"],"tell":"The {foe} lifts one limb and holds it there.","tags":["swing","heavy","limb"],"after":["hint","leg","one limb still raised"],"miss":1,"lunge":3.5},
+ "tail": {"needs":["tail"],"tell":"The tail of the {foe} goes stiff.","tags":["low","swing","limb"],"after":["gap","body","its back to you"],"miss":0,"lunge":3},
+ "coil": {"needs":["body","spines","shell"],"tell":"The {foe} gathers its whole body.","tags":["heavy","body_blow"],"after":["hint","body","its belly showing"],"miss":1,"lunge":3.5},
+ "wing": {"needs":["wing","fin","mane"],"tell":"The wings of the {foe} open.","tags":["swing","high","area"],"after":["gap","wing","its wings spread"],"miss":0,"lunge":3.5}
+}
+}

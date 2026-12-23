@@ -14,10 +14,12 @@ The overworld and side-on attack sheets are not touched.
 
   python3 build_battle.py              # all 12 bodies (4 processes)
   python3 build_battle.py average_m    # one body
+  python3 build_battle.py --add [body] # only the rows a sheet doesn't have yet, appended below
 """
 import json, os, sys, time
 import numpy as np
 from PIL import Image
+import sdf3d
 from sdf3d import index_to_grey, normal_to_rgb
 import disciple as D
 import disciple_extras as X
@@ -28,6 +30,8 @@ from battle_view_preview import save_depth
 W, H, PIVOT, PITCH = 64, 64, (32, 60), 18
 SIDES = {'ally': 155, 'enemy': -25}
 ANIMS = ['guard', 'fist_guard', 'slash', 'thrust', 'punch', 'kick']
+# stances, strikes and answers the contextual kung fu draws its techniques from (docs/kungfu.md)
+ANIMS += D.BATTLE_STANCES + D.BATTLE_BARE + D.BATTLE_BLADE + D.BATTLE_ANSWERS
 NF = 5
 ROWS = [(a, s) for a in ANIMS for s in SIDES]
 
@@ -51,6 +55,49 @@ def _keep_depth(fn):
 
 BD.render_layers = _keep_depth(BD.render_layers)
 BX.render_layers = _keep_depth(BX.render_layers)
+
+
+# Every pass of a frame carries the same body (and mostly the same robe) to cut the other layers
+# against. Build and march each part once per frame.
+_parts, _marches = {}, {}
+
+
+def _once(fn):
+    def wrapped(b, J, layer, variant):
+        key = (id(J['chest']), layer, variant)
+        if key not in _parts:
+            _parts[key] = (J, fn(b, J, layer, variant))     # keeps J, so its id stays its own
+        return _parts[key][1]
+    return wrapped
+
+
+def _march_once(fn):
+    def wrapped(prs, org, dirn, *a, **k):
+        key = tuple(id(p) for p in prs)
+        if key not in _marches:
+            _marches[key] = (list(prs), fn(prs, org, dirn, *a, **k))     # keeps the parts, so an id stays theirs
+        return tuple(np.array(v) for v in _marches[key][1])
+    return wrapped
+
+
+def _pose_once(fn):
+    last = {}
+
+    def wrapped(b, anim, frame, nframes):
+        key = (b['name'], anim, frame)
+        if last.get('key') != key:
+            last.update(key=key, J=fn(b, anim, frame, nframes))
+            _parts.clear()
+            _marches.clear()
+        return last['J']
+    return wrapped
+
+
+D.pose = _pose_once(D.pose)
+BD.frame_prims = _once(BD.frame_prims)
+if hasattr(BX, 'frame_prims'):
+    BX.frame_prims = BD.frame_prims
+sdf3d.march = _march_once(sdf3d.march)
 
 
 def _px(d, cam):
@@ -92,7 +139,7 @@ def render_frame(b, anim, f, side):
     return out
 
 
-def build_body(name, verbose=True):
+def build_body(name, verbose=True, add=False):
     shape, build = name.rsplit('_', 1)
     b = D.body_shape(shape, build)
     d = os.path.join(BD.OUT, b['name'])
@@ -101,9 +148,20 @@ def build_body(name, verbose=True):
     os.makedirs(out, exist_ok=True)
     cells = {}
     t0 = time.time()
+    had = 0
+    if add:
+        old = json.load(open(os.path.join(out, 'sheet.json')))['rows']
+        had = len(old)
+        assert [(o['anim'], o['facing']) for o in old] == ROWS[:had], 'rows changed: rebuild in full'
     for r, (anim, side) in enumerate(ROWS):
+        if r < had:
+            continue
+        done = {}
         for f in range(NF):
-            for key, c in render_frame(b, anim, f, side).items():
+            pose = repr(D.ATTACKS[anim][f])
+            if pose not in done:           # a held pose repeats its keyframes
+                done[pose] = render_frame(b, anim, f, side)
+            for key, c in done[pose].items():
                 cells[(key, r, f)] = c
         if verbose:
             print(f'  {name} {anim} {side} {time.time() - t0:.0f}s', flush=True)
@@ -118,9 +176,15 @@ def build_body(name, verbose=True):
                     continue
                 sl = (slice(r * H, (r + 1) * H), slice(f * W, (f + 1) * W))
                 si[sl], sn[sl], sd[sl] = c
-        Image.fromarray(index_to_grey(si)).save(os.path.join(out, key + '.png'))
-        Image.fromarray(normal_to_rgb(sn, si > 0)).save(os.path.join(out, key + '_n.png'))
-        save_depth(os.path.join(out, key + '_d.png'), sd, np.where(si > 0, 255, 0))
+        paths = [os.path.join(out, key + e) for e in ('.png', '_n.png', '_d.png')]
+        kept = [Image.open(p).copy() for p in paths] if had else []
+        Image.fromarray(index_to_grey(si)).save(paths[0])
+        Image.fromarray(normal_to_rgb(sn, si > 0)).save(paths[1])
+        save_depth(paths[2], sd, np.where(si > 0, 255, 0))
+        for p, k in zip(paths, kept):
+            im = Image.open(p).copy()
+            im.paste(k.convert(im.mode), (0, 0))
+            im.save(p)
     meta = dict(cell=[W, H], pivot=list(PIVOT), cols=NF, pitch=PITCH, sides=SIDES,
                 rows=[dict(anim=a, facing=s, frames=NF, fps=12) for a, s in ROWS],
                 layers=sorted(keys), sword=[a for a in ANIMS if a in D.SWORD_ATTACKS or a in D.STANCES])
@@ -192,13 +256,14 @@ if __name__ == '__main__':
         for n in sys.argv[2:] or [f'{s}_{g}' for s in D.BASE_SHAPES for g in 'mf']:
             add_grips(n)
         sys.exit()
-    args = sys.argv[1:]
+    args = [a for a in sys.argv[1:] if a != '--add']
+    add = '--add' in sys.argv
     if args:
         for s in args:
-            build_body(s)
+            build_body(s, add=add)
     else:
         from multiprocessing import Pool
         with Pool(4) as pool:
             names = [f'{s}_{g}' for s in D.BASE_SHAPES for g in 'mf']
             names.sort(key=lambda n: n != 'average_m')     # the one the previews use, first
-            pool.map(build_body, names, chunksize=1)
+            pool.starmap(build_body, [(n, True, add) for n in names], chunksize=1)

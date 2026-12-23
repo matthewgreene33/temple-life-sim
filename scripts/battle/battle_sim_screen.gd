@@ -23,6 +23,10 @@ const Style = preload("res://scripts/ui/ui_style.gd")
 const H = preload("res://scripts/battle/battle_hud_style.gd")
 const Sfx = preload("res://scripts/battle/battle_audio.gd")
 const HitFX = preload("res://scripts/combat_view/hit_fx.gd")
+const Arena = preload("res://scripts/kungfu/arena.gd")
+const KF = preload("res://scripts/kungfu/kungfu_data.gd")
+const Tech = preload("res://scripts/kungfu/technique.gd")
+const Story = preload("res://scripts/kungfu/story.gd")
 
 const STAT_LABELS := {"breathing": "Breathing", "body": "Body hardening", "fighting": "Fighting",
 	"striking": "Striking", "footwork": "Footwork", "stance": "Stance"}
@@ -41,6 +45,10 @@ const BEAT_IMPACT := 0.16       # after the release, when the blow lands
 const BEAT_SETTLE := 0.55       # after the impact, before the fight runs on
 const SLOWMO := 0.3             # Engine.time_scale through the impact
 const LETTERBOX := 0.1          # black bar height, as a share of the screen
+## Furniture this close to the middle steps aside; beyond it the pond, the trees and the walls
+## are part of the fight.
+const CLEAR_RADIUS := 3.3
+const DECIDE_TALL := 330.0      # how high the choices may grow above the bottom edge
 const SPEED_NAMES := ["Slow", "Normal", "Fast", "Very fast"]
 
 var sim                         # main.gd (may be null in tests that build it alone)
@@ -62,6 +70,9 @@ var _builder: Array = []        # Monster Builder specs
 ## it, not a practice. When it ends the result is written back to them (_apply_real). {} otherwise.
 var real := {}
 var _batch := {}
+var _stage_spot: Array = []     # [middle of the fight, camera yaw]
+var _reframe := false           # people have moved: fit the whole fight in view again
+var _build := {}                # the response being built: {feet, hands, voice}
 var _live := false              # the fight stands in the live 3D temple view
 var _live_nodes: Array = []     # its fighters (in the 3D view's world, not under this layer)
 var _clash := {}                # the close-up on an incoming blow: {att, def, focus, dist}
@@ -98,6 +109,7 @@ var _battle_ui: Control
 var _plates: Control
 var _roster: VBoxContainer   # the ranks panel: one row per fighter, never over the scene
 var _hover_id := -1           # the fighter whose row or marker the mouse is over
+var _decide_box = null
 var _decide: VBoxContainer
 var _log: RichTextLabel
 var _top_label: Label
@@ -277,6 +289,7 @@ func _join_arrivals() -> void:
 		R.bind_gear(f)
 		f.hp = maxf(1.0, f.max_hp * float(d.health()))
 		f.cap = R.cap_of(f, T)
+		battle.flow.enter(f)
 		battle.arrive(f, beast)
 		# allies stand before enemies, in step with setup (see _spec_for)
 		battle.fighters.insert(setup["allies"].size(), f)
@@ -755,8 +768,9 @@ func start_fight() -> void:
 		return
 	_clear_stage()
 	battle = Battle.new({"fighters": _fighters_from(setup), "mode": setup["mode"], "terms": setup["terms"],
-		"fire": setup["fire"], "tuning": T, "seed": _rng.randi()})
+		"fire": setup["fire"], "tuning": T, "seed": _rng.randi(), "kungfu": _arena()})
 	if is_real():
+		battle.flow.watchers = Story.onlookers(sim, battle)
 		# Practice tuning must not change the length of a Season minute.
 		battle.T.ticksPerMinute = R.default_tuning().ticksPerMinute
 		battle.minute_elapsed.connect(_advance_temple)
@@ -794,6 +808,25 @@ func _resume_hunt(previous) -> void:
 			battle.arrive(f, real.beast)
 		if f.kind == "disciple":
 			battle.entrants[f.who.id] = true
+
+
+## The real ground the fight will stand on (scripts/kungfu/arena.gd), or a practice yard.
+func _arena():
+	if sim == null or sim.get("map") == null or sim.get("weather") == null:
+		return Arena.practice()
+	_stage_spot = real.get("stage_spot", []) if is_real() else []
+	if _stage_spot.is_empty():
+		_stage_spot = _battle_spot()
+		if is_real():
+			real.stage_spot = _stage_spot
+	var c: Vector3 = _stage_spot[0]
+	return Arena.of_map(sim, Vector2(c.x, c.z), CLEAR_RADIUS, 7.5, _toward_camera(float(_stage_spot[1])))
+
+
+## Which way the camera stands from the fight, on the map.
+func _toward_camera(yaw: float) -> Vector2:
+	var v := Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0, 0, 1)
+	return Vector2(v.x, v.z)
 
 
 func _clear_stage(free_beasts := true) -> void:
@@ -909,11 +942,9 @@ func _build_stage() -> void:
 ## fighters stand on the real ground, allies nearer the camera on the left, enemies across.
 func _build_live(dv) -> void:
 	_shade.color = Color(0, 0, 0, 0)
-	var spot: Array = real.get("stage_spot",[]) if is_real() else []
+	var spot: Array = _stage_spot
 	if spot.is_empty():
 		spot = _battle_spot()
-		if is_real():
-			real.stage_spot = spot
 	var focus: Vector3 = spot[0]
 	var yaw: float = spot[1]
 	var by_side = {"ally": [], "enemy": []}
@@ -933,7 +964,7 @@ func _build_live(dv) -> void:
 		if is_real() and f.kind == "disciple" and f.who != null:
 			dv.battle_actor_ids[f.who.id] = true
 	if dv.get("diorama") != null and dv.diorama.has_method("set_clear_area"):
-		dv.diorama.set_clear_area(Vector2(focus.x, focus.z), 5.0)    # the furniture steps aside too
+		dv.diorama.set_clear_area(Vector2(focus.x, focus.z), CLEAR_RADIUS, _toward_camera(yaw))    # the furniture steps aside too
 	for side in by_side:
 		var list: Array = by_side[side]
 		for i in list.size():
@@ -961,7 +992,12 @@ func _build_live(dv) -> void:
 			if not ok:
 				n.free()
 				continue
-			n.position = focus + _live_offset(side, i, list.size(), big, yaw)
+			if not f.has_meta("staged"):
+				var at: Vector3 = focus + _live_offset(side, i, list.size(), big, yaw)
+				f.pos = battle.flow.arena.land(Vector2(at.x, at.z))
+				f.set_meta("staged", true)
+				f.moved = false
+			n.position = Vector3(f.pos.x, 0.0, f.pos.y)
 			dv.vp.add_child(n)
 			_live_nodes.append(n)
 			var entry = {"kind": f.kind, "spot": Vector2.ZERO, "f3d": n}
@@ -1065,12 +1101,24 @@ func _battle_spot() -> Array:
 	var N := 2 * R + 1
 	var sat := PackedInt32Array()
 	sat.resize((N + 1) * (N + 1))
+	var scenery := PackedInt32Array()      # water, trees, walls and furniture: things to fight with
+	scenery.resize((N + 1) * (N + 1))
 	for y in N:
 		var run := 0
+		var extra := 0
 		for x in N:
 			var t := me + Vector2i(x - R, y - R)
 			run += 1 if map.walkable(t) and map.room_at(t) in ["", "courtyard"] and not map.objects.has(t) else 0
 			sat[(y + 1) * (N + 1) + x + 1] = sat[y * (N + 1) + x + 1] + run
+			var pond: bool = map.in_bounds(t) and map.kind[map.idx(t)] == map.WATER
+			extra += (3 if pond else 1) if pond or map.objects.has(t) else 0
+			scenery[(y + 1) * (N + 1) + x + 1] = scenery[y * (N + 1) + x + 1] + extra
+	var lively := func(x: int, y: int) -> float:
+		var x0 := maxi(0, x - 6)
+		var y0 := maxi(0, y - 6)
+		var x1 := mini(N, x + 7)
+		var y1 := mini(N, y + 7)
+		return minf(24.0, float(scenery[y1 * (N + 1) + x1] - scenery[y0 * (N + 1) + x1] - scenery[y1 * (N + 1) + x0] + scenery[y0 * (N + 1) + x0]))
 	var box := func(x0: int, y0: int, x1: int, y1: int) -> int:
 		x0 = clampi(x0, 0, N - 1); y0 = clampi(y0, 0, N - 1); x1 = clampi(x1, 0, N - 1); y1 = clampi(y1, 0, N - 1)
 		return sat[(y1 + 1) * (N + 1) + x1 + 1] - sat[y0 * (N + 1) + x1 + 1] - sat[(y1 + 1) * (N + 1) + x0] + sat[y0 * (N + 1) + x0]
@@ -1085,7 +1133,7 @@ func _battle_spot() -> Array:
 				180.0: [x - 5, y - 11, x + 5, y + 4], 270.0: [x - 11, y - 5, x + 4, y + 5]}
 			for yaw in wins:
 				var w: Array = wins[yaw]
-				var score := float(box.call(w[0], w[1], w[2], w[3])) - Vector2(x - R, y - R).length() * 1.5
+				var score: float = float(box.call(w[0], w[1], w[2], w[3])) - Vector2(x - R, y - R).length() * 1.5 + lively.call(x, y) * 1.2
 				if score > best_score:
 					best_score = score
 					best = me + Vector2i(x - R, y - R)
@@ -1337,6 +1385,7 @@ func _update_plates() -> void:
 			tags.append("%d crippled" % crip)
 		if sev:
 			tags.append("%d severed" % sev)
+		_flow_tags(f, tags)
 		e["status"].text = "  ".join(tags)
 		e["status"].visible = not tags.is_empty()
 		if e.has("f3d"):
@@ -1363,8 +1412,11 @@ func _flush_events() -> void:
 		if not _beat.is_empty() and e["kind"] in ["attack", "team"]:
 			_end_beat(true)
 		var col = {"attack": "#f0e6d0", "team": "#7fd6b8", "crit": "#ff7a5a", "sever": "#ff5a4a", "death": "#ff5a4a",
-			"cripple": "#f0a040", "crime": "#ff8a7a", "end": "#ffd24a", "miss": "#a8a090", "dodge": "#a8c8ff", "block": "#c8d0ff"}.get(e["kind"], "#d8d0c0")
+			"cripple": "#f0a040", "crime": "#ff8a7a", "end": "#ffd24a", "miss": "#a8a090", "dodge": "#a8c8ff", "block": "#c8d0ff",
+			"trick": "#ffd9a0", "answer": "#bfe3ff", "opening": "#ffe28a", "exploit": "#ffb347", "tell": "#ff9a8a", "insight": "#c9f0b0",
+			"topple": "#ffb0a0", "splash": "#9ad0ff", "slam": "#e0b080", "shaken": "#d0a8ff", "blade": "#ffe9a8"}.get(e["kind"], "#d8d0c0")
 		_log.append_text("[color=#8a8070]%d′[/color] [color=%s]%s[/color]\n" % [e["t"], col, _story_text(e)])
+		_walk(e.get("moves", []))
 		_sound_for(e)
 		_bark_for(e)
 		if e.has("att") and e["kind"] in ["attack", "team"]:
@@ -1383,6 +1435,10 @@ func _flush_events() -> void:
 				_animate_hit(e)
 				_hit_fx(e)
 				_shake = 0.22 if e["kind"] == "crit" else 0.12
+		_show_flow(e)
+	if battle.flow != null and _beat.is_empty():
+		_walk(battle.flow.take_moves())
+		_settle_frame()
 
 
 func _animate_attack(e: Dictionary) -> void:
@@ -1432,6 +1488,10 @@ func _float(id: int, text: String, col: Color) -> void:
 	var at: Vector2 = _head_screen(id)
 	l.position = at + Vector2(-l.get_minimum_size().x * 0.5, -20.0)
 	l.position.y = maxf(l.position.y, _letterbox_h() + 50.0)
+	l.set_meta("float", id)
+	for o in _plates.get_children():        # two words at once stack instead of overprinting
+		if o != l and o.has_meta("float") and Rect2(o.position, o.size).grow(4).intersects(Rect2(l.position, l.get_minimum_size())):
+			l.position.y = o.position.y + 30.0
 	var tw = create_tween()
 	tw.tween_property(l, "position:y", l.position.y - 40.0, 0.9)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9)
@@ -1485,9 +1545,10 @@ func _build_battle_ui() -> void:
 	top.add_child(_act_box)
 	# your own qi bar, big, just above the panels: when it fills, it's your move
 	_my_atb = VBoxContainer.new()
-	_my_atb.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_my_atb.offset_left = -330
-	_my_atb.offset_right = 330
+	_my_atb.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)      # over the ranks and chronicle:
+	_my_atb.anchor_left = 0.48                                  # the choices grow up beside it
+	_my_atb.offset_left = 0
+	_my_atb.offset_right = -24
 	_my_atb.offset_top = -276
 	_my_atb.offset_bottom = -218
 	_my_atb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1520,7 +1581,7 @@ func _build_battle_ui() -> void:
 	ab.add_child(_strike_btn)
 	var bottom = HBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -210
+	bottom.offset_top = -DECIDE_TALL
 	bottom.offset_left = 12
 	bottom.offset_right = -12
 	bottom.offset_bottom = -10
@@ -1529,7 +1590,11 @@ func _build_battle_ui() -> void:
 	var dp = H.frame()
 	dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dp.size_flags_stretch_ratio = 1.4
+	dp.size_flags_vertical = Control.SIZE_SHRINK_END
+	dp.custom_minimum_size.y = 200
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(dp)
+	_decide_box = dp
 	var dsc = ScrollContainer.new()
 	dsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	dp.add_child(dsc)
@@ -1542,6 +1607,8 @@ func _build_battle_ui() -> void:
 	var rp = H.frame()
 	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rp.size_flags_stretch_ratio = 0.62
+	rp.size_flags_vertical = Control.SIZE_SHRINK_END
+	rp.custom_minimum_size.y = 200
 	bottom.add_child(rp)
 	var rv = VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 4)
@@ -1557,6 +1624,8 @@ func _build_battle_ui() -> void:
 	rsc.add_child(_roster)
 	var lp = H.frame()
 	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lp.size_flags_vertical = Control.SIZE_SHRINK_END
+	lp.custom_minimum_size.y = 200
 	bottom.add_child(lp)
 	var lv = VBoxContainer.new()
 	lp.add_child(lv)
@@ -1569,7 +1638,17 @@ func _build_battle_ui() -> void:
 	_battle_ui.visible = false
 
 
+## The choices take the height they need, up to DECIDE_TALL.
+func _fit_decide() -> void:
+	if _decide_box == null:
+		return
+	var want := clampf(_decide.get_combined_minimum_size().y + 28.0, 200.0, DECIDE_TALL - 10.0)
+	if _decide_box.custom_minimum_size.y != want:
+		_decide_box.custom_minimum_size.y = want
+
+
 func _update_my_atb() -> void:
+	_fit_decide()
 	if _my_atb == null:
 		return
 	var me = null
@@ -1589,16 +1668,18 @@ func _update_my_atb() -> void:
 	if ready and not _was_ready:
 		Sfx.play(self, "ready", -6.0, 0.0)
 	_was_ready = ready
+	var footing := "   根 Root %d · 心 Heart %d" % [int(me.root), int(me.heart)] if battle.flow != null else ""
 	var fill := _my_atb_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if ready:
 		var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
 		fill.bg_color = H.QI_READY.lerp(Color(1.0, 0.96, 0.75), k)
 		_my_atb_label.text = ("%s  ·  READY TO STRIKE" % me.name) if me.atb >= me.cap - 0.001 \
 			else ("%s  ·  ready: strike now, or keep gathering qi to defend" % me.name)
+		_my_atb_label.text += footing
 		_my_atb_label.modulate.a = 0.75 + 0.25 * k
 	else:
 		fill.bg_color = H.QI
-		_my_atb_label.text = "%s  ·  gathering qi" % me.name
+		_my_atb_label.text = "%s  ·  gathering qi" % me.name + footing
 		_my_atb_label.modulate.a = 0.85
 
 
@@ -1815,7 +1896,8 @@ func _draw_turn() -> void:
 		return
 	if step == "action":
 		var row = _flow()
-		for a in battle.actions(f):
+		var all: Array = battle.actions(f)
+		for a in all.filter(func(x): return x.type not in ["tech", "trick", "move"]):
 			var sub = ("%d qi" % int(a["cost"])) if a["cost"] > 0 else ""
 			if a.get("dishonour", false):
 				sub += " · breaks the duel's terms!"
@@ -1823,6 +1905,7 @@ func _draw_turn() -> void:
 				sub += " · " + str(a["why"])
 			_opt_button(row, a["label"], sub, a["ok"], _pick_action.bind(a))
 		_opt_button(row, "Let the AI decide", "", true, _auto_answer)
+		_draw_flow_actions(f, all)
 		return
 	var back = func(): _turn["step"] = "action"; _end_aim_camera(); _draw_turn()
 	if step == "partner":
@@ -1836,21 +1919,24 @@ func _draw_turn() -> void:
 				_turn["step"] = "part" if _turn["foes"].size() == 1 else "target"
 				_draw_turn())
 	elif step == "target":
-		_say_decide("Strike at whom?" + ("  Or point at a part of any foe and click it." if _live and _turn["type"] != "disarm" else ""), 14, H.PAPER)
+		_say_decide("Strike at whom?" + ("  Or point at a part of any foe and click it." if _live and _turn["type"] not in ["disarm", "trick"] else ""), 14, H.PAPER)
 		var row = _flow()
 		for e in _turn["foes"]:
 			_opt_button(row, e.name, H.wound_word(e.hp / maxf(1.0, e.max_hp)), true, func():
 				_turn["target"] = e
+				if _turn["type"] == "trick":
+					battle.choose_turn({"type": "trick", "id": _turn["id"], "target": e})
+					_resume()
+					return
 				_turn["step"] = "confirm" if _turn["type"] == "disarm" else "part"
 				_draw_turn())
 	elif step == "part":
 		var tg = _turn["target"]
 		var parts: Array = battle.severable(tg) if _turn["type"] == "sever" else tg.parts.filter(func(p): return not p["severed"])
-		var extra: float = T.severBonusAim if _turn["type"] == "sever" else 0.0
 		_say_decide("Where on %s do you aim?%s" % [tg.name, "  Point at a part to light it up, then click it." if _live else ""], 14, H.PAPER)
 		var row = _flow()
 		for p in parts:
-			_opt_button(row, p["name"].capitalize(), "%s · %s" % [H.aim_word(R.aim_chance(f, tg, p, T, extra)), _part_state(p)], true, func():
+			_opt_button(row, p["name"].capitalize(), "%s · %s" % [H.aim_word(_aim_pct(f, tg, p)), _part_state(p) + _opening_note(f, tg, p)], true, func():
 				_turn["part"] = p
 				_turn["step"] = "confirm"
 				_draw_turn())
@@ -1860,7 +1946,7 @@ func _draw_turn() -> void:
 			_say_decide("Strike at %s's sword. It won't wound them, but a good blow sends it flying." % tg.name, 14, H.PAPER)
 		else:
 			var p: Dictionary = _turn["part"]
-			var pct: float = R.aim_chance(f, tg, p, T, T.severBonusAim if _turn["type"] == "sever" else 0.0)
+			var pct: float = _aim_pct(f, tg, p)
 			var txt := "%s's %s: %s." % [tg.name, p["name"], H.aim_word(pct)]
 			txt += R.injury_hint(tg,p)
 			if pct < 65.0:
@@ -1869,7 +1955,7 @@ func _draw_turn() -> void:
 		var row = _flow()
 		var verb: String = "Call on %s" % _turn["partner"].name if _turn["type"] == "team" else ("Sever it" if _turn["type"] == "sever" else "Strike")
 		_opt_button(row, verb, "", true, func():
-			battle.choose_turn({"type": _turn["type"], "target": _turn["target"], "part": _turn.get("part", _turn["target"].parts[0]), "partner": _turn.get("partner")})
+			battle.choose_turn({"type": _turn["type"], "target": _turn["target"], "part": _turn.get("part", _turn["target"].parts[0]), "partner": _turn.get("partner"), "tech": _turn.get("tech")})
 			_resume())
 		_opt_button(row, "Back", "", true, back)
 		return
@@ -1888,7 +1974,22 @@ func _pick_action(a: Dictionary) -> void:
 		battle.choose_turn({"type": t})
 		_resume()
 		return
+	if t == "move":
+		battle.choose_turn(a)
+		_resume()
+		return
 	_turn["type"] = t
+	_turn["tech"] = a.get("tech")
+	if t == "trick":
+		if a.targets.size() == 1:
+			battle.choose_turn({"type": "trick", "id": a.id, "target": a.targets[0]})
+			_resume()
+			return
+		_turn["id"] = a.id
+		_turn["foes"] = a.targets
+		_turn["step"] = "target"
+		_draw_turn()
+		return
 	if t == "team":
 		_turn["step"] = "partner"
 		_draw_turn()
@@ -1943,10 +2044,16 @@ func _draw_react(a: Dictionary) -> void:
 	var note = "It won't wound, but the sword could fly." if a["disarm"] else H.threat_word(est, def.hp)
 	if mine and def.team != null and def.team.get("waiting", false):
 		note += "  Defending will cancel your team attack."
+	if a.get("tech") != null and battle.flow != null:
+		note = "%s  %s.  %s" % [str(a.tech.get("hz", "")), a.tech.name, note]
+		if def.flaws.has(a.tech.id) and a.tech.flaw != "":
+			note += "  You have seen through this one: it always ends %s." % KF.row("flaws", a.tech.flaw).story
 	_say_decide(note, 14, H.PAPER)
 	var row = _flow()
 	if mine:
 		for o in a["options"]:
+			if o.type in ["kf", "build"]:
+				continue
 			var sub = ("%d qi" % int(o["cost"])) if o["cost"] > 0 else "keep your qi"
 			match o["type"]:
 				"dodge":
@@ -1970,6 +2077,296 @@ func _draw_react(a: Dictionary) -> void:
 		_opt_button(row, "Let them handle it", "", true, func(): battle.choose_reaction(battle.ai_reaction(a)); _resume())
 	else:
 		_opt_button(row, "Let the AI decide", "", true, _auto_answer)
+		_draw_answers(a)
+
+
+# ---------------------------------------------------------------- contextual kung fu (docs/kungfu.md)
+
+func _aim_pct(f, tg, p: Dictionary) -> float:
+	var kind := str(_turn.get("type", ""))
+	var t = _turn.get("tech")
+	return float(battle.odds(f, tg, p, kind, t, battle.flow.tags_of(f, kind, null, t) if battle.flow != null else []).rows[0].pct) * 100.0
+
+
+## An opening you know about, on the part you are looking at.
+func _opening_note(f, tg, p: Dictionary) -> String:
+	if battle.flow == null:
+		return ""
+	var o: Dictionary = battle.flow.opening_at(tg, p)
+	if o.is_empty() or not (o.seen or f.flaws.has(o.get("tech", ""))):
+		return ""
+	return " · ★ %s: %s" % [battle.flow.GRADE_WORD[o.grade], o.text]
+
+
+func _draw_flow_actions(f, all: Array) -> void:
+	for group in [["tech", "招", "Techniques"], ["trick", "機", "Of this moment"], ["move", "步", "Move"]]:
+		var list: Array = all.filter(func(x): return x.type == group[0])
+		if list.is_empty():
+			continue
+		_decide.add_child(H.heading(group[1], group[2] + ("  ·  " + f.school if group[0] == "tech" else ""), 14))
+		var row = _flow()
+		for a in list:
+			var sub := "%d qi" % int(a.cost)
+			var label: String = a.label
+			if a.type == "tech":
+				label = "%s  %s" % [a.hz, a.label]
+				var fl := KF.row("flaws", a.tech.flaw)
+				sub += " · %s · leaves you with %s" % [KF.row("strikes", a.tech.strike).aim, fl.short]
+			elif a.type == "trick":
+				label = "%s  %s" % [a.hz, a.label]
+				if a.chance < 100.0:
+					sub += " · " + H.chance_word(a.chance)
+				if a.dirty:
+					sub += " · not honourable"
+			if a.get("dishonour", false):
+				sub += " · breaks the duel's terms!"
+			if not a.ok:
+				sub += " · " + str(a.why)
+			_opt_button(row, label, sub, a.ok, _pick_action.bind(a)).tooltip_text = str(a.get("hint", ""))
+
+
+func _draw_answers(a: Dictionary) -> void:
+	var special: Array = a.options.filter(func(o): return o.type == "kf")
+	if not special.is_empty():
+		_decide.add_child(H.heading("應", "Answers to this blow", 14))
+		var row = _flow()
+		for o in special:
+			var sub := "%d qi · %s" % [int(o.cost), H.chance_word(o.chance)]
+			if o.take >= 0.8:
+				sub += " · you take it too"
+			elif o.take > 0.0:
+				sub += " · some gets through"
+			_opt_button(row, "%s  %s" % [o.hz, o.label], sub + ("" if o.ok else " · not enough qi"), o.ok,
+				func(): battle.choose_reaction(o); _resume())
+	if a.options.any(func(o): return o.type == "build"):
+		_decide.add_child(H.heading("變", "Build a response", 14))
+		_draw_builder(a)
+
+
+## Feet, hands and voice: pick one of each and see what they add up to.
+func _draw_builder(a: Dictionary) -> void:
+	var rows: Dictionary = battle.flow.builder(a.def, a)
+	for part in rows:
+		if not rows[part].any(func(r): return r.id == _build.get(part, "")):
+			_build[part] = {"feet": "aside", "hands": "cover", "voice": "silent"}[part]
+	var picks := {}
+	var result := H.label("", 14, H.PAPER)
+	var go: Button
+	var refresh := func():
+		var x: Dictionary = battle.flow.built(a.def, a, _build.feet, _build.hands, _build.voice)
+		result.text = "%s  %s: %d qi · %s%s" % [x.hz, x.label, int(x.cost), H.chance_word(x.chance),
+			"" if x.take <= 0.05 else (" · some gets through" if x.take < 0.5 else " · most gets through")]
+		for part in picks:
+			for id in picks[part]:
+				picks[part][id].set_pressed_no_signal(_build[part] == id)
+		for b in result.get_meta("go", []):
+			b.disabled = not x.ok
+	for part in rows:
+		var line = _flow()
+		line.add_child(H.label({"feet": "足 Feet", "hands": "手 Hands", "voice": "聲 Voice"}[part], 13, H.GOLD))
+		picks[part] = {}
+		for r in rows[part]:
+			var btn: Button = H.button(battle.flow.words(r.name, a.def, a.att, a.fill))
+			btn.toggle_mode = true
+			btn.pressed.connect(func(): _build[part] = r.id; refresh.call())
+			line.add_child(btn)
+			picks[part][r.id] = btn
+	_decide.add_child(result)
+	go = _opt_button(_flow(), "出  Do it", "", true, func():
+		battle.choose_reaction({"type": "build", "feet": _build.feet, "hands": _build.hands, "voice": _build.voice})
+		_resume())
+	result.set_meta("go", [go])
+	refresh.call()
+
+
+## What the ranks panel says about footing, nerve and openings you can see.
+func _flow_tags(f, tags: Array) -> void:
+	if battle.flow == null or f.out != "":
+		return
+	if f.high == "ride" and f.mount != null:
+		tags.append("riding " + f.mount.name)
+	elif f.high != "":
+		tags.append("up high")
+	if f.root < 40.0:
+		tags.append("off balance")
+	if f.heart < 40.0:
+		tags.append("shaken")
+	for s in {"blind": "blinded", "wet": "soaked", "veil": "hard to see", "bait": "drawing it off"}:
+		if f.status.has(s):
+			tags.append({"blind": "blinded", "wet": "soaked", "veil": "hard to see", "bait": "drawing it off"}[s])
+	var mine: Array = battle.fighters.filter(func(g): return g.control == "player")
+	for o in f.openings:
+		if o.seen or mine.is_empty() or mine.any(func(g): return g.flaws.has(o.get("tech", ""))):
+			tags.append("★ %s (%s)" % [o.group, battle.flow.GRADE_WORD[o.grade]])
+
+
+func _ground_at(p: Vector2) -> Vector3:
+	return Vector3(p.x, 0.0, p.y)
+
+
+func _walk(moves: Array) -> void:
+	for m in moves:
+		var e: Dictionary = _nodes.get(m.id, {})
+		if not e.has("f3d") or not is_instance_valid(e.f3d):
+			continue
+		var n = e.f3d
+		if m.high == "ride" and _nodes.get(m.mount, {}).has("f3d"):
+			var beast = _nodes[m.mount].f3d
+			# a little toward the camera, or they would be inside it
+			var toward_us: Vector3 = Basis(Vector3.UP, deg_to_rad(_diorama().battle_yaw)) * Vector3(0, 0, 0.3)
+			n.move_to(_ground_at(m.pos) + toward_us, 1.6, beast.head_height * 0.55)
+		elif m.high != "":
+			n.move_to(_ground_at(m.perch), 1.4, 1.5)
+		else:
+			var to := _ground_at(m.pos)
+			var far: float = n.position.distance_to(to)
+			n.move_to(to, clampf((far - 1.5) * 0.25, 0.0, 1.1) if n.kind == "disciple" else 0.0)
+		_reframe = true
+	if not moves.is_empty():
+		_look_at_foes()
+
+
+func _look_at_foes() -> void:
+	for f in battle.fighters:
+		var e: Dictionary = _nodes.get(f.id, {})
+		if not e.has("f3d") or not is_instance_valid(e.f3d) or not f.alive():
+			continue
+		var foe = battle.flow.closest(f, battle.foes(f))
+		if foe != null and _nodes.get(foe.id, {}).has("f3d"):
+			var from: Vector3 = e.f3d.goal()
+			var at: Vector3 = _nodes[foe.id].f3d.goal()
+			e.f3d.face_toward(e.f3d.position + (at - from))
+
+
+func _settle_frame() -> void:
+	if not _reframe or not _live or not _beat.is_empty() or not _clash.is_empty() or not _aim_cam.is_empty() or not _beat_keep.is_empty():
+		return
+	var up: Array = _live_nodes.filter(func(n): return is_instance_valid(n) and n.out != "fled")
+	if up.any(func(n): return n.going()):
+		return
+	_reframe = false
+	_apply_frame(_frame(up, WIDE_MIN_DIST, false))
+
+
+## Poses, words and splashes for what the wuxia layer reports.
+func _show_flow(e: Dictionary) -> void:
+	if not _batch.is_empty():
+		return
+	var who: int = int(e.get("att", e.get("target", -1)))
+	var node = _nodes.get(who, {}).get("f3d")
+	match str(e.kind):
+		"attack":
+			var mv = e.get("move")
+			if mv is Dictionary and mv.get("tech", false):
+				_title_card(who, mv)
+		"trick", "answer":
+			if node != null and is_instance_valid(node):
+				node.perform(str(e.get("anim", "")))
+			if e.get("speak", false):
+				var parts: PackedStringArray = str(e.text).split("\"")
+				if parts.size() >= 3:
+					_bark(who, parts[1])
+			if e.kind == "answer" and not e.get("miss", false):
+				_float(who, "Answered!" if e.won else "Too late!", Color(0.75, 0.9, 1.0) if e.won else Color(1.0, 0.7, 0.6))
+			if e.kind == "trick":
+				Sfx.play(self, "swing", -10.0)
+		"opening":
+			if e.grade >= 2:
+				_float(e.target, "★ " + ("WIDE OPEN" if e.grade == 3 else "A gap") + " · " + str(e.group), Color(1.0, 0.88, 0.45))
+		"exploit":
+			_float(e.target, "Opening taken!", Color(1.0, 0.7, 0.25))
+			_flash_k = maxf(_flash_k, 0.15 * e.grade)
+			_shake = maxf(_shake, 0.08 * e.grade)
+		"tell":
+			_float(e.target, "!", Color(1.0, 0.4, 0.3))
+		"insight":
+			if e.has("target"):
+				_float(e.target, "悟", Color(0.8, 1.0, 0.7))
+		"topple":
+			var down = _nodes.get(e.target, {}).get("f3d")
+			if down != null:
+				down.perform("sit")
+			_float(e.target, "Down!", Color(1.0, 0.6, 0.5))
+			_shake = 0.2
+			_burst(e.target, Color(0.75, 0.66, 0.5), 18)
+		"splash":
+			_burst(e.target, Color(0.6, 0.82, 1.0), 46)
+			_float(e.target, "SPLASH", Color(0.65, 0.88, 1.0))
+			Sfx.play(self, "hit", -4.0)
+		"slam":
+			_burst(e.target, Color(0.55, 0.78, 0.4) if e.get("leaves", false) else Color(0.75, 0.66, 0.5), 30)
+			_shake = 0.25
+			Sfx.play(self, "crit", -4.0)
+		"smash":
+			if _live and _diorama().diorama.has_method("smash_prop"):
+				_diorama().diorama.smash_prop(e.at)
+		"shaken":
+			_float(e.target, "Shaken!", Color(0.82, 0.66, 1.0))
+
+
+## The technique's name, brushed across the screen as it is thrown.
+func _title_card(id: int, mv: Dictionary) -> void:
+	var f = _fighter(id)
+	if f == null or f.last_tech == null and str(mv.get("name", "")) == "":
+		return
+	var hz := ""
+	for t in f.techs:
+		if t.name == mv.name:
+			hz = t.hz
+	for old in _plates.get_children():
+		if old.has_meta("title"):
+			old.queue_free()
+	var col := Color.html(str(KF.row("qi", str(mv.get("qi", "none"))).get("colour", "#d8d0c0")))
+	var box := VBoxContainer.new()
+	box.set_meta("title", true)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for line in [[hz, 52], [str(mv.name), 22]]:
+		if line[0] == "":
+			continue
+		var l := H.label(line[0], line[1], col.lerp(Color.WHITE, 0.25))
+		l.add_theme_color_override("font_outline_color", Color(0.08, 0.02, 0.02))
+		l.add_theme_constant_override("outline_size", 12)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if f.side == "ally" else HORIZONTAL_ALIGNMENT_RIGHT
+		box.add_child(l)
+	_plates.add_child(box)
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	var w := box.get_combined_minimum_size().x
+	var x := 40.0 if f.side == "ally" else vs.x - w - 40.0
+	box.position = Vector2(x + (-60.0 if f.side == "ally" else 60.0), vs.y * 0.17)
+	box.modulate.a = 0.0
+	var tw = create_tween()
+	tw.set_speed_scale(1.0)
+	tw.tween_property(box, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(box, "position:x", x, 0.18).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.0)
+	tw.tween_property(box, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(box.queue_free)
+
+
+## Water, dust or leaves.
+func _burst(id: int, col: Color, n: int) -> void:
+	var at := _chest_screen(id)
+	if at.x < -500.0:
+		return
+	var p := CPUParticles2D.new()
+	p.position = at + Vector2(0, 30)
+	p.amount = n
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.lifetime = 0.9
+	p.direction = Vector2(0, -1)
+	p.spread = 70.0
+	p.gravity = Vector2(0, 520)
+	p.initial_velocity_min = 120.0
+	p.initial_velocity_max = 330.0
+	p.scale_amount_min = 3.0
+	p.scale_amount_max = 7.0
+	p.color = col
+	_plates.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.6).timeout.connect(func():
+		if is_instance_valid(p):
+			p.queue_free())
 
 
 func _draw_done(res: Dictionary) -> void:
@@ -2007,7 +2404,7 @@ func _draw_done(res: Dictionary) -> void:
 ## body by kind (head and eyes at the front, legs below, tail behind).
 func _aiming() -> bool:
 	return _live and not _turn.is_empty() and need.get("need", "") == "turn" and _turn.get("step", "") in ["target", "part"] \
-		and _turn.get("type", "") != "disarm"
+		and _turn.get("type", "") not in ["disarm", "trick"]
 
 
 func _aim_candidates() -> Array:
@@ -2193,9 +2590,8 @@ func _update_aim() -> void:
 		if _aim_tip.visible:
 			var p: Dictionary = _aim_hover["part"]
 			var tg = _aim_hover["f"]
-			var extra: float = T.severBonusAim if _turn.get("type", "") == "sever" else 0.0
 			_aim_tip.text = "%s%s  ·  %s  ·  %s" % ["" if _turn.get("step", "") == "part" else tg.name + "'s ", p["name"],
-				H.aim_word(R.aim_chance(_turn["f"], tg, p, T, extra)), _part_state(p)]
+				H.aim_word(_aim_pct(_turn["f"], tg, p)), _part_state(p) + _opening_note(_turn["f"], tg, p)]
 			_aim_tip.position = (aim_mouse if aim_mouse is Vector2 else get_viewport().get_mouse_position()) + Vector2(18, 14)
 			_aim_tip.size = Vector2.ZERO
 	if was.get("part") != _aim_hover.get("part") and not _aim_hover.is_empty():
@@ -2235,7 +2631,7 @@ func _on_shade_input(ev: InputEvent) -> void:
 
 func _aim_pick(tg, part: Dictionary) -> void:
 	Sfx.play(self, "swing", -10.0)
-	battle.choose_turn({"type": _turn["type"], "target": tg, "part": part, "partner": _turn.get("partner")})
+	battle.choose_turn({"type": _turn["type"], "target": tg, "part": part, "partner": _turn.get("partner"), "tech": _turn.get("tech")})
 	_resume()
 
 
@@ -2601,6 +2997,11 @@ func _place_barks() -> void:
 	for c in _plates.get_children():
 		if c.has_meta("bark") and is_instance_valid(c):
 			_place_bark(c)
+			for o in _plates.get_children():        # two people talking at once: one under the other
+				if o == c:
+					break
+				if o.has_meta("bark") and Rect2(o.position, o.size).intersects(Rect2(c.position, c.size)):
+					c.position.y = o.position.y + o.size.y + 4.0
 
 
 # ---------------------------------------------------------------- sound, effects, words
@@ -2683,6 +3084,8 @@ func _hit_fx(e: Dictionary) -> void:
 	var names: Array = [fx]
 	if e["kind"] == "crit":
 		names.append("crit")
+	if mv is Dictionary and str(mv.get("qi", "none")) != "none":
+		names.append(str(KF.row("qi", mv.qi).get("fx", "internal")))      # the qi in it shows
 	var flip: bool = att != null and att.side == "enemy"
 	for n in names:
 		var s = HitFX.spawn(_plates, n, at, flip, 1.0)
@@ -2741,7 +3144,7 @@ func run_batch(n: int) -> void:
 				break
 			_batch["i"] += 1
 			var fs = _fighters_from(setup, true)
-			var b = Battle.new({"fighters": fs, "mode": setup["mode"], "terms": setup["terms"], "fire": setup["fire"], "tuning": T, "seed": _rng.randi()})
+			var b = Battle.new({"fighters": fs, "mode": setup["mode"], "terms": setup["terms"], "fire": setup["fire"], "tuning": T, "seed": _rng.randi(), "kungfu": Arena.practice()})
 			var r: Dictionary = b.step(400000)
 			for f in fs:
 				if f.src != null and is_instance_valid(f.src):
@@ -2857,6 +3260,7 @@ func _advance_temple() -> void:
 		# Includes fire, poison, healing and other changes in the temple.
 		f.hp = f.max_hp * d.health()
 		battle.check_fighter(f)
+	battle.flow.watchers = Story.onlookers(sim, battle)
 	if sim.season.ended:
 		battle.result = {"winner": "none", "minutes": battle.minute, "fled": false}
 		return
@@ -2903,6 +3307,7 @@ func _apply_real() -> void:
 		return
 	real["applied"] = true
 	_sync_people()
+	Story.tell(sim, battle)
 	for d in real.engaged:
 		if is_instance_valid(d):
 			d.leave_fight()

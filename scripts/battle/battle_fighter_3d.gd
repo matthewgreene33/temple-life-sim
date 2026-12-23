@@ -27,6 +27,8 @@ var armed := false
 var head_height := 2.0          # world units above the feet where the name plate goes
 var out := ""                   # "", "down", "dead", "fled", "yielded"... (greys the fighter)
 var _parts: Array = []          # MeshInstance3D, one per layer
+var facing := "ally"            # which way the art is turned: "ally" up and right, "enemy" down and left
+var _sheets := {}               # facing -> {rows, grips, joints}
 var _rows := {}                 # anim -> {row, frames, fps}
 var _cols := 5
 var _row_count := 1
@@ -79,22 +81,27 @@ func setup_disciple(body: String, layers: Array, fighter_side: String, has_sword
 	_cols = int(meta["cols"])
 	var rows: Array = meta["rows"]
 	_row_count = rows.size()
+	facing = side
+	for way in ["ally", "enemy"]:
+		_sheets[way] = {"rows": {}, "grips": {}, "joints": {}}
 	for r in rows.size():
-		if rows[r]["facing"] == side:
-			_rows[rows[r]["anim"]] = {"row": r, "frames": int(rows[r]["frames"]), "fps": float(rows[r].get("fps", 12))}
+		_sheets[rows[r]["facing"]].rows[rows[r]["anim"]] = {"row": r, "frames": int(rows[r]["frames"]), "fps": float(rows[r].get("fps", 12))}
+	_rows = _sheets[facing].rows
 	var have: Array = meta["layers"]
 	var bank: RefCounted = DiscipleLook.palettes()
 	var stack: Array = []
 	var g = meta.get("grips", {})
 	if g is Dictionary:
 		for a in g:
-			if (g[a] as Dictionary).has(side):
-				_grips[a] = g[a][side]
+			for way in g[a]:
+				_sheets[way].grips[a] = g[a][way]
 	var jt = meta.get("joints", {})
 	if jt is Dictionary:
 		for a in jt:
-			if (jt[a] as Dictionary).has(side):
-				_joints[a] = jt[a][side]
+			for way in jt[a]:
+				_sheets[way].joints[a] = jt[a][way]
+	_grips = _sheets[facing].grips
+	_joints = _sheets[facing].joints
 	if armed and not sword_spec.is_empty() and not _grips.is_empty():
 		_make_sword(sword_spec)
 	elif armed:
@@ -389,6 +396,55 @@ func face_toward(p: Vector3) -> void:
 	var d := p - position
 	d.y = 0.0
 	_toward = d.normalized() if d.length() > 0.01 else Vector3.ZERO
+	_turn_art()
+
+
+## Someone who has slipped round behind a foe turns to look at them.
+func _turn_art() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if kind != "disciple" or cam == null or _sheets.is_empty():
+		return
+	var across := _toward.dot(cam.global_transform.basis.x.normalized())
+	if absf(across) < 0.25:
+		return
+	var way := "ally" if across > 0.0 else "enemy"
+	if way == facing:
+		return
+	facing = way
+	_rows = _sheets[way].rows
+	_grips = _sheets[way].grips
+	_joints = _sheets[way].joints
+	_show(_cur_anim, _cur_frame)
+
+
+## Walk, leap or be thrown to a new spot. hop: how high the arc goes; up: how high they stay.
+func move_to(p: Vector3, hop := 0.0, up := 0.0) -> void:
+	if not _home_set:
+		_home = position
+		_home_set = true
+	_from = _home
+	_goal = p + Vector3(0, up, 0)
+	_hop = hop
+	_go_t = 0.0
+	_go_time = clampf(_from.distance_to(_goal) / 9.0, 0.18, 0.6)
+
+
+func going() -> bool:
+	return _go_t < _go_time
+
+
+func goal() -> Vector3:
+	return _goal if _go_time > 0.0 else position
+
+
+## One pose, once (an answer, a trick, a fall), then back to the stance.
+func perform(anim: String) -> void:
+	if _held or not _rows.has(anim):
+		return
+	_strike = anim
+	_strike_t = 0.0
+	_step_in = false
+	_show(anim, 0)
 
 
 ## The held stance (a looping animation).
@@ -410,7 +466,13 @@ func _play(anim: String) -> void:
 func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
 	_held = false
 	var anim := ""
-	if kind == "disciple":
+	_step_in = true
+	if kind == "disciple" and str(move.get("anim", "")) in _rows:
+		anim = move.anim          # a technique looks like its pieces
+		var st := str(move.get("stance", ""))
+		if st != "":
+			_stance = st if _rows.has(st) else _stance
+	elif kind == "disciple":
 		var sword: bool = move.get("kind") == "tool" or (armed and str(move.get("kind", "")) != "kungfu")
 		var pool: Array = (SWORD_STRIKES if sword else BARE_STRIKES).filter(func(a): return _rows.has(a))
 		if pool.is_empty():
@@ -510,6 +572,12 @@ func _show(anim: String, frame: int) -> void:
 
 
 var _home := Vector3.ZERO
+var _from := Vector3.ZERO
+var _goal := Vector3.ZERO
+var _hop := 0.0
+var _go_t := 1.0
+var _go_time := 0.0
+var _step_in := true          # strikes step toward the foe; answers do not
 var _home_set := false
 
 
@@ -531,11 +599,15 @@ func _process(delta: float) -> void:
 			_show(_strike, f)
 			# step in toward the foe through the strike and back out at the end
 			var k := float(f) / float(maxi(1, n - 1))
-			step = _toward * sin(k * PI) * (0.6 if kind == "disciple" else 0.9)
+			step = Vector3.ZERO if not _step_in else _toward * sin(k * PI) * (0.6 if kind == "disciple" else 0.9)
 	elif _anim != "" and _rows.has(_anim):
 		var r: Dictionary = _rows[_anim]
 		_t += delta
 		_show(_anim, int(_t * float(r["fps"])) % int(r["frames"]))
+	if _go_t < _go_time:
+		_go_t = minf(_go_time, _go_t + delta)
+		var k := ease(_go_t / _go_time, 0.6)
+		_home = _from.lerp(_goal, k) + Vector3(0, sin(k * PI) * _hop, 0)
 	if out == "fled":
 		_home -= _toward * delta * 2.5
 	_recoil = _recoil.lerp(Vector3.ZERO, clampf(delta * 8.0, 0.0, 1.0))
