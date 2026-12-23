@@ -12,12 +12,16 @@ var facing := "down"
 var anim := "idle"
 var frame := 0
 var playing := true
+var stride_rate := 1.0
 var tint := Color(1, 1, 1, 1)
 var sprite: Sprite3D
 var _clock := 0.0
+var _art := ""
+var _injuries: Array = []
 
 
 func setup(art: String, s: float) -> void:
+	_art = art
 	sheet = CustomMonsters.sheet(art)
 	sprite = Sprite3D.new()
 	sprite.centered = false
@@ -50,6 +54,13 @@ func setup(art: String, s: float) -> void:
 	_refresh()
 
 
+func set_injuries(parts: Array) -> void:
+	var keys: Array = CustomMonsters.severed_keys(parts)
+	if keys != _injuries and sprite != null:
+		_injuries = keys
+		sprite.texture = CustomMonsters.injury_texture(_art, keys)
+
+
 func play(anim_name: String, restart := false) -> void:
 	playing = true
 	if anim_name == anim and not restart:
@@ -73,7 +84,7 @@ func _process(delta: float) -> void:
 		return
 	if playing:
 		var fps: float = CustomMonsters.cell(sheet, anim, facing, frame)["fps"]
-		_clock += delta
+		_clock += delta * (stride_rate if anim=="move" else 1.0)
 		if fps > 0.0 and _clock >= 1.0 / fps:
 			_clock = 0.0
 			frame += 1

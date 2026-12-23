@@ -141,3 +141,30 @@ func test_repeated_chore_steps_report_as_one_line() -> void:
 	assert_eq(lines.size() - n0, 1, "four dustings, one line")
 	assert_true(lines.back().contains("4 times"), "that says how many: " + str(lines.back()))
 	H.stop(sim)
+
+
+func test_failed_walk_cannot_complete_remote_action() -> void:
+	var sim = H.start(tree,4242)
+	var d = sim.law.investigator
+	d._abort()
+	d.tile = d.bed_tile
+	var completed := []
+	d.plan = [{"walk":Vector2i(-1,-1)},{"call":func(): completed.append("unreachable")}]
+	d._next_step()
+	assert_true(d.path.is_empty())
+	assert_true(d.plan.is_empty(),"unreachable walk cancels dependent plan")
+	assert_true(completed.is_empty())
+	d.plan = [{"walk":d.tile},{"call":func(): completed.append("already there")}]
+	d._next_step()
+	d._next_step()
+	assert_eq(completed,["already there"],"already at legitimate destination is not failure")
+	var t = sim.law.judge
+	t._abort()
+	t.tile = d.tile
+	d.plan = [d._approach_step(t.tile,t,"test approach",1),{"call":func(): completed.append("remote conversation")}]
+	d._next_step()
+	t.tile = sim.map.GATE_INSIDE
+	d._next_step()
+	assert_eq(completed,["already there"],"moving target cannot trigger stale arrival")
+	assert_true(d.plan.is_empty())
+	H.stop(sim)

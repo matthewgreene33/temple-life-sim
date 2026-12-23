@@ -3,7 +3,8 @@ extends Node
 ## cats" or "comes back with a stray dog" now put a real animal on the map.
 ##
 ##   adopt(keeper, pet_text, pet_name)   a pet that follows its keeper, sleeps by their bed, mourns them
-##   visit(kind, tile, minutes, n)      animals that come for a while (cats for a string game, a cricket)
+##   visit(kind, tile, minutes, n)      temporary wildlife (e.g. crickets)
+##   begin_cat_play / finish_cat_play  interaction with a specific living temple cat
 ##   on_owner_died(d)                   the pet waits by the body, then becomes a temple animal
 ## Two temple cats live in the courtyard from day one. Beasts can kill animals; anything can die.
 ##
@@ -44,23 +45,116 @@ func adopt(keeper, pet_text: String, pet_name: String):
 	var old = pet_of(keeper)
 	if old != null:
 		return old
-	var kind: String = KIND_OF.get(pet_text, "cat")
-	var a = _spawn(kind, keeper.tile, pet_name)
-	a.owner_id = keeper.id
-	return a
+	if not KIND_OF.has(pet_text) or keeper.dead or keeper.gone:
+		return null
+	var animal = _spawn(KIND_OF[pet_text],keeper.tile,pet_name)
+	return _bond(animal,keeper,pet_text,pet_name)
 
 
-## Animals that come for a while and then wander off: cats for a string game, a cricket, a crane.
+func _bond(animal,keeper,pet_text: String,pet_name: String):
+	animal.owner_id = keeper.id
+	animal.leave_at = 0.0
+	animal.pet_name = pet_name
+	animal.seeker = -1
+	if keeper.mind != null:
+		keeper.mind.pet = pet_text
+	return animal
+
+
+func nearby(a,d) -> bool:
+	return is_instance_valid(a) and a in all and not d.dead and not d.gone and a.tile.distance_to(d.tile)<=2.0 and sim.map.in_view(a.tile,d.tile)
+
+
+func begin_search(d,minutes: float) -> void:
+	var wanted: String = d.mind._wanted_pet()
+	if not KIND_OF.has(wanted) or pet_of(d)!=null:
+		return
+	for a in all:
+		if a.seeker==d.id:
+			a.seeker = -1
+	var t := _open_tile_near(d.tile,2)
+	if t.x<0 or not sim.map.in_view(t,d.tile):
+		return
+	var animal = _spawn(KIND_OF[wanted],t,"")
+	animal.anchor = d.tile
+	animal.seeker = d.id
+	animal.leave_at = sim.total_minutes+minutes+10.0
+
+
+func finish_search(d,pet_name: String):
+	if pet_of(d)!=null:
+		return null
+	var wanted: String = d.mind._wanted_pet()
+	for a in all:
+		if a.seeker==d.id and a.leave_at>sim.total_minutes and a.kind==KIND_OF.get(wanted,"") and nearby(a,d):
+			return _bond(a,d,wanted,pet_name)
+	return null
+
+
+func practise(d) -> bool:
+	var pet = pet_of(d)
+	if not nearby(pet,d) or d.is_down() or d.asleep or d.fight!=null:
+		return false
+	pet.lessons += 1
+	pet.stay_until = sim.total_minutes + minf(3.0,pet.lessons)
+	return true
+
+
+## Find an actual available temple cat. A pastime cannot summon new cats.
+func cat_play_spot(d) -> Vector2i:
+	var best:=Vector2i(-1,-1)
+	var distance:=INF
+	for a in all:
+		if not a.temple or a.kind!="cat" or (a.busy_until>sim.total_minutes and a.playmate_id!=d.id):
+			continue
+		for off in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var tile: Vector2i=a.tile+off
+			if not sim.map.walkable(tile) or not sim.map.in_view(tile,a.tile):
+				continue
+			var path: Array=sim.map.find_path(d.tile,tile)
+			if (tile==d.tile or not path.is_empty()) and path.size()<distance:
+				best=tile
+				distance=path.size()
+	return best
+
+
+func has_playable_cat(d) -> bool:
+	return all.any(func(a):return a.temple and a.kind=="cat" and (a.busy_until<=sim.total_minutes or a.playmate_id==d.id))
+
+
+func begin_cat_play(d,minutes: float) -> bool:
+	for a in all:
+		if a.playmate_id==d.id:
+			a.playmate_id=-1
+			a.busy_until=0.0
+	for a in all:
+		if a.temple and a.kind=="cat" and a.busy_until<=sim.total_minutes and nearby(a,d):
+			a.anchor=d.tile
+			a.busy_until=sim.total_minutes+minutes+3.0
+			a.playmate_id=d.id
+			if not d.plan.is_empty() and d.plan.front().has("act"):
+				d.plan.front()["face"]=a.tile
+			return true
+	return false
+
+
+## Completion must involve the same living cat, still actually present.
+func finish_cat_play(d):
+	for a in all:
+		if a.playmate_id!=d.id:
+			continue
+		a.playmate_id=-1
+		a.busy_until=0.0
+		if a.temple and a.kind=="cat" and nearby(a,d):
+			return a
+	return null
+
+
+## Temporary wildlife encounter (not a replacement for dead temple cats).
 func visit(kind: String, near: Vector2i, minutes: float, n: int = 1) -> void:
-	# Temple cats come first if the game is cats.
-	var need := n
-	if kind == "cat":
-		for a in all:
-			if a.temple and a.kind == "cat" and need > 0:
-				a.anchor = near
-				a.busy_until = sim.total_minutes + minutes
-				need -= 1
-	for i in need:
+	if kind=="cat":
+		return
+	for i in n:
 		var t := _open_tile_near(near, 2)
 		if t.x < 0:
 			return
@@ -75,7 +169,8 @@ func on_owner_died(d) -> void:
 		return
 	p.mourning_until = sim.total_minutes + 1440.0
 	p.anchor = d.tile
-	sim.log_event("%s's %s %s lies down beside the body and will not move." % [sim.link(d), p.kind, p.pet_name], true)
+	p.stay_until = 0.0
+	p.waiting = false
 
 
 func step(m: float) -> void:
@@ -91,9 +186,12 @@ func step(m: float) -> void:
 			continue
 		if a.mourning_until > 0.0 and sim.total_minutes >= a.mourning_until:
 			a.mourning_until = 0.0
+			var keeper = sim.by_id.get(a.owner_id)
+			if keeper != null and keeper.mind != null:
+				keeper.mind.pet = ""
 			a.owner_id = -1
 			a.temple = true   # the temple keeps it
-			sim.log_event("%s the %s has stopped waiting. The temple feeds it now." % [a.pet_name if a.pet_name != "" else "The", a.kind], true)
+			sim.log_event("%s the %s joins the temple animals." % [a.pet_name if a.pet_name != "" else "The", a.kind], true)
 		# A beast in the temple: small animals in its way don't survive.
 		if beast != null and beast.state == "hunting" and absi(beast.tile.x - a.tile.x) + absi(beast.tile.y - a.tile.y) <= 1:
 			if rng.randf() < 0.08 * mins:
@@ -105,7 +203,14 @@ func step(m: float) -> void:
 func _killed(a, by_text: String) -> void:
 	var keeper = sim.by_id.get(a.owner_id) if a.owner_id >= 0 else null
 	var who: String = a.pet_name if a.pet_name != "" else "a %s" % a.kind
-	if keeper != null and not keeper.get("dead"):
+	if keeper != null and keeper.mind != null:
+		keeper.mind.pet = ""
+		var goal: Dictionary = keeper.mind.ambition
+		if goal.get("id","")=="raise_animal" and goal.get("step",0)==1:
+			goal.step = 0
+			goal.count = 0
+			goal.method = "search_for_animal"
+	if keeper != null and not keeper.dead and not keeper.asleep and not keeper.is_down() and nearby(a,keeper):
 		keeper.mood = maxf(-1.0, keeper.mood - 0.45)
 		keeper.add_memory("%s killed %s, my %s." % [by_text.capitalize(), a.pet_name, a.kind], 1.0)
 		keeper.say("No! %s!" % a.pet_name)
@@ -158,21 +263,33 @@ class Animal extends Node2D:
 	var anchor := Vector2i.ZERO  # where it hangs around when not following anyone
 	var target := Vector2.ZERO
 	var busy_until := 0.0
+	var playmate_id := -1
 	var leave_at := 0.0
 	var mourning_until := 0.0
+	var waiting := false
+	var seeker := -1
+	var lessons := 0
+	var stay_until := 0.0
+	var steps_left := 0.0
 	var coat := Color.WHITE
 	var seed_off := 0.0
 	var _moving := false
 	var _t := 0.0
 	var _wander_at := 0.0
 
-	func think(_mins: float) -> void:
+	func think(mins: float) -> void:
+		steps_left = minf(1.0,steps_left) + mins*(1.0 if kind in ["frog","cricket"] else 3.0)
 		var keeper = sim.by_id.get(owner_id) if owner_id >= 0 else null
 		if mourning_until > 0.0:
 			_go(anchor, 0)
+			if not waiting and tile==anchor and keeper!=null and keeper.dead and not keeper.gone:
+				waiting = true
+				sim.log_event("%s the %s settles beside %s’s body." % [pet_name,kind,sim.link(keeper)],true)
+			return
+		if sim.total_minutes<stay_until:
 			return
 		if keeper != null and not keeper.get("dead"):
-			if not keeper.visible:
+			if keeper.gone or not keeper.visible:
 				_go(keeper.bed_tile, 1)   # keeper away: wait by their bed
 			elif keeper.asleep:
 				_go(keeper.bed_tile, 1)
@@ -182,6 +299,7 @@ class Animal extends Node2D:
 		if busy_until > sim.total_minutes or leave_at > 0.0:
 			_go(anchor, 1)
 			return
+		playmate_id=-1
 		if sim.total_minutes >= _wander_at:
 			_wander_at = sim.total_minutes + mgr.rng.randf_range(10.0, 40.0)
 			anchor = mgr._open_tile_near(anchor if temple else tile, 4)
@@ -190,9 +308,15 @@ class Animal extends Node2D:
 	func _go(t: Vector2i, slack: int) -> void:
 		if absi(t.x - tile.x) + absi(t.y - tile.y) <= slack:
 			return
-		var to := t + Vector2i(1, 0) if sim.map.walkable(t + Vector2i(1, 0)) else t
-		tile = to
-		target = sim.map.tile_center(to) + Vector2(fmod(seed_off * 7.0, 10.0) - 5.0, 6.0)
+		if not sim.map.walkable(t) or not sim.map.walkable(tile):
+			return
+		var path: Array = sim.map.find_path(tile,t)
+		for next in path:
+			if steps_left<1.0 or tile.distance_to(t)<=slack or (sim.env!=null and sim.env.is_burning(next)):
+				break
+			tile = next
+			steps_left -= 1.0
+		target = sim.map.tile_center(tile) + Vector2(fmod(seed_off * 7.0, 10.0) - 5.0, 6.0)
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -225,6 +349,8 @@ class Animal extends Node2D:
 				_fox(o)
 			"goat":
 				_goat(o)
+		if stay_until>0.0 and sim!=null and sim.total_minutes<stay_until:
+			draw_arc(Vector2(0,-3),10,0,TAU,24,Color(0.96,0.81,0.35,0.75),1.0)
 		if pet_name != "" and mourning_until <= 0.0:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2(scale.x, 1.0))   # keep the name readable when flipped
 			draw_string(ThemeDB.fallback_font, Vector2(-30, -22), pet_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 9, Color(1, 0.95, 0.8, 0.85))

@@ -12,10 +12,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var filter := ""
+	var filters: Array[String] = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--filter="):
-			filter = a.trim_prefix("--filter=")
+			filters.append(a.trim_prefix("--filter="))
 	var files := _find_tests(TEST_DIR)
 	files.sort()
 	var passed := 0
@@ -30,7 +30,7 @@ func _run() -> void:
 		var names: Array = []
 		for m in script.get_script_method_list():
 			var n: String = m["name"]
-			if n.begins_with("test_") and not names.has(n) and (filter == "" or filter in path or filter in n):
+			if n.begins_with("test_") and not names.has(n) and (filters.is_empty() or filters.any(func(f): return f in path or f in n)):
 				names.append(n)
 		for n in names:
 			var tc = script.new()

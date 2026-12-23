@@ -417,34 +417,56 @@ func strike(move: Dictionary, rng: RandomNumberGenerator) -> String:
 			return ""
 		anim = pool[rng.randi() % pool.size()]
 	elif kind == "beast":
-		for a in ["scythe", "move"]:
-			if _rows.has(a):
-				anim = a
-				break
+		anim = beast_attack_animation(move, _rows.keys())
 	_strike = anim
 	_strike_t = 0.0
 	if anim != "":
 		_show(anim, 0)
 	if kind == "flat" and _beast != null:
 		if _beast.has_method("play_attack"):
-			_beast.play_attack(null)
+			_beast.play_attack(null, move)
 		elif _beast.get("art") != null:
 			_beast.art.play_attack(null, move, rng)
 	return anim
+
+
+## The move is the real resolved beast technique, not a generic locomotion
+## pose. Never choose a walk cycle to stand in for a bite or constriction.
+static func beast_attack_animation(move: Dictionary, available: Array) -> String:
+	var explicit: String = str(move.get("anim", ""))
+	if explicit != "" and explicit in available:
+		return explicit
+	var needs: String = str(move.get("needs", ""))
+	var candidates: Array = ["bite", "crush"] if needs in ["head", "mouth"] else ["crush", "bite"]
+	if needs == "arm":
+		candidates = ["scythe", "praying"]
+	for name in candidates:
+		if name in available:
+			return name
+	for name in ["scythe", "praying"]:
+		if name in available:
+			return name
+	return ""
 
 
 ## Freezes the strike under way (or starts one) at the wind-up, just before the blow lands,
 ## for the close-up while the defender chooses a reaction.
 func hold_windup(move: Dictionary, rng: RandomNumberGenerator) -> void:
 	var anim := _strike if _strike != "" else strike(move, rng)
-	_held = anim != ""
-	if _held:
+	_held = anim != "" or (kind == "flat" and _beast != null)
+	if not anim.is_empty():
 		_strike_t = _windup_time(anim)
+		var r: Dictionary = _rows[anim]
+		_show(anim, mini(int(r.frames) - 1, int(_strike_t * float(r.fps))))
+	elif kind == "flat" and _beast != null and _beast.has_method("hold_attack"):
+		_beast.hold_attack()
 
 
 ## Lets a held wind-up swing through.
 func release_windup() -> void:
 	_held = false
+	if kind == "flat" and _beast != null and _beast.has_method("release_attack"):
+		_beast.release_attack()
 
 
 func _windup_time(anim: String) -> float:
@@ -654,3 +676,18 @@ func art_box() -> Dictionary:
 		if ar.has_area():
 			box = ar
 	return {"box": box, "pivot": _quad["pivot"], "px": _quad["px"]}
+
+
+func anatomical_region(cam: Camera3D, key: String) -> Dictionary:
+	if kind != "flat" or _beast == null or not is_instance_valid(_beast):
+		return {"supported":false}
+	var art = _beast.get("_art")
+	if art == null or not art.has_method("anatomical_region"):
+		return {"supported":false}
+	var region: Dictionary = art.anatomical_region(key)
+	if region.get("supported",false) and region.rect.has_area():
+		var box: Rect2 = region.rect
+		var a := cell_point(cam,box.position)
+		var b := cell_point(cam,box.end)
+		region.rect = Rect2(a,b-a).abs()
+	return region

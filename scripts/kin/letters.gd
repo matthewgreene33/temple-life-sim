@@ -6,6 +6,7 @@ extends RefCounted
 ## pressure. Some letters make people leave. Letters are objects: they sit in the chest as an item,
 ## can be snooped on, stolen from the porter's bag, forged by a schemer, or lost in the rain.
 
+const PORTER_BAG := "post:porter_bag"
 const PORTER_MINUTE := 600.0          # Hour of the Snake
 const KINDS := ["ill", "visit", "harvest", "debt", "marriage", "money", "funeral", "pressure", "gift"]
 const WEIGHTS := [10, 8, 8, 9, 3, 8, 2, 10, 14]
@@ -98,6 +99,14 @@ func compose(d, kind := "", extra := {}) -> Dictionary:
 		"amount": amount, "forged_by": int(extra.get("forged_by", -1)), "state": "bag", "read_by": {},
 		"day": sim.day(), "item": null}
 	_next_id += 1
+	# The object exists even while it is off the mountain in the porter's bag.
+	sim.item_world.add_container(PORTER_BAG,"merchant",-1,{"name":"porter's letter bag"})
+	var it := {"id":_item_id,"name":"letter from %s" % who,"value":1,"owner":d.id,
+		"mark":"a family seal","location":"in the porter's bag","missed":false,"letter_id":l.id,"awaiting_delivery":true}
+	_item_id += 1
+	if not sim.register_legacy_item(it,PORTER_BAG):
+		return {}
+	l.item = it
 	all.append(l)
 	bag.append(l)
 	return l
@@ -181,6 +190,8 @@ func nudge() -> void:
 		return
 	var d = people[rng.randi_range(0, people.size() - 1)]
 	var l := compose(d)
+	if l.is_empty():
+		return
 	bag.erase(l)
 	kin.feed("(Nudge) A runner comes up with an urgent letter for %s." % kin.link(d), true)
 	_deliver(l)
@@ -210,8 +221,9 @@ func _porter() -> void:
 	var rain: bool = wx != null and wx.has_method("is_raining") and wx.is_raining()
 	for l in arriving:
 		var d = sim.by_id.get(l["to"])
-		if rng.randf() < (0.15 if rain else 0.03):
+		if rng.randf() < (0.15 if rain else 0.03) and sim.item_world.contains(l.item.item_id,PORTER_BAG) and sim.item_world.destroy(l.item.item_id,"rain ruined the letter"):
 			l["state"] = "lost"
+			l.item.location = "lost to rain"
 			kin.feed("One letter in the porter's bag is a soggy lump. The ink has run. It was for %s." % (d.short_name() if d != null else "someone"), true)
 			continue
 		if d == null or not kin.present(d):
@@ -220,8 +232,8 @@ func _porter() -> void:
 			continue
 		if _intercepted(l, d):
 			continue
-		names.append(d.short_name())
-		_deliver(l)
+		if _deliver(l):
+			names.append(d.short_name())
 	if not names.is_empty():
 		kin.notice("letters", "LETTERS", "the Gatekeeper", "LETTERS came today for: %s. Collect at the gate. Porter say his knees is finish." % ", ".join(PackedStringArray(names)))
 
@@ -229,46 +241,48 @@ func _porter() -> void:
 ## A schemer with a grudge lifts the letter out of the porter's bag.
 func _intercepted(l: Dictionary, d) -> bool:
 	for s in sim.cast:
-		if s == d or not kin.able(s):
+		if s == d or not kin.able(s) or s.asleep or s.carrying != null or sim.crime.dist(s.tile,sim.map.GATE_INSIDE) > 2 or not sim.map.in_view(s.tile,sim.map.GATE_INSIDE):
 			continue
 		var g: float = float(s.rel_to(d.id)["grudge"])
 		if g < 0.5 or kin.tv(s, "honesty") > 0.35:
 			continue
-		if rng.randf() < 0.25 + 0.3 * kin.tv(s, "curiosity"):
+		if rng.randf() < 0.25 + 0.3 * kin.tv(s,"curiosity") and sim.item_world.move_from(l.item.item_id,PORTER_BAG,sim.item_world.pouch_of(s.id),s.id,"steal"):
 			l["state"] = "stolen"
 			l["read_by"][s.id] = true
-			_make_item(l, s, "kept in %s's sleeve" % s.short_name())
+			s.carrying = l.item
+			l.item.location = "carried by " + s.short_name()
 			kin.memo(s, "Took %s's letter from the porter's bag. It says: %s" % [d.short_name(), l["text"]], 0.8)
 			kin.feed("%s slips %s's letter out of the porter's bag while he drinks his tea." % [kin.link(s), kin.link(d)], false)
 			return true
 	return false
 
 
-func _make_item(l: Dictionary, owner, where: String) -> void:
-	var it := {"id": _item_id, "name": "letter from %s" % l["from"], "value": 1, "owner": owner.id,
-		"mark": "a family seal", "location": where, "missed": false, "letter_id": l["id"]}
-	_item_id += 1
-	l["item"] = it
-	if owner.id == l["to"]:
-		owner.items.append(it)
-		sim.items.append(it)
-
-
 # ---------------------------------------------------------------- reading a letter
 
-func _deliver(l: Dictionary) -> void:
+## The existing porter delivery represents a logistics transfer, not a claimed
+## walked route. Reading and family effects only follow successful delivery.
+func _deliver(l: Dictionary) -> bool:
 	var d = sim.by_id.get(l["to"])
-	if d == null:
-		return
+	if d == null or not kin.present(d) or l.get("state") != "bag" or l.get("item") == null:
+		return false
+	var it: Dictionary = l.item
+	var dst: String = sim.item_world.chest_of(d.id)
+	if sim.wardrobe.used(d) >= sim.wardrobe.CAPACITY or not sim.item_world.move_from(it.item_id,PORTER_BAG,dst,d.id,"delivery"):
+		if sim.item_world.contains(it.item_id,PORTER_BAG) and l not in bag:
+			bag.append(l)
+		return false
+	bag.erase(l)
+	it.location = "chest"
+	it.awaiting_delivery = false
 	l["state"] = "read"
 	l["read_by"][d.id] = true
 	kin.st(d)["letters_in"].append(l["id"])
-	_make_item(l, d, "chest")
 	kin.memo(d, "Letter from %s: %s" % [l["from"], l["text"]], 0.7)
 	if l["forged_by"] >= 0:
-		_read_forgery(l, d)
-		return
-	_effects(l, d)
+		_read_forgery(l,d)
+	else:
+		_effects(l,d)
+	return true
 
 
 func _effects(l: Dictionary, d) -> void:
@@ -600,7 +614,7 @@ func _snoops() -> void:
 		var v = victims[rng.randi_range(0, victims.size() - 1)]
 		var lid: int = kin.st(v)["letters_in"].back()
 		for l in all:
-			if l["id"] == lid and not l["read_by"].has(s.id):
+			if l["id"] == lid and not l["read_by"].has(s.id) and s.tile == v.bed_tile and l.get("item") != null and sim.item_world.contains(l.item.item_id,sim.item_world.chest_of(v.id)):
 				l["read_by"][s.id] = true
 				kin.memo(s, "Read %s's letter in the dark: %s" % [v.short_name(), l["text"]], 0.6)
 				kin.feed("%s reads %s's letter by moonlight while they sleep." % [kin.link(s), kin.link(v)], false)
@@ -623,6 +637,8 @@ func _forgers_daily() -> void:
 			if float(s.rel[oid]["grudge"]) >= 0.6 and rng.randf() < 0.12 + 0.2 * kin.tv(s, "pride"):
 				var l := compose(o, "forged", {"forged_by": s.id,
 					"text": "Come home AT ONCE. Your mother is dying and asks for you. Do not delay one day."})
+				if l.is_empty():
+					continue
 				forgeries[s.id] = l
 				kin.memo(s, "Forged a letter to send %s down the mountain." % o.short_name(), 1.0)
 				kin.feed("%s practises another family's handwriting late at night. A letter for %s goes into the porter's bag." % [kin.link(s), kin.link(o)], false)

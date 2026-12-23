@@ -216,3 +216,65 @@ func test_obligations_replay_reserved_coin() -> void:
 	assert_eq(restored.mode.player.coins,before-1)
 	assert_eq(restored.conversations.obligations.jobs,expected)
 	H.stop(restored)
+
+
+func test_physical_custody_and_animal_state_affect_save_check() -> void:
+	var sim = H.start(tree,819)
+	var d = sim.cast.filter(func(x):return x.role=="outer")[0]
+	var f0 := SeasonSave.fingerprint(sim)
+	var bucket: Dictionary = sim.gear.make("bucket")
+	sim.gear.hands[d.id] = bucket
+	assert_ne(SeasonSave.fingerprint(sim),f0,"carried gear affects replay integrity")
+	var f1 := SeasonSave.fingerprint(sim)
+	bucket["garden_water"] = 3
+	assert_ne(SeasonSave.fingerprint(sim),f1,"the water in the bucket affects replay integrity")
+	var f2 := SeasonSave.fingerprint(sim)
+	var pet = sim.animals.adopt(d,"stray cat","Momo")
+	assert_not_null(pet)
+	assert_ne(SeasonSave.fingerprint(sim),f2,"the pet affects replay integrity")
+	H.stop(sim)
+
+
+func test_world_memory_nested_save_replaces_without_losing_history() -> void:
+	var path := DIR + "/nested world/world_memory.json"
+	var mem=WorldMemory.new()
+	mem.seasons_played=1
+	mem.season_names=["First"]
+	assert_eq(mem.save_to(path),OK)
+	assert_eq(WorldMemory.load_from(path).season_names,["First"])
+	mem.seasons_played=2
+	mem.season_names.append("Second")
+	assert_eq(mem.save_to(path),OK)
+	var loaded=WorldMemory.load_from(path)
+	assert_eq(loaded.seasons_played,2)
+	assert_eq(loaded.season_names,["First","Second"])
+	assert_false(FileAccess.file_exists(path+".tmp"))
+
+
+func test_outdoor_robe_excursion_replays_from_player_journal() -> void:
+	var sim := H.start(tree, 4242)
+	var p = sim.mode.player
+	assert_eq(p.tile,p.bed_tile)
+	sim.set_speed(4)
+	sim.mode.act("wardrobe",["wear",-1])
+	assert_false(sim.gear.robes.has(p.id))
+	sim.mode._order({"kind":"walk","tile":sim.map.BOARD_FRONT})
+	# Drive real player frames rather than assigning an outdoor tile.
+	for i in 2000:
+		sim._process(0.05)
+		sim.mode._process(0.05)
+		if sim.law.robe_excursions.has(p.id):
+			break
+	assert_false(sim.map.is_indoor_floor(p.tile),"player physically walked out of the dormitory")
+	assert_true(sim.law.robe_excursions.has(p.id),"minute sampling records the outdoor excursion")
+	var expected: Dictionary = sim.law.robe_excursions.duplicate(true)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SeasonSave.snapshot(sim)))
+	H.stop(sim)
+	MainScript._pending_load = data
+	var restored := H.start(tree, 1)
+	while restored.replaying:
+		restored._replay_chunk()
+	assert_eq(restored.law.robe_excursions,expected)
+	assert_eq(SeasonSave.fingerprint(restored),str(data.check),"active excursion replays exactly")
+	assert_false(restored.gear.robes.has(restored.mode.player.id))
+	H.stop(restored)

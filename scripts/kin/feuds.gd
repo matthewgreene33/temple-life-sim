@@ -577,8 +577,9 @@ func on_reply_sent(l: Dictionary, d) -> void:
 		return
 	var accept := rng.randf() < 0.65 - 0.4 * float(f["intensity"])
 	var ans: Dictionary = kin.letters.compose(d, "marriage_answer", {"text": "About the marriage with the %s: %s" % [f["b"] if d.surname == f["a"] else f["a"], "after much shouting, yes." if accept else "never. Do not ask again."]})
-	ans["accept"] = accept
-	ans["feud_key"] = key
+	if not ans.is_empty():
+		ans["accept"] = accept
+		ans["feud_key"] = key
 
 
 # ---------------------------------------------------------------- watch-mode nudge

@@ -184,6 +184,16 @@ func test_training_burns_hunger_and_a_full_stomach_helps() -> void:
 	var full: float = gain.call(0.05)
 	var normal: float = gain.call(0.5)
 	var empty: float = gain.call(0.9)
+	assert_true(is_equal_approx(empty / normal, 0.3))
+	assert_true(is_equal_approx(full / normal, 1.3))
+	var mood_after := func(h: float) -> float:
+		d.hunger = h
+		d.mood = 0.0
+		d._trained()
+		return d.mood
+	var hungry: float = mood_after.call(0.6)
+	assert_true(hungry < 0.0 and mood_after.call(0.9) < hungry)
+	assert_true(mood_after.call(0.1) > 0.0)
 	assert_true(full > normal and normal > empty, "full %.6f > normal %.6f > empty %.6f" % [full, normal, empty])
 	H.stop(sim)
 
@@ -320,15 +330,22 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 		enc.vessels.erase(v)
 		if v["kind"] == "tool":
 			p.items.erase(v["item"])
+			sim.item_world.destroy(v.item.item_id,"fixture cleanup")
 		sim.gear.hands[p.id] = sim.gear.make("broom")
 	assert_has(kinds, "tool", "sometimes it goes into the broom")
 	assert_false(kinds.has("blade"), "no blade, so never into a blade")
 	# The broom vessel is contraband; Elders take it away.
 	var v2: Dictionary = enc.seal_into_vessel(b, p)
-	while v2["kind"] != "tool":
+	for attempt in 64:
+		if v2.kind == "tool":
+			break
 		enc.vessels.erase(v2)
 		sim.gear.hands[p.id] = sim.gear.make("broom")
 		v2 = enc.seal_into_vessel(b, p)
+	if v2.kind != "tool":
+		assert_eq(v2.kind,"tool")
+		H.stop(sim)
+		return
 	assert_true(p.items.has(v2["item"]), "you now own a broom with a beast in it")
 	assert_eq(enc.vessels_for(p).size(), 1, "and could try to unseal it")
 	# Unsealing: needs a talisman, works with learning, and lets the beast out.
@@ -336,6 +353,8 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 	assert_eq(enc.try_unseal(p, v2), "no_talisman", "no talisman, no unsealing")
 	p.skills["scripture"] = 1.0
 	p.skills["breathing"] = 1.0
+	var arrivals = sim.chronicle.counts.get("beast_arrives",0)
+	var notices = sim.notices.size()
 	var res := ""
 	for i in 8:
 		if sim.rituals.talismans_of(p) < 1:
@@ -345,6 +364,10 @@ func test_partial_seals_weaken_and_beasts_seal_into_things() -> void:
 			break
 	assert_eq(res, "freed", "a learned unsealer frees it")
 	assert_not_null(sim.combat.beast, "the beast is loose again")
+	assert_eq(sim.combat.beast.tile,p.tile)
+	assert_eq(sim.chronicle.counts.get("beast_arrives",0),arrivals)
+	assert_eq(sim.chronicle.counts.get("beast_unsealed",0),1)
+	assert_eq(sim.notices.size(),notices)
 	sim.combat._remove_beast()
 	H.stop(sim)
 
@@ -354,10 +377,27 @@ func test_elders_confiscate_sealed_contraband() -> void:
 	var enc = sim.combat._get_encounter()
 	var d = sim.cast.filter(func(x): return x.role == "outer")[0]
 	var it: Dictionary = enc._vessel_item(d, "Broom (the Ash Toad sealed inside)", "Ash Toad", true)
+	var v := {"kind":"tool","holder":d.id,"item":it,"beast":"Ash Toad"}
+	enc.vessels.append(v)
+	var elder = sim.law.judge
+	for e in sim.cast:
+		if e.role in ["elder","prior"]:
+			e.asleep = true
+	elder._abort()
+	elder.tile = sim.map.GATE_INSIDE
+	d.tile = d.bed_tile
 	for i in 30:
 		enc.check_contraband()
-	assert_false(d.items.has(it), "the Elders took the rattling broom")
-	assert_eq(it["location"], "Elders' strongroom", "into the strongroom")
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.worn_by(d.id)))
+	assert_eq(enc.try_unseal(elder,v),"unavailable")
+	elder.tile = d.tile
+	for i in 30:
+		enc.check_contraband()
+	assert_false(d.items.has(it))
+	assert_true(sim.item_world.contains(it.item_id,sim.item_world.worn_by(elder.id)))
+	assert_eq(enc._vessel_spot(v),elder.tile)
+	assert_eq(enc.try_unseal(d,v),"unavailable")
+	assert_true(sim.item_world.integrity_errors().is_empty())
 	H.stop(sim)
 
 
@@ -497,3 +537,68 @@ func test_every_temple_has_places_for_every_chore() -> void:
 				problems.append("seed %d: no %s to dust" % [seed_in, r])
 		H.stop(sim)
 	assert_true(problems.is_empty(), "chore places: %s" % str(problems.slice(0, 8)))
+
+
+func test_pet_follows_paths_learns_stay_and_leaves_no_ghost() -> void:
+	var sim = H.start(tree,55)
+	var d = sim.cast.filter(func(x): return x.role=="outer").front()
+	var zoo = sim.animals
+	d._abort()
+	d.tile = sim.map.BOARD_FRONT
+	var pet = zoo.adopt(d,"stray cat","Lantern")
+	assert_eq(d.mind.pet,"stray cat")
+	assert_eq(zoo.adopt(d,"stray dog","Thunder"),pet)
+	var start: Vector2i = pet.tile
+	d.tile = sim.map.GATE_INSIDE
+	assert_false(zoo.practise(d))
+	pet.think(1.0)
+	assert_true(pet.tile.distance_to(start)<=3.0)
+	assert_true(pet.tile!=d.tile)
+	for i in 100:
+		pet.think(1.0)
+	assert_true(zoo.nearby(pet,d))
+	for i in 3:
+		assert_true(zoo.practise(d))
+	assert_eq(pet.lessons,3)
+	var wait_at = pet.tile
+	d.tile = start
+	pet.think(1.0)
+	assert_eq(pet.tile,wait_at)
+	sim.total_minutes+=4
+	pet.think(1.0)
+	assert_true(pet.tile!=wait_at)
+	var view = preload("res://scripts/render/diorama_view.gd").new()
+	sim.add_child(view)
+	view.setup(sim)
+	view.vp = SubViewport.new()
+	view.add_child(view.vp)
+	view._sync_animals()
+	var id = pet.get_instance_id()
+	assert_eq(view.animal_views[id].pose.pet_name,"Lantern")
+	assert_eq(view.animal_views.size(),zoo.all.size())
+	zoo._killed(pet,"a beast")
+	view._sync_animals()
+	assert_false(view.animal_views.has(id))
+	assert_eq(d.mind.pet,"")
+	assert_eq(zoo.pet_of(d),null)
+	H.stop(sim)
+
+
+func test_pet_search_bonds_with_the_same_live_animal_only() -> void:
+	var sim = H.start(tree,55)
+	var zoo = sim.animals
+	var d = sim.cast.filter(func(x): return x.role=="outer").front()
+	d.tile = sim.map.BOARD_FRONT
+	assert_eq(zoo.finish_search(d,"Dumpling"),null)
+	for i in 10:
+		zoo.begin_search(d,40)
+		if zoo.all.any(func(a): return a.seeker==d.id):
+			break
+	var pet = zoo.all.filter(func(a): return a.seeker==d.id).front()
+	pet.think(1.0)
+	var count = zoo.all.size()
+	assert_eq(zoo.finish_search(d,"Dumpling"),pet)
+	assert_eq(zoo.all.size(),count)
+	assert_eq(pet.leave_at,0.0)
+	assert_eq(pet.pet_name,"Dumpling")
+	H.stop(sim)

@@ -144,6 +144,12 @@ func wanted_topic(speaker, other) -> String:
 
 
 func wanted_person(speaker, conversations):
+	var debtor = conversations.obligations.debtor(speaker,conversations)
+	if debtor != null:
+		return debtor
+	var friend = conversations.history.wanted(speaker,conversations)
+	if friend != null:
+		return friend
 	var ids: Array = recall.get(speaker.id, {}).keys()
 	if returns.has(speaker.id):
 		for id in recall:
@@ -286,6 +292,7 @@ func meeting_steps(person) -> Array:
 
 func _bond(a,b) -> void:
 	for pair in [[a,b],[b,a]]:
+		sim.conversations.history.remember(pair[0],pair[1],"practice","our training")
 		pair[0].add_affection(pair[1],PRACTICE_AFFECTION)
 		var rel = pair[0].rel_to(pair[1].id)
 		rel.respect = clampf(rel.respect + PRACTICE_RESPECT,-1.0,1.0)
@@ -380,6 +387,8 @@ func step() -> void:
 			var key := Vector2i(mini(a.id,b.id),maxi(a.id,b.id))
 			practice_pairs[key] = {"last":sim.total_minutes,"minutes":5.0}
 		else:
+			sim.conversations.history.remember(a,b,"meeting",place_name(plan.place))
+			sim.conversations.history.remember(b,a,"meeting",place_name(plan.place))
 			a.add_affection(b,0.09)
 			b.add_affection(a,0.09)
 		for d in present:

@@ -64,6 +64,7 @@ const TUNING_DEFS := {
 	"crippledArmMult": [0.7, "Damage with a crippled arm", "Damage"],
 	"teamMult": [2.2, "Team attack damage x", "Damage"],
 	"severBonusAim": [15.0, "Aim % bonus when severing", "Damage"],
+	"severDamageMult": [0.65, "Sever attempt damage multiplier", "Damage"],
 	"discipleHp": [120.0, "Disciple HP (no body hardening)", "Health"],
 	"bodyHardHp": [1.5, "Body hardening: extra HP at max (x)", "Health"],
 	"realmHp": [0.5, "HP bonus per realm", "Health"],
@@ -182,6 +183,7 @@ class Fighter:
 	var armor := 0.0
 	var evasion := 0.0
 	var speed := 2
+	var healthy_speed := 2
 	var might := 1.0
 	var skill := 0.5
 	var temperament := ""
@@ -240,6 +242,7 @@ static func make_beast(b, T: Dictionary, side := "enemy") -> Fighter:
 	f.armor = float(b.armor)
 	f.evasion = float(b.evasion)
 	f.speed = int(b.speed)
+	f.healthy_speed = b.healthy_speed() if b.has_method("healthy_speed") else f.speed
 	f.might = float(b.might)
 	f.skill = float(b.skill)
 	f.temperament = str(b.temperament)
@@ -269,6 +272,106 @@ static func make_beast(b, T: Dictionary, side := "enemy") -> Fighter:
 		p["max"] = maxf(8.0, roundf(p["size"] * T.beastHpPerPart))
 		p["hp"] = p["max"]
 	return f
+
+
+## Shared by watched and player-controlled battles. The synthetic neck has no
+## world part; real parts retain their source identity and irreversible sever flag.
+static func _world_part_keys(beast) -> Dictionary:
+	var by_key := {}
+	var counts := {}
+	for source in beast.parts:
+		var kind: String = source.kind
+		counts[kind] = counts.get(kind,0) + 1
+		by_key["%s%d" % [kind,counts[kind]]] = source
+	return by_key
+
+
+static func carry_beast_parts(f, beast) -> void:
+	var sources := _world_part_keys(beast)
+	for part in f.parts:
+		if not part.has("src") or not sources.has(part.key):
+			continue
+		var source: Dictionary = sources[part.key]
+		if source.get("broken",false) or source.get("severed",false):
+			part.hp = 0.0
+			part.crippled = true
+			part.severed = source.get("severed",false)
+		elif float(source.get("max",0.0)) > 0.0:
+			part.hp = clampf(roundf(float(part.max) * float(source.hp) / float(source.max)),1.0,float(part.max))
+
+
+	refresh_mobility(f)
+
+
+static func working_parts(f, kind: String) -> int:
+	var n := 0
+	for p in f.parts:
+		if p.kind == kind and not p.crippled and not p.severed:
+			n += 1
+	return n
+
+
+static func available_move(f, move: Dictionary) -> bool:
+	var required: String = move.get("needs","")
+	return required.is_empty() or working_parts(f,required)>0
+
+
+static func refresh_mobility(f) -> void:
+	if f.kind != "beast":
+		return
+	var legs := leg_count(f)
+	if working_parts(f,"wing")==0 and f.parts.any(func(p): return p.kind=="wing"):
+		f.flies = false
+	if legs > 0 and not f.flies:
+		f.speed = maxi(0,roundi(float(f.healthy_speed)*working_parts(f,"leg")/legs))
+	else:
+		f.speed = f.healthy_speed
+	if working_parts(f,"eye")==0 and f.parts.any(func(p): return p.kind=="eye"):
+		f.evasion = 0.0
+	f.stats.footwork = minf(1.0, f.evasion * 2.0 + f.speed * 0.1)
+
+
+static func injury_hint(f, p: Dictionary) -> String:
+	if f.kind != "beast" or p.crippled or p.severed:
+		return ""
+	var effects := PackedStringArray()
+	var remaining := working_parts(f,p.kind)-1
+	if p.kind=="leg":
+		effects.append("harder to dodge")
+		if not f.flies:
+			effects.append("slower movement" if remaining > 0 else "reduced to crawling")
+	if remaining == 0:
+		if p.kind=="eye":
+			effects.append("blind")
+		if p.kind=="wing" and f.flies:
+			effects.append("grounded")
+		for move in f.moves:
+			if move.get("needs","")==p.kind:
+				effects.append("loses " + str(move.name))
+	if effects.is_empty():
+		return ""
+	return " If disabled: " + ", ".join(effects) + "."
+
+
+static func write_beast_parts(f, beast, record_actual := false) -> void:
+	var sources := _world_part_keys(beast)
+	for part in f.parts:
+		if not part.has("src") or not sources.has(part.key):
+			continue
+		var source: Dictionary = sources[part.key]
+		var was_broken: bool = source.get("broken",false)
+		var was_severed: bool = source.get("severed",false)
+		if part.crippled or part.severed or was_severed:
+			source.broken = true
+			source.severed = was_severed or bool(part.severed)
+			source.hp = 0.0
+			if not was_broken and beast.has_method("_on_part_broken"):
+				beast._on_part_broken(source)
+			if record_actual and part.severed and not was_severed:
+				var by = beast.sim.by_id.get(part.get("severed_by",-1))
+				beast.severed.append({"part":source,"by":by})
+		elif not was_broken and float(part.max) > 0.0:
+			source.hp = minf(float(source.hp),float(source.max) * clampf(float(part.hp)/float(part.max),0.0,1.0))
 
 
 static func cap_of(f: Fighter, T: Dictionary) -> float:
@@ -415,6 +518,7 @@ const TOOLS := {
 	"broom": ["Broom sweep", "bruise", 0.85],
 	"bucket": ["Bucket bash", "bruise", 1.05],
 	"hatchet": ["Hatchet chop", "cut", 1.30],
+	"knife": ["Knife strike", "cut", 1.05],
 	"hoe": ["Hoe strike", "cut", 1.10],
 	"rake": ["Rake sweep", "bruise", 1.10],
 	"trowel": ["Trowel jab", "cut", 0.95],

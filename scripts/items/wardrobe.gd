@@ -91,13 +91,39 @@ func transfer(d,action: String,uid: int) -> bool:
 	var g = sim.gear
 	if action == "wear":
 		return wear(d,uid)
-	if action == "store":
-		var h = g.hand_of(d)
-		if h == null or h.uid != uid or h.has("valuable") or used(d)+g._bulk(h)>CAPACITY:
+	if action == "store" or action.begins_with("store:"):
+		var slot := "hand" if action == "store" else action.trim_prefix("store:")
+		var h = null
+		match slot:
+			"hand": h = g.hand_of(d)
+			"offhand": h = g.offhand_of(d)
+			"sword", "scabbard":
+				var sc = g.scabbard_of(d)
+				if sc != null:
+					h = sc.item if slot == "scabbard" else sc.sword
+			"sleeve":
+				for pocket in g.sleeve_of(d):
+					if pocket.uid == uid:
+						h = pocket
+						break
+				slot = "sleeve:%d" % uid
+		if h == null or h.uid != uid or h.has("valuable"):
 			return false
-		if h.kind == "robe" and (h.get("owner",-1) != d.id or used(d)+1+h.pockets.size() > CAPACITY):
+		if h.kind == "robe" and h.get("owner",-1) != d.id:
 			return false
-		stored[d.id].append(g._take_off(d,"hand"))
+		var cost: int = g._bulk(h) + h.get("pockets",[]).size()
+		if slot == "scabbard" and g.sword_sheathed(d):
+			cost += 1
+		if used(d) + cost > CAPACITY:
+			return false
+		var removed = g._take_off(d,slot)
+		if removed == null:
+			return false
+		# As with a gear cabinet, stored blades sit alongside their scabbard.
+		if removed.get("sword") != null:
+			stored[d.id].append(removed.sword)
+		removed.erase("sword")
+		stored[d.id].append(removed)
 	else:
 		for it in stored[d.id]:
 			if it.uid != uid:
@@ -148,11 +174,22 @@ func _job(d) -> Dictionary:
 				return {"owner":owner.id,"uid":it.uid}
 	return {}
 
+func _needs_change(d) -> bool:
+	var robe = sim.gear.robes.get(d.id)
+	if robe == null or robe.wear < WEAR_MINUTES:
+		return false
+	for spare in stored.get(d.id,[]):
+		if spare.kind == "robe" and spare.wear < WEAR_MINUTES and used(d)+robe.pockets.size()-spare.pockets.size() <= CAPACITY:
+			return true
+	return false
+
 func candidates(d) -> Array:
 	if _load(d) != null:
 		return [{"key":"laundry","score":0.91}]
 	if not _job(d).is_empty():
-		return [{"key":"laundry","score":0.66}]
+		return [{"key":"laundry","score":0.88}]
+	if _needs_change(d):
+		return [{"key":"laundry","score":0.82}]
 	return []
 
 func plan(d) -> Array:
@@ -160,6 +197,9 @@ func plan(d) -> Array:
 	if h == null:
 		var job := _job(d)
 		if job.is_empty():
+			if _needs_change(d):
+				return [{"walk":d.bed_tile,"text":"Going to change a dirty robe"},
+					{"act":"look","mins":2.0,"text":"Changing robes","done":bedtime.bind(d)}]
 			return []
 		var owner = sim.by_id[job.owner]
 		return [{"walk":owner.bed_tile,"text":"Laundry duty · collecting a dirty robe"},
@@ -188,6 +228,7 @@ func wash(d,uid: int) -> void:
 	if h != null and h.uid == uid and h.wear >= WEAR_MINUTES and h.pockets.is_empty() and d.tile == sim.map.WELL_SIDE:
 		h.wear = 0.0
 		washed += 1
+		sim.log_event("%s washes a %s at the well." % [sim.link(d),h.name],false)
 		d.add_memory("Washed a robe at the well.",0.3)
 		sim.gear._changed()
 
@@ -199,6 +240,7 @@ func deliver(d,owner,uid: int) -> void:
 		sim.gear.drop(d,"hand")
 		return
 	stored[owner.id].append(sim.gear._take_off(d,"hand"))
+	sim.log_event("%s puts a clean %s in %s’s chest." % [sim.link(d),h.name,sim.link(owner)],false)
 	sim.gear._changed()
 
 func bedtime(d) -> void:
@@ -210,3 +252,4 @@ func bedtime(d) -> void:
 	if change(d,worn.style) or change(d,"robe") or change(d,"padded_robe"):
 		# The wearer empties their own dirty sleeves before the washer arrives.
 		transfer(d,"empty",worn.uid)
+		sim.log_event("%s changes into a clean %s and leaves the dirty one in the chest." % [sim.link(d),sim.gear.robes[d.id].name],false)

@@ -223,8 +223,9 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 	if d.get("tools") != null and not d.tools.is_empty():
 		it_s += "[b]Tools:[/b] %s\n" % ", ".join(PackedStringArray(d.tools))
 	it_s += "[b]Coins:[/b] %d\n" % d.coins
-	if m != null and m.pet != "":
-		it_s += "[b]Pet:[/b] a %s\n" % m.pet
+	var pet = sim.animals.pet_of(d) if sim.get("animals")!=null else null
+	if pet != null:
+		it_s += "[b]Pet:[/b] %s the %s · %d lessons\n" % [pet.pet_name,pet.kind,pet.lessons]
 	t["Items"] = it_s
 
 	# --- Nature (personality).
@@ -308,6 +309,15 @@ static func known_tabs(panel, d) -> Array:
 	var theirs: Dictionary = d.rel_to(me.id)
 	var mine: Dictionary = me.rel_to(d.id)
 	o += "\nThey seem %s toward you. You feel %s toward them.\n" % [Knowledge.feeling_word(theirs), Knowledge.feeling_word(mine)]
+	var ties := ""
+	if me.mind != null:
+		if me.mind.crush() == d:
+			ties += "You have a crush on %s.\n" % d.short_name()
+		if me.mind.sworn.has(d.id):
+			ties += "You are sworn siblings.\n"
+		elif float(mine.affection) >= 0.3:
+			ties += "You consider %s a friend.\n" % d.short_name()
+	o += ties
 	t["Overview"] = o
 
 	# Health: only what shows.
@@ -378,7 +388,7 @@ static func known_tabs(panel, d) -> Array:
 	t["Thoughts"] = th if th != "" else "You don't know what goes on in their head.\n"
 
 	# People.
-	var pe := ""
+	var pe := ties
 	if float(rec["seen"]) >= 120.0:
 		var friends: Array = []
 		var rivals: Array = []

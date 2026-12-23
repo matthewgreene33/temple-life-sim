@@ -92,13 +92,13 @@ def head_pivot(spec, pivot):
     cam = F.Camera(W,H,pivot,yaw=spec.yaw,pitch=24,scale=G.SCALE,ss=1); xy = cam.to_cam(A._frames(spec.anim,spec.frame)[0])[:2]*[G.SCALE,-G.SCALE]+np.asarray(pivot,float)
     d = np.round(xy+1e-9)-xy; return (pivot[0]+d[0],pivot[1]+d[1])
 
-def render(spec, keep_layers=False, pivot=N.PIVOT):
+def render(spec, keep_layers=False, pivot=N.PIVOT, anatomical_eyes=False):
     spec.validate(); an,fr,yaw = spec.anim,spec.frame,spec.yaw; bone = {'living_bone':True,'living_bone_study':'study'}.get(spec.material,False)
     mk = lambda a,f: A.build(spec.body,spec.head,spec.jaw,spec.antenna,spec.scythe,a,f,bone)
     hpiv = head_pivot(spec,pivot); parts = mk(an,fr); rest = parts if (an,fr)==('idle',0) else mk('idle',0)
     flesh = parts if not bone else A.build(spec.body,spec.head,spec.jaw,spec.antenna,spec.scythe,an,fr); rig = A.rig(flesh,spec.scythe,an,fr)
     gone = lambda k: any(k==r or k.startswith(r+'_') for r in spec.remove)
-    names = list(parts)+['environment']; rgb = np.tile(BG,(H,W,1)); dep = np.full((H,W),np.inf); own = np.full((H,W),-1); al = np.zeros((H,W)); layers = {}
+    names = list(parts)+['environment']+(['eye1','eye2'] if anatomical_eyes else []); rgb = np.tile(BG,(H,W,1)); dep = np.full((H,W),np.inf); own = np.full((H,W),-1); al = np.zeros((H,W)); layers = {}
     surf = next((SURFACE[o] for o in spec.overlays if o in SURFACE),'') if spec.surface_overlay is None else spec.surface_overlay
     if spec.surface_overlay is None and spec.material in ('thicket','plague','vampire'): surf = surf or spec.material
     def put(c,tile,d,who,alpha=1.,opaque=True,name=''):
@@ -112,7 +112,13 @@ def render(spec, keep_layers=False, pivot=N.PIVOT):
     for i,(k,ps) in enumerate(parts.items()):
         if gone(k): continue
         c = N.capture(ps,yaw,rest[k],hpiv if k in ('head','eyes','mandibles','antennae') else pivot); mat = spec.material
-        if k=='eyes': tile,d = eye_tile(c,ps,spec.eyes) if not bone else G.layer_image(c,'eye'); put(c,tile,d,i,name=k); continue
+        if k=='eyes':
+            tile,d = eye_tile(c,ps,spec.eyes) if not bone else G.layer_image(c,'eye')
+            # Keep the approved eye shader; use the SDF's actual hit primitive to
+            # distinguish the two eyes in the optional anatomical export.
+            who = np.where(c['pid']==0,names.index('eye1'),names.index('eye2')) if anatomical_eyes else i
+            put(c,tile,d,who,name=k)
+            continue
         if k.endswith('_steel'): mat = spec.blade or 'steel'
         elif k.endswith('_grip'): mat = spec.hilt
         elif k.endswith('_cord'): mat = 'cord'

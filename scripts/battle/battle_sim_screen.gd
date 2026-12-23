@@ -337,6 +337,8 @@ func _diorama():
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if sim != null and sim.get("bug_note") != null and sim.bug_note.is_open():
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if is_real() and (event.keycode == KEY_F6 or event.keycode == KEY_ESCAPE):
@@ -907,7 +909,11 @@ func _build_stage() -> void:
 ## fighters stand on the real ground, allies nearer the camera on the left, enemies across.
 func _build_live(dv) -> void:
 	_shade.color = Color(0, 0, 0, 0)
-	var spot: Array = _battle_spot()
+	var spot: Array = real.get("stage_spot",[]) if is_real() else []
+	if spot.is_empty():
+		spot = _battle_spot()
+		if is_real():
+			real.stage_spot = spot
 	var focus: Vector3 = spot[0]
 	var yaw: float = spot[1]
 	var by_side = {"ally": [], "enemy": []}
@@ -921,6 +927,11 @@ func _build_live(dv) -> void:
 	dv.battle_distance = 10.0 + 1.0 * maxi(0, most - 2) + (2.0 if big else 0.0)
 	dv.battle_hide_radius = 7.0
 	dv.battle_focus = focus
+	dv.battle_actor_ids.clear()
+	dv.battle_beast = real.get("beast") if is_real() else null
+	for f in battle.fighters:
+		if is_real() and f.kind == "disciple" and f.who != null:
+			dv.battle_actor_ids[f.who.id] = true
 	if dv.get("diorama") != null and dv.diorama.has_method("set_clear_area"):
 		dv.diorama.set_clear_area(Vector2(focus.x, focus.z), 5.0)    # the furniture steps aside too
 	for side in by_side:
@@ -1044,7 +1055,9 @@ func _battle_spot() -> Array:
 	var map = sim.map
 	var me := Vector2i.ZERO
 	var pl = sim.get("mode").get("player") if sim.get("mode") != null else null
-	if pl != null:
+	if is_real() and is_instance_valid(real.get("beast")):
+		me = real.beast.tile
+	elif pl != null:
 		me = pl.tile
 	elif sim.get("camera") != null:
 		me = Vector2i((sim.camera.position / 32.0).floor())
@@ -1072,7 +1085,7 @@ func _battle_spot() -> Array:
 				180.0: [x - 5, y - 11, x + 5, y + 4], 270.0: [x - 11, y - 5, x + 4, y + 5]}
 			for yaw in wins:
 				var w: Array = wins[yaw]
-				var score := float(box.call(w[0], w[1], w[2], w[3])) - Vector2(x - R, y - R).length() * 0.05
+				var score := float(box.call(w[0], w[1], w[2], w[3])) - Vector2(x - R, y - R).length() * 1.5
 				if score > best_score:
 					best_score = score
 					best = me + Vector2i(x - R, y - R)
@@ -1084,7 +1097,9 @@ func _battle_spot() -> Array:
 ## The camera goes back to the overworld view.
 func _end_live() -> void:
 	var dv = _diorama()
-	if dv != null and dv.get("battle_focus") != null:
+	if dv != null:
+		dv.battle_actor_ids.clear()
+		dv.battle_beast = null
 		dv.battle_focus = null
 	if dv != null and dv.get("diorama") != null and dv.diorama.has_method("set_clear_area"):
 		dv.diorama.set_clear_area(null, 0.0)
@@ -1252,6 +1267,9 @@ func _bar_style(bar: ProgressBar, col: Color) -> void:
 
 
 func _process(delta: float) -> void:
+	# F2 must freeze the foreground ATB clock as well as the world clock.
+	if sim != null and sim.get("bug_note") != null and sim.bug_note.is_open():
+		return
 	if not visible or battle == null or not _battle_ui.visible:
 		return
 	_run_beat(delta)
@@ -1305,6 +1323,14 @@ func _update_plates() -> void:
 			tags.append("disarmed")
 		if f.team != null:
 			tags.append("team attack ready" if f.team.get("waiting", false) else "team partner")
+		# The presentation Beast is a separate copy of the Season beast. When
+		# a sever occurs, synchronize it immediately instead of waiting until
+		# the world fight closes, so the next pose already lacks the limb.
+		if f.kind == "beast" and is_instance_valid(f.src):
+			var missing: Array = R._world_part_keys(f.src).keys().filter(func(k): return f.parts.any(func(p): return p.key == k and p.severed))
+			if missing != e.get("severed_visual", []):
+				e["severed_visual"] = missing
+				R.write_beast_parts(f, f.src)
 		var crip = f.parts.filter(func(p): return p["crippled"] and not p["severed"]).size()
 		var sev = f.parts.filter(func(p): return p["severed"]).size()
 		if crip:
@@ -1353,7 +1379,7 @@ func _flush_events() -> void:
 				var wf = _fighter(e["target"])
 				var frac: float = float(e["dmg"]) / maxf(1.0, wf.max_hp if wf != null else 100.0)
 				var word := "CRITICAL!" if e["kind"] == "crit" else ("Heavy blow!" if frac >= 0.2 else ("Hit!" if frac >= 0.07 else "Graze"))
-				_float(e["target"], word, Color(1, 0.75, 0.25) if e["kind"] == "crit" else (Color(1, 0.55, 0.45) if frac >= 0.2 else Color.WHITE))
+				_float(e["target"], "%s · %d" % [word, int(e["dmg"])], Color(1, 0.75, 0.25) if e["kind"] == "crit" else (Color(1, 0.55, 0.45) if frac >= 0.2 else Color.WHITE))
 				_animate_hit(e)
 				_hit_fx(e)
 				_shake = 0.22 if e["kind"] == "crit" else 0.12
@@ -1367,6 +1393,10 @@ func _animate_attack(e: Dictionary) -> void:
 	if speed_i <= 1 and _batch.is_empty():
 		Sfx.play(self, "swing", -8.0)
 	if a.has("f3d"):
+		# A reaction prompt already selected and held this precise attack
+		# animation. The chronicle event must not restart it underneath.
+		if _clash.get("att") == a["f3d"] or _beat.get("att") == a["f3d"]:
+			return
 		if not d.is_empty() and d.has("f3d"):
 			a["f3d"].face_toward(d["f3d"].position)
 		a["f3d"].strike(e.get("move") if e.get("move") is Dictionary else {}, _rng)
@@ -1674,11 +1704,17 @@ func _end_clash() -> void:
 	if _clash.is_empty():
 		return
 	var dv = _diorama()
-	if dv != null and _live:
-		dv.battle_focus = _clash["focus"]
-		dv.battle_distance = _clash["dist"]
 	if is_instance_valid(_clash["att"]):
 		_clash["att"].release_windup()
+	if dv != null and _live and speed_i <= 1 and _batch.is_empty() and is_instance_valid(_clash["att"]):
+		# Keep the cinematic framing for the impact and reaction rather than
+		# zooming back out the instant the player presses Block or Dodge.
+		var slow := 2.0 if speed_i == 0 else 1.0
+		_beat = {"att":_clash["att"],"def":_clash["def"],"focus":_clash["focus"],"dist":_clash["dist"],
+			"phase":"swing","t":BEAT_WINDUP*slow,"slow":slow}
+	elif dv != null and _live:
+		dv.battle_focus = _clash["focus"]
+		dv.battle_distance = _clash["dist"]
 	_clash = {}
 
 
@@ -1826,6 +1862,7 @@ func _draw_turn() -> void:
 			var p: Dictionary = _turn["part"]
 			var pct: float = R.aim_chance(f, tg, p, T, T.severBonusAim if _turn["type"] == "sever" else 0.0)
 			var txt := "%s's %s: %s." % [tg.name, p["name"], H.aim_word(pct)]
+			txt += R.injury_hint(tg,p)
 			if pct < 65.0:
 				txt += " A blow that goes astray may land somewhere else, or miss outright."
 			_say_decide(txt, 14, H.PAPER)
@@ -2000,14 +2037,26 @@ func _aim_zones(tg) -> Array:
 	var js: Dictionary = g.get("joints", {})
 	var by_kind := {}
 	var parts := _aim_parts(tg)
-	for p in parts:
+	for p in tg.parts:
 		by_kind[p["kind"]] = by_kind.get(p["kind"], 0) + 1
-	var seen := {}
 	for p in parts:
 		var k: String = p["kind"]
-		var i: int = seen.get(k, 0)
-		seen[k] = i + 1
+		var i: int = 0
+		for original in tg.parts:
+			if original.key == p.key:
+				break
+			if original.kind == k:
+				i += 1
 		var z := {"part": p, "f": tg, "segs": []}
+		if tg.kind == "beast":
+			var anatomical: Dictionary = e["f3d"].anatomical_region(dv.rig.camera, str(p.key))
+			if anatomical.get("supported",false):
+				var box: Rect2 = anatomical.rect
+				if box.has_area():
+					z["hit_rect"] = box
+					z["segs"] = [[box.get_center(), box.get_center(), maxf(4.0,minf(box.size.x,box.size.y)*0.5)]]
+					out.append(z)
+				continue # hidden side remains available via the target list, not a fake mouse region
 		if not js.is_empty() and tg.kind == "disciple":
 			var side := "L" if str(p["key"]).ends_with("_l") else "R"
 			match k:
@@ -2104,6 +2153,8 @@ func _drawn_beast_zone(n, b, k: String, i: int, cam: Camera3D) -> Array:
 
 
 func _zone_dist(z: Dictionary, m: Vector2) -> float:
+	if z.has("hit_rect"):
+		return -1.0 if (z.hit_rect as Rect2).grow(2.0).has_point(m) else INF
 	var best := INF
 	for s in z["segs"]:
 		var a: Vector2 = s[0]
@@ -2114,6 +2165,8 @@ func _zone_dist(z: Dictionary, m: Vector2) -> float:
 
 
 func _zone_size(z: Dictionary) -> float:
+	if z.has("hit_rect"):
+		return (z.hit_rect as Rect2).get_area()
 	var t := 0.0
 	for s in z["segs"]:
 		t += float(s[2]) * (float(s[2]) + (s[0] as Vector2).distance_to(s[1]))
@@ -2409,17 +2462,17 @@ func _update_bars(delta: float) -> void:
 # ---------------------------------------------------------------- barks
 
 const BARKS := {
-	"sword": ["Taste my blade!", "Falling Plum Strike!", "Your guard is full of holes!", "Hah!", "This ends now!",
-		"Eighteen Swallows Sword!", "Don't blink.", "Behold, the temple's sword!"],
-	"kungfu": ["Palm of the Iron Ox!", "Hyaa!", "Feel my qi!", "Crane Spreads Its Wings!", "Too slow!", "Taste my fist!"],
+	"sword": ["Taste my blade!", "Your guard is full of holes!", "Hah!", "This ends now!",
+		"Don't blink.", "Behold, the temple's sword!"],
+	"kungfu": ["Hyaa!", "Too slow!", "Watch out!"],
 	"beast": ["*ROARS*", "*a hiss like a kettle*", "*shrieks*", "*bellows*", "*snarls*"],
-	"team": ["Together, now!", "Brother, with me!", "As one!", "Now, sister!"],
-	"sever": ["Your limb is mine!", "Say farewell to that arm!"],
+	"team": ["Together, now!", "With me!", "As one!", "Now!"],
+	"sever": ["One more cut!", "Here it comes!"],
 	"hurt": ["Argh!", "Ngh...!", "Cursed...!", "You'll pay for that!", "Just a scratch!"],
 	"crit": ["Aaargh!", "Impossible...!", "My bones...!"],
 	"dodge": ["Too slow!", "Hmph. Predictable.", "Missed me!", "Is that all?"],
-	"block": ["Is that all?", "Steel meets steel!", "Weak!", "You'll have to do better."],
-	"sever_hit": ["MY ARM!", "Nooo...!", "Aaaaagh!"],
+	"block": ["Is that all?", "Weak!", "You'll have to do better."],
+	"sever_hit": ["Nooo...!", "Aaaaagh!"],
 	"flee": ["Retreat!", "This isn't over!"],
 	"beast_hurt": ["*howls*", "*screeches in pain*", "*roars in fury*"],
 }
@@ -2450,7 +2503,7 @@ func _bark_for(e: Dictionary) -> void:
 					pool = "kungfu"
 				else:
 					pool = "sword" if R.has_sword(who) else "kungfu"
-				if e["text"].find("sever") >= 0:
+				if e.get("attack_kind","") == "sever":
 					pool = "sever"
 					always = true
 		"team":
@@ -2486,6 +2539,9 @@ func _bark_for(e: Dictionary) -> void:
 	if not always and (_rng.randf() > 0.55 or now - int(_last_bark.get(who.id, -99999)) < 2500):
 		return
 	_last_bark[who.id] = now
+	if pool == "sever_hit" and e.has("part_name"):
+		_bark(who.id,"My %s!" % e.part_name)
+		return
 	var lines: Array = BARKS[pool]
 	_bark(who.id, lines[_rng.randi() % lines.size()])
 
@@ -2597,14 +2653,14 @@ func _sound_for(e: Dictionary) -> void:
 var _num_re := RegEx.create_from_string("\\s*\\([^)]*\\d[^)]*\\)")
 
 
-## The chronicle tells the story, not the sums.
+## Keep the narrative description and the actual damage side by side.
 func _story_text(e: Dictionary) -> String:
 	if e.has("dmg") and e["kind"] in ["hit", "crit"]:
 		var f = _fighter(e["target"])
 		var frac: float = float(e["dmg"]) / maxf(1.0, f.max_hp if f != null else 100.0)
 		var how := "a crushing blow" if frac >= 0.3 else ("a heavy blow" if frac >= 0.18 else ("a clean hit" if frac >= 0.07 else "a graze"))
 		var who: String = e["text"].split(" takes ")[0]
-		return "%s takes %s.%s" % [who, how, "  CRITICAL!" if e["kind"] == "crit" else ""]
+		return "%s takes %s (%d damage).%s" % [who, how, int(e["dmg"]), "  CRITICAL!" if e["kind"] == "crit" else ""]
 	return _num_re.sub(e["text"], "", true)
 
 
@@ -2613,7 +2669,7 @@ func _story_text(e: Dictionary) -> String:
 func _hit_fx(e: Dictionary) -> void:
 	if not _batch.is_empty():
 		return
-	var at := _chest_screen(e["target"])
+	var at := _hit_location_screen(e)
 	if at.x < -500.0:
 		return
 	var att = _fighter(e.get("att", -1))
@@ -2635,6 +2691,29 @@ func _hit_fx(e: Dictionary) -> void:
 			s.modulate = Color(1.6, 1.5, 1.4) if n != "crit" else Color(1.8, 1.2, 1.0)
 	_flash_k = 0.55 if e["kind"] == "crit" else 0.22
 	_flash_rect.color = Color(1.0, 0.85, 0.75) if e["kind"] == "crit" else Color(1, 1, 1)
+
+
+## The damage event records the part the attack actually landed on, which may
+## differ from the intended target after the aim roll.
+func _hit_location_screen(e: Dictionary) -> Vector2:
+	var target: Dictionary = _nodes.get(e.get("target",-1),{})
+	var dv = _diorama()
+	if target.has("f3d") and dv != null and dv.rig != null and dv.rig.camera != null:
+		var n = target.f3d
+		var key: String = str(e.get("part_key",""))
+		var region: Dictionary = n.anatomical_region(dv.rig.camera,key)
+		if region.get("supported",false) and region.rect.has_area():
+			return region.rect.get_center()
+		var g: Dictionary = n.aim_geometry(dv.rig.camera)
+		var js: Dictionary = g.get("joints",{})
+		if not js.is_empty():
+			var side: String = "L" if key.ends_with("_l") else "R"
+			match str(e.get("part_kind","")):
+				"head": return js.get("head",_chest_screen(e.target))
+				"neck": return js.get("neck",_chest_screen(e.target))
+				"arm": return js.get("elbow"+side,_chest_screen(e.target))
+				"leg": return js.get("knee"+side,_chest_screen(e.target))
+	return _chest_screen(e.target)
 
 
 func _chest_screen(id) -> Vector2:
@@ -2757,15 +2836,7 @@ func _carry_beast_wounds(f, rb) -> void:
 	if rb == null or not is_instance_valid(rb):
 		return
 	f.hp = maxf(1.0, roundf(f.max_hp * float(rb.health())))
-	var rparts: Array = rb.parts
-	for i in mini(rparts.size(), f.parts.size()):
-		var rp: Dictionary = rparts[i]
-		var p: Dictionary = f.parts[i]
-		if bool(rp.get("broken", false)):
-			p["hp"] = 0.0
-			p["crippled"] = true
-		elif float(rp.get("max", 0.0)) > 0.0:
-			p["hp"] = maxf(1.0, roundf(float(p["max"]) * float(rp["hp"]) / float(rp["max"])))
+	R.carry_beast_parts(f,rb)
 
 
 ## Run exactly one normal world step per completed ATB minute. UI decisions,
@@ -2774,6 +2845,7 @@ func _advance_temple() -> void:
 	if not is_real() or real.applied or sim.replaying or sim.season.ended:
 		return
 	_sync_people()
+	_sync_beast_parts()
 	sim._sim_step(1.0)
 	for f in battle.fighters:
 		if f.kind != "disciple" or not f.alive():
@@ -2789,6 +2861,25 @@ func _advance_temple() -> void:
 		battle.result = {"winner": "none", "minutes": battle.minute, "fled": false}
 		return
 	_join_arrivals()
+
+
+## The real severed trophy is already on the temple map at the next world
+## minute, rather than waiting for the foreground battle to close.
+func _sync_beast_parts() -> void:
+	if not is_real() or not is_instance_valid(real.get("beast")):
+		return
+	var rb = real.beast
+	for f in battle.fighters:
+		if f.kind == "beast":
+			R.write_beast_parts(f,rb,true)
+	if sim.combat.beast==rb:
+		var was_hunting: bool=rb.state=="hunting"
+		sim.combat._get_encounter().process_severed(rb)
+		if was_hunting and rb.state=="fleeing":
+			for f in battle.fighters:
+				if f.kind=="beast" and f.alive():
+					battle.out_of(f,"fled","The injured beast breaks away.")
+			battle.check_end()
 
 
 func _sync_people() -> void:
@@ -2842,10 +2933,8 @@ func _apply_real() -> void:
 		var now: float = clampf(f.hp / maxf(1.0, f.max_hp), 0.0, 1.0)
 		var lost: float = maxf(0.0, float(rb.health()) - now)
 		rb.wounds["cut"] = float(rb.wounds.get("cut", 0.0)) + lost * float(rb.toughness)
-		for i in mini(rb.parts.size(), f.parts.size()):
-			if f.parts[i]["crippled"] or f.parts[i]["severed"]:
-				rb.parts[i]["broken"] = true
-				rb.parts[i]["hp"] = 0.0
+		R.write_beast_parts(f,rb,true)
+		c._get_encounter().process_severed(rb)
 		if f.out == "dead" and c.beast == rb:
 			for d in heroes:
 				rb.attackers[d.id] = true

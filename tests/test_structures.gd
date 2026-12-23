@@ -97,3 +97,23 @@ func test_kept_array_holds() -> void:
 	assert_false(st.ruined, "a tended Array holds for four days")
 	assert_gte(st.array.strength(), 0.2, "and stays reasonably strong")
 	H.stop(sim)
+
+
+func test_wall_crack_and_repair_notify_diorama_without_opening_wall() -> void:
+	var sim := H.start(tree,SEED)
+	var st = sim.structures
+	var t := _first_part(st,"wall")
+	var changes := []
+	st.structure_changed.connect(func(tile, broken, cause):
+		if tile == t:
+			changes.append([broken,cause]))
+	var part: Dictionary = st.parts[t]
+	var amount: float = float(part.max) * 0.6 / st.MATERIALS[part.mat].get("blow",1.0)
+	assert_false(st.damage_tile(t,amount,"blow"),"crack but don't break")
+	assert_true(part.cracked)
+	assert_false(sim.map.walkable(t),"cracked wall is still solid")
+	assert_eq(changes,[[false,"blow"]],"renderer notified at crack threshold")
+	assert_true(st.repair_tile(t,0.2))
+	assert_false(part.cracked)
+	assert_eq(changes,[[false,"blow"],[false,"repair"]],"renderer notified when repaired")
+	H.stop(sim)

@@ -48,6 +48,8 @@ const COOLDOWN := 45.0
 const INVITATION_COOLDOWN := 75.0
 
 var sim
+var history
+var restitution
 var encounters
 var information
 var obligations
@@ -59,6 +61,8 @@ var next_invitation_at := 0.0
 
 func _init(temple) -> void:
 	sim = temple
+	history = preload("res://scripts/social/shared_history.gd").new(sim)
+	restitution = preload("res://scripts/social/restitution.gd").new(sim)
 	encounters = preload("res://scripts/social/encounters.gd").new(sim)
 	information = preload("res://scripts/social/information.gd").new(sim)
 	obligations = preload("res://scripts/social/obligations.gd").new(sim)
@@ -163,7 +167,7 @@ func begin_favour(a, player, f: Dictionary) -> bool:
 	session["favour"] = f
 	cooldowns[_pair(a, player)] = sim.total_minutes + COOLDOWN
 	active = session
-	_line(session, a, str(f["ask"]))
+	_line(session, a, str(f["ask"]) + " Please finish by " + sim.fmt_time(fmod(float(f["until"]),1440.0)) + ".")
 	sim.mode.show_conversation()
 	return true
 
@@ -226,6 +230,8 @@ func choices() -> Array:
 	var out: Array = []
 	if active.is_empty() or int(active["exchanges"]) >= MAX_EXCHANGES:
 		return out
+	if active.has("memory"):
+		return history.rows(active.memory)
 	if active.has("encounter"):
 		return encounters.choices(active)
 	if active.has("news_offer"):
@@ -233,6 +239,8 @@ func choices() -> Array:
 	if active.has("catalog") or active.has("incoming_demand"):
 		return information.choices(active)
 	if active.has("private_offer"):
+		if active.private_offer.kind=="dust":
+			return [["private:yes","Repay the favor by dusting"],["private:no","Keep the debt for later"]]
 		return [["private:yes","Promise to keep it private"],["private:no","Decline to promise"]]
 	if active.has("counter"):
 		return [["deal:yes",("[LIE] " if active.counter.kind == "lie" else "") + "Agree to their price"],["deal:no","Decline the counteroffer"]]
@@ -273,10 +281,14 @@ func choices() -> Array:
 			return [["warm", "Answer warmly"], ["listen", "Give a simple answer"], ["direct", "Keep it private"]]
 		for i in TONES.size():
 			out.append([TONES[i], FOLLOW_UPS[active["pending"]][i]])
+		if active.pending == "check_in" and active.get("care_disclosed",false) and sim.outdoors.can_promise_care(sim.mode.player,partner()):
+			out.append(["support:promise", "Offer to notify the physician"])
 		if sim.interest_conversations_enabled and active["pending"] == "interests":
 			out.append_array(_interest_choices(active, sim.mode.player, partner()))
 		# On an approach, let the player answer or leave before changing the subject.
 		return out
+	for id in sim.outdoors.care_to_report(sim.mode.player,partner()):
+		out.append(["support:notify:%d" % id,"Tell the physician about " + sim.by_id[id].short_name()])
 	for id in TOPICS:
 		if not active["used"].has(id):
 			out.append([id, TOPICS[id]])
@@ -336,6 +348,10 @@ func choose(id: String) -> bool:
 		return false
 	var player = sim.mode.player
 	var other = partner()
+	if id.begins_with("memory:"):
+		return history.answer(self,active,other,player,id.trim_prefix("memory:"))
+	if id.begins_with("support:"):
+		return resolve_support(player,other,id)
 	if id.begins_with("case:"):
 		return encounters.resolve(self,active,id.trim_prefix("case:"))
 	if id.begins_with("trade:"):
@@ -347,9 +363,10 @@ func choose(id: String) -> bool:
 		return true
 	if id.begins_with("private:"):
 		var offer: Dictionary = active.private_offer
+		var answer := Composer._words(self,{"action":id})
 		active.erase("private_offer")
 		var accepted: bool = id == "private:yes" and obligations.agree(other,player,offer)
-		_line(active,player,Composer.REPLIES["private:yes"] if accepted else Composer.REPLIES["private:no"])
+		_line(active,player,answer if accepted or id=="private:no" else Composer.REPLIES["private:no"])
 		_end_exchange(active)
 		return true
 	if id == "betray":
@@ -412,6 +429,27 @@ func choose(id: String) -> bool:
 	return true
 
 
+func support_words(id: String) -> String:
+	var patient = sim.by_id.get(int(id.get_slice(":",2)))
+	return "Please examine %s. I promised to tell you they need help." % patient.short_name() if patient != null else ""
+
+
+func resolve_support(player, other, id: String) -> bool:
+	if id == "support:promise":
+		_line(active,player,Composer.REPLIES[id])
+		var agrees: bool = other.rel_to(player.id).grudge < 0.3 and sim.outdoors.promise_care(player,other)
+		_line(active,other,"Thank you. Please tell them." if agrees else "No, I’d rather not ask.")
+		_connect(active,player,other,0.025 if agrees else 0.0)
+	else:
+		var patient_id := int(id.get_slice(":",2))
+		_line(active,player,support_words(id))
+		var notified: bool = sim.outdoors.notify_care(player,other,patient_id)
+		_line(active,other,"I’ll examine them when I can. I can’t promise a cure." if notified else "I can’t arrange that examination now.")
+		_connect(active,player,other,0.01 if notified else 0.0)
+	_end_exchange(active)
+	return true
+
+
 func finish() -> void:
 	if active.has("encounter"):
 		encounters.pending.erase(partner().id)
@@ -441,6 +479,8 @@ func _thread_opening(session: Dictionary, speaker, other, interactive: bool) -> 
 		else:
 			_resume_check_in(session, speaker, other, topic)
 			_respond(session, speaker, other, "warm")
+		return true
+	if history.open(self,session,speaker,other,interactive):
 		return true
 	if obligations.initiate(self, session, speaker, other, interactive):
 		return true
@@ -786,6 +826,8 @@ func _question(session: Dictionary, speaker, topic: String) -> void:
 func _ask(session: Dictionary, asker, listener, topic: String) -> void:
 	_question(session, asker, topic)
 	_line(session, listener, _answer(listener, asker, topic))
+	if topic == "check_in":
+		session.care_disclosed = listener.rel_to(asker.id).grudge <= 0.25 and sim.outdoors.medicine.needs_care(listener)
 	session["pending"] = topic
 	var amount := 0.012
 	if session.has("_delivery"):
@@ -848,6 +890,7 @@ func _follow_up(session: Dictionary, speaker, other, tone: String) -> void:
 
 func _end_exchange(session: Dictionary) -> void:
 	session["pending"] = ""
+	session.erase("care_disclosed")
 	session["exchanges"] += 1
 
 
@@ -929,8 +972,10 @@ func _answer(speaker, listener, topic: String, preview_only := false) -> String:
 		"check_in":
 			if guarded:
 				return "I’m managing. I’ll leave it at that."
-			if float(speaker.wounds.get("sick", 0.0)) > 0.04:
+			if float(speaker.wounds.get("sick", 0.0)) > 0.04 or sim.outdoors.medicine.is_sick(speaker):
 				return "I’ve been feeling unwell. I could use some rest."
+			if sim.outdoors.medicine.needs_care(speaker):
+				return "I’m not doing well. I could use the physician’s help."
 			if speaker.mood < -0.25:
 				return "It’s been a hard day. Thank you for asking."
 			if speaker.energy < 0.3:

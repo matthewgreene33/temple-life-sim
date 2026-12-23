@@ -67,9 +67,10 @@
       "{a} challenge {b}. {b} say no. The temple remember this longer than any duel."
     ],
     "beast_arrives": [
-      "A {beast} come through the Mountain Gate. It is not here to pray.",
-      "The {beast} arrive. Disciples is discover new speeds of running.",
-      "Through the gate: {beast}. Bells, shouting, one dropped bowl."
+      "A {beast} {line}."
+    ],
+    "beast_unsealed": [
+      "{a} breaks the seal and frees the {beast}."
     ],
     "beast_slain": [
       "The {beast} is slain by {heroes}. Tonight, extra pickle for everybody.",
@@ -80,10 +81,7 @@
       "The {beast} is flee back to the mountain. It will tell its friends about us. Bad review.",
       "Wounded, the {beast} go back through the gate. Nobody follow. Nobody is that brave."
     ],
-    "spill": [
-      "{a} spill congee all down the robe. {b|Somebody} laugh. A grudge is born, small and sticky.",
-      "Breakfast: {a} and the congee part ways. Everybody see."
-    ],
+    "spill": ["{a} spills food at the table.", "A moment of embarrassment for {a} at the meal."],
     "praise": [
       "The Prior praise {a}: 'Dust like a storm.' Some are happy. Some are sharpen grudge.",
       "{a} sweep so well the Prior is notice. Face +big."
@@ -132,7 +130,7 @@
     "duel_win": ["Win a duel. Face is big now.", "Defeat a rival in public. Will remember this when old."],
     "duel_loss": ["Lose a duel. Learn about floor.", "Is defeat in the yard, but stand up after. Mostly."],
     "praised": ["Praise by the Prior. Broom is proud.", "The best sweeper of the Season."],
-    "spiller": ["Spill congee. Everybody remember. Forever.", "Robe is wear breakfast more than once."],
+    "spiller": ["A spill at the table."],
     "coward": ["Hide while others fight. Is alive, at least.", "Very good at hiding. Bench is grateful."],
     "quiet": ["Live quietly. Sweep, eat, sleep. This is also the Way.", "Nothing special happen to this one. This is the dream.", "Peaceful Season. Very lucky. Very boring."],
     "beloved": ["Has many friends. Never eat alone.", "Everybody share pickle with this one."],

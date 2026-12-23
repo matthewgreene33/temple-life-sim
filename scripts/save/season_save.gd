@@ -67,6 +67,32 @@ static func label_for(sim) -> String:
 	return "%s, Day %d, %s" % [temple_name, sim.day(), sim.fmt_time(sim.minute_of_day())]
 
 
+# Gear checks retain only values, never a live node or object identity.
+static func _gear_item(it) -> Array:
+	if it==null:
+		return []
+	var pockets: Array = []
+	for p in it.get("pockets",[]):
+		pockets.append(_gear_item(p))
+	return [it.uid,it.kind,it.name,it.get("garden_water",0),it.get("expires",0),it.get("dirty",false),pockets,_gear_item(it.get("sword"))]
+
+
+static func _gear_custody(g) -> Array:
+	var result := []
+	for slots in [g.hands,g.offhands,g.robes]:
+		var ids: Array = slots.keys()
+		ids.sort()
+		result.append(ids.map(func(id): return [id,_gear_item(slots[id])]))
+	for id in g.scabbards:
+		var sc = g.scabbards[id]
+		result.append(["scabbard",id,_gear_item(sc.item),_gear_item(sc.sword)])
+	for t in g.ground:
+		result.append(["ground",t,g.ground[t].map(func(it):return _gear_item(it))])
+	for t in g.containers:
+		result.append(["container",t,g.containers[t].items.map(func(it):return _gear_item(it))])
+	return result
+
+
 ## What a replay must reproduce: the clock, the random stream, the feed count and everyone's state.
 static func fingerprint(sim) -> String:
 	var h: Array = [sim.steps, str(sim.rng.state), sim._feed_n]
@@ -74,8 +100,17 @@ static func fingerprint(sim) -> String:
 		h.append([d.id, d.tile.x, d.tile.y, d.coins, int(d.mood * 1000.0), int(d.health() * 1000.0)])
 	if sim.wardrobe != null:
 		h.append([sim.gear.robes,sim.wardrobe.stored,sim.wardrobe.washed,sim.wardrobe.duty])
+	if sim.gear != null:
+		h.append(_gear_custody(sim.gear))
+	if sim.animals != null:
+		h.append([str(sim.animals.rng.state),sim.animals.all.map(func(a):
+			return [a.kind,a.pet_name,a.owner_id,a.temple,a.tile,a.anchor,a.lessons,a.stay_until,a.leave_at,a.mourning_until,a.seeker,a.playmate_id,a.busy_until])])
+	if sim.item_world != null:
+		h.append(sim.item_world.to_dict())
 	if sim.live_confrontations:
-		h.append([sim.word.confrontations, sim.word.cases, sim.law.sentences])
+		h.append([sim.word.confrontations, sim.word.cases, sim.law.sentences, sim.law.cases, sim.crime.ground_returns])
+	if not sim.law.robe_excursions.is_empty():
+		h.append(["robe_excursions", sim.law.robe_excursions])
 	if sim.temple_resilience_enabled:
 		h.append(sim.cast.map(func(d): return [d.id, int(d.hunger * 1000.0), int(d.energy * 1000.0), d.clothing]))
 		h.append([sim.kitchen.deputies, sim.kitchen.served])
@@ -96,13 +131,19 @@ static func fingerprint(sim) -> String:
 		h.append([threads.recall, threads.returns, threads.plans, threads.accounts, threads.serial])
 		if not threads.practice_pairs.is_empty():
 			h.append(threads.practice_pairs)
+		if not sim.conversations.history.entries.is_empty():
+			h.append([sim.conversations.history.entries,sim.conversations.history.serial])
+		if not sim.conversations.restitution.cases.is_empty():
+			h.append(sim.conversations.restitution.cases)
 		var meetings = sim.conversations.encounters
-		if not meetings.pending.is_empty() or not meetings.settled.is_empty():
-			h.append([meetings.pending, meetings.settled])
+		if not meetings.pending.is_empty() or not meetings.settled.is_empty() or not meetings.inspections.is_empty():
+			h.append([meetings.pending, meetings.settled, meetings.inspections])
 		var intel = sim.conversations.information
 		if not intel.agreements.is_empty() or not intel.demands.is_empty() or not intel.accounts.is_empty():
 			h.append([intel.agreements,intel.accounts,intel.demands,intel.attempts])
 		var book = sim.conversations.obligations
+		if not book.called_today.is_empty():
+			h.append(book.called_today)
 		if not book.jobs.is_empty() or not book.debts.is_empty():
 			h.append([book.jobs, book.debts, book.serial])
 	return "%d:%d:%x" % [sim.steps, sim._feed_n, hash(str(h))]

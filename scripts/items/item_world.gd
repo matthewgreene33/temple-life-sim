@@ -24,6 +24,7 @@ const Resonance = preload("res://scripts/items/resonance.gd")
 const CONTAINER_KINDS := {
 	"chest": {"capacity": 40.0, "lockable": true, "on_person": false},
 	"sleeve": {"capacity": 2.0, "lockable": false, "on_person": true},
+	"worn": {"capacity": 16.0, "lockable": false, "on_person": true},
 	"pouch": {"capacity": 4.0, "lockable": false, "on_person": true},
 	"back": {"capacity": 8.0, "lockable": false, "on_person": true},     # a sword on the back
 	"hidden": {"capacity": 10.0, "lockable": false, "on_person": false},
@@ -87,6 +88,10 @@ static func sleeve_of(who: int) -> String:
 	return "sleeve:%d" % who
 
 
+static func worn_by(who: int) -> String:
+	return "worn:%d" % who
+
+
 static func pouch_of(who: int) -> String:
 	return "pouch:%d" % who
 
@@ -97,6 +102,8 @@ static func back_of(who: int) -> String:
 
 func new_item_id() -> String:
 	_next += 1
+	while items.has("s%d-%d" % [season, _next]):
+		_next += 1
 	return "s%d-%d" % [season, _next]
 
 
@@ -118,6 +125,7 @@ func add_person(who: int, display_name: String = "", chest_place: String = "") -
 		names[who] = display_name
 	add_container(chest_of(who), "chest", who, {"name": "%s's chest" % _nm(who), "place": chest_place})
 	add_container(sleeve_of(who), "sleeve", who, {"name": "%s's sleeve" % _nm(who)})
+	add_container(worn_by(who),"worn",who,{"name":"%s’s worn keepsakes" % _nm(who)})
 	add_container(pouch_of(who), "pouch", who, {"name": "%s's waist pouch" % _nm(who)})
 	add_container(back_of(who), "back", who, {"name": "%s's back" % _nm(who)})
 
@@ -129,13 +137,19 @@ func _nm(who: int) -> String:
 
 
 func load_of(container_id: String) -> float:
+	if not containers.has(container_id):
+		return INF
 	var w := 0.0
 	for iid in containers[container_id]["items"]:
+		if not contains(iid, container_id):
+			return INF
 		w += float(items[iid].weight)
 	return w
 
 
 func fits(item, container_id: String) -> bool:
+	if item == null or item.destroyed or not containers.has(container_id):
+		return false
 	var c: Dictionary = containers[container_id]
 	var cap: float = float(CONTAINER_KINDS.get(c["kind"], {"capacity": 10.0})["capacity"])
 	return load_of(container_id) + float(item.weight) <= cap
@@ -144,14 +158,20 @@ func fits(item, container_id: String) -> bool:
 # ---------------------------------------------------------------- items
 
 ## Puts a new item into the world. If it has no id, one is given.
-func spawn(item, container_id: String = "") -> void:
+func spawn(item, container_id: String = "") -> bool:
+	if item == null or item.destroyed or (container_id != "" and not containers.has(container_id)):
+		return false
 	if item.id == "":
 		item.id = new_item_id()
+	if items.has(item.id) or _membership_count(item.id) != 0 or (container_id != "" and not fits(item,container_id)):
+		return false
 	items[item.id] = item
 	item.holder = ""
-	if container_id != "" and containers.has(container_id):
+	if container_id != "":
 		containers[container_id]["items"].append(item.id)
 		item.holder = container_id
+	item.hidden = container_id != "" and containers[container_id]["kind"] == "hidden"
+	return true
 
 
 ## Makes a plain item. kind is an Item.KINDS key.
@@ -164,24 +184,50 @@ func make(kind: String, item_name: String, owner: int, container_id: String, val
 	it.value = value
 	it.mark = mark
 	it.born_season = season
-	spawn(it, container_id)
-	return it
+	return it if spawn(it, container_id) else null
 
 
 func get_item(id: String):
 	return items.get(id, null)
 
 
-## Physically moves an item. Returns false if it doesn't fit or the item is gone.
-## reason: "store", "carry", "give", "steal", "pickpocket", "hide", "drop", "sell", "loot", "return", "offer"...
+## A location is real only when both sides agree and the item appears once.
+func contains(id: String, container_id: String) -> bool:
+	var it = items.get(id)
+	return it != null and not it.destroyed and it.holder == container_id and containers.has(container_id) and containers[container_id].items.count(id) == 1
+
+
+func _membership_count(id: String) -> int:
+	var count := 0
+	for c in containers.values():
+		count += c.items.count(id)
+	return count
+
+
+## A checked transfer never changes an item that left the caller's expected source.
+func move_from(id: String, from_container: String, to_container: String, actor: int, reason: String = "carry") -> bool:
+	if not contains(id, from_container):
+		return false
+	return move(id,to_container,actor,reason)
+
+
+## This is the sole custody mutation. Reject corruption or insufficient capacity
+## before changing either container, the holder, history or emitted events.
 func move(id: String, to_container: String, actor: int, reason: String = "carry") -> bool:
 	var it = items.get(id, null)
 	if it == null or it.destroyed or not containers.has(to_container):
 		return false
+	var from: String = it.holder
+	if from != "":
+		if not contains(id,from) or _membership_count(id) != 1:
+			return false
+	elif _membership_count(id) != 0:
+		return false
+	if from == to_container:
+		return true  # idempotent, no duplicate or new event
 	if not fits(it, to_container):
 		return false
-	var from: String = it.holder
-	if from != "" and containers.has(from):
+	if from != "":
 		containers[from]["items"].erase(id)
 	containers[to_container]["items"].append(id)
 	it.holder = to_container
@@ -190,6 +236,32 @@ func move(id: String, to_container: String, actor: int, reason: String = "carry"
 		it.add_history(season, day, "Taken by %s from %s." % [_nm(actor), _container_name(from)])
 	moved.emit(it, from, to_container, actor, reason)
 	return true
+
+
+## Read-only, safe even for a corrupted imported save. Unplaced items are
+## supported (relics before discovery), but may not occur in any container.
+func integrity_errors() -> Array:
+	var errors: Array = []
+	var counts := {}
+	for cid in containers:
+		for id in containers[cid].items:
+			counts[id] = counts.get(id,0) + 1
+			if not contains(id,cid):
+				errors.append("container %s disagrees with item %s" % [cid,id])
+	for id in items:
+		var it = items[id]
+		var count: int = counts.get(id,0)
+		if it.id != id:
+			errors.append("item key disagrees with identity %s" % id)
+		if it.destroyed:
+			if it.holder != "" or count != 0:
+				errors.append("destroyed item %s still present" % id)
+		elif it.holder == "":
+			if count != 0:
+				errors.append("unplaced item %s has membership" % id)
+		elif count != 1 or not contains(id,it.holder):
+			errors.append("item %s missing or duplicated in %s" % [id,it.holder])
+	return errors
 
 
 ## Ownership changes: a gift, a sale, a duel prize, a blade choosing someone, the temple confiscating.
@@ -226,15 +298,23 @@ func swap_fake(id: String, thief: int, thief_container: String):
 	return fake
 
 
-func destroy(id: String, why: String) -> void:
+func destroy(id: String, why: String) -> bool:
 	var it = items.get(id, null)
 	if it == null:
-		return
-	if it.holder != "" and containers.has(it.holder):
+		return false
+	if it.destroyed:
+		return it.holder == "" and _membership_count(id) == 0
+	if it.holder != "":
+		if not contains(id,it.holder) or _membership_count(id) != 1:
+			return false
 		containers[it.holder]["items"].erase(id)
+	elif _membership_count(id) != 0:
+		return false
 	it.holder = ""
 	it.destroyed = true
+	it.hidden = false
 	it.add_history(season, day, "Destroyed: %s." % why)
+	return true
 
 
 # ---------------------------------------------------------------- queries
@@ -243,7 +323,8 @@ func items_in(container_id: String) -> Array:
 	var out: Array = []
 	if containers.has(container_id):
 		for iid in containers[container_id]["items"]:
-			out.append(items[iid])
+			if contains(iid,container_id):
+				out.append(items[iid])
 	return out
 
 
@@ -254,8 +335,9 @@ func owned_by(who: int) -> Array:
 ## Everything physically on someone (sleeve, pouch, back), whoever owns it.
 func carried_by(who: int) -> Array:
 	var out: Array = []
-	for c in [sleeve_of(who), pouch_of(who), back_of(who)]:
-		out.append_array(items_in(c))
+	for c in [sleeve_of(who), pouch_of(who), back_of(who), worn_by(who)]:
+		if containers.has(c):
+			out.append_array(items_in(c))
 	return out
 
 
@@ -391,7 +473,7 @@ func adopt_cast(cast: Array) -> void:
 		add_person(d.id, d.short_name() if d.has_method("short_name") else str(d.id))
 		for legacy in d.items:
 			var it = Item.from_legacy(legacy, season)
-			spawn(it, chest_of(d.id))
+			spawn(it, worn_by(d.id) if legacy.get("location")=="worn" else chest_of(d.id))
 			legacy["item_id"] = it.id
 		if d.blade != null:
 			var bit = d.blade.get("item", null)
@@ -424,13 +506,3 @@ static func from_dict(d: Dictionary):
 	for k in its:
 		w.items[k] = Item.from_dict(its[k])
 	return w
-
-## Mirror a keepsake's physical location without changing title. The crime
-## ledger is authoritative for these older objects until all gear is migrated.
-func locate_keepsake(legacy: Dictionary, destination: String, actor: int, reason: String) -> void:
-	var item = get_item(legacy.get("item_id",""))
-	if item == null or item.holder == destination:
-		return
-	if not containers.has(destination):
-		add_container(destination,"ground" if reason == "drop" else "hidden")
-	move(item.id,destination,actor,reason)

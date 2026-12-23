@@ -97,6 +97,7 @@ var visits := 1
 var bark_text := ""
 var bark_left := 0.0
 var _repath := 0.0
+var _walk_credit := 0.0   # fractional movement for a severely injured beast
 var _t := 0.0
 var brain = null            # beast_mind.gd: what it came for, and what it remembers (set by the encounter)
 var _trail := PackedVector2Array()   # where this minute's walk started, then each tile reached
@@ -104,6 +105,7 @@ var _trail := PackedVector2Array()   # where this minute's walk started, then ea
 ## part (horns, wings, extra heads, tails) follows the body's attack. See _attack_pose().
 const ATTACK_TIME := 0.6
 var attack_left := 0.0
+var attack_held := false
 var face := 1.0               # 1 = head to the right, -1 = mirrored toward a target on the left
 ## The layered sprite (render/beast_sprite_2d.gd), for bodies whose art exists. Bodies without
 ## art yet still use the hand-drawn shapes in _draw().
@@ -344,7 +346,7 @@ func generate_custom(spec: Dictionary) -> void:
 func _add_part(kind: String) -> void:
 	var pk: Dictionary = D.PART_KINDS[kind]
 	var hp: float = float(pk["hp"]) * might
-	parts.append({"kind": kind, "name": pk["name"], "hp": hp, "max": hp, "broken": false, "by": -1})
+	parts.append({"kind": kind, "name": pk["name"], "hp": hp, "max": hp, "broken": false, "severed": false, "by": -1})
 
 
 func _apply_layer(layer: Dictionary) -> void:
@@ -446,6 +448,23 @@ func has_ability(k: String) -> bool:
 
 func has_aspect(k: String) -> bool:
 	return aspect_ids.has(k)
+
+
+func healthy_speed() -> int:
+	return int(D.BASES[base_id]["speed"])
+
+
+## Tiles per simulated minute, before terrain or temporary slowdowns.
+func movement_rate() -> float:
+	if can_fly() or total("leg") == 0:
+		return float(healthy_speed())
+	return maxf(0.25, float(healthy_speed()) * float(intact("leg")) / total("leg"))
+
+
+func stride_rate() -> float:
+	if can_fly() or total("leg") == 0:
+		return 1.0
+	return 0.45 + 0.55 * float(intact("leg")) / total("leg")
 
 
 func intact(kind: String) -> int:
@@ -565,6 +584,9 @@ func take_move_hit(move: Dictionary, amount: float, attacker) -> Dictionary:
 		part["hp"] = float(part["hp"]) - pd
 		if part["hp"] <= 0.0 and not part["broken"]:
 			part["broken"] = true
+			# Only an actual cutting sever attempt detaches anatomy. A blunt break is not a trophy.
+			part["severed"] = effect == "sever" and dmg == "cut" and part.kind in ["arm", "leg", "tail", "wing", "horn", "tusk", "fin", "whiskers", "mane", "spines", "mouth", "face", "eye"]
+			part["hp"] = 0.0
 			part["by"] = attacker.id if attacker != null and "id" in attacker else -1
 			broke = true
 			severed.append({"part": part, "by": attacker})
@@ -747,11 +769,16 @@ func tick_minute() -> void:
 				path = map.find_path(tile, prey.tile)
 				if not path.is_empty():
 					path.pop_back()   # stop next to them, not on top
-	var steps := speed if slowed == 0 else maxi(1, speed - 1)
+	var rate := movement_rate()
+	if slowed > 0:
+		rate = minf(rate, maxf(1.0, rate - 1.0))
 	if state == "fleeing" and brain != null and brain.leaving_calmly and health() >= 0.5:
-		steps = 1   # full and content, it ambles out: anyone who wants a fight can still catch it
+		rate = minf(rate, 1.0)   # even a calm exit cannot restore injured movement
 	if seal_quarters() >= 2:
-		steps = maxi(1, steps - 1)
+		rate = minf(rate, maxf(1.0, rate - 1.0))
+	_walk_credit += rate
+	var steps := floori(_walk_credit + 0.00001)
+	_walk_credit = maxf(0.0, _walk_credit - steps)
 	# A beast heading somewhere shoulders past people in its way, one step a minute; one that
 	# is after a person, or has no plan, stops to fight whoever is in reach.
 	var pushing: bool = brain != null and brain.wants_place()
@@ -865,7 +892,7 @@ func _process(delta: float) -> void:
 		_art.position = Vector2.ZERO if base_id in ["mantis", "cat"] else _attack_offset(attack_amount()) * Vector2(face, 1.0) * scale_f
 	if hit_flash > 0.0:
 		hit_flash -= delta
-	if attack_left > 0.0:
+	if attack_left > 0.0 and not attack_held:
 		attack_left = maxf(0.0, attack_left - delta)
 	if bark_left > 0.0:
 		bark_left -= delta
@@ -889,6 +916,7 @@ func mantis_arms() -> Array:
 
 ## Start the body type's attack toward a target (anything with a position).
 func play_attack(target = null, _move: Dictionary = {}) -> void:
+	attack_held = false
 	attack_left = ATTACK_TIME
 	var fallback := "bite" if str(_move.get("needs", "head")) in ["head", "mouth"] else "crush"
 	attack_anim = _move.get("anim", fallback)
@@ -961,6 +989,17 @@ func traits_text() -> String:
 		lines.append("")
 		lines.append(brain.describe())
 	return "\n".join(PackedStringArray(lines))
+
+
+## For a live reaction prompt, a flat SDF beast holds its pre-impact
+## animation pose just like the battle-depth sprites.
+func hold_attack() -> void:
+	attack_held = true
+	attack_left = ATTACK_TIME * 0.62
+
+
+func release_attack() -> void:
+	attack_held = false
 
 
 ## Which animation the layered sprite should show, and the frame if the moment picks it:

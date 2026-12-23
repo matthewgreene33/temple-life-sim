@@ -48,7 +48,7 @@
    "log": "{who} tells the Refectory about their vision of a golden crane."},
   {"id": "talk_to_ghost", "name": "Try to talk to a ghost", "cat": "spiritual", "tags": ["weird", "dangerous", "explore"], "topics": ["ghost", "darkness"], "where": "woodshed", "when": "night", "mins": 30,
    "needs": {"novelty": 0.5}, "emo": {"fear": 0.15, "awe": 0.2}, "outcome": "ghost_hunt",
-   "text": "Sitting in the dark woodshed, asking the air questions", "cover": "(a candle in the woodshed)", "lines": ["Ghost? Hello? I bring dumpling.", "Knock once for yes. ...Was that you?"],
+   "text": "Sitting in the dark woodshed, asking the air questions", "cover": "Sitting in the woodshed", "lines": ["Ghost? Hello? Is anybody here?", "Knock once for yes. ...Was that you?"],
    "log": "{who} sits in the dark woodshed and talks to the air.", "public": false},
   {"id": "eat_weird_pill", "name": "Eat a homemade immortality pill", "cat": "spiritual", "tags": ["weird", "dangerous", "forbidden"], "topics": ["alchemy"], "where": "bed", "when": "free", "mins": 10,
    "req": {"min": {"imagination": 0.55}}, "risk": 0.3, "outcome": "weird_pill",

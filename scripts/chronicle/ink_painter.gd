@@ -537,19 +537,18 @@ static func paint_panel(ci: CanvasItem, r: Rect2, panel: Dictionary, people: Dic
 			for k in 4:
 				var y := gy - s * (1.2 + k * 0.4)
 				ci.draw_line(Vector2(cx - s * 0.3, y), Vector2(cx + s * 0.5, y - 4), ink(0.35), 1.0, true)
-		"beast_arrives", "beast_slain", "beast_fled", "fight_beast_hero":
+		"beast_arrives", "beast_unsealed", "beast_slain", "beast_fled", "fight_beast_hero":
 			clouds(ci, r, rng, 2)
 			mountains(ci, r, rng, 3)
 			ground(ci, r, gy, rng)
-			gate(ci, Vector2(r.position.x + r.size.x * 0.78, gy), r.size.x * 0.22, rng)
+			if panel.get("place", "") == "gate":
+				gate(ci, Vector2(r.position.x + r.size.x * 0.78, gy), r.size.x * 0.22, rng)
 			var slain := kind == "beast_slain"
 			beast(ci, Vector2(cx + r.size.x * 0.12, gy - s * 0.9), s * 1.4, str(subs.get("body", "snake")), rng, -1.0, slain)
 			var n := mini(actors.size(), 4)
-			if kind == "beast_arrives":
-				# Everyone scatters
-				for k in mini(actors.size(), 3):
-					figure(ci, Vector2(r.position.x + r.size.x * (0.12 + k * 0.13), gy), s * 0.85, actors[k], "run", -1.0, rng)
-			else:
+			if kind == "beast_unsealed" and n > 0:
+				figure(ci, Vector2(r.position.x + r.size.x * 0.22, gy), s, actors[0], "stand", 1.0, rng)
+			elif kind != "beast_arrives":
 				for k in n:
 					var pose := "cheer" if slain else "fight"
 					figure(ci, Vector2(r.position.x + r.size.x * (0.14 + k * 0.12), gy), s * 0.95, actors[k], pose, 1.0, rng)

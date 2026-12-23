@@ -5,6 +5,7 @@
 //   z:  1 for parts that never fade (the mountain gate)
 //   w:  the wall's full height
 // and in CUSTOM1.xy the middle of its tile (x, z), so a whole tile fades together.
+// CUSTOM1.z is the simulation crack flag, not a cosmetic randomized damage state.
 // camera_back is the camera's horizontal direction from the scene toward the camera, set
 // each frame by diorama_view.gd. A wall whose outside faces the camera fades to `ghost`
 // opacity above solid_height (the foot of the wall stays, so you still see where it stands). So does any wall in the line of sight from the camera to the spot it looks at
@@ -27,6 +28,9 @@ uniform float sight_width = 2.6;               // tiles either side of the line 
 varying float v_fade;   // 0 solid .. 1 faded to ghost
 varying float v_hide;   // 1: gone (right by a low camera)
 varying float v_y;
+varying float v_cracked;
+varying vec2 v_crack_uv;
+varying float v_crack_seed;
 
 // 1 when this tile stands between the camera and the focus and is taller than the sight line.
 float in_the_way(vec2 tile, float top) {
@@ -54,6 +58,9 @@ void vertex() {
 	v_fade = 0.0;
 	v_hide = 0.0;
 	v_y = VERTEX.y;
+	v_cracked = CUSTOM1.z * (1.0 - step(0.5, abs(NORMAL.y)));
+	v_crack_uv = vec2(abs(NORMAL.x) > 0.5 ? VERTEX.z - CUSTOM1.y : VERTEX.x - CUSTOM1.x, VERTEX.y / max(CUSTOM0.w, 0.1));
+	v_crack_seed = fract(sin(dot(CUSTOM1.xy, vec2(12.9898, 78.233))) * 43758.5453);
 	if (CUSTOM0.w > solid_height && CUSTOM0.z < 0.5) {
 		if (dot(n, n) > 0.01) {
 			float facing = dot(normalize(n), normalize(camera_back));
@@ -84,5 +91,14 @@ void fragment() {
 		}
 	}
 	ALBEDO = COLOR.rgb;
+	if (v_cracked > 0.5) {
+		float y = v_crack_uv.y;
+		float turn = floor(y * 13.0);
+		float jitter = mix(fract(sin(turn * 31.2 + v_crack_seed * 17.0) * 519.3), fract(sin((turn + 1.0) * 31.2 + v_crack_seed * 17.0) * 519.3), fract(y * 13.0));
+		float x = (v_crack_seed - 0.5) * 0.32 + (jitter - 0.5) * 0.16;
+		float main_crack = (1.0 - smoothstep(0.009, 0.022, abs(v_crack_uv.x - x))) * step(0.18, y) * step(y, 0.84);
+		float branch = (1.0 - smoothstep(0.006, 0.016, abs(v_crack_uv.x - x - (y - 0.46) * 0.8))) * step(0.46, y) * step(y, 0.67);
+		ALBEDO *= mix(1.0, 0.23, max(main_crack, branch));
+	}
 	ROUGHNESS = roughness_value;
 }

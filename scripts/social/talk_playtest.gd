@@ -10,7 +10,7 @@ func _ready() -> void:
 	var others: Array = sim.cast.filter(func(d): return d != p and d.role == "outer" and d.items.any(func(it): return it.location == "chest"))
 	var n = others[0]
 	var owner = others[1]
-	var witness := "witness" in OS.get_cmdline_user_args()
+	var witness := "witness" in OS.get_cmdline_user_args() or "talk_witness" in OS.get_cmdline_user_args()
 	var a = n if witness else p
 	var b = p if witness else n
 	for d in [a,b]:
@@ -23,6 +23,12 @@ func _ready() -> void:
 	b.tile = sim.word._near_tile(a.tile)
 	b.pos = sim.map.tile_center(b.tile)
 	b.position = b.pos
+	b.job = "dust"
+	b.duty_room = sim.map.room_at(owner.bed_tile)
+	b.chores_done = false
+	var chore_tile: Vector2i = sim.map.dustiest_tile(b.duty_room,a.id)
+	if chore_tile.x >= 0:
+		sim.map.dust[sim.map.idx(chore_tile)] = 0.6
 	b.rel_to(a.id).affection = 0.35
 	b.rel_to(a.id).grudge = 0.0
 	n.traits.greed = 0.45

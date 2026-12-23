@@ -127,8 +127,41 @@ func _near(t: Vector2i) -> Vector2i:
 	return t if sim.map.walkable(t) else Vector2i(-1, -1)
 
 
+## An object-directed story must have a real, intact target on this map.
+func _lantern(t: Vector2i) -> bool:
+	return sim.map.objects.get(t,"") in ["lantern","prop:lantern","prop:lantern_post"] \
+		and (sim.structures == null or not sim.structures.is_broken(t))
+
+
+func adjacent_lantern(tile: Vector2i) -> Vector2i:
+	for off in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+		var t: Vector2i = tile + off
+		if _lantern(t):
+			return t
+	return Vector2i(-1,-1)
+
+
+func _lantern_spot(d) -> Vector2i:
+	var best := Vector2i(-1,-1)
+	var distance := 999999
+	for t in sim.map.objects:
+		if not _lantern(t):
+			continue
+		for off in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var spot: Vector2i = t + off
+			if not sim.map.walkable(spot):
+				continue
+			var path: Array = sim.map.find_path(d.tile,spot)
+			if (spot == d.tile or not path.is_empty()) and path.size() < distance:
+				best = spot
+				distance = path.size()
+	return best
+
+
 func resolve_where(d, a: Dictionary, partner) -> Vector2i:
 	var where: String = a["where"]
+	if a["id"]=="play_with_cats":
+		return sim.animals.cat_play_spot(d)
 	if where == "obsession":
 		where = MindData.personality()["obsession_places"].get(d.mind.obsession, "courtyard")
 	match where:
@@ -136,6 +169,8 @@ func resolve_where(d, a: Dictionary, partner) -> Vector2i:
 			return d.tile
 		"courtyard":
 			return sim.map.random_courtyard_tile(rng)
+		"lantern":
+			return _lantern_spot(d)
 		"well":
 			return sim.map.WELL_SIDE
 		"nap":
@@ -279,6 +314,23 @@ func finish_action(d, a: Dictionary, partner) -> void:
 			d.say(m.voiced("Eh? Where did %s go?" % partner.given_name if why == "gone" else "Hm. Not now."))
 			m.today[a["id"]] = int(m.today.get(a["id"], 0)) + 1
 			return
+	if a["id"] == "talk_to_object" and adjacent_lantern(d.tile).x < 0:
+		m.today[a.id] = int(m.today.get(a.id,0))+1
+		return
+	if a["id"]=="play_with_cats":
+		var cat=sim.animals.finish_cat_play(d)
+		if cat==null:
+			m.today[a.id] = int(m.today.get(a.id,0))+1
+			return
+		# Keep the shared action data immutable; the story names the specific participant.
+		a=a.duplicate()
+		a.log="{who} spends time with "+(cat.pet_name if cat.pet_name!="" else "a temple cat")+", the temple's cat."
+	if a["id"]=="share_food" and not sim.kitchen.share_snack(d,partner):
+		m.today[a.id] = int(m.today.get(a.id,0))+1
+		return
+	if a.get("outcome")=="pet_train" and (sim.get("animals")==null or not sim.animals.practise(d)):
+		m.today[a.id] = int(m.today.get(a.id,0))+1
+		return
 	for n in a["needs"].keys():
 		m.needs[n] = clampf(float(m.needs.get(n, 0.0)) - float(a["needs"][n]), 0.0, 1.0)
 	for e in a["emo"].keys():
@@ -305,6 +357,9 @@ func finish_action(d, a: Dictionary, partner) -> void:
 		m.day_tags["got_away"] = int(m.day_tags.get("got_away", 0)) + 1
 	if partner != null and a.get("once_per_partner", false):
 		m.done_with.get_or_add(a["id"], {})[partner.id] = true
+	if a.get("outcome")=="find_pet" and (sim.get("animals")==null or sim.animals.pet_of(d)==null):
+		m.today[a.id] = int(m.today.get(a.id,0))+1
+		return
 	m.on_action_done(a["id"], caught)
 
 
@@ -335,9 +390,9 @@ func presence_problem(d, a: Dictionary, partner) -> String:
 	var need := presence_range(a)
 	if need < 0:
 		return ""
-	if partner == null or partner.is_down() or partner.fight != null:
+	if partner == null or partner.dead or partner.gone or partner.is_down() or partner.fight != null:
 		return "gone"
-	if _dist(d, partner) > need:
+	if _dist(d, partner) > need or (need in [3,9] and not sim.map.in_view(d.tile,partner.tile)):
 		return "gone"
 	if a["partner"] == "sleeper" and not partner.asleep:
 		return "busy"
@@ -835,7 +890,7 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				m.feel("awe", 0.5)
 				m.feel("fear", 0.3)
 				m.remember("A ghost answered me in the woodshed. I am sure.", 0.9, ["survived_fear"], ["ghost"], [], 0.4)
-				sim.log_event("%s is sure a ghost knocked back. (It was a rat.)" % sim.link(d), false)
+				sim.log_event("%s claims a ghost knocked back. No source was confirmed." % sim.link(d), false)
 		"weird_pill":
 			if rng.randf() < 0.4:
 				d.take_hit("internal", 0.15)
@@ -879,12 +934,11 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 					if o != d and o.tv("greed") > 0.7 and o.scheme.is_empty() and rng.randf() < 0.3:
 						o.add_grudge(d, 0.15, "found treasure and did not share")
 		"find_pet":
-			if rng.randf() < 0.6:
-				m.pet = m._wanted_pet()
+			if rng.randf() < 0.6 and sim.get("animals")!=null:
 				var pet_name: String = ["General", "Little Abbot", "Dumpling", "Thunder", "Old Lung"][rng.randi_range(0, 4)]
-				sim.log_event("%s comes back with a %s, and names it %s." % [sim.link(d), m.pet, pet_name], true)
-				if sim.get("animals") != null:
-					sim.animals.adopt(d, m.pet, pet_name)
+				if sim.animals.finish_search(d,pet_name)==null:
+					return false
+				sim.log_event("%s befriends a %s and names it %s." % [sim.link(d), m.pet, pet_name], true)
 				m.feel("love", 0.3)
 				m.remember("Found a %s. It is mine now." % m.pet, 0.8, [], ["animals"], [], 0.8)
 		"research":

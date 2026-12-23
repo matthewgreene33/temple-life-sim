@@ -90,6 +90,7 @@ func test_stolen_valuable_can_move_between_sleeve_ground_and_chest() -> void:
 	var item: Dictionary = owner.items[0]
 	item["location"] = "carried by " + player.short_name()
 	player.carrying = item
+	assert_true(sim.item_world.move(item.item_id, sim.item_world.pouch_of(player.id), player.id, "carry"))
 	sim.speed_index = 1
 	var drop_tile: Vector2i = sim.map.BOARD_FRONT
 	_place(sim, drop_tile)
@@ -139,6 +140,7 @@ func test_ground_valuable_reactions_depend_on_finder_and_witnesses() -> void:
 	item["mark"] = "their name brushed underneath"
 	item["location"] = "carried by " + player.short_name()
 	player.carrying = item
+	assert_true(sim.item_world.move(item.item_id, sim.item_world.pouch_of(player.id), player.id, "carry"))
 	var drop_tile: Vector2i = sim.map.BOARD_FRONT
 	_place(sim, drop_tile)
 	sim.gear.drop_valuable(player, int(item["id"]))
@@ -167,7 +169,7 @@ func test_ground_valuable_reactions_depend_on_finder_and_witnesses() -> void:
 	assert_true(not plan.is_empty() and plan[0].has("walk"), "the handoff requires travel")
 	sim.crime._deliver_ground_valuable(helper, owner, int(item["id"]))
 	assert_eq(helper.carrying, item, "the pendant cannot be returned remotely")
-	helper.tile = owner.tile
+	helper.tile = owner.bed_tile
 	sim.crime._deliver_ground_valuable(helper, owner, int(item["id"]))
 	assert_eq(helper.carrying, null, "the handoff frees the finder's sleeve")
 	assert_eq(item["location"], "chest", "the pendant is back with the owner")
@@ -246,6 +248,71 @@ func test_player_cannot_walk_through_people() -> void:
 	H.stop(sim)
 
 
+func test_diorama_keeps_walk_heading_until_interaction() -> void:
+	var sim = _start()
+	var p = sim.mode.player
+	_place(sim, sim.map.WELL_SIDE)
+	p.position = p.pos
+	p.show()
+	var view = preload("res://scripts/render/diorama_view.gd").new()
+	view.sim = {"cast":[p], "season_seed":SEED}
+	view.vp = SubViewport.new()
+	view.add_child(view.vp)
+	view._sync_people(0.0)
+	var sprite = view.people[p.id].sprite
+	p.position += Vector2(3, 4)
+	view._sync_people(0.0)
+	var walking: Vector3 = sprite.world_dir
+	assert_true(walking.is_equal_approx(Vector3(0.6, 0, 0.8)))
+	view._sync_people(0.0)
+	assert_eq(sprite.world_dir, walking, "idle preserves diagonal travel")
+	sim.mode._arrive({"kind":"call", "tile":sim.map.WELL, "near":true})
+	view._sync_people(0.0)
+	var toward: Vector2i = sim.map.WELL - p.tile
+	assert_eq(sprite.world_dir, Vector3(toward.x, 0, toward.y), "turn to the well on arrival")
+	var pose: Dictionary = sim.mode.inputs.back()
+	assert_eq(pose.c, "mv")
+	p.interaction_heading = Vector2i.ZERO
+	sim.mode._exec(pose.c, pose.a)
+	assert_eq(p.interaction_heading, toward, "replay remembers the interaction turn")
+	view.free()
+	H.stop(sim)
+
+
+func test_arrival_faces_interaction_targets() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var p = m.player
+	var stations: Array = sim.map.training_stations.filter(func(st): return st.kind == "dummy")
+	assert_false(stations.is_empty(), "a dummy to practise on")
+	if not stations.is_empty():
+		var spot: Vector2i = stations[0].spots[0]
+		var dummy: Vector2i = stations[0].face[spot]
+		_place(sim, spot)
+		p.facing = spot - dummy
+		m._order({"kind":"call", "tile":spot, "cmd":["station", "dummy"]})
+		m._auto_direction()
+		assert_eq(p.activity, "train")
+		assert_eq(p.facing, dummy - spot)
+		assert_eq(p.standing_face_point(), sim.map.tile_center(dummy))
+	_place(sim, sim.kitchen.SHELF_SPOT)
+	m._arrive({"kind":"call", "tile":p.tile, "cmd":["pack_snack"]})
+	assert_true(p.tile + p.facing in sim.kitchen.SHELF)
+	_place(sim, sim.map.WELL_SIDE)
+	p.facing = p.tile - sim.map.WELL
+	m._arrive({"kind":"walk", "tile":p.tile})
+	assert_eq(p.facing, p.tile - sim.map.WELL, "plain walking keeps the heading")
+	m._arrive({"kind":"call", "tile":sim.map.WELL, "near":true})
+	assert_eq(p.facing, sim.map.WELL - p.tile)
+	var npc = sim.cast.filter(func(d): return d != p)[0]
+	npc._abort()
+	npc.tile = sim.map.seats[0]
+	npc.plan = [{"act":"eat", "mins":2.0}]
+	npc._next_step()
+	assert_eq(npc.standing_face_point(), sim.map.tile_center(sim.kitchen._table_tile(npc.tile)))
+	H.stop(sim)
+
+
 func test_context_orders_walk_and_pray() -> void:
 	var sim = _start()
 	if sim == null:
@@ -301,8 +368,15 @@ func test_talk_follows_a_moving_target() -> void:
 		if not moved and p.tile != start:
 			moved = true
 			who.tile = start + Vector2i(4, 3)   # they wander off mid-walk
+			m._auto_direction()
+			assert_false(m._walk_path.is_empty(), "still en route")
+			if not m._walk_path.is_empty():
+				assert_eq(sim.crime.dist(m._walk_path.back(),who.tile),1,"reroute immediately, before reaching the old tile")
 		guard += 1
 	assert_eq(sim.conversations.partner(), who, "the player catches up to the selected person")
+	assert_eq(p.facing, who.tile - p.tile, "face the current conversation partner")
+	assert_eq(p.standing_face_point(), who.position)
+	assert_eq(who.standing_face_point(), p.position)
 	assert_not_null(m._conversation_panel, "the conversation UI opens")
 	assert_eq(p.activity, "", "there is no timed player chat")
 	assert_eq(sim.speed_index, 0, "the world pauses during the exchange")
@@ -312,15 +386,24 @@ func test_talk_follows_a_moving_target() -> void:
 	who.mood = -0.5
 	var social := float(p.mind.needs["social"])
 	for caption in ["Ask a question","How they’re feeling","Polite","Normal","Say it"]:
-		var buttons = m._conversation_panel._choices.get_children().filter(func(button): return button.text == caption)
-		assert_eq(buttons.size(),1,caption)
-		if buttons.is_empty():
-			H.stop(sim)
-			return
+		var panel = m._conversation_panel
 		assert_true(sim.conversations.active.lines.is_empty())
 		if caption == "Say it":
-			assert_true("How are you holding up?" in m._conversation_panel._transcript.get_parsed_text())
-		buttons.front().pressed.emit()
+			assert_true("How are you holding up?" in panel._transcript.get_parsed_text())
+			var button = panel._choices.get_child(panel._choices.get_child_count()-1).get_child(0)
+			assert_eq(button.text, caption)
+			button.pressed.emit()
+			continue
+		var fields: Array = sim.conversations.Composer.form_fields(sim.conversations)
+		var select: OptionButton = panel._choices.get_child(fields.size()-1).get_child(1)
+		var rows: Array = fields.back().rows
+		var matching := rows.filter(func(row): return row[1] == caption)
+		assert_eq(matching.size(),1,caption)
+		if matching.is_empty():
+			H.stop(sim)
+			return
+		assert_eq(select.get_item_text(rows.find(matching[0])+1),caption)
+		panel._edit_field(fields.size()-1,matching[0][0])
 	assert_true("hard day" in sim.conversations.active["lines"][1]["text"], "the reply reflects the person's mood")
 	m.act("conversation_choice", ["warm"])
 	m.act("conversation_choice", ["training"])
@@ -600,10 +683,13 @@ func test_context_theft_actions() -> void:
 	m._do_steal(victim)
 	H.advance(sim, 5)
 	assert_not_null(p.carrying, "stole an item")
+	var log_stash: Dictionary = sim.crime.stashes.filter(func(st): return st.id == "log").front()
+	_place(sim, log_stash.tile)
 	m._do_hide()
 	assert_true(p.carrying == null, "hid it in the log")
 	m._do_search_log()
 	assert_not_null(p.carrying, "found it in the log again")
+	_place(sim, victim.bed_tile)
 	m._do_return(victim)
 	assert_eq(victim.items[0]["location"], "chest", "returned to the chest")
 	m._do_own_chest()
@@ -645,6 +731,13 @@ func test_pickpocket_and_inventory() -> void:
 			v = d
 			break
 	var before: int = p.coins
+	var victim_before: int = v.coins
+	_place(sim,sim.map.BOARD_FRONT)
+	v.tile = v.bed_tile
+	sim.mode._do_pickpocket(v)
+	assert_eq(p.coins,before,"remote pickpocket cannot take coins")
+	assert_eq(v.coins,victim_before)
+	_place(sim,v.tile)
 	for i in 12:
 		sim.mode._do_pickpocket(v)
 	assert_true(p.coins != before or v.coins != 3, "pickpocketing moved some coins or got caught")
@@ -720,6 +813,9 @@ func test_sitting_at_breakfast() -> void:
 	assert_eq(p.available_action().get("kind", ""), "eat", "an empty seat at breakfast offers a meal")
 	p.interact()
 	assert_eq(sim.seat_occ.get(seat, -1), p.id, "the seat is taken by the player")
+	var table: Vector2i = sim.kitchen._table_tile(seat)
+	assert_eq(p.facing, table - seat)
+	assert_eq(p.standing_face_point(), sim.map.tile_center(table))
 	var breakfast: Dictionary = sim.current_event()
 	while not sim.kitchen.food_for(p) and sim.minute_of_day() < float(breakfast["end"]):
 		H.advance(sim, 1)
@@ -1141,4 +1237,175 @@ func test_action_beats_loop_and_pop_up_what_each_loop_earned() -> void:
 	assert_true(any_breathing, "breathing practice reports breathing or qi gains: %s" % [texts])
 	b.update(p, 0.016, false, false)
 	assert_eq(b.act, "", "stopping clears the counter")
+	H.stop(sim)
+
+
+func test_private_chest_search_requires_presence_and_actual_container() -> void:
+	var sim = _start()
+	var p = sim.mode.player
+	var owner = sim.cast.filter(func(d):return d != p and not d.items.is_empty()).front()
+	var other = sim.cast.filter(func(d):return d != p and d != owner and not d.items.is_empty()).front()
+	var absent: Dictionary = owner.items[0]
+	var foreign: Dictionary = other.items[0]
+	# Intentionally stale labels cannot override real holdings.
+	assert_true(sim.item_world.move(absent.item_id,sim.item_world.pouch_of(other.id),other.id,"test absent"))
+	assert_true(sim.item_world.move(foreign.item_id,sim.item_world.chest_of(owner.id),owner.id,"test foreign item"))
+	absent.location = "chest"  # deliberately stale legacy mirror
+	foreign.location = "carried"  # likewise not the physical chest
+	assert_eq(absent.location,"chest")
+	assert_false(sim.mode.chest_contents(owner).has(absent))
+	assert_true(sim.mode.chest_contents(owner).has(foreign))
+	_place(sim,sim.map.BOARD_FRONT)
+	p._abort()
+	sim.ui.inventory.visible = false
+	sim.mode._do_search_chest(owner)
+	assert_eq(p.activity,"","cannot begin remotely")
+	sim.mode._search_done(owner)
+	assert_false(sim.ui.inventory.visible,"cannot open a distant chest")
+	_place(sim,owner.bed_tile)
+	sim.mode._do_search_chest(owner)
+	assert_eq(p.activity,"look")
+	_place(sim,sim.map.BOARD_FRONT)
+	sim.mode._search_done(owner)
+	assert_false(sim.ui.inventory.visible,"moving away before completion prevents discovery")
+	_place(sim,owner.bed_tile)
+	p._abort()
+	sim.mode._search_done(owner)
+	assert_true(sim.ui.inventory.visible,"physical inspection opens real contents")
+	assert_eq(sim.item_world.get_item(foreign.item_id).owner_id,other.id)
+	H.stop(sim)
+
+
+func test_inspect_floor_preserves_walk_and_reads_the_clicked_tile() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var floor_tile: Vector2i = sim.map.seats[0]
+	sim.map.dust[sim.map.idx(floor_tile)] = 0.375
+	m._order({"kind":"walk", "tile":sim.map.BOARD_FRONT})
+	var before: Array = m._walk_path.duplicate()
+	var at: Vector2i = m.player.tile
+	m._open_context_menu(sim.map.tile_center(floor_tile), Vector2(280,240))
+	var index := -1
+	for i in m._menu.item_count:
+		if m._menu.get_item_text(i) == "Inspect floor":
+			index = i
+	assert_true(index >= 0, "floor available beneath a seat")
+	if index >= 0:
+		m._menu.id_pressed.emit(m._menu.get_item_id(index))
+		assert_eq(sim.selected_tile, floor_tile)
+		var detail: String = sim.describe_tile(sim.selected_tile)
+		assert_true("Dust: 37%" in detail)
+		assert_true("Air " in detail and "°C" in detail)
+		assert_eq(m.player.tile, at)
+		assert_eq(m._walk_path, before)
+		assert_eq(m._pending.get("kind"), "walk")
+	H.stop(sim)
+
+
+func test_crowded_click_detours_or_waits_then_completes_once() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var p = m.player
+	var grid = sim.map
+	var start := Vector2i(4, 5)
+	var block := start + Vector2i.RIGHT
+	var dest := block + Vector2i.RIGHT
+	# Isolate a three-tile passage and an optional parallel lane.
+	for x in range(3, 8):
+		for y in range(3, 7):
+			var t := Vector2i(x,y)
+			var wall := x in [3,7] or y in [3,6]
+			grid.kind[grid.idx(t)] = grid.WALL if wall else grid.GROUND
+			grid.astar.set_point_solid(t,wall)
+	for d in sim.cast:
+		d._abort()
+		d.tile = grid.BOARD_FRONT
+		d.pos = grid.tile_center(d.tile)
+	var other = sim.cast.filter(func(d): return d != p)[0]
+	other.tile = block
+	other.pos = grid.tile_center(block)
+	_place(sim,start)
+	var hits := []
+	var order := {"kind":"call","tile":dest,"fn":func(): hits.append(p.tile)}
+	m._order(order)
+	assert_false(block in m._walk_path, "walk around the blocker")
+	assert_false(grid.astar.is_point_solid(block), "routing leaves the terrain unchanged")
+	for i in 80:
+		p.drive(m._auto_direction(),0.05,4.0)
+	assert_eq(hits,[dest])
+	_place(sim,start)
+	hits.clear()
+	grid.kind[grid.idx(block + Vector2i.UP)] = grid.WALL
+	grid.astar.set_point_solid(block + Vector2i.UP,true)
+	m._order(order)
+	for i in 70:
+		p.drive(m._auto_direction(),0.05,4.0)
+	assert_true(p.pos.x <= other.pos.x - p.BODY_GAP)
+	assert_false(m._pending.is_empty())
+	assert_true(hits.is_empty())
+	other.tile = grid.BOARD_FRONT
+	other.pos = grid.tile_center(other.tile)
+	for i in 50:
+		p.drive(m._auto_direction(),0.05,4.0)
+	assert_eq(hits,[dest], "resume the original action once")
+	# A prolonged block must never turn off an NPC's collision with the player.
+	_place(sim,block)
+	p.journal_pos = p.pos
+	other.tile = start
+	other.pos = p.pos - Vector2(p.BODY_GAP,0)
+	other.path = [block,dest]
+	other._blocked_min = 10.0
+	assert_false(other._step_toward(Vector2.RIGHT, 4.0))
+	H.stop(sim)
+
+
+func test_explicit_prayer_and_seat_ignore_incidental_talk() -> void:
+	var sim = _start()
+	var m = sim.mode
+	var p = m.player
+	var other = sim.cast.filter(func(d): return d != p and not d.is_down())[0]
+	for spot in [sim.map.cushions[0], sim.map.seats[0]]:
+		_place(sim,spot)
+		other.tile = p.tile + p.facing
+		var prayer: bool = spot == sim.map.cushions[0]
+		var kind := "pray" if prayer else "sit"
+		var occupied: Dictionary = sim.cushion_occ if prayer else sim.seat_occ
+		occupied.erase(spot)
+		assert_eq(p.available_action().kind,"talk")
+		m._order({"kind":kind,"tile":spot})
+		m._auto_direction()
+		assert_eq(p.activity,kind)
+		assert_true(sim.conversations.active.is_empty())
+		var entry: Dictionary = m.inputs.back()
+		assert_eq(entry.c,"interact")
+		p._abort()
+		occupied[spot] = other.id
+		assert_eq(m._exec(entry.c,entry.a),"","recheck occupancy during replay")
+		assert_eq(occupied[spot],other.id)
+		assert_eq(p.activity,"")
+		occupied.erase(spot)
+		m._exec(entry.c,entry.a)
+		assert_eq(p.activity,kind)
+	H.stop(sim)
+
+
+func test_inspection_separates_my_crush_from_their_attitude() -> void:
+	var sim = _start()
+	var p = sim.mode.player
+	var o = sim.cast.filter(func(d): return d != p)[0]
+	sim.mode.knowledge.on_chat(o)
+	p.mind.crush_id = o.id
+	o.mind.crush_id = -1
+	p.mind.sworn.erase(o.id)
+	p.rel_to(o.id).affection = 0.35
+	o.rel_to(p.id).affection = 0.0
+	o.rel_to(p.id).grudge = 0.0
+	var description: String = UnitSheet.joined(UnitSheet.known_tabs(sim.ui.inspect,o))
+	assert_true("They seem polite toward you" in description)
+	assert_true("You have a crush on " + o.short_name() in description)
+	assert_true("You consider " + o.short_name() + " a friend" in description)
+	p.mind.crush_id = -1
+	o.mind.crush_id = p.id
+	description = UnitSheet.joined(UnitSheet.known_tabs(sim.ui.inspect,o))
+	assert_false("crush" in description.to_lower(), "their private crush stays private")
 	H.stop(sim)

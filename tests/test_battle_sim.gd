@@ -73,6 +73,10 @@ func test_f6_opens_it_over_the_temple_and_every_quick_setup_plays_out() -> void:
 		var aimed := false
 		for i in 4000:
 			bs._process(0.25)
+			# A cultivator can spend 100 qi before the full 500-qi bar.
+			# Play the preset using that actual button instead of waiting helplessly.
+			if not aimed and bs.need.is_empty() and bs._strike_btn.visible:
+				bs._strike_now()
 			if not bs.need.is_empty():
 				if bs.need["need"] == "done":
 					done = true
@@ -239,3 +243,50 @@ func _aim_with_the_mouse(bs, which: String) -> void:
 	bs._aim_pick(bs._aim_hover["f"], bs._aim_hover["part"])
 	assert_true(bs.need.is_empty(), "%s: a click strikes and the fight runs on" % which)
 	bs.aim_mouse = null
+
+
+func test_sever_is_precision_not_extra_damage_and_reports_resolved_part() -> void:
+	var T := R.default_tuning()
+	var a = R.make_disciple(_even_disciple("ally", 1), T)
+	var d = R.make_disciple(_even_disciple("enemy", 2), T)
+	var b = Battle.new({"fighters":[a,d],"mode":"hunt","terms":"any","fire":false,"tuning":T,"seed":912})
+	var leg: Dictionary = d.parts.filter(func(p): return p.kind == "leg").front()
+	var swing: float = b.raw_damage(a,d,leg,"sword",null,null)
+	var cut: float = b.raw_damage(a,d,leg,"sever",null,null)
+	assert_between(cut/swing,0.649,0.651,"sever uses less raw damage")
+	b.damage(a,d,leg,5.0,{"kind":"sword"})
+	var event = b.events.filter(func(e): return e.has("dmg")).back()
+	assert_eq(event.part_key,leg.key)
+	assert_eq(event.dmg,5)
+
+func test_injury_changes_real_move_set_and_speed_without_double_penalty() -> void:
+	var node = preload("res://scripts/beast.gd").new()
+	node.generate_custom({"base":"cat","seed":44})
+	var tuning := R.default_tuning()
+	var beast = R.make_beast(node,tuning)
+	var a = R.make_disciple(_even_disciple("ally",1),tuning)
+	var b = Battle.new({"fighters":[a,beast],"mode":"hunt","seed":4})
+	var before := R.fill_rate(beast,tuning)
+	var pounce: Dictionary = beast.moves.filter(func(m): return m.get("needs")=="leg").front()
+	for part in beast.parts:
+		if part.kind!="leg":
+			continue
+		if R.working_parts(beast,"leg")==1:
+			assert_true(R.injury_hint(beast,part).contains(pounce.name))
+		part.hp = 0.0
+		part.crippled = true
+		b.on_cripple(beast,part)
+		b.sever(a,beast,part)
+		b.sever(a,beast,part)
+	assert_eq(a.severed_count,node.total("leg"))
+	assert_true(R.fill_rate(beast,tuning)<before)
+	assert_false(R.available_move(beast,pounce))
+	b.resolve({"att":beast,"def":a,"kind":"beast","move":pounce},{})
+	assert_true(b.events.back().text.contains("can no longer"))
+	R.write_beast_parts(beast,node)
+	assert_true(node.stride_rate()<1.0)
+	var later = R.make_beast(node,tuning)
+	R.carry_beast_parts(later,node)
+	assert_eq(later.speed,beast.speed)
+	assert_eq(R.working_parts(later,"leg"),0)
+	node.free()

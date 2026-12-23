@@ -90,15 +90,15 @@ func reasons_for(d, cause: String, killer) -> Array:
 	if worst != null:
 		out.append({"reason": "grudge", "business": "haunt", "target": worst.id,
 			"why": "never forgave %s" % worst.short_name()})
-	if d.carrying != null or (not d.scheme.is_empty() and d.scheme.get("stage", "") == "done"):
-		var hidden = d.carrying
-		if hidden == null:
-			for it in sim.items:
-				if String(it["location"]).begins_with("hidden") and int(it.get("owner", -1)) == int(d.scheme.get("target", -2)):
-					hidden = it
-		if hidden != null:
-			out.append({"reason": "secret", "business": "guide", "target": int(hidden.get("owner", -1)), "item": hidden,
-				"why": "took %s and hid it" % hidden["name"]})
+	# Only the actual thief knows the hiding place. Having a victim in
+	# mind, or carrying something when dying, is not a completed concealment.
+	for rec in sim.crime.thefts:
+		if rec.thief != d.id or rec.resolved or not rec.has("hidden_at"):
+			continue
+		if sim.crime.keepsake_at(rec.item,rec.hidden_at.container):
+			out.append({"reason":"secret", "business":"guide", "target":rec.victim,
+				"item":rec.item, "site":rec.hidden_at.duplicate(), "why":"took %s and hid it" % rec.item.name})
+			break
 	if kin.letters.forged_by(d) != null:
 		out.append({"reason": "secret", "business": "reveal", "target": -1, "why": "forged a letter and never confessed"})
 	var ks: Dictionary = kin.st(d)
@@ -141,13 +141,15 @@ func _raise(d, r: Dictionary, witnesses: Array = []) -> Dictionary:
 		if t != null:
 			room = t.dorm
 	elif r["business"] == "guide":
-		room = "woodshed"
+		room = sim.map.room_at(r.site.tile) if r.has("site") else room
 	var g := {"id": _next_id, "of": d.id, "name": d.short_name(), "given": d.given_name, "surname": d.surname,
 		"reason": r["reason"], "business": r["business"], "why": r["why"], "target": int(r.get("target", -1)),
 		"item": r.get("item"), "letter": r.get("letter"), "room": room, "tile": _room_tile(room),
 		"state": "lingering", "anger": 0.25 if r["reason"] in ["unjust", "grudge"] else 0.0,
 		"seen_by": {}, "believers": {}, "helper": -1, "nights": 0, "witnesses": witnesses, "past": false,
 		"refused_by_prior": false, "where": ""}
+	if r.has("site"):
+		g.site = r.site.duplicate()
 	_next_id += 1
 	list.append(g)
 	kin.feed("[b]%s does not rest.[/b] Their ghost lingers in the %s: they %s." % [kin.link(d), sim.map.room_name(room), r["why"]], false)
@@ -167,8 +169,13 @@ func _raise_past(entry: Dictionary) -> Dictionary:
 		"state": "lingering", "anger": 0.1, "seen_by": {}, "believers": {}, "helper": -1, "nights": 0,
 		"witnesses": [], "past": true, "refused_by_prior": false, "where": entry.get("where", "")}
 	if entry.has("item"):
+		var container := "cache:ghost:%d" % _next_id
+		g.site = {"tile":g.tile, "name":entry.where, "container":container}
+		sim.item_world.add_container(container,"hidden",-1,{"name":entry.where, "place":str(g.tile)})
 		g["item"] = {"id": 90000 + _next_id, "name": entry["item"], "value": 5, "owner": -1,
 			"mark": "a seal nobody alive remembers", "location": entry["where"], "missed": false}
+		if not sim.register_legacy_item(g.item, container):
+			return {}
 	_next_id += 1
 	list.append(g)
 	kin.feed("[b]An old ghost stirs.[/b] %s %s. Their ghost walks the %s." % [g["name"], entry["text"], sim.map.room_name(entry["room"])], false)
@@ -191,6 +198,8 @@ func nudge() -> void:
 		kin.feed("(Nudge) The temple's dead are all already walking or at rest.", true)
 		return
 	var g := _raise_past(unused[rng.randi_range(0, unused.size() - 1)])
+	if g.is_empty():
+		return
 	kin.feed("(Nudge) Something cold moves in the %s tonight." % sim.map.room_name(g["room"]), true)
 
 
@@ -322,8 +331,8 @@ func _poltergeist(g: Dictionary) -> void:
 		if not d.asleep:
 			d.say("Aiya! Ghost is angry!")
 	# Throwing about shakes loose what the ghost wants found.
-	if g["business"] == "guide" and rng.randf() < 0.3 and g["item"] != null:
-		kin.feed("Among the mess: a loose board, and a glint under it.", false)
+	if g.business == "guide" and g.has("site") and g.tile == g.site.tile and sim.crime.keepsake_at(g.item,g.site.container) and rng.randf() < 0.3:
+		kin.feed("Something glints %s." % g.site.name, false)
 
 
 # ---------------------------------------------------------------- days
@@ -402,7 +411,7 @@ func _attempt(g: Dictionary) -> void:
 		return
 	match g["business"]:
 		"guide":
-			_guide(g, h)
+			h.think_timer = 0.0   # the helper still has to walk and search
 		"deliver":
 			_deliver(g, h)
 		"finish":
@@ -437,26 +446,55 @@ func _attempt(g: Dictionary) -> void:
 			_move_on(g, h, "is at peace now the truth is known")
 
 
-func _guide(g: Dictionary, h) -> void:
-	var it = g["item"]
-	if it == null:
-		_move_on(g, h, "points once at the Woodshed and fades")
+func guide_for(h) -> Dictionary:
+	if h.carrying != null or not kin.able(h) or h.asleep or h.dead or h.gone:
+		return {}
+	if not h.get("controlled") and (sim.minute_of_day() < 800 or sim.minute_of_day() >= 1000):
+		return {}
+	for g in list:
+		if g.business == "guide" and g.helper == h.id and g.state != "settled" and g.has("site") and not g.has("recovered"):
+			if sim.crime.keepsake_at(g.item,g.site.container):
+				return g
+	return {}
+
+
+func guide_plan(h) -> Array:
+	var g := guide_for(h)
+	if g.is_empty():
+		return []
+	return [{"walk":g.site.tile,"text":"Following the directions of %s" % g.name},
+		{"act":"search","mins":3.0,"text":"Searching %s" % g.site.name,"done":recover.bind(h,g.id)}]
+
+
+func recover(h, ghost_id: int) -> void:
+	var g := guide_for(h)
+	if g.is_empty() or g.id != ghost_id or h.tile != g.site.tile:
 		return
-	var owner = sim.by_id.get(int(it.get("owner", -1)))
-	if owner != null and kin.alive(owner):
-		it["location"] = "chest"
-		it["missed"] = false
-		kin.feed("Following a cold draught, %s finds %s's %s %s and gives it back." % [kin.link(h), kin.link(owner), it["name"], "in the hollow log" if "log" in String(it["location"]) else "where the ghost pointed"], true)
-		owner.add_affection(h, 0.3)
-		_move_on(g, h, "has put right what they did")
-	else:
-		it["owner"] = h.id
-		it["location"] = "chest"
+	var it: Dictionary = g.item
+	var world = sim.item_world
+	if g.past:
+		if it.owner != -1 or not world.move_from(it.item_id,g.site.container,world.pouch_of(h.id),h.id,"recover"):
+			return
+		world.set_owner(it.item_id,h.id,"discovery")
+		it.owner = h.id
+		it.location = "carried by " + h.short_name()
+		it.stash = ""
 		h.items.append(it)
-		sim.items.append(it)
-		h.coins = int(h.coins) + 3
-		kin.feed("[b]%s digs where the ghost of %s pointed[/b] and finds %s %s." % [kin.link(h), g["name"], it["name"], g["where"]], true)
-		_move_on(g, h, "points the way to treasure and is gone")
+		h.carrying = it
+		kin.feed("%s finds %s %s." % [kin.link(h),it.name,g.site.name],true)
+		_move_on(g,h,"points the way to treasure and is gone")
+		return
+	if it.owner != g.target or not sim.crime.collect_keepsake(h,it,g.site.container):
+		return
+	g.recovered = true
+	sim.crime.ground_returns[h.id] = it.id
+	kin.feed("%s recovers the %s at %s. It still needs to be returned." % [kin.link(h),it.name,g.site.name],true)
+
+
+func on_return(it: Dictionary, finder) -> void:
+	for g in active():
+		if g.business == "guide" and not g.past and g.item == it and g.target == it.owner and sim.crime.keepsake_at(it,sim.item_world.chest_of(it.owner)):
+			_move_on(g,finder,"sees the %s restored and fades" % it.name)
 
 
 func _deliver(g: Dictionary, h) -> void:
@@ -537,6 +575,8 @@ func describe(d) -> String:
 	for g in list:
 		if g["believers"].has(d.id):
 			s += "  Has seen the ghost of %s%s.\n" % [g["name"], " (helping it)" if g["helper"] == d.id else ""]
+		if g.business == "guide" and g.helper == d.id and g.state != "settled" and g.has("site"):
+			s += "  %s pointed to a hiding place %s, tile %s.\n" % [g.name,g.site.name,g.site.tile]
 		if sim.all_seeing and g["target"] == d.id and g["state"] != "settled":
 			s += "  [color=#9fe8dd]Haunted by the ghost of %s (%s, anger %.2f).[/color]\n" % [g["name"], g["business"], g["anger"]]
 	if s == "":

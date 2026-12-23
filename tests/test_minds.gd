@@ -93,3 +93,80 @@ func test_minds_live_three_days() -> void:
 		assert_true("Mind" in sim.describe(d), "describe shows the mind for %s" % d.short_name())
 	H.stop(sim)
 
+
+
+func test_lantern_story_requires_a_real_intact_adjacent_prop() -> void:
+	var sim := H.start(tree,4242)
+	var d = sim.cast[0]
+	var action: Dictionary = MindData.action("talk_to_object")
+	# Remove all targets, without relying on whether this seed generated one.
+	for t in sim.map.objects.keys():
+		if sim.minds._lantern(t):
+			sim.map.objects.erase(t)
+	assert_true(d.mind.make_plan("talk_to_object").is_empty(),"no lantern, no imaginary trip")
+	var spot := Vector2i(-1,-1)
+	for y in sim.map.H:
+		for x in sim.map.W-1:
+			var t := Vector2i(x,y)
+			if sim.map.room_at(t)=="courtyard" and sim.map.walkable(t) and sim.map.walkable(t+Vector2i.RIGHT):
+				spot=t
+				break
+		if spot.x>=0:
+			break
+	assert_true(spot.x>=0)
+	if spot.x>=0:
+		d.tile=spot
+		var prop := spot+Vector2i.RIGHT
+		sim.map.objects[prop]="prop:lantern"
+		assert_eq(sim.minds.resolve_where(d,action,null),spot,"walks beside an actual lantern")
+		var before: float=d.mind.needs.fun
+		sim.map.objects.erase(prop)
+		sim.minds.finish_action(d,action,null)
+		assert_eq(d.mind.needs.fun,before,"a removed lantern cannot satisfy the action")
+		sim.map.objects[prop]="prop:lantern"
+		d.plan = [{"act":"mind"}]
+		d.mind._begin("talk_to_object",-1)
+		assert_eq(d.plan.front().get("face"),prop,"the actual activity faces the lantern tile")
+		d.mind.needs.fun=0.8
+		sim.minds.finish_action(d,action,null)
+		assert_true(d.mind.needs.fun<0.8,"actual adjacent prop satisfies the action")
+	H.stop(sim)
+
+
+func test_cat_play_uses_existing_cat_and_requires_presence() -> void:
+	var sim:=H.start(tree,4242)
+	var d=sim.cast[1]
+	var action: Dictionary=MindData.action("play_with_cats")
+	var cats: Array=sim.animals.all.filter(func(a):return a.temple and a.kind=="cat")
+	assert_false(cats.is_empty())
+	if cats.is_empty():
+		H.stop(sim)
+		return
+	var cat=cats.front()
+	var count: int=sim.animals.all.size()
+	d.tile=cat.tile
+	assert_true(sim.animals.has_playable_cat(d))
+	assert_eq(sim.minds.resolve_where(d,action,null),cat.tile)
+	assert_true(sim.animals.begin_cat_play(d,float(action.mins)))
+	var playing=sim.animals.all.filter(func(a):return a.playmate_id==d.id).front()
+	assert_eq(playing,cat)
+	assert_eq(sim.animals.all.size(),count,"no replacement or temporary cat spawned")
+	d.mind.needs.fun=0.8
+	var before: float=d.mind.needs.fun
+	# The same living cat must still be present at completion.
+	cat.tile=sim.map.GATE_INSIDE
+	d.tile=d.bed_tile
+	sim.minds.finish_action(d,action,null)
+	assert_eq(d.mind.needs.fun,before,"no reward for an absent animal")
+	d.tile=cat.tile
+	assert_true(sim.animals.begin_cat_play(d,float(action.mins)))
+	sim.minds.finish_action(d,action,null)
+	assert_true(d.mind.needs.fun<before)
+	assert_true(H.plain_feed(sim).any(func(line):return "spends time with "+cat.pet_name in line),"story names an actual cat")
+	for c in cats:
+		sim.animals._remove(c)
+	assert_false(sim.animals.has_playable_cat(d))
+	assert_true(d.mind.make_plan("play_with_cats").is_empty())
+	sim.animals.visit("cat",d.tile,15.0,2)
+	assert_true(sim.animals.all.filter(func(a):return a.kind=="cat").is_empty(),"cat pastime cannot conjure replacements")
+	H.stop(sim)

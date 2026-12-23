@@ -35,7 +35,7 @@ func test_saves_a_report_folder_with_context() -> void:
 	assert_ne(folder, "", "a folder was made")
 	assert_true(folder.begins_with("user://bug_reports/"), folder)
 	assert_true(folder.contains("brother-walked-through-the-wall"), "named after the note: " + folder)
-	for f in ["report.md", "recent_events.txt", "recent_inputs.txt", "people.txt", "selected.txt", "season.json"]:
+	for f in ["report.md", "recent_events.txt", "recent_inputs.txt", "people.txt", "selected.txt", "season.json", "simulation_state.json"]:
 		assert_true(FileAccess.file_exists(folder.path_join(f)), f + " written")
 	var report := FileAccess.get_file_as_string(folder.path_join("report.md"))
 	assert_true(report.contains("Brother walked through the wall!"), "the note is in the report")
@@ -60,3 +60,29 @@ func _rm(folder: String) -> void:
 	for f in DirAccess.get_files_at(abs):
 		DirAccess.remove_absolute(abs.path_join(f))
 	DirAccess.remove_absolute(abs)
+
+
+func test_report_freezes_foreground_battle_and_records_actual_state() -> void:
+	var sim = H.start(tree,613)
+	var bs = sim.battle_sim
+	bs.open()
+	bs._preset("duel")
+	bs.start_fight()
+	var bn = sim.bug_note
+	var tick: int = bs.battle.tick
+	bn.open()
+	for i in 4:
+		bs._process(0.5)
+	assert_eq(bs.battle.tick,tick,"ATB cannot advance behind F2")
+	var report: Dictionary = bn.simulation_state()
+	assert_true(report.has("gear"))
+	assert_true(report.has("keepsakes"))
+	assert_eq(report.battle.tick,tick)
+	assert_eq(report.battle.fighters.size(),bs.battle.fighters.size())
+	assert_eq(report.battle.fighters[0].parts.size(),bs.battle.fighters[0].parts.size())
+	assert_eq(bn._plain("[LIE] [b]Claim permission[/b]"),"[LIE] Claim permission")
+	bn.close()
+	bs._process(0.5)
+	assert_true(bs.battle.tick>tick,"the battle resumes after closing the report")
+	bs.close()
+	H.stop(sim)

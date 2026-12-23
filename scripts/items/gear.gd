@@ -26,6 +26,8 @@ const KINDS := {
 	"scabbard": {"name": "scabbard", "small": false, "worn": true},
 	"talisman": {"name": "talisman", "small": true},
 	"pill": {"name": "pill", "small": true},
+	"snack": {"name": "packed pickle snack", "small": true},
+	"knife": {"name": "thin black knife", "small": true},
 	"rat_bane": {"name": "rat bane dose", "small": true},
 	"wet_rag": {"name": "wet rag", "small": true},
 	"letter": {"name": "letter", "small": true},
@@ -275,13 +277,20 @@ func drop_valuable(d, item_id: int) -> Dictionary:
 	var item = d.carrying
 	if item == null or int(item["id"]) != item_id:
 		return {"ok": false, "text": "That item is no longer in your pouch."}
+	var source: String = sim.item_world.pouch_of(d.id)
+	var destination: String = "ground:" + str(d.tile)
+	if not sim.crime.keepsake_at(item, source):
+		return {"ok": false, "text": "That item is not in your pouch."}
+	if not sim.item_world.containers.has(destination):
+		sim.item_world.add_container(destination, "ground")
+	if not sim.item_world.move(item.item_id, destination, d.id, "drop"):
+		return {"ok": false, "text": "The item cannot be set down."}
 	var dropped := make("keepsake")
 	dropped["name"] = item["name"]
 	dropped["valuable"] = item
 	item["location"] = "on the ground"
 	item["stash"] = ""
 	item["set_down_by"] = d.id
-	sim.item_world.locate_keepsake(item,"ground:" + str(d.tile),d.id,"drop")
 	d.carrying = null
 	d.scheme = {}
 	_to_ground(d.tile, dropped)
@@ -469,12 +478,27 @@ func pick_up(d, t: Vector2i, uid: int) -> Dictionary:
 		if d.carrying != null:
 			list.append(it)
 			return {"ok": false, "text": "Your keepsake pouch is full."}
+		if d.tile != t:
+			list.append(it)
+			return {"ok": false, "text": "You need to stand by the keepsake."}
+		var physical = sim.item_world.get_item(item.get("item_id",""))
+		if physical == null or physical.holder != "ground:" + str(t) or not sim.item_world.move(physical.id,sim.item_world.pouch_of(d.id),d.id,"carry"):
+			list.append(it)
+			return {"ok":false,"text":"The keepsake cannot fit in your pouch or is no longer there."}
 		if list.is_empty():
 			ground.erase(t)
 		item["location"] = "carried by " + d.short_name()
 		item.erase("set_down_by")
 		d.carrying = item
-		sim.item_world.locate_keepsake(item,sim.item_world.pouch_of(d.id),d.id,"carry")
+		if item.get("trophy",false) and not item.get("claimed",false):
+			item.claimed = true
+			d.add_memory("Picked up the %s from the battlefield." % item.name,0.7)
+			sim.log_event("%s picks up the %s." % [sim.link(d),item.name],true)
+			var beast = sim.combat.beast if sim.combat!=null else null
+			if is_instance_valid(beast) and beast.seed_value==item.beast_seed:
+				for o in sim.cast:
+					if o!=d and beast.attackers.has(o.id) and o.tv("greed")>0.65 and item.value>=40 and o.tile.distance_to(t)<=7 and sim.map.in_view(o.tile,t):
+						o.add_grudge(d,0.2,"took the %s that should be mine" % item.name)
 		_changed()
 		return {"ok": true, "text": "You put the %s in your waist pouch." % item["name"]}
 	if it.get("heavy", false):   # big instruments are dragged, not carried (music_system.gd)
@@ -793,6 +817,9 @@ static func draw_item(ci: CanvasItem, kind: String, at: Vector2, angle := 0.0, s
 				SwordSmith.draw_sheathed(ci, spec, at - dir * 8.0, at + dir * 8.0, 0.0, false, 0.9)
 				return
 			ci.draw_line(at - dir * 8.0, at + dir * 8.0, Color(0.30, 0.16, 0.10), 3.0)
+		"knife":
+			ci.draw_line(at-dir*3.0,at+dir*5.0,Color(0.30,0.31,0.34),2.0)
+			ci.draw_line(at-dir*3.0,at-dir*5.0,Color(0.14,0.10,0.08),2.0)
 		"talisman":
 			ci.draw_rect(Rect2(at + Vector2(-2, -4), Vector2(4, 8)), Color(0.95, 0.85, 0.3))
 		"instrument":

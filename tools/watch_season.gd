@@ -13,7 +13,9 @@ var out := "user://watch"
 var seed := 4242
 var shots := false
 var max_days := 20
+var strict_audit := false
 var log_f: FileAccess
+var custody_f: FileAccess
 var last_n := 0
 var shot_count := 0
 var last_shot_t := -999.0
@@ -37,6 +39,8 @@ func _run() -> void:
 			out = a.substr(6)
 		elif a == "--shots":
 			shots = true
+		elif a == "--strict-audit":
+			strict_audit = true
 		elif a.begins_with("--max-days="):
 			max_days = int(a.substr(11))
 	DirAccess.make_dir_recursive_absolute(out + "/shots")
@@ -50,6 +54,11 @@ func _run() -> void:
 		sim.mode.set_watch(true)
 	sim.set_all_seeing(true)
 	log_f = FileAccess.open(out + "/feed.jsonl", FileAccess.WRITE)
+	# A separate trace of committed transfers, independent of narrative feed text.
+	custody_f = FileAccess.open(out + "/custody.jsonl", FileAccess.WRITE)
+	sim.item_world.moved.connect(func(it,source,destination,actor,reason):
+		custody_f.store_line(JSON.stringify({"minute":sim.total_minutes,"item_id":it.id,
+			"owner":it.owner_id,"from":source,"to":destination,"actor":actor,"reason":reason})))
 	_dump_start(sim)
 	var movement: FileAccess
 	if "--movement" in OS.get_cmdline_user_args():
@@ -62,6 +71,16 @@ func _run() -> void:
 		await _overview(sim, "day1_start")
 	while not sim.season.ended and sim.day() <= max_days:
 		sim._sim_step(1.0)
+		if strict_audit:
+			var errors: Array = _audit(sim).errors
+			if not errors.is_empty():
+				_drain(sim)
+				_snapshot(sim,"integrity_failure")
+				log_f.close()
+				custody_f.close()
+				printerr("INTEGRITY FAILURE minute=%d: %s" % [sim.total_minutes,str(errors)])
+				quit(1)
+				return
 		if movement:
 			for d in sim.cast:
 				movement.store_line("%d\t%d\t%s\t%d\t%s\t%s\t%s\t%s\t%s" % [sim.total_minutes,d.id,d.pos,d.path.size(),d.activity,d.goal_key,d.hunger,d.energy,d.is_down()])
@@ -84,6 +103,7 @@ func _run() -> void:
 	if movement:
 		movement.close()
 	log_f.close()
+	custody_f.close()
 	print("DONE day=%d ended=%s" % [sim.day(), str(sim.season.ended)])
 	quit()
 
@@ -126,6 +146,7 @@ func _snapshot(sim, label: String) -> void:
 	var s = sim.season
 	var row := {"snapshot": label, "day": sim.day(), "t": sim.total_minutes, "favour": s.favour,
 		"seal": s.seal_strength(), "state": s.state, "people": people}
+	row["audit"] = _audit(sim)
 	var f := FileAccess.open("%s/snap_%s.json" % [out, label], FileAccess.WRITE)
 	f.store_string(JSON.stringify(row, " "))
 	f.close()
@@ -200,3 +221,101 @@ func _overview(sim, label: String) -> void:
 	var z := minf(vp.x / (tw + 480.0), vp.y / ((th + 640.0) * map.OBLIQUE_Y))
 	await _frame_on(sim, Vector2(tw * 0.5, th * 0.5 - 40.0), z)
 	root.get_texture().get_image().save_png("%s/shots/%s.png" % [out, label])
+
+
+# Check actual storage, excluding non-owning references (e.g. theft records).
+func _count_item(item, seen: Dictionary, errors: Array) -> void:
+	if item == null or not item.has("uid"):
+		return
+	if seen.has(item.uid):
+		errors.append("duplicate gear %s" % item.uid)
+	seen[item.uid] = true
+	for pocket in item.get("pockets",[]):
+		_count_item(pocket,seen,errors)
+	_count_item(item.get("sword"),seen,errors)
+
+
+func _tracked_item(it,where: String,rows: Array) -> void:
+	if it==null:
+		return
+	if it.get("kind") in ["knife","snack","bucket"]:
+		rows.append({"uid":it.uid,"kind":it.kind,"where":where,"water":it.get("garden_water",0),"expires":it.get("expires",0)})
+	for pocket in it.get("pockets",[]):
+		_tracked_item(pocket,where+"/robe sleeve",rows)
+	_tracked_item(it.get("sword"),where+"/scabbard",rows)
+
+
+func _tracked_items(sim) -> Array:
+	var rows := []
+	var gear = sim.gear
+	for slot in ["hands","offhands","robes"]:
+		var holders: Dictionary = gear.get(slot)
+		for id in holders:
+			_tracked_item(holders[id],"%s:%d" % [slot,id],rows)
+	for id in sim.wardrobe.stored:
+		for it in sim.wardrobe.stored[id]:
+			_tracked_item(it,"chest:%s" % str(id),rows)
+	for tile in gear.ground:
+		for it in gear.ground[tile]:
+			_tracked_item(it,"ground:%s" % str(tile),rows)
+	for tile in gear.containers:
+		for it in gear.containers[tile].items:
+			_tracked_item(it,"container:%s" % str(tile),rows)
+	return rows
+
+
+func _audit(sim) -> Dictionary:
+	var seen := {}
+	var errors := []
+	var g = sim.gear
+	for list in g.ground.values() + sim.wardrobe.stored.values():
+		for item in list:
+			_count_item(item,seen,errors)
+	for box in g.containers.values():
+		for item in box.items:
+			_count_item(item,seen,errors)
+	for item in g.hands.values() + g.offhands.values() + g.robes.values():
+		_count_item(item,seen,errors)
+	for sc in g.scabbards.values():
+		_count_item(sc.item,seen,errors)
+		if sc.item.get("sword") == null:
+			_count_item(sc.sword,seen,errors)
+	for d in sim.cast:
+		if sim.wardrobe.used(d)>sim.wardrobe.CAPACITY:
+			errors.append("overfull chest %d" % d.id)
+		if d.carrying != null and not sim.item_world.contains(d.carrying.item_id,sim.item_world.pouch_of(d.id)):
+			errors.append("pouch disagreement %d" % d.id)
+		for it in sim.items:
+			var id: String = it.get("item_id","")
+			if sim.item_world.contains(id,sim.item_world.pouch_of(d.id)) and d.carrying != it:
+				errors.append("unrepresented pouch item %s on %d" % [id,d.id])
+	for it in sim.items:
+		if sim.item_world.get_item(it.get("item_id","")) == null:
+			errors.append("unregistered legacy item %s (%s)" % [it.get("id","?"),it.get("name","?")])
+	var animals := []
+	var owners := {}
+	for a in sim.animals.all:
+		animals.append({"name":a.pet_name,"kind":a.kind,"owner":a.owner_id,"temple":a.temple,"tile":[a.tile.x,a.tile.y],"lessons":a.lessons,"mourning":a.mourning_until>0.0,"playmate":a.playmate_id})
+		if a.owner_id>=0:
+			if owners.has(a.owner_id):
+				errors.append("duplicate pet owner %d" % a.owner_id)
+			owners[a.owner_id]=a
+	for d in sim.cast:
+		if d.mind!=null and not d.dead and (d.mind.pet!="") != owners.has(d.id):
+			errors.append("pet ownership disagreement %d" % d.id)
+	errors.append_array(sim.item_world.integrity_errors())
+	var held := {}
+	for container in sim.item_world.containers.values():
+		for iid in container.items:
+			if sim.item_world.contains(iid,container.id):
+				held[iid]=true
+	var c = sim.conversations
+	var night_blades := []
+	for h in sim.season.hearts.hearts:
+		if h.type=="night_blade":
+			night_blades.append({"who":h.who,"target":h.data.target,"knife_uid":h.data.get("knife_uid",-1),"tries":h.data.tries,"goals":h.goals})
+	return {"tracked_items":_tracked_items(sim),"night_blades":night_blades,"visitor_stats":sim.visitors.stats.duplicate(),
+		"escort_state":sim.elders.escorts.journey.get("state","") if sim.elders.escorts!=null else "",
+		"animals":animals,"keepsakes_in_containers":held.size(),"unique_gear":seen.size(),"errors":errors,"washed":sim.wardrobe.washed,
+		"memories":c.history.serial,"callbacks":c.history.conversations,"recent":c.history.entries,
+		"plans":c.threads.plans,"promises":c.obligations.jobs,"restitution":c.restitution.cases}

@@ -14,6 +14,8 @@ const NO_STEP := Vector2i(-9999, -9999)
 
 var controlled := true
 var facing := Vector2i(0, 1)
+# Idle normally retains the last actual movement vector, including diagonals.
+var interaction_heading := Vector2i.ZERO
 var you_pulse := 0.0
 
 
@@ -28,6 +30,7 @@ func set_controlled(on: bool) -> void:
 	if on == controlled:
 		return
 	controlled = on
+	interaction_heading = Vector2i.ZERO
 	if rescuer != null and rescuer.is_dragging():
 		return
 	_abort()
@@ -65,7 +68,6 @@ func is_stepping() -> bool:
 const BODY_R := 7.0   # half the player's footprint, for walls (people use BODY_GAP)
 var moving := false   # walked this frame
 var _stuck_s := 0.0   # real seconds the walk has been blocked
-var _squeeze := false
 ## Where the others see the player standing: the spot last written to the journal, so a loaded
 ## Season steers its NPCs round the player exactly as they did when it was played.
 var journal_pos := Vector2(INF, INF)
@@ -82,6 +84,23 @@ func _can_be_nudged() -> bool:
 	return not controlled and super._can_be_nudged()
 
 
+func turn_toward(target: Vector2i) -> void:
+	var offset := target - tile
+	if target.x < 0 or target.y < 0 or offset == Vector2i.ZERO:
+		return
+	facing = Vector2i(signi(offset.x), 0) if absi(offset.x) > absi(offset.y) else Vector2i(0, signi(offset.y))
+	interaction_heading = facing
+
+
+func _next_step() -> void:
+	super._next_step()
+	if controlled and activity != "" and fight == null:
+		if is_instance_valid(face_who):
+			turn_toward(face_who.tile)
+		elif activity in ["train", "eat", "sit", "cook", "lift_tray", "eat_ration", "serve_tray"]:
+			turn_toward(face_tile)
+
+
 ## Called every frame by the play mode with the held direction (a unit vector, any of 8 ways), or
 ## with an offset in pixels to a click-walk waypoint (longer than 1): then they walk up to it and
 ## never past. tiles_per_sec is real time, so walking feels the same at every sim speed. The
@@ -93,10 +112,11 @@ func drive(dir: Vector2, delta: float, tiles_per_sec: float) -> void:
 	if sim.mode._discipline_holds_player():
 		return
 	sync_pos()
-	if dir.length() < 0.01:
+	if not dir.is_finite() or dir.length() < 0.01:
 		return
 	var max_px: float = dir.length() if dir.length() > 1.0001 else INF
 	dir = dir.normalized()
+	interaction_heading = Vector2i.ZERO
 	facing = Vector2i(int(signf(dir.x)), 0) if absf(dir.x) > absf(dir.y) + 0.01 else Vector2i(0, int(signf(dir.y)))
 	if activity != "":
 		if activity == "fight":
@@ -106,9 +126,6 @@ func drive(dir: Vector2, delta: float, tiles_per_sec: float) -> void:
 	var step: Vector2 = dir * minf(tiles_per_sec * float(map.TILE) * delta, max_px)
 	var n: int = maxi(1, int(ceil(step.length() / 4.0)))
 	var start: Vector2 = pos
-	# Click-walking that has been stuck behind people for a moment squeezes past them (as NPCs
-	# do), so a crowd can't trap an order; walking with the keys never goes through anyone.
-	_squeeze = max_px < INF and _stuck_s > 0.75
 	for k in n:
 		var s: Vector2 = step / float(n)
 		var mx := _try_move(Vector2(s.x, 0.0))
@@ -139,7 +156,7 @@ func _try_move(v: Vector2) -> bool:
 	if v.length() < 0.0001:
 		return false
 	var c: Vector2 = pos + v
-	if not _body_fits(c) or (not _squeeze and _crowded(pos, c)):
+	if not _body_fits(c) or _crowded(pos, c):
 		return false
 	pos = c
 	return true
@@ -167,13 +184,14 @@ func _arrived_on_foot() -> void:
 
 ## Replays one recorded drive() result (Season loading): the same changes, in the same order.
 ## `target` is the old one-tile step (older saves); `p` the spot in pixels (newer ones).
-func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool, p := Vector2(INF, INF), walking := false) -> void:
+func apply_move(t: Vector2i, f: Vector2i, target: Vector2i, aborted: bool, p := Vector2(INF, INF), walking := false, turned := false) -> void:
 	if t != tile:
 		tile = t
 		_arrived_on_foot()
 	if aborted and activity != "":
 		_abort()
 		goal_text = "Walking"
+	interaction_heading = f if turned else Vector2i.ZERO
 	facing = f
 	if p.is_finite():
 		pos = p
@@ -215,7 +233,7 @@ func _draw() -> void:
 
 ## What Interact would do right now. Returns {} when there is nothing to do here.
 ## {label, kind, ...extra}
-func available_action() -> Dictionary:
+func available_action(wanted: Array = []) -> Dictionary:
 	if not controlled or down or fight != null:
 		return {}
 	if rescuer != null:
@@ -233,19 +251,21 @@ func available_action() -> Dictionary:
 		return {"label": "Stop %s" % _activity_word(), "kind": "stop"}
 	var front: Vector2i = tile + facing
 	var m: float = sim.minute_of_day()
-	if sim.outdoors.is_garden_bed(tile):
-		var job: String = sim.outdoors.garden_job_for(self, tile)
-		if not job.is_empty() and (job != "water" or int(sim.gear.hand_of(self).get("garden_water", 0)) > 0):
-			return {"label": "%s this bed" % sim.outdoors.GARDEN_LABELS[job], "kind": "garden", "job": job}
+	# Only generic Interact can select an incidental person or garden job.
+	if wanted.is_empty():
+		if sim.outdoors.is_garden_bed(tile):
+			var job: String = sim.outdoors.garden_job_for(self, tile)
+			if not job.is_empty() and (job != "water" or int(sim.gear.hand_of(self).get("garden_water", 0)) > 0):
+				return {"label": "%s this bed" % sim.outdoors.GARDEN_LABELS[job], "kind": "garden", "job": job}
 
-	# People first: someone in front of you, or right beside you.
-	var person = _person_near(front)
-	if person == null:
-		person = _person_near(tile)
-	if person != null:
-		return {"label": "Talk to %s" % person.short_name(), "kind": "talk", "who": person}
+		# People first: someone in front of you, or right beside you.
+		var person = _person_near(front)
+		if person == null:
+			person = _person_near(tile)
+		if person != null:
+			return {"label": "Talk to %s" % person.short_name(), "kind": "talk", "who": person}
 
-	if front == sim.map.BOARD or tile == sim.map.BOARD_FRONT:
+	if (wanted.is_empty() or "board" in wanted) and (front == sim.map.BOARD or tile == sim.map.BOARD_FRONT):
 		return {"label": "Read the notice board", "kind": "board"}
 
 	var obj: String = map.objects.get(tile, "")
@@ -267,11 +287,11 @@ func available_action() -> Dictionary:
 			var dish: String = sim.kitchen.dish_for(ev)
 			return {"label": "Sit down for %s%s" % [ev["name"].to_lower(), (": " + dish) if dish != "" else ""], "kind": "eat", "event": ev}
 		return {"label": "Sit on the bench", "kind": "sit", "event": {}}
-	if tile == sim.map.INCENSE_SPOT and not sim.incense_lit and m >= 240.0 and m < 720.0:
+	if (wanted.is_empty() or "incense" in wanted) and (tile == sim.map.INCENSE_SPOT and not sim.incense_lit and m >= 240.0 and m < 720.0):
 		return {"label": "Light fresh incense", "kind": "incense"}
-	if tile == bed_tile:
+	if (wanted.is_empty() or "sleep" in wanted) and (tile == bed_tile):
 		return {"label": "Lie down and sleep", "kind": "sleep"}
-	if front == sim.map.WELL or tile == sim.map.WELL_SIDE:
+	if (wanted.is_empty() or "well" in wanted) and (front == sim.map.WELL or tile == sim.map.WELL_SIDE):
 		return {"label": "Sit by the well", "kind": "well"}
 	if tile in map.training_spots:
 		return {"label": "Practise horse stance", "kind": "train"}
@@ -286,9 +306,9 @@ func available_action() -> Dictionary:
 	return {}
 
 
-func interact() -> String:
-	var a := available_action()
-	if a.is_empty():
+func interact(wanted: Array = []) -> String:
+	var a := available_action(wanted)
+	if a.is_empty() or (not wanted.is_empty() and a.kind not in wanted):
 		return ""
 	match a["kind"]:
 		"place_dragged":

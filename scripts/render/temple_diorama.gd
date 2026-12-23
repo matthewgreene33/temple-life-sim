@@ -275,7 +275,8 @@ func _wall_tile(st: SurfaceTool, t: Vector2i, h: float) -> void:
 	var tall := h >= WALL_H - 0.01
 	var plinth := minf(0.22, h * 0.6)
 	var out := _outward(t)
-	st.set_custom(1, Color(x + 0.5, y + 0.5, 0, 0))
+	var cracked: bool = structures != null and structures.parts.get(t, {}).get("cracked", false)
+	st.set_custom(1, Color(x + 0.5, y + 0.5, 1.0 if cracked else 0.0, 0))
 	var cut := Color(out.x, out.y, 0, h + 0.17)    # the wall fades when this side faces the camera
 	var keep := cut   # the eave beam fades with its wall
 	st.set_custom(0, cut)

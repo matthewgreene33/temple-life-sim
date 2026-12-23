@@ -12,6 +12,7 @@ extends CanvasLayer
 ##   people.txt         everyone in the temple: where they are, what they are doing, mood, health
 ##   selected.txt       the selected person's whole mind, all-seeing (if someone is selected)
 ##   season.json        a save of this exact moment, to load and replay the Season up to here
+##   simulation_state.json  current inventory, dialogue, beast and foreground battle facts
 ##   godot_log.txt      the end of Godot's own log (script errors land here)
 ## Esc or F2 closes it without saving. The Season resumes at the speed it had.
 
@@ -37,7 +38,7 @@ var _open_btn: Button
 
 
 func _ready() -> void:
-	layer = 45                 # over the F1 debug menu (40), under the Esc menu (50)
+	layer = 49                 # over F6 battle (45) and F1, under the Esc menu (50)
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -219,6 +220,8 @@ func save_report(note: String, kind := "Bug") -> String:
 			files.append("selected.txt")
 		if _can_snapshot() and _write(folder, "season.json", JSON.stringify(SeasonSave.snapshot(sim))):
 			files.append("season.json")
+		if _write(folder,"simulation_state.json",JSON.stringify(simulation_state(),"  ")):
+			files.append("simulation_state.json")
 	var glog := godot_log()
 	if glog != "" and _write(folder, "godot_log.txt", glog):
 		files.append("godot_log.txt")
@@ -226,7 +229,7 @@ func save_report(note: String, kind := "Bug") -> String:
 	for f in files:
 		report += "- %s\n" % f
 	if files.has("season.json"):
-		report += "\nTo replay up to this moment, copy season.json over user://saves/season.json and choose Load.\n"
+		report += "\nTo replay the recorded Season journal, back up your current save before replacing user://saves/season.json. F6 practice battles are not recorded in the Season journal; see simulation_state.json for their actual state.\n"
 	if not _write(folder, "report.md", report):
 		return ""
 	last_folder = folder
@@ -238,6 +241,9 @@ func context() -> String:
 	var lines: Array = []
 	lines.append(["Written", Time.get_datetime_string_from_system(false, true)])
 	lines.append(["Godot", Engine.get_version_info().get("string", "?")])
+	var build_path := OS.get_executable_path().get_base_dir().path_join("BUILD.txt")
+	if FileAccess.file_exists(build_path):
+		lines.append(["Build", FileAccess.get_file_as_string(build_path).strip_edges().replace("\n", "; ")])
 	lines.append(["OS", "%s %s" % [OS.get_name(), OS.get_version()]])
 	lines.append(["Window", str(get_viewport().get_visible_rect().size)])
 	if sim != null:
@@ -261,6 +267,9 @@ func context() -> String:
 		var st = sim.get("selected_tile")
 		if st is Vector2i and st != Vector2i(-1, -1):
 			lines.append(["Selected tile", "%s (%s)" % [st, sim.map.room_at(st)]])
+		var bs = sim.get("battle_sim")
+		if bs != null and bs.visible:
+			lines.append(["ATB battle", "real encounter" if bs.is_real() else "practice simulator"])
 		var cv = sim.get("combat_view")
 		if cv != null and cv.get("active") == true:
 			lines.append(["Combat view", "open"])
@@ -317,6 +326,35 @@ func selected_mind() -> String:
 	return "%s\n\n%s\n" % [_who(d), _plain(d.mind.describe(true))]
 
 
+## Actual state at the report, not inferred from narrated events. Keep battle
+## fields explicit because the simulator includes live Node/RefCounted references.
+func simulation_state() -> Dictionary:
+	var state := {"steps":sim.steps,"minute":sim.total_minutes}
+	if sim.get("gear") != null:
+		state.gear = SeasonSave._gear_custody(sim.gear)
+	if sim.get("item_world") != null:
+		state.keepsakes = sim.item_world.to_dict()
+	if sim.get("conversations") != null:
+		var c = sim.conversations
+		state.conversation = c.active.duplicate(true)
+		state.obligations = {"jobs":c.obligations.jobs.duplicate(true),"debts":c.obligations.debts.duplicate(true)}
+		state.restitution = c.restitution.cases.duplicate(true)
+	if sim.get("combat") != null and is_instance_valid(sim.combat.beast):
+		var b = sim.combat.beast
+		state.beast = {"name":b.beast_name,"seed":b.seed_value,"art_dir":b.art_dir,"base":b.base_id,"tile":[b.tile.x,b.tile.y],"state":b.state,"parts":b.parts.duplicate(true),"movement_rate":b.movement_rate()}
+	var bs = sim.get("battle_sim")
+	if bs != null and bs.visible and bs.battle != null:
+		var bt = bs.battle
+		var fighters: Array = []
+		for f in bt.fighters:
+			var anatomy: Array = []
+			for p in f.parts:
+				anatomy.append({"key":p.key,"hp":p.hp,"max":p.max,"crippled":p.crippled,"severed":p.severed})
+			fighters.append({"id":f.id,"disciple_id":f.who.id if f.who != null else -1,"kind":f.kind,"name":f.name,"hp":f.hp,"max_hp":f.max_hp,"atb":f.atb,"cap":f.cap,"weapon":f.weapon,"out":f.out,"parts":anatomy})
+		state.battle = {"real":bs.is_real(),"tick":bt.tick,"minute":bt.minute,"need":bs.need.get("need",""),"turn_stage":bs._turn.get("step",""),"fighters":fighters,"recent_events":bt.events.slice(-80)}
+	return state
+
+
 ## The end of Godot's own log file, if file logging is on (it is by default on desktop).
 func godot_log() -> String:
 	var path := str(ProjectSettings.get_setting("debug/file_logging/log_path", "user://logs/godot.log"))
@@ -350,7 +388,7 @@ func _write(folder: String, file: String, text: String) -> bool:
 
 static func _plain(bbcode: String) -> String:
 	var re := RegEx.new()
-	re.compile("\\[[^\\]]*\\]")
+	re.compile("\\[(?!LIE\\]|BLUFF\\])[^\\]]*\\]")
 	return re.sub(bbcode, "", true)
 
 

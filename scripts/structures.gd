@@ -261,6 +261,7 @@ func damage_tile(t: Vector2i, amount: float, cause: String = "blow", by = null) 
 		var verb := "tears" if p["mat"] == "paper" else "cracks"
 		sim.log_event("The %s %s%s." % [p["name"], verb, how], true)
 		_vandal_seen(t, p, by, false)
+		structure_changed.emit(t, false, cause)
 	if rng.randf() < 0.25:
 		add_debris(_debris_spot(t), dealt / float(p["max"]) * 0.6, p["mat"])
 	return false
@@ -864,6 +865,7 @@ func repair_tile(t: Vector2i, quality: float, _by = null) -> bool:
 	var p: Dictionary = parts[t]
 	if p["broken"] and _occupied(t):
 		return false
+	var was_cracked: bool = p["cracked"]
 	p["hp"] = minf(float(p["max"]), float(p["hp"]) + float(p["max"]) * quality)
 	if p["hp"] >= float(p["max"]) * 0.5:
 		p["cracked"] = false
@@ -871,6 +873,8 @@ func repair_tile(t: Vector2i, quality: float, _by = null) -> bool:
 		p["broken"] = false
 		if p["kind"] in ["wall", "outer", "gate", "screen"]:
 			_open_tile(t, false)
+		structure_changed.emit(t, false, "repair")
+	elif was_cracked and not p["cracked"]:
 		structure_changed.emit(t, false, "repair")
 	return true
 

@@ -12,12 +12,12 @@ static func plan_for(d, key: String) -> Array:
 	var env = d.sim.get("env")
 	if env == null:
 		return []
-	if key == "env_flee":
+	if key in ["env_flee","env_wait_fire"]:
 		var safe: Vector2i = env.safe_tile_near(d.tile)
 		if safe.x < 0:
 			return []
-		return [{"walk": safe, "text": "Coughing, running out of the smoke"},
-			{"act": "recover", "mins": 8.0, "text": "Catching their breath in clean air"}]
+		return [{"walk": safe, "text": "Coughing, running out of the smoke" if key == "env_flee" else "Moving clear of the fire"},
+			{"act": "recover", "mins": 8.0, "text": "Catching their breath in clean air" if key == "env_flee" else "Waiting safely while the fire is fought"}]
 	var job_id := int(key.substr(4))
 	var j: Dictionary = env.job_by_id(job_id)
 	if j.is_empty():
@@ -32,17 +32,46 @@ static func plan_for(d, key: String) -> Array:
 	match j["type"]:
 		"fight_fire":
 			var well := _well(d.map)
+			stand = env.fire_stand(d,j)
+			if stand.x < 0 or well.x < 0:
+				env.release_job(job_id,d.id)
+				return []
+			var gear = d.sim.gear
 			var plan: Array = []
-			# Pick each spot only when setting off for it, from the ones nobody has taken yet, so a
-			# bucket line spreads round the well and the fire instead of stacking on one tile.
-			if well.x >= 0:
-				plan.append({"call": func() -> Array:
-					return [{"walk": _spread(d, well, Callable()), "text": "Running to the well for a bucket"}]})
-				plan.append({"act": "fetch_water", "mins": 1.0, "text": "Hauling up a bucket of water"})
-			var not_burning := func(c: Vector2i) -> bool: return not env.is_burning(c)
+			if not gear.holding(d,"bucket"):
+				plan.append_array(gear.plan_fetch(d,"bucket"))
 			plan.append({"call": func() -> Array:
-				return [{"walk": _spread(d, stand, not_burning), "text": "Carrying water to the fire in the %s" % j["room"]}]})
-			plan.append({"act": "douse", "mins": 1.0, "text": "Throwing water on the flames", "done": work})
+				if not gear.holding(d,"bucket"):
+					env.release_job(job_id,d.id)
+					return []
+				if gear.hand_of(d).get("garden_water",0)>0:
+					return []
+				var bucket_id: int = gear.hand_of(d).uid
+				var spot := _spread(d,well,func(t): return not env.is_burning(t))
+				if not env.reachable_clear(d.tile,spot) or spot.distance_to(well) > 2:
+					env.release_job(job_id,d.id)
+					return []
+				return [{"walk":spot,"text":"Running to the well for water"},
+					{"act":"fetch_water","mins":1.0,"text":"Hauling up a bucket of water","done":func():
+						var h = gear.hand_of(d)
+						if gear.holding(d,"bucket") and h.uid==bucket_id and d.tile.distance_to(well)<=2 and not env.is_burning(d.tile):
+							h.garden_water = 3}]})
+			plan.append({"call": func() -> Array:
+				var h = gear.hand_of(d)
+				if h == null or h.kind != "bucket" or h.get("garden_water",0)<=0 or not env.is_burning(j.tile):
+					env.release_job(job_id,d.id)
+					return []
+				var uid: int = h.uid
+				var spot := _spread(d,stand,func(t): return not env.is_burning(t) and t.distance_to(j.tile)<=4 and d.map.in_view(t,j.tile))
+				if spot.x<0 or not d.map.in_view(spot,j.tile):
+					spot = stand
+				if not env.reachable_clear(d.tile,spot) or spot.distance_to(j.tile) > 4:
+					env.release_job(job_id,d.id)
+					return []
+				return [{"walk":spot,"text":"Carrying water to the fire in the %s" % j.room},
+					{"act":"douse","mins":1.0,"text":"Throwing water on the flames","done":func():
+						env.pour_bucket(d,j.tile,uid)
+						env.release_job(job_id,d.id)}]})
 			return plan
 		"vent_room":
 			return [{"walk": stand, "text": "Going to open up the smoky %s" % j["room"]},

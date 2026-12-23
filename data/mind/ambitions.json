@@ -204,10 +204,10 @@
       "feed_pet"
      ],
      "times": 3,
-     "text": "Teach the {pet} kung fu"
+     "text": "Teach the {pet} to stay"
     }
    ],
-   "done_text": "{who}'s {pet} can now do a passable horse stance."
+   "done_text": "{who}'s {pet} can now stay in place for three minutes."
   },
   {
    "id": "invent_style",

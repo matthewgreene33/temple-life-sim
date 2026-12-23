@@ -11,6 +11,7 @@ var sim
 var jobs := {}
 var debts := {} # debtor -> creditor -> count
 var serial := 0
+var called_today := {}
 
 func _init(world) -> void:
 	sim = world
@@ -222,9 +223,13 @@ func settle(j: Dictionary, state: String, known := true) -> void:
 	if j.kind != "secret" and b.goal_key == "promise" and b.fight == null:
 		b._abort()
 		b.goal_key = ""
+	if j.has("silence_incident"):
+		sim.conversations.encounters.finish_chore(a,b,j)
 	if not known:
 		j.hidden = true
 		return
+	if state in ["kept","broken","betrayed"]:
+		sim.conversations.history.remember(a,b,state,TASKS[j.kind].trim_prefix("[LIE] ").to_lower() if j.kind != "dust" else "dusting the " + sim.map.room_name(j.room))
 	if kept:
 		a.add_affection(b,0.04)
 	elif state in ["broken","betrayed"]:
@@ -232,6 +237,13 @@ func settle(j: Dictionary, state: String, known := true) -> void:
 		a.add_affection(b,-0.06)
 	if j.kind != "secret":
 		sim.log_event("%s · %s · %s" % [b.short_name(),TASKS[j.kind],state],false)
+
+func player_dusted(b, tile: Vector2i, removed: float) -> void:
+	var j := current(b)
+	if j.get("kind","") != "dust" or (not j.has("silence_incident") and not sim.word._is_player(b)) or sim.total_minutes >= j.until:
+		return
+	if sim.map.room_at(tile) == j.room and removed > 0.0:
+		settle(j,"kept")
 
 func destination(j: Dictionary, a, b) -> Vector2i:
 	if j.kind == "dust" or (j.kind == "fetch" and j.phase == "start"):
@@ -392,17 +404,43 @@ func leak(b, listener, deliberate := false, preview_only := false, volume := 1) 
 	return ""
 
 func summary(p) -> String:
-	var lines := []
+	var lines: Array = sim.outdoors.social_care_summary(p) + sim.conversations.restitution.summary(p)
 	for j in jobs.values():
+		if j.helper == p.id and j.state == "active" and j.kind == "dust":
+			lines.append("Dust the %s for %s by %s" % [sim.map.room_name(j.room),sim.by_id[j.asker].short_name(),sim.conversations.threads.time_label(j.until)])
 		if j.asker == p.id and (j.state == "active" or (j.get("hidden",false) and sim.total_minutes < j.until)) and sim.by_id.has(j.helper):
 			lines.append("%s · %s · %s" % [sim.by_id[j.helper].short_name(),TASKS[j.kind],sim.conversations.threads.time_label(j.until)])
 	return " · ".join(lines)
 
 ## A partner may ask for discretion about a real appointment. NPCs can
 ## also recruit help with a real assignment, including calling in a debt.
+func _can_call(a,b) -> bool:
+	if owed(b,a)<=0 or a.job != "dust" or a.chores_done or a.duty_room=="" or not current(b).is_empty():
+		return false
+	if called_today.get(Vector2i(a.id,b.id),-1)==sim.day() or sim.map.room_avg_dust(a.duty_room)<0.08:
+		return false
+	var tile: Vector2i = sim.map.dustiest_tile(a.duty_room,b.id)
+	return tile.x>=0 and sim.map.dust[sim.map.idx(tile)]>0.12
+
+func debtor(a,c):
+	if a.job != "dust" or a.chores_done:
+		return null
+	for id in debts:
+		if debts[id].get(a.id,0)<=0:
+			continue
+		var b = sim.by_id.get(id)
+		if c.can_approach(a,b) and a.tile.distance_to(b.tile)<=18 and _can_call(a,b):
+			return b
+	return null
+
 func initiate(c, session: Dictionary, a, b, interactive: bool) -> bool:
 	var d := {"tone":0,"volume":0 if c._distance(a,b) <= 1 else 1}
-	if not shared(a,b).is_empty() and a.tv("sociability") < 0.55 and lock_for(b,shared(a,b).id).is_empty():
+	if _can_call(a,b):
+		draft(a,b,d,"job:dust")
+		draft(a,b,d,"deadline:90")
+		draft(a,b,d,"terms:call")
+		called_today[Vector2i(a.id,b.id)] = sim.day()
+	elif not shared(a,b).is_empty() and a.tv("sociability") < 0.55 and lock_for(b,shared(a,b).id).is_empty():
 		draft(a,b,d,"job:secret")
 	elif not interactive and a.job == "dust" and a.duty_room != "" and not a.chores_done and a.energy < 0.35 and current(b).is_empty() and sim.map.room_avg_dust(a.duty_room) >= 0.08:
 		draft(a,b,d,"job:dust")

@@ -75,7 +75,10 @@ func refresh() -> void:
 	if h == null:
 		_box.add_child(Style.label("  nothing. Brooms are in the cabinets in the woodshed.", 13, Color(1, 1, 1, 0.6)))
 	else:
-		_row("  %s" % h["name"], "Drop", _move_item.bind("gear", ["drop", "hand"]))
+		var label: String = h.name
+		if h.kind=="bucket":
+			label += " · %d/3 water" % h.get("garden_water",0)
+		_row("  " + label, "Drop", _move_item.bind("gear", ["drop", "hand"]))
 	if g.offhand_of(p) != null:
 		_row("  Other hand · " + g.offhand_of(p).name, "Ready", _move_item.bind("gear", ["swap"]))
 	var sc = g.scabbard_of(p)
@@ -122,9 +125,19 @@ func _show_chest(player, owner) -> void:
 			_row(w.describe(worn),"Undress",_move_item.bind("wardrobe",["wear",-1]))
 		else:
 			_box.add_child(Style.label("Wearing undergarments",14))
-		var held_gear = sim.gear.hand_of(player)
-		if held_gear != null:
-			_row("Holding " + held_gear.name,"Store",_move_item.bind("wardrobe",["store",held_gear.uid]))
+		var gear = sim.gear
+		for hand in ["hand","offhand"]:
+			var held = gear.hand_of(player) if hand == "hand" else gear.offhand_of(player)
+			if held != null:
+				var label := "Main hand" if hand == "hand" else "Other hand"
+				_row(label + " · " + held.name,"Store",_move_item.bind("wardrobe",["store:"+hand,held.uid]))
+		var sc = gear.scabbard_of(player)
+		if sc != null:
+			if sc.sword != null:
+				_row("Sheathed · " + sc.sword.name,"Store",_move_item.bind("wardrobe",["store:sword",sc.sword.uid]))
+			_row(sc.item.name,"Store both" if sc.sword != null else "Store",_move_item.bind("wardrobe",["store:scabbard",sc.item.uid]))
+		for pocket in gear.sleeve_of(player):
+			_row("Sleeve · " + pocket.name,"Store",_move_item.bind("wardrobe",["store:sleeve",pocket.uid]))
 		for entry in w.stored[owner.id]:
 			if entry.kind != "robe":
 				_row(entry.name,"Take",_move_item.bind("wardrobe",["take",entry.uid]))
@@ -134,6 +147,11 @@ func _show_chest(player, owner) -> void:
 				_row(", ".join(entry.pockets.map(func(i): return i.name)),"Empty into chest",_move_item.bind("wardrobe",["empty",entry.uid]))
 			elif entry.wear >= w.WEAR_MINUTES:
 				_row("Queued for laundry duty","Take to wash",_move_item.bind("wardrobe",["collect",entry.uid]))
+	else:
+		for entry in w.stored.get(owner.id,[]):
+			_box.add_child(Style.label(w.describe(entry),14))
+			for pocket in entry.get("pockets",[]):
+				_box.add_child(Style.label("  In the sleeve · " + pocket.name,13))
 	if contents.is_empty() and w.stored.get(owner.id,[]).is_empty():
 		_box.add_child(Style.label("Empty", 13))
 	for item in contents:

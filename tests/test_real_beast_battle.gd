@@ -240,3 +240,97 @@ func test_a_beast_in_a_battle_goes_after_the_one_it_is_angry_with() -> void:
 			picked += 1
 	assert_eq(picked, 20, "it goes after that person every time")
 	H.stop(sim)
+
+func test_severed_eye_stays_severed_across_new_battle() -> void:
+	var sim = H.start(tree, 4250)
+	var r = _real_fight(sim)
+	var bs = r[0]
+	var beast = r[1]
+	var bf = bs.battle.fighters.filter(func(f): return f.kind == "beast").front()
+	var part: Dictionary = bf.parts.filter(func(p): return p.kind == "eye").front()
+	var key: String = part.key
+	part.crippled = true
+	part.severed = true
+	part.hp = 0.0
+	bs.battle.out_of(bf,"fled","")
+	bs.battle.check_end()
+	bs.close()
+	assert_true(beast.parts.any(func(p): return p.kind == "eye" and p.get("severed",false)))
+	bs.open_real_beast_fight(beast,[r[2]])
+	bf = bs.battle.fighters.filter(func(f): return f.kind == "beast").front()
+	part = bf.parts.filter(func(p): return p.key == key).front()
+	assert_true(part.severed,"the same eye is not just crippled again")
+	assert_eq(part.hp,0.0)
+	assert_false(bs.battle.severable(bf).has(part))
+	H.stop(sim)
+
+
+func test_live_severed_trophy_drops_once_before_fight_ends() -> void:
+	var sim = H.start(tree,4250)
+	var r = _real_fight(sim)
+	var bs = r[0]
+	var beast = r[1]
+	var me = r[2]
+	var bf = bs.battle.fighters.filter(func(f):return f.kind=="beast").front()
+	var att = bs.battle.fighters.filter(func(f):return f.kind=="disciple").front()
+	var tails: Array=bf.parts.filter(func(p):return p.kind=="tail")
+	assert_false(tails.is_empty(),"the serpent has a tail")
+	if tails.is_empty():
+		H.stop(sim)
+		return
+	var p: Dictionary=tails.front()
+	p.crippled=true
+	p.hp=0.0
+	var before: int=sim.items.size()
+	bs.battle.sever(att,bf,p)
+	bs._sync_beast_parts()
+	assert_eq(sim.items.size(),before+1,"the actual part becomes a real trophy")
+	bs._sync_beast_parts()
+	assert_eq(sim.items.size(),before+1,"repeated sync cannot duplicate the same sever")
+	assert_true(bs.visible,"fight remains open")
+	var it: Dictionary=sim.items.back()
+	assert_eq(it.owner,me.id)
+	assert_eq(it.location,"on the ground")
+	var tile: Vector2i=beast.tile
+	var entries: Array=sim.gear.ground_at(tile).filter(func(e):return e.get("valuable",{})==it)
+	assert_eq(entries.size(),1)
+	if not entries.is_empty():
+		var bystander=sim.cast[1]
+		bystander.tile=tile
+		assert_true(sim.gear.pick_up(bystander,tile,entries[0].uid).ok,"noncombatant can pick it up")
+		assert_eq(bystander.carrying,it)
+		assert_eq(sim.item_world.get_item(it.item_id).holder,sim.item_world.pouch_of(bystander.id))
+		assert_eq(beast.brain._trophy_site(it).carrier,bystander.id,"beast scents the actual carrier, not the awarded owner")
+	H.stop(sim)
+
+
+func test_npc_only_sever_persists_and_drops_physical_trophy() -> void:
+	var sim=H.start(tree,4250)
+	var c=sim.combat
+	c.summon_beast()
+	var beast=c.beast
+	var npc=sim.cast[1]
+	c._beast_battle_minute([npc])
+	var live=c.beast_battle
+	var bf=live.fighter_of(beast)
+	var att=live.fighter_of(npc)
+	var tails: Array=bf.parts.filter(func(p):return p.kind=="tail" and not p.severed)
+	assert_false(tails.is_empty())
+	if tails.is_empty():
+		H.stop(sim)
+		return
+	var p: Dictionary=tails.front()
+	p.crippled=true
+	p.hp=0.0
+	var before: int=sim.items.size()
+	live.battle.sever(att,bf,p)
+	live.sync()
+	c.encounter.process_severed(beast)
+	assert_eq(sim.items.size(),before+1)
+	assert_eq(sim.items.back().owner,npc.id)
+	assert_eq(sim.items.back().location,"on the ground")
+	assert_true(beast.parts.any(func(part):return part.kind=="tail" and part.get("severed",false)))
+	live.sync()
+	c.encounter.process_severed(beast)
+	assert_eq(sim.items.size(),before+1,"NPC-only sync does not recreate a detached part")
+	H.stop(sim)

@@ -347,9 +347,9 @@ func _ready() -> void:
 	clans = ClanAdapter.new(self)
 	kin = Kin.new()
 	add_child(kin)
-	kin.setup(self)
 	item_world = ItemWorld.new(1)
 	item_world.adopt_cast(cast)
+	kin.setup(self)
 	gear = Gear.new()
 	add_child(gear)
 	move_child(gear, outdoors.get_index() + 1)   # things on the ground draw under people
@@ -584,6 +584,8 @@ func _stand_upright() -> void:
 
 
 func _process(delta: float) -> void:
+	if bug_note != null and bug_note.is_open():
+		return
 	_stand_upright()
 	_move_camera(delta)
 	if replaying:
@@ -662,6 +664,7 @@ func _sim_step(m: float) -> void:
 		authority.npc_step(m)
 	if social_threads_enabled:
 		conversations.encounters.step()
+		conversations.restitution.step()
 		conversations.threads.step()
 		conversations.obligations.step(m)
 	if live_confrontations:
@@ -944,6 +947,23 @@ func _on_env_event(kind: String, data: Dictionary) -> void:
 			log_event("[b]%s is overcome by %s and goes Down.[/b]" % [link(p), why], true)
 
 
+## Dynamic legacy objects use one creation boundary. No holder/title mirror
+## or narrative publication may appear until the physical identity exists.
+func register_legacy_item(legacy: Dictionary, container: String) -> bool:
+	if not legacy.has("id") or legacy.has("item_id") or items.any(func(it): return it.id == legacy.id):
+		return false
+	var Item = preload("res://scripts/items/item.gd")
+	var physical = Item.from_legacy(legacy,item_world.season)
+	if not item_world.spawn(physical,container):
+		return false
+	legacy.item_id = physical.id
+	items.append(legacy)
+	var owner = by_id.get(int(legacy.get("owner",-1)))
+	if owner != null:
+		owner.items.append(legacy)
+	return true
+
+
 # ---------------------------------------------------------------- feed
 
 ## The one way any system ends the Season (systems-map.md §1). kind: "descent" or "ruin".
@@ -1086,7 +1106,7 @@ func roll(d, chance_good: float) -> bool:
 # ---------------------------------------------------------------- refectory seating
 
 func choose_seat(d) -> Vector2i:
-	if d.fav_seat.x >= 0:
+	if d.fav_seat.x >= 0 and kitchen.seat_usable(d.fav_seat):
 		if not seat_occ.has(d.fav_seat):
 			_take_seat(d, d.fav_seat)
 			return d.fav_seat
@@ -1099,7 +1119,7 @@ func choose_seat(d) -> Vector2i:
 	var best_score := -INF
 	var soc: float = d.tv("sociability")
 	for s in map.seats:
-		if seat_occ.has(s):
+		if not kitchen.seat_usable(s) or seat_occ.has(s):
 			continue
 		var score := rng.randf() * 0.1
 		var neighbours: Array = []
@@ -1191,7 +1211,13 @@ func meal_finished(d) -> void:
 func _spill(d, neighbours: Array) -> void:
 	d.bark("spill")
 	d.face -= 0.05
-	log_event("%s spills congee all down their robe." % link(d), true)
+	var garment = gear.robes.get(d.id)
+	var dish: String = kitchen.meal.get("dish","food")
+	if garment != null:
+		garment.wear = wardrobe.WEAR_MINUTES
+		log_event("%s spills %s on their %s. It needs washing." % [link(d),dish,garment.name],true)
+	else:
+		log_event("%s spills %s in their lap." % [link(d),dish],true)
 	chronicle.record("spill", 0.3, [d] + neighbours.slice(0, 1))
 	chronicle.tag(d, "spiller")
 	for n in neighbours:
@@ -1199,10 +1225,14 @@ func _spill(d, neighbours: Array) -> void:
 			n.bark("mock")
 			d.face -= 0.1
 			log_event("%s laughs at %s." % [link(n), link(d)], true)
-			d.add_grudge(n, 0.12 + 0.3 * d.tv("pride"), "laughed when I spilled congee")
+			d.add_grudge(n, 0.12 + 0.3 * d.tv("pride"), "laughed when I spilled my food")
+			if social_threads_enabled:
+				conversations.history.remember(d,n,"mockery",dish)
 		elif n.tv("kindness") > 0.6:
 			n.bark("help")
 			d.add_affection(n, 0.15)
+			if social_threads_enabled:
+				conversations.history.remember(d,n,"kindness",dish)
 		elif n.role == "prior":
 			log_event("%s raises one eyebrow at %s." % [link(n), link(d)], true)
 
@@ -1221,7 +1251,7 @@ func _evening_praise() -> void:
 	if best == null or prior == null:
 		return
 	# The Prior can only praise someone who is within earshot at supper.
-	if absi(prior.tile.x - best.tile.x) + absi(prior.tile.y - best.tile.y) > 12:
+	if best == prior or prior.asleep or prior.gone or prior.dead or prior.is_down() or best.asleep or best.gone or best.dead or best.is_down() or not map.in_view(prior.tile,best.tile) or absi(prior.tile.x - best.tile.x) + absi(prior.tile.y - best.tile.y) > 12:
 		return
 	prior.say("%s dust like a storm today. Everyone, look and learn." % best.given_name)
 	log_event("At supper, %s praises %s: \"Dust like a storm today. Everyone, look and learn.\"" % [link(prior), link(best)], true)
@@ -1230,10 +1260,10 @@ func _evening_praise() -> void:
 	best.bark("praised")
 	chronicle.record("praise", 0.3, [best, prior])
 	chronicle.tag(best, "praised")
-	best.add_memory("The Prior praised my dusting in front of everyone.", 0.7)
+	best.add_memory("The Prior praised my dusting.", 0.7)
 	# Jealousy (systems-map.md §13): the proud who already dislike them take it badly.
 	for d in cast:
-		if d == best or d.role == "prior":
+		if d == best or d.role == "prior" or d.asleep or d.dead or d.gone or d.is_down() or not map.in_view(prior.tile,d.tile) or d.tile.distance_to(prior.tile)>12:
 			continue
 		var g: float = d.rel_to(best.id)["grudge"]
 		if d.tv("pride") > 0.5 and g > 0.1:
@@ -1534,6 +1564,12 @@ func _click(world: Vector2) -> void:
 	if map.objects.get(t, "") == "statue":
 		show_focus_info()
 		return
+	inspect_tile(t)
+
+
+func inspect_tile(t: Vector2i) -> void:
+	if not map.in_bounds(t):
+		return
 	select(null)
 	selected_tile = t
 	ui.refresh()
@@ -1802,8 +1838,8 @@ func _begin_world_memory() -> void:
 	item_world.season = int(start["season"])
 	item_world.season_name = chronicle.season_name
 	for r in start["relics"]:
-		item_world.spawn(r["item"], "")
-		log_event("[color=#d8c080]%s[/color]" % r["text"], true)
+		if item_world.spawn(r["item"], ""):
+			log_event("[color=#d8c080]%s[/color]" % r["text"], true)
 	if world_memory.seasons_played > 0:
 		var names: Array = world_memory.season_names.slice(maxi(0, world_memory.season_names.size() - 3))
 		log_event("This is Season %d on the mountain. Before it: %s." % [int(start["season"]), ", ".join(PackedStringArray(names))], true)

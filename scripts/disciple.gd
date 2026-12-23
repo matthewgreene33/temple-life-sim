@@ -366,7 +366,8 @@ func die(cause: String, by = null) -> void:
 	asleep = false
 	path.clear()
 	plan.clear()
-	carrying = null
+	if carrying != null and sim.get("gear") != null:
+		sim.gear.drop_valuable(self,carrying.id)
 	if sim.get("gear") != null:
 		sim.gear.on_death(self)
 	goal_text = "Dead"
@@ -430,8 +431,23 @@ func _auto_face(act: String) -> Vector2i:
 					bd = dd
 					best = t
 		return best
-	if act == "eat":
-		return _adjacent_object(["table"], 2)
+	if act in ["eat", "sit", "serve_tray"]:
+		if tile == map.WELL_SIDE:
+			return map.WELL
+		if map.objects.get(tile) == "seat":
+			return sim.kitchen._table_tile(tile)
+	if act in ["lift_tray", "eat_ration", "eat_pantry", "take_ration", "take_meal_tray", "pack_snack"] and tile == sim.kitchen.SHELF_SPOT:
+		for shelf in sim.kitchen.SHELF:
+			if tile.distance_squared_to(shelf) == 1:
+				return shelf
+	if act == "train":
+		return TrainingStations.face_of(map, tile)
+	if act == "cook":
+		return _adjacent_object(["stove"], 2)
+	if act == "board":
+		return map.BOARD
+	if act in ["well", "wash_robe", "fetch_water"] and tile == map.WELL_SIDE:
+		return map.WELL
 	if act in FACE_WORK:
 		return _adjacent_object([], 1)
 	return Vector2i(-1, -1)
@@ -450,6 +466,19 @@ func _adjacent_object(kinds: Array, r: int) -> Vector2i:
 			if not map.walkable(tile + dv):
 				return tile + dv   # a wall will do
 	return Vector2i(-1, -1)
+
+
+## Both views use the same stationary target. A paused Talk To has no timed activity.
+func standing_face_point():
+	if fight == null and sim != null and sim.conversations != null:
+		var session: Dictionary = sim.conversations.active
+		if not session.is_empty() and id in [session.opener, session.other]:
+			var other = sim.by_id.get(session.other if id == session.opener else session.opener)
+			if is_instance_valid(other):
+				return other.position
+	if activity != "" or fight != null:
+		return face_point()
+	return null
 
 
 ## The point they should be facing, or null.
@@ -548,8 +577,9 @@ func add_affection(other, amount: float) -> void:
 	var before: float = r["affection"]
 	r["affection"] = clampf(before + amount, -1.0, 1.0)
 	if before < 0.3 and r["affection"] >= 0.3:
-		sim.log_event("%s and %s are become friends." % [sim.link(self), sim.link(other)], true)
-		add_memory("Became friends with %s." % other.short_name(), 0.5)
+		if float(other.rel_to(id)["affection"]) >= 0.3:
+			sim.log_event("%s and %s become friends." % [sim.link(self), sim.link(other)], true)
+		add_memory("Started thinking of %s as a friend." % other.short_name(), 0.5)
 
 
 func add_grudge(other, amount: float, reason: String) -> void:
@@ -686,6 +716,7 @@ func tick(m: float) -> void:
 var approach_target
 var approach_destination := Vector2i(-1, -1)
 var approach_case: Dictionary = {}
+var _arrival_required := false  # the next plan step depends on this walk actually arriving
 
 
 const APPROACH_PATIENCE_MIN := 60.0   # how long someone keeps following a person who walks off
@@ -733,6 +764,14 @@ func _walk(m: float) -> void:
 				var fresh: Array = map.find_path(tile, approach_destination)
 				if not fresh.is_empty():
 					path = fresh
+	if _blocked_min >= REROUTE_AFTER_MIN and not path.is_empty():
+		_blocked_min = 0.0
+		if rescue_patient != null and goal_key.begins_with("w:evacuate:"):
+			sim.outdoors.route_evacuation(self)
+			return
+		var detour := route_around_people(path.back())
+		if not detour.is_empty():
+			path = detour
 	var hurry := 1.35 if pursuing and not approach_case.is_empty() and map.in_view(tile, approach_target.tile) else 1.0
 	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry
 	if burden != "" and sim.get("cultivation") != null:
@@ -788,6 +827,8 @@ func _walk(m: float) -> void:
 		path = map.find_path(tile, approach_destination)
 	if path.is_empty():
 		move_progress = 0.0
+		if plan.is_empty():
+			_arrival_required = false
 
 
 # ---------------------------------------------------------------- moving in pixels
@@ -796,7 +837,7 @@ const BODY_GAP := 14.0          # px between two people's middles: nobody stands
 								# (small enough to pass between two people on tiles side by side)
 const WALK_SUBSTEP_PX := 6.0    # one minute's walk is cut into steps this long to steer
 const LEASH_PX := 23.0          # how far from the middle of their tile someone may stand
-const GHOST_AFTER_MIN := 3.0    # stuck this long behind people: squeeze past (no deadlocks)
+const REROUTE_AFTER_MIN := 3.0
 
 var pos := Vector2(INF, INF)    # where they stand, in map pixels; .tile is the tile they are on
 var _blocked_min := 0.0
@@ -822,6 +863,34 @@ func blocks_walkers() -> bool:
 func block_pos() -> Vector2:
 	sync_pos()
 	return pos
+
+
+## Keep the real destination. If the only route is occupied, retain it and
+## let pixel collision hold the walker until the way clears. This synchronous
+## query restores the shared grid before any simulation callback can run.
+func route_around_people(goal: Vector2i) -> Array:
+	var direct: Array = map.find_path(tile, goal)
+	if direct.size() < 2:
+		return direct
+	var occupied := {}
+	var obstructed := false
+	for other in sim.cast:
+		if other == self or other == rescue_patient or other == rescuer or not other.blocks_walkers():
+			continue
+		var at: Vector2i = map.world_to_tile(other.block_pos())
+		if at == tile or at == goal or not map.walkable(at) or map.astar.is_point_solid(at):
+			continue
+		occupied[at] = true
+		if at in direct:
+			obstructed = true
+	if not obstructed:
+		return direct
+	for at in occupied:
+		map.astar.set_point_solid(at, true)
+	var detour: Array = map.find_path(tile, goal)
+	for at in occupied:
+		map.astar.set_point_solid(at, false)
+	return direct if detour.is_empty() else detour
 
 
 ## Someone other than us (and who we drag or are dragged by) within BODY_GAP of p, who we would
@@ -852,13 +921,12 @@ func _spot_ok(p: Vector2) -> bool:
 ## One small step of `len` px in direction `dir`, or a little to either side of it to get round
 ## someone. False if every way is blocked.
 func _step_toward(dir: Vector2, length: float) -> bool:
-	var ghost: bool = _blocked_min >= GHOST_AFTER_MIN
 	var side := 1.0 if id % 2 == 0 else -1.0   # half pass on the left, half on the right
 	for a in [0.0, 0.6, -0.6, 1.2, -1.2]:
 		var c: Vector2 = pos + dir.rotated(a * side) * length
 		if not _spot_ok(c):
 			continue
-		if not ghost and _crowded(pos, c):
+		if _crowded(pos, c):
 			continue
 		pos = c
 		return true
@@ -943,17 +1011,44 @@ var held_stance := "horse"
 var train_kind := "stances"   # which station the current training is at (training_stations.gd)
 
 
+## All planned actions share one arrival gate. An empty A* path can mean
+## either "already here" or "unreachable"; only the former permits completion.
+func _arrival_met() -> bool:
+	if approach_target != null and approach_case.is_empty():
+		return _approach_in_range()
+	return tile == approach_destination or _approach_in_range()
+
+
+func _failed_arrival() -> void:
+	var failed_goal := goal_key
+	_abort()
+	if failed_goal != "":
+		_block(failed_goal)
+	goal_text = "Could not reach the destination"
+
+
 func _next_step() -> void:
+	if _arrival_required and not _arrival_met():
+		_failed_arrival()
+		return
+	var reached_person = approach_target if _arrival_required and approach_case.is_empty() else null
+	_arrival_required = false
 	var step: Dictionary = plan.pop_front()
 	approach_target = step.get("approach")
 	approach_case = step.get("case", {})
 	approach_reach = int(step.get("reach", 2))
 	approach_give_up = sim.total_minutes + APPROACH_PATIENCE_MIN
 	if step.has("walk"):
+		_arrival_required = true
 		approach_destination = step["walk"]
 		face_tile = Vector2i(-1, -1)
 		face_who = null
 		path = map.find_path(tile, step["walk"])
+		if path.is_empty() and not _arrival_met():
+			_failed_arrival()
+			return
+		if path.is_empty() and plan.is_empty():
+			_arrival_required = false
 		if step.has("text"):
 			goal_text = step["text"]
 	elif step.has("act"):
@@ -970,8 +1065,8 @@ func _next_step() -> void:
 		cover_text = step.get("cover", "")
 		activity_done = step.get("done", Callable())
 		asleep = activity == "sleep" or activity == "nap"
-		face_who = step.get("face_who", null)
-		face_tile = step.get("face", _auto_face(activity))
+		face_who = step.get("face_who", null if step.has("face") else reached_person)
+		face_tile = step.face if step.has("face") else _auto_face(activity)
 		if step.has("bark"):
 			if rng.randf() < 0.5:
 				bark(step["bark"])
@@ -1106,6 +1201,14 @@ func candidates() -> Array:
 func reconsider() -> void:
 	if down or fight != null or gone or rescue_patient != null or rescuer != null:
 		return
+	if sim.env != null and sim.env.fire_count() > 0:
+		var emergency: String = sim.env.emergency_goal(self)
+		if emergency != "":
+			if goal_key != emergency:
+				switch_goal(emergency)
+			elif activity == "" and path.is_empty() and plan.is_empty():
+				plan = make_plan(emergency)
+			return
 	if sim.live_confrontations and sim.law.serving_sentence(self):
 		return
 	if goal_key in ["enforce_chores", "favour:ask"] and (not path.is_empty() or not plan.is_empty()):
@@ -1159,6 +1262,7 @@ func _abort() -> void:
 	burden = ""   # whatever you were hauling, you put down
 	approach_target = null
 	approach_case = {}
+	_arrival_required = false
 	path.clear()
 	move_progress = 0.0
 	plan.clear()
@@ -1332,11 +1436,15 @@ func _plan_event(ev: Dictionary) -> Array:
 		return [{"walk": c, "text": "Walking to morning prayer"},
 			{"act": "pray", "until": ev["end"], "text": "Praying at dawn", "bark": "pray", "done": _finish_prayer.bind(ev)}]
 	# Meals: walk to the door, then pick a seat based on who is already sitting where.
+	if not sim.kitchen.serving_location_usable():
+		return []
 	return [{"walk": map.REFECTORY_ENTRY, "text": "Walking to %s" % ev["name"].to_lower()},
 		{"call": _choose_seat.bind(ev)}]
 
 
 func _choose_seat(ev: Dictionary) -> Array:
+	if not sim.kitchen.serving_location_usable():
+		return []
 	var eat_for := minf(18.0 + 10.0 * rng.randf(), float(ev["end"]) - sim.minute_of_day())
 	var s: Vector2i = sim.choose_seat(self)
 	if s.x < 0:
@@ -1497,6 +1605,8 @@ func _dusted(t: Vector2i) -> void:
 	sim.note_prints_while_dusting(self, t)
 	var removed: float = map.dust_area(t, 0.85)
 	sim.add_dust_credit(self, removed)
+	if sim.social_threads_enabled and not sim.mode.watch and self == sim.mode.player:
+		sim.conversations.obligations.player_dusted(self,t,removed)
 
 
 func _slacked() -> void:
@@ -1547,7 +1657,11 @@ func _trained() -> void:
 		if sim.by_id.has(by_id_):
 			mind.remember("My staff was loosened. I think %s did it." % sim.by_id[by_id_].short_name(), 0.6, [], [], [], -0.3)
 	energy = maxf(0.0, energy - 0.05)
-	mood = minf(1.0, mood + 0.05)
+	# Use the same hunger bands as skill learning and the existing completion bonus.
+	var change := 0.05
+	if hunger >= sim.cultivation.FULL_STOMACH:
+		change = -0.05 * inverse_lerp(sim.cultivation.FULL_STOMACH, 1.0, hunger)
+	mood = clampf(mood + change, -1.0, 1.0)
 
 
 func _rested() -> void:

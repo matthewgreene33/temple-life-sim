@@ -45,6 +45,7 @@ var mem: Dictionary         # lore[seed]["mind"]: persists between visits
 var goal := ""
 var target_id := -1         # for person goals
 var trophy_kind := ""       # for "reclaim"
+var trophy_id := -1        # actual object, not just the assigned owner
 var goal_tile := Vector2i(-1, -1)
 var goal_room := ""
 var progress := 0.0
@@ -158,8 +159,11 @@ func set_goal(g: String, grudge_id := -1, holder := {}) -> void:
 				best = d
 		target_id = best.id if best != null else -1
 	elif g == "reclaim":
-		target_id = int(holder.get("owner", -1))
+		trophy_id = int(holder.get("id",-1))
 		trophy_kind = str(holder.get("kind", "horn"))
+		var site := _trophy_site(holder)
+		target_id = int(site.get("carrier",-1))
+		goal_tile = site.get("tile",Vector2i(-1,-1))
 	elif g == "prey":
 		var p = b._choose_prey()
 		target_id = p.id if p != null else -1
@@ -179,10 +183,31 @@ func _next_explore() -> bool:
 
 func _trophy_holder() -> Dictionary:
 	for it in b.sim.items:
-		if it.get("trophy", false) and int(it.get("beast_seed", -1)) == int(b.seed_value):
-			var d = b.sim.by_id.get(int(it.get("owner", -1)))
-			if d != null and not d.dead and not d.gone and b.sim.cast.has(d):
-				return it
+		if it.get("trophy", false) and int(it.get("beast_seed", -1)) == int(b.seed_value) and not _trophy_site(it).is_empty():
+			return it
+	return {}
+
+
+## Title is not possession. Locate the exact piece on a tile, carried by a
+## person, or inside the actual bed chest. Hidden stashes are not sensed yet.
+func _trophy_site(it: Dictionary) -> Dictionary:
+	if it.is_empty():
+		return {}
+	var sim = b.sim
+	var physical = sim.item_world.get_item(it.get("item_id",""))
+	if physical==null or physical.destroyed:
+		return {}
+	for d in sim.cast:
+		if not d.gone and d.carrying==it and physical.holder==sim.item_world.pouch_of(d.id):
+			return {"tile":d.tile,"carrier":d.id}
+	if it.location=="on the ground":
+		for tile in sim.gear.ground:
+			if physical.holder=="ground:"+str(tile) and sim.gear.ground[tile].any(func(e):return e.get("valuable",{})==it):
+				return {"tile":tile,"carrier":-1}
+	elif physical.holder.begins_with("chest:"):
+		var owner=sim.by_id.get(int(physical.holder.get_slice(":",1)))
+		if owner!=null and sim.mode.chest_contents(owner).has(it):
+			return {"tile":owner.bed_tile,"carrier":-1}
 	return {}
 
 
@@ -198,6 +223,8 @@ func _food_left() -> float:
 
 ## True while it is walking to a place (not chasing a person, not doing its goal yet).
 func wants_place() -> bool:
+	if goal=="reclaim" and target_id<0:
+		return angry_at<0 and goal_tile.x>=0 and abs(b.tile.x-goal_tile.x)+abs(b.tile.y-goal_tile.y)>1
 	return angry_at < 0 and goal not in ["revenge", "reclaim", "prey", "challenge"] and not _at_goal()
 
 
@@ -219,7 +246,7 @@ func intent_text() -> String:
 		"revenge":
 			return PERSON_GOALS["revenge"]["intent"] % who
 		"reclaim":
-			return PERSON_GOALS["reclaim"]["intent"] % [trophy_kind, who]
+			return PERSON_GOALS["reclaim"]["intent"] % [trophy_kind, who] if t!=null else "it is looking for its %s where it was left" % trophy_kind
 		"prey":
 			return "the kitchen is empty, so it is hunting people"
 		"challenge":
@@ -358,6 +385,9 @@ func _chase(d) -> void:
 
 
 func _person_goal() -> void:
+	if goal=="reclaim":
+		_reclaim_goal()
+		return
 	var t = target()
 	if goal == "prey" and (t == null or t.is_down()):
 		var p = b._choose_prey()
@@ -367,9 +397,6 @@ func _person_goal() -> void:
 		_satisfied("there is nobody left here it wants")
 		return
 	if goal != "prey" and t.is_down():
-		if goal == "reclaim":
-			_take_back_trophy(t)
-			return
 		if goal == "challenge":
 			_satisfied("having beaten the temple's best, %s" % b.sim.link(t))
 			return
@@ -490,14 +517,58 @@ func _done_text() -> String:
 	return "content"
 
 
+func _reclaim_goal() -> void:
+	var it = b.sim.crime._item_by_id(trophy_id)
+	var site := _trophy_site(it if it!=null else {})
+	if site.is_empty():
+		# No false success: if the piece is gone/hidden, look elsewhere.
+		set_goal("explore")
+		return
+	target_id = int(site.carrier)
+	goal_tile = site.tile
+	var t = target()
+	var close: bool = abs(b.tile.x-goal_tile.x)+abs(b.tile.y-goal_tile.y)<=1
+	if close and (t==null or t.is_down()):
+		_take_back_trophy(t)
+		return
+	if t!=null:
+		_chase(t)
+		return
+	# Find an adjacent walkable spot if the chest occupies a solid tile.
+	b._repath -= 1.0
+	if b._repath<=0.0 or b.path.is_empty():
+		b._repath=2.0
+		var best: Array=[]
+		for offset in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var path: Array=b.map.find_path(b.tile,goal_tile+offset)
+			if not path.is_empty() and (best.is_empty() or path.size()<best.size()):
+				best=path
+		b.path=best
+
+
 func _take_back_trophy(holder) -> void:
-	for it in holder.items.duplicate():
-		if it.get("trophy", false) and int(it.get("beast_seed", -1)) == int(b.seed_value):
-			holder.items.erase(it)
-			b.sim.items.erase(it)
-			b.sim.log_event("[b]The %s takes back its %s[/b] from %s, gently, in its teeth." % [b.beast_name, trophy_kind, b.sim.link(holder)], true)
-			holder.add_memory("The %s came back for its %s, and took it off me." % [b.beast_name, trophy_kind], 0.8)
-			break
+	var sim = b.sim
+	var it = sim.crime._item_by_id(trophy_id)
+	var site := _trophy_site(it if it!=null else {})
+	if site.is_empty() or abs(b.tile.x-site.tile.x)+abs(b.tile.y-site.tile.y)>1:
+		return
+	if site.carrier>=0 and (holder==null or holder.id!=site.carrier or not holder.is_down()):
+		return
+	var location: String = "from the ground" if it.location=="on the ground" else "from the chest"
+	if it.location=="on the ground":
+		sim.gear.remove_ground_valuable(it)
+	if holder!=null and holder.carrying==it:
+		holder.carrying=null
+	var owner=sim.by_id.get(it.owner)
+	if owner!=null:
+		owner.items.erase(it)
+	sim.items.erase(it)
+	# Keepsake has left the temple inventory with the beast; keep its history.
+	sim.item_world.destroy(it.item_id,"reclaimed and carried away by the "+b.beast_name)
+	var place: String = location if holder==null else "from "+sim.link(holder)
+	sim.log_event("[b]The %s takes back its %s[/b] %s." % [b.beast_name,trophy_kind,place],true)
+	if holder!=null:
+		holder.add_memory("The %s came back for its %s." % [b.beast_name,trophy_kind],0.8)
 	_satisfied("it has its %s back" % trophy_kind)
 
 

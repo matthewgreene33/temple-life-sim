@@ -150,18 +150,33 @@ static func choices(c) -> Array:
 		out.append(["compose:cancel","Start over"])
 	return out
 
-static func _save(s: Dictionary) -> void:
+## UI fields are derived from the same journaled choices the state machine accepts.
+## Earlier rows remain editable without inventing a second resolution path.
+static func form_fields(c) -> Array:
+	var result := []
+	for frame in c.active.get("compose_history", []):
+		if frame.has("_field"):
+			result.append(frame._field)
+	var rows := choices(c).filter(func(row): return row[0] not in ["compose:back","compose:cancel","compose:say"])
+	if not rows.is_empty():
+		result.append({"prompt":prompt(c),"rows":rows,"selected":""})
+	return result
+
+static func _save(s: Dictionary, ui_field: Dictionary) -> void:
 	var frame := {}
 	for field in FIELDS:
 		if s.has(field):
 			frame[field] = s[field].duplicate(true) if field in ["draft","compose"] else s[field]
+	frame["_field"] = ui_field
 	s.get_or_add("compose_history",[]).append(frame)
 
 static func _restore(s: Dictionary, reset: bool) -> void:
 	var frame: Dictionary = s.compose_history.front() if reset else s.compose_history.pop_back()
 	for field in FIELDS:
 		s.erase(field)
-	s.merge(frame)
+	var restored := frame.duplicate()
+	restored.erase("_field")
+	s.merge(restored)
 	if reset or s.compose_history.is_empty():
 		s.erase("compose_history")
 
@@ -194,7 +209,7 @@ static func choose(c, id: String) -> bool:
 		return true
 	if key == "say":
 		return _commit(c,s.compose)
-	_save(s)
+	_save(s, {"prompt":prompt(c),"rows":choices(c).filter(func(row): return row[0] not in ["compose:back","compose:cancel","compose:say"]),"selected":id})
 	var d: Dictionary = s.get_or_add("compose",{"title":label.trim_suffix("…")})
 	var value := key.get_slice(":",1)
 	match key.get_slice(":",0):
@@ -283,6 +298,7 @@ const REPLIES := {
 	"thread:own_it":"Yes, that happened. I should have talked to you about it.",
 	"thread:context":"You saw part of it. I’d like you to hear my side before you spread it.",
 	"thread:deny":"I didn’t do that.", "thread:side":"What happened from where you were standing?",
+	"support:promise":"I can tell the physician you need help.",
 	"thread:stand_by":"I still stand by what I saw.", "thread:qualify":"I saw part of it. I can’t speak for the rest."
 }
 
@@ -291,10 +307,16 @@ static func _words(c,d: Dictionary) -> String:
 	var s: Dictionary = c.active
 	var p = c.sim.mode.player
 	var b = c.partner()
+	if id.begins_with("support:notify:"):
+		return c.support_words(id)
+	if id.begins_with("memory:"):
+		return c.history.words(s.memory,id.trim_prefix("memory:"))
 	if id.begins_with("case:"):
 		return c.encounters.words(s,id.trim_prefix("case:"))
 	if id.begins_with("trade:"):
 		return c.information.OFFER_REPLIES[id.trim_prefix("trade:")][1]
+	if id.begins_with("private:") and s.has("private_offer") and s.private_offer.kind=="dust":
+		return "I’ll dust the %s by %s. Then we’re even." % [c.sim.map.room_name(s.private_offer.room),c.threads.time_label(s.private_offer.until)] if id=="private:yes" else "I can’t today. I’ll still owe you."
 	if REPLIES.has(id):
 		return REPLIES[id]
 	if id in SUBJECTS:
@@ -372,7 +394,9 @@ static func preview(c) -> String:
 	if d.stage == "preview":
 		text += " · " + Requests.VOLUMES[d.volume]
 	text += " · “" + _style(c,d,_words(c,d)) + "”"
-	if d.action == "info:confirm" and s.offer.kind in ["coin","favor","swap"]:
+	if d.action == "favour:accept" and s.has("favour"):
+		text += "\nFinish by " + c.sim.fmt_time(fmod(float(s.favour.until),1440.0)) + "."
+	elif d.action == "info:confirm" and s.offer.kind in ["coin","favor","swap"]:
 		text += "\nIf accepted, you’ll add “%s”" % c.information._say(s.offer.claim)
 	elif d.action == "info:expose":
 		text += "\nTo the Elder · “Elder, I was just threatened for payment.”"

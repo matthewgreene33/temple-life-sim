@@ -119,3 +119,89 @@ static func cell(sh: Dictionary, anim: String, facing: String, frame: int) -> Di
 	var c: Vector2 = Vector2(info["cell"][0], info["cell"][1])
 	return {"rect": Rect2(Vector2(posmod(frame, n), pick) * c, c), "frames": n, "fps": float(r.get("fps", 6.0)),
 		"anim": str(r.get("anim", "idle"))}
+
+
+## World parts and ATB fighters use the same stable anatomical ordinal (leg1,
+## leg2, eye1, etc.). Crippling is intentionally not a sever: a disabled but
+## still-attached leg remains visible.
+static func severed_keys(parts: Array) -> Array:
+	var counts := {}
+	var keys: Array = []
+	for p in parts:
+		var kind: String = str(p.get("kind", ""))
+		counts[kind] = int(counts.get(kind, 0)) + 1
+		if p.get("severed", false):
+			keys.append("%s%d" % [kind, counts[kind]])
+	keys.sort()
+	return keys
+
+
+## The injury export is optional, and purely additive to the normal approved
+## art. Each layer contains real SDF geometry and is already sorted back to
+## front per pixel. Skip severed part layers; the geometry behind them is
+## revealed. Compose only when the injury set changes, not per frame.
+static func injury_texture(art: String, keys: Array) -> Texture2D:
+	var original: Dictionary = sheet(art)
+	if original.is_empty():
+		return null
+	if keys.is_empty():
+		return original.texture
+	var base := art if art.begins_with("res://") or art.begins_with("user://") else "user://" + art
+	var path := base.path_join("injuries").path_join("layers.json")
+	if not FileAccess.file_exists(path):
+		return original.texture
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary or not data.has("size") or not data.has("layers"):
+		return original.texture
+	var supported: Array = data.get("parts", [])
+	if not keys.any(func(k): return k in supported):
+		return original.texture
+	var size := Vector2i(int(data["size"][0]), int(data["size"][1]))
+	if size != Vector2i(original.texture.get_width(), original.texture.get_height()):
+		return original.texture
+	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for layer in data.layers:
+		if layer.part in keys:
+			continue
+		var file: String = path.get_base_dir().path_join(str(layer.file))
+		var source: Image = null
+		if file.begins_with("res://") and ResourceLoader.exists(file):
+			var tex: Texture2D = load(file)
+			source = tex.get_image()
+			if source != null and source.is_compressed():
+				source.decompress()
+		elif FileAccess.file_exists(file):
+			source = Image.load_from_file(ProjectSettings.globalize_path(file))
+		if source == null or source.is_empty():
+			return original.texture
+		source.convert(Image.FORMAT_RGBA8)
+		var dest := Vector2i(int(layer.offset[0]), int(layer.offset[1]))
+		img.blit_rect_mask(source, source, Rect2i(Vector2i.ZERO, source.get_size()), dest)
+	return ImageTexture.create_from_image(img)
+
+
+static var _injury_data := {}
+
+
+## A region belongs to a particular actual SDF surface, not a proportional
+## guess over the sprite's bounding box. A missing region means that surface
+## is occluded at this pose. Other species can continue to use the legacy aim
+## zones until their art exporter supplies anatomical data.
+static func anatomical_region(art: String, anim: String, facing: String, frame: int, key: String) -> Dictionary:
+	if not _injury_data.has(art):
+		var base := art if art.begins_with("res://") or art.begins_with("user://") else "user://" + art
+		var path := base.path_join("injuries/layers.json")
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
+		_injury_data[art] = d if d is Dictionary else {}
+	var data: Dictionary = _injury_data[art]
+	if not key in data.get("parts", []) or not data.has("zones"):
+		return {"supported":false}
+	var sh: Dictionary = sheet(art)
+	if sh.is_empty():
+		return {"supported":false}
+	var c: Rect2 = cell(sh, anim, facing, frame).rect
+	var rc: String = "%d:%d" % [int(c.position.y / c.size.y), int(c.position.x / c.size.x)]
+	var box: Array = data.zones.get(rc, {}).get(key, [])
+	if box.size() != 4:
+		return {"supported":true,"rect":Rect2()}
+	return {"supported":true,"rect":Rect2(float(box[0]),float(box[1]),float(box[2])-float(box[0]),float(box[3])-float(box[1]))}

@@ -126,7 +126,6 @@ const DUEL_PLACES := ["on the frozen lake", "at the top of Broken Cloud Peak", "
 	"on the roof of a teahouse", "at the Mid-Autumn tournament", "in a bamboo forest at midnight"]
 
 
-static var _serial := 0
 
 
 static func _pick(rng: RandomNumberGenerator, arr: Array):
@@ -142,8 +141,10 @@ static func _beast_name(rng: RandomNumberGenerator) -> String:
 
 
 static func new_id(season: int, rng: RandomNumberGenerator) -> String:
-	_serial += 1
-	return "s%d-b%d-%04x" % [season, _serial, rng.randi() & 0xffff]
+	# The process-global counter made the same Season produce new blade IDs
+	# after a save replay. The full seeded RNG state identifies this draw.
+	var draw_state := str(rng.state)
+	return "s%d-b%s-%04x" % [season, draw_state, rng.randi() & 0xffff]
 
 
 ## A random legendary blade. opts:
