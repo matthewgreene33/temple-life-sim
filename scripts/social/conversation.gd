@@ -34,6 +34,7 @@ var hearing
 var answers
 var openers
 var errands
+var outcome
 var history
 var restitution
 var encounters
@@ -71,6 +72,7 @@ func _init(temple) -> void:
 	answers = preload("res://scripts/talk/answers.gd").new(sim)
 	openers = preload("res://scripts/talk/openers.gd").new(sim)
 	errands = preload("res://scripts/talk/errands.gd").new(sim)
+	outcome = preload("res://scripts/talk/outcome.gd").new(sim)
 
 
 func _pair(a, b) -> Vector2i:
@@ -107,6 +109,7 @@ func _cut_in(b) -> void:
 	for s in talks.duplicate():
 		if b.id in [s.opener, s.other]:
 			talks.erase(s)
+			outcome.close(s)
 			_release(sim.by_id.get(s.opener))
 			_release(sim.by_id.get(s.other))
 
@@ -361,6 +364,7 @@ func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 	sp.say(rec.text)
 	_met(s, sp, li)
 	var near: Array = sim.cast.filter(func(o): return o != li and hearing.can_hear(o, sp, int(line.volume)))
+	var was: Dictionary = outcome.before(s, sp, li, near)
 	rec.heard = {li.id: hearing.receive(sp, li, rec, s, near)}
 	for id in s.get("joined", []):
 		var o = sim.by_id.get(id)
@@ -382,6 +386,7 @@ func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 		_recall(sp, li, d, s)
 	_skips(sp, li, line, s)
 	rec.interest = hearing.bystanders(sp, li, rec, s)
+	outcome.after(s, rec, was)
 	if not s.get("over", false):
 		if line.ideas.any(func(d): return d.i == "walk_away"):
 			s.over = true
@@ -611,6 +616,7 @@ func finish() -> void:
 	if active.has("encounter") and other != null:
 		encounters.pending.erase(other.id)
 	var p = sim.mode.player
+	var was: Dictionary = outcome.before(active, p, other, []) if other != null else {}
 	if other != null and not active.log.is_empty() and not active.get("over", false) and not sim.mode.watch:
 		for h in hanging(p, active):
 			if h.idea.i in ["accuse", "interrogate", "blame"]:
@@ -619,6 +625,7 @@ func finish() -> void:
 				if h.idea.get("act", {}).get("a", "") == "favour":
 					sim.mode.favours._decline(h.idea.act.f)
 				other.add_affection(p, -0.01)
+	outcome.close(active, was)
 	for id in [active.opener, active.other] + active.get("joined", []):
 		_release(sim.by_id.get(id))
 	active = {}
@@ -693,6 +700,7 @@ func step() -> void:
 		var b = sim.by_id.get(s.other)
 		if s.get("over", false) or s.pending.is_empty() or not _able(a, s) or not _able(b, s) or _distance(a, b) > 4 or s.log.size() > 13:
 			talks.erase(s)
+			outcome.close(s)
 			_release(a)
 			_release(b)
 			continue

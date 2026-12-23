@@ -184,6 +184,7 @@ var print_clues: Array = []    # strangers' footprints that dusters swept away
 
 var notices: Array = []
 var notices_version := 0
+var _talk_n := 0               # talk results count down, so they never share a number with an event
 var feed: Array = []           # {text, public, n, t} + where/ids/known/interest from play_mode.gd
 var _feed_n := 0
 var all_seeing := false
@@ -999,6 +1000,19 @@ func log_event(text: String, public: bool) -> void:
 		mode.on_event(entry)   # who/where it happened, what the player knows, director interest
 	var shown: bool = mode.entry_visible(entry) if mode != null else (public or all_seeing)
 	if ui != null and shown and not replaying:   # a replay rebuilds the feed once at the end
+		ui.append_feed(entry)
+
+
+## What came of a conversation (scripts/talk/outcome.gd). It goes in the feed for the person at the
+## screen only: nobody in the temple sees it, and it leaves the numbering of real events alone.
+func log_talk(text: String, who: Array) -> void:
+	_talk_n -= 1
+	var entry := {"text": "[color=#a89a80]Day %d %s[/color]  %s" % [day(), fmt_time(minute_of_day()), text],
+		"public": false, "n": _talk_n, "t": total_minutes, "talk": who, "where": by_id[who[0]].tile, "ids": who}
+	feed.append(entry)
+	if feed.size() > Tuning.FEED_CAP:
+		feed.remove_at(0)
+	if ui != null and mode != null and mode.entry_visible(entry) and not replaying:
 		ui.append_feed(entry)
 
 
