@@ -419,3 +419,14 @@ func test_disciples_make_real_ones_too() -> void:
 	assert_true(t.name in y[2].mind.techniques)
 	assert_true(Learning.dream_up(y[0], y[2]).is_empty(), "not twice in a day")
 	H.stop(y[0])
+
+
+func test_nobody_gives_up_a_spar_before_their_first_turn() -> void:
+	var b = _fight(5, 1, "spar")
+	var f = b.fighters[0]
+	f.hp = f.max_hp * 0.6
+	b.check_fighter(f)
+	assert_true(f.alive(), "hurt, but they came here to try something")
+	f.turns = 1
+	b.check_fighter(f)
+	assert_false(f.alive(), "now they have")

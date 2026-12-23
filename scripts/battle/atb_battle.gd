@@ -737,6 +737,8 @@ func check_fighter(f) -> void:
 		return
 	if f.kind == "disciple" and not lethal() and not Mercy.enabled(self, f):
 		var y: float = T.yieldSpar if mode == "spar" else T.yieldDuel
+		if flow != null and mode == "spar" and f.turns == 0:
+			y *= 0.5      # nobody gives up a friendly spar before they have had a turn
 		if f.hp / f.max_hp < y:
 			out_of(f, "yields", "%s raises a hand and yields." % f.name)
 

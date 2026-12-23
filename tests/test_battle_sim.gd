@@ -71,21 +71,29 @@ func test_f6_opens_it_over_the_temple_and_every_quick_setup_plays_out() -> void:
 				assert_true(node is Node2D and node.beast_name != "", "%s: the beast is a real generated Beast" % which)
 		var done := false
 		var aimed := false
-		for i in 4000:
-			bs._process(0.25)
-			# A cultivator can spend 100 qi before the full 500-qi bar.
-			# Play the preset using that actual button instead of waiting helplessly.
-			if not aimed and bs.need.is_empty() and bs._strike_btn.visible:
-				bs._strike_now()
-			if not bs.need.is_empty():
-				if bs.need["need"] == "done":
-					done = true
-					break
-				if bs.need["need"] == "turn" and not aimed:
-					aimed = true
-					_aim_with_the_mouse(bs, which)
-					continue
-				bs._auto_answer()
+		# A stronger fighter can fairly knock the player out in one blow, so fight again if that happens.
+		for attempt in 4:
+			if attempt > 0:
+				bs._preset(which)
+				bs.start_fight()
+			done = false
+			for i in 4000:
+				bs._process(0.25)
+				# A cultivator can spend 100 qi before the full 500-qi bar.
+				# Play the preset using that actual button instead of waiting helplessly.
+				if not aimed and bs.need.is_empty() and bs._strike_btn.visible:
+					bs._strike_now()
+				if not bs.need.is_empty():
+					if bs.need["need"] == "done":
+						done = true
+						break
+					if bs.need["need"] == "turn" and not aimed:
+						aimed = true
+						_aim_with_the_mouse(bs, which)
+						continue
+					bs._auto_answer()
+			if aimed or not done:
+				break
 		assert_true(aimed, "%s: the player got a turn to aim" % which)
 		assert_true(done, "%s: the fight reaches an end" % which)
 	bs._unhandled_input(_key(KEY_F6))
