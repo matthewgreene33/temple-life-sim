@@ -172,15 +172,12 @@ def thunderhide(mask, tt, local, frame):
     stay on the body; only some are lit in each frame, which makes the strikes jump about."""
     q = local[mask]
     warp = q + 2.2 * np.sin(q[:, [1, 2, 0]] * .55)              # jagged, not smooth
-    edge, cell = G.vor(warp, 10.5)
-    fine, small = G.vor(warp + 31.0, 4.6)
+    edge, cell = G.vor(warp, 14.0)
     cloud = np.sin(q[:, 0] * .19 + 1.7 * np.sin(q[:, 1] * .14)) * np.sin(q[:, 2] * .17 + q[:, 1] * .11)
     col = STORM[np.clip(tt[mask] - 1 + (cloud > .3).astype(int), 1, 5)]
-    lit = np.mod(cell * 7.0 + frame / 6.0, 1.0) < .46
-    col[(edge < 1.9) & lit] = BOLT_HALO
-    col[(edge < .95) & lit] = BOLT
-    col[(edge < .36) & lit] = BOLT_CORE
-    col[(fine < .5) & (edge < 3.6) & lit & (small > .35)] = BOLT      # short forks off the main stroke
+    lit = np.mod(cell * 7.0 + frame / 6.0, 1.0) < .17          # a few strikes at a time
+    col[(edge < 1.1) & lit] = BOLT_HALO
+    col[(edge < .55) & lit] = BOLT
     return col
 
 

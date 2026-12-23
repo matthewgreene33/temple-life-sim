@@ -1103,18 +1103,16 @@ def effects(S, st, B, spec):
             for k, (dx, ln) in enumerate(((0, 17), (-4, 10), (4, 11))):
                 spike(S, 'fx_ice', TORSO + 246 + k, q + V(dx, 0, 0), unit(d + V(dx * .06, .7, 0)), ln, 2.8)
     if 'thunder' in on:
-        roots = back(((1.12, -1.2), (1.12, 1.2), (1.0, -.2), (.6, .4))) + [(q + d * r, d) for q, d, r in limb_points(st, (.4,))]
+        roots = back(((1.12, -1.2), (1.12, 1.2)))                 # two bolts off the shoulders, no more
         for n, (q, d) in enumerate(roots):
             out = unit(d + V(0, .55, 0))
             across = unit(np.cross(out, V(0, 0, 1)) + V(.001, 0, 0)) * (1 if n % 2 else -1)
             p0 = q
-            if np.sin(B['phase'] * 2 + n * 2.9) < -.75:       # each arc blinks out now and then
+            if np.sin(B['phase'] * 2 + n * 2.9) < -.2:        # and they are dark much of the time
                 continue
             for k, (f, z) in enumerate(((5, 4), (10, -3), (17, 3.5), (23, -1))):
                 p1 = q + out * f + across * z * np.cos(B['phase'] * (1 + k % 2) + n * 2.3 + k)
-                S.cone('fx_arc', TORSO + 249, p0, p1, 1.9 - k * .3, 1.6 - k * .3)
-                if k == 1:                                            # the fork
-                    S.cone('fx_arc', TORSO + 249, p1, p1 + out * 7 - across * 6, 1.1, .3)
+                S.cone('fx_arc', TORSO + 249, p0, p1, 1.25 - k * .2, 1.05 - k * .2)
                 p0 = p1
     if 'plague' in on:
         spots = back(((1.1, -.8), (1.05, .6), (.85, .0), (.65, -.6), (.45, .35))) + [(q + d * (r - 2.5), d) for q, d, r in limb_points(st, (.2, .6))]
