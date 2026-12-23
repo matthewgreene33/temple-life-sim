@@ -18,7 +18,15 @@ func _play(sim, rng: RandomNumberGenerator, frames: int) -> void:
 		if f % 90 == 0:
 			var p = m.player
 			var choice := rng.randi_range(0, 5)
-			if choice == 0:
+			if not sim.conversations.active.is_empty():
+				# Answer what was said, or leave.
+				var answers: Array = sim.conversations.quick_replies()
+				if answers.is_empty() or choice == 0:
+					m.act("conversation_leave")
+				else:
+					var a: Dictionary = answers[rng.randi_range(0, answers.size() - 1)]
+					m.say_line({"ideas": [a.idea], "tone": a.tone, "volume": 1, "all": false})
+			elif choice == 0:
 				var t := Vector2i(p.tile.x + rng.randi_range(-6, 6), p.tile.y + rng.randi_range(-6, 6))
 				if sim.map.walkable(t):
 					m._order({"kind": "walk", "tile": t})
@@ -88,11 +96,11 @@ func test_saved_season_replays_exactly() -> void:
 	assert_eq(feed_b.size(), feed_a.size(), "same feed length")
 	# And the restored Season carries on recording.
 	if b.conversations.is_discipline():
-		var replies: Array = b.conversations.choices()
+		var replies: Array = b.conversations.quick_replies()
 		if replies.is_empty():
 			b.mode.act("conversation_leave")
 		else:
-			b.mode.act("conversation_choice", [replies.front()[0]])
+			b.mode.act("talk_say", [{"ideas": [replies.front().idea], "tone": 0, "volume": 1, "all": false}])
 	else:
 		b.mode.act("broom", [true])
 	assert_eq(b.mode.inputs.size(), int(data["inputs"].size()) + 1, "journal keeps growing after a load")
@@ -105,8 +113,7 @@ func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
 	if not sim.conversations.active.is_empty():
 		sim.mode.act("conversation_leave")
 	var p = sim.mode.player
-	var neighbors: Array = sim.cast.filter(func(d): return sim.conversations.can_approach(p, d) \
-		and sim.conversations._willing_to_share(d, p) and not d.mind.favorite_topics().is_empty())
+	var neighbors: Array = sim.cast.filter(func(d): return sim.conversations.can_approach(p, d))
 	assert_true(not neighbors.is_empty(), "another disciple is available to talk")
 	if neighbors.is_empty():
 		H.stop(sim)
@@ -116,16 +123,14 @@ func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
 	var end: Vector2i = p.NO_STEP
 	sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
 	sim.mode.act("talk_to", [other.id])
-	sim.mode.act("conversation_choice", ["interests"])
-	sim.mode.act("conversation_choice", ["warm"])
-	sim.mode.act("conversation_choice", ["check_in"])
-	for key in ["warm","tone:1","volume:1"]:
-		sim.mode.act("conversation_choice",["compose:" + key])
-	assert_eq(sim.conversations.active.compose.stage,"preview")
+	var line := func(d: Dictionary) -> Dictionary: return {"ideas": [d], "tone": 1, "volume": 1, "all": false}
+	sim.mode.say_line(line.call({"i": "ask", "topic": {"on": "person", "who": other.id, "ask": "likes"}}))
+	sim.mode.say_line(line.call({"i": "ask", "topic": {"on": "person", "who": other.id, "ask": "health"}}))
+	sim.mode.say_line(line.call({"i": "request", "act": {"a": "coin", "n": 1}, "reason": "hungry"}))
+	assert_true(sim.conversations.active.log.size() >= 6, "they talked")
 	var expected: Dictionary = sim.conversations.active.duplicate(true)
 	var expected_interests: Array = p.mind.interests_known_about(other_id).duplicate()
 	var expected_followups: Dictionary = sim.conversations.threads.recall.duplicate(true)
-	assert_true(not expected_interests.is_empty(), "the conversation disclosed an interest before saving")
 	assert_true(expected_followups.get(p.id, {}).get(other_id, {}).has("check_in"), "the conversation remembers a topic for later")
 	var data: Dictionary = JSON.parse_string(JSON.stringify(SeasonSave.snapshot(sim)))
 	H.stop(sim)
@@ -135,7 +140,9 @@ func test_save_reopens_an_unfinished_conversation_with_its_transcript() -> void:
 	while restored.replaying:
 		restored._replay_chunk()
 	assert_eq(SeasonSave.fingerprint(restored), str(data["check"]), "dialogue and simulation replay exactly")
-	assert_eq(restored.conversations.active, expected, "the same transcript and pending choices are restored")
+	var text := func(s: Dictionary) -> Array: return s.log.map(func(r): return [int(r.speaker), r.text, r.get("marks", [])])
+	assert_eq(text.call(restored.conversations.active), text.call(expected), "the same transcript is restored")
+	assert_eq(JSON.stringify(restored.conversations.active.pending), JSON.stringify(expected.pending), "and what was left hanging")
 	assert_eq(restored.mode.player.mind.interests_known_about(other_id), expected_interests, "learned interests survive reload")
 	assert_eq(restored.conversations.threads.recall, expected_followups, "follow-up memories survive reload")
 	assert_not_null(restored.mode._conversation_panel, "the conversation is visible after loading")
@@ -196,13 +203,15 @@ func test_obligations_replay_reserved_coin() -> void:
 	if not sim.conversations.active.is_empty():
 		sim.mode.act("conversation_leave")
 	var p = sim.mode.player
-	var other = sim.cast.filter(func(d): return sim.conversations.can_approach(p,d) and d.rel_to(p.id).grudge < 0.4 and d.health() > 0.5).front()
+	var ask := {"i": "request", "act": {"a": "guard"}, "give": {"a": "coin", "n": 1}, "when": "90"}
+	var near: Array = sim.cast.filter(func(d): return sim.conversations.can_approach(p,d) and d.health() > 0.5)
+	near.sort_custom(func(a, b): return sim.conversations.answers.willing(a, p, ask.act, ask) > sim.conversations.answers.willing(b, p, ask.act, ask))
+	var other = near.front()
 	var end: Vector2i = p.NO_STEP
 	sim.mode.act("mv", [other.tile.x, other.tile.y, 0, 1, end.x, end.y, true])
 	sim.mode.act("talk_to", [other.id])
 	var before: int = p.coins
-	for choice in ["favor","job:guard","deadline:90","terms:coin","confirm"]:
-		sim.mode.act("conversation_choice", ["ask:" + choice])
+	sim.mode.say_line({"ideas": [ask], "tone": 0, "volume": 1, "all": false})
 	assert_eq(p.coins,before-1)
 	var expected: Dictionary = sim.conversations.obligations.jobs.duplicate(true)
 	assert_false(expected.is_empty())

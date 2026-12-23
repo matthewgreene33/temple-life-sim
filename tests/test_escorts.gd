@@ -88,8 +88,10 @@ func test_conversation_threads_escort_returnee_follows_up_with_the_person_who_as
 	lead._abort()
 	p.tile = sim.map.GATE_INSIDE
 	lead.tile = p.tile
+	sim.conversations.cooldowns.clear()
 	sim.mode.act("talk_to", [lead.id])
-	sim.mode.act("conversation_choice", ["thread:escort"])
+	sim.mode.say_line({"ideas": [{"i": "ask", "topic": {"on": "person", "who": lead.id, "ask": "health"}}], "tone": 0, "volume": 1, "all": false})
+	assert_true(sim.conversations.threads.recall.get(p.id, {}).get(lead.id, {}).has("escort"), "asking before the road is remembered")
 	sim.mode.act("conversation_leave")
 
 	_at_gate(sim, party)
@@ -99,19 +101,21 @@ func test_conversation_threads_escort_returnee_follows_up_with_the_person_who_as
 	party[1].tile = p.tile
 	assert_eq(sim.conversations.threads.wanted_person(lead, sim.conversations), p,
 		"the survivor seeks out the person they spoke to before departure")
+	sim.conversations.cooldowns.clear()
+	sim.conversations.next_invitation_at = 0.0
 	assert_true(sim.conversations.begin(lead, p), "the survivor starts the follow-up in Talk to")
-	assert_true(sim.conversations.active["lines"].any(func(line): return "safely through" in line["text"]),
-		"with another person listening they share the public outcome")
+	assert_true(sim.conversations.active["log"].any(func(r): return "safely through" in r["text"]),
+		"with another person listening they share the public outcome: " + sim.conversations.active["log"][0]["text"])
 	sim.mode.act("conversation_leave")
 	escorts.report = {}
 	for person in sim.cast:
 		if person != p and person != lead:
 			person.tile = p.tile + Vector2i(10, 0)
-	sim.total_minutes += 46.0
-	sim.mode.act("talk_to", [lead.id])
-	sim.mode.act("conversation_choice", ["thread:return"])
-	assert_true(sim.conversations.active["lines"].any(func(line): return "I’m proud" in line["text"]),
-		"a private follow-up is available even after the meeting report is cleared")
+	sim.conversations.cooldowns.clear()
+	sim.conversations.next_invitation_at = 0.0
+	assert_true(sim.conversations.begin(lead, p))
+	assert_true(sim.conversations.active["log"].any(func(r): return "proud" in r["text"]),
+		"alone with you they say more, even after the meeting report is cleared: " + sim.conversations.active["log"][0]["text"])
 	H.stop(sim)
 
 

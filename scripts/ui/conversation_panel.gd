@@ -1,167 +1,448 @@
 extends Control
+## The Talk To window (docs/talk-to.md). What was said is on top, quick answers under it, and the
+## line being built below: first what you are doing, then one drop-down for each part of it.
+## The panel holds only the unfinished line. Nothing reaches the temple until Say.
 
 const Style = preload("res://scripts/ui/ui_style.gd")
 const PortraitSlot = preload("res://scripts/ui/portrait_slot.gd")
+const Data = preload("res://scripts/talk/talk_data.gd")
+const Pieces = preload("res://scripts/talk/pieces.gd")
+const LIE := Color("#ff9d6b")
+const SOFT := Color(1, 1, 1, 0.6)
+const ONE_TAP := ["accept", "refuse", "gesture", "silent", "goodbye", "greet"]
+const TONES := ["Polite", "Warm", "Blunt"]
+const VOLUMES := ["Whisper", "Normal voice", "Loud"]
 
 var mode
+var line := {}
+var at := 0                    # which of the line's ideas is open in the builder
+var group := ""                # intent group chosen, before the intent is
+var facing := -1
+
 var _portrait
 var _name: Label
+var _around: Label
 var _transcript: RichTextLabel
-var _prompt: Label
-var _choices: VBoxContainer
-var _choice_scroll: ScrollContainer
+var _quick: VBoxContainer
+var _build: VBoxContainer
+var _scroll: ScrollContainer
+var _foot: VBoxContainer
+var _preview: Label
+var _say: Button
 var _leave: Button
+var _walk: Button
+var _queued := false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	z_index = 1000   # above the passing notices
 	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.03, 0.02, 0.55)
+	shade.color = Color(0.04, 0.03, 0.02, 0.45)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var panel := Style.panel(Color(0.11, 0.08, 0.06))
-	center.add_child(panel)
+	var frame := Style.panel(Color(0.11, 0.08, 0.06, 0.97))
+	center.add_child(frame)
 	var column := VBoxContainer.new()
-	var viewport := get_viewport_rect().size
-	column.custom_minimum_size.x = clampf(viewport.x - 48.0, 320.0, 620.0)
-	column.add_theme_constant_override("separation", 10)
-	panel.add_child(column)
+	var view := get_viewport_rect().size
+	column.custom_minimum_size.x = clampf(view.x - 48.0, 320.0, 780.0)
+	column.add_theme_constant_override("separation", 8)
+	frame.add_child(column)
 
 	var heading := HBoxContainer.new()
 	heading.add_theme_constant_override("separation", 12)
 	column.add_child(heading)
 	_portrait = PortraitSlot.new()
+	_portrait.clip_contents = true
 	heading.add_child(_portrait)
-	var name_column := VBoxContainer.new()
-	name_column.alignment = BoxContainer.ALIGNMENT_CENTER
-	name_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(name_column)
-	_name = Style.label("", 21, Style.GOLD)
-	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_column.add_child(_name)
-	_leave = Button.new()
-	_leave.text = "Leave conversation"
-	_leave.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_leave.pressed.connect(func(): mode.act("conversation_leave"))
+	var names := VBoxContainer.new()
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(names)
+	_name = _wrapped("", 21, Style.GOLD)
+	names.add_child(_name)
+	_around = _wrapped("", 13, SOFT)
+	names.add_child(_around)
+	_walk = _button("Walk away", func(): _speak_now({"i": "walk_away"}))
+	_walk.tooltip_text = "Leave without a word. They will notice."
+	heading.add_child(_walk)
+	_leave = _button("Say goodbye", _on_leave)
 	heading.add_child(_leave)
 
 	_transcript = Style.rich()
-	_transcript.custom_minimum_size.y = clampf(viewport.y - 470.0, 90.0, 190.0)
 	_transcript.scroll_following = true
 	column.add_child(_transcript)
-	_prompt = Style.label("",15,Style.GOLD)
-	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_prompt)
-	_choice_scroll = ScrollContainer.new()
-	_choice_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_choice_scroll.follow_focus = true
-	column.add_child(_choice_scroll)
-	_choices = VBoxContainer.new()
-	_choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_choice_scroll.add_child(_choices)
+	_quick = VBoxContainer.new()
+	column.add_child(_quick)
+	column.add_child(HSeparator.new())
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	column.add_child(_scroll)
+	_build = VBoxContainer.new()
+	_build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_build.add_theme_constant_override("separation", 5)
+	_scroll.add_child(_build)
+	_foot = VBoxContainer.new()
+	column.add_child(_foot)
+	_preview = _wrapped("", 16, Style.PAPER)
+	_foot.add_child(_preview)
+	_say = _button("Say it", _on_say)
+	_say.custom_minimum_size.y = 38
+	_foot.add_child(_say)
+	clear()
 
+
+func _wrapped(text: String, size: int, color: Color) -> Label:
+	var l := Style.label(text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+
+func _button(text: String, pressed: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = {"hover": Color(0.33, 0.23, 0.14), "pressed": Color(0.42, 0.29, 0.16), "disabled": Color(0.15, 0.11, 0.09)}.get(state, Color(0.23, 0.17, 0.12))
+		sb.draw_center = state != "focus"
+		sb.border_color = Style.BRONZE if state != "disabled" else Color(0.55, 0.38, 0.2, 0.3)
+		sb.set_border_width_all(1 if state != "focus" else 2)
+		sb.set_corner_radius_all(4)
+		sb.set_content_margin_all(5)
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		b.add_theme_stylebox_override(state, sb)
+	b.pressed.connect(pressed)
+	return b
+
+
+func _talk():
+	return mode.sim.conversations
+
+
+func _listener():
+	var d = mode.sim.by_id.get(facing)
+	return d if d != null and d in _talk().present() else _talk().partner()
+
+
+func clear() -> void:
+	line = {"ideas": [], "tone": 0, "volume": 1, "all": false}
+	at = 0
+	group = ""
+
+
+# ---------------------------------------------------------------- drawing
 
 func refresh() -> void:
-	var system = mode.sim.conversations
-	var other = system.partner()
-	if other == null:
+	var talk = _talk()
+	var other = _listener()
+	if other == null or talk.active.is_empty():
 		return
-	var discipline: bool = system.is_discipline()
+	var s: Dictionary = talk.active
+	var charge: bool = talk.is_discipline()
+	var done: bool = s.get("over", false)
 	_name.text = other.full_title()
-	_leave.text = "Continue" if discipline else "Leave conversation"
-	_leave.visible = not discipline or system.active.get("discipline_answered", false)
 	_portrait.set_subject(other)
+	_leave.text = "Continue" if charge else ("Close" if done else "Say goodbye")
+	_leave.visible = not charge or s.get("discipline_answered", false)
+	_walk.visible = not charge and not done
+	var near: Array = []
+	for r in s.log.slice(-2):
+		for who in r.get("interest", []):
+			var text := {"listens": "%s is listening.", "comes closer": "%s comes closer to hear.", "joins in": "%s joins in."}.get(who.doing, "") as String
+			if who.shown and text != "" and not near.any(func(t): return t.begins_with(mode.sim.by_id[who.id].short_name())):
+				near.append(text % mode.sim.by_id[who.id].short_name())
+	_around.text = " ".join(PackedStringArray(near))
+	_around.visible = _around.text != ""
 	_transcript.clear()
-	var preview: String = system.Composer.preview(system)
-	if system.active["lines"].is_empty() and preview == "":
-		_transcript.push_color(Style.PAPER)
-		_transcript.add_text("Build your line below. You’ll review it before speaking.")
-		_transcript.pop()
-	for line in system.active["lines"]:
-		_transcript.push_color(Style.GOLD)
-		_transcript.add_text(("You" if line["speaker"] == mode.player.id else other.short_name()) + "\n")
-		_transcript.pop()
-		_transcript.add_text(str(line.get("marker","")) + line["text"] + "\n\n")
-
-	_prompt.text = system.Composer.prompt(system)
-	if preview != "":
-		_transcript.push_color(Style.GOLD)
-		_transcript.add_text("Preview · " + preview + "\n")
-		_transcript.pop()
-	for child in _choices.get_children():
-		_choices.remove_child(child)
-		child.queue_free()
-	var fields: Array = system.Composer.form_fields(system)
-	for i in fields.size():
-		_add_field(i, fields[i])
-	var controls := HBoxContainer.new()
-	_choices.add_child(controls)
-	for choice in system.panel_choices():
-		if choice[0] not in ["compose:say","compose:cancel"]:
-			continue
-		var response := Button.new()
-		response.text = choice[1]
-		response.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if response.text.begins_with("[LIE]") or response.text.begins_with("[BLUFF]"):
-			response.add_theme_color_override("font_color", Color("#ffbd83"))
-		var id: String = choice[0]
-		response.pressed.connect(func(): mode.act("conversation_choice", [id]))
-		controls.add_child(response)
-	_choice_scroll.custom_minimum_size.y = minf(maxf(40.0, fields.size() * 42.0 + (36.0 if controls.get_child_count() else 0.0)), clampf(get_viewport_rect().size.y - 300.0, 140.0, 370.0))
-	if fields.is_empty():
+	if s.log.is_empty():
+		_words("Nobody has spoken yet. Choose what you want to do, then fill in the parts.", SOFT)
+	for r in s.log:
+		var mine: bool = r.speaker == mode.player.id
+		var to_other: bool = int(r.to) != (other.id if mine else mode.player.id) and int(r.to) >= 0
+		_words(("You" if mine else mode.sim.by_id[r.speaker].short_name()) + (" to %s" % mode.sim.by_id[int(r.to)].short_name() if to_other and int(r.to) != mode.player.id else "") + "  ", Style.GOLD)
+		if not r.get("marks", []).is_empty():
+			_words("[%s] " % ", ".join(PackedStringArray(r.marks)), LIE)
+		_words(r.text + "\n", Style.PAPER)
+	_transcript.custom_minimum_size.y = clampf(12.0 + 23.0 * maxi(s.log.size(), 1), 40.0, clampf(get_viewport_rect().size.y * 0.24, 90.0, 230.0))
+	_fill_quick(done)
+	_scroll.visible = not done
+	_foot.visible = not done
+	if not done:
+		_fill_builder()
+	else:
 		_leave.grab_focus()
 
 
-func _add_field(index: int, field: Dictionary) -> void:
+func _words(text: String, color: Color) -> void:
+	_transcript.push_color(color)
+	_transcript.add_text(text)
+	_transcript.pop()
+
+
+func _empty(box: Container) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+
+
+func _fill_quick(done: bool) -> void:
+	_empty(_quick)
+	if done:
+		return
+	var row: HFlowContainer = null
+	var answering = null
+	for r in _talk().quick_replies():
+		if r.re != answering:
+			answering = r.re
+			_quick.add_child(_wrapped("%s: %s" % [mode.sim.by_id[_talk().owner_of(_talk().active, r.re)].short_name(), r.words], 13, SOFT))
+			row = HFlowContainer.new()
+			_quick.add_child(row)
+		var whole := {"ideas": [r.idea], "tone": r.tone, "volume": 1, "all": false}
+		var b := _button(r.label, _take_shortcut.bind(r))
+		b.tooltip_text = _talk().preview(whole, _listener())
+		if not _talk().marks(whole, mode.player, _listener()).is_empty():
+			b.add_theme_color_override("font_color", LIE)
+		row.add_child(b)
+
+
+## A bare yes, no or nod is one tap. Everything else opens in the builder, ready to say or change.
+func _take_shortcut(r: Dictionary) -> void:
+	var whole := {"ideas": [r.idea.duplicate(true)], "tone": r.tone, "volume": 1, "all": false}
+	if r.idea.i in ONE_TAP and r.idea.get("mean", true) and not r.idea.has("condition"):
+		_finish(whole)
+		return
+	line = whole
+	at = 0
+	group = Data.intent(r.idea.i).group
+	redraw()
+
+
+func redraw() -> void:
+	if not _queued:
+		_queued = true
+		_redraw.call_deferred()
+
+
+func _redraw() -> void:
+	_queued = false
+	if is_inside_tree() and not _talk().active.is_empty() and not _talk().active.get("over", false):
+		_fill_builder()
+
+
+func _fill_builder() -> void:
+	var talk = _talk()
+	var p = mode.player
+	var li = _listener()
+	var pieces = talk.pieces
+	_empty(_build)
+	var ideas: Array = line.ideas
+	if ideas.size() > 0:
+		var tabs := HBoxContainer.new()
+		_build.add_child(tabs)
+		for k in ideas.size():
+			var tab := _button(("%d. " % (k + 1) if ideas.size() > 1 else "") + str(Data.intent(ideas[k].i).label), _open_idea.bind(k))
+			tab.disabled = k == at
+			tabs.add_child(tab)
+		if ideas.size() < 3 and at < ideas.size() and talk.problem(line, li) == "":
+			tabs.add_child(_button("+ Another idea", _open_idea.bind(ideas.size())))
+		if at < ideas.size():
+			tabs.add_child(_button("Remove", _remove_idea))
+	var d: Dictionary = ideas[at] if at < ideas.size() else {}
+	var hanging: Array = talk.hanging(p, talk.active)
+	var target: Dictionary = talk.target_of(talk.active, d.get("re", {})) if not d.is_empty() else (hanging[0].idea if not hanging.is_empty() else {})
+	if at > 0:
+		_choice("Join with", Pieces.JOINS, d.get("join", "and") if not d.is_empty() else "and", func(v): _set_join(v), not d.is_empty())
+	# What are you doing?
+	var allowed: Array = pieces.intents(p, li, target if not target.is_empty() or hanging.is_empty() else hanging[0].idea)
+	var groups: Array = Data.file("intents").groups.filter(func(g): return allowed.any(func(r): return Data.intent(r[1]).group == g.id)).map(func(g): return [g.label, g.id])
+	_choice("What do you do?", groups, group if group != "" else null, func(v): group = v; redraw())
+	if group != "":
+		_choice("How?", allowed.filter(func(r): return Data.intent(r[1]).group == group), d.get("i"), _pick_intent)
+	if not d.is_empty():
+		if not hanging.is_empty():
+			var rows: Array = [["Nothing. This is something new", null]]
+			for h in hanging:
+				rows.append(["%s: %s" % [mode.sim.by_id[h.who].short_name(), h.words], h.re])
+			_choice("What it answers", rows, d.get("re"), _set_answering, true, true)
+		for f in pieces.fields(d, p, li, target):
+			_choice(f.label, f.rows, f.value, _set_piece.bind(f.path), true, false, Callable() if f.needed or f.path.size() > 1 or f.path == ["mean"] else _set_piece.bind(null, f.path))
+		var more: Array = pieces.extras(d, p, li)
+		if not more.is_empty():
+			var add := MenuButton.new()
+			add.text = "+ Add a detail"
+			add.flat = false
+			for r in more:
+				add.get_popup().add_item(r[0])
+			add.get_popup().index_pressed.connect(func(i): _add_piece(more[i][1]))
+			_row("").add_child(add)
+	_build.add_child(HSeparator.new())
+	var how := _row("Say it")
+	_select(how, _pairs(TONES), int(line.tone), func(v): line.tone = v; redraw())
+	var volumes := _pairs(VOLUMES)
+	if talk._distance(p, li) > 1:
+		volumes.pop_front()
+	_select(how, volumes, int(line.volume), func(v): line.volume = v; redraw())
+	var people: Array = talk.present()
+	if people.size() > 1:
+		var whom: Array = people.map(func(o): return ["To " + o.short_name(), o.id]) + [["To everybody here", -1]]
+		_select(how, whom, -1 if line.all else li.id, _set_listener)
+	_show_preview()
+	_scroll.custom_minimum_size.y = clampf(_build.get_combined_minimum_size().y, 60.0, clampf(get_viewport_rect().size.y * 0.36, 120.0, 340.0))
+
+
+func _pairs(names: Array) -> Array:
+	var out := []
+	for i in names.size():
+		out.append([names[i], i])
+	return out
+
+
+func _show_preview() -> void:
+	var wrong: String = "" if line.ideas.is_empty() else _talk().problem(line, _listener())
+	var text: String = "" if line.ideas.is_empty() or wrong != "" else _talk().preview(line, _listener())
+	_preview.text = text if text != "" else (wrong if wrong != "" else "Choose what you do, or tap a quick answer.")
+	_preview.add_theme_color_override("font_color", SOFT if text == "" else (LIE if text.begins_with("[") else Style.PAPER))
+	_say.disabled = text == ""
+
+
+func _row(title: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	_choices.add_child(row)
-	var prompt := Style.label(str(field.prompt).get_slice("  ›  ", str(field.prompt).get_slice_count("  ›  ") - 1), 13)
-	prompt.custom_minimum_size.x = 110
-	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.add_child(prompt)
-	var select := OptionButton.new()
-	select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	select.clip_text = true
-	select.add_item("Choose…")
-	select.set_item_disabled(0, true)
-	var ids: Array = [""]
-	var chosen := 0
-	for choice in field.rows:
-		select.add_item(choice[1])
-		ids.append(choice[0])
-		if choice[0] == field.selected:
-			chosen = ids.size() - 1
-	select.select(chosen)
-	select.tooltip_text = select.get_item_text(chosen)
-	row.add_child(select)
-	select.item_selected.connect(func(i): _edit_field.call_deferred(index, ids[i]))
+	var l := _wrapped(title, 14, SOFT)
+	l.size_flags_horizontal = Control.SIZE_FILL
+	l.custom_minimum_size.x = 150
+	row.add_child(l)
+	_build.add_child(row)
+	return row
 
 
-func _edit_field(index: int, id: String) -> void:
-	var system = mode.sim.conversations
-	if system.active.is_empty() or id == "":
+func _choice(title: String, rows: Array, value, chosen: Callable, live := true, none_ok := false, remove := Callable()) -> void:
+	if not live:
 		return
-	var history: Array = system.active.get("compose_history", [])
-	if index < 0 or index > history.size():
-		return
-	var keep := {}
-	for i in range(index+1, history.size()):
-		var previous: String = history[i].get("_field",{}).get("selected","")
-		if previous.begins_with("compose:tone:") or previous.begins_with("compose:volume:"):
-			keep[previous.get_slice(":",1)] = previous
-	while system.active.get("compose_history", []).size() > index:
-		var before: int = system.active.get("compose_history", []).size()
-		mode.act("conversation_choice", ["compose:back"])
-		if system.active.get("compose_history", []).size() >= before:
-			return
-	if not system.panel_choices().any(func(r): return r[0] == id):
-		return
-	mode.act("conversation_choice", [id])
-	# Keep independent delivery choices when they still apply. Never replay an offer,
-	# recipient, evidence selection, or Say button from a replaced branch.
-	for kind in ["tone","volume"]:
-		if keep.has(kind) and system.panel_choices().any(func(r): return r[0] == keep[kind]):
-			mode.act("conversation_choice", [keep[kind]])
+	var row := _row(title)
+	_select(row, rows, value, chosen, none_ok)
+	if remove.is_valid():
+		var b := _button("✕", remove)
+		b.tooltip_text = "Leave this out"
+		row.add_child(b)
+
+
+func _select(row: HBoxContainer, rows: Array, value, chosen: Callable, none_ok := false) -> void:
+	var b := OptionButton.new()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_text = true
+	b.fit_to_longest_item = false
+	var now := -1
+	for i in rows.size():
+		b.add_item(str(rows[i][0]))
+		if (value == null and none_ok and rows[i][1] == null) or (value != null and _talk().pieces._same(value, rows[i][1])):
+			now = i
+	b.select(now)
+	if now < 0:
+		b.text = "Choose…"
+		b.add_theme_color_override("font_color", Style.GOLD)
+	b.tooltip_text = b.text
+	b.item_selected.connect(func(i): chosen.call(rows[i][1]))
+	row.add_child(b)
+
+
+# ---------------------------------------------------------------- editing
+
+func _open_idea(k: int) -> void:
+	at = k
+	group = Data.intent(line.ideas[k].i).group if k < line.ideas.size() else ""
+	redraw()
+
+
+func _remove_idea() -> void:
+	line.ideas.remove_at(at)
+	if not line.ideas.is_empty():
+		line.ideas[0].erase("join")
+	_open_idea(maxi(0, at - 1))
+
+
+func _set_join(word: String) -> void:
+	line.ideas[at].join = word
+	redraw()
+
+
+func _pick_intent(id: String) -> void:
+	var old: Dictionary = line.ideas[at] if at < line.ideas.size() else {}
+	var d := {"i": id}
+	# Keep whatever still makes sense from the idea it replaces.
+	for part in Data.intent(id).needs:
+		if old.has(part):
+			d[part] = old[part]
+	if old.has("re"):
+		d.re = old.re
+	elif old.is_empty():
+		for h in _talk().hanging(mode.player, _talk().active):
+			if h.hang in ["question", "request", "offer", "claim"] and not line.ideas.any(func(o): return o.get("re") == h.re) or Data.intent(id).get("reply", false):
+				d.re = h.re
+				break
+	if at > 0:
+		d.join = old.get("join", "and")
+	if at < line.ideas.size():
+		line.ideas[at] = d
+	else:
+		line.ideas.append(d)
+	redraw()
+
+
+func _set_answering(re) -> void:
+	if re == null:
+		line.ideas[at].erase("re")
+	else:
+		line.ideas[at].re = re
+	redraw()
+
+
+func _set_piece(value, path: Array) -> void:
+	Pieces.put(line.ideas[at], path, value)
+	redraw()
+
+
+func _add_piece(slot: String) -> void:
+	var v = _talk().pieces.first(line.ideas[at], slot, mode.player, _listener())
+	if v != null:
+		Pieces.put(line.ideas[at], [slot], v)
+	redraw()
+
+
+func _set_listener(id: int) -> void:
+	line.all = id == -1
+	if id >= 0:
+		facing = id
+	redraw()
+
+
+# ---------------------------------------------------------------- speaking
+
+func _speak_now(d: Dictionary) -> void:
+	_finish({"ideas": [d], "tone": 0, "volume": 1, "all": false})
+
+
+func _on_say() -> void:
+	_finish(line)
+
+
+func _finish(whole: Dictionary) -> void:
+	if _listener() != _talk().partner():
+		whole.to = _listener().id
+	var spoken: Dictionary = whole
+	clear()
+	if not mode.say_line(spoken):
+		refresh()
+
+
+func _on_leave() -> void:
+	if _talk().active.get("over", false) or _talk().is_discipline() or _talk().active.log.is_empty():
+		mode.act("conversation_leave")
+	else:
+		_speak_now({"i": "goodbye"})

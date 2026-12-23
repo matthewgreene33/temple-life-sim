@@ -24,6 +24,7 @@ const MindGenerator = preload("res://scripts/mind/mind_generator.gd")
 const Knowledge = preload("res://scripts/watch/knowledge.gd")
 const Director = preload("res://scripts/watch/director.gd")
 const Shroud = preload("res://scripts/watch/shroud.gd")
+const TalkData = preload("res://scripts/talk/talk_data.gd")
 const ConversationPanel = preload("res://scripts/ui/conversation_panel.gd")
 const Favours = preload("res://scripts/player/favours.gd")
 
@@ -832,6 +833,18 @@ func show_conversation() -> void:
 		_conversation_panel.mode = self
 		sim.ui.add_child(_conversation_panel)
 	_conversation_panel.refresh()
+
+
+## The player says a line they built. It takes a minute, so the answer comes with the next step.
+func say_line(line: Dictionary) -> bool:
+	var said = act("talk_say", [line.duplicate(true)])
+	if not said:
+		return false
+	if not sim.conversations.is_discipline():
+		sim.pass_minute()
+	if not sim.conversations.active.is_empty():
+		show_conversation()
+	return true
 
 
 func _end_conversation() -> void:
@@ -2452,8 +2465,7 @@ func _add_misdeeds(add: Callable, title: String, who) -> void:
 		if sim.conversations.encounters.has_event(who):
 			add.call(title, "Talk about the theft", func(): _order({"kind":"talk","who":who}))
 		else:
-			add.call(title, "Bribe them to keep quiet (2 coins)", func(): _order(o.call(["silence", who.id, "bribe"])), player.coins < 2)
-			add.call(title, "Threaten them into silence", func(): _order(o.call(["silence", who.id, "threaten"])))
+			add.call(title, "Talk them into keeping quiet", func(): _order({"kind":"talk","who":who}))
 		add.call(title, "Hold them back", func(): _order(o.call(["silence", who.id, "hold"])))
 	if sim.kitchen != null:
 		var k = sim.kitchen
@@ -2740,6 +2752,7 @@ func upcoming_events() -> Array:
 		out.append_array(sim.conversations.restitution.deadlines(player))
 		for plan in sim.conversations.threads.upcoming(player):
 			out.append(sim.conversations.threads.journal_entry(plan, player))
+		out.append_array(sim.conversations.errands.entries(player))
 	var m: float = sim.minute_of_day()
 	for ev in sim.events_today:
 		if float(ev["end"]) > m:
@@ -2969,7 +2982,7 @@ func _can_act_during_discipline(command: String) -> bool:
 		return true
 	if not sim.conversations.is_discipline():
 		return false
-	return command == "conversation_choice" \
+	return command == "talk_say" \
 		or (command == "conversation_leave" and sim.conversations.active.get("discipline_answered", false))
 
 
@@ -2981,7 +2994,7 @@ func act(c: String, a: Array = []):
 		return
 	if not watch and not replaying and sim.speed_index == 0:
 		match c:
-			"watch", "take_over", "read_board", "open_own_chest", "nudge", "chore", "conversation_choice", "conversation_leave", "decide":
+			"watch", "take_over", "read_board", "open_own_chest", "nudge", "chore", "talk_say", "conversation_leave", "decide":
 				pass
 			"interact":
 				var action: Dictionary = player.available_action()
@@ -3052,11 +3065,8 @@ func _exec(c: String, a: Array):
 			if is_instance_valid(other) and player.tile.distance_to(other.tile) == 1.0:
 				player.turn_toward(other.tile)
 			start_conversation(other)
-		"conversation_choice":
-			if sim.conversations.choose(str(a[0])):
-				show_conversation()
-			elif not sim.conversations.is_current():
-				_end_conversation()
+		"talk_say":
+			return sim.conversations.speak(TalkData.from_save(a[0]))
 		"conversation_leave":
 			_end_conversation()
 		"decide":

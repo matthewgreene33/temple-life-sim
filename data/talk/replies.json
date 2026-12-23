@@ -1,0 +1,2658 @@
+{
+ "_doc": "Reply shortcuts: saved combinations of pieces, each one buildable by hand. $names are filled by answers.gd from what is being answered. base, traits, rel (toward the speaker) and ctx say how likely a character is to choose it; need and no are facts that must or must not hold.",
+ "replies": {
+  "tell": {
+   "label": "Tell them",
+   "stance": "help",
+   "idea": {
+    "i": "$answer"
+   },
+   "base": 0.9,
+   "traits": {
+    "honesty": 0.3,
+    "sociability": 0.2
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.8
+   },
+   "ctx": {
+    "private": -0.7,
+    "tight": -0.3,
+    "seen_through": -0.2
+   },
+   "need": [
+    "can_answer"
+   ]
+  },
+  "dunno": {
+   "label": "I don't know",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "dunno"
+    }
+   },
+   "base": 0.45,
+   "ctx": {
+    "can_answer": -0.25,
+    "private": 0.15,
+    "known": -0.4
+   }
+  },
+  "decline": {
+   "label": "No",
+   "stance": "refuse",
+   "idea": {
+    "i": "refuse"
+   },
+   "base": 0.35,
+   "traits": {
+    "pride": 0.1
+   },
+   "rel": {
+    "grudge": 0.5,
+    "aff": -0.2
+   },
+   "ctx": {
+    "private": 0.4,
+    "willing": -0.8,
+    "costly": 0.3,
+    "seen_through": 0.25
+   }
+  },
+  "ask_why": {
+   "label": "Ask why",
+   "stance": "dodge",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "why"
+    }
+   },
+   "base": 0.15,
+   "traits": {
+    "curiosity": 0.45
+   },
+   "ctx": {
+    "costly": 0.3,
+    "private": 0.2,
+    "has_reason": -0.6,
+    "willing": -0.1
+   },
+   "no": [
+    "asked_why",
+    "player_vote"
+   ]
+  },
+  "name_price": {
+   "label": "Name a price",
+   "stance": "push",
+   "idea": {
+    "i": "bargain",
+    "give": "$same_act",
+    "get": "$price"
+   },
+   "base": 0.0,
+   "traits": {
+    "greed": 0.75,
+    "honesty": -0.2
+   },
+   "rel": {
+    "aff": -0.5
+   },
+   "ctx": {
+    "costly": 0.1,
+    "can_answer": 0.1
+   },
+   "need": [
+    "asker_can_pay",
+    "sellable"
+   ]
+  },
+  "confirm": {
+   "label": "Yes, that is so",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": "$claim"
+   },
+   "base": 0.75,
+   "traits": {
+    "honesty": 0.2
+   },
+   "rel": {
+    "grudge": -0.3
+   },
+   "ctx": {
+    "guilty": -0.7
+   },
+   "need": [
+    "true"
+   ]
+  },
+  "dispute": {
+   "label": "That is not so",
+   "stance": "push",
+   "idea": {
+    "i": "deny",
+    "claim": "$claim"
+   },
+   "base": 0.3,
+   "traits": {
+    "honesty": -0.3,
+    "pride": 0.15
+   },
+   "rel": {
+    "grudge": 0.2
+   },
+   "ctx": {
+    "false": 0.6,
+    "innocent": 0.6,
+    "true": -0.45,
+    "guilty": 0.45
+   },
+   "no": [
+    "cornered"
+   ]
+  },
+  "correct": {
+   "label": "Correct them",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": "$other_claim"
+   },
+   "base": 0.35,
+   "traits": {
+    "honesty": 0.2,
+    "curiosity": 0.1
+   },
+   "ctx": {
+    "false": 0.4
+   },
+   "need": [
+    "false"
+   ]
+  },
+  "who_said": {
+   "label": "Ask who said it",
+   "stance": "push",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "source"
+    }
+   },
+   "base": 0.15,
+   "traits": {
+    "curiosity": 0.4
+   },
+   "ctx": {
+    "sourced": -1,
+    "about_me": 0.2
+   },
+   "no": [
+    "asked_source"
+   ]
+  },
+  "advise": {
+   "label": "Give advice",
+   "stance": "help",
+   "idea": {
+    "i": "request",
+    "act": "$advice"
+   },
+   "base": 0.6,
+   "traits": {
+    "kindness": 0.4,
+    "sociability": 0.1
+   },
+   "rel": {
+    "aff": 0.3,
+    "grudge": -0.6
+   }
+  },
+  "stay_out": {
+   "label": "Stay out of it",
+   "stance": "refuse",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "not_mine"
+    }
+   },
+   "base": 0.25,
+   "traits": {
+    "courage": -0.1,
+    "sociability": -0.2
+   },
+   "rel": {
+    "grudge": 0.4,
+    "aff": -0.2
+   }
+  },
+  "offer_help": {
+   "label": "Offer to help",
+   "stance": "help",
+   "idea": {
+    "i": "offer",
+    "give": "$help"
+   },
+   "base": 0.2,
+   "traits": {
+    "kindness": 0.5,
+    "loyalty": 0.1
+   },
+   "rel": {
+    "aff": 0.6,
+    "grudge": -0.8
+   }
+  },
+  "confess": {
+   "label": "Admit it",
+   "stance": "help",
+   "idea": {
+    "i": "confess",
+    "mydeed": "$claim"
+   },
+   "base": 0.1,
+   "traits": {
+    "honesty": 0.7,
+    "courage": 0.1,
+    "pride": -0.2
+   },
+   "rel": {
+    "aff": 0.2
+   },
+   "ctx": {
+    "cornered": 0.4,
+    "authority": 0.1
+   },
+   "need": [
+    "guilty"
+   ]
+  },
+  "stall": {
+   "label": "Play for time",
+   "stance": "dodge",
+   "idea": {
+    "i": "justify",
+    "reason": "time"
+   },
+   "base": 0.25,
+   "traits": {
+    "honesty": -0.2,
+    "courage": -0.1
+   },
+   "ctx": {
+    "guilty": 0.25,
+    "innocent": -0.2
+   }
+  },
+  "blame_other": {
+   "label": "Blame somebody else",
+   "stance": "dodge",
+   "idea": {
+    "i": "accuse",
+    "claim": "$scapegoat"
+   },
+   "base": -0.2,
+   "traits": {
+    "honesty": -0.6,
+    "loyalty": -0.3,
+    "kindness": -0.2
+   },
+   "ctx": {
+    "guilty": 0.9,
+    "innocent": -0.3
+   }
+  },
+  "walk_away": {
+   "label": "Walk away",
+   "stance": "dodge",
+   "idea": {
+    "i": "walk_away"
+   },
+   "base": 0.0,
+   "traits": {
+    "pride": 0.2,
+    "temper": 0.2,
+    "courage": -0.1
+   },
+   "rel": {
+    "grudge": 0.4
+   },
+   "ctx": {
+    "guilty": 0.15
+   }
+  },
+  "thank": {
+   "label": "Thank them",
+   "stance": "help",
+   "idea": {
+    "i": "thank",
+    "for": {
+     "f": "nothing"
+    }
+   },
+   "base": 0.45,
+   "traits": {
+    "kindness": 0.2,
+    "vanity": 0.1
+   },
+   "rel": {
+    "aff": 0.2,
+    "grudge": -0.6
+   },
+   "ctx": {
+    "disbelieved": -0.5,
+    "seen_through": -0.4,
+    "about_me": -0.3,
+    "stock": -1,
+    "small": -0.35
+   }
+  },
+  "doubt": {
+   "label": "Doubt it",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "doubt"
+    }
+   },
+   "base": 0.1,
+   "traits": {
+    "imagination": -0.1,
+    "honesty": 0.1
+   },
+   "rel": {
+    "grudge": 0.5,
+    "aff": -0.3
+   },
+   "ctx": {
+    "disbelieved": 0.7,
+    "false": 0.4,
+    "stock": -1
+   }
+  },
+  "knew": {
+   "label": "I already knew",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "knew"
+    }
+   },
+   "base": 0.1,
+   "traits": {
+    "pride": 0.2
+   },
+   "ctx": {
+    "true": 0.6,
+    "stock": -1,
+    "small": 0.1
+   },
+   "need": [
+    "true"
+   ],
+   "no": [
+    "about_me"
+   ]
+  },
+  "shrug": {
+   "label": "Shrug",
+   "stance": "dodge",
+   "idea": {
+    "i": "gesture",
+    "gesture": "shrug"
+   },
+   "base": 0.2,
+   "traits": {
+    "curiosity": -0.2,
+    "sociability": -0.15
+   },
+   "ctx": {
+    "small": 0.15
+   }
+  },
+  "heed": {
+   "label": "Take the warning",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.5,
+   "traits": {
+    "courage": -0.2
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.5
+   },
+   "ctx": {
+    "disbelieved": -0.5
+   }
+  },
+  "laugh_off": {
+   "label": "Laugh it off",
+   "stance": "dodge",
+   "idea": {
+    "i": "gesture",
+    "gesture": "laugh"
+   },
+   "base": 0.1,
+   "traits": {
+    "courage": 0.4,
+    "pride": 0.2
+   },
+   "ctx": {
+    "disbelieved": 0.3
+   }
+  },
+  "take_threat": {
+   "label": "Ask if it is a threat",
+   "stance": "push",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "threat"
+    }
+   },
+   "base": -0.1,
+   "traits": {
+    "temper": 0.3
+   },
+   "rel": {
+    "grudge": 0.7,
+    "aff": -0.3
+   }
+  },
+  "try_it": {
+   "label": "Try it",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.45,
+   "traits": {
+    "diligence": 0.4,
+    "pride": -0.2
+   },
+   "rel": {
+    "respect": 0.3,
+    "aff": 0.3,
+    "grudge": -0.6
+   },
+   "ctx": {
+    "willing": 0.2
+   }
+  },
+  "again": {
+   "label": "Ask to see it again",
+   "stance": "help",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "again"
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "curiosity": 0.3,
+    "diligence": 0.1
+   },
+   "no": [
+    "asked_again"
+   ]
+  },
+  "know_better": {
+   "label": "Say you know better",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "better"
+    }
+   },
+   "base": -0.1,
+   "traits": {
+    "pride": 0.7
+   },
+   "rel": {
+    "respect": -0.4,
+    "grudge": 0.2
+   },
+   "ctx": {
+    "better": 0.5
+   }
+  },
+  "agree": {
+   "label": "Yes",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.35,
+   "traits": {
+    "kindness": 0.1
+   },
+   "ctx": {
+    "willing": 0.6
+   },
+   "need": [
+    "can"
+   ],
+   "no": [
+    "unwilling"
+   ]
+  },
+  "haggle": {
+   "label": "Bargain",
+   "stance": "push",
+   "idea": {
+    "i": "bargain",
+    "give": "$same_act",
+    "get": "$price"
+   },
+   "base": 0.0,
+   "traits": {
+    "greed": 0.6
+   },
+   "rel": {
+    "aff": -0.4
+   },
+   "ctx": {
+    "costly": 0.3,
+    "paid": -0.6,
+    "willing": -0.1
+   },
+   "need": [
+    "can",
+    "asker_can_pay",
+    "sellable"
+   ]
+  },
+  "obey": {
+   "label": "Obey",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.3,
+   "traits": {
+    "loyalty": 0.2,
+    "pride": -0.3
+   },
+   "rel": {
+    "respect": 0.3
+   },
+   "ctx": {
+    "rank": 0.6,
+    "willing": 0.3
+   },
+   "need": [
+    "can"
+   ],
+   "tone": 0
+  },
+  "object": {
+   "label": "Object",
+   "stance": "push",
+   "idea": {
+    "i": "refuse",
+    "reason": "wrong"
+   },
+   "base": 0.25,
+   "traits": {
+    "pride": 0.4,
+    "courage": 0.2
+   },
+   "rel": {
+    "grudge": 0.3
+   },
+   "ctx": {
+    "rank": -0.4,
+    "willing": -0.4
+   }
+  },
+  "empty_yes": {
+   "label": "Say yes and not do it",
+   "stance": "dodge",
+   "idea": {
+    "i": "accept",
+    "mean": false
+   },
+   "base": -0.1,
+   "traits": {
+    "honesty": -0.5,
+    "diligence": -0.2,
+    "courage": -0.1
+   },
+   "ctx": {
+    "rank": 0.35,
+    "willing": -0.5,
+    "unwilling": 0.25
+   },
+   "need": [
+    "can"
+   ]
+  },
+  "give_in": {
+   "label": "Give in",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.1,
+   "traits": {
+    "courage": -0.6,
+    "pride": -0.3
+   },
+   "ctx": {
+    "scared": 0.8
+   },
+   "need": [
+    "can"
+   ],
+   "tone": 0
+  },
+  "call_bluff": {
+   "label": "Call their bluff",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "bluff"
+    }
+   },
+   "base": 0.1,
+   "traits": {
+    "courage": 0.6,
+    "pride": 0.2
+   },
+   "ctx": {
+    "scared": -0.6
+   }
+  },
+  "threaten_back": {
+   "label": "Threaten back",
+   "stance": "push",
+   "idea": {
+    "i": "threaten",
+    "act": {
+     "a": "stop",
+     "what": "order"
+    },
+    "harm": "$harm"
+   },
+   "base": -0.2,
+   "traits": {
+    "temper": 0.5,
+    "courage": 0.3,
+    "kindness": -0.4
+   },
+   "rel": {
+    "grudge": 0.4
+   },
+   "ctx": {
+    "scared": -0.5
+   }
+  },
+  "will_report": {
+   "label": "Say you will report it",
+   "stance": "push",
+   "idea": {
+    "i": "promise",
+    "give": "$report"
+   },
+   "base": 0.1,
+   "traits": {
+    "honesty": 0.3,
+    "piety": 0.2,
+    "loyalty": 0.1
+   },
+   "rel": {
+    "grudge": 0.4,
+    "aff": -0.6
+   },
+   "ctx": {
+    "scared": -0.3
+   },
+   "no": [
+    "authority"
+   ],
+   "tone": 2
+  },
+  "take_pity": {
+   "label": "Take pity",
+   "stance": "help",
+   "idea": {
+    "i": "accept",
+    "warmth": "warm"
+   },
+   "base": 0.15,
+   "traits": {
+    "kindness": 0.7
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.6
+   },
+   "ctx": {
+    "willing": 0.4
+   },
+   "need": [
+    "can"
+   ],
+   "no": [
+    "unwilling"
+   ]
+  },
+  "scorn": {
+   "label": "Scorn them",
+   "stance": "push",
+   "idea": {
+    "i": "mock",
+    "flaw": "$flaw"
+   },
+   "base": -0.35,
+   "traits": {
+    "kindness": -0.6,
+    "pride": 0.4
+   },
+   "rel": {
+    "grudge": 0.6,
+    "aff": -0.3
+   }
+  },
+  "take": {
+   "label": "Take it",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.45,
+   "traits": {
+    "greed": 0.1
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.8
+   },
+   "ctx": {
+    "willing": 0.4,
+    "suspicious": -0.3
+   },
+   "need": [
+    "can"
+   ],
+   "no": [
+    "unwilling"
+   ]
+  },
+  "whats_catch": {
+   "label": "Ask what the catch is",
+   "stance": "dodge",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "catch"
+    }
+   },
+   "base": 0.0,
+   "traits": {
+    "curiosity": 0.2,
+    "imagination": 0.1
+   },
+   "rel": {
+    "aff": -0.4,
+    "grudge": 0.3
+   },
+   "ctx": {
+    "suspicious": 0.6,
+    "seen_through": 0.7
+   },
+   "no": [
+    "asked_catch"
+   ]
+  },
+  "counter": {
+   "label": "Ask for more",
+   "stance": "push",
+   "idea": {
+    "i": "bargain",
+    "give": "$same_act",
+    "get": "$better"
+   },
+   "base": -0.1,
+   "traits": {
+    "greed": 0.7
+   },
+   "rel": {
+    "aff": -0.3
+   },
+   "ctx": {
+    "costly": 0.3,
+    "sweetened": -1
+   },
+   "need": [
+    "can"
+   ]
+  },
+  "pay_first": {
+   "label": "Ask to be paid first",
+   "stance": "push",
+   "idea": {
+    "i": "accept",
+    "condition": "$their_give"
+   },
+   "base": -0.1,
+   "traits": {
+    "greed": 0.3,
+    "honesty": -0.1
+   },
+   "rel": {
+    "aff": -0.4
+   },
+   "ctx": {
+    "suspicious": 0.4
+   },
+   "need": [
+    "can"
+   ],
+   "no": [
+    "unwilling"
+   ]
+  },
+  "rely": {
+   "label": "Rely on it",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.5,
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.7
+   },
+   "ctx": {
+    "disbelieved": -0.6
+   }
+  },
+  "ask_oath": {
+   "label": "Ask for an oath",
+   "stance": "push",
+   "idea": {
+    "i": "request",
+    "act": {
+     "a": "swear"
+    }
+   },
+   "base": 0.0,
+   "traits": {
+    "piety": 0.4
+   },
+   "rel": {
+    "aff": -0.2
+   },
+   "ctx": {
+    "disbelieved": 0.5
+   },
+   "no": [
+    "asked_oath"
+   ]
+  },
+  "swear_back": {
+   "label": "Swear the same",
+   "stance": "help",
+   "idea": {
+    "i": "swear",
+    "give": "$echo_give",
+    "swear_on": "heaven"
+   },
+   "base": -0.1,
+   "traits": {
+    "loyalty": 0.6,
+    "piety": 0.2
+   },
+   "rel": {
+    "aff": 0.7
+   },
+   "no": [
+    "disbelieved"
+   ]
+  },
+  "no_hear": {
+   "label": "Refuse to hear it",
+   "stance": "refuse",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "no_oath"
+    }
+   },
+   "base": 0.0,
+   "traits": {
+    "piety": 0.3
+   },
+   "rel": {
+    "grudge": 0.5
+   },
+   "ctx": {
+    "disbelieved": 0.4
+   }
+  },
+  "drop_it": {
+   "label": "Let it go",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "drop"
+    }
+   },
+   "base": 0.4,
+   "traits": {
+    "kindness": 0.1,
+    "pride": 0.1
+   },
+   "ctx": {
+    "again": 0.3
+   }
+  },
+  "push_on": {
+   "label": "Press again",
+   "stance": "push",
+   "idea": {
+    "i": "$repeat"
+   },
+   "base": 0.15,
+   "traits": {
+    "ambition": 0.2,
+    "courage": 0.15
+   },
+   "no": [
+    "again"
+   ]
+  },
+  "offer_more": {
+   "label": "Offer something for it",
+   "stance": "push",
+   "idea": {
+    "i": "bargain",
+    "get": "$orig_act",
+    "give": "$price"
+   },
+   "base": 0.0,
+   "traits": {
+    "greed": -0.2,
+    "ambition": 0.2
+   },
+   "need": [
+    "orig_act"
+   ],
+   "no": [
+    "again"
+   ]
+  },
+  "greet_back": {
+   "label": "Greet them back",
+   "stance": "help",
+   "idea": {
+    "i": "greet",
+    "warmth": "$warmth"
+   },
+   "base": 0.7,
+   "traits": {
+    "sociability": 0.2
+   },
+   "rel": {
+    "aff": 0.2,
+    "grudge": -0.5
+   }
+  },
+  "nod": {
+   "label": "Nod",
+   "stance": "help",
+   "idea": {
+    "i": "gesture",
+    "gesture": "nod"
+   },
+   "base": 0.3,
+   "traits": {
+    "sociability": -0.3
+   }
+  },
+  "ignore": {
+   "label": "Say nothing",
+   "stance": "dodge",
+   "idea": {
+    "i": "silent"
+   },
+   "base": -0.1,
+   "traits": {
+    "sociability": -0.2
+   },
+   "rel": {
+    "grudge": 0.9,
+    "aff": -0.3
+   }
+  },
+  "welcome": {
+   "label": "Be welcoming",
+   "stance": "help",
+   "idea": {
+    "i": "greet",
+    "warmth": "warm"
+   },
+   "base": 0.5,
+   "traits": {
+    "kindness": 0.3,
+    "sociability": 0.2
+   }
+  },
+  "cold_shoulder": {
+   "label": "Be cold about it",
+   "stance": "push",
+   "idea": {
+    "i": "greet",
+    "warmth": "cold"
+   },
+   "base": 0.0,
+   "traits": {
+    "kindness": -0.3
+   },
+   "rel": {
+    "grudge": 0.6
+   }
+  },
+  "modest": {
+   "label": "Be modest",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "modest"
+    }
+   },
+   "base": 0.3,
+   "traits": {
+    "pride": -0.4,
+    "vanity": -0.2
+   },
+   "ctx": {
+    "seen_through": -0.3
+   }
+  },
+  "doubt_self": {
+   "label": "Doubt yourself",
+   "stance": "dodge",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "unsure"
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "courage": -0.4,
+    "pride": -0.2
+   }
+  },
+  "easy_for_you": {
+   "label": "“Easy for you to say”",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "easy"
+    }
+   },
+   "base": 0.1,
+   "traits": {
+    "temper": 0.3
+   },
+   "rel": {
+    "grudge": 0.5,
+    "aff": -0.3
+   }
+  },
+  "laugh": {
+   "label": "Laugh",
+   "stance": "help",
+   "idea": {
+    "i": "gesture",
+    "gesture": "laugh"
+   },
+   "base": 0.3,
+   "traits": {
+    "humour": 0.6
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.8
+   },
+   "ctx": {
+    "public": -0.1
+   }
+  },
+  "tease_back": {
+   "label": "Tease them back",
+   "stance": "help",
+   "idea": {
+    "i": "tease",
+    "flaw": "$flaw"
+   },
+   "base": 0.1,
+   "traits": {
+    "humour": 0.5,
+    "sociability": 0.1
+   },
+   "rel": {
+    "aff": 0.5,
+    "grudge": -0.4
+   },
+   "no": [
+    "again"
+   ]
+  },
+  "offense": {
+   "label": "Take offence",
+   "stance": "push",
+   "idea": {
+    "i": "boundary",
+    "stop": "mock"
+   },
+   "base": 0.0,
+   "traits": {
+    "pride": 0.4,
+    "temper": 0.3
+   },
+   "rel": {
+    "grudge": 0.6,
+    "aff": -0.3
+   },
+   "ctx": {
+    "public": 0.2
+   },
+   "need": [
+    "mocked"
+   ]
+  },
+  "was_nothing": {
+   "label": "It was nothing",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "nothing"
+    }
+   },
+   "base": 0.5,
+   "traits": {
+    "greed": -0.2,
+    "kindness": 0.2
+   }
+  },
+  "owe_me": {
+   "label": "Say they owe you",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "owe"
+    }
+   },
+   "base": 0.1,
+   "traits": {
+    "greed": 0.5
+   },
+   "rel": {
+    "aff": -0.2
+   }
+  },
+  "forgive": {
+   "label": "Forgive them",
+   "stance": "help",
+   "idea": {
+    "i": "forgive",
+    "wrong": "$their_wrong"
+   },
+   "base": 0.45,
+   "traits": {
+    "kindness": 0.5,
+    "pride": -0.2
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -1.0
+   },
+   "ctx": {
+    "suspicious": -0.2
+   }
+  },
+  "not_yet": {
+   "label": "Not yet",
+   "stance": "refuse",
+   "idea": {
+    "i": "refuse",
+    "reason": "time"
+   },
+   "base": 0.35,
+   "traits": {
+    "pride": 0.2
+   },
+   "rel": {
+    "grudge": 0.4
+   }
+  },
+  "too_late": {
+   "label": "It is too late",
+   "stance": "refuse",
+   "idea": {
+    "i": "refuse",
+    "reason": "late"
+   },
+   "base": -0.1,
+   "traits": {
+    "pride": 0.2,
+    "kindness": -0.3
+   },
+   "rel": {
+    "grudge": 0.9,
+    "aff": -0.4
+   }
+  },
+  "no_wrong": {
+   "label": "I did nothing wrong",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "no_wrong"
+    }
+   },
+   "base": 0.1,
+   "traits": {
+    "pride": 0.5
+   },
+   "ctx": {
+    "wronged": -0.3
+   }
+  },
+  "open_up": {
+   "label": "Open up",
+   "stance": "help",
+   "idea": {
+    "i": "share",
+    "feeling": "$my_feeling"
+   },
+   "base": 0.4,
+   "traits": {
+    "sociability": 0.2,
+    "pride": -0.3
+   },
+   "rel": {
+    "aff": 0.6,
+    "grudge": -0.8
+   },
+   "need": [
+    "my_feeling"
+   ]
+  },
+  "pull_away": {
+   "label": "Pull away",
+   "stance": "dodge",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "leave"
+    }
+   },
+   "base": 0.25,
+   "traits": {
+    "pride": 0.3,
+    "sociability": -0.2
+   },
+   "rel": {
+    "aff": -0.3,
+    "grudge": 0.4
+   }
+  },
+  "cry": {
+   "label": "Cry",
+   "stance": "help",
+   "idea": {
+    "i": "gesture",
+    "gesture": "cry"
+   },
+   "base": -0.1,
+   "traits": {
+    "courage": -0.2
+   },
+   "rel": {
+    "aff": 0.3
+   },
+   "ctx": {
+    "grieving": 0.6
+   }
+  },
+  "goodbye_back": {
+   "label": "Say goodbye",
+   "stance": "help",
+   "idea": {
+    "i": "goodbye"
+   },
+   "base": 0.7
+  },
+  "ask_stay": {
+   "label": "Ask them to stay",
+   "stance": "push",
+   "idea": {
+    "i": "request",
+    "act": {
+     "a": "stay"
+    }
+   },
+   "base": -0.3,
+   "traits": {
+    "sociability": 0.3
+   },
+   "rel": {
+    "aff": 0.6
+   },
+   "ctx": {
+    "lonely": 0.4
+   },
+   "no": [
+    "again"
+   ]
+  },
+  "mock_back": {
+   "label": "Mock them back",
+   "stance": "push",
+   "idea": {
+    "i": "mock",
+    "flaw": "$flaw"
+   },
+   "base": -0.1,
+   "traits": {
+    "humour": 0.2,
+    "temper": 0.3,
+    "kindness": -0.4
+   },
+   "rel": {
+    "grudge": 0.3
+   },
+   "ctx": {
+    "public": 0.25
+   }
+  },
+  "shrink": {
+   "label": "Say nothing and shrink",
+   "stance": "dodge",
+   "idea": {
+    "i": "silent"
+   },
+   "base": 0.25,
+   "traits": {
+    "courage": -0.6,
+    "pride": -0.3
+   }
+  },
+  "lash_out": {
+   "label": "Challenge them for it",
+   "stance": "push",
+   "idea": {
+    "i": "challenge",
+    "contest": "duel",
+    "stakes": "none"
+   },
+   "base": -0.55,
+   "traits": {
+    "temper": 0.6,
+    "pride": 0.3,
+    "courage": 0.3
+   },
+   "rel": {
+    "grudge": 0.4
+   },
+   "ctx": {
+    "public": 0.25,
+    "elder": -1,
+    "child": -1
+   }
+  },
+  "insult_back": {
+   "label": "Insult them back",
+   "stance": "push",
+   "idea": {
+    "i": "insult",
+    "name": "$name"
+   },
+   "base": 0.05,
+   "traits": {
+    "temper": 0.5,
+    "kindness": -0.3
+   },
+   "rel": {
+    "grudge": 0.2
+   },
+   "ctx": {
+    "rank": -0.5
+   }
+  },
+  "go_cold": {
+   "label": "Go cold",
+   "stance": "refuse",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "said"
+    }
+   },
+   "base": 0.35,
+   "traits": {
+    "pride": 0.2,
+    "temper": -0.2
+   }
+  },
+  "own_it": {
+   "label": "Own it",
+   "stance": "help",
+   "idea": {
+    "i": "apologize",
+    "wrong": "$my_wrong"
+   },
+   "base": 0.2,
+   "traits": {
+    "honesty": 0.5,
+    "pride": -0.4,
+    "kindness": 0.2
+   },
+   "rel": {
+    "aff": 0.2
+   },
+   "ctx": {
+    "guilty": 0.4,
+    "innocent": -0.7,
+    "wronged": 0.3
+   }
+  },
+  "respect_it": {
+   "label": "Respect it",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.45,
+   "traits": {
+    "kindness": 0.3,
+    "pride": -0.2
+   },
+   "rel": {
+    "aff": 0.2,
+    "grudge": -0.3
+   },
+   "no": [
+    "unwilling"
+   ]
+  },
+  "argue_it": {
+   "label": "Ask why it bothers them",
+   "stance": "push",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "care"
+    }
+   },
+   "base": 0.15,
+   "traits": {
+    "curiosity": 0.2,
+    "pride": 0.2
+   },
+   "no": [
+    "asked_why"
+   ]
+  },
+  "raise_stakes": {
+   "label": "Raise the stakes",
+   "stance": "push",
+   "idea": {
+    "i": "$raise"
+   },
+   "base": -0.2,
+   "traits": {
+    "courage": 0.3,
+    "greed": 0.3,
+    "pride": 0.2
+   },
+   "need": [
+    "can_raise"
+   ]
+  },
+  "flirt_back": {
+   "label": "Flirt back",
+   "stance": "help",
+   "idea": {
+    "i": "flirt",
+    "admire": "$look"
+   },
+   "base": -0.2,
+   "traits": {
+    "romance": 0.4
+   },
+   "rel": {
+    "aff": 0.5,
+    "grudge": -1
+   },
+   "ctx": {
+    "crush": 0.8,
+    "taken": -0.4
+   },
+   "no": [
+    "again"
+   ]
+  },
+  "blush": {
+   "label": "Blush",
+   "stance": "help",
+   "idea": {
+    "i": "gesture",
+    "gesture": "blush"
+   },
+   "base": 0.15,
+   "traits": {
+    "romance": 0.2,
+    "courage": -0.2
+   },
+   "rel": {
+    "aff": 0.3
+   },
+   "ctx": {
+    "crush": 0.5
+   }
+  },
+  "miss_it": {
+   "label": "Not understand",
+   "stance": "dodge",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "what"
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "imagination": -0.3,
+    "humour": -0.2,
+    "romance": -0.3
+   }
+  },
+  "brush_off": {
+   "label": "Turn it aside",
+   "stance": "refuse",
+   "idea": {
+    "i": "reject",
+    "how_gently": "$gently"
+   },
+   "base": 0.2,
+   "traits": {
+    "romance": -0.3
+   },
+   "rel": {
+    "grudge": 0.8,
+    "aff": -0.3
+   },
+   "ctx": {
+    "crush": -0.8,
+    "taken": 0.3
+   }
+  },
+  "return_it": {
+   "label": "Promise to put it back",
+   "stance": "help",
+   "idea": {
+    "i": "bargain",
+    "give": "$putback",
+    "get": "$my_quiet"
+   },
+   "base": 0.2,
+   "traits": {
+    "honesty": 0.4,
+    "greed": -0.4
+   },
+   "ctx": {
+    "cornered": 0.2
+   },
+   "need": [
+    "guilty"
+   ],
+   "no": [
+    "again"
+   ]
+  },
+  "need_time": {
+   "label": "Ask for time",
+   "stance": "dodge",
+   "idea": {
+    "i": "refuse",
+    "reason": "time"
+   },
+   "base": 0.25,
+   "rel": {
+    "aff": 0.4
+   }
+  },
+  "turn_down": {
+   "label": "Turn them down",
+   "stance": "refuse",
+   "idea": {
+    "i": "reject",
+    "how_gently": "$gently"
+   },
+   "base": 0.45,
+   "rel": {
+    "aff": -0.5,
+    "grudge": 0.4
+   },
+   "ctx": {
+    "crush": -1
+   }
+  },
+  "another_time": {
+   "label": "Another time",
+   "stance": "dodge",
+   "idea": {
+    "i": "refuse",
+    "reason": "busy"
+   },
+   "base": 0.3,
+   "rel": {
+    "aff": 0.1
+   },
+   "ctx": {
+    "willing": -0.3
+   }
+  },
+  "bring_friend": {
+   "label": "Ask to bring somebody",
+   "stance": "help",
+   "idea": {
+    "i": "accept",
+    "condition": "$friend"
+   },
+   "base": -0.1,
+   "traits": {
+    "sociability": 0.2,
+    "courage": -0.2
+   },
+   "rel": {
+    "aff": -0.1
+   },
+   "ctx": {
+    "willing": 0.1
+   },
+   "need": [
+    "can",
+    "dinner"
+   ],
+   "no": [
+    "unwilling"
+   ]
+  },
+  "accept_it": {
+   "label": "Accept it",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "fair"
+    }
+   },
+   "base": 0.45,
+   "traits": {
+    "pride": -0.1,
+    "courage": 0.1
+   }
+  },
+  "plead_back": {
+   "label": "Plead",
+   "stance": "push",
+   "idea": {
+    "i": "plead",
+    "act": {
+     "a": "think"
+    }
+   },
+   "base": 0.1,
+   "traits": {
+    "pride": -0.4,
+    "courage": -0.1
+   },
+   "no": [
+    "again"
+   ]
+  },
+  "grow_bitter": {
+   "label": "Grow bitter",
+   "stance": "push",
+   "idea": {
+    "i": "insult",
+    "name": "$name"
+   },
+   "base": -0.15,
+   "traits": {
+    "pride": 0.4,
+    "temper": 0.3,
+    "kindness": -0.3
+   },
+   "rel": {
+    "grudge": 0.3
+   }
+  },
+  "sympathize": {
+   "label": "Sympathise",
+   "stance": "help",
+   "idea": {
+    "i": "comfort",
+    "trouble": "$their_trouble"
+   },
+   "base": 0.4,
+   "traits": {
+    "kindness": 0.5
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.8
+   },
+   "need": [
+    "their_trouble"
+   ]
+  },
+  "rejoice": {
+   "label": "Be glad for them",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "glad"
+    }
+   },
+   "base": 0.4,
+   "traits": {
+    "kindness": 0.3
+   },
+   "rel": {
+    "aff": 0.3,
+    "grudge": -0.6
+   }
+  },
+  "share_back": {
+   "label": "Share your own",
+   "stance": "help",
+   "idea": {
+    "i": "share",
+    "feeling": "$my_feeling"
+   },
+   "base": 0.15,
+   "traits": {
+    "sociability": 0.3
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.6
+   },
+   "need": [
+    "my_feeling"
+   ],
+   "no": [
+    "again"
+   ]
+  },
+  "change_subject": {
+   "label": "Change the subject",
+   "stance": "dodge",
+   "idea": {
+    "i": "change",
+    "topic": "$topic"
+   },
+   "base": 0.05,
+   "traits": {
+    "kindness": -0.2,
+    "imagination": 0.2
+   },
+   "rel": {
+    "grudge": 0.2
+   }
+  },
+  "agree_with": {
+   "label": "Agree",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "agree"
+    }
+   },
+   "base": 0.4,
+   "traits": {
+    "sociability": 0.1
+   },
+   "rel": {
+    "aff": 0.3,
+    "grudge": -0.4
+   },
+   "ctx": {
+    "disbelieved": -0.6
+   }
+  },
+  "defend_it": {
+   "label": "Defend them",
+   "stance": "push",
+   "idea": {
+    "i": "defend",
+    "claim": "$defence"
+   },
+   "base": 0.1,
+   "traits": {
+    "loyalty": 0.4,
+    "courage": 0.1
+   },
+   "ctx": {
+    "fond": 0.6
+   },
+   "need": [
+    "defence"
+   ]
+  },
+  "pass_on": {
+   "label": "Say the Elders should hear it",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "pass"
+    }
+   },
+   "base": -0.1,
+   "traits": {
+    "loyalty": 0.3,
+    "piety": 0.2
+   },
+   "rel": {
+    "grudge": 0.4,
+    "aff": -0.3
+   }
+  },
+  "admire": {
+   "label": "Admire it",
+   "stance": "help",
+   "idea": {
+    "i": "praise",
+    "for": "$their_good"
+   },
+   "base": 0.3,
+   "traits": {
+    "kindness": 0.2,
+    "envy": -0.3
+   },
+   "rel": {
+    "aff": 0.4,
+    "grudge": -0.7
+   },
+   "ctx": {
+    "disbelieved": -0.6
+   },
+   "need": [
+    "their_good"
+   ]
+  },
+  "top_it": {
+   "label": "Top it",
+   "stance": "push",
+   "idea": {
+    "i": "boast",
+    "mine": "$my_good"
+   },
+   "base": 0.0,
+   "traits": {
+    "pride": 0.6
+   },
+   "rel": {
+    "aff": -0.1
+   },
+   "need": [
+    "my_good"
+   ],
+   "no": [
+    "again"
+   ]
+  },
+  "be_shocked": {
+   "label": "Be shocked",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "shocked"
+    }
+   },
+   "base": 0.25,
+   "traits": {
+    "piety": 0.3,
+    "courage": -0.1
+   }
+  },
+  "keep_secret": {
+   "label": "Promise to keep it",
+   "stance": "help",
+   "idea": {
+    "i": "promise",
+    "give": {
+     "a": "quiet",
+     "key": ""
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "loyalty": 0.5
+   },
+   "rel": {
+    "aff": 0.5,
+    "grudge": -0.7
+   },
+   "ctx": {
+    "authority_me": -0.8
+   }
+  },
+  "justify": {
+   "label": "Justify it",
+   "stance": "push",
+   "idea": {
+    "i": "justify",
+    "reason": "$excuse"
+   },
+   "base": 0.15,
+   "traits": {
+    "honesty": 0.2,
+    "imagination": 0.2
+   },
+   "ctx": {
+    "guilty": 0.4
+   },
+   "need": [
+    "guilty"
+   ]
+  },
+  "accuse_back": {
+   "label": "Accuse them",
+   "stance": "push",
+   "idea": {
+    "i": "accuse",
+    "claim": "$their_deed"
+   },
+   "base": 0.0,
+   "traits": {
+    "temper": 0.4,
+    "courage": 0.2
+   },
+   "rel": {
+    "grudge": 0.4
+   },
+   "ctx": {
+    "about_me": 0.2
+   },
+   "need": [
+    "their_deed"
+   ],
+   "no": [
+    "again"
+   ]
+  },
+  "why_protect": {
+   "label": "Ask why they protect them",
+   "stance": "push",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "care"
+    }
+   },
+   "base": 0.15,
+   "traits": {
+    "curiosity": 0.3
+   },
+   "ctx": {
+    "disbelieved": 0.3
+   },
+   "no": [
+    "asked_why"
+   ]
+  },
+  "show_proof": {
+   "label": "Show proof",
+   "stance": "push",
+   "idea": {
+    "i": "accuse",
+    "claim": "$claim_back",
+    "proof": "$proof"
+   },
+   "base": 0.3,
+   "traits": {
+    "courage": 0.2,
+    "honesty": 0.1
+   },
+   "ctx": {
+    "again": -0.4
+   },
+   "need": [
+    "proof"
+   ]
+  },
+  "ask_proof": {
+   "label": "Ask for proof",
+   "stance": "push",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "proof"
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "curiosity": 0.2
+   },
+   "ctx": {
+    "innocent": 0.3,
+    "sourced": -0.2,
+    "guilty": 0.1
+   },
+   "no": [
+    "asked_proof"
+   ]
+  },
+  "excuse": {
+   "label": "That is only an excuse",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "excuse"
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "kindness": -0.2,
+    "honesty": 0.2
+   },
+   "rel": {
+    "grudge": 0.5,
+    "aff": -0.3
+   }
+  },
+  "partly": {
+   "label": "That is partly true",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "partly"
+    }
+   },
+   "base": 0.2
+  },
+  "groan": {
+   "label": "Groan",
+   "stance": "help",
+   "idea": {
+    "i": "gesture",
+    "gesture": "groan"
+   },
+   "base": 0.3,
+   "traits": {
+    "humour": -0.4
+   }
+  },
+  "listen": {
+   "label": "Listen",
+   "stance": "help",
+   "idea": {
+    "i": "gesture",
+    "gesture": "nod"
+   },
+   "base": 0.45,
+   "traits": {
+    "curiosity": 0.2
+   }
+  },
+  "more": {
+   "label": "Ask for more",
+   "stance": "help",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "more"
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "curiosity": 0.4
+   },
+   "rel": {
+    "aff": 0.2
+   },
+   "no": [
+    "asked_more"
+   ]
+  },
+  "interrupt": {
+   "label": "Interrupt",
+   "stance": "push",
+   "idea": {
+    "i": "change",
+    "topic": "$topic"
+   },
+   "base": -0.1,
+   "traits": {
+    "temper": 0.2,
+    "kindness": -0.3
+   },
+   "rel": {
+    "grudge": 0.3
+   }
+  },
+  "guess": {
+   "label": "Guess",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": "$guess"
+   },
+   "base": 0.5,
+   "traits": {
+    "imagination": 0.3,
+    "curiosity": 0.2
+   }
+  },
+  "give_up": {
+   "label": "Give up",
+   "stance": "dodge",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "dunno"
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "imagination": -0.3
+   }
+  },
+  "hint": {
+   "label": "Ask for a hint",
+   "stance": "help",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "hint"
+    }
+   },
+   "base": 0.2,
+   "traits": {
+    "curiosity": 0.2
+   },
+   "no": [
+    "asked_hint"
+   ]
+  },
+  "join": {
+   "label": "Join in",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.15,
+   "traits": {
+    "loyalty": 0.1,
+    "courage": 0.2
+   },
+   "rel": {
+    "aff": 0.5,
+    "grudge": -0.6
+   },
+   "ctx": {
+    "side": 0.8,
+    "against": -0.9
+   }
+  },
+  "oppose": {
+   "label": "Oppose it",
+   "stance": "push",
+   "idea": {
+    "i": "refuse",
+    "reason": "wrong"
+   },
+   "base": 0.15,
+   "traits": {
+    "honesty": 0.2,
+    "courage": 0.2
+   },
+   "rel": {
+    "grudge": 0.4
+   },
+   "ctx": {
+    "side": -0.6,
+    "against": 0.7
+   }
+  },
+  "pretend_join": {
+   "label": "Pretend to join",
+   "stance": "dodge",
+   "idea": {
+    "i": "accept",
+    "mean": false
+   },
+   "base": -0.4,
+   "traits": {
+    "honesty": -0.6,
+    "ambition": 0.2
+   },
+   "ctx": {
+    "against": 0.4
+   }
+  },
+  "vote_yes": {
+   "label": "Vote yes",
+   "stance": "help",
+   "idea": {
+    "i": "accept"
+   },
+   "base": 0.3,
+   "ctx": {
+    "side": 0.8,
+    "against": -0.8
+   }
+  },
+  "vote_no": {
+   "label": "Vote no",
+   "stance": "push",
+   "idea": {
+    "i": "refuse"
+   },
+   "base": 0.3,
+   "ctx": {
+    "side": -0.8,
+    "against": 0.8
+   }
+  },
+  "argue_first": {
+   "label": "Ask why first",
+   "stance": "dodge",
+   "idea": {
+    "i": "ask",
+    "topic": {
+     "on": "line",
+     "ask": "why"
+    }
+   },
+   "base": 0.1,
+   "traits": {
+    "curiosity": 0.3
+   },
+   "no": [
+    "asked_why"
+   ]
+  },
+  "protest": {
+   "label": "Protest",
+   "stance": "push",
+   "idea": {
+    "i": "deny",
+    "claim": "$claim"
+   },
+   "base": 0.2,
+   "traits": {
+    "courage": 0.3,
+    "pride": 0.2
+   },
+   "ctx": {
+    "innocent": 0.5,
+    "guilty": -0.2
+   }
+  },
+  "wait": {
+   "label": "Wait",
+   "stance": "dodge",
+   "idea": {
+    "i": "silent"
+   },
+   "base": 0.1
+  },
+  "press_on": {
+   "label": "Press them",
+   "stance": "push",
+   "idea": {
+    "i": "$repeat"
+   },
+   "base": 0.3,
+   "traits": {
+    "courage": 0.1,
+    "ambition": 0.1
+   },
+   "no": [
+    "again"
+   ]
+  },
+  "go_along": {
+   "label": "Go along with it",
+   "stance": "help",
+   "idea": {
+    "i": "$answer"
+   },
+   "base": 0.6,
+   "traits": {
+    "sociability": 0.2
+   },
+   "need": [
+    "can_answer"
+   ]
+  },
+  "pull_back": {
+   "label": "Pull them back to it",
+   "stance": "push",
+   "idea": {
+    "i": "$repeat"
+   },
+   "base": 0.2,
+   "traits": {
+    "honesty": 0.2
+   },
+   "no": [
+    "again"
+   ]
+  },
+  "grow_suspicious": {
+   "label": "Say they are avoiding something",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "suspect"
+    }
+   },
+   "base": 0.15,
+   "traits": {
+    "curiosity": 0.3
+   },
+   "rel": {
+    "aff": -0.2,
+    "grudge": 0.3
+   }
+  },
+  "return_gesture": {
+   "label": "Return it",
+   "stance": "help",
+   "idea": {
+    "i": "gesture",
+    "gesture": "$gesture"
+   },
+   "base": 0.5
+  },
+  "let_go": {
+   "label": "Let them go",
+   "stance": "help",
+   "idea": {
+    "i": "goodbye"
+   },
+   "base": 0.5
+  },
+  "call_after": {
+   "label": "Call after them",
+   "stance": "push",
+   "idea": {
+    "i": "request",
+    "act": {
+     "a": "stay"
+    }
+   },
+   "base": 0.1,
+   "rel": {
+    "aff": 0.4
+   }
+  },
+  "follow": {
+   "label": "Go after them",
+   "stance": "push",
+   "idea": {
+    "i": "request",
+    "act": {
+     "a": "stay"
+    }
+   },
+   "base": -0.3,
+   "traits": {
+    "courage": 0.3,
+    "kindness": 0.2
+   },
+   "tone": 1
+  },
+  "see_through": {
+   "label": "Say you see what they are doing",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "motive"
+    }
+   },
+   "base": -1.0,
+   "traits": {
+    "temper": 0.3,
+    "honesty": 0.4,
+    "kindness": -0.4
+   },
+   "ctx": {
+    "seen_through": 1.3
+   },
+   "need": [
+    "seen_through"
+   ]
+  },
+  "me_too": {
+   "label": "Say you like it too",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": "$same_taste"
+   },
+   "base": 0.6,
+   "rel": {
+    "aff": 0.3
+   },
+   "need": [
+    "same_taste"
+   ]
+  },
+  "noted": {
+   "label": "Good to know",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "your_word"
+    }
+   },
+   "base": 0.3,
+   "traits": {
+    "sociability": 0.1
+   }
+  },
+  "riddle_right": {
+   "label": "Admit they guessed it",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "right"
+    }
+   },
+   "base": 1.0,
+   "need": [
+    "riddle_right"
+   ]
+  },
+  "riddle_wrong": {
+   "label": "Tell them the answer",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": "$solution"
+   },
+   "base": 1.0,
+   "need": [
+    "riddle_wrong"
+   ]
+  },
+  "sympathy": {
+   "label": "Tell them you understand",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "fair"
+    }
+   },
+   "base": 0.4,
+   "traits": {
+    "kindness": 0.3
+   }
+  },
+  "cheer": {
+   "label": "Tell them they can do it",
+   "stance": "help",
+   "idea": {
+    "i": "encourage",
+    "trouble": {
+     "k": "other",
+     "what": "work"
+    }
+   },
+   "base": 0.5,
+   "traits": {
+    "kindness": 0.3
+   }
+  },
+  "buy_quiet": {
+   "label": "Pay for silence",
+   "stance": "push",
+   "idea": {
+    "i": "bargain",
+    "give": "$price",
+    "get": "$my_quiet"
+   },
+   "base": 0.2,
+   "traits": {
+    "greed": -0.3,
+    "honesty": -0.2
+   },
+   "rel": {
+    "aff": 0.2
+   },
+   "need": [
+    "guilty"
+   ],
+   "no": [
+    "again",
+    "authority"
+   ]
+  },
+  "beg_quiet": {
+   "label": "Beg them to keep quiet",
+   "stance": "push",
+   "idea": {
+    "i": "plead",
+    "act": "$my_quiet",
+    "reason": "afraid"
+   },
+   "base": 0.15,
+   "traits": {
+    "pride": -0.4,
+    "courage": -0.2
+   },
+   "rel": {
+    "aff": 0.3
+   },
+   "need": [
+    "guilty"
+   ],
+   "no": [
+    "again"
+   ]
+  },
+  "had_leave": {
+   "label": "Say the owner let you",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": "$leave"
+   },
+   "base": 0.1,
+   "traits": {
+    "honesty": -0.6,
+    "imagination": 0.3
+   },
+   "need": [
+    "guilty"
+   ],
+   "no": [
+    "again"
+   ]
+  }
+ }
+}

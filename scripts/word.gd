@@ -23,6 +23,7 @@ extends RefCounted
 const OFFENCES := {
 	# minor
 	"slack": {"tier": "minor", "name": "sleeping through chores"},
+	"plotting": {"tier": "minor", "name": "plotting in secret"},
 	"mischief": {"tier": "minor", "name": "forbidden mischief"},
 	"brawl": {"tier": "minor", "name": "brawling"},
 	"trespass": {"tier": "minor", "name": "creeping where they should not be"},
@@ -641,6 +642,51 @@ func player_tattle(player, a, who, rec: Dictionary) -> String:
 	return "taken"
 
 
+## Someone told an authority a thing they believed (Talk To). It may not be true: the Elder
+## judges on the word they were given, so a believed lie punishes the wrong person.
+func hear_claim(reporter, authority, culprit, offence: String, c: Dictionary, lie: bool) -> void:
+	if not OFFENCES.has(offence) or culprit == authority:
+		return
+	var key := str(c.get("key", ""))
+	var inc: Dictionary = incident_by_id(int(key.get_slice(":", 1))) if key.begins_with("incident:") else {}
+	if inc.is_empty() or inc["culprit"] != culprit.id:
+		for i in range(incidents.size() - 1, -1, -1):   # a real deed told without saying how they know
+			if not lie and incidents[i]["culprit"] == culprit.id and incidents[i]["offence"] == offence and not incidents[i]["judged"]:
+				inc = incidents[i]
+				break
+	if inc.is_empty() or inc["culprit"] != culprit.id:
+		inc = _incident(culprit, offence, name_of(offence), sim.by_id.get(int(c.get("to", -1))), {})
+		if inc["witnesses"].is_empty():
+			inc["false"] = lie
+			inc["said_by"] = reporter.id
+	if inc["judged"]:
+		return
+	if reports.has(reporter.id):
+		reports[reporter.id].erase(inc["id"])
+	if inc["reported"]:
+		return
+	if reporter == culprit:
+		inc["confessed"] = true
+	stats["delivered"] += 1
+	sim.log_event("[b]Word reaches %s:[/b] %s %s." % [sim.link(authority), sim.link(reporter), ("confesses to " + name_of(offence)) if reporter == culprit else "names %s for %s" % [sim.link(culprit), name_of(offence)]], true)
+	_open_case(inc, reporter, authority)
+
+
+## An authority says guilty to somebody's face (Talk To).
+func pass_judgment(a, target, offence: String, key: String) -> void:
+	var inc: Dictionary = incident_by_id(int(key.get_slice(":", 1))) if key.begins_with("incident:") else {}
+	if inc.is_empty() or inc["culprit"] != target.id:
+		inc = _incident(target, offence, name_of(offence), null, {})
+		inc["false"] = inc["witnesses"].is_empty()
+	for cs in cases:
+		if cs["inc"] == inc["id"] and cs["status"] == "open":
+			_judge(a, cs["id"], false, true)
+			return
+	_open_case(inc, a, a)
+	if not cases.is_empty() and cases.back()["inc"] == inc["id"]:
+		_judge(a, cases.back()["id"], false, true)
+
+
 # ---------------------------------------------------------------- the authority comes
 
 func _open_case(inc: Dictionary, reporter, authority) -> void:
@@ -716,7 +762,8 @@ func _begin_confrontation(a, case_id: int, target) -> bool:
 	var inc := incident_by_id(cs.get("inc", -1))
 	if cs.get("status") != "open" or inc.is_empty() or inc["judged"]:
 		return false
-	var session: Dictionary = sim.conversations.discipline_session(a, target, case_id, name_of(inc["offence"]))
+	var session: Dictionary = sim.conversations.discipline_session(a, target, inc)
+	session["discipline_case"] = case_id
 	session["due"] = sim.total_minutes + 4.0
 	confrontations[case_id] = session
 	for d in [a, target]:
@@ -728,7 +775,7 @@ func _begin_confrontation(a, case_id: int, target) -> bool:
 	target.face_who = a
 	a.goal_text = "Bringing a charge against %s" % target.short_name()
 	target.goal_text = "Hearing %s's charge" % a.short_name()
-	a.say("Stand a moment. We need to speak.")
+	a.say(session["log"][0]["text"])
 	if _is_player(target):
 		sim.mode.open_discipline_conversation(session)
 	return true
@@ -758,13 +805,23 @@ func resolve_confrontation(case_id: int, answer: String) -> bool:
 	_release_confrontation(case_id)
 	if not present:
 		return false
-	var verdict := _judge(a, case_id, false, true)
-	if verdict.is_empty():
-		return false
+	var inc := incident_by_id(_case(case_id).get("inc", -1))
+	if answer == "" and not _is_player(target):
+		answer = sim.conversations.discipline_answer(session, a, target)
+	var verdict := ""
+	if answer == "deny" and _believes_denial(a, target, inc):
+		_case(case_id)["status"] = "closed"
+		inc["judged"] = true
+		sim.log_event("%s hears %s out about %s, and lets the charge drop." % [sim.link(a), sim.link(target), name_of(inc["offence"])], true)
+	else:
+		inc["confessed"] = answer == "confess" or inc.get("confessed", false)
+		verdict = _judge(a, case_id, false, true)
+		if verdict.is_empty():
+			return false
 	sim.conversations.discipline_ruling(session, a, target, answer, verdict)
 	if not _is_player(target):
-		target.say(session["lines"][-2]["text"])
-		a.say(session["lines"][-1]["text"])
+		target.say(session["log"][-2]["text"])
+		a.say(session["log"][-1]["text"])
 		sim.law.start_sentence(target)
 	return true
 
@@ -777,7 +834,16 @@ func step_confrontations() -> void:
 		if not _can_confront(a, target):
 			_release_confrontation(id)
 		elif not _is_player(target) and sim.total_minutes >= float(session["due"]):
-			resolve_confrontation(id, "listen" if target.tv("pride") >= 0.7 else "acknowledge")
+			resolve_confrontation(id, "")
+
+
+## A denial only works when nobody with eyes stands behind the charge.
+func _believes_denial(a, target, inc: Dictionary) -> bool:
+	if inc.is_empty() or a.id in inc["witnesses"] or not inc.get("false", false):
+		return false
+	var trust: float = 0.45 + 0.5 * float(target.rel_to(a.id)["respect"]) + 0.4 * float(a.rel_to(target.id)["respect"]) \
+		+ 0.3 * float(a.rel_to(target.id)["affection"]) - 0.4 * float(a.rel_to(target.id)["grudge"])
+	return trust > 0.4
 
 
 func _confrontation_step(a, case_id: int, target) -> Dictionary:
@@ -859,6 +925,8 @@ func _judge(a, case_id: int, absent: bool, spoken := false) -> String:
 	var tier: String = o["tier"]
 	if absent and tier == "minor":
 		tier = "serious"
+	elif inc.get("confessed", false) and tier == "serious" and spoken:
+		tier = "minor"   # owning up is worth something
 	if not absent and not spoken:
 		var line: String = _pick("elder_arrive")
 		a.say(line % c.given_name if line.contains("%s") else line)

@@ -1,0 +1,513 @@
+{
+ "_doc": "How a meaning becomes words. Keys are intents; each has lines for polite, warm and blunt tones ('' is any). {placeholders} are filled by words.gd from the pieces. The style is the temple's own: a brave, slightly broken translation.",
+ "lines": {
+  "ask": {
+   "": [
+    "{topic}"
+   ],
+   "polite": [
+    "{topic}",
+    "Forgive me for asking. {topic}",
+    "Small question. {topic}"
+   ],
+   "warm": [
+    "Tell me, friend. {topic}"
+   ],
+   "blunt": [
+    "{topic} Speak plainly."
+   ]
+  },
+  "check": {
+   "": [
+    "Is it true that {claim}?",
+    "I must check one thing. {claim.cap}?"
+   ],
+   "blunt": [
+    "Yes or no. {claim.cap}?"
+   ]
+  },
+  "advice": {
+   "": [
+    "What would you do in my shoes? {problem.cap}.",
+    "I need wise head. {problem.cap}. What to do?"
+   ]
+  },
+  "interrogate": {
+   "": [
+    "Look at me. {claim.cap}. Is it so?",
+    "I ask one time only. {claim.cap}?"
+   ]
+  },
+  "inform": {
+   "": [
+    "{claim.cap}."
+   ],
+   "news": [
+    "{claim.cap}.",
+    "You should know. {claim.cap}.",
+    "Listen. {claim.cap}."
+   ],
+   "secret": [
+    "Come closer, I tell you. {claim.cap}."
+   ]
+  },
+  "warn": {
+   "": [
+    "Be careful. {danger.cap}.",
+    "Listen, this is not a joke. {danger.cap}."
+   ],
+   "blunt": [
+    "Danger. {danger.cap}."
+   ]
+  },
+  "teach": {
+   "": [
+    "Come, I show you {skill}.",
+    "Watch my feet, not my face. I teach you {skill}."
+   ]
+  },
+  "request": {
+   "": [
+    "{act.cap}, please."
+   ],
+   "polite": [
+    "Could I trouble you? Please {act}."
+   ],
+   "warm": [
+    "Friend, help me a little. {act.cap}?"
+   ],
+   "blunt": [
+    "{act.cap}."
+   ]
+  },
+  "order": {
+   "": [
+    "{act.cap}. This is an order.",
+    "You will {act}."
+   ],
+   "warm": [
+    "Go on now, {act}."
+   ],
+   "blunt": [
+    "{act.cap}. Now. I will not say it two times."
+   ]
+  },
+  "threaten": {
+   "": [
+    "{act.cap}, or {harm}.",
+    "Think carefully. {act.cap}. If not, {harm}."
+   ]
+  },
+  "plead": {
+   "": [
+    "Please, I beg. {act.cap}.",
+    "Have mercy on a small person. {act.cap}."
+   ]
+  },
+  "offer": {
+   "": [
+    "I can {give}.",
+    "Let me {give}."
+   ],
+   "warm": [
+    "No, no, I insist. I will {give}."
+   ]
+  },
+  "bargain": {
+   "": [
+    "I {give}, and you {get}. Fair?",
+    "Let us be merchants. I {give}. You {get}."
+   ],
+   "blunt": [
+    "I {give}. You {get}. Deal."
+   ]
+  },
+  "promise": {
+   "": [
+    "I will {give}. You have my word.",
+    "I promise to {give}."
+   ]
+  },
+  "swear": {
+   "": [
+    "I swear on {swear_on}, I will {give}.",
+    "May {swear_on} hear me. I will {give}."
+   ]
+  },
+  "accept": {
+   "": [
+    "Yes.",
+    "Very well.",
+    "Good."
+   ],
+   "polite": [
+    "Yes. It is my honour."
+   ],
+   "warm": [
+    "Yes! Of course, yes."
+   ],
+   "blunt": [
+    "Fine."
+   ]
+  },
+  "refuse": {
+   "": [
+    "No.",
+    "I cannot."
+   ],
+   "polite": [
+    "Sorry, sorry. No."
+   ],
+   "warm": [
+    "Ah, friend, not this time."
+   ],
+   "blunt": [
+    "No. Do not ask again."
+   ]
+  },
+  "greet": {
+   "warm": [
+    "{you}! Have you eaten?",
+    "{you}! The day is better now."
+   ],
+   "plain": [
+    "Good day, {you}.",
+    "{you}. You are well?"
+   ],
+   "cold": [
+    "{you}.",
+    "Hm. It is you."
+   ]
+  },
+  "introduce": {
+   "": [
+    "This is {person}. Now you know each other.",
+    "You should know {person}."
+   ]
+  },
+  "praise": {
+   "": [
+    "{for}",
+    "I must say it. {for}"
+   ]
+  },
+  "encourage": {
+   "": [
+    "{trouble.cap}, but the mountain also began as small stone.",
+    "{trouble.cap}? You will manage. I bet my breakfast on it."
+   ]
+  },
+  "tease": {
+   "": [
+    "{flaw} Do not be angry, it is only true.",
+    "Ha! {flaw}"
+   ]
+  },
+  "thank": {
+   "": [
+    "Thank you. {for}",
+    "I do not forget. {for}"
+   ]
+  },
+  "apologize": {
+   "": [
+    "I am sorry. {wrong}",
+    "Sorry, sorry, very sorry. {wrong}"
+   ],
+   "blunt": [
+    "Sorry. {wrong} There, I said it."
+   ]
+  },
+  "forgive": {
+   "": [
+    "{wrong} I put it down now, like heavy bucket.",
+    "It is finished. {wrong} I forgive it."
+   ]
+  },
+  "comfort": {
+   "": [
+    "{trouble.cap}. I am here. Sit.",
+    "{trouble.cap}. Even winter get tired and go home."
+   ]
+  },
+  "goodbye": {
+   "": [
+    "I go now. Walk slowly.",
+    "Until next time."
+   ],
+   "meet": [
+    "I go now. {meet_again}"
+   ]
+  },
+  "mock": {
+   "": [
+    "Everybody, look! {flaw}",
+    "{flaw} Even the cat is laughing."
+   ]
+  },
+  "insult": {
+   "": [
+    "You {name}!",
+    "{name.cap}! Your ancestors are hiding their faces."
+   ]
+  },
+  "blame": {
+   "": [
+    "This is your fault. {wrong}",
+    "{wrong} Do not look at the ceiling, I am speaking to you."
+   ]
+  },
+  "boundary": {
+   "": [
+    "Enough. Stop {stop}.",
+    "I say this one time. No more {stop}."
+   ]
+  },
+  "challenge": {
+   "": [
+    "I challenge you to {contest}. For {stakes}.",
+    "You and me. {contest.cap}. We play for {stakes}."
+   ]
+  },
+  "flirt": {
+   "": [
+    "Somebody should write poem about {admire}.",
+    "I tried to look at the sutra, but there was {admire}."
+   ]
+  },
+  "declare": {
+   "": [
+    "{how.cap}."
+   ]
+  },
+  "invite": {
+   "": [
+    "Will you {outing}?",
+    "I have small idea. {outing.cap}?"
+   ],
+   "warm": [
+    "{outing.cap}? The company is the best part."
+   ]
+  },
+  "reject": {
+   "gentle": [
+    "You are good person. My heart is walking another road.",
+    "I am honoured. But no."
+   ],
+   "plain": [
+    "I do not feel this. Sorry."
+   ],
+   "cold": [
+    "No. Never. Not in ten thousand years."
+   ]
+  },
+  "share": {
+   "": [
+    "I am {feeling}{about}.",
+    "Truly, I am {feeling}{about}."
+   ]
+  },
+  "complain": {
+   "": [
+    "I am tired of it. {about_say}",
+    "Somebody should say it. {about_say}"
+   ]
+  },
+  "boast": {
+   "": [
+    "{mine.cap}. You may clap.",
+    "Did you hear? {mine.cap}."
+   ]
+  },
+  "confess": {
+   "": [
+    "I must say it. {mydeed.cap}.",
+    "It is sitting in my stomach like stone. {mydeed.cap}."
+   ]
+  },
+  "accuse": {
+   "": [
+    "{claim.cap}!",
+    "I say it to the face. {claim.cap}."
+   ],
+   "polite": [
+    "Forgive me, but {claim}."
+   ]
+  },
+  "defend": {
+   "": [
+    "You are wrong about this. {claim.cap}.",
+    "I speak for them. {claim.cap}."
+   ]
+  },
+  "deny": {
+   "": [
+    "{deny}",
+    "Not true. {deny}"
+   ]
+  },
+  "justify": {
+   "": [
+    "There is a reason. {reason.cap}.",
+    "Yes, but {reason}."
+   ]
+  },
+  "joke": {
+   "": [
+    "{joke}"
+   ]
+  },
+  "story": {
+   "": [
+    "I tell you a story. {memory}",
+    "This one is true. {memory}"
+   ]
+  },
+  "riddle": {
+   "": [
+    "Riddle! {riddle}"
+   ]
+  },
+  "bet": {
+   "": [
+    "I bet {stakes} that {wager}."
+   ]
+  },
+  "rally": {
+   "": [
+    "Brothers! Sisters! Let us {cause}!",
+    "Who is with me? We {cause}!"
+   ]
+  },
+  "plot": {
+   "": [
+    "Speak low. We {plan}.{who_does}",
+    "I have a plan. We {plan}.{who_does}"
+   ]
+  },
+  "vote": {
+   "": [
+    "We decide together. {motion} Hands up.",
+    "Let everybody say yes or no. {motion}"
+   ]
+  },
+  "judge": {
+   "": [
+    "Hear this. {claim.cap}. I say {verdict}.{penalty}"
+   ]
+  },
+  "silent": {
+   "": [
+    "..."
+   ]
+  },
+  "change": {
+   "": [
+    "Anyway. {topic}",
+    "Look, a bird. Also: {topic}"
+   ]
+  },
+  "gesture": {
+   "": [
+    "({gesture})"
+   ]
+  },
+  "walk_away": {
+   "": [
+    "(walks away)"
+   ]
+  }
+ },
+ "join": {
+  "and": " And ",
+  "but": " But ",
+  "because": " Because ",
+  "if": ", if ",
+  "else": " Or else: "
+ },
+ "jokes": {
+  "me": [
+   "I tried to meditate on nothing. I was so good, I forgot to come back.",
+   "I swept the whole courtyard. Then I sneezed. Now I sweep it again.",
+   "The master told me to empty my mind. It took no time at all."
+  ],
+  "you": [
+   "You sweep so slowly, the dust file a complaint.",
+   "Two monks and {name} walk into a temple. The temple walk out."
+  ],
+  "who": [
+   "{name} fasted for three days. Then breakfast ended.",
+   "Why does {name} bow so low? Looking for lunch.",
+   "{name} walk so slowly, yesterday a snail said excuse me."
+  ],
+  "topic": [
+   "What does the monk say about {what}? Nothing. He made a vow. Ha!"
+  ],
+  "food": [
+   "The soup today is very spiritual. You cannot see anything in it.",
+   "I found one bean in my soup today. We looked at each other. We both felt alone.",
+   "The cook ask Heaven for a new recipe. Heaven also has no idea."
+  ]
+ },
+ "flaws": {
+  "kindness": "Your heart is so small, the mouse use it as a pillow.",
+  "courage": "You run from your own shadow, and the shadow is winning.",
+  "diligence": "The broom has forgotten your face.",
+  "pride": "Your nose is so high, the birds are nesting.",
+  "greed": "You count the rice before you chew it.",
+  "honesty": "Your words are like wet noodles. Nothing stand up.",
+  "temper": "You would fight a door because it is closed.",
+  "curiosity": "Your nose arrive one hour before you.",
+  "humour": "Your smile is like a door that need oil.",
+  "vanity": "The puddle is tired of your reflection.",
+  "piety": "You snore in the key of the sutra.",
+  "sociability": "You talk to the wall because the wall is polite.",
+  "stance": "Your horse stance is like a goat on ice.",
+  "imagination": "You have one idea, and it is lonely.",
+  "loyalty": "You turn like a weathervane.",
+  "ambition": "You would climb over your mother for a nicer belt.",
+  "romance": "You sigh so much, the candles go out."
+ },
+ "tales": {
+  "Once spoke to a ghost in the family well. Says it was polite.": "One time I spoke to a ghost in our family well. It was polite.",
+  "Once saw a ghost in the well. Still checks.": "One time I saw a ghost in the well. I still check.",
+  "Their village burned down when they were six.": "My village burned down when I was six.",
+  "Grew up at a blacksmith's forge and misses the heat.": "I grew up at the forge of a blacksmith. I miss the heat.",
+  "Nearly drowned in the river delta floods.": "I almost drowned in the river floods.",
+  "A fisherman's child who swims like an otter.": "My father was a fisherman. I swim like an otter.",
+  "A cat once stole their entire birthday fish and stared at them while eating it.": "One time a cat stole my whole birthday fish. It looked at me while it ate.",
+  "Was raised half by a grandmother and half by her eleven cats.": "I was raised half by my grandmother and half by her eleven cats.",
+  "Fell off a roof at eight. Remembers every tile.": "I fell off a roof when I was eight. I remember every tile.",
+  "Their family lost everything in one bad harvest.": "My family lost everything in one bad harvest.",
+  "Son or daughter of a salt merchant. Can hear a coin drop across a room.": "My family sold salt. I can hear a coin drop across the room.",
+  "An uncle sold 'immortality pills' at the market. He is not immortal.": "My uncle sold immortality pills at the market. He is not immortal.",
+  "Copied out the whole Book of Songs by candlelight at eleven.": "When I was eleven I copied the whole Book of Songs by candle.",
+  "Fainted at their own father's pig slaughter.": "My father killed a pig, and I was the one who fell down.",
+  "A fortune teller said they would 'change the temple forever'. Believes it.": "A fortune teller told me I will change this temple forever. I believe it.",
+  "A fortune teller predicted something terrible. Will not say what.": "A fortune teller told me something terrible. I will not say what.",
+  "Father is a famous cook. Hates congee as a result.": "My father is a famous cook. This is why I hate congee.",
+  "Their family guarded caravans for four generations.": "My family guarded caravans for four generations.",
+  "Sent here after reading a book they were not supposed to read.": "They sent me here because I read a book I was not supposed to read.",
+  "Slept on the roof every summer night as a child.": "When I was small I slept on the roof every summer night.",
+  "Grew up above a wine shop. Knows every vintage by smell.": "I grew up above a wine shop. I know every wine by smell.",
+  "Was a pickpocket and dice cheat in the capital. Says reformed.": "I was a pickpocket and dice cheat in the capital. Now I am reformed. Mostly.",
+  "Woke up once with a centipede on their face.": "One time I woke up with a centipede on my face.",
+  "Keeps a cricket in a tiny bamboo cage.": "I keep a cricket in a tiny bamboo cage.",
+  "Once flew a kite so high it vanished. Still believes it reached Heaven.": "One time I flew a kite so high it was gone. I think it reached Heaven.",
+  "Won a frog-jumping contest three years running.": "I won the frog jumping contest three years in a row.",
+  "Chased off a farm by dogs, twice, the same week.": "Dogs chased me off a farm. Twice. In the same week.",
+  "Nursed a wounded crane back to health on the family farm.": "On our farm I nursed a hurt crane until it could fly.",
+  "Has a treasure map from a dying beggar. It is almost certainly fake.": "A dying beggar gave me a treasure map. It is almost for sure fake.",
+  "Grandfather was a grave robber. They are making up for it. Probably.": "My grandfather robbed graves. I am making up for it. Probably.",
+  "Their family is under a curse, according to their mother.": "My mother says our family is under a curse.",
+  "Was locked in a grain cellar overnight as punishment.": "One time they locked me in the grain cellar the whole night.",
+  "A tiger took the family ox. Nobody believed them.": "A tiger took our ox. Nobody believed me.",
+  "Sent here after an embarrassing incident with a magistrate's son.": "They sent me here after a small matter with the son of a magistrate.",
+  "Swallowed a tadpole once. Believes it is still in there.": "One time I swallowed a tadpole. I think it is still in there.",
+  "Grandmother told dragon stories every night.": "My grandmother told me dragon stories every night.",
+  "The home village flooded two springs ago.": "My village flooded two springs ago.",
+  "Youngest of nine. Nobody noticed when they left.": "I am the youngest of nine. Nobody noticed when I left.",
+  "Walked up the mountain alone, in winter, at twelve.": "I walked up this mountain alone, in winter, when I was twelve.",
+  "Was a pickpocket in the capital. Says reformed.": "I was a pickpocket in the capital. Now I am reformed."
+ }
+}

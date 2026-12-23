@@ -42,12 +42,8 @@ func step() -> void:
 			_offer(i)
 	# A request left unanswered while time runs on (the window is normally paused) lapses.
 	var c = sim.conversations
-	if c.active.has("favour"):
-		if not c.active.has("opened_at"):
-			c.active["opened_at"] = sim.total_minutes
-		elif sim.total_minutes - float(c.active["opened_at"]) > 20.0:
-			_decline(c.active["favour"])
-			mode._end_conversation()
+	if c.active.has("favour") and sim.total_minutes - float(c.active.get("said_at", sim.total_minutes)) > 20.0:
+		mode._end_conversation()
 	for a in asking.duplicate():
 		_deliver(a)
 	for f in active.duplicate():
