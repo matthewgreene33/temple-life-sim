@@ -6,9 +6,13 @@ Built to the Great Tortoise's standard on the Tortoise's own renderer: same came
 occlusion, tone smoothing and painted-eye method. `ape/core/raymarch.c` is a copy of the Tortoise's
 with one added skin pattern, fur.
 
-- `ape/anatomy.py`: one function per part, two stances (`rest`, `guard`).
-- `ape/paint.py`: ramps, eyes, mouth and nostrils.
-- `python docs/art/ape/review.py` writes `review/foundation.png`. Needs numpy, pillow and gcc.
+Layers (`LAYERS` in `ape/anatomy.py`): head, eyes, body, arms, hands, legs, tail, aura, growth, then one
+accessory per area (headwear, neck, waist, wrists, back, weapon). `SUPERNATURAL` marks what no real ape has.
+Any surface slot takes a material from the shared Mantis library.
 
-Not done: body shapes, swap-in parts, universal materials, animation, Monster Builder and game wiring.
-The first flat-shaded attempt, with its part slots, was rejected and is in this branch's history.
+- `ape/anatomy.py`: one function per part; `ape/paint.py`: `spec()`, `roll()` and `render()`.
+- `python docs/art/ape/review.py` writes the boards in `review/`.
+- `python docs/art/ape/test_ape.py` renders every choice. Needs numpy, scipy, pillow and gcc.
+
+Not done: walk and attack animation, Monster Builder and game wiring.
+The first flat-shaded attempt was rejected and is in this branch's history.
