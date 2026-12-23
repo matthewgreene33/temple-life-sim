@@ -213,7 +213,7 @@ func token(name: String, p, sp, t: Dictionary, s: Dictionary):
 		"claim_back":
 			var old: Dictionary = _c().target_of(s, t.get("re", {}))
 			var c: Dictionary = old.get("claim", t.get("claim", {}))
-			return c if c.has("p") and c.get("who", -1) != p.id and not c.p in ["stock", "answer"] else null
+			return c if c.has("p") and c.get("who", -1) != p.id and not c.p in ["stock", "answer", "clue"] else null
 		"proof":
 			for i in range(s.log.size() - 1, -1, -1):
 				for d in s.log[i].line.ideas:
@@ -338,10 +338,15 @@ func token(name: String, p, sp, t: Dictionary, s: Dictionary):
 			for o in ["temple"]:
 				return {"on": o, "ask": ["food", "news", "faith"][posmod(hash([p.id, sim.day(), s.log.size()]), 3)]}
 		"guess":
-			var right: String = Data.row("riddles", t.get("riddle", "")).get("answer", "echo")
-			var wits: float = p.tv("imagination") * 0.6 + p.tv("curiosity") * 0.3
-			var rows := Data.rows("riddles")
-			return {"p": "answer", "who": p.id, "what": right if wits > 0.45 else rows[posmod(hash([p.id, right]), rows.size())].answer}
+			var riddle = t.get("riddle", _c().play.asked_by(s, sp.id))
+			return {"p": "answer", "who": p.id, "what": _c().play.guess(p, sp, riddle)} if riddle != null else null
+		"hint":
+			var clue: String = _c().play.hint(_c().target_of(s, t.re).get("riddle", "")) if t.has("re") else ""
+			return {"p": "clue", "who": p.id, "what": clue} if clue != "" else null
+		"bigger":
+			var dice := RandomNumberGenerator.new()   # its own dice, so looking at the choices changes nothing
+			dice.seed = hash([p.id, sp.id, int(sim.total_minutes), s.log.size()])
+			return _c().play.new_story(p, sp, dice)
 		"friend":
 			var best = null
 			for d in sim.cast:
@@ -661,7 +666,7 @@ func _about_line(p, sp, t: Dictionary, q: Dictionary, s: Dictionary) -> Dictiona
 	var c: Dictionary = said.get("claim", said.get("danger", {}))
 	match str(q.ask):
 		"source", "proof":
-			if not c.has("p") or c.p in ["stock", "answer"]:
+			if not c.has("p") or c.p in ["stock", "answer", "clue"]:
 				return {"i": "justify", "reason": "private"}
 			var out: Dictionary = c.duplicate()
 			var real := facts_source(p, c)
@@ -734,7 +739,7 @@ func _score(row: Dictionary, p, sp, ctx: Dictionary, s: Dictionary, id: String) 
 func _clash(p, s: Dictionary, d: Dictionary) -> bool:
 	for part in ["claim", "mydeed"]:
 		var c: Dictionary = d.get(part, {})
-		if not c.has("p") or c.p in ["stock", "answer"]:
+		if not c.has("p") or c.p in ["stock", "answer", "clue"]:
 			continue
 		var no: bool = c.get("not", false) != (d.i == "deny")
 		for o in s.get("said", {}).get(p.id, []):
@@ -760,6 +765,8 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 		return ["rejoice", "share_back"] if Data.row("feelings", t.feeling).good == 1 else ["sympathize", "sympathy", "share_back"]
 	if t.i == "comfort" and s.log.any(func(r): return r.speaker == p.id and r.line.ideas.any(func(d): return d.i == "share")):
 		return ["thank", "pull_away"]   # they have already opened up
+	if t.i == "ask" and t.topic.get("ask", "") == "hint":
+		return ["give_hint"]
 	if t.i == "gesture" and t.gesture in ["nod", "shrug", "laugh", "groan", "blush"]:
 		return []
 	if t.i == "greet" and s.log.any(func(r): return r.speaker == p.id and r.line.ideas.any(func(d): return d.i == "greet")):
@@ -774,7 +781,10 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 	if asked.get("i", "") == "riddle" and (c.p == "answer" or c.get("what", "") == "dunno"):
 		return ["riddle_right", "riddle_wrong"]
 	if c.p == "answer":
-		return []
+		return ["admire_riddle", "laugh_riddle", "not_a_riddle", "groan"] if _c().play.asked_by(s, sp.id) != null else []
+	if c.p == "clue":
+		var asked_first = _c().play.asked_by(s, sp.id)
+		return ["guess", "give_up"] if asked_first != null else []
 	if c.p == "stock":
 		return {"doubt": ["press_on", "drop_it"], "bluff": ["threaten_back", "drop_it"], "motive": ["no_wrong", "drop_it"],
 			"what": ["press_on", "drop_it"], "suspect": ["no_wrong", "stall"], "easy": ["sympathy", "drop_it"], "unsure": ["cheer"], "stay_away": ["press_on", "drop_it"]}.get(c.what, [])
@@ -815,6 +825,9 @@ func pick(p, sp, t: Dictionary, ref: Dictionary, heard: Dictionary, s: Dictionar
 	if ctx.solution:
 		ctx.riddle_right = t.claim.get("what", "") == _c().facts_answer(s, t)
 		ctx.riddle_wrong = not ctx.riddle_right
+	var riddle = _c().play.asked_by(s, sp.id)
+	ctx.fair_riddle = riddle != null and _c().play.fit(riddle) >= _c().play.FAIR
+	ctx.topped = s.log.filter(func(r): return r.line.ideas.any(func(d): return d.i == "story")).size() > 2
 	ctx.wronged = ctx.get("wronged", false)
 	# A limit is set once; saying it again to somebody silent only sounds broken.
 	ctx.again = int(s.get("rounds", {}).get(p.id, 0)) > 1 or (t.i == "silent" and s.log.any(func(r): return r.speaker == p.id and r.line.ideas.any(func(d): return d.i == "boundary")))

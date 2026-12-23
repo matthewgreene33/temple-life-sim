@@ -1221,6 +1221,10 @@
   ],
   "You sigh so much, the candles go out.": [
    "You fall in love every time somebody hand you a bowl."
+  ],
+  "* told me this one.": [
+   "I have this from *, so half of it is true.",
+   "This is the story of *, not mine."
   ]
  }
 }

@@ -10,6 +10,7 @@ const TONES := ["polite", "warm", "blunt"]
 
 var sim
 var parts: Array = []        # the words of each idea in the line written last
+var segs: Array = []         # the same with the joining words, so they add up to the whole line
 var _said := {}              # phrase -> when it was last said, counted in lines
 var _count := 0
 var _picked: Array = []      # phrases the line written last would use
@@ -100,6 +101,8 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 		return _pick([row.words] + row.get("also", []), [sp.id if sp != null else 0, li.id if li != null else 0, c.what]).trim_suffix(".")
 	if c.p == "answer":
 		return "it is " + str(c.what)
+	if c.p == "clue":
+		return "one more clue: " + str(sim.conversations.play.row("clues", c.what).words)
 	var who := _subject(int(c.who), sp, li, stand_in)
 	var neg: bool = c.get("not", false)
 	var s := ""
@@ -298,7 +301,7 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 	elif d.i == "goodbye" and d.has("meet_again"):
 		rows = it.meet
 	elif d.i == "inform":
-		var bare: bool = d.claim.p in ["stock", "answer"]
+		var bare: bool = d.claim.p in ["stock", "answer", "clue"]
 		if d.get("secret", false):
 			rows = it.secret
 		elif not bare and int(d.claim.get("who", -1)) != (sp.id if sp != null else -1):
@@ -350,6 +353,8 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		text += " %s is my witness." % cap(name(int(d.witness), sp, li))
 	if d.has("for") and d.i == "introduce":
 		text += " " + reason_for(d.for, sp, sim.by_id.get(int(d.person)), "introduce")
+	if d.has("heard"):
+		text = vary("* told me this one.".replace("*", cap(name(int(d.heard), sp, li)))) + " " + text
 	if d.get("secret", false):
 		text += " " + vary("Keep this between us.")
 	if d.has("behalf") and int(d.behalf) != (owner.id if owner != null else -1):
@@ -455,8 +460,9 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 				kind = "you" if int(t.who) == li.id else ("me" if int(t.who) == sp.id else "who")
 			return _pick(jokes[kind], [sp.id, kind]).replace("{name}", sim.by_id[int(t.who)].short_name() if t.has("who") else "").replace("{what}", topic_name(t.get("what", "")))
 		"memory":
-			return told(str(d.memory.text)) + (" And also there was a dragon." if d.get("embroider", false) else "")
-		"riddle": return Data.row("riddles", d.riddle).words
+			var play = sim.conversations.play
+			return (told(str(d.memory.text)) if d.memory.has("text") else play.tale(d.memory, sp, li)) + play.extra(d, sp, li)
+		"riddle": return sim.conversations.play.riddle_words(d.riddle)
 		"wager": return Data.row("wagers", d.wager).words
 		"cause", "plan", "motion":
 			var list: String = {"cause": "causes", "plan": "plans", "motion": "motions"}[key]
@@ -521,7 +527,7 @@ func told(text: String) -> String:
 ## The whole line: up to three ideas and the words that join them.
 func line(l: Dictionary, sp, li) -> String:
 	var joins: Dictionary = Data.file("words").join
-	var out := ""
+	segs = []
 	var before := ""
 	_picked.clear()
 	parts = []
@@ -532,15 +538,16 @@ func line(l: Dictionary, sp, li) -> String:
 		if before == "greet":
 			join = "greet"
 		before = d.i
-		if out == "":
-			out = words
+		if segs.is_empty():
+			segs.append(words)
 		elif join == "greet":
-			out += " " + words
+			segs.append(" " + words)
 		elif join == "if":
-			out = out.trim_suffix(".") + joins["if"] + cap_low(words)
+			segs[-1] = segs[-1].trim_suffix(".")
+			segs.append(joins["if"] + cap_low(words))
 		else:
-			out += joins.get(join, " ") + (words if words.begins_with("I ") or words.begins_with("I’") or join == "else" else cap_low(words) if not _starts_with_name(words) else words)
-	return out
+			segs.append(joins.get(join, " ") + (words if words.begins_with("I ") or words.begins_with("I’") or join == "else" else cap_low(words) if not _starts_with_name(words) else words))
+	return "".join(PackedStringArray(segs))
 
 
 func _starts_with_name(t: String) -> bool:

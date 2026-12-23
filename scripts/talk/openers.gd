@@ -245,10 +245,18 @@ func idle(a, b) -> Array:
 	var memories: Array = c.pieces._memories(a)
 	memories = memories.filter(func(m): return not b.mind.beliefs.has(c.hearing.story_key(a, m[1].text)))   # not the same tale twice
 	if not memories.is_empty():
-		put.call(0.25 * a.tv("sociability") + 0.2 * a.tv("imagination"), one({"i": "story", "memory": memories[c.rng.randi_range(0, memories.size() - 1)][1]}))
+		var tale := {"i": "story", "memory": memories[c.rng.randi_range(0, memories.size() - 1)][1]}
+		if a.tv("imagination") > 0.55 and a.tv("honesty") < 0.6:
+			tale.embroider = c.play._embellishment(a, b, c.rng)
+		put.call(0.25 * a.tv("sociability") + 0.2 * a.tv("imagination"), one(tale))
+	if a.tv("imagination") > 0.5 and a.tv("humour") > 0.4:
+		put.call(0.35 * a.tv("imagination"), one({"i": "story", "memory": c.play.new_story(a, b, c.rng)}))
+	var heard: Dictionary = c.play.retell(a, b, c.rng)
+	if not heard.is_empty():
+		put.call(0.7 * a.tv("sociability"), one(heard))
 	# Play.
 	put.call(0.7 * maxf(0.0, a.tv("humour") - 0.3), one({"i": "joke", "target": {"k": "food"} if posmod(a.id + sim.day(), 2) == 0 else {"k": "person", "who": a.id}}))
-	put.call(0.4 * maxf(0.0, a.tv("imagination") - 0.4), one({"i": "riddle", "riddle": Data.rows("riddles")[posmod(hash([a.id, sim.day()]), Data.rows("riddles").size())].id}))
+	put.call(0.4 * maxf(0.0, a.tv("imagination") - 0.4), one({"i": "riddle", "riddle": c.play.new_riddle(a, b, c.rng) if c.rng.randf() < 0.6 else Data.rows("riddles")[posmod(hash([a.id, sim.day()]), Data.rows("riddles").size())].id}))
 	if warm > 0.15:
 		put.call(0.6 * maxf(0.0, a.tv("humour") - 0.35), one({"i": "tease", "flaw": c.answers.flaw(b)}, 1))
 	if a.coins > 0 and b.coins > 0:

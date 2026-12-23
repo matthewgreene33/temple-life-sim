@@ -23,6 +23,7 @@ const FREE := ["", "look", "sit", "read", "wander", "train"]
 var sim
 var rng := RandomNumberGenerator.new()   # talk rolls its own dice, so chatting never shifts the rest of the Season
 var facts
+var play                       # made-up riddles and stories
 var words
 var pieces
 var deeds
@@ -58,6 +59,7 @@ func _init(temple) -> void:
 	facts = preload("res://scripts/talk/facts.gd").new(sim)
 	words = preload("res://scripts/talk/words.gd").new(sim)
 	pieces = preload("res://scripts/talk/pieces.gd").new(sim, facts, words)
+	play = preload("res://scripts/talk/play.gd").new(sim)
 	deeds = preload("res://scripts/talk/deeds.gd").new(sim)
 	hearing = preload("res://scripts/talk/hearing.gd").new(sim)
 	answers = preload("res://scripts/talk/answers.gd").new(sim)
@@ -240,7 +242,11 @@ func target_of(s: Dictionary, re) -> Dictionary:
 ## The solution of the riddle that something was an answer to, or "".
 func facts_answer(s: Dictionary, t: Dictionary) -> String:
 	var asked: Dictionary = target_of(s, t.re) if t.has("re") else {}
-	return str(Data.row("riddles", asked.riddle).answer) if asked.get("i", "") == "riddle" else ""
+	if asked.get("i", "") == "riddle":
+		return play.answer_word(asked.riddle)
+	# A guess made after a hint answers the hint.
+	var riddle = play.asked_by(s, owner_of(s, t.re)) if asked.get("claim", {}).get("p", "") == "clue" else null
+	return play.answer_word(riddle) if riddle != null else ""
 
 
 func owner_of(s: Dictionary, re) -> int:
@@ -268,37 +274,57 @@ func hanging(p, s: Dictionary) -> Array:
 	return out
 
 
-## Lines that could be marked: a lie, a bluff, flattery or an empty promise, as the speaker knows it.
+## What in a line is not straight, as the speaker knows it: one row for each idea, each a list of
+## [tag, why]. Only the speaker ever sees this.
+func idea_marks(line: Dictionary, sp, li) -> Array:
+	return line.ideas.map(func(d): return _marks_of(d, sp, li))
+
+
+func _marks_of(d: Dictionary, sp, li) -> Array:
+	var mean: bool = d.get("mean", true)
+	for part in ["claim", "mydeed", "mine", "danger"]:
+		if d.has(part) and d[part].has("p") and not d.i in ["check", "interrogate"]:
+			var c: Dictionary = d[part]
+			if d.i == "deny":
+				c = c.duplicate()
+				c["not"] = not c.get("not", false)
+				c.erase("src")
+			if facts.is_lie(sp, c, mean):
+				return [["LIE", _why_lie(sp, c)]]
+	if d.has("behalf") and not errands.jobs.any(func(j): return j.by == sp.id and j.asker == int(d.behalf) and j.who == li.id and j.msg.i == d.i):
+		return [["LIE", "%s did not ask you to say this." % sim.by_id[int(d.behalf)].short_name()]]
+	var proof: String = d.get("proof", {}).get("k", "")
+	if proof == "saw" and d.has("claim") and not facts._saw(sp, d.claim):
+		return [["LIE", "You did not see it yourself."]]
+	if proof == "item" and not facts.holds(sp, d.proof.name):
+		return [["LIE", "You do not have the %s." % d.proof.name]]
+	if d.i == "threaten" and (not mean or (d.harm.h == "claim" and facts.knows(sp, d.harm.claim) < 0.6)):
+		return [["BLUFF", "You do not mean to do it." if not mean else "You have nothing to tell."]]
+	if d.i == "praise" and (not mean or (d["for"].f == "claim" and facts.knows(sp, d["for"].claim) < 0.6)):
+		return [["FLATTERY", "You do not mean it." if not mean else "You do not know that they did this."]]
+	if not mean:
+		return [["EMPTY PROMISE", "You do not plan to do it."] if d.i in ["promise", "swear", "accept", "offer", "bargain", "invite"] else ["NOT MEANT", "You chose not to mean it."]]
+	if d.i == "story" and play.is_tall(d):
+		return [["TALL TALE", "Made up for fun. Nobody will call you a liar for it."]]
+	return []
+
+
+func _why_lie(sp, c: Dictionary) -> String:
+	if c.who == sp.id:
+		return "You chose not to mean it." if c.p in facts.INNER else "You know this is not so."
+	match str(c.get("src", "")).get_slice(":", 0):
+		"saw": return "You did not see this with your own eyes."
+		"told": return "They never told you this."
+		"think", "think_lie": return "You know better."
+	return "You know this is not so." if facts.knows(sp, c) <= -0.6 else "You do not know this. You made it up."
+
+
 func marks(line: Dictionary, sp, li) -> Array:
 	var out := []
-	for d in line.ideas:
-		var tag := ""
-		var mean: bool = d.get("mean", true)
-		for part in ["claim", "mydeed", "mine", "danger"]:
-			if d.has(part) and d[part].has("p") and not d.i in ["check", "interrogate"]:
-				var c: Dictionary = d[part]
-				if d.i == "deny":
-					c = c.duplicate()
-					c["not"] = not c.get("not", false)
-					c.erase("src")
-				if facts.is_lie(sp, c, mean):
-					tag = "LIE"
-		if d.get("proof", {}).get("k", "") == "saw" and d.has("claim") and not facts._saw(sp, d.claim) or d.get("proof", {}).get("k", "") == "item" and not facts.holds(sp, d.proof.name):
-			tag = "LIE"
-		if d.i == "threaten" and (not mean or (d.harm.h == "claim" and facts.knows(sp, d.harm.claim) < 0.6)):
-			tag = "BLUFF"
-		if d.i == "praise" and (not mean or (d["for"].f == "claim" and facts.knows(sp, d["for"].claim) < 0.6)):
-			tag = "FLATTERY"
-		if not mean and tag == "":
-			tag = "EMPTY PROMISE" if d.i in ["promise", "swear", "accept", "offer", "bargain", "invite"] else "NOT MEANT"
-		if d.i == "share" and mean and facts.knows(sp, {"p": "feels", "who": sp.id, "what": d.feeling}) < 0.0:
-			tag = "LIE"
-		if d.get("embroider", false):
-			tag = "LIE"
-		if d.has("behalf") and not errands.jobs.any(func(j): return j.by == sp.id and j.asker == int(d.behalf) and j.who == li.id and j.msg.i == d.i):
-			tag = "LIE"
-		if tag != "" and not tag in out:
-			out.append(tag)
+	for row in idea_marks(line, sp, li):
+		for m in row:
+			if not m[0] in out:
+				out.append(m[0])
 	return out
 
 
@@ -314,6 +340,8 @@ func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 		rec.text = words.voiced(sp, rec.text, rec.n)
 	else:
 		rec.marks = marks(line, sp, li)
+		rec.segs = words.segs
+		rec.idea_marks = idea_marks(line, sp, li)
 		cooldowns[_pair(sp, li)] = sim.total_minutes + COOLDOWN
 	s.log.append(rec)
 	s.said_at = sim.total_minutes
@@ -425,7 +453,7 @@ func _reasons(t: Dictionary, asker, s: Dictionary) -> void:
 			if d == t:
 				if t.has("reason"):
 					t.act.why = {"i": "justify", "reason": t.reason}
-			elif (d.i == "inform" and d.claim.get("who", -1) == asker.id and not d.claim.p in ["stock", "answer"]) or d.i == "share" or (d.i == "justify" and d.reason != "private"):
+			elif (d.i == "inform" and d.claim.get("who", -1) == asker.id and not d.claim.p in ["stock", "answer", "clue"]) or d.i == "share" or (d.i == "justify" and d.reason != "private"):
 				t.act.why = d.duplicate(true)
 				t.act.hush = t.act.hush or d.get("secret", false)
 

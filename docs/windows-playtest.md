@@ -23,7 +23,10 @@ Start a fresh Season for the new behavior. Saves use input replay, so an old sav
 - [ ] Open Talk To on somebody. Choose **Find out**, then **Ask**, then a topic. Change the tone and check that the preview changes. Nothing happens until **Say it**. The transcript should match the preview.
 - [ ] Ask somebody to carry a dinner invitation: **Get action**, **Request**, **Carry a message to somebody**. The messenger should walk over and deliver it. They come back with the answer.
 - [ ] Join two ideas with **+ Another idea**, such as a piece of news and a request. The reply should deal with both.
-- [ ] Tell somebody a false story about another disciple. The preview is marked **[LIE]**. The person hearing it sees no mark. They may believe it, doubt it or ask how you know.
+- [ ] Tell somebody a false story about another disciple. Only the untrue part of the preview is marked **[LIE]**, with the reason below it. The person hearing it sees no mark. They may believe it, doubt it or ask how you know.
+- [ ] Say that you are happy. It should never be marked as a lie.
+- [ ] Choose **Play**, then **Riddle**, then **Make up my own…**. Pick an answer and clues. Clues with a ✓ fit the answer, and the others are for nonsense. See what they guess.
+- [ ] Tell a story you made up. Add up to three embellishments. Press **Surprise me** a few times. Somebody who liked it may tell it to others later.
 - [ ] Promise to clean a room, then skip it. The other person should remember.
 - [ ] Refuse to answer an accusation. Say something unrelated and watch how it is taken.
 - [ ] With another disciple in earshot, whisper to an adjacent partner. Repeat something different loudly. Only the loud line should be remembered by the bystander.

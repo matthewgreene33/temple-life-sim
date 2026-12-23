@@ -28,6 +28,7 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 | `data/talk/pieces.json` | What can go in a part: feelings, reasons, harms, deadlines and so on |
 | `data/talk/replies.json` | Quick answers, with the traits and feelings that make a disciple pick each one |
 | `data/talk/words.json` | Phrasings for each intent |
+| `data/talk/play.json` | Parts for made-up riddles and stories, and the embellishments |
 | `scripts/social/conversation.gd` | Sessions, turns, who joins, who overhears. `say()` is the only way anything is said |
 | `scripts/talk/pieces.gd` | What this speaker may put in each part. Player and disciples are checked against the same list |
 | `scripts/talk/facts.gd` | Claims: what people know, how they know it, whether it is true |
@@ -37,13 +38,16 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 | `scripts/talk/openers.gd` | Why a disciple starts talking |
 | `scripts/talk/deeds.gd` | What a yes turns into: coins, tasks, meetings, promises |
 | `scripts/talk/errands.gd` | Messages carried by somebody else, and agreed dinners |
+| `scripts/talk/play.gd` | Riddles, stories and embellishments people make up: guessing, judging, retelling, "Surprise me" |
 | `scripts/ui/conversation_panel.gd` | The window |
 
 ## Rules to keep
 
 - **Saying is not doing.** Asking for a coin moves no coin. Only `deeds.commit()` carries out a yes.
 - **Everybody uses the same pieces.** A disciple cannot say something the player could not build by hand, and a quick answer is an ordinary line.
-- **Lies are built like truths.** The preview marks the player's own lie. The listener gets no mark and has to judge it.
+- **Lies are built like truths.** The preview colours only the untrue part of the player's line and says why. The listener gets no mark and has to judge it.
+- **The player decides what they feel.** Sharing a feeling is never a lie unless the player chooses not to mean it.
+- **A tall tale is not a lie.** Made-up stories and embellishments get their own mark, and nobody holds them against the teller as a lie.
 - **Nothing tells the speaker whether it worked.** They find out from what people do and say.
 - **Nobody knows what they did not see or hear.** A claim carries its source, and passing it on adds "so-and-so told me".
 - **People hiding nearby are not shown** in the list of who is around.

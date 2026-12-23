@@ -8,6 +8,7 @@ const PortraitSlot = preload("res://scripts/ui/portrait_slot.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Pieces = preload("res://scripts/talk/pieces.gd")
 const LIE := Color("#ff9d6b")
+const TALL := Color("#9fd3c7")
 const SOFT := Color(1, 1, 1, 0.6)
 const ONE_TAP := ["accept", "refuse", "gesture", "silent", "goodbye", "greet"]
 const TONES := ["Polite", "Warm", "Blunt"]
@@ -27,7 +28,9 @@ var _quick: VBoxContainer
 var _build: VBoxContainer
 var _scroll: ScrollContainer
 var _foot: VBoxContainer
-var _preview: Label
+var _preview: RichTextLabel
+var _why: Label
+var _dice := RandomNumberGenerator.new()   # for "Surprise me". The line it makes is what gets saved
 var _say: Button
 var _leave: Button
 var _walk: Button
@@ -88,8 +91,12 @@ func _ready() -> void:
 	_scroll.add_child(_build)
 	_foot = VBoxContainer.new()
 	column.add_child(_foot)
-	_preview = _wrapped("", 16, Style.PAPER)
+	_preview = Style.rich()
+	_preview.fit_content = true
+	_preview.scroll_active = false
 	_foot.add_child(_preview)
+	_why = _wrapped("", 13, SOFT)
+	_foot.add_child(_why)
 	_say = _button("Say it", _on_say)
 	_say.custom_minimum_size.y = 38
 	_foot.add_child(_say)
@@ -167,9 +174,11 @@ func refresh() -> void:
 		var mine: bool = r.speaker == mode.player.id
 		var to_other: bool = int(r.to) != (other.id if mine else mode.player.id) and int(r.to) >= 0
 		_words(("You" if mine else mode.sim.by_id[r.speaker].short_name()) + (" to %s" % mode.sim.by_id[int(r.to)].short_name() if to_other and int(r.to) != mode.player.id else "") + "  ", Style.GOLD)
-		if not r.get("marks", []).is_empty():
-			_words("[%s] " % ", ".join(PackedStringArray(r.marks)), LIE)
-		_words(r.text + "\n", Style.PAPER)
+		if r.get("marks", []).is_empty():
+			_words(r.text + "\n", Style.PAPER)
+		else:
+			_marked(_transcript, r.segs, r.idea_marks)
+			_words("\n", Style.PAPER)
 	_transcript.custom_minimum_size.y = clampf(12.0 + 23.0 * maxi(s.log.size(), 1), 40.0, clampf(get_viewport_rect().size.y * 0.24, 90.0, 230.0))
 	_fill_quick(done)
 	_scroll.visible = not done
@@ -178,6 +187,15 @@ func refresh() -> void:
 		_fill_builder()
 	else:
 		_leave.grab_focus()
+
+
+## A line of the player's with only the crooked parts coloured, each under its own tag.
+func _marked(box: RichTextLabel, segs: Array, marks: Array) -> void:
+	for k in segs.size():
+		var tag: String = marks[k][0][0] if not marks[k].is_empty() else ""
+		box.push_color(Style.PAPER if tag == "" else (TALL if tag == "TALL TALE" else LIE))
+		box.add_text(segs[k] if tag == "" else "%s[%s] %s" % [" " if k > 0 else "", tag, segs[k].strip_edges(true, false)])
+		box.pop()
 
 
 func _words(text: String, color: Color) -> void:
@@ -207,8 +225,9 @@ func _fill_quick(done: bool) -> void:
 		var whole := {"ideas": [r.idea], "tone": r.tone, "volume": 1, "all": false}
 		var b := _button(r.label, _take_shortcut.bind(r))
 		b.tooltip_text = _talk().preview(whole, _listener())
-		if not _talk().marks(whole, mode.player, _listener()).is_empty():
-			b.add_theme_color_override("font_color", LIE)
+		var tags: Array = _talk().marks(whole, mode.player, _listener())
+		if not tags.is_empty():
+			b.add_theme_color_override("font_color", TALL if tags == ["TALL TALE"] else LIE)
 		row.add_child(b)
 
 
@@ -253,6 +272,10 @@ func _fill_builder() -> void:
 		if ideas.size() < 3 and at < ideas.size() and talk.problem(line, li) == "":
 			tabs.add_child(_button("+ Another idea", _open_idea.bind(ideas.size())))
 		if at < ideas.size():
+			if ideas[at].i in ["riddle", "story"]:
+				var lucky := _button("Surprise me", _surprise)
+				lucky.tooltip_text = "Make one up at random. You can change any part of it."
+				tabs.add_child(lucky)
 			tabs.add_child(_button("Remove", _remove_idea))
 	var d: Dictionary = ideas[at] if at < ideas.size() else {}
 	var hanging: Array = talk.hanging(p, talk.active)
@@ -272,7 +295,7 @@ func _fill_builder() -> void:
 				rows.append(["%s: %s" % [mode.sim.by_id[h.who].short_name(), h.words], h.re])
 			_choice("What it answers", rows, d.get("re"), _set_answering, true, true)
 		for f in pieces.fields(d, p, li, target):
-			_choice(f.label, f.rows, f.value, _set_piece.bind(f.path), true, false, Callable() if f.needed or f.path.size() > 1 or f.path == ["mean"] else _set_piece.bind(null, f.path))
+			_choice(f.label, f.rows, f.value, _set_piece.bind(f.path), true, not f.rows.is_empty() and f.rows[0][1] == null, Callable() if f.needed or f.value == null or f.path.size() > 1 or f.path == ["mean"] else _set_piece.bind(null, f.path))
 		var more: Array = pieces.extras(d, p, li)
 		if not more.is_empty():
 			var add := MenuButton.new()
@@ -294,7 +317,7 @@ func _fill_builder() -> void:
 		var whom: Array = people.map(func(o): return ["To " + o.short_name(), o.id]) + [["To everybody here", -1]]
 		_select(how, whom, -1 if line.all else li.id, _set_listener)
 	_show_preview()
-	_scroll.custom_minimum_size.y = clampf(_build.get_combined_minimum_size().y, 60.0, clampf(get_viewport_rect().size.y * 0.36, 120.0, 340.0))
+	_scroll.custom_minimum_size.y = clampf(_build.get_combined_minimum_size().y, 60.0, clampf(get_viewport_rect().size.y * 0.42, 120.0, 400.0))
 
 
 func _pairs(names: Array) -> Array:
@@ -307,8 +330,21 @@ func _pairs(names: Array) -> Array:
 func _show_preview() -> void:
 	var wrong: String = "" if line.ideas.is_empty() else _talk().problem(line, _listener())
 	var text: String = "" if line.ideas.is_empty() or wrong != "" else _talk().preview(line, _listener())
-	_preview.text = text if text != "" else (wrong if wrong != "" else "Choose what you do, or tap a quick answer.")
-	_preview.add_theme_color_override("font_color", SOFT if text == "" else (LIE if text.begins_with("[") else Style.PAPER))
+	_preview.clear()
+	_why.text = ""
+	if text == "":
+		_preview.push_color(SOFT)
+		_preview.add_text(wrong if wrong != "" else "Choose what you do, or tap a quick answer.")
+		_preview.pop()
+	else:
+		var marks: Array = _talk().idea_marks(line, mode.player, _listener())
+		_marked(_preview, _talk().words.segs, marks)
+		var reasons := []
+		for m in marks:
+			if not m.is_empty() and not m[0][1] in reasons:
+				reasons.append(m[0][1])
+		_why.text = " ".join(PackedStringArray(reasons))
+	_why.visible = _why.text != ""
 	_say.disabled = text == ""
 
 
@@ -357,6 +393,11 @@ func _select(row: HBoxContainer, rows: Array, value, chosen: Callable, none_ok :
 func _open_idea(k: int) -> void:
 	at = k
 	group = Data.intent(line.ideas[k].i).group if k < line.ideas.size() else ""
+	redraw()
+
+
+func _surprise() -> void:
+	line.ideas[at] = _talk().play.surprise(line.ideas[at], mode.player, _listener(), _dice)
 	redraw()
 
 

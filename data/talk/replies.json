@@ -1941,24 +1941,23 @@
    ]
   },
   "top_it": {
-   "label": "Top it",
-   "stance": "push",
+   "label": "Tell a bigger one",
+   "stance": "help",
    "idea": {
-    "i": "boast",
-    "mine": "$my_good"
+    "i": "story",
+    "memory": "$bigger"
    },
-   "base": 0.0,
+   "base": 0.1,
    "traits": {
-    "pride": 0.6
-   },
-   "rel": {
-    "aff": -0.1
+    "pride": 0.4,
+    "imagination": 0.4
    },
    "need": [
-    "my_good"
+    "tall",
+    "liked"
    ],
    "no": [
-    "again"
+    "topped"
    ]
   },
   "be_shocked": {
@@ -2653,6 +2652,106 @@
    "no": [
     "again"
    ]
+  },
+  "amazed": {
+   "label": "Believe every word",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "amazed"
+    }
+   },
+   "base": 0.6,
+   "traits": {
+    "imagination": 0.4
+   },
+   "need": [
+    "swallowed"
+   ]
+  },
+  "tall_no": {
+   "label": "Say it never happened",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "tall"
+    }
+   },
+   "base": 0.45,
+   "traits": {
+    "humour": -0.2,
+    "honesty": 0.2
+   },
+   "need": [
+    "tall"
+   ],
+   "no": [
+    "swallowed"
+   ]
+  },
+  "admire_riddle": {
+   "label": "Admire the riddle",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "clever"
+    }
+   },
+   "base": 0.6,
+   "traits": {
+    "curiosity": 0.2
+   },
+   "need": [
+    "fair_riddle"
+   ]
+  },
+  "not_a_riddle": {
+   "label": "Say it makes no sense",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "nonsense"
+    }
+   },
+   "base": 0.4,
+   "traits": {
+    "humour": -0.1
+   },
+   "no": [
+    "fair_riddle"
+   ]
+  },
+  "laugh_riddle": {
+   "label": "Laugh at it",
+   "stance": "help",
+   "idea": {
+    "i": "gesture",
+    "gesture": "laugh"
+   },
+   "base": 0.2,
+   "traits": {
+    "humour": 0.7
+   },
+   "no": [
+    "fair_riddle"
+   ]
+  },
+  "give_hint": {
+   "label": "Give a hint",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": "$hint"
+   },
+   "base": 1.0
   }
  }
 }
