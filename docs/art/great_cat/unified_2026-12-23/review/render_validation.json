@@ -1,0 +1,401 @@
+{
+  "rendered": [
+    {
+      "stem": "review_Tiger_battle",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "review_Tiger_profile",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        258,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "review_Tiger_up",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        35,
+        172,
+        182
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "review_Tiger_down",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        48,
+        172,
+        160
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "review_N01_battle",
+      "backend": "cpu",
+      "bbox": [
+        102,
+        48,
+        226,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "review_N01_profile",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        60,
+        246,
+        140
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "review_N01_down",
+      "backend": "cpu",
+      "bbox": [
+        126,
+        28,
+        191,
+        160
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "review_N03_battle",
+      "backend": "cpu",
+      "bbox": [
+        100,
+        66,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "review_N01_up",
+      "backend": "cpu",
+      "bbox": [
+        105,
+        35,
+        170,
+        162
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "review_N02_profile",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        50,
+        261,
+        140
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "review_N02_down",
+      "backend": "cpu",
+      "bbox": [
+        127,
+        29,
+        184,
+        160
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "review_N02_up",
+      "backend": "cpu",
+      "bbox": [
+        112,
+        29,
+        169,
+        166
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "review_N03_up",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        43,
+        172,
+        184
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "review_N02_battle",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        57,
+        225,
+        148
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "review_N03_profile",
+      "backend": "cpu",
+      "bbox": [
+        80,
+        64,
+        258,
+        140
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "review_N03_down",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        49,
+        172,
+        161
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "review_N04_down",
+      "backend": "cpu",
+      "bbox": [
+        127,
+        17,
+        169,
+        160
+      ],
+      "primitive_count": 125
+    },
+    {
+      "stem": "review_F01_down",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        37,
+        183,
+        160
+      ],
+      "primitive_count": 147
+    },
+    {
+      "stem": "review_F01_battle",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        222,
+        148
+      ],
+      "primitive_count": 147
+    },
+    {
+      "stem": "review_N04_battle",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        53,
+        219,
+        148
+      ],
+      "primitive_count": 125
+    },
+    {
+      "stem": "review_N04_profile",
+      "backend": "cpu",
+      "bbox": [
+        68,
+        48,
+        285,
+        140
+      ],
+      "primitive_count": 125
+    },
+    {
+      "stem": "review_F01_up",
+      "backend": "cpu",
+      "bbox": [
+        113,
+        36,
+        172,
+        169
+      ],
+      "primitive_count": 147
+    },
+    {
+      "stem": "review_N04_up",
+      "backend": "cpu",
+      "bbox": [
+        127,
+        24,
+        169,
+        183
+      ],
+      "primitive_count": 125
+    },
+    {
+      "stem": "review_F01_profile",
+      "backend": "cpu",
+      "bbox": [
+        72,
+        51,
+        257,
+        140
+      ],
+      "primitive_count": 147
+    },
+    {
+      "stem": "review_F03_battle",
+      "backend": "cpu",
+      "bbox": [
+        100,
+        67,
+        187,
+        148
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "review_F03_profile",
+      "backend": "cpu",
+      "bbox": [
+        69,
+        59,
+        258,
+        140
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "review_F03_down",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        49,
+        172,
+        161
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "review_F03_up",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        34,
+        172,
+        184
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "review_F02_down",
+      "backend": "cpu",
+      "bbox": [
+        105,
+        22,
+        173,
+        161
+      ],
+      "primitive_count": 626
+    },
+    {
+      "stem": "review_F02_battle",
+      "backend": "cpu",
+      "bbox": [
+        100,
+        41,
+        187,
+        148
+      ],
+      "primitive_count": 626
+    },
+    {
+      "stem": "review_F02_profile",
+      "backend": "cpu",
+      "bbox": [
+        69,
+        54,
+        252,
+        140
+      ],
+      "primitive_count": 626
+    },
+    {
+      "stem": "review_F02_up",
+      "backend": "cpu",
+      "bbox": [
+        123,
+        32,
+        191,
+        163
+      ],
+      "primitive_count": 626
+    },
+    {
+      "stem": "review_F04_battle",
+      "backend": "cpu",
+      "bbox": [
+        100,
+        48,
+        187,
+        148
+      ],
+      "primitive_count": 139
+    },
+    {
+      "stem": "review_F04_down",
+      "backend": "cpu",
+      "bbox": [
+        106,
+        30,
+        172,
+        161
+      ],
+      "primitive_count": 139
+    },
+    {
+      "stem": "review_F04_profile",
+      "backend": "cpu",
+      "bbox": [
+        80,
+        58,
+        247,
+        140
+      ],
+      "primitive_count": 139
+    },
+    {
+      "stem": "review_F04_up",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        42,
+        190,
+        162
+      ],
+      "primitive_count": 139
+    }
+  ],
+  "errors": []
+}

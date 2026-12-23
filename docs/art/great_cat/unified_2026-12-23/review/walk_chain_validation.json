@@ -1,0 +1,22 @@
+{
+  "tiger": {
+    "24_frame_max_bone_length_delta": 1.4210854715202004e-14,
+    "max_joint_delta_per_frame": 4.389895279299349
+  },
+  "lion": {
+    "24_frame_max_bone_length_delta": 1.4210854715202004e-14,
+    "max_joint_delta_per_frame": 4.38094572031387
+  },
+  "jaguar": {
+    "24_frame_max_bone_length_delta": 1.0658141036401503e-14,
+    "max_joint_delta_per_frame": 4.535977849140741
+  },
+  "cougar": {
+    "24_frame_max_bone_length_delta": 1.4210854715202004e-14,
+    "max_joint_delta_per_frame": 4.419157056466495
+  },
+  "cheetah": {
+    "24_frame_max_bone_length_delta": 1.7763568394002505e-14,
+    "max_joint_delta_per_frame": 4.5981330842657995
+  }
+}

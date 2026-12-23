@@ -1,0 +1,9 @@
+Review 13 common lion rig. Run with Python 3.12, numpy scipy pillow.
+On Windows from reference run build.bat with VS 2022 Community. On Linux compile reference/raymarch.c as reference/raymarch.so per README.md.
+From the package root create an empty renders folder, then run
+python -X utf8 match.py base
+python -X utf8 match.py dot
+python -X utf8 match.py codex
+python board.py
+The board font uses Windows Segoe UI Bold. Substitute a local font on Linux.
+identity_materials.py supplies the lion selection and 1.14 width from polish_run. Other species are not registered here. Dot guardian source + Review 13, natural palette, adjusted accessory colors. Review 13 eye and claw sockets differ from the earlier manifest. The unmodified upstream review scripts are included for context, use match.py for this comparison.

@@ -1,0 +1,577 @@
+{
+  "rendered": [
+    {
+      "stem": "part_eyes_sea_glass",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_gold_slit",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_copper",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_jade_slit",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_amber",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_ice_blue",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_green",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_ruby",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_long",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        271,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_pale",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_drooping",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        258,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_eclipse",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_low_sweep",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        243,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_eyes_moon",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 113
+    },
+    {
+      "stem": "part_eyes_void",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        61,
+        172,
+        140
+      ],
+      "primitive_count": 113
+    },
+    {
+      "stem": "part_tail_side_sweep",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        257,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_upturned",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        247,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_level_curve",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        261,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_thick",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        257,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_raised_hook",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        246,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_bobtail",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        215,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_mane_cascading",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 158
+    },
+    {
+      "stem": "part_mane_none",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tail_whip",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        281,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_cheek_tiger_ruff",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "part_mane_short_crest",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "part_mane_windswept",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 128
+    },
+    {
+      "stem": "part_mane_royal_bib",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 123
+    },
+    {
+      "stem": "part_cheek_none",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_cheek_long_cheek",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "part_mane_temple_curls",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 622
+    },
+    {
+      "stem": "part_tuft_brush",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        263,
+        140
+      ],
+      "primitive_count": 119
+    },
+    {
+      "stem": "part_cheek_split_ruff",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "part_tuft_lion",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        261,
+        140
+      ],
+      "primitive_count": 119
+    },
+    {
+      "stem": "part_tuft_spear",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        262,
+        140
+      ],
+      "primitive_count": 119
+    },
+    {
+      "stem": "part_cheek_beard",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "part_tuft_fan",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        262,
+        140
+      ],
+      "primitive_count": 119
+    },
+    {
+      "stem": "part_accessories_none",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_tuft_none",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        258,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "part_accessories_foo_brows",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 177
+    },
+    {
+      "stem": "part_accessories_foo_whiskers",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 173
+    },
+    {
+      "stem": "part_accessories_foo_nose",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "part_accessories_guardian_bell",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "part_accessories_foo_face",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 241
+    },
+    {
+      "stem": "part_accessories_limb_scrolls",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 223
+    },
+    {
+      "stem": "part_accessories_horns",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 133
+    },
+    {
+      "stem": "part_accessories_dorsal_spines",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        61,
+        187,
+        148
+      ],
+      "primitive_count": 122
+    },
+    {
+      "stem": "part_accessories_guardian_collar",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 314
+    },
+    {
+      "stem": "part_accessories_crown",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 120
+    },
+    {
+      "stem": "part_accessories_ankle_guards",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 123
+    },
+    {
+      "stem": "part_living_ink",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        62,
+        258,
+        140
+      ],
+      "primitive_count": 127
+    },
+    {
+      "stem": "part_accessories_guardian_set",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        64,
+        187,
+        148
+      ],
+      "primitive_count": 553
+    }
+  ],
+  "errors": []
+}

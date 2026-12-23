@@ -1,0 +1,426 @@
+{
+  "cats": {
+    "R01": {
+      "chest": "cheetah",
+      "waist": "cheetah",
+      "hind": "cheetah",
+      "neck": "cheetah",
+      "legs": "cheetah",
+      "paws": "cougar",
+      "head": "cheetah",
+      "jaw": "natural",
+      "ears": "swept",
+      "eyes": "amber",
+      "tail": "long",
+      "coat": "russet",
+      "pattern": "clouded",
+      "pattern_material": "charcoal",
+      "face": "cheetah",
+      "tail_markings": "rings_tip",
+      "fur": "short",
+      "mane": "none",
+      "cheek": "none",
+      "tuft": "none",
+      "accessories": "none",
+      "mane_material": "mane_brown",
+      "accessory_material": "bronze",
+      "seed": 30
+    },
+    "R02": {
+      "chest": "tiger",
+      "waist": "cheetah",
+      "hind": "cheetah",
+      "neck": "cheetah",
+      "legs": "tiger",
+      "paws": "jaguar",
+      "head": "jaguar",
+      "jaw": "broad",
+      "ears": "compact",
+      "eyes": "gold_slit",
+      "tail": "drooping",
+      "coat": "cream",
+      "pattern": "leopard_rosettes",
+      "pattern_material": "charcoal",
+      "face": "plain",
+      "tail_markings": "rings_tip",
+      "fur": "short",
+      "mane": "cascading",
+      "cheek": "tiger_ruff",
+      "tuft": "none",
+      "accessories": "none",
+      "mane_material": "mane_brown",
+      "accessory_material": "bronze",
+      "seed": 34
+    },
+    "R03": {
+      "chest": "jaguar",
+      "waist": "jaguar",
+      "hind": "cougar",
+      "neck": "jaguar",
+      "legs": "jaguar",
+      "paws": "jaguar",
+      "head": "jaguar",
+      "jaw": "natural",
+      "ears": "tufted",
+      "eyes": "copper",
+      "tail": "upturned",
+      "coat": "snow",
+      "pattern": "cheetah_spots",
+      "pattern_material": "ink",
+      "face": "plain",
+      "tail_markings": "two_bands",
+      "fur": "coarse",
+      "mane": "none",
+      "cheek": "none",
+      "tuft": "none",
+      "accessories": "none",
+      "mane_material": "mane_brown",
+      "accessory_material": "bronze",
+      "seed": 45
+    },
+    "R04": {
+      "chest": "tiger",
+      "waist": "jaguar",
+      "hind": "jaguar",
+      "neck": "jaguar",
+      "legs": "jaguar",
+      "paws": "lion",
+      "head": "razorface",
+      "jaw": "broad",
+      "ears": "swept",
+      "eyes": "pale",
+      "tail": "drooping",
+      "coat": "living_magma",
+      "pattern": "dapple",
+      "pattern_material": "cream",
+      "face": "dark_mask",
+      "tail_markings": "two_bands",
+      "fur": "smooth",
+      "mane": "none",
+      "cheek": "tiger_ruff",
+      "tuft": "none",
+      "accessories": "dorsal_spines",
+      "mane_material": "living_ink",
+      "accessory_material": "gold",
+      "seed": 36
+    },
+    "R05": {
+      "chest": "tiger",
+      "waist": "cougar",
+      "hind": "cheetah",
+      "neck": "cougar",
+      "legs": "cougar",
+      "paws": "jaguar",
+      "head": "cougar",
+      "jaw": "tapered",
+      "ears": "swept",
+      "eyes": "pale",
+      "tail": "thick",
+      "coat": "gold",
+      "pattern": "none",
+      "pattern_material": "charcoal",
+      "face": "dark_mask",
+      "tail_markings": "white_tip",
+      "fur": "short",
+      "mane": "none",
+      "cheek": "long_cheek",
+      "tuft": "lion",
+      "accessories": "foo_brows",
+      "mane_material": "bronze",
+      "accessory_material": "ink",
+      "seed": 38
+    },
+    "R06": {
+      "chest": "cheetah",
+      "waist": "tiger",
+      "hind": "tiger",
+      "neck": "tiger",
+      "legs": "cheetah",
+      "paws": "tiger",
+      "head": "lion",
+      "jaw": "natural",
+      "ears": "round",
+      "eyes": "amber",
+      "tail": "raised_hook",
+      "coat": "living_ink",
+      "pattern": "dapple",
+      "pattern_material": "umber",
+      "face": "tiger",
+      "tail_markings": "two_bands",
+      "fur": "short",
+      "mane": "none",
+      "cheek": "beard",
+      "tuft": "none",
+      "accessories": "none",
+      "mane_material": "ruby",
+      "accessory_material": "living_ink",
+      "seed": 46
+    }
+  },
+  "renders": [
+    {
+      "stem": "fresh_R02_battle",
+      "backend": "cpu",
+      "bbox": [
+        100,
+        67,
+        187,
+        148
+      ],
+      "primitive_count": 164
+    },
+    {
+      "stem": "fresh_R01_battle",
+      "backend": "cpu",
+      "bbox": [
+        102,
+        59,
+        213,
+        148
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "fresh_R01_up",
+      "backend": "cpu",
+      "bbox": [
+        127,
+        28,
+        169,
+        174
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "fresh_R01_down",
+      "backend": "cpu",
+      "bbox": [
+        127,
+        26,
+        169,
+        160
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "fresh_R01_profile",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        54,
+        271,
+        140
+      ],
+      "primitive_count": 115
+    },
+    {
+      "stem": "fresh_R02_profile",
+      "backend": "cpu",
+      "bbox": [
+        68,
+        57,
+        258,
+        140
+      ],
+      "primitive_count": 164
+    },
+    {
+      "stem": "fresh_R02_down",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        48,
+        172,
+        161
+      ],
+      "primitive_count": 164
+    },
+    {
+      "stem": "fresh_R03_battle",
+      "backend": "cpu",
+      "bbox": [
+        100,
+        52,
+        187,
+        148
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "fresh_R02_up",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        31,
+        172,
+        182
+      ],
+      "primitive_count": 164
+    },
+    {
+      "stem": "fresh_R04_battle",
+      "backend": "cpu",
+      "bbox": [
+        100,
+        67,
+        187,
+        148
+      ],
+      "primitive_count": 132
+    },
+    {
+      "stem": "fresh_R03_down",
+      "backend": "cpu",
+      "bbox": [
+        106,
+        34,
+        172,
+        161
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "fresh_R03_up",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        43,
+        190,
+        163
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "fresh_R03_profile",
+      "backend": "cpu",
+      "bbox": [
+        75,
+        61,
+        247,
+        140
+      ],
+      "primitive_count": 121
+    },
+    {
+      "stem": "fresh_R04_up",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        40,
+        172,
+        187
+      ],
+      "primitive_count": 132
+    },
+    {
+      "stem": "fresh_R04_profile",
+      "backend": "cpu",
+      "bbox": [
+        72,
+        69,
+        258,
+        140
+      ],
+      "primitive_count": 132
+    },
+    {
+      "stem": "fresh_R04_down",
+      "backend": "cpu",
+      "bbox": [
+        124,
+        52,
+        172,
+        161
+      ],
+      "primitive_count": 132
+    },
+    {
+      "stem": "fresh_R05_up",
+      "backend": "cpu",
+      "bbox": [
+        113,
+        35,
+        170,
+        168
+      ],
+      "primitive_count": 191
+    },
+    {
+      "stem": "fresh_R05_battle",
+      "backend": "cpu",
+      "bbox": [
+        100,
+        64,
+        222,
+        148
+      ],
+      "primitive_count": 191
+    },
+    {
+      "stem": "fresh_R06_battle",
+      "backend": "cpu",
+      "bbox": [
+        101,
+        42,
+        226,
+        148
+      ],
+      "primitive_count": 129
+    },
+    {
+      "stem": "fresh_R05_profile",
+      "backend": "cpu",
+      "bbox": [
+        73,
+        59,
+        259,
+        140
+      ],
+      "primitive_count": 191
+    },
+    {
+      "stem": "fresh_R05_down",
+      "backend": "cpu",
+      "bbox": [
+        126,
+        33,
+        183,
+        161
+      ],
+      "primitive_count": 191
+    },
+    {
+      "stem": "fresh_R06_profile",
+      "backend": "cpu",
+      "bbox": [
+        72,
+        52,
+        246,
+        140
+      ],
+      "primitive_count": 129
+    },
+    {
+      "stem": "fresh_R06_down",
+      "backend": "cpu",
+      "bbox": [
+        127,
+        22,
+        191,
+        160
+      ],
+      "primitive_count": 129
+    },
+    {
+      "stem": "fresh_R06_up",
+      "backend": "cpu",
+      "bbox": [
+        105,
+        29,
+        169,
+        162
+      ],
+      "primitive_count": 129
+    }
+  ]
+}
