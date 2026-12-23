@@ -97,6 +97,7 @@ func take_moves() -> Array:
 		if f.moved:
 			f.moved = false
 			_in_view(f)
+			_make_room(f)
 			out.append({"id": f.id, "pos": f.pos, "high": f.high, "perch": f.perch, "mount": f.mount.id if f.mount != null else 0})
 	return out
 
@@ -116,6 +117,23 @@ func _in_view(f) -> void:
 		if d.dot(arena.toward) < 0.3 and absf(d.dot(side)) < g.radius + 2.0:
 			var flank := 1.0 if d.dot(side) >= 0.0 else -1.0
 			f.pos = arena.land(g.pos + side * flank * (g.radius + 0.3) + arena.toward * (0.9 + 0.35 * (f.id % 3)))
+
+
+## Two people never stand on the same spot: the newcomer shuffles along.
+func _make_room(f) -> void:
+	if f.kind == "beast" or f.high == "ride":
+		return
+	for tries in 4:
+		var crowd: Array = b.fighters.filter(func(g): return g != f and g.kind != "beast" and g.alive() and g.high != "ride" and g.pos.distance_to(f.pos) < 0.85)
+		if crowd.is_empty():
+			return
+		var g = crowd[0]
+		var foe = closest(f, b.foes(f))
+		var line: Vector2 = (f.pos - foe.pos).orthogonal().normalized() if foe != null and foe.pos != f.pos else Vector2.RIGHT
+		var turn := 1.0 if (f.pos - g.pos).dot(line) > 0.0 or ((f.pos - g.pos).dot(line) == 0.0 and f.id > g.id) else -1.0
+		var to: Vector2 = arena.land(g.pos + line * turn * (0.95 + 0.4 * tries))
+		if to.distance_to(f.pos) > 0.05:
+			f.pos = to
 
 
 func gap(f, g) -> float:
@@ -355,7 +373,7 @@ func words(line: String, me, foe, extra := {}) -> String:
 		out = out.replace("{foe}", foe.name)
 	for k in extra:
 		out = out.replace("{%s}" % k, str(extra[k]))
-	return out
+	return out.left(1).to_upper() + out.substr(1)
 
 
 func _fill(me, foe) -> Dictionary:

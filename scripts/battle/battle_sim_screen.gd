@@ -2121,7 +2121,7 @@ func _draw_flow_actions(f, all: Array) -> void:
 			elif a.type == "trick":
 				label = "%s  %s" % [a.hz, a.label]
 				if a.chance < 100.0:
-					sub += " · " + H.chance_word(a.chance)
+					sub += " · " + H.odds_word(a.chance)
 				if a.dirty:
 					sub += " · not honourable"
 			if a.get("dishonour", false):
