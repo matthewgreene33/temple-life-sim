@@ -84,8 +84,7 @@ def main():
     board(os.path.join(out, 'eyes.png'), 'EYE STYLES', [(n.replace('_', ' '), full(eye_style=n, eyes='gold' if n in eyes.NATURAL else 'amber')) for n in eyes.STYLES], 6, scale=2)
     board(os.path.join(out, 'dressed.png'), 'DRESSED', [(n, full(**kw)) for n, kw in DRESSED], 3)
     rng = np.random.default_rng(8)
-    rolls = [(f'natural {i + 1}', full(**_kw(P.roll(rng)))) for i in range(6)]
-    rolls += [(f'supernatural {i + 1}', full(**_kw(P.roll(rng, True)))) for i in range(6)]
+    rolls = [(str(i + 1), full(**_kw(P.roll(rng)))) for i in range(12)]
     board(os.path.join(out, 'random.png'), 'TWELVE RANDOM CATS', rolls, 3)
     if args.old:
         def old(n):

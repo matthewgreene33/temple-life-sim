@@ -67,7 +67,7 @@ for m in P.universal():
 # random rolls are valid and natural ones use nothing supernatural
 rng = np.random.default_rng(1)
 for i in range(40):
-    s = P.roll(rng, i % 2 == 1)
+    s = P.roll(rng)
     if i < 12:
         check('roll', **s)
 # same spec, same picture

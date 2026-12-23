@@ -88,41 +88,28 @@ def spec(**kw):
     return s
 
 
-NATURAL_COATS = {'tiger': ('bengal', 'bengal', 'amur', 'white', 'golden'), 'lion': ('lion', 'lion', 'golden', 'white', 'cougar'),
-                 'jaguar': ('jaguar', 'jaguar', 'black', 'golden'), 'cougar': ('cougar', 'cougar', 'russet', 'maltese'),
-                 'cheetah': ('cheetah', 'cheetah', 'golden', 'snow')}
-# markings over a material: its own deep cut, or one clean contrasting colour
-SPIRIT_MARKS = ('ink', 'ink', 'ink', 'gold', 'snow', 'crimson', 'azure')
-SPIRIT_EYES = ('gold', 'ice', 'ruby', 'sapphire', 'topaz', 'amethyst')
+# layers that may sit empty: these come up bare half the time, so a roll is not buried under every kind of gear
+OPTIONAL = ('mane', 'horns', 'brow', 'neck', 'back', 'guards', 'aura', 'marks')
 
 
-def roll(rng, supernatural=False, species=None):
-    """A random great cat. A natural roll is a believable animal in its own colours with a little gear.
-    A spirit roll keeps one accent colour and at most three strange features, so it stays readable."""
+def roll(rng):
+    """A random cat. Every part, colour, pattern and material is drawn on its own from everything there is;
+    nothing is tied to a species or grouped into kinds."""
     pick = lambda seq: seq[int(rng.integers(len(seq)))]
-    sp = species or pick(list(A.NATURE))
-    kw = dict(A.NATURE[sp], species=sp)
-    kw.update(coat=pick(NATURAL_COATS[sp]), build=pick(['bengal', 'bengal', 'siberian', 'war_beast', 'lithe', 'old_master']),
-              stance=pick(list(STANCES)))
-    if kw['coat'] == 'black':
-        kw['belly'] = 'smoke'
-    if sp == 'lion' and rng.random() < .7:
-        kw.update(mane=pick(['lion', 'lion', 'king']), mane_colour=pick(['auto', 'auto', 'umber', 'black', 'tawny']))
-    elif sp == 'lion':
-        kw['mane'] = 'none'
-    for layer, chance in (('neck', .3), ('back', .2), ('guards', .15), ('marks', .2)):
-        if rng.random() < chance:
-            kw[layer] = pick(LAYERS[layer][1:])
-    kw['cloth'] = pick(['red_cloth', 'blue_cloth', 'gold_cloth', 'green_cloth', 'saffron', 'black_cloth'])
-    if supernatural:
-        kw.update(materials={'coat': pick(universal())}, stripes=pick(SPIRIT_MARKS), eyes=pick(SPIRIT_EYES), eye_style=pick(['slit', 'slit', 'glow', *eyes.SPIRIT]), mane_colour='auto',
-                  pattern=pick([p for p in PATTERNS if p != 'plain']))
-        for part in rng.permutation(['body', 'legs', 'skull', 'ears', 'ruff'])[:int(rng.integers(3))]:
-            kw[str(part)] = pick(LAYERS[str(part)])
-        kw['mane'] = pick(['lion', 'king', 'flowing', 'curls']) if sp == 'lion' or rng.random() < .25 else 'none'
-        for layer in rng.permutation(['horns', 'back', 'aura', 'tail', 'brow'])[:int(rng.integers(1, 3))]:
-            kw[str(layer)] = pick(sorted(SUPERNATURAL[str(layer)]))
-    return spec(**kw)
+    kw = {}
+    for layer, choices in LAYERS.items():
+        if layer == 'species':
+            continue
+        if layer in OPTIONAL:
+            kw[layer] = pick(choices[1:]) if rng.random() < .5 else choices[0]
+        else:
+            kw[layer] = pick(choices)
+    kw.update(coat=pick(list(COATS)), belly=pick(list(BELLY)), stripes=pick(list(STRIPES)), pattern=pick(PATTERNS),
+              mane_colour=pick(list(MANE_COLOURS)), stance=pick(list(STANCES)),
+              cloth=pick(['red_cloth', 'blue_cloth', 'gold_cloth', 'green_cloth', 'saffron', 'black_cloth']))
+    mats = {slot: pick(universal()) for slot, chance in (('coat', .5), ('stripes', .2), ('mane', .2), ('eyes', .2))
+            if rng.random() < chance}
+    return spec(materials=mats, **kw)
 
 
 NATURE_PATTERN = {k: v['pattern'] for k, v in A.NATURE.items()}

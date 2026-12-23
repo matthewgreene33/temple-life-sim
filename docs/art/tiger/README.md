@@ -19,7 +19,7 @@ python docs/art/tiger/animate.py out.gif [anim ...] [--look plain|dressed|spirit
   solved from paw targets, so every accessory follows.
 - `tiger/paint.py` - coats, stripe patterns drawn from the skeleton, the face, and any universal material on
   any slot. A material on `coat` covers the whole cat and the pattern stays visible on it (the same material cut
-  deep, or any stripe colour or material you name). `roll(rng, supernatural)` makes a random cat.
+  deep, or any stripe colour or material you name). `roll(rng)` draws every part, colour and material on its own from all of them.
 
 Not done: injury states, Chimera grafting, Monster Builder and game wiring.
 
