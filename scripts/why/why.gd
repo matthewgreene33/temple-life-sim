@@ -27,21 +27,21 @@ const FEELINGS := {"affection": "Affection", "respect": "Respect", "grudge": "Gr
 # ---------------------------------------------------------------- recording
 
 ## One change in how d feels about somebody. delta is what actually changed.
-static func bond(d, other_id: int, key: String, delta: float, why: String, day := -1) -> void:
+static func bond(d, other_id: int, key: String, delta: float, why: String, day := -1, event := -1) -> void:
 	if why == "" or delta == 0.0 or d.sim == null:
 		return
 	var list: Array = d.history.get_or_add(other_id, [])
 	if day < 0:
 		day = d.sim.day()
 	for e in list:
-		if e.day == day and e.key == key and e.why == why and signf(e.delta) == signf(delta):
+		if e.day == day and e.key == key and e.why == why and e.event == event and signf(e.delta) == signf(delta):
 			e.delta += delta
 			e.times += 1
 			return
 	var other = d.sim.by_id.get(other_id)
 	d.history_serial += 1
 	# "then" is what the other one was doing at the time, with its own reasons.
-	list.append({"n": d.history_serial, "day": day, "key": key, "delta": delta, "why": why, "times": 1,
+	list.append({"n": d.history_serial, "day": day, "key": key, "delta": delta, "why": why, "times": 1, "event": event,
 		"then": {} if other == null else other.choice})
 	if list.size() > ENTRIES:
 		var weakest := 0
@@ -52,11 +52,11 @@ static func bond(d, other_id: int, key: String, delta: float, why: String, day :
 
 
 ## Changes a feeling and remembers why. For the places that set respect or grudge directly.
-static func shift(d, other, key: String, to: float, why: String, day := -1) -> void:
+static func shift(d, other, key: String, to: float, why: String, day := -1, event := -1) -> void:
 	var r: Dictionary = d.rel_to(other.id)
 	var before: float = r[key]
 	r[key] = to
-	bond(d, other.id, key, to - before, why, day)
+	bond(d, other.id, key, to - before, why, day, event)
 
 
 # ---------------------------------------------------------------- decisions
@@ -214,16 +214,68 @@ static func _other_reasons(d, key: String, out: Array) -> void:
 				return
 
 
+# ---------------------------------------------------------------- before the Season
+
+static func _find(sim, id: int) -> Dictionary:
+	for e in sim.annals:
+		if e.id == id:
+			return e
+	return {}
+
+
+static func _line(e: Dictionary) -> String:
+	return "  [color=#a89a80]%s[/color] [url=why:event:%d]%s[/url]\n" % ["Last year" if e.ago == 1 else "%d years ago" % e.ago, e.id, e.text]
+
+
+## One thing that happened before the Season: what led to it, and what came of it.
+static func _event(sim, id: int) -> Dictionary:
+	var e := _find(sim, id)
+	if e.is_empty():
+		return {}
+	var s := "%s\n\n" % e.text
+	if e.causes.is_empty():
+		s += "[i]Nothing recorded led to this. The chain starts here.[/i]\n"
+	else:
+		s += "[b]Because[/b]\n"
+		for c in e.causes:
+			s += _line(_find(sim, c))
+	var after: Array = sim.annals.filter(func(x): return id in x.causes)
+	if not after.is_empty():
+		s += "\n[b]What came of it[/b]\n"
+		for x in after:
+			s += _line(x)
+	if not e.who.is_empty():
+		s += "\n[b]Still here[/b]\n"
+		for p in e.who:
+			if sim.by_id.has(p):
+				s += "  [url=why:life:%d]%s's years here[/url]\n" % [p, sim.by_id[p].short_name()]
+	return {"title": "%s, %s" % ["Last year" if e.ago == 1 else "%d years ago" % e.ago, e.year], "text": s}
+
+
+static func _life(sim, d) -> Dictionary:
+	var mine: Array = sim.annals.filter(func(x): return d.id in x.who)
+	mine.reverse()
+	var s := ""
+	for e in mine:
+		s += _line(e)
+	if s == "":
+		s = "[i]Nothing from before this Season is written down about them.[/i]"
+	return {"title": "%s's years here" % d.short_name(), "text": s}
+
+
 # ---------------------------------------------------------------- pages
 
 ## A page of the scroll, for a link like "why:bond:3:8". {} if it no longer leads anywhere.
 static func page(sim, meta: String) -> Dictionary:
 	var bits := meta.split(":")
+	if bits[1] == "event":
+		return _event(sim, int(bits[2]))
 	var d = sim.by_id.get(int(bits[2])) if bits.size() > 2 else null
 	if d == null:
 		return {}
 	match bits[1]:
 		"doing": return _doing(sim, d)
+		"life": return _life(sim, d)
 		"trait": return _trait(sim, d, bits[3])
 		"bond":
 			var o = sim.by_id.get(int(bits[3]))
@@ -325,7 +377,7 @@ static func _bond(_sim, d, o) -> Dictionary:
 			var e: Dictionary = list[i]
 			var word := "more" if e.delta > 0.0 else "less"
 			s += "  [color=#a89a80]%s[/color] %s %s: %s%s" % ["Before this Season" if e.day < 1 else "Day %d" % e.day,
-				word, FEELINGS[e.key].to_lower(), e.why, " (%d times)" % e.times if e.times > 1 else ""]
+				word, FEELINGS[e.key].to_lower(), e.why if e.event < 0 else "[url=why:event:%d]%s[/url]" % [e.event, e.why], " (%d times)" % e.times if e.times > 1 else ""]
 			if not e.then.is_empty():
 				s += "  [url=why:then:%d:%d:%d]why %s?[/url]" % [d.id, o.id, e.n, o.short_name()]
 			s += "\n"

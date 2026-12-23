@@ -176,6 +176,7 @@ var history := {}              # other id -> the changes that built rel (scripts
 var history_serial := 0
 var growth := {}               # trait -> how it has changed this Season, and after what
 var choice := {}               # why the current goal was chosen
+var scars: Array = []          # {text, event}: old hurts from before the Season (history_sim.gd)
 var memories: Array = []       # {day, time, text, salience}
 var beliefs := {}              # "theft:<item id>" -> {thief, victim, item, source}
 var suspects := {}             # item id -> suspected thief id

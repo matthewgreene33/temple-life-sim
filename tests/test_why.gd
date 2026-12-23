@@ -3,6 +3,7 @@ extends "res://tests/lib/test_case.gd"
 
 const H := preload("res://tests/lib/sim_harness.gd")
 const Why := preload("res://scripts/why/why.gd")
+const GameSetup := preload("res://scripts/game_setup.gd")
 
 const PLAIN := ["chat", "train", "spar", "board", "well", "wander", "chores", "slack"]
 
@@ -89,4 +90,62 @@ func test_the_panel_opens_and_closes_the_scroll() -> void:
 	assert_true(panel.body.text.contains("Right now"), "back on the sheet")
 	sim.set_all_seeing(false)
 	assert_true(not panel.body.text.contains("why:"), "no why without All-seeing")
+	H.stop(sim)
+
+
+func _with_history(years: int) -> Node:
+	GameSetup.reset()
+	GameSetup.active = true
+	GameSetup.history_years = years
+	return H.start(tree, 4242)
+
+
+func test_history_is_a_chain_of_causes() -> void:
+	var sim = _with_history(30)
+	var by_id := {}
+	for e in sim.annals:
+		assert_true(not by_id.has(e.id), "each event has its own number")
+		by_id[e.id] = e
+	var caused := 0
+	var longest := 0
+	var depth := {}
+	var order: Array = sim.annals.duplicate()
+	order.sort_custom(func(a, b): return a.ago > b.ago if a.ago != b.ago else a.id < b.id)
+	for e in order:
+		var deep := 0
+		for c in e.causes:
+			assert_true(by_id.has(c), "a cause that happened")
+			assert_true(by_id[c].ago >= e.ago, "causes come first: %s / %s" % [by_id[c].text, e.text])
+			deep = maxi(deep, int(depth.get(c, 0)) + 1)
+		depth[e.id] = deep
+		longest = maxi(longest, deep)
+		if not e.causes.is_empty():
+			caused += 1
+	assert_true(caused > 15, "%d events came from earlier ones" % caused)
+	assert_true(longest >= 3, "the longest chain is %d steps" % longest)
+	var linked := 0
+	for d in sim.cast:
+		assert_true(Why.page(sim, "why:life:%d" % d.id).text != "", "their years")
+		for o in d.history:
+			for entry in d.history[o]:
+				if entry.event >= 0:
+					linked += 1
+					assert_true(by_id[entry.event].who.has(d.id), "%s was in it: %s" % [d.short_name(), by_id[entry.event].text])
+	assert_true(linked > 10, "%d feelings lead back to an event" % linked)
+	for e in sim.annals:
+		assert_true(not Why.page(sim, "why:event:%d" % e.id).is_empty(), e.text)
+	H.stop(sim)
+
+
+func test_the_annals_open_in_the_scroll() -> void:
+	var sim = _with_history(20)
+	sim.mode.set_watch(true)
+	sim.set_all_seeing(true)
+	sim.show_temple_info()
+	var panel = sim.ui.inspect
+	assert_true(panel.body.text.contains("why:event:"), "the annals are links")
+	panel.open_why("why:event:%d" % sim.annals[-1].id)
+	assert_true(panel.body.text.contains("why:back"), "an event page")
+	panel.open_why("why:back")
+	assert_true(panel.body.text.contains("The annals"), "back to the temple page")
 	H.stop(sim)

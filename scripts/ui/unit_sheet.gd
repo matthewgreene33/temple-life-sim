@@ -52,6 +52,10 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 		t["Overview"] += "[b]Hurt:[/b] health %d%%  (see Health)\n" % int(d.health() * 100.0)
 	if d.fame > 0.0:
 		t["Overview"] += "[b]Fame:[/b] %.1f\n" % d.fame
+	for scar in d.scars:
+		t["Overview"] += "[b]Old hurt:[/b] %s%s\n" % [scar.text, "   [url=why:event:%d][color=#d8b060]why?[/color][/url]" % scar.event if asking else ""]
+	if asking and not sim.annals.is_empty():
+		t["Overview"] += "[url=why:life:%d][color=#d8b060]Their years before this Season[/color][/url]\n" % d.id
 	if m != null and not m.ambition.is_empty() and all_seeing:
 		t["Overview"] += "[color=#ffd080][b]Wants this Season:[/b] %s[/color]\n" % m.ambition["name"]
 

@@ -17,8 +17,9 @@ before it), **New**, **Options** (fullscreen, VSync, scale, volume, starting spe
 
 **New** sets up the Season: temple **size** (small, medium, large), a **seed** with a picture of the
 temple it grows, how many **disciples** (4 to 14) and **Elders** (0 to 4, plus the Prior), how many
-**years of history** to live through first (0 to 100: friendships, grudges, duels, disasters and
-promotions that the cast remembers, written in the temple's annals, **T**), and play or watch.
+**years of history** to live through first (0 to 100, 20 by default: events that grow out of each
+other, so a quarrel leads to a duel, the duel to a bad arm and the arm to a lost place, all written
+in the temple's annals, **T**, and clickable with All-seeing), and play or watch.
 The **character maker** hand-makes people (name, Sister or Brother, place in the temple, age, home,
 quirks, story, fighting, a legendary blade, any of the 16 traits, and their look on the real
 layered sprite). Tick who joins the Season, and pick one to **play as**. Characters are kept in

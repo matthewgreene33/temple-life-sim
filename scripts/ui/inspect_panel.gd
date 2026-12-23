@@ -27,6 +27,7 @@ var _tab_texts: Array = []
 var _shown_id := -1
 var why_pages: Array = []   # the Why Scroll: the pages followed, newest last (All-seeing only)
 var _why_for := -1
+var _why_title := ""   # the page the scroll was opened from, when nobody is selected
 var _sword_portrait: AcceptDialog
 var _sword_preview: Control
 var _sword_spec: Dictionary = {}
@@ -111,6 +112,7 @@ func open_why(link: String) -> void:
 	else:
 		why_pages.append(link)
 		_why_for = sim.selected.id if sim.selected != null else -1
+		_why_title = str(sim.info.get("title", ""))
 		body.text = ""
 	refresh()
 
@@ -124,7 +126,7 @@ func _show_tab_again() -> void:
 func _showing_why(d) -> bool:
 	if why_pages.is_empty():
 		return false
-	if not sim.all_seeing or d == null or d.id != _why_for:
+	if not sim.all_seeing or (d.id if d != null else -1) != _why_for or d == null and str(sim.info.get("title", "")) != _why_title:
 		why_pages.clear()
 		return false
 	var page: Dictionary = Why.page(sim, why_pages.back())
@@ -179,12 +181,13 @@ func refresh() -> void:
 		seeing_button.visible = false
 		name_label.text = sim.info["title"]
 		sub_label.text = sim.info["sub"]
-		_plain(sim.info["body"])
+		if not _showing_why(null):
+			_plain(sim.info["body"])
 		return
 	follow_button.set_pressed_no_signal(sim.follow)
 	seeing_button.visible = sim.mode.watch
 	seeing_button.set_pressed_no_signal(sim.all_seeing)
-	if d == null or not sim.mode.watch:
+	if not sim.mode.watch:
 		why_pages.clear()
 	if d == null:
 		portrait.visible = false

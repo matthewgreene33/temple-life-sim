@@ -441,6 +441,7 @@ func _ready() -> void:
 	law.setup(self)
 	lineage = Lineage.new()
 	lineage.setup(self)
+	HistorySim.settle(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
 	authority = Authority.new()
@@ -1738,8 +1739,9 @@ func show_focus_info() -> void:
 
 func show_temple_info() -> void:
 	select(null)
+	ui.inspect.why_pages.clear()
 	info = TempleLore.temple_page(temple, focus)
-	info["body"] = str(info["body"]) + elders.roster_text() + HistorySim.annals_text(annals)
+	info["body"] = str(info["body"]) + elders.roster_text() + HistorySim.annals_text(annals, 200, all_seeing and mode != null and mode.watch)
 	ui.refresh()
 
 

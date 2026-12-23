@@ -3,9 +3,9 @@ extends RefCounted
 ## choosing partners, places, gatherings, witnesses and appraisal, rumours and gossip, and the
 ## special outcomes of library actions. One instance lives on the simulation as sim.minds.
 
-const Why = preload("res://scripts/why/why.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
+const Why = preload("res://scripts/why/why.gd")
 
 const SIGHT := 7
 const NIGHT_SIGHT := 3

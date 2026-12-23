@@ -19,11 +19,11 @@ extends RefCounted
 ## Per-person state lives on the disciple (skills, realm, layer, qi, meridians, techniques,
 ## deviation) so the inspect panel and other systems can read it. This object holds the rules.
 
-const Why = preload("res://scripts/why/why.gd")
 const TrainingStations = preload("res://scripts/training_stations.gd")
 ## Training at the Elder's chosen station while they lead the drill (elders.gd under_drill).
 const DRILL_BONUS := 1.5
 const TempleMap = preload("res://scripts/temple_map.gd")
+const Why = preload("res://scripts/why/why.gd")
 
 ## Skills are stored 0..1 (combat, learning and exams all read that). On screen they show as
 ## whole points out of 1000, so a loop of practice reads "+1 Breathing" rather than "+0.1".
