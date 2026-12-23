@@ -183,6 +183,8 @@ func build(id: String, p, sp, t: Dictionary, ref: Dictionary, s: Dictionary, pre
 		return {}
 	if id == "thank" and t.i in ["inform", "warn", "praise", "comfort", "encourage"]:
 		d["for"] = {"f": "telling" if t.i in ["inform", "warn"] else "kind_words"}
+	if id == "me_too":
+		d.too = true
 	d.re = ref.duplicate()
 	return d
 
@@ -309,11 +311,21 @@ func token(name: String, p, sp, t: Dictionary, s: Dictionary):
 			return f if f != "" else null
 		"same_taste":
 			var c: Dictionary = t.get("claim", {})
-			if c.get("p", "") != "likes" or c.get("not", false):
-				return null
-			if c.what is int and c.what == p.id and float(p.rel_to(sp.id).affection) > 0.1:
-				return {"p": "likes", "who": p.id, "what": sp.id}
-			return {"p": "likes", "who": p.id, "what": c.what} if c.what is String and p.mind.loves(c.what) else null
+			if c.get("p", "") == "likes" and c.what is int:
+				return {"p": "likes", "who": p.id, "what": sp.id} if c.what == p.id and not c.get("not", false) and float(p.rel_to(sp.id).affection) > 0.1 else null
+			return _c().small.own_taste(p, sp, t, true, s)
+		"other_taste": return _c().small.own_taste(p, sp, t, false, s)
+		"subject":
+			var about: String = _c().small.subject_of(t)
+			return about if about != "" else null
+		"remark":
+			var r: String = _c().small.remark(p, sp, _c().small.subject_of(t), s)
+			return r if r != "" else null
+		"say_a", "say_b", "say_c":
+			return _choices(p, sp, t, s).get(name)
+		"ask_taste": return _c().small.why(t, s)
+		"ask_subject": return _c().small.question(_c().small.subject_of(t), s)
+		"ask_subject2": return _c().small.question(_c().small.subject_of(t), s, 1)
 		"solution":
 			var right: String = _c().facts_answer(s, t)
 			return {"p": "answer", "who": p.id, "what": right} if right != "" else null
@@ -500,6 +512,8 @@ func answer(p, sp, t: Dictionary, s: Dictionary) -> Dictionary:
 					return {}
 			return _say(_c().facts.self_fact(p, str(q.ask)))
 		"idea":
+			if q.ask != "love_it":
+				return _c().small.answer(p, sp, q, s)
 			var c := {"p": "likes", "who": p.id, "what": q.what}
 			if not p.mind.loves(q.what):
 				c["not"] = true
@@ -762,7 +776,12 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 			return ["rejoice"]
 		return ["thank"] if yes.get("i", "") in ["request", "plead", "bargain"] and not what in ["rest", "careful", "hide", "sorry", "physician"] else []
 	if t.i == "share" and t.get("feeling", "") != "":
-		return ["rejoice", "share_back"] if Data.row("feelings", t.feeling).good == 1 else ["sympathize", "sympathy", "share_back"]
+		return ["rejoice", "ask_taste", "share_back"] if Data.row("feelings", t.feeling).good == 1 else ["sympathize", "sympathy", "ask_taste", "share_back"]
+	# A player answering small talk picks from everything there is to say.
+	if t.i == "ask" and t.topic.get("on", "") == "idea" and _c().small.decides(p):
+		return ["say_yes", "say_no", "dunno"] if t.topic.ask == "love_it" else ["say_a", "say_b", "say_c", "ask_why"]
+	if t.i == "ask" and t.topic.get("on", "") == "idea":
+		return ["tell", "dunno"]
 	if t.i == "comfort" and s.log.any(func(r): return r.speaker == p.id and r.line.ideas.any(func(d): return d.i == "share")):
 		return ["thank", "pull_away"]   # they have already opened up
 	if t.i == "ask" and t.topic.get("ask", "") == "hint":
@@ -790,17 +809,40 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 			"what": ["press_on", "drop_it"], "suspect": ["no_wrong", "stall"], "easy": ["sympathy", "drop_it"], "unsure": ["cheer"], "stay_away": ["press_on", "drop_it"]}.get(c.what, [])
 	if int(c.who) == sp.id:
 		if c.p == "likes" and c.what is String:
-			return ["me_too", "noted", "nod"]
+			return (["caught_taste"] if _c().small.changed(p, sp, c.what) else []) + ["me_too", "not_for_me", "ask_taste", "ask_subject", "ask_subject2", "noted", "nod"]
 		if c.p == "likes":
 			return ["me_too", "thank", "nod"] if not c.get("not", false) else ["shrug", "ask_why", "drop_it"]
 		if c.p == "loves":
 			return ["thank", "doubt", "noted", "keep_secret"]
 		if str(c.get("text", "")).begins_with("{who} do not know yet"):
-			return ["sympathy", "nod"]
+			return ["sympathy", "nod", "ask_subject", "chat_back"]
 		if str(c.get("key", "")).begins_with("me:") or c.p in ["feels", "wants", "is"]:
 			var bad: bool = token("their_trouble", p, sp, t, s) != null
-			return (["sympathize", "sympathy", "nod"] if bad else ["rejoice", "noted", "nod"]) + (["doubt"] if _c().facts.knows(p, c) <= -0.6 else [])
+			return (["sympathize", "sympathy", "nod"] if bad else ["rejoice", "noted", "nod"]) + ["ask_subject", "ask_subject2", "chat_back"] + (["doubt"] if _c().facts.knows(p, c) <= -0.6 else [])
 	return ["thank", "doubt", "who_said", "knew", "shrug", "noted"]
+
+
+## Up to three things to say when somebody asks about a subject.
+func _choices(p, sp, t: Dictionary, s: Dictionary) -> Dictionary:
+	var small = _c().small
+	var ask := str(t.get("topic", {}).get("ask", ""))
+	var kind: String = {"why_like": "good", "why_not": "bad"}.get(ask, ask.trim_prefix("q") + "a")
+	var rows: Array = small.remarks(small.subject_of(t)).filter(func(r): return str(r[1]).begins_with(kind))
+	var out := {}
+	for i in mini(rows.size(), 3):
+		out[["say_a", "say_b", "say_c"][i]] = rows[i][1]
+	return out
+
+
+## What a shortcut is called. Small talk shows the words, because the words are the fun of it.
+func label(id: String, d: Dictionary) -> String:
+	if d.i == "chat":
+		return _c().small.remark_words(d.subject, d.remark)
+	if d.i == "ask" and d.topic.get("on", "") == "idea" and d.topic.ask != "love_it":
+		return _c().small.ask_words(d.topic.what, d.topic.ask)
+	if d.i == "inform" and d.claim.get("p", "") == "likes" and d.claim.what is String:
+		return "Say you %s %s" % ["do not like" if d.claim.get("not", false) else "like", _c().words.topic_name(d.claim.what)]
+	return Data.reply(id).label
 
 
 ## The best shortcut for one hanging idea: {id, idea, score}.

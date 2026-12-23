@@ -255,6 +255,9 @@ func idle(a, b) -> Array:
 	var heard: Dictionary = c.play.retell(a, b, c.rng)
 	if not heard.is_empty():
 		put.call(0.7 * a.tv("sociability"), one(heard))
+	for row in c.small.openers(a, b, c.rng):
+		if warm > -0.1:
+			put.call(row[0], one(row[1]))
 	# Play.
 	put.call(0.7 * maxf(0.0, a.tv("humour") - 0.3), one({"i": "joke", "target": {"k": "food"} if posmod(a.id + sim.day(), 2) == 0 else {"k": "person", "who": a.id}}))
 	put.call(0.4 * maxf(0.0, a.tv("imagination") - 0.4), one({"i": "riddle", "riddle": c.play.new_riddle(a, b, c.rng) if c.rng.randf() < 0.6 else Data.rows("riddles")[posmod(hash([a.id, sim.day()]), Data.rows("riddles").size())].id}))

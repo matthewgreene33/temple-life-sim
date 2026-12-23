@@ -28,6 +28,10 @@ func _init(world, f, w) -> void:
 	words = w
 
 
+func _small():
+	return sim.conversations.small
+
+
 func _play():
 	return sim.conversations.play
 
@@ -220,7 +224,12 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 				shown.erase("ask")
 			out.append(_field(path, label, rows, shown, needed))
 			if value is Dictionary:
-				out.append(_field(path + ["ask"], "What about it", _facets(value, sp, li), value.get("ask"), needed))
+				out.append(_field(path + ["ask"], "What about it", _facets(value, sp, li) + (_small().questions(value.get("what")) if value.on == "idea" else []), value.get("ask"), needed))
+		"subject":
+			out.append(_field(path, label, _small().subjects(target), value, needed))
+		"remark":
+			if d.has("subject"):
+				out.append(_field(path, label, _small().remarks(d.subject), value, needed))
 		"danger":
 			var rows: Array = Data.rows("dangers").map(func(r): return [r.label, {"d": r.id}])
 			for c in facts.known(sp):
@@ -292,6 +301,9 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 			out.append(_field(path, label, [["The evening meal", "meal"], ["Tomorrow", "tomorrow"]], value, needed))
 		"who_does":
 			out.append(_field(path, label, [["You", "you"], ["Me", "me"]], value, needed))
+		"too":
+			if not _small().taste_in(target).is_empty():
+				out.append(_field(path, label, [["Yes", true]], value, needed))
 		"secret", "show", "cost":
 			out.append(_field(path, label, [["Yes", true]], value, needed))
 
@@ -343,14 +355,16 @@ func _topics(sp, li, target: Dictionary) -> Array:
 		rows.append(["The " + n, {"on": "item", "what": n}])
 	for id in sim.map.rooms:
 		rows.append([words.cap(words.place(id)), {"on": "place", "what": id}])
-	for r in _topic_rows():
-		rows.append([words.cap(r[0]), {"on": "idea", "what": r[1]}])
+	for r in _small().subjects(target):
+		rows.append([r[0], {"on": "idea", "what": r[1]}])
 	return rows
 
 
 func _facets(t: Dictionary, sp, li) -> Array:
 	var out := []
 	for f in Data.rows("facets"):
+		if t.on == "idea" and not _small().is_taste(t.what):
+			break   # whether somebody likes it only makes sense for a taste
 		var fits: bool = f.on == t.on or (f.on == "other" and t.on == "person" and int(t.who) != li.id and int(t.who) != sp.id)
 		if t.on == "person":
 			var who = sim.by_id.get(int(t.who))
@@ -420,7 +434,7 @@ func _claim(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pr
 
 func _sources(sp, li, c: Dictionary) -> Array:
 	var out := [["Just say it", ""], ["I saw it", "saw"], ["I think so (honest guess)", "think"], ["I think so (I know better)", "think_lie"]]
-	for r in people(sp, li, false, false):
+	for r in people(sp, li):
 		out.append(["%s told me" % r[0], "told:%d" % r[1]])
 	return out
 
@@ -456,7 +470,7 @@ func _claims(intent: String, s: String, sp, li, target: Dictionary) -> Array:
 		elif intent != "deny":
 			list += facts.known(sp)
 			if intent == "inform":
-				list += _about_me(sp, li)
+				list = _small().tastes(sp, target) + list + _about_me(sp, li)
 		if intent in ["check", "interrogate", "accuse"]:
 			for r in list.duplicate():
 				if intent == "accuse" and r.who == sp.id:
@@ -533,7 +547,7 @@ func _memory_words(m: Dictionary, sorry: bool) -> String:
 		"practice": ["You trained beside me.", ""], "kept": ["You kept your word about %s.", ""], "meeting": ["You came to meet me at the %s.", ""],
 		"deceit": ["You lied to me about %s.", "I lied to you about %s."], "missed": ["I waited and you never come.", "I made you wait and I never come."],
 		"broken": ["You broke your word about %s.", "I broke my word about %s."], "betrayed": ["You sold my secret about %s.", "I sold your secret about %s."],
-		"insulted": ["You insulted me before everybody.", "I insulted you."], "gift": ["You gave me %s.", ""], "comfort": ["You sat with me when it was dark.", ""]}
+		"interest": ["You asked me about %s, and you listened.", ""], "insulted": ["You insulted me before everybody.", "I insulted you."], "gift": ["You gave me %s.", ""], "comfort": ["You sat with me when it was dark.", ""]}
 	var text: String = t.get(m.kind, ["You remember what happened.", "You remember what happened."])[1 if sorry else 0]
 	return text % m.detail if "%s" in text else text
 

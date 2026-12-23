@@ -1,0 +1,1589 @@
+{
+ "_doc": "Small talk (scripts/talk/small_talk.gd). good/bad are things to say for and against a subject; asks are questions with the answers people give. topic subjects are tastes, life subjects come up in answers about oneself, feeling subjects say why somebody feels that way.",
+ "subjects": [
+  {
+   "id": "frogs",
+   "name": "frogs",
+   "group": "topic",
+   "good": [
+    "They say one word all night, and they mean it",
+    "A frog is wet and it is not ashamed",
+    "They have the face of an Elder after lunch"
+   ],
+   "bad": [
+    "They look at me like I owe them something",
+    "One jump into my sleeve, long ago. I do not discuss it"
+   ],
+   "asks": [
+    {
+     "q": "What is the best frog you ever met?",
+     "a": [
+      "A fat green one at the pond. It did not move for me, and I respect that",
+      "A small one in my shoe. We were both surprised",
+      "I called him Uncle. He never answered, like my real uncle"
+     ]
+    },
+    {
+     "q": "What do you think frogs talk about?",
+     "a": [
+      "The rain, and who is sitting on the good stone",
+      "Us. And it is not kind",
+      "They count each other, and always one is missing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cats",
+   "name": "cats",
+   "group": "topic",
+   "good": [
+    "They sleep all day and everybody admires them",
+    "A cat chose my lap once. I did not stand up for three hours",
+    "They bow to nobody, not even the Prior"
+   ],
+   "bad": [
+    "They know something, and they will not say it",
+    "I share my fish one time, and now I have a master"
+   ],
+   "asks": [
+    {
+     "q": "Would you want to be a cat?",
+     "a": [
+      "I would be good at it. I already nap",
+      "No. They wash with the tongue, and I know where I sit",
+      "Only on days with lecture"
+     ]
+    },
+    {
+     "q": "Which cat runs this temple?",
+     "a": [
+      "The one that is on your bed right now",
+      "All of them. We only sweep",
+      "The cat of the kitchen. The cook just thinks it is the cook"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dogs",
+   "name": "dogs",
+   "group": "topic",
+   "good": [
+    "A dog is glad to see me even when I am late",
+    "They forgive before you finish the mistake",
+    "My old dog walked me to school and then walked back alone"
+   ],
+   "bad": [
+    "They smell your secrets, and then they are happy about it",
+    "One bit my father. He deserved it, but still"
+   ],
+   "asks": [
+    {
+     "q": "Did you ever have a dog?",
+     "a": [
+      "Yes. His name was Second Uncle. The first uncle was angry",
+      "No, but one followed me for nine days and I think about it",
+      "We had half a dog. The other half was the neighbour's"
+     ]
+    },
+    {
+     "q": "What would you name a dog?",
+     "a": [
+      "Soup. Then everybody comes when I call",
+      "Little Prior, and I would deny it",
+      "Dog. He has enough to remember"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cranes",
+   "name": "cranes",
+   "group": "topic",
+   "good": [
+    "They stand on one leg and nobody calls it showing off",
+    "When a crane flies over, my shoulders come down",
+    "They marry one time and dance about it"
+   ],
+   "bad": [
+    "Too elegant. I feel my robe when I see one",
+    "Look at the beak and tell me it is a peaceful bird"
+   ],
+   "asks": [
+    {
+     "q": "Have you tried to stand like one?",
+     "a": [
+      "Every morning. I fall every morning",
+      "One time, over the pond. Now I know the pond",
+      "Yes, and the crane left"
+     ]
+    },
+    {
+     "q": "Where do you think they go?",
+     "a": [
+      "Somewhere warm, where no one rings a gong",
+      "To the same place as lost socks, only higher",
+      "They go around the mountain and come back to test us"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "insects",
+   "name": "insects",
+   "group": "topic",
+   "good": [
+    "An ant carries more than me and complains less",
+    "A cricket is one leg and a big heart",
+    "They have so many knees. Imagine it"
+   ],
+   "bad": [
+    "They are in the rice. They were always in the rice",
+    "A moth ate my good sleeve and left the bad one"
+   ],
+   "asks": [
+    {
+     "q": "What insect would win a tournament?",
+     "a": [
+      "The beetle. It is already wearing the armour",
+      "The mosquito. It lands every strike",
+      "The ant, because it brings the family"
+     ]
+    },
+    {
+     "q": "Do you save them from the water?",
+     "a": [
+      "Always. Then I say, tell your friends",
+      "Yes, and one time it bit me for it",
+      "The slow ones. The fast ones have to learn"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "animals",
+   "name": "animals",
+   "group": "topic",
+   "good": [
+    "They never ask if my chores are finished",
+    "You sit still, and after a while one of them decides you are a rock",
+    "The donkey and I understand each other. We both carry things"
+   ],
+   "bad": [
+    "They stare. All of them stare",
+    "A goose chased me when I was six. I am still running"
+   ],
+   "asks": [
+    {
+     "q": "Which animal is most like you?",
+     "a": [
+      "The ox. Slow, and then suddenly dinner time",
+      "A sparrow. Small, busy, always near food",
+      "The turtle, but I have less house"
+     ]
+    },
+    {
+     "q": "Would you talk to one if you could?",
+     "a": [
+      "I do. The hard part is the answer",
+      "Yes. I would ask the goose why",
+      "Only to apologize for the soup"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "flowers",
+   "name": "flowers",
+   "group": "topic",
+   "good": [
+    "They do one thing, and it is enough",
+    "My grandmother put one in her hair to go feed the pigs",
+    "They smell like somebody forgave you"
+   ],
+   "bad": [
+    "I sneeze, and then everybody bless me, and it take all morning",
+    "They die on the table and we call it decoration"
+   ],
+   "asks": [
+    {
+     "q": "Which flower is yours?",
+     "a": [
+      "The plum. It comes in the snow, when nobody asked",
+      "The lotus. Mud below, good manners above",
+      "The weed by the latrine. Nobody plant it, and it is winning"
+     ]
+    },
+    {
+     "q": "Who would you give one to?",
+     "a": [
+      "Whoever cooks. I am not a fool",
+      "My mother. It would need long legs",
+      "Myself, some day when I sweep it all alone"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kites",
+   "name": "kites",
+   "group": "topic",
+   "good": [
+    "It is a piece of paper that got out",
+    "You hold the sky by a string, and it pulls back",
+    "I cut one from a sutra page once. It flew very holy"
+   ],
+   "bad": [
+    "I run, it falls, I run. That is training, not fun",
+    "Mine is in a tree since I was nine. We do not speak"
+   ],
+   "asks": [
+    {
+     "q": "What shape is the best kite?",
+     "a": [
+      "A dragon, long enough to need three friends",
+      "A fish. It is confused up there, and so happy",
+      "A square. It has nothing to prove"
+     ]
+    },
+    {
+     "q": "Where would you fly one here?",
+     "a": [
+      "From the wall by the gate, when the Elders sleep",
+      "The training yard. You kick, I fly, everybody is busy",
+      "From the roof. Tell nobody. Bring string"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "music",
+   "name": "music",
+   "group": "topic",
+   "good": [
+    "My feet hear it before me",
+    "A bad flute at night is still better than my thoughts",
+    "When we all sing I cannot hear that I am the wrong one"
+   ],
+   "bad": [
+    "Everybody who learns the flute learns it next to my bed",
+    "The gong is also music. That is my whole complaint"
+   ],
+   "asks": [
+    {
+     "q": "Do you play something?",
+     "a": [
+      "The bowl. Two sticks, one bowl, much anger from the kitchen",
+      "Three notes on the flute. I play them in every order",
+      "I hum. The cow at home was moved by it"
+     ]
+    },
+    {
+     "q": "What song is stuck in you?",
+     "a": [
+      "The one about the ferryman. Now it is stuck in you also",
+      "The supper gong. I wake up humming it",
+      "A song of my mother. I lost the words and kept the shape"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "poetry",
+   "name": "poetry",
+   "group": "topic",
+   "good": [
+    "It is a small box, and somehow a river fits in it",
+    "You say the moon, and everybody thinks of a different person",
+    "It is the only place where being sad looks good"
+   ],
+   "bad": [
+    "Why does everybody stand on a bridge? Go home",
+    "The moon this, the moon that. Nobody writes about the bucket"
+   ],
+   "asks": [
+    {
+     "q": "Do you write any?",
+     "a": [
+      "One. It is about soup. People cried, but there was onion",
+      "Many. I keep them under the bed, where they can do no harm",
+      "I wrote half of one. The other half left with somebody"
+     ]
+    },
+    {
+     "q": "Say one for me.",
+     "a": [
+      "The rain come. The bucket is outside. Good",
+      "Moon in the well. I pull it up. Only water again",
+      "Snow on the broom. Today it also rests"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "books",
+   "name": "books",
+   "group": "topic",
+   "good": [
+    "Somebody dead tells me a joke, and I laugh. Is that not magic?",
+    "They smell like dust and good decisions",
+    "I read under the blanket until the blanket is on fire. Almost"
+   ],
+   "bad": [
+    "The letters are small and they move when I am tired",
+    "Books say many things about sweeping, and all from a chair"
+   ],
+   "asks": [
+    {
+     "q": "What is the best book you read?",
+     "a": [
+      "The one about the general and the pears. I will not tell you the end",
+      "A cook book. I read it hungry, like a love story",
+      "The end was torn out. It is the best one. I decide it every night"
+     ]
+    },
+    {
+     "q": "What book is missing in the world?",
+     "a": [
+      "How to say sorry to a goose",
+      "A list of what everybody really thinks. One copy. For me",
+      "The life of a very ordinary man who was fine"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stars",
+   "name": "the stars",
+   "group": "topic",
+   "good": [
+    "They do not need sweeping",
+    "I look up, and my trouble becomes a small thing with small legs",
+    "The same ones are over my mother's house"
+   ],
+   "bad": [
+    "Too many. Nobody needs so many",
+    "They wink. At who? About what?"
+   ],
+   "asks": [
+    {
+     "q": "Do you have a star?",
+     "a": [
+      "The one by the roof corner. It is shy",
+      "I had one. A cloud took it and I am still waiting",
+      "The red one. We are both a bit angry"
+     ]
+    },
+    {
+     "q": "What do you think they are?",
+     "a": [
+      "Holes in the roof of heaven. They also do not repair",
+      "Lamps of people who also cannot sleep",
+      "Far fires, with somebody next to them talking like us"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mountains",
+   "name": "the mountain",
+   "group": "topic",
+   "good": [
+    "It holds us all up and never mentions it",
+    "In the morning it wears fog like a big robe",
+    "I shouted at it once. It gave me my own words back, but better"
+   ],
+   "bad": [
+    "Everything is up. Even down is up later",
+    "My knees have opinions about this mountain"
+   ],
+   "asks": [
+    {
+     "q": "Have you been to the top?",
+     "a": [
+      "Once. There was another top behind it",
+      "Almost. I sat down to rest, and it was a very good rest",
+      "In my dream. No stairs. That is how I knew"
+     ]
+    },
+    {
+     "q": "Do you think it likes us?",
+     "a": [
+      "It has not fallen on us. That is a kind of love",
+      "It likes the frogs. We are guests",
+      "Ask it in winter, and hold on to something"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "water",
+   "name": "water",
+   "group": "topic",
+   "good": [
+    "It goes around everything and still arrives",
+    "The first cup in the morning. I need no other religion",
+    "You throw a stone in it, and it only draws circles"
+   ],
+   "bad": [
+    "It is heavy. I carry it. This is personal",
+    "It was in my shoes before I was in them"
+   ],
+   "asks": [
+    {
+     "q": "Can you swim?",
+     "a": [
+      "Like a door. I float and I do not steer",
+      "Yes. My father threw me in, and I came out a fish and angry",
+      "I can drown slowly. It is almost the same"
+     ]
+    },
+    {
+     "q": "River or sea?",
+     "a": [
+      "River. The sea has no other side to complain about",
+      "Sea. I never saw it, so it never disappointed me",
+      "The bath. It knows my name"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fire",
+   "name": "fire",
+   "group": "topic",
+   "good": [
+    "It eats and dances at the same time. I only manage one",
+    "Everybody tells the truth beside it",
+    "A small one in a stove is like a cat that cooks"
+   ],
+   "bad": [
+    "It took my eyebrows, and it was not even angry",
+    "You turn around one time, and the roof is gone"
+   ],
+   "asks": [
+    {
+     "q": "What do you see in the flames?",
+     "a": [
+      "Horses. Always horses, running away from work",
+      "Faces. Nobody I owe money, thank heaven",
+      "Supper, a little early"
+     ]
+    },
+    {
+     "q": "What would you save from a fire?",
+     "a": [
+      "People first. Then the pickles",
+      "My shoes, because then I must run",
+      "The broom. No. Let the broom go"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "weapons",
+   "name": "weapons",
+   "group": "topic",
+   "good": [
+    "A good blade is quiet, like somebody who really knows",
+    "I like the weight. It makes the hand behave",
+    "They have better names than us"
+   ],
+   "bad": [
+    "It is a long way to say I am afraid",
+    "Somebody has to clean it after. Think of that person"
+   ],
+   "asks": [
+    {
+     "q": "Which one would you choose?",
+     "a": [
+      "The staff. In the evening you can also lean on it",
+      "A sword with a silly name, so I use it rarely",
+      "The spear. I like people, but over there"
+     ]
+    },
+    {
+     "q": "What would you name your sword?",
+     "a": [
+      "Last Argument. Or Second Breakfast",
+      "Patience. So I can say I lost it",
+      "My mother's name. Nobody would dare"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dragon",
+   "name": "dragons",
+   "group": "topic",
+   "good": [
+    "So long, and still it finds its own tail",
+    "They bring rain, and ask nobody's opinion",
+    "I think one sleeps under us. The kitchen floor is warm"
+   ],
+   "bad": [
+    "They collect gold and never buy anything. What is the point?",
+    "Too many teeth for a thing that also flies"
+   ],
+   "asks": [
+    {
+     "q": "Did you ever see one?",
+     "a": [
+      "A cloud with elbows. I am almost sure",
+      "My cousin did. My cousin also saw a talking pear",
+      "Yes, and it saw me, and we both decided to leave it there"
+     ]
+    },
+    {
+     "q": "What would you say to one?",
+     "a": [
+      "Welcome. Mind the roof",
+      "I would ask if it is tired. I think nobody asks",
+      "Nothing. I would become a stone with a hat"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ghost",
+   "name": "ghosts",
+   "group": "topic",
+   "good": [
+    "They stayed. You have to admire it",
+    "They have all the time in the world, and they use it for doors",
+    "Somebody still remembers them, or they remember us. It is nice"
+   ],
+   "bad": [
+    "I do not like a guest who comes through the wall",
+    "They are cold, and they sit on my feet"
+   ],
+   "asks": [
+    {
+     "q": "Do you think there are some here?",
+     "a": [
+      "The one in the corridor sighs. Or it is the cook",
+      "Of course. Who do you think moves the slippers?",
+      "Only one. We share the late shift"
+     ]
+    },
+    {
+     "q": "What kind of ghost would you be?",
+     "a": [
+      "A helpful one. I would fold things, and they would scream",
+      "I would stand behind the Prior and breathe",
+      "A lazy one. I would haunt one chair"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "beast",
+   "name": "monsters",
+   "group": "topic",
+   "good": [
+    "They are honest. They come to eat you, and they say so",
+    "Somewhere it has a mother who thinks it is thin",
+    "Without them the wall is only a wall"
+   ],
+   "bad": [
+    "I saw the footprints. I do not need to meet the foot",
+    "They always come when the soup is ready"
+   ],
+   "asks": [
+    {
+     "q": "What is the worst one?",
+     "a": [
+      "The one you hear and do not see. Second is the goose",
+      "The serpent. It has no shoulders, so you cannot trust it",
+      "The one in the bath that turned out to be a sponge"
+     ]
+    },
+    {
+     "q": "Would you keep a small one?",
+     "a": [
+      "Yes, and I would say it is a dog until it is too late",
+      "If it eats rats and not me, we can write a contract",
+      "I did, for one day. Then it kept me"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alchemy",
+   "name": "alchemy",
+   "group": "topic",
+   "good": [
+    "You cook a stone for ninety days. That is hope, in a pot",
+    "Sometimes it explodes, and the lecture ends early",
+    "Everything can become another thing. I need that to be true"
+   ],
+   "bad": [
+    "I took a pill for wisdom, and I had wisdom all night behind the bushes",
+    "They seek long life and breathe that smoke. Hm"
+   ],
+   "asks": [
+    {
+     "q": "What would you brew?",
+     "a": [
+      "A pill that sweeps",
+      "Something for my mother's back. The gold can wait",
+      "Courage, with honey, because courage is bitter"
+     ]
+    },
+    {
+     "q": "Would you want to live forever?",
+     "a": [
+      "Only with breaks",
+      "A few hundred years. I have a lot of laundry",
+      "Not alone. Forever is long when you eat by yourself"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prophecy",
+   "name": "prophecy",
+   "group": "topic",
+   "good": [
+    "It is nice to be told there is a plan",
+    "An old woman read my hand and then gave me her bun. What did she see?",
+    "It is a riddle that waits for you at home"
+   ],
+   "bad": [
+    "It says beware of water. Everything has water",
+    "It always comes true after somebody explains it for an hour"
+   ],
+   "asks": [
+    {
+     "q": "Did you ever get one?",
+     "a": [
+      "That I would travel far. I went to the well. It is far",
+      "Yes. It said maybe. I think about it every day",
+      "My cookie was empty. That is the darkest kind"
+     ]
+    },
+    {
+     "q": "Would you want to know your end?",
+     "a": [
+      "No. I like to be surprised, one last time",
+      "Only the hour, so I can finish my tea",
+      "If I am brave in it, tell me. If not, talk about frogs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "curse",
+   "name": "curses",
+   "group": "topic",
+   "good": [
+    "A good curse takes real attention. Who else gives you that?",
+    "They are poems with a bad mood",
+    "It explains my left foot"
+   ],
+   "bad": [
+    "My aunt cursed a pear tree, and then we had no pears. Think ahead",
+    "You throw it away, and it comes home for supper"
+   ],
+   "asks": [
+    {
+     "q": "Are you cursed, do you think?",
+     "a": [
+      "Only on washing day",
+      "Yes, by a goose. It was very formal",
+      "I asked, and they said no, I am only clumsy"
+     ]
+    },
+    {
+     "q": "What curse would you use?",
+     "a": [
+      "That your sleeve is always a little wet",
+      "That you hear one frog, forever, and never find it",
+      "That you must like me. It would confuse everybody"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relic",
+   "name": "relics",
+   "group": "topic",
+   "good": [
+    "Somebody great held this spoon",
+    "I touch it, and a thousand years touch back",
+    "It did nothing for centuries, and we light candles for it"
+   ],
+   "bad": [
+    "Three temples have the same left foot of the same saint",
+    "I am not allowed to breathe near it, and I need to breathe"
+   ],
+   "asks": [
+    {
+     "q": "Which one here do you like?",
+     "a": [
+      "The bone. It is always calm",
+      "The chipped bowl. It is the only one that looks used",
+      "The one they say does not exist. That one is best"
+     ]
+    },
+    {
+     "q": "What will be your relic?",
+     "a": [
+      "My sandal. It has suffered enough for enlightenment",
+      "Half a bun. They will argue about whose bite it is",
+      "This broom. Let it rest behind glass"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "treasure",
+   "name": "treasure",
+   "group": "topic",
+   "good": [
+    "I like the map more than the box",
+    "It waits for you in the dark. Not many things do",
+    "When I was small I buried a button. I am still rich somewhere"
+   ],
+   "bad": [
+    "You find it, and next day you have eleven cousins",
+    "It is always under something heavy or something angry"
+   ],
+   "asks": [
+    {
+     "q": "What would you do with a chest of it?",
+     "a": [
+      "Fix the roof, and then buy one stupid hat",
+      "Hide it again. The best part was looking",
+      "Send it home, and say I won it honestly"
+     ]
+    },
+    {
+     "q": "Did you ever find something?",
+     "a": [
+      "A tooth. It was not mine. I put it back",
+      "One coin in the pond. The frogs watched me take it",
+      "A letter for somebody who left. I could not throw it away"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gold",
+   "name": "gold",
+   "group": "topic",
+   "good": [
+    "It never rusts, and I do nothing but",
+    "It is the sun, but it fits in the pocket",
+    "It opens doors, and I like doors"
+   ],
+   "bad": [
+    "It is yellow and heavy, like bad news",
+    "I had some one afternoon. I slept worse"
+   ],
+   "asks": [
+    {
+     "q": "What would you buy first?",
+     "a": [
+      "A pillow that has never met another head",
+      "A cow, and then a field, because now I have a cow",
+      "Silence from my cousin"
+     ]
+    },
+    {
+     "q": "How much would be enough?",
+     "a": [
+      "A little more. My father said it every year",
+      "Enough to stop counting it",
+      "One coin in a jar that nobody asks about"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "red",
+   "name": "the colour red",
+   "group": "topic",
+   "good": [
+    "It is the only colour that comes toward you",
+    "My sister's wedding was so red that the bull left",
+    "Lanterns, chilli, cheeks. Everything good is red"
+   ],
+   "bad": [
+    "It shouts. I came to the mountain for less shouting",
+    "I washed one red sock with all the robes. Everybody remembers"
+   ],
+   "asks": [
+    {
+     "q": "What is the best red thing?",
+     "a": [
+      "The gate at sunset. It looks like it forgives us",
+      "A chilli, until later",
+      "The Prior's face when the bell is late"
+     ]
+    },
+    {
+     "q": "What colour are you?",
+     "a": [
+      "Grey. But a good grey, like a pigeon that travelled",
+      "Green, on the inside, from the soup",
+      "Yellow in the morning, and blue after the lecture"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "food",
+   "name": "food",
+   "group": "topic",
+   "good": [
+    "Whatever happened to you, there is still supper",
+    "A dumpling is a letter that you can eat",
+    "I pray better after. I think everybody does"
+   ],
+   "bad": [
+    "It is gone, and then there are dishes",
+    "You begin to think about it at breakfast, and the day is lost"
+   ],
+   "asks": [
+    {
+     "q": "What did they cook at your home?",
+     "a": [
+      "Noodles, pulled so thin that we argued if they were there",
+      "Cabbage. In every disguise",
+      "A pepper stew. My uncle ate it and forgave his brother"
+     ]
+    },
+    {
+     "q": "What is the worst thing you ate?",
+     "a": [
+      "A hundred-year egg. It was younger, and that was the problem",
+      "My own cooking. I still have the spoon. It is bent",
+      "Glue. It was next to the porridge, and I did not notice"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wine",
+   "name": "wine",
+   "group": "topic",
+   "good": [
+    "It makes everybody a singer, and nobody a judge",
+    "One cup, and my shoulders stop being my boss",
+    "My grandfather told the truth only on two cups"
+   ],
+   "bad": [
+    "It is a loan from tomorrow, and tomorrow wants it back",
+    "I said a thing to a statue once. The statue was the abbot"
+   ],
+   "asks": [
+    {
+     "q": "What is the best thing to drink?",
+     "a": [
+      "Tea, when your fingers are frozen and it burns a little",
+      "The plum wine of my aunt. We cleaned lamps with the rest",
+      "Water from the well, after training, like an animal"
+     ]
+    },
+    {
+     "q": "Did you ever drink too much?",
+     "a": [
+      "I proposed to a gate. It was open to the idea",
+      "Never. That was my twin. I have no twin",
+      "One time. The mountain moved, and I apologized to it"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gambling",
+   "name": "dice",
+   "group": "topic",
+   "good": [
+    "For one moment it is still in the air, and I am rich",
+    "It is the only teacher who never explains",
+    "The dice do not care who your father is"
+   ],
+   "bad": [
+    "I lost my hat, then my belt. It was a cold walk home",
+    "The house wins. I would like to be a house"
+   ],
+   "asks": [
+    {
+     "q": "What was your best win?",
+     "a": [
+      "A duck. It lived with us nine years",
+      "Two weeks without latrine duty. I wept",
+      "I won back what I lost. I call it victory"
+     ]
+    },
+    {
+     "q": "Do you believe in luck?",
+     "a": [
+      "Only in the bad one. It has proof",
+      "I believe in feeding it. I leave one grain of rice",
+      "Luck is work with better clothes. Or not. I lost today"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "heights",
+   "name": "heights",
+   "group": "topic",
+   "good": [
+    "From the roof everybody has a small bald secret",
+    "The wind up there has not been used yet",
+    "You look down, and your quarrel is this big"
+   ],
+   "bad": [
+    "My feet say yes, and my stomach writes a will",
+    "The ground is where they keep the soup"
+   ],
+   "asks": [
+    {
+     "q": "What is the highest you climbed?",
+     "a": [
+      "The bell tower. Then I needed three people and a rope",
+      "A pine at home. My brother took the ladder. I lived there until supper",
+      "The big stair, with water. It counts double"
+     ]
+    },
+    {
+     "q": "Do you dream that you fly?",
+     "a": [
+      "Yes, but low. I am always near the cabbage",
+      "Yes, and in the dream I complain about my arms",
+      "I dream I fall, and I land in lecture"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "darkness",
+   "name": "the dark",
+   "group": "topic",
+   "good": [
+    "It fits everybody",
+    "My ears wake up, and it is like another house",
+    "Nobody asks how you look in it"
+   ],
+   "bad": [
+    "I know the table is there, and the table knows me",
+    "It breathes. If it is my own breath, do not tell me"
+   ],
+   "asks": [
+    {
+     "q": "What do you do when you cannot sleep?",
+     "a": [
+      "I count the people snoring and give them points",
+      "I sit by the pond. It also does not sleep",
+      "I plan what I should have said nine years ago"
+     ]
+    },
+    {
+     "q": "Were you afraid of it as a child?",
+     "a": [
+      "Yes. My brother said it had teeth. My brother had the teeth",
+      "No. I was the thing under the bed",
+      "I still am. I only walk slower now, so it looks like peace"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "blood",
+   "name": "blood",
+   "group": "topic",
+   "good": [
+    "It works all night, and never asks for thanks",
+    "It is a red river, and I am the whole country",
+    "When I see it I know the lesson was real"
+   ],
+   "bad": [
+    "It should be inside. That is my only teaching",
+    "One drop, and I lie down beside the injured one"
+   ],
+   "asks": [
+    {
+     "q": "Do you faint when you see it?",
+     "a": [
+      "With grace. They say I fold",
+      "No. I was raised by a butcher and four brothers",
+      "Only my own. Yours is interesting"
+     ]
+    },
+    {
+     "q": "What is your best scar?",
+     "a": [
+      "This one, from a duel with a pot lid",
+      "The knee. I say it was a wolf. It was a step",
+      "It is on the inside, and its name is my cousin"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "foreigners",
+   "name": "foreigners",
+   "group": "topic",
+   "good": [
+    "They bring a new way to be wrong about soup",
+    "We had no words together, and we laughed the whole evening",
+    "They ask why, and I notice that I do not know"
+   ],
+   "bad": [
+    "They shake my hand and do not give it back",
+    "He said my name four ways, and I answered to all of them"
+   ],
+   "asks": [
+    {
+     "q": "Where is the farthest somebody you met?",
+     "a": [
+      "A man from past the desert. He cried when he saw snow, and then he ate it",
+      "A woman with hair like fire. The hens followed her",
+      "My neighbour. He lived near, but he was very far"
+     ]
+    },
+    {
+     "q": "Where would you go, if you could go?",
+     "a": [
+      "To the sea, to check if it is true",
+      "Where they grow pepper. I have questions",
+      "Home, but by a very long way around"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "capital",
+   "name": "the capital",
+   "group": "topic",
+   "good": [
+    "They sell noodles at midnight. Midnight!",
+    "Nobody knows you there. You can be a new person by lunch",
+    "The lanterns stand so close that the dark gives up"
+   ],
+   "bad": [
+    "A man sold me the bridge. I was already on it",
+    "Everybody hurries, and then they stand in line"
+   ],
+   "asks": [
+    {
+     "q": "Have you been there?",
+     "a": [
+      "One day. I looked up the whole time and lost my shoe",
+      "No, but my cousin tells it, and each time it has more floors",
+      "I passed through asleep in a cabbage cart. It smelled busy"
+     ]
+    },
+    {
+     "q": "What would you do there first?",
+     "a": [
+      "Eat from the first stall, and then all the stalls",
+      "See the palace gate, and nod, like I know somebody",
+      "Get lost, on purpose, so nobody can say I got lost"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prior",
+   "name": "the Prior",
+   "group": "topic",
+   "good": [
+    "That voice could make a river sit down straight",
+    "I saw the Prior feed a sparrow. Nobody believes me",
+    "Somebody has to know where everything is"
+   ],
+   "bad": [
+    "Those eyebrows. I confess things that I did not do",
+    "He appears. He does not walk, he appears"
+   ],
+   "asks": [
+    {
+     "q": "What do you think the Prior dreams about?",
+     "a": [
+      "Clean floors, to the horizon",
+      "Us, all on time. Then the Prior wakes up",
+      "A goose. I feel it"
+     ]
+    },
+    {
+     "q": "Did you ever make the Prior laugh?",
+     "a": [
+      "I fell in the soup. There was a sound. It could be a laugh",
+      "Once, and I was punished, so it counts",
+      "Nobody has. There is a bet about it"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "love",
+   "name": "love",
+   "group": "topic",
+   "good": [
+    "My grandparents fought each day and shared one blanket",
+    "It makes brave people hide behind doors",
+    "You save the good dumpling for somebody. That is all of it"
+   ],
+   "bad": [
+    "It is a fever, and everybody brings poems and nobody brings medicine",
+    "My cousin fell in love, and he walked into the pond"
+   ],
+   "asks": [
+    {
+     "q": "What is the kindest thing you saw?",
+     "a": [
+      "An old man carried his wife's basket, and said it was his",
+      "Somebody put a blanket on me. I never learned who",
+      "Two people shared an umbrella, and both were wet on one side"
+     ]
+    },
+    {
+     "q": "How do you know that it is real?",
+     "a": [
+      "They know how you take your tea, and they judge you, and they make it",
+      "You are bored together, and you do not want to go",
+      "Ask the ones who still laugh at the same bad joke"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "home",
+   "name": "home",
+   "group": "life",
+   "good": [
+    "The roof leaked in the same place all my life. I miss that drip",
+    "Somebody there still sets out my bowl",
+    "Our dog knew my steps from the bridge"
+   ],
+   "bad": [
+    "I left so I could stop being somebody's little brother",
+    "There were nine of us and one blanket. I remember the edge of it"
+   ],
+   "asks": [
+    {
+     "q": "What do you miss from there?",
+     "a": [
+      "The smell after rain, and nobody telling me to breathe correctly",
+      "My mother calling us in. All the names, and then the dog",
+      "The noise. Here even the silence is swept"
+     ]
+    },
+    {
+     "q": "Would you go back?",
+     "a": [
+      "To visit. I want them to see me stand up straight",
+      "Some day, with shoes, and gifts, and a better story",
+      "I go back each night. Then the gong"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "work",
+   "name": "work",
+   "group": "life",
+   "good": [
+    "When the floor is clean, for one breath I am a good person",
+    "My hands know it, so my head can go for a walk",
+    "We carry together, and we complain together. That is a family"
+   ],
+   "bad": [
+    "I sweep it, and the wind says no",
+    "The bucket is heavier in the afternoon. I have proof"
+   ],
+   "asks": [
+    {
+     "q": "What is the worst chore?",
+     "a": [
+      "The latrine in summer. We do not speak of the summer",
+      "Dusting the high beams. The dust there is older than the Prior",
+      "Water on the stairs. The water also does not want to go up"
+     ]
+    },
+    {
+     "q": "What chore would you keep forever?",
+     "a": [
+      "The garden. The cabbage never criticizes",
+      "Stirring the pot. You stand warm and you look important",
+      "Lighting the lamps. Everybody is glad to see you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "training",
+   "name": "training",
+   "group": "life",
+   "good": [
+    "On one morning in ten, the body just understands",
+    "I hit the post, and the post never holds a grudge",
+    "My mother would not know these arms"
+   ],
+   "bad": [
+    "Again, says the teacher. I hear it when I chew",
+    "I have pain in a place that I did not own before"
+   ],
+   "asks": [
+    {
+     "q": "What do you find the hardest?",
+     "a": [
+      "Standing still. All of me wants to leave in different directions",
+      "Breathing. I did it fine until somebody explained it",
+      "To lose, and then bow, and mean it"
+     ]
+    },
+    {
+     "q": "Who do you want to beat one day?",
+     "a": [
+      "Myself, from last year. That one was soft",
+      "My older brother. He does not know that we are in a war",
+      "The wooden post. It has never lost"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "health",
+   "name": "the body",
+   "group": "life",
+   "good": [
+    "It carried me here, and I only shouted at it",
+    "After soup I can feel every toe, and they are happy",
+    "It heals while I sleep. Who asked it to? Nobody. It is kind"
+   ],
+   "bad": [
+    "My back speaks when the weather changes, and it speaks first",
+    "I sneezed, and something in my neck resigned"
+   ],
+   "asks": [
+    {
+     "q": "What do you do when you are sick?",
+     "a": [
+      "I lie down and become very polite, and everybody worries",
+      "Ginger. Then more ginger. Then the illness leaves because of the ginger",
+      "I say I am fine from under the blanket"
+     ]
+    },
+    {
+     "q": "What does your grandmother say helps?",
+     "a": [
+      "An onion in the sock. She lived to ninety, but alone",
+      "To shout at the illness in the morning, before it is ready",
+      "Soup. For the leg, soup. For the heart, also soup"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rest",
+   "name": "sleep",
+   "group": "life",
+   "good": [
+    "Nobody has ever been stupid while asleep",
+    "My blanket and I have an understanding",
+    "In my dream there was a second supper"
+   ],
+   "bad": [
+    "I close my eyes, and the gong was waiting behind them",
+    "The one beside me snores in two voices. They argue"
+   ],
+   "asks": [
+    {
+     "q": "What did you dream last?",
+     "a": [
+      "I was a bucket, and people were proud of me",
+      "The stairs went down, only down. I woke up smiling",
+      "I was late. I am late there also"
+     ]
+    },
+    {
+     "q": "What is the best place for a nap?",
+     "a": [
+      "Behind the rice sacks. You did not hear it from me",
+      "In lecture, with the eyes open. It takes years",
+      "Under the plum tree, until something falls on you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wants",
+   "name": "dreams for the Season",
+   "group": "life",
+   "good": [
+    "I say it quietly each morning, so it does not get scared",
+    "It gives the bucket a direction",
+    "If I do not want it, who will want it for me?"
+   ],
+   "bad": [
+    "A big wish is like a big hat. Everybody sees when it falls",
+    "I wished once for rain. Everybody was angry with me"
+   ],
+   "asks": [
+    {
+     "q": "What will you do if you get it?",
+     "a": [
+      "Sit down, look around, and be afraid of the next one",
+      "Write home. One line. They will know",
+      "Dance, alone, in the woodshed, with dignity"
+     ]
+    },
+    {
+     "q": "And if you do not get it?",
+     "a": [
+      "Then I have a story, and somebody will buy me soup for it",
+      "I will say I never wanted it. Please pretend with me",
+      "There is another Season. The mountain is patient"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "faith",
+   "name": "the practices",
+   "group": "life",
+   "good": [
+    "For one breath I forgot myself. It was very restful",
+    "When all of us chant, the cups shake a little",
+    "I do not understand it, and it does not mind"
+   ],
+   "bad": [
+    "My legs reach nothingness long before me",
+    "I tried to think of nothing, and I thought of noodles"
+   ],
+   "asks": [
+    {
+     "q": "What do you think about when you meditate?",
+     "a": [
+      "Nothing. And then I am proud of it, and it is gone",
+      "My breath, my breath, my breath, supper, my breath",
+      "Whether I left the lamp on. In my childhood house"
+     ]
+    },
+    {
+     "q": "What do you pray for?",
+     "a": [
+      "The people I left. Then knees",
+      "That everybody comes back from the road",
+      "I only say thank you. It saves time"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hall",
+   "name": "the temple",
+   "group": "life",
+   "good": [
+    "It is crooked, and it holds. I feel understood",
+    "Every step has a dip where people stepped for three hundred years",
+    "I came for one winter. That was some winters ago"
+   ],
+   "bad": [
+    "It leaks holy water, and also normal water",
+    "There are forty doors, and I am always behind the wrong one"
+   ],
+   "asks": [
+    {
+     "q": "What is your favourite spot here?",
+     "a": [
+      "The step by the kitchen. It is warm, and things fall",
+      "The pond, very early, before anybody is wise",
+      "Under the bell, just after. The air is still shaking"
+     ]
+    },
+    {
+     "q": "What would you change here?",
+     "a": [
+      "The hour of the gong. By about four hours",
+      "One more window, and one less lecture",
+      "Nothing. If you fix it, it will know it was broken"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "weather",
+   "name": "the weather",
+   "group": "life",
+   "good": [
+    "When it rains, nobody can say you are lazy. You are waiting",
+    "That small wind before the evening. I could live in it",
+    "The sun was on my back today like a hand"
+   ],
+   "bad": [
+    "The wind has no job, and it does it all day",
+    "The rain asked no one, and it came in my window"
+   ],
+   "asks": [
+    {
+     "q": "What is your favourite weather?",
+     "a": [
+      "Fog. Everybody is a mystery, even the cook",
+      "The first snow, before somebody gives us a shovel",
+      "Rain on the roof, and me under the roof. The order matters"
+     ]
+    },
+    {
+     "q": "Will it rain, do you think?",
+     "a": [
+      "My knee says yes. My knee is wrong only when it matters",
+      "The ants are moving house. Take your washing in",
+      "If I say no, it will. So, yes. Now we are safe"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proud",
+   "name": "feeling proud",
+   "group": "feeling",
+   "good": [
+    "I did a thing, and I saw myself do it",
+    "I walked past the mirror slowly",
+    "Somebody said well done, and I pretended I did not hear, so they said it again"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "afraid",
+   "name": "feeling afraid",
+   "group": "feeling",
+   "good": [
+    "I hear a thing behind me, and it is only later",
+    "I counted who came back, and I counted again",
+    "I do not know yet of what. That is the worst size"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "angry",
+   "name": "feeling angry",
+   "group": "feeling",
+   "good": [
+    "I had the perfect answer, and it came an hour late",
+    "Somebody smiled at me in the wrong way",
+    "It started with a small thing, and it brought its brothers"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "ashamed",
+   "name": "feeling ashamed",
+   "group": "feeling",
+   "good": [
+    "I said a thing, and I can still hear it in the room",
+    "I could have helped, and I looked at my shoes",
+    "Everybody forgot it. I check every night if they forgot it"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "sad",
+   "name": "feeling sad",
+   "group": "feeling",
+   "good": [
+    "I turned to tell somebody something, and they were not there",
+    "No reason came. Only the sad came",
+    "I heard a song from home, and it did not stop at the ears"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "jealous",
+   "name": "feeling jealous",
+   "group": "feeling",
+   "good": [
+    "They got it without trying, and I tried without getting it",
+    "Somebody laughed with my friend, and it was a better joke",
+    "I counted what they have. I should not count"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "curious",
+   "name": "feeling curious",
+   "group": "feeling",
+   "good": [
+    "There is a door I never saw open",
+    "Two people stopped talking when I came. Now I must know all of it",
+    "I began to wonder what is under the bell"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "suspicious",
+   "name": "feeling suspicious",
+   "group": "feeling",
+   "good": [
+    "They were too nice, and it was only Tuesday",
+    "My sandals were turned the other way",
+    "Everybody says nothing happened, and nobody asked them"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "lonely",
+   "name": "feeling lonely",
+   "group": "feeling",
+   "good": [
+    "I ate next to eleven people, and nobody said pass the salt",
+    "I had a good joke all day, and no one to put it in",
+    "It is loud here, and none of it is for me"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "tired",
+   "name": "feeling tired",
+   "group": "feeling",
+   "good": [
+    "I sat down for a moment, and it was afternoon",
+    "I slept, but I think somebody else used it",
+    "My bones asked me for a meeting"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "shy",
+   "name": "feeling shy",
+   "group": "feeling",
+   "good": [
+    "I had the words ready, and then there was a face in front of them",
+    "When people look at me I forget how arms work",
+    "I waved at somebody. They were waving at somebody else"
+   ],
+   "bad": [],
+   "asks": []
+  },
+  {
+   "id": "happy",
+   "name": "feeling happy",
+   "group": "feeling",
+   "good": [
+    "The bun was still warm. That is all, and it was enough",
+    "I woke up before the gong, and I heard one bird",
+    "Somebody saved me a seat"
+   ],
+   "bad": [],
+   "asks": []
+  }
+ ]
+}

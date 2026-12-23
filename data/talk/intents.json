@@ -1,5 +1,5 @@
 {
- "_doc": "The 56 things a line can do (docs/talk-to.md). needs/opt are slots (pieces.json). hang is what the line leaves open: question, request, claim, offer, feeling. replies are shortcut ids (replies.json). fx is how it lands on a listener who takes it well; hearing.gd scales or sours it by who they are. reply: only offered as an answer. adult: both people must be grown.",
+ "_doc": "The 57 things a line can do (docs/talk-to.md). needs/opt are slots (pieces.json). hang is what the line leaves open: question, request, claim, offer, feeling. replies are shortcut ids (replies.json). fx is how it lands on a listener who takes it well; hearing.gd scales or sours it by who they are. reply: only offered as an answer. adult: both people must be grown.",
  "groups": [
   {
    "id": "find",
@@ -163,7 +163,8 @@
     "claim"
    ],
    "opt": [
-    "secret"
+    "secret",
+    "too"
    ],
    "tags": [
     "news"
@@ -525,6 +526,35 @@
     "cold_shoulder"
    ],
    "fx": {
+    "aff": 0.01
+   }
+  },
+  {
+   "id": "chat",
+   "group": "bond",
+   "label": "Small talk",
+   "hang": "feeling",
+   "needs": [
+    "subject",
+    "remark"
+   ],
+   "opt": [],
+   "tags": [
+    "funny"
+   ],
+   "replies": [
+    "laugh",
+    "chat_back",
+    "ask_subject",
+    "ask_subject2",
+    "me_too",
+    "not_for_me",
+    "noted",
+    "nod"
+   ],
+   "fx": {
+    "fun": 0.05,
+    "social": 0.05,
     "aff": 0.01
    }
   },

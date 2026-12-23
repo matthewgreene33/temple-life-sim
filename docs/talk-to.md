@@ -24,10 +24,11 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 
 | File | What it holds |
 |---|---|
-| `data/talk/intents.json` | The 56 intents in 12 groups: the parts each needs, which quick answers fit, how it lands |
+| `data/talk/intents.json` | The 57 intents in 12 groups: the parts each needs, which quick answers fit, how it lands |
 | `data/talk/pieces.json` | What can go in a part: feelings, reasons, harms, deadlines and so on |
 | `data/talk/replies.json` | Quick answers, with the traits and feelings that make a disciple pick each one |
 | `data/talk/words.json` | Phrasings for each intent |
+| `data/talk/small_talk.json` | 57 subjects from frogs to bad sleep: good and bad things to say, questions and answers |
 | `data/talk/play.json` | Parts for made-up riddles and stories, and the embellishments |
 | `scripts/social/conversation.gd` | Sessions, turns, who joins, who overhears. `say()` is the only way anything is said |
 | `scripts/talk/pieces.gd` | What this speaker may put in each part. Player and disciples are checked against the same list |
@@ -38,6 +39,7 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 | `scripts/talk/openers.gd` | Why a disciple starts talking |
 | `scripts/talk/deeds.gd` | What a yes turns into: coins, tasks, meetings, promises |
 | `scripts/talk/errands.gd` | Messages carried by somebody else, and agreed dinners |
+| `scripts/talk/small_talk.gd` | What an idea is about, what can be said back, who asked about what, and how talk changes tastes |
 | `scripts/talk/play.gd` | Riddles, stories and embellishments people make up: guessing, judging, retelling, "Surprise me" |
 | `scripts/ui/conversation_panel.gd` | The window |
 
@@ -47,6 +49,8 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 - **Everybody uses the same pieces.** A disciple cannot say something the player could not build by hand, and a quick answer is an ordinary line.
 - **Lies are built like truths.** The preview colours only the untrue part of the player's line and says why. The listener gets no mark and has to judge it.
 - **The player decides what they feel.** Sharing a feeling is never a lie unless the player chooses not to mean it.
+- **Anything mentioned can be picked up.** `small_talk.subject_of()` finds the subject of a line. A new kind of small statement needs a subject there.
+- **The player decides what they like,** and their disciple then likes it. Saying the opposite later gets noticed.
 - **A tall tale is not a lie.** Made-up stories and embellishments get their own mark, and nobody holds them against the teller as a lie.
 - **Nothing tells the speaker whether it worked.** They find out from what people do and say.
 - **Nobody knows what they did not see or hear.** A claim carries its source, and passing it on adds "so-and-so told me".

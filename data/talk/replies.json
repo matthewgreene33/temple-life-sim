@@ -2513,7 +2513,8 @@
    },
    "need": [
     "same_taste"
-   ]
+   ],
+   "no": []
   },
   "noted": {
    "label": "Good to know",
@@ -2752,6 +2753,150 @@
     "claim": "$hint"
    },
    "base": 1.0
+  },
+  "not_for_me": {
+   "label": "Say you see it the other way",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": "$other_taste"
+   },
+   "base": 0.1,
+   "traits": {
+    "honesty": 0.3,
+    "kindness": -0.3
+   }
+  },
+  "ask_taste": {
+   "label": "Ask why",
+   "stance": "help",
+   "idea": {
+    "i": "ask",
+    "topic": "$ask_taste"
+   },
+   "base": 0.3,
+   "traits": {
+    "curiosity": 0.4
+   },
+   "rel": {
+    "aff": 0.2,
+    "grudge": -0.4
+   }
+  },
+  "ask_subject": {
+   "label": "Ask about it",
+   "stance": "help",
+   "idea": {
+    "i": "ask",
+    "topic": "$ask_subject"
+   },
+   "base": 0.28,
+   "traits": {
+    "curiosity": 0.5
+   },
+   "rel": {
+    "aff": 0.2,
+    "grudge": -0.4
+   }
+  },
+  "ask_subject2": {
+   "label": "Ask something else about it",
+   "stance": "help",
+   "idea": {
+    "i": "ask",
+    "topic": "$ask_subject2"
+   },
+   "base": 0.2,
+   "traits": {
+    "curiosity": 0.5
+   },
+   "rel": {
+    "aff": 0.2,
+    "grudge": -0.4
+   }
+  },
+  "chat_back": {
+   "label": "Say something about it",
+   "stance": "help",
+   "idea": {
+    "i": "chat",
+    "subject": "$subject",
+    "remark": "$remark"
+   },
+   "base": 0.3,
+   "traits": {
+    "sociability": 0.4
+   },
+   "rel": {
+    "aff": 0.2,
+    "grudge": -0.4
+   }
+  },
+  "say_a": {
+   "label": "Answer",
+   "stance": "help",
+   "idea": {
+    "i": "chat",
+    "subject": "$subject",
+    "remark": "$say_a"
+   },
+   "base": 0.3
+  },
+  "say_b": {
+   "label": "Answer",
+   "stance": "help",
+   "idea": {
+    "i": "chat",
+    "subject": "$subject",
+    "remark": "$say_b"
+   },
+   "base": 0.3
+  },
+  "say_c": {
+   "label": "Answer",
+   "stance": "help",
+   "idea": {
+    "i": "chat",
+    "subject": "$subject",
+    "remark": "$say_c"
+   },
+   "base": 0.3
+  },
+  "say_yes": {
+   "label": "Yes, you like it",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": "$same_taste"
+   },
+   "base": 0.3
+  },
+  "say_no": {
+   "label": "No, you do not",
+   "stance": "help",
+   "idea": {
+    "i": "inform",
+    "claim": "$other_taste"
+   },
+   "base": 0.3
+  },
+  "caught_taste": {
+   "label": "Say they told you something else",
+   "stance": "push",
+   "idea": {
+    "i": "inform",
+    "claim": {
+     "p": "stock",
+     "what": "changed_mind"
+    }
+   },
+   "base": 0.7,
+   "traits": {
+    "curiosity": 0.3
+   },
+   "need": [
+    "changed_mind"
+   ]
   }
  }
 }

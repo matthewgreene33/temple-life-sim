@@ -24,6 +24,7 @@ Start a fresh Season for the new behavior. Saves use input replay, so an old sav
 - [ ] Ask somebody to carry a dinner invitation: **Get action**, **Request**, **Carry a message to somebody**. The messenger should walk over and deliver it. They come back with the answer.
 - [ ] Join two ideas with **+ Another idea**, such as a piece of news and a request. The reply should deal with both.
 - [ ] Tell somebody a false story about another disciple. Only the untrue part of the preview is marked **[LIE]**, with the reason below it. The person hearing it sees no mark. They may believe it, doubt it or ask how you know.
+- [ ] When somebody says what they like, ask about it, say you like it too, or say you do not. Tell somebody about your own favourite thing with **Bond**, **Small talk**. Ask twice about something they love, and they may thank you for it later.
 - [ ] Say that you are happy. It should never be marked as a lie.
 - [ ] Choose **Play**, then **Riddle**, then **Make up my own…**. Pick an answer and clues. Clues with a ✓ fit the answer, and the others are for nonsense. See what they guess.
 - [ ] Tell a story you made up. Add up to three embellishments. Press **Surprise me** a few times. Somebody who liked it may tell it to others later.

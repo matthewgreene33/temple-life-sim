@@ -681,6 +681,17 @@
    "": [
     "(walks away)"
    ]
+  },
+  "chat": {
+   "": [
+    "{remark}."
+   ],
+   "open": [
+    "I was thinking about {subject}. {remark}.",
+    "You know what I think about {subject}? {remark}.",
+    "{remark}. I mean {subject}.",
+    "About {subject}. {remark}."
+   ]
   }
  },
  "join": {
@@ -1225,6 +1236,19 @@
   "* told me this one.": [
    "I have this from *, so half of it is true.",
    "This is the story of *, not mine."
+  ],
+  "What do you like about *?": [
+   "Why *, of all things?",
+   "Tell me what is so good about *."
+  ],
+  "What do you have against *?": [
+   "What did * do to you?",
+   "Why not? What is wrong with *?"
+  ],
+  "You asked me about *, and you listened.": [
+   "You let me talk about *, and you did not look at the door.",
+   "Nobody else asks me about *. You did.",
+   "I still think about our talk about *."
   ]
  }
 }

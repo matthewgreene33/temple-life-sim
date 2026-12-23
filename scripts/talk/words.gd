@@ -268,6 +268,8 @@ func reason_for(f: Dictionary, sp, li, intent: String) -> String:
 
 
 func topic(t: Dictionary, sp, li) -> String:
+	if t.on == "idea" and t.ask != "love_it":
+		return vary(sim.conversations.small.ask_words(t.what, t.ask))
 	var f := Data.row("facets", t.ask)
 	var id: int = int(t.get("who", -1))
 	if t.on == "person":
@@ -300,6 +302,8 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it[d.get("how_gently", "plain")]
 	elif d.i == "goodbye" and d.has("meet_again"):
 		rows = it.meet
+	elif d.i == "chat":
+		rows = it[""] if d.has("re") else it.open   # out of the blue, they say what it is about
 	elif d.i == "inform":
 		var bare: bool = d.claim.p in ["stock", "answer", "clue"]
 		if d.get("secret", false):
@@ -404,6 +408,8 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 		"you":
 			return li.short_name() if li != null else "friend"
 		"claim", "mine", "mydeed":
+			if key == "claim" and d.get("too", false):
+				return clause(d.claim, sp, li) + (" either" if d.claim.get("not", false) else " too")
 			return clause(d[key], sp, li) if d.has(key) else "…"
 		"danger":
 			if d.danger.has("p"):
@@ -462,6 +468,8 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 		"memory":
 			var play = sim.conversations.play
 			return (told(str(d.memory.text)) if d.memory.has("text") else play.tale(d.memory, sp, li)) + play.extra(d, sp, li)
+		"subject": return str(sim.conversations.small.subject(d.subject).name)
+		"remark": return sim.conversations.small.remark_words(d.subject, d.remark)
 		"riddle": return sim.conversations.play.riddle_words(d.riddle)
 		"wager": return Data.row("wagers", d.wager).words
 		"cause", "plan", "motion":

@@ -23,6 +23,7 @@ const FREE := ["", "look", "sit", "read", "wander", "train"]
 var sim
 var rng := RandomNumberGenerator.new()   # talk rolls its own dice, so chatting never shifts the rest of the Season
 var facts
+var small                      # small talk: tastes, everyday things, who asked about what
 var play                       # made-up riddles and stories
 var words
 var pieces
@@ -60,6 +61,7 @@ func _init(temple) -> void:
 	words = preload("res://scripts/talk/words.gd").new(sim)
 	pieces = preload("res://scripts/talk/pieces.gd").new(sim, facts, words)
 	play = preload("res://scripts/talk/play.gd").new(sim)
+	small = preload("res://scripts/talk/small_talk.gd").new(sim)
 	deeds = preload("res://scripts/talk/deeds.gd").new(sim)
 	hearing = preload("res://scripts/talk/hearing.gd").new(sim)
 	answers = preload("res://scripts/talk/answers.gd").new(sim)
@@ -582,7 +584,7 @@ func quick_replies() -> Array:
 			var d: Dictionary = answers.build(id, p, li, h.idea, h.re, active, true)
 			if d.is_empty() or pieces.idea_problem(d, p, li, h.idea) != "":
 				continue
-			out.append({"id": id, "label": Data.reply(id).label, "idea": d, "tone": int(Data.reply(id).get("tone", 0)), "re": h.re, "words": h.words})
+			out.append({"id": id, "label": answers.label(id, d), "idea": d, "tone": int(Data.reply(id).get("tone", 0)), "re": h.re, "words": h.words})
 	return out
 
 

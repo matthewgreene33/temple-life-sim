@@ -58,7 +58,10 @@
   "mean": "Do you mean it?",
   "embroider2": "And also",
   "embroider3": "And on top of that",
-  "heard": "Who told you"
+  "heard": "Who told you",
+  "subject": "About what",
+  "remark": "What you say",
+  "too": "You feel the same"
  },
  "bad": [
   {
@@ -966,6 +969,15 @@
     "Every time you breathe in, the story gets bigger.",
     "My grandmother tell this better, and she is dead.",
     "And I am the Emperor."
+   ]
+  },
+  {
+   "id": "changed_mind",
+   "label": "You told me something else before",
+   "words": "Last time you told me the opposite.",
+   "also": [
+    "Wait. That is not what you said before.",
+    "You change like the weather, and I liked the old weather."
    ]
   }
  ],
