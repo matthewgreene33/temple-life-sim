@@ -580,6 +580,7 @@ func test_pet_follows_paths_learns_stay_and_leaves_no_ghost() -> void:
 	assert_eq(view.animal_views[id].pose.pet_name,"Lantern")
 	assert_eq(view.animal_views.size(),zoo.all.size())
 	zoo._killed(pet,"a beast")
+	H.drop_meshes(view)
 	view._sync_animals()
 	assert_false(view.animal_views.has(id))
 	assert_eq(d.mind.pet,"")

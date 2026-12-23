@@ -76,3 +76,12 @@ static func plain_feed(sim: Node) -> Array:
 	for f in sim.feed:
 		out.append(re.sub(f["text"], "", true))
 	return out
+
+
+## Lets go of every mesh under a node before it is freed. Without a screen, Godot 4.3 prints
+## 'Parameter "m" is null' when a node that still holds its mesh is freed.
+static func drop_meshes(node: Node) -> void:
+	if node is GeometryInstance3D:
+		RenderingServer.instance_set_base(node.get_instance(), RID())
+	for child in node.get_children():
+		drop_meshes(child)
