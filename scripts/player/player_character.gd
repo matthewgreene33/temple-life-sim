@@ -29,6 +29,8 @@ func _ready() -> void:
 func set_controlled(on: bool) -> void:
 	if on == controlled:
 		return
+	if controlled and not on:
+		pos = block_pos()   # carry on from the journaled spot, which is all a loaded game knows
 	controlled = on
 	interaction_heading = Vector2i.ZERO
 	if rescuer != null and rescuer.is_dragging():

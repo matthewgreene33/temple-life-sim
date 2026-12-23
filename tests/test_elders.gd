@@ -426,6 +426,7 @@ func test_controlled_elder_can_follow_up_a_delivered_report() -> void:
 func test_player_inspection_round_runs_the_npc_plan() -> void:
 	var sim = _start_as_elder()
 	var elder = sim.mode.player
+	sim.conversations.next_invitation_at = 1.0e9   # nobody stops the Elder for a chat on the way
 	elder._abort()
 	sim.total_minutes = float(sim.elders.round_state[elder.id]["start"]) + 1.0
 	sim.mode.act("elder_inspect")

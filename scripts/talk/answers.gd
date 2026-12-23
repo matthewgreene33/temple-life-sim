@@ -822,7 +822,7 @@ func pick(p, sp, t: Dictionary, ref: Dictionary, heard: Dictionary, s: Dictionar
 		ctx[name] = v != null and not (v is Dictionary and v.is_empty())
 	ctx.mocked = t.i in ["tease", "mock", "insult"] or (t.i == "joke" and int(t.target.get("who", -1)) == p.id)
 	ctx.small = t.has("claim") and not ctx.get("about_me", false) and absf(_c().facts.valence(t.claim)) < 0.2 if t.get("claim", {}).has("p") else false
-	if ctx.solution:
+	if ctx.solution and t.has("claim"):
 		ctx.riddle_right = t.claim.get("what", "") == _c().facts_answer(s, t)
 		ctx.riddle_wrong = not ctx.riddle_right
 	var riddle = _c().play.asked_by(s, sp.id)
