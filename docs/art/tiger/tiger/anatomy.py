@@ -700,6 +700,16 @@ def shackles(S, st, B):
 GUARDS = {'none': None, 'bracers': bracers, 'wraps': wraps, 'shackles': shackles}
 
 
+def aura_paw_clouds(S, st, B):
+    """A small puff of cloud under each paw, small enough that the toes still show."""
+    for i, key in enumerate((('f', 0), ('f', 1), ('h', 0), ('h', 1))):
+        foot = st['limbs'][key][3]
+        for n, (dx, dy, dz, r) in enumerate(((0, -3, -2, 8.0), (-9, -2, -1, 6.2), (9, -2, 0, 6.2), (-5, -3, 6, 4.6), (6, -3, 5, 5.0))):
+            q = foot + V(dx + .9 * np.sin(B['phase'] + n + i), dy, dz)
+            q[1] = max(q[1], r * .5)
+            S.ball('cloud', EXTRA + 110 + i, q, (r, r * .62, r), blend=2)
+
+
 def aura_pearl(S, st, B):
     """The flaming pearl, circling the shoulders with a tail of living fire behind it."""
     a = st['wag']
@@ -714,7 +724,7 @@ def aura_pearl(S, st, B):
         S.cone('fx_flame', EXTRA + 124, at(a) + d * 5, at(a) + d * (5 + ln * (1 + .2 * np.sin(B['phase'] * 2 + n * 2))), 3.6, .2, blend=2)
 
 
-AURAS = {'none': None, 'cloud': effects.cloud, 'orbs': effects.spirit_orbs, 'pearl': aura_pearl}
+AURAS = {'none': None, 'cloud': aura_paw_clouds, 'great_cloud': effects.cloud, 'orbs': effects.spirit_orbs, 'pearl': aura_pearl}
 
 TAILS = tuple(TAIL_SHAPES)
 EYES_PLAIN = ('amber', 'gold', 'green', 'ice', 'copper', 'blind')
@@ -726,7 +736,7 @@ LAYERS = {
     'guards': list(GUARDS), 'aura': list(AURAS), 'marks': ['none', 'king', 'scar', 'war_paint', 'ink_seal'],
 }
 SUPERNATURAL = {'eyes': set(EYES_SPIRIT), 'eye_style': {'glow', *eyes.SPIRIT}, 'tail': {'twin'}, 'mane': {'sage', 'curls', 'flowing'}, 'horns': {'jade_horn', 'ox', 'antlers', 'demon'},
-                'brow': {'third_eye', 'talisman', 'jewel', 'circlet'}, 'back': {'crystals', 'flames'}, 'aura': {'cloud', 'orbs', 'pearl'}, 'fangs': {'tusks', 'saber'}}
+                'brow': {'third_eye', 'talisman', 'jewel', 'circlet'}, 'back': {'crystals', 'flames'}, 'aura': {'cloud', 'great_cloud', 'orbs', 'pearl'}, 'fangs': {'tusks', 'saber'}}
 
 
 def build(spec, st):
