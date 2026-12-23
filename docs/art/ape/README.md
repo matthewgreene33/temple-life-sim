@@ -15,5 +15,8 @@ their own colour, and each can take any shared material in `materials=`; Ruby is
 Not done: walk and attack animation, Monster Builder and game wiring.
 The first flat-shaded attempt was rejected and is in this branch's history.
 
+Material effects (flames, ice, lightning, drips, mist, shadow) loop over six frames (`frame` in the spec);
+`animate.py` writes GIF previews. Thunder is the ape's own remake, not the old study.
+
 Every gemstone (`GEMS` in `ape/paint.py`) is lit by the Ruby optics with its own seven colours. Living Ink adds
 hanging drips in the geometry.

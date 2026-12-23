@@ -48,6 +48,7 @@ class Sculpt:
 
 
 # ------------------------------------------------------------------ stances
+FRAMES = 6                                                   # effects loop over six frames
 STANCES = {
     'rest': dict(  # knuckles down, the natural great-ape stand
         pelvis=(0, 33, -19), belly=(0, 40, -9), chest=(0, 53, 1), hump=(0, 65, -6), head=(0, 68, 21), lean=14,
@@ -599,7 +600,7 @@ def cloud(S, st, B):
 def spirit_orbs(S, st, B):
     c = V(*st['chest'])
     for n, (x, y, z, r) in enumerate(((-45, 26, -4, 5.0), (44, 33, -8, 4.2), (-33, 48, -14, 3.2), (40, -2, 6, 3.6), (22, 54, -10, 2.6))):
-        S.ball('orb', TORSO + 102 + n, c + V(x, y, z), (r, r, r))
+        S.ball('orb', TORSO + 102 + n, c + V(x, y + 4 * np.sin(B['phase'] + n * 1.4), z), (r, r, r))
 
 
 def scarf(S, st, B):
@@ -695,7 +696,10 @@ def drips(S, st, spec):
     if not wet:
         return
 
+    beat = 2 * np.pi * spec.get('frame', 0) / FRAMES
+
     def hang(p, ln, r):
+        ln = ln * (1 + .22 * np.sin(beat + p[0] * .4))
         mid, tip = p + V(0, -ln * .6, 0), p + V(0, -ln, 0)
         if tip[1] < 2:
             return
@@ -852,16 +856,21 @@ def flame_mane(S, st, B):
         root, d = on_back(st, B, t, a)
         flare = V(np.sin(a) * .75, 0, 0)                      # side tongues lick outward past the arms
         way = unit(grow(d, 1.25, .2) + flare)
+        beat = B['phase'] + n * 2.1
+        ln *= 1 + .13 * np.sin(beat)
+        lick = V(np.sin(beat + 1.3), 0, .5 * np.cos(beat)) * ln * .075
         side = V(1 if n % 2 else -1, 0, 0)
         p1 = root + way * ln * .42 + side * ln * .11
-        p2 = p1 + unit(way + V(0, .8, 0)) * ln * .34 - side * ln * .14
-        tip = p2 + unit(way + V(0, 1.2, -.2)) * ln * .30 + side * ln * .08
+        p2 = p1 + unit(way + V(0, .8, 0)) * ln * .34 - side * ln * .14 + lick
+        tip = p2 + unit(way + V(0, 1.2, -.2)) * ln * .30 + side * ln * .08 + lick * 1.6
         S.cone('flame', TORSO + 130, root, p1, r, r * .70, blend=4)
         S.cone('flame', TORSO + 130, p1, p2, r * .70, r * .38, blend=3)
         S.cone('flame', TORSO + 130, p2, tip, r * .38, .25, blend=2)
     for t, a, lift, r in ((1.1, -.4, 56, 2.0), (1.0, .7, 45, 1.7), (.7, .1, 50, 1.4), (.9, -1.2, 36, 1.5), (.45, .6, 38, 1.2)):
         root, d = on_back(st, B, t, a)
-        q = root + grow(d, 1.3, .3) * lift
+        rise = (B['phase'] / (2 * np.pi) + lift * .137) % 1.0
+        q = root + grow(d, 1.3, .3) * (lift - 16 + 26 * rise) + V(3 * np.sin(B['phase'] + lift), 0, 0)
+        r *= 1.1 - .6 * rise
         S.cone('flame', TORSO + 131, q, q + V(1.0, r * 2.6, -.8), r, .2)
 
 
@@ -1051,6 +1060,122 @@ def forehead_jewel(S, h):
     h.ball(S, 'jewel', HEAD + 91, (0, 8.4, 11.6), (2.0, 2.4, 1.4))
 
 
+# ---------------------------------------------------------------- effects that come with a material
+# The Mantis effects (flames, icicles, arcs, boils, rocks, thicket, ribs, mist, shadow), hung on the Ape.
+def limb_points(st, ts=(.15, .55)):
+    """(point, outward) along each forearm."""
+    for i, (el, wr, k, fk) in st['worn'].items():
+        side = -1 if i == 0 else 1
+        for t in ts:
+            yield el + (wr - el) * t, unit(V(side, .25, -.25)), 8.5 * fk
+
+
+def effects(S, st, B, spec):
+    on = {spec['materials'].get(k) for k in ('coat', 'skin')}
+    veils = []                                                   # mist and shadow: soft, see-through
+    head = V(*st['head'])
+    back = lambda pts: [on_back(st, B, t, a) for t, a in pts]
+    if on & {'living_flame', 'fire'}:
+        big = spec['materials'].get('coat') not in ('living_flame', 'fire')     # else the back fire is already there
+        spots = [(q, d, 24, 4.6) for q, d in back(((1.12, -.9), (1.12, .9), (1.0, 0), (.7, -.45), (.7, .45), (.35, 0)))] if big else []
+        spots += [(q + d * r * .8, d, 14, 3.0) for q, d, r in limb_points(st)]
+        spots += [(head + V(0, 14, -4), V(0, 1, -.3), 16, 3.6)] if big else []
+        for n, (q, d, h, w) in enumerate(spots):
+            side = V(1 if n % 2 else -1, 0, 0)
+            way = unit(d * .55 + V(0, 1, -.1))
+            beat = B['phase'] + n * 1.9
+            h *= 1 + .18 * np.sin(beat)
+            mid = q + way * h * .45 + side * h * .10 + V(np.sin(beat + 1.2) * h * .08, 0, 0)
+            tip = mid + V(0, h * .55, -h * .12) - side * h * .12 + V(np.sin(beat + 2.4) * h * .16, 0, 0)
+            S.cone('fx_flame', TORSO + 240, q, mid, w, w * .7, blend=2)
+            S.cone('fx_flame', TORSO + 240, mid, tip, w * .7, .2, blend=2)
+            S.cone('fx_flame', TORSO + 241, q + side * w * .7, q + side * w * 2.0 + V(0, h * .55, 0), w * .5, .15)
+            S.ball('fx_hot', TORSO + 242, tip + V(2 * side[0], h * (.05 + .5 * ((B['phase'] / (2 * np.pi) + n * .31) % 1.0)), 0), (1.1, 1.4, 1.1))
+    if on & {'ice', 'pure_ice'}:
+        hangs = [(q + V(0, -r * .85, 0), ln) for (q, d, r), ln in zip(limb_points(st, (.0, .3, .6, .85)), (13, 8, 11, 6) * 2)]
+        hangs += [(V(*st['belly']) + V(x, -12, 7), ln) for x, ln in ((-13, 10), (-4, 7), (8, 12), (15, 6))]
+        hangs += [(head + V(x, -13, 9), ln) for x, ln in ((-5, 9), (0, 6), (5, 8))]
+        for n, (q, ln) in enumerate(hangs):
+            ln = min(ln, q[1] - 2)
+            if ln > 2:
+                S.cone('fx_ice', TORSO + 243 + n % 3, q, q + V(0, -ln * 1.3 if q[1] > ln * 1.3 + 2 else -ln, 0), 2.7, .15)
+        for q, d in back(((1.12, -1.1), (1.12, 1.1), (.9, 0))):
+            for k, (dx, ln) in enumerate(((0, 17), (-4, 10), (4, 11))):
+                spike(S, 'fx_ice', TORSO + 246 + k, q + V(dx, 0, 0), unit(d + V(dx * .06, .7, 0)), ln, 2.8)
+    if 'thunder' in on:
+        roots = back(((1.12, -1.2), (1.12, 1.2), (1.0, -.2), (.6, .4))) + [(q + d * r, d) for q, d, r in limb_points(st, (.4,))]
+        for n, (q, d) in enumerate(roots):
+            out = unit(d + V(0, .55, 0))
+            across = unit(np.cross(out, V(0, 0, 1)) + V(.001, 0, 0)) * (1 if n % 2 else -1)
+            p0 = q
+            if np.sin(B['phase'] * 2 + n * 2.9) < -.75:       # each arc blinks out now and then
+                continue
+            for k, (f, z) in enumerate(((5, 4), (10, -3), (17, 3.5), (23, -1))):
+                p1 = q + out * f + across * z * np.cos(B['phase'] * (1 + k % 2) + n * 2.3 + k)
+                S.cone('fx_arc', TORSO + 249, p0, p1, 1.9 - k * .3, 1.6 - k * .3)
+                if k == 1:                                            # the fork
+                    S.cone('fx_arc', TORSO + 249, p1, p1 + out * 7 - across * 6, 1.1, .3)
+                p0 = p1
+    if 'plague' in on:
+        spots = back(((1.1, -.8), (1.05, .6), (.85, .0), (.65, -.6), (.45, .35))) + [(q + d * (r - 2.5), d) for q, d, r in limb_points(st, (.2, .6))]
+        for n, (q, d) in enumerate(spots):
+            for dx, dy, r in ((0, 0, 5.8), (4.6, 2.2, 3.6), (-3.4, -2.8, 3.0)):
+                S.ball('fx_boil', TORSO + 250 + n % 4, q + d * 3.0 + V(dx, dy, 0), (r, r, r), blend=.4)
+    if on & {'stone', 'stone_slab'}:
+        spots = [(q, d, 7.5) for q, d in back(((1.12, -1.0), (1.12, .9), (.9, -.15), (.6, .35)))]
+        spots += [(q + d * (r - 3), d, 4.8) for q, d, r in limb_points(st, (.1, .55))]
+        for n, (q, d, r) in enumerate(spots):
+            g = TORSO + 255 + n % 4
+            S.ball('fx_rock', g, q + d * r * .4, (r, r * .75, r * .9))
+            S.ball('fx_rock', g, q + d * r * .5 + V(r * .7, r * .35, 0), (r * .6, r * .55, r * .6))
+    if 'blossoming_thicket' in on:
+        spots = back(((1.12, -1.3), (1.12, 1.3), (1.12, -.4), (1.12, .45), (.9, 0), (.75, -.7), (.7, .7), (.45, .1)))
+        spots += [(q + d * (r - 1), d) for q, d, r in limb_points(st, (.0, .35, .7))] + [(head + V(x, 11, -2), unit(V(x, 8, -2))) for x in (-9, 9)]
+        for n, (q, d) in enumerate(spots):
+            stem = q + unit(d + V(0, .7, 0)) * (6 + n % 3 * 2.5)
+            S.cone('fx_stem', TORSO + 260, q, stem, 1.4, .9)
+            for k, (dx, dz) in enumerate(((3.6, 0), (-3.6, 0), (0, 3.4), (.5, -3.4))):
+                S.ball('fx_leaf', TORSO + 261 + (n + k) % 3, stem + V(dx, -.8 + k % 2, dz), (3.6, 1.5, 2.4))
+            if n % 3 != 1:
+                top = stem + V(0, 2.6, 1.6)
+                for a in np.linspace(0, 2 * np.pi, 6)[:-1]:
+                    S.ball('fx_petal', TORSO + 264 + n % 2, top + V(np.cos(a) * 2.4, np.sin(a) * 2.4, 0), (1.9, 1.9, 1.3), blend=.3)
+                S.ball('fx_pollen', TORSO + 266, top + V(0, 0, 1.2), (1.3, 1.3, 1.3))
+    if 'living_bone' in on:                                      # ribs and a ridge of spine outside the hide
+        chest, belly = V(*st['chest']), V(*st['belly'])
+        for row, (c, e) in enumerate(((chest + V(0, 5, 0), (24.5, 19, 18.5)), (chest + V(0, -5, -1), (23, 18, 17.5)), (belly, (18.5, 16, 15.5)))):
+            for x in (-1, 1):
+                pts = [c + V(x * np.sin(a) * e[0] * B['chest'][0], -5 * np.sin(a * .5), np.cos(a) * e[2] * B['chest'][2])
+                       for a in np.linspace(.35, 2.5, 9)]
+                for a, b in zip(pts, pts[1:]):
+                    S.cone('fx_bone', TORSO + 268 + row, a, b, 1.8, 1.8)
+                    lo = V(0, -2.6, -.5)
+                    S.cone('fx_gap', TORSO + 276 + row, a + lo, b + lo, 1.9, 1.9)
+        for t in np.linspace(.05, 1.12, 9):
+            q, d = on_back(st, B, t, 0, sink=1)
+            S.cone('fx_bone', TORSO + 271, q, q + unit(d + V(0, .4, 0)) * 11, 3.4, .5)
+        for i, (el, wr, k, fk) in st['worn'].items():                 # long bones down the outside of each forearm
+            side = V((-1 if i == 0 else 1) * 8.6 * fk, 0, 3.5)
+            a, b = el + side, el + (wr - el) * .85 + side * .9
+            S.cone('fx_bone', TORSO + 272 + i, a, b, 2.1, 2.1)
+            for end in (a, b):
+                S.ball('fx_bone', TORSO + 272 + i, end, (3.5, 3.5, 3.5), blend=1)
+
+    for name, material, height in (('fx_mist', 'mist', 0), ('fx_shadow', 'living_darkness', 1)):
+        if material in on:
+            chest = V(*st['chest'])
+            cloud_at = [(-33, 4, -6, 11), (34, 8, -10, 10), (-29, -26, 6, 9), (30, -30, 2, 10), (-16, 27, -20, 10), (17, 32, -22, 9),
+                        (0, 36, -26, 8), (-40, -44, -2, 8), (39, -45, -4, 8)]
+            for n, (x, y, z, r) in enumerate(cloud_at):
+                q = chest + V(x + 3.5 * np.sin(B['phase'] + n * 1.7), y + height * 4 + 2.0 * np.cos(B['phase'] + n), z)
+                q[1] = max(q[1], 3.0)
+                out = np.sign(x) if x else 1.0
+                veils += [(name, q, r * 1.5, r * .5),
+                          (name, q + V(out * r * .9, r * .55, 0), r * .8, r * .42),
+                          (name, q + V(-out * r * .8, -r * .4, 0), r * .9, r * .36)]
+    return veils
+
+
 # a head is a face shape; ears, hair, whiskers and horns are their own choices
 HEADS = {
     'gorilla': (muzzle_broad, cheeks_ruff),
@@ -1113,7 +1238,9 @@ def shaped(st, B):
 
 
 def build(spec):
-    B = dict(BODIES[spec['body']], shag=1.0, gi=spec['outfit'] != 'none')
+    if spec['materials'].get('coat') in ('living_flame', 'fire'):      # a burning coat always burns off the back
+        spec = dict(spec, aura='flame_mane', back='none')
+    B = dict(BODIES[spec['body']], shag=1.0, gi=spec['outfit'] != 'none', phase=2 * np.pi * spec.get('frame', 0) / FRAMES)
     st = shaped(STANCES[spec['stance']], B)
     S = Sculpt()
     torso(S, st, B)
@@ -1139,4 +1266,5 @@ def build(spec):
         if f:
             f(S, st, B)
     drips(S, st, spec)
-    return dict(prims=S.prims, owner=S.owner, head=h.F, head_scale=h.SCALE, stance=st, heads=HEADS[spec['head']])
+    veils = effects(S, st, B, spec)
+    return dict(veils=veils, prims=S.prims, owner=S.owner, head=h.F, head_scale=h.SCALE, stance=st, heads=HEADS[spec['head']])

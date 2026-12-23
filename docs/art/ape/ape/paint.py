@@ -17,6 +17,7 @@ sys.path.append(_TOOLS)
 from shared_materials import ruby as RUBY  # noqa: E402  (the approved, universal Ruby)
 import mantis_material_gallery as G  # noqa: E402
 from tortoise.materials import GEMS as _TORTOISE_GEMS  # noqa: E402
+from experiments import living_magma as MAGMA  # noqa: E402  (the preserved Living Magma colour field)
 
 # Every gemstone is lit by the approved Ruby's optics; only its seven colours change.
 _hex = lambda v: np.array([list(bytes.fromhex(h)) for h in v.split()], np.uint8)
@@ -93,18 +94,37 @@ for _n in range(4):
 PIGMENTS = ('grass_green', 'olive', 'dry_grass', 'woodland', 'dead_leaf', 'bark', 'lichen', 'orchid', 'chitin')
 
 
+FX = {
+    'fx_flame': ramp('a62f1c a42c19 de411d ff6924 ffae36 ffe35a fff7b5'),
+    'fx_hot': ramp('de411d ff6924 ffae36 ffe35a fff7b5 fff7b5 fff7b5'),
+    'fx_ice': ramp('2f5266 5a8ea6 86bcd0 ace0ea d2f4f6 f4ffff ffffff'),
+    'fx_arc': ramp('4a5cf0 6e8cff 96dcff c8f0ff f5ffff ffffff ffffff'),
+    'fx_boil': ramp('3a1a14 6e2c20 a0522e c8862e e4c040 f8e878 fffbc0'),
+    'fx_rock': ramp('121114 232226 36343a 4a484e 63606a 807c86 807c86'),
+    'fx_stem': ramp('30231b 493324 6b4a30 8f6540 ab8457 c8a473 f0d9a6'),
+    'fx_leaf': ramp('1c3520 294b24 3c672e 57873a 80aa45 b2ce65 e1eaa0'),
+    'fx_petal': ramp('66404b 9a5266 b86d81 d88d9b eab5b4 f3d6c5 fff0d1'),
+    'fx_pollen': ramp('7a5512 a87a1c d8a828 f4cc44 fce47a fff6b8 fff6b8'),
+    'fx_gap': ramp('120d0c 1c1412 281c18 35251e 453028 55392e 55392e'),
+    'fx_bone': ramp('3a3024 6e5e46 9a886a c4b290 e2d4b0 f6eed4 fffaea'),
+    'fx_mist': ramp('8eacb2 a4bfc1 b9d0d0 d2e4e0 e8f5ef ffffff ffffff'),
+    'fx_shadow': ramp('191225 241b39 33263f 4d365f 634b75 82698e b69fbd'),
+}
+GLOWING = ('fx_flame', 'fx_hot', 'fx_arc', 'fx_pollen')
+
+
 def universal():
     """Every primary and study material in docs/art/UNIVERSAL_MATERIALS.md (natural is "no material"),
     plus the extra gemstones. Retired ones stay out."""
     library = set(M.INDEXED) - set(M.PLAIN) - set(M.NC.NAMES)
     library |= {k for k in M.ALIAS if k != 'natural' and not k.endswith(('_gallery', '_study'))}
-    return sorted((library | set(GEMS) | set(PIGMENTS)) - {'thousand_eyed', 'thicket'})
+    return sorted((library | set(GEMS) | set(PIGMENTS) | {'living_magma'}) - {'thousand_eyed', 'thicket'})
 
 
 def spec(**kw):
     """A full layer selection; anything not named takes the layer's first choice."""
     s = {k: v[0] for k, v in LAYERS.items()}
-    s.update(coat='umber', skin='slate', mane='coat', cloth='red_cloth', gi='white_cloth', glove='red_cloth', materials={})
+    s.update(coat='umber', skin='slate', mane='coat', cloth='red_cloth', gi='white_cloth', glove='red_cloth', materials={}, frame=0)
     for k, v in kw.items():
         assert k in s, k
         if k in LAYERS:
@@ -143,8 +163,33 @@ def roll(rng, supernatural=False):
     return spec(**kw)
 
 
+STORM = ramp('0c0a1c 1a1636 28224e 393268 4d4686 6a64a8 8884c4')
+BOLT_HALO, BOLT, BOLT_CORE = (96, 110, 255), (150, 220, 255), (245, 255, 255)
+
+
+def thunderhide(mask, tt, local, frame):
+    """Storm cloud skin with forked veins of lightning. Veins are cracks of a rest-space cell field, so they
+    stay on the body; only some are lit in each frame, which makes the strikes jump about."""
+    q = local[mask]
+    warp = q + 2.2 * np.sin(q[:, [1, 2, 0]] * .55)              # jagged, not smooth
+    edge, cell = G.vor(warp, 10.5)
+    fine, small = G.vor(warp + 31.0, 4.6)
+    cloud = np.sin(q[:, 0] * .19 + 1.7 * np.sin(q[:, 1] * .14)) * np.sin(q[:, 2] * .17 + q[:, 1] * .11)
+    col = STORM[np.clip(tt[mask] - 1 + (cloud > .3).astype(int), 1, 5)]
+    lit = np.mod(cell * 7.0 + frame / 6.0, 1.0) < .46
+    col[(edge < 1.9) & lit] = BOLT_HALO
+    col[(edge < .95) & lit] = BOLT
+    col[(edge < .36) & lit] = BOLT_CORE
+    col[(fine < .5) & (edge < 3.6) & lit & (small > .35)] = BOLT      # short forks off the main stroke
+    return col
+
+
 def shared(name, c, mask, tt, local, normal):
     """Colours for the masked pixels from the shared material library's own shader."""
+    if name == 'living_magma':
+        return MAGMA.magma_rgb(local[mask], c['light'][mask])
+    if name == 'thunder':
+        return thunderhide(mask, tt, local, c['frame'])
     if name in GEMS:
         return GEMS[name][RUBY.tone_slots(local[mask], None, tt[mask])]
     if name in M.INDEXED:
@@ -172,6 +217,7 @@ def render(s=None, facing='battle'):
                 p['pamp'] *= .35
     c = engine.capture(model['prims'], FACINGS[facing], SIZE, PIVOT, SCALE)
     cov = c['cov']
+    c['frame'] = s['frame']
     names = np.array(model['owner'] + [''])
     pid = np.clip(c['pid'], -1, len(names) - 1)
     own = np.where(cov, names[pid], '')
@@ -182,6 +228,10 @@ def render(s=None, facing='battle'):
     light = np.where(fur, .72 * c['light'] + .28 * soft, soft)
     light = (light - .5) * np.where(fur, 1.55, 1.3) + np.where(fur, .47, .49) - .18 * c['ao']
     tt = np.clip(np.where(own == 'hollow', 1, tones(light)), 1, 5)
+
+    if 'living_bone' in (s['materials'].get('coat'), s['materials'].get('skin')):
+        hide = cov & np.isin(own, ('fur', 'skin'))
+        tt[hide] = np.maximum(tt[hide] - 2, 1)
 
     # where one part passes in front of another, the farther pixel steps down two tones
     depth = np.where(cov, c['depth'], 1e9)
@@ -267,8 +317,12 @@ def render(s=None, facing='battle'):
         elif name in PLAIN:
             put(mask, PLAIN[name])
         elif name:
-            rgb[mask] = shared(name, c, mask, tt, local, normal)
-            edge = GEMS[name][0] if name in GEMS else M.RAMPS[name][1] if name in M.INDEXED else G.P[M.ALIAS.get(name, name)][1]
+            where = local
+            if name in ('living_flame', 'fire', 'living_magma'):
+                beat = 2 * np.pi * s['frame'] / 6
+                where = local + np.array([0.0, 2.6 * np.cos(beat), 2.6 * np.sin(beat)])
+            rgb[mask] = shared(name, c, mask, tt, where, normal)
+            edge = MAGMA.PALETTE[0] if name == 'living_magma' else STORM[0] if name == 'thunder' else GEMS[name][0] if name in GEMS else M.RAMPS[name][1] if name in M.INDEXED else G.P[M.ALIAS.get(name, name)][1]
             rgb[mask & ink] = edge
         elif slot in ('coat', 'mane'):
             put(mask, COATS[s['mane'] if slot == 'mane' and s['mane'] != 'coat' else s['coat']])
@@ -347,7 +401,8 @@ def render(s=None, facing='battle'):
         ys, xs = np.mgrid[0:SIZE[1], 0:SIZE[0]]
         at = (((xs + .5 - cam.pivot[0]) / SCALE)[..., None] * cam.right + ((cam.pivot[1] - ys - .5) / SCALE)[..., None] * cam.up
               + (np.where(cov, c['depth'], 0) - 400.0)[..., None] * cam.fwd)
-        rise = at[..., 1] - model['stance']['hump'][1] + 4.5 * np.sin(at[..., 0] * .38 + at[..., 1] * .12) + 2.0 * np.sin(at[..., 0] * .9)
+        beat = 2 * np.pi * s['frame'] / 6
+        rise = at[..., 1] - model['stance']['hump'][1] + 4.5 * np.sin(at[..., 0] * .38 + at[..., 1] * .12 - beat) + 2.0 * np.sin(at[..., 0] * .9 + beat)
         rgb[fire] = PLAIN['flame_red'][np.clip(tt + 1, 1, 5)][fire]
         rgb[fire & (rise < 36)] = (232, 90, 20)
         rgb[fire & (rise < 24)] = (246, 140, 28)
@@ -393,6 +448,18 @@ def render(s=None, facing='battle'):
             dots = (np.sin(x * 2.3) * np.sin(y * 2.7 + z) > .55) & (y < -1) & (y > -8)
             daub(dots, SKINS[s['skin']][1])
 
+    # ---- material effects
+    for name, colours in FX.items():
+        m = cov & (own == name)
+        if not m.any():
+            continue
+        if name in GLOWING:                                 # light of its own: no shadow side, no black outline
+            lit = np.clip(tt + 1, 2, 5)
+            rgb[m] = colours[lit[m]]
+            rgb[m & ink] = colours[1]
+        else:
+            put(m, colours)
+
     # ---- eyes
     gem = s['materials'].get('eyes') or (s['eyes'] if s['eyes'] in SUPERNATURAL['eyes'] else None)
     if gem:
@@ -419,4 +486,28 @@ def render(s=None, facing='battle'):
             if len(ys):
                 k = np.lexsort((xs, ys))[0]
                 rgb[ys[k], xs[k]] = (255, 244, 214)
-    return np.dstack([rgb, np.where(cov, 255, 0)]).astype(np.uint8)
+    alpha = np.where(cov, 255, 0)
+    for name in ('fx_mist', 'fx_shadow'):
+        blobs = [v for v in model['veils'] if v[0] == name]
+        if not blobs:
+            continue
+        cam = c['cam']
+        ys, xs = np.mgrid[0:SIZE[1], 0:SIZE[0]] + .5
+        thick = np.zeros(cov.shape)
+        body = np.where(cov, c['depth'], 1e9)
+        for n, (_, q, rx, ry) in enumerate(blobs):
+            at = cam.to_cam(q)
+            sx, sy = PIVOT[0] + at[0] * SCALE, PIVOT[1] - at[1] * SCALE
+            dx, dy = (xs - sx) / (rx * SCALE), (ys - sy) / (ry * SCALE)
+            dy = dy + .35 * np.sin(dx * 2.4 + n - 2 * np.pi * s['frame'] / 6)                  # a slow curl through each ribbon
+            z = (q - 0) @ cam.fwd + 400.0                        # this ribbon's depth, to tuck it behind the body
+            thick += np.where(body > z - 4, np.exp(-(dx * dx + dy * dy) * 1.4), 0)
+        strength = .9 if name == 'fx_shadow' else .75
+        a = np.round(np.minimum(1 - np.exp(-thick * 1.1), strength) * 6) / 6      # stepped, like the Mantis mist
+        m = a > .1
+        col = FX[name][np.clip(np.round(2 + a * 3).astype(int), 1, 5)]
+        behind = m & cov
+        rgb[behind] = (rgb[behind] * (1 - a[behind][:, None]) + col[behind] * a[behind][:, None]).astype(np.uint8)
+        rgb[m & ~cov] = col[m & ~cov]
+        alpha = np.where(m & ~cov, np.maximum(alpha, (a * 255).astype(int)), alpha)
+    return np.dstack([rgb, alpha]).astype(np.uint8)
