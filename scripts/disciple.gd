@@ -18,6 +18,7 @@ const DiscipleSprite2D = preload("res://scripts/render/disciple_sprite_2d.gd")
 var _art_tried := false
 const EnvReactions = preload("res://scripts/env/env_reactions.gd")
 const MartialArts = preload("res://scripts/martial_arts.gd")
+const Why = preload("res://scripts/why/why.gd")
 
 const WALK_TILES_PER_MIN := 3.0
 const THINK_EVERY := 5.0
@@ -99,6 +100,21 @@ const LIMB_NAMES := {"head": "head", "eyes": "eyes", "torso": "ribs", "arm_l": "
 	"leg_l": "left leg", "leg_r": "right leg"}
 
 
+var lost := {}                 # limbs cut off for good: part -> day it happened
+
+
+## Cut off, not just hurt: it never grows back.
+func lose_limb(part: String) -> void:
+	if not limbs.has(part) or lost.has(part):
+		return
+	lost[part] = sim.day() if sim != null else 0
+	limbs[part] = 1.0
+	mood = maxf(-1.0, mood - 0.4)
+	add_memory("Lost my %s in a fight. I still feel it." % LIMB_NAMES[part], 1.0)
+	if sim != null:
+		sim.log_event("%s has lost their %s. It will not grow back." % [sim.link(self), LIMB_NAMES[part]], true)
+
+
 func limb(part: String) -> float:
 	return float(limbs.get(part, 0.0))
 
@@ -165,12 +181,25 @@ var qi := 0.0                  # progress through the current layer, 0..1
 var meridians := 1.0           # second health bar for cultivation (systems-map.md §6)
 var techniques: Array = []     # technique ids
 var tech_progress := {}        # technique id -> 0..1 (half-learned)
+var kungfu_seen := {}          # technique id -> times watched (scripts/kungfu/flow.gd)
+var kungfu_flaws := {}         # technique id -> true once they see through it
+var kungfu_stolen: Array = []  # techniques copied by watching
+var kungfu_learned: Array = [] # techniques they were taught or made themselves (scripts/kungfu/learning.gd)
+var kungfu_half := {}          # technique id -> {p, tech, from, day}: lessons not finished yet
+var kungfu_carry: Array = []   # ids they chose to bring to a fight; empty means their best
+var kungfu_heir := -1          # who they are passing a Heaven technique to
+var kungfu_made_day := -1      # the last day they made one of their own
 var deviation := {}            # {kind: "wild"/"rampage", left: minutes}
 var teach_acc := 0.0
 var treated_day := 0
 
 # ---- inner state
 var rel := {}                  # other id -> {affection, respect, grudge}
+var history := {}              # other id -> the changes that built rel (scripts/why/why.gd)
+var history_serial := 0
+var growth := {}               # trait -> how it has changed this Season, and after what
+var choice := {}               # why the current goal was chosen
+var scars: Array = []          # {text, event}: old hurts from before the Season (history_sim.gd)
 var memories: Array = []       # {day, time, text, salience}
 var beliefs := {}              # "theft:<item id>" -> {thief, victim, item, source}
 var suspects := {}             # item id -> suspected thief id
@@ -361,6 +390,8 @@ func die(cause: String, by = null) -> void:
 	death_cause = cause
 	killer = by
 	died_day = sim.day()
+	if sim.get("conversations") != null:
+		sim.conversations.news.happened("death", [id], tile)
 	_abort()
 	down = true   # (not "gone": the body stays on the map until dawn; sim.bury takes them out of the cast)
 	asleep = false
@@ -546,6 +577,8 @@ func _heal(m: float) -> void:
 			continue   # bleeding out: only a healer can turn this around
 		wounds[k] = maxf(0.0, float(wounds[k]) - float(rates[k]) * m * mult)
 	for part in limbs.keys():
+		if lost.has(part):
+			continue
 		limbs[part] = maxf(0.0, float(limbs[part]) - 0.00025 * m * mult)   # a broken arm takes days
 	if down and health() > 0.35:
 		down = false
@@ -572,10 +605,11 @@ func add_memory(text: String, salience: float) -> void:
 		mind.on_memory(text, salience)
 
 
-func add_affection(other, amount: float) -> void:
+func add_affection(other, amount: float, why := "") -> void:
 	var r := rel_to(other.id)
 	var before: float = r["affection"]
 	r["affection"] = clampf(before + amount, -1.0, 1.0)
+	Why.bond(self, other.id, "affection", float(r["affection"]) - before, why)
 	if before < 0.3 and r["affection"] >= 0.3:
 		if float(other.rel_to(id)["affection"]) >= 0.3:
 			sim.log_event("%s and %s become friends." % [sim.link(self), sim.link(other)], true)
@@ -584,7 +618,7 @@ func add_affection(other, amount: float) -> void:
 
 func add_grudge(other, amount: float, reason: String) -> void:
 	var r := rel_to(other.id)
-	r["grudge"] = clampf(float(r["grudge"]) + amount, 0.0, 1.0)
+	Why.shift(self, other, "grudge", clampf(float(r["grudge"]) + amount, 0.0, 1.0), reason)
 	add_memory("%s: %s" % [other.short_name(), reason], 0.4 + amount)
 	mood = maxf(-1.0, mood - amount * 0.5)
 	sim.log_event("%s holds a grudge against %s (%s). Grudge now %.2f." % [sim.link(self), sim.link(other), reason, r["grudge"]], false)
@@ -773,7 +807,7 @@ func _walk(m: float) -> void:
 		if not detour.is_empty():
 			path = detour
 	var hurry := 1.35 if pursuing and not approach_case.is_empty() and map.in_view(tile, approach_target.tile) else 1.0
-	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry
+	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry * (0.55 if lost.has("leg_l") or lost.has("leg_r") else 1.0)
 	if burden != "" and sim.get("cultivation") != null:
 		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
 	# Walk in pixels along the tile path, steering round other people (see _step_toward). The
@@ -1176,6 +1210,8 @@ func candidates() -> Array:
 		c.append({"key": "board", "score": (0.15 + 0.3 * tv("curiosity") + unread + _jitter("board")) * free_mult})
 		c.append({"key": "well", "score": (0.15 + (0.2 if mood < 0.0 else 0.0) + _jitter("well")) * free_mult})
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
+	if sim.conversations_enabled:
+		c.append_array(sim.conversations.afterwards.candidates(self, night, in_chores))
 	c.append_array(sim.progression.candidates(self, m))
 	c.append_array(sim.cultivation.candidates(self, m, night, in_chores))
 	if sim.get("lineage") != null:
@@ -1234,22 +1270,25 @@ func reconsider() -> void:
 	if best == null:
 		return
 	if best["key"] != goal_key:
-		switch_goal(best["key"])
+		switch_goal(best["key"], cands)
 	elif plan.is_empty() and path.is_empty() and activity == "":
 		plan = make_plan(goal_key)
 		if plan.is_empty():
 			_block(goal_key)
 
 
-func switch_goal(key: String) -> void:
+func switch_goal(key: String, cands := []) -> void:
 	var was_attending := goal_key.begins_with("attend:") and activity != ""
 	_abort()
 	goal_key = key
 	if key == "crime_steal" and was_attending:
 		bark("excuse")
+	var why := Why.decided(self, key, cands)
 	plan = make_plan(key)
 	if plan.is_empty():
 		_block(key)
+	else:
+		choice = why
 
 
 func _block(key: String) -> void:
@@ -1407,6 +1446,8 @@ func make_plan(key: String) -> Array:
 		"wander":
 			return [{"walk": map.random_courtyard_tile(rng), "text": "Strolling the courtyard"},
 				{"act": "look", "mins": 5.0, "text": "Looking at the clouds"}]
+	if key.begins_with("after:"):
+		return sim.conversations.afterwards.make_plan(self, key.trim_prefix("after:"))
 	if key.begins_with("word_"):
 		return sim.word.make_plan(self, key)
 	if key.begins_with("crime_"):

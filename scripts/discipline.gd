@@ -10,6 +10,7 @@ extends RefCounted
 ## The judge is the Prior (acting Discipline Elder). The Investigator is generated from the cast,
 ## and is not always honest. Judges are biased by who they like (§12 point 4).
 
+const Why = preload("res://scripts/why/why.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 
 const NUMERALS := ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh"]
@@ -388,6 +389,8 @@ func start_sentence(d) -> void:
 	d._abort()
 	if sim.live_confrontations:
 		d.goal_key = "law_serve"
+		if d.get("controlled") == true:
+			d.pos = d.block_pos()   # walk from the journaled spot, which is all a loaded game knows
 	d.plan = steps
 	d._next_step()
 	if sim.ui != null and d.get("controlled") == true:
@@ -1103,9 +1106,9 @@ func _release(d) -> void:
 	for oid in d.rel.keys():
 		var r: Dictionary = d.rel[oid]
 		if d.tv("piety") > 0.5:
-			r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.3)
+			Why.shift(d, sim.by_id[oid], "grudge", maxf(0.0, float(r["grudge"]) - 0.3), "I knelt, prayed on it and let some go")
 		elif float(r["grudge"]) > 0.3:
-			r["grudge"] = minf(1.0, float(r["grudge"]) + 0.1)
+			Why.shift(d, sim.by_id[oid], "grudge", minf(1.0, float(r["grudge"]) + 0.1), "kneeling only made me think about them")
 
 
 ## Public: expel someone at once for a grave act seen by witnesses (e.g. smashing the temple).
@@ -1164,9 +1167,10 @@ func _kneel_onlookers() -> void:
 				o.say(pick("kneel_mock"))
 				d.add_grudge(o, 0.1, "mocked me while I knelt")
 				sim.log_event("%s mocks %s, kneeling in the courtyard." % [sim.link(o), sim.link(d)], true)
+				sim.conversations.deeds.note(o, "mock", d.id)   # somebody may have been promised this
 			elif o.tv("kindness") > 0.7:
 				o.say(pick("kneel_pity"))
-				d.add_affection(o, 0.15)
+				d.add_affection(o, 0.15, "brought me water while I knelt")
 				sim.log_event("%s slips %s a cup of water." % [sim.link(o), sim.link(d)], true)
 			break
 

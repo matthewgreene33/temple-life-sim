@@ -19,10 +19,12 @@ extends RefCounted
 ## Per-person state lives on the disciple (skills, realm, layer, qi, meridians, techniques,
 ## deviation) so the inspect panel and other systems can read it. This object holds the rules.
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const TrainingStations = preload("res://scripts/training_stations.gd")
 ## Training at the Elder's chosen station while they lead the drill (elders.gd under_drill).
 const DRILL_BONUS := 1.5
 const TempleMap = preload("res://scripts/temple_map.gd")
+const Why = preload("res://scripts/why/why.gd")
 
 ## Skills are stored 0..1 (combat, learning and exams all read that). On screen they show as
 ## whole points out of 1000, so a loop of practice reads "+1 Breathing" rather than "+0.1".
@@ -338,11 +340,13 @@ func on_activity(d, act: String, m: float) -> void:
 		var mult := learn_mult(d, act) * BASE_RATE * practice_minutes
 		for k in weights.keys():
 			practise(d, k, float(weights[k]) * mult)
+	if act == "train":
+		Learning.practise(sim, d, m)
 	if act == "train" and not sim.social_threads_enabled:
 		var mate = training_partner(d)
 		if mate != null:
 			var r: Dictionary = mate.rel_to(d.id)
-			r["affection"] = minf(1.0, float(r["affection"]) + 0.0015 * m)   # sweat shared is a bond
+			Why.shift(mate, d, "affection", minf(1.0, float(r["affection"]) + 0.0015 * m), "we trained side by side")   # sweat shared is a bond
 	match act:
 		"meditate":
 			_meditate(d, practice_minutes)
@@ -478,6 +482,8 @@ func breakthrough(d) -> void:
 			d.layer += 1
 			d.merit += 0.5
 			sim.log_event("%s breaks through to %s." % [sim.link(d), realm_name(d)], true)
+		if sim.get("conversations") != null:
+			sim.conversations.news.happened("breakthrough", [d.id], d.tile)
 		d.mood = minf(1.0, d.mood + 0.3)
 		d.say(_pick("breakthrough"))
 	else:
@@ -611,7 +617,7 @@ func _teach_tick(t, m: float) -> void:
 	var skill: String = "breathing" if s.activity != "train" else ["stance", "striking", "footwork"][rng.randi_range(0, 2)]
 	practise(s, skill, 0.012 * (0.5 + float(t.skills.get(skill, 0.5))))
 	var r: Dictionary = s.rel_to(t.id)
-	r["respect"] = float(r["respect"]) + 0.04
+	Why.shift(s, t, "respect", float(r["respect"]) + 0.04, "taught me")
 	var line := _pick("teach")
 	t.say(line)
 	sim.log_event("%s corrects %s's %s: \"%s\"" % [sim.link(t), sim.link(s), skill, line], true)
@@ -620,6 +626,11 @@ func _teach_tick(t, m: float) -> void:
 	if not teachable.is_empty() and rng.randf() < 0.15 + 0.2 * t.tv("kindness"):
 		var id: String = teachable[rng.randi_range(0, teachable.size() - 1)]
 		study(s, id, 0.5, t)
+	# And one of the school's fighting techniques, for whoever is sweating over the basics.
+	if s.activity == "train" and s.goal_key != "kungfu:lesson" and rng.randf() < 0.3 + 0.3 * t.tv("kindness"):
+		var form: Dictionary = Learning.meant(sim, t, s, "")
+		if not form.is_empty() and Learning.price(sim, t, s, form) < 0.4:
+			Learning.lesson(sim, t, s, form.id)
 
 
 # ---------------------------------------------------------------- techniques
@@ -647,7 +658,7 @@ func study(d, id: String, amount: float, teacher) -> bool:
 		learn(d, id, true)
 		if teacher != null:
 			d.add_memory("%s taught me the %s." % [teacher.short_name(), t["name"]], 0.7)
-			d.add_affection(teacher, 0.1)
+			d.add_affection(teacher, 0.1, "taught me a technique")
 		return true
 	return false
 
@@ -780,7 +791,7 @@ func _finish_treat(healer, p) -> void:
 	elif p.deviation.get("kind", "") == "madness":
 		p.deviation["left"] = float(p.deviation["left"]) - 900.0   # needles and herbs shorten it
 		sim.log_event("%s sets needles in %s's scalp. The madness loosens its grip a little." % [sim.link(healer), sim.link(p)], true)
-	p.add_affection(healer, 0.15)
+	p.add_affection(healer, 0.15, "treated my qi deviation")
 	p.add_memory("%s pushed qi into me and untied my meridians." % healer.short_name(), 0.6)
 	healer.say(_pick("treat"))
 	sim.log_event("%s pushes qi into %s's back. Their meridians settle (%d%%)." % [sim.link(healer), sim.link(p), int(p.meridians * 100.0)], true)

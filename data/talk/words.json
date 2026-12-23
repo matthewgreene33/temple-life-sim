@@ -91,7 +91,8 @@
     "Well. {claim.cap}.",
     "The honest answer: {claim}.",
     "Truth be told, {claim}.",
-    "Since you ask, {claim}."
+    "If you want to know, {claim}.",
+    "I will tell you something. {claim.cap}."
    ]
   },
   "warn": {
@@ -289,6 +290,13 @@
     "No, and the answer will not grow.",
     "Absolutely not.",
     "Are you joking? No."
+   ],
+   "private": [
+    "I would rather not say.",
+    "That stays with me.",
+    "Some doors stay closed.",
+    "Ask me something easier.",
+    "That one I keep for myself."
    ]
   },
   "greet": {
@@ -337,7 +345,10 @@
     "Let me say it before I get shy. {for}",
     "{for} Not everybody would.",
     "{for} People notice, you know.",
-    "I was telling the cat about you. {for}"
+    "I was telling the cat about you. {for}",
+    "This has been on my tongue all day. {for}",
+    "Do not let it go to your head. {for}",
+    "I say this once. {for}"
    ]
   },
   "encourage": {
@@ -367,7 +378,10 @@
     "My grandmother would bow to you. {for}",
     "{for} I thank you for it.",
     "I will remember this. {for}",
-    "Thank you, truly. {for}"
+    "Thank you, truly. {for}",
+    "{for} I will not forget it.",
+    "I came to thank you. {for}",
+    "My mother taught me to say it properly: thank you. {for}"
    ]
   },
   "apologize": {
@@ -680,6 +694,37 @@
   "walk_away": {
    "": [
     "(walks away)"
+   ]
+  },
+  "chat": {
+   "": [
+    "{think}."
+   ],
+   "open": [
+    "{think}.",
+    "You know what I think? {think}.",
+    "I was sweeping, and it came to me. {think}.",
+    "Can I tell you something? {think}.",
+    "I have thought about this for days. {think}.",
+    "{think}. That is what I think."
+   ]
+  },
+  "would": {
+   "": [
+    "{would}."
+   ],
+   "open": [
+    "{would}.",
+    "I thought about it in bed. {would}.",
+    "Listen. {would}."
+   ]
+  },
+  "nickname": {
+   "": [
+    "{nick}.",
+    "I have decided something. {nick}.",
+    "From today, {nick_low}.",
+    "Everybody listen. {nick}."
    ]
   }
  },
@@ -1030,7 +1075,11 @@
    "It is good to train beside you.",
    "My practice is better when you are in the yard.",
    "We sweated in the same yard, and it was a good day.",
-   "You kept me going in practice."
+   "You kept me going in practice.",
+   "You pushed me today, and I needed it.",
+   "My legs hurt, and it is your fault. Thank you.",
+   "I learned something from watching you train.",
+   "When you are tired you do not stop. I saw it."
   ],
   "You were kind when I spill the *.": [
    "When I spill the *, you did not laugh.",
@@ -1221,6 +1270,29 @@
   ],
   "You sigh so much, the candles go out.": [
    "You fall in love every time somebody hand you a bowl."
+  ],
+  "* told me this one.": [
+   "I have this from *, so half of it is true.",
+   "This is the story of *, not mine."
+  ],
+  "What do you like about *?": [
+   "Why *, of all things?",
+   "Tell me what is so good about *."
+  ],
+  "What do you have against *?": [
+   "What did * do to you?",
+   "Why not? What is wrong with *?"
+  ],
+  "You asked me about *, and you listened.": [
+   "You let me talk about *, and you did not look at the door.",
+   "Nobody else asks me about *. You did.",
+   "I still think about our talk about *."
+  ],
+  "What keeps you awake?": [
+   "Why are your eyes open at this hour?",
+   "You cannot sleep?",
+   "What does your head say when the lamp is out?",
+   "Is it the snoring, or is it something else?"
   ]
  }
 }

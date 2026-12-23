@@ -17,6 +17,7 @@ extends RefCounted
 ## Answers: confront, report to the Hall of Discipline, search for it, steal it back,
 ##   set a flour trap, or let it go.
 
+const Why = preload("res://scripts/why/why.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 
 const WORN_ITEMS := ["jade pendant", "silver hairpin", "lucky copper coin"]
@@ -751,7 +752,7 @@ func hide_loot(thief) -> void:
 	stats["stashed"] += 1
 	var victim = sim.by_id[sc["target"]]
 	var r: Dictionary = thief.rel_to(victim.id)
-	r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.3)
+	Why.shift(thief, victim, "grudge", maxf(0.0, float(r["grudge"]) - 0.3), "I took their thing, so we are nearly even")
 	thief.mood = minf(1.0, thief.mood + 0.2)
 	thief.bark("hide")
 	thief.add_memory("Hid the %s in %s. Feels even now." % [it["name"], st["name"]], 0.7)
@@ -826,14 +827,14 @@ func _rumour(d, listener) -> void:
 		"source": "heard from " + d.short_name(), "false": true, "liar": d.id}
 	_hear_rumour(listener, target, text)
 	var r: Dictionary = d.rel_to(target.id)
-	r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.1)
+	Why.shift(d, target, "grudge", maxf(0.0, float(r["grudge"]) - 0.1), "spreading a story about them eased it")
 	sim.log_event("%s tells %s that %s %s. (Not true.)" % [sim.link(d), sim.link(listener), sim.link(target), text], false)
 
 
 func _hear_rumour(listener, target, text: String) -> void:
 	var r: Dictionary = listener.rel_to(target.id)
-	r["respect"] = float(r["respect"]) - 0.1
-	r["affection"] = float(r["affection"]) - 0.05
+	Why.shift(listener, target, "respect", float(r["respect"]) - 0.1, "I heard a nasty story about them")
+	Why.shift(listener, target, "affection", float(r["affection"]) - 0.05, "I heard a nasty story about them")
 	listener.add_memory("Heard %s %s." % [target.short_name(), text], 0.4)
 
 
@@ -850,7 +851,7 @@ func _sabotage(d, target, room: String) -> void:
 				map.dust[map.idx(t)] = minf(1.0, map.dust[map.idx(t)] + 0.5)
 	target.chores_done = false
 	var r: Dictionary = d.rel_to(target.id)
-	r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.15)
+	Why.shift(d, target, "grudge", maxf(0.0, float(r["grudge"]) - 0.15), "spoiling their chores eased it")
 	sim.log_event("%s kicks dust all over the part of the %s that %s just cleaned." % [sim.link(d), map.room_name(room), sim.link(target)], false)
 
 
@@ -926,6 +927,8 @@ func check_chest(d) -> void:
 		var where := "from their chest" if rec.is_empty() or rec["method"] != "pickpocket" else "from their person"
 		if it.get("trophy",false) and not it.get("stored_once",false):
 			where="from the battlefield"
+		if sim.get("conversations") != null:
+			sim.conversations.news.happened("theft_found", [d.id], d.tile, str(it["name"]))
 		sim.log_event("%s finds the %s is gone %s!" % [sim.link(d), it["name"], where], true)
 		_investigate(d, it)
 		if not pursuits.has(d.id) or pursuits[d.id]["item"] != it["id"]:
@@ -1059,7 +1062,7 @@ func _choose_answer(victim, suspect, it: Dictionary, conf: float, clues: Array) 
 	if action == "let_go":
 		say(victim, "let_go", {"item": it["name"]})
 		var r: Dictionary = victim.rel_to(suspect.id)
-		r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.2)
+		Why.shift(victim, suspect, "grudge", maxf(0.0, float(r["grudge"]) - 0.2), "I decided to let it go")
 		victim.add_memory("Let the %s go. Heaven will settle it." % it["name"], 0.5)
 		sim.log_event("%s decides to let the %s go." % [sim.link(victim), it["name"]], true)
 		return
@@ -1153,7 +1156,7 @@ func _confront(d, s) -> Array:
 				sim.log_event("%s agrees to take the %s back to its chest." % [sim.link(s), it.name], true)
 			s.face -= 0.2
 			var r: Dictionary = d.rel_to(s.id)
-			r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.3)
+			Why.shift(d, s, "grudge", maxf(0.0, float(r["grudge"]) - 0.3), "I had it out with them")
 			if d.tv("kindness") < 0.5 and rng.randf() < 0.5:
 				sim.law.file_case(d, s, "theft", it, p["clues"] + [{"kind": "confession", "text": "confessed to me", "weight": 3.0}], false)
 			return []
@@ -1489,7 +1492,7 @@ func _deliver_ground_valuable(finder, owner, item_id: int) -> void:
 		if not deposit_return(finder, owner, item, "%s deposits %s's %s in their chest." % [sim.link(finder), sim.link(owner), item.name]):
 			return
 	ground_returns.erase(finder.id)
-	owner.add_affection(finder, 0.15)
+	owner.add_affection(finder, 0.15, "brought back something of mine")
 	owner.add_memory("%s brought back my %s." % [finder.short_name(), item["name"]], 0.65)
 
 

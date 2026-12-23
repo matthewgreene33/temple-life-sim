@@ -2,6 +2,7 @@ extends RefCounted
 ## Generates the Season's cast: names, traits, quirks, belongings, beds, and one old rivalry.
 ## Traits are pushed toward the extremes on purpose (npc-minds.md: "push the spikes harder").
 
+const Why = preload("res://scripts/why/why.gd")
 const Disciple = preload("res://scripts/disciple.gd")
 const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
@@ -286,7 +287,7 @@ static func _seed_rivalry(rng: RandomNumberGenerator, cast: Array) -> void:
 	schemer.backstory.append("Lost the entrance test to %s. Still thinks about it every night." % target.short_name())
 	target.backstory.append("Beat %s in the entrance test. Barely remembers it." % schemer.short_name())
 	var r: Dictionary = schemer.rel_to(target.id)
-	r["grudge"] = 0.3
+	Why.shift(schemer, target, "grudge", 0.3, "beat me in the entrance test", 0)
 	schemer.add_memory("%s beat me in the entrance test. Everyone clapped." % target.short_name(), 0.8)
 
 

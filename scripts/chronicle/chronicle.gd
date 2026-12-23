@@ -122,6 +122,8 @@ func record(kind: String, weight: float, actors: Array = [], subs: Dictionary = 
 	}
 	moments.append(m)
 	counts[kind] = int(counts.get(kind, 0)) + 1
+	if sim != null and sim.get("conversations") != null:
+		sim.conversations.news.from_chronicle(m, str_to_var("Vector2i" + str(subs.tile)) if subs.has("tile") else null)
 	return m
 
 

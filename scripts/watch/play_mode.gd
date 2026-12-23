@@ -12,6 +12,7 @@ extends Node
 ##   _ready (create), speed()/set_speed() (skip and cap), _move_camera(), _unhandled_input(),
 ##   log_event() (on_event + entry_visible), set_all_seeing() (allows_all_seeing).
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const TrainingStations = preload("res://scripts/training_stations.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
@@ -26,6 +27,7 @@ const Director = preload("res://scripts/watch/director.gd")
 const Shroud = preload("res://scripts/watch/shroud.gd")
 const TalkData = preload("res://scripts/talk/talk_data.gd")
 const ConversationPanel = preload("res://scripts/ui/conversation_panel.gd")
+const Settings = preload("res://scripts/ui/title/settings.gd")
 const Favours = preload("res://scripts/player/favours.gd")
 
 const PLAY_MAX_SPEED := 3          # index into main.SPEEDS: 4x is the fastest in play mode
@@ -631,6 +633,8 @@ func _journal_player_pose(aborted: bool) -> void:
 func _held_direction() -> Vector2:
 	# Free movement: any of eight ways (two keys at once walk diagonally), in pixels.
 	var v := Vector2.ZERO
+	if sim.get_viewport().gui_get_focus_owner() is LineEdit:
+		return v      # they are typing a name, not walking
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
 		v.y -= 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
@@ -757,6 +761,10 @@ func handle_input(event: InputEvent) -> bool:
 		KEY_E:
 			if not watch:
 				sim.ui.toggle_inventory()
+			return true
+		KEY_U:
+			if not watch:
+				sim.ui.toggle_kungfu()
 			return true
 		KEY_P:
 			set_watch(not watch)
@@ -920,6 +928,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 		if who == player:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
 			if not watch and sim.lineage != null:
+				add.call(title, "Your kung fu", func(): sim.ui.toggle_kungfu())
 				add.call(title, "Meditate here", func(): _toast(sim.lineage.player_meditate(player, false)))
 				add.call(title, "Force your qi (fast, risky)", func(): _toast(sim.lineage.player_meditate(player, true)))
 				var held: Dictionary = sim.lineage.manual_held_by(player)
@@ -2213,6 +2222,16 @@ func _lessons_from(t) -> Array:
 	return t.techniques.filter(func(id): return not player.techniques.has(id) and sim.cultivation.meets(player, sim.cultivation.by_id[id], 0.0))
 
 
+## An hour in the yard over a technique of your own (scripts/kungfu/learning.gd).
+func _make_technique(pieces: Dictionary, title: String) -> void:
+	var wrong := Learning.problem(sim, player, pieces)
+	if wrong != "" or player.is_down() or player.fight != null:
+		_toast(wrong if wrong != "" else "Not now.")
+		return
+	player._abort()
+	player._start("train", Learning.MAKE_MINS, "Working out a technique of your own", func(): Learning.invent(sim, player, pieces, title))
+
+
 func _do_lesson(t) -> void:
 	var ls := _lessons_from(t)
 	if ls.is_empty():
@@ -2221,7 +2240,7 @@ func _do_lesson(t) -> void:
 	var id: String = ls[0]
 	player.say("Teacher, would you show me?")
 	var learned: bool = sim.cultivation.study(player, id, 0.4, t)
-	player.add_affection(t, 0.05)
+	player.add_affection(t, 0.05, "gave me a lesson")
 	_toast("%s shows you the %s%s" % [t.short_name(), sim.cultivation.by_id[id]["name"], " and you have it!" if learned else ". You are getting there."])
 
 
@@ -2738,6 +2757,8 @@ func _note_seen(entry: Dictionary, ids: Array) -> void:
 
 
 func entry_visible(entry: Dictionary) -> bool:
+	if entry.has("talk"):
+		return Settings.talk_results == 2 or (Settings.talk_results == 1 and player != null and player.id in entry.talk)
 	if watch:
 		return entry["public"] or sim.all_seeing
 	return bool(entry.get("known", entry["public"]))
@@ -2910,8 +2931,8 @@ func _finish_tea(ev: Dictionary) -> void:
 	for d in came:
 		names.append(sim.link(d))
 		if host_there:
-			d.add_affection(player, 0.12)
-			player.add_affection(d, 0.12)
+			d.add_affection(player, 0.12, "we shared tea")
+			player.add_affection(d, 0.12, "we shared tea")
 			d.add_memory("Drank tea with %s by %s." % [player.short_name(), sim.map.room_name(ev["room"])], 0.4)
 			sim.share_gossip(d, player)
 			sim.share_gossip(player, d)
@@ -2920,7 +2941,7 @@ func _finish_tea(ev: Dictionary) -> void:
 	for a in came:
 		for b in came:
 			if a != b:
-				a.add_affection(b, 0.04)
+				a.add_affection(b, 0.04, "we shared tea")
 	if host_there:
 		player.mood = minf(1.0, player.mood + 0.1 * came.size())
 		sim.log_event("%s: %s came. Tea, gossip, one cup broken." % [ev["name"], ", ".join(PackedStringArray(names))], true)
@@ -3079,6 +3100,10 @@ func _exec(c: String, a: Array):
 			_do_pickpocket(_who(a[0]))
 		"spar":
 			_do_spar(_who(a[0]))
+		"kungfu_carry":
+			player.kungfu_carry = Array(a[0]).map(func(id): return str(id))
+		"kungfu_make":
+			_make_technique(Dictionary(a[0]), str(a[1]))
 		"lesson":
 			_do_lesson(_who(a[0]))
 		"confront":
@@ -3220,7 +3245,7 @@ func _exec(c: String, a: Array):
 			if _can_move_items() and target!=null:
 				player._start("share_snack",2.0,"Sharing a snack",func():
 					if sim.kitchen.share_snack(player,target,int(a[1])):
-						target.add_affection(player,0.1))
+						target.add_affection(player,0.1, "shared a snack with me"))
 		"guided_search":
 			var guide: Dictionary = sim.kin.ghosts.guide_for(player)
 			if _can_move_items() and not guide.is_empty() and guide.id == int(a[0]) and player.tile == guide.site.tile:

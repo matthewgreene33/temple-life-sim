@@ -1,0 +1,1628 @@
+{
+ "_doc": "What riddles, stories and embellishments are built from. A clue's id is the tag of the things it truly fits. {thing} and {who} are chosen by whoever is telling it.",
+ "things": [
+  {
+   "id": "moon",
+   "label": "The moon",
+   "words": "the moon",
+   "answer": "moon",
+   "tags": [
+    "round",
+    "light",
+    "night",
+    "sky",
+    "silent",
+    "old",
+    "travels",
+    "cold"
+   ]
+  },
+  {
+   "id": "sun",
+   "label": "The sun",
+   "words": "the sun",
+   "answer": "sun",
+   "tags": [
+    "round",
+    "light",
+    "hot",
+    "sky",
+    "travels",
+    "old"
+   ]
+  },
+  {
+   "id": "shadow",
+   "label": "A shadow",
+   "words": "a shadow",
+   "answer": "shadow",
+   "tags": [
+    "follows",
+    "silent",
+    "legless",
+    "dark",
+    "nosmell",
+    "changes"
+   ]
+  },
+  {
+   "id": "echo",
+   "label": "An echo",
+   "words": "an echo",
+   "answer": "echo",
+   "tags": [
+    "voice",
+    "bodiless",
+    "answers",
+    "repeats"
+   ]
+  },
+  {
+   "id": "river",
+   "label": "A river",
+   "words": "a river",
+   "answer": "river",
+   "tags": [
+    "wet",
+    "travels",
+    "legless",
+    "loud",
+    "mouth",
+    "old",
+    "sleepless"
+   ]
+  },
+  {
+   "id": "candle",
+   "label": "A candle",
+   "words": "a candle",
+   "answer": "candle",
+   "tags": [
+    "light",
+    "hot",
+    "shrinks",
+    "cries",
+    "stands",
+    "night"
+   ]
+  },
+  {
+   "id": "broom",
+   "label": "A broom",
+   "words": "a broom",
+   "answer": "broom",
+   "tags": [
+    "legless",
+    "works",
+    "stands",
+    "skirt",
+    "everyroom",
+    "dusty"
+   ]
+  },
+  {
+   "id": "bell",
+   "label": "A bell",
+   "words": "a bell",
+   "answer": "bell",
+   "tags": [
+    "loud",
+    "beaten",
+    "mouth",
+    "round",
+    "tongue",
+    "hangs"
+   ]
+  },
+  {
+   "id": "teapot",
+   "label": "A teapot",
+   "words": "a teapot",
+   "answer": "teapot",
+   "tags": [
+    "hot",
+    "wet",
+    "mouth",
+    "bows",
+    "round",
+    "guests"
+   ]
+  },
+  {
+   "id": "egg",
+   "label": "An egg",
+   "words": "an egg",
+   "answer": "egg",
+   "tags": [
+    "round",
+    "doorless",
+    "fragile",
+    "white",
+    "inside",
+    "breakfast"
+   ]
+  },
+  {
+   "id": "snow",
+   "label": "Snow",
+   "words": "snow",
+   "answer": "snow",
+   "tags": [
+    "cold",
+    "white",
+    "falls",
+    "silent",
+    "sky",
+    "shrinks"
+   ]
+  },
+  {
+   "id": "smoke",
+   "label": "Smoke",
+   "words": "smoke",
+   "answer": "smoke",
+   "tags": [
+    "sky",
+    "legless",
+    "bodiless",
+    "travels",
+    "smelly",
+    "dark"
+   ]
+  },
+  {
+   "id": "hole",
+   "label": "A hole",
+   "words": "a hole",
+   "answer": "hole",
+   "tags": [
+    "grows",
+    "empty",
+    "round",
+    "dark",
+    "silent",
+    "bodiless",
+    "mouth"
+   ]
+  },
+  {
+   "id": "name",
+   "label": "A name",
+   "words": "a name",
+   "answer": "your name",
+   "tags": [
+    "yours",
+    "borrowed",
+    "bodiless",
+    "old",
+    "answers"
+   ]
+  },
+  {
+   "id": "wind",
+   "label": "The wind",
+   "words": "the wind",
+   "answer": "wind",
+   "tags": [
+    "travels",
+    "legless",
+    "bodiless",
+    "loud",
+    "sleepless",
+    "pushes",
+    "voice"
+   ]
+  },
+  {
+   "id": "rain",
+   "label": "The rain",
+   "words": "the rain",
+   "answer": "rain",
+   "tags": [
+    "wet",
+    "falls",
+    "sky",
+    "loud",
+    "cold",
+    "cries"
+   ]
+  },
+  {
+   "id": "soup",
+   "label": "The soup",
+   "words": "the soup",
+   "answer": "soup",
+   "tags": [
+    "hot",
+    "wet",
+    "round",
+    "smelly",
+    "breakfast",
+    "disappointing",
+    "salty"
+   ]
+  },
+  {
+   "id": "dumpling",
+   "label": "A dumpling",
+   "words": "a dumpling",
+   "answer": "dumpling",
+   "tags": [
+    "round",
+    "hot",
+    "inside",
+    "breakfast",
+    "white",
+    "secret"
+   ]
+  },
+  {
+   "id": "bun",
+   "label": "A steamed bun",
+   "words": "a steamed bun",
+   "answer": "steamed bun",
+   "tags": [
+    "round",
+    "hot",
+    "white",
+    "soft",
+    "breakfast"
+   ]
+  },
+  {
+   "id": "radish",
+   "label": "A radish",
+   "words": "a radish",
+   "answer": "radish",
+   "tags": [
+    "white",
+    "buried",
+    "disappointing",
+    "breakfast",
+    "silent"
+   ]
+  },
+  {
+   "id": "tofu",
+   "label": "The tofu",
+   "words": "the tofu",
+   "answer": "tofu",
+   "tags": [
+    "white",
+    "soft",
+    "silent",
+    "still",
+    "disappointing",
+    "breakfast"
+   ]
+  },
+  {
+   "id": "goat",
+   "label": "A goat",
+   "words": "a goat",
+   "answer": "goat",
+   "tags": [
+    "beard",
+    "hungry",
+    "stubborn",
+    "loud",
+    "smelly",
+    "climbs",
+    "legs",
+    "tail"
+   ]
+  },
+  {
+   "id": "cat",
+   "label": "A cat",
+   "words": "a cat",
+   "answer": "cat",
+   "tags": [
+    "tail",
+    "nightwalker",
+    "silent",
+    "proud",
+    "sleeps",
+    "legs",
+    "whiskers",
+    "hungry"
+   ]
+  },
+  {
+   "id": "crane",
+   "label": "A crane",
+   "words": "a crane",
+   "answer": "crane",
+   "tags": [
+    "legs",
+    "white",
+    "sky",
+    "proud",
+    "silent",
+    "onefoot"
+   ]
+  },
+  {
+   "id": "frog",
+   "label": "A frog",
+   "words": "a frog",
+   "answer": "frog",
+   "tags": [
+    "wet",
+    "jumps",
+    "loud",
+    "round",
+    "legs"
+   ]
+  },
+  {
+   "id": "snail",
+   "label": "A snail",
+   "words": "a snail",
+   "answer": "snail",
+   "tags": [
+    "slow",
+    "wet",
+    "house",
+    "legless",
+    "silent"
+   ]
+  },
+  {
+   "id": "donkey",
+   "label": "A donkey",
+   "words": "a donkey",
+   "answer": "donkey",
+   "tags": [
+    "legs",
+    "stubborn",
+    "loud",
+    "tail",
+    "works",
+    "carries"
+   ]
+  },
+  {
+   "id": "tiger",
+   "label": "A tiger",
+   "words": "a tiger",
+   "answer": "tiger",
+   "tags": [
+    "teeth",
+    "hungry",
+    "tail",
+    "nightwalker",
+    "proud",
+    "loud",
+    "legs"
+   ]
+  },
+  {
+   "id": "dragon",
+   "label": "A dragon",
+   "words": "a dragon",
+   "answer": "dragon",
+   "tags": [
+    "teeth",
+    "tail",
+    "sky",
+    "old",
+    "proud",
+    "hot",
+    "secret"
+   ]
+  },
+  {
+   "id": "ghost",
+   "label": "A ghost",
+   "words": "a ghost",
+   "answer": "ghost",
+   "tags": [
+    "bodiless",
+    "legless",
+    "nightwalker",
+    "white",
+    "cold",
+    "follows",
+    "sleepless"
+   ]
+  },
+  {
+   "id": "mosquito",
+   "label": "A mosquito",
+   "words": "a mosquito",
+   "answer": "mosquito",
+   "tags": [
+    "tiny",
+    "hungry",
+    "sky",
+    "loud",
+    "nightwalker",
+    "follows"
+   ]
+  },
+  {
+   "id": "ant",
+   "label": "An ant",
+   "words": "an ant",
+   "answer": "ant",
+   "tags": [
+    "tiny",
+    "works",
+    "legs",
+    "carries",
+    "sleepless"
+   ]
+  },
+  {
+   "id": "ladder",
+   "label": "A ladder",
+   "words": "a ladder",
+   "answer": "ladder",
+   "tags": [
+    "stands",
+    "climbs",
+    "legs",
+    "silent",
+    "carries"
+   ]
+  },
+  {
+   "id": "door",
+   "label": "A door",
+   "words": "a door",
+   "answer": "door",
+   "tags": [
+    "stands",
+    "opens",
+    "silent",
+    "beaten",
+    "squeaks",
+    "guests"
+   ]
+  },
+  {
+   "id": "bucket",
+   "label": "A bucket",
+   "words": "a bucket",
+   "answer": "bucket",
+   "tags": [
+    "wet",
+    "carries",
+    "mouth",
+    "empty",
+    "round",
+    "hangs",
+    "works"
+   ]
+  },
+  {
+   "id": "sandal",
+   "label": "A sandal",
+   "words": "a sandal",
+   "answer": "sandal",
+   "tags": [
+    "tongue",
+    "smelly",
+    "travels",
+    "lonelywithoutother",
+    "beaten"
+   ]
+  },
+  {
+   "id": "robe",
+   "label": "A robe",
+   "words": "a robe",
+   "answer": "robe",
+   "tags": [
+    "arms",
+    "bodiless",
+    "hangs",
+    "dusty",
+    "follows"
+   ]
+  },
+  {
+   "id": "belt",
+   "label": "A belt",
+   "words": "a belt",
+   "answer": "belt",
+   "tags": [
+    "hugs",
+    "proud",
+    "silent"
+   ]
+  },
+  {
+   "id": "hat",
+   "label": "A hat",
+   "words": "a hat",
+   "answer": "hat",
+   "tags": [
+    "round",
+    "abovehead",
+    "proud",
+    "silent",
+    "bows"
+   ]
+  },
+  {
+   "id": "chopsticks",
+   "label": "A pair of chopsticks",
+   "words": "a pair of chopsticks",
+   "answer": "chopsticks",
+   "tags": [
+    "legs",
+    "lonelywithoutother",
+    "breakfast",
+    "works"
+   ]
+  },
+  {
+   "id": "pillow",
+   "label": "A pillow",
+   "words": "a pillow",
+   "answer": "pillow",
+   "tags": [
+    "soft",
+    "secret",
+    "silent",
+    "night"
+   ]
+  },
+  {
+   "id": "beard",
+   "label": "A beard",
+   "words": "a beard",
+   "answer": "beard",
+   "tags": [
+    "grows",
+    "follows",
+    "old",
+    "proud"
+   ]
+  },
+  {
+   "id": "nose",
+   "label": "A nose",
+   "words": "a nose",
+   "answer": "nose",
+   "tags": [
+    "yours",
+    "runs",
+    "abovehead",
+    "wet",
+    "follows"
+   ]
+  },
+  {
+   "id": "belly_button",
+   "label": "A belly button",
+   "words": "a belly button",
+   "answer": "belly button",
+   "tags": [
+    "yours",
+    "round",
+    "empty",
+    "secret",
+    "dusty"
+   ]
+  },
+  {
+   "id": "sneeze",
+   "label": "A sneeze",
+   "words": "a sneeze",
+   "answer": "sneeze",
+   "tags": [
+    "loud",
+    "bodiless",
+    "wet",
+    "fast",
+    "borrowed"
+   ]
+  },
+  {
+   "id": "nothing",
+   "label": "Nothing",
+   "words": "nothing",
+   "answer": "nothing",
+   "tags": [
+    "empty",
+    "bodiless",
+    "silent",
+    "secret",
+    "disappointing"
+   ]
+  },
+  {
+   "id": "great_bell",
+   "label": "The Great Bell",
+   "words": "the Great Bell",
+   "answer": "the Great Bell",
+   "tags": [
+    "loud",
+    "beaten",
+    "hangs",
+    "old",
+    "feared",
+    "round"
+   ]
+  },
+  {
+   "id": "abacus",
+   "label": "An abacus",
+   "words": "an abacus",
+   "answer": "abacus",
+   "tags": [
+    "counts",
+    "loud",
+    "works"
+   ]
+  },
+  {
+   "id": "kite",
+   "label": "A kite",
+   "words": "a kite",
+   "answer": "kite",
+   "tags": [
+    "sky",
+    "tail",
+    "legless",
+    "string"
+   ]
+  },
+  {
+   "id": "mountain",
+   "label": "The mountain",
+   "words": "the mountain",
+   "answer": "mountain",
+   "tags": [
+    "old",
+    "stands",
+    "silent",
+    "big",
+    "climbs",
+    "still"
+   ]
+  }
+ ],
+ "clues": [
+  {
+   "id": "legless",
+   "label": "I have no legs, and I still arrive",
+   "words": "I have no legs, and I still arrive"
+  },
+  {
+   "id": "mouth",
+   "label": "I have a mouth and never say thank you",
+   "words": "I have a mouth and never say thank you"
+  },
+  {
+   "id": "tongue",
+   "label": "I have a tongue but cannot taste",
+   "words": "I have a tongue but cannot taste"
+  },
+  {
+   "id": "teeth",
+   "label": "I smile, and people run",
+   "words": "I smile, and people run"
+  },
+  {
+   "id": "tail",
+   "label": "I have a tail and I am not ashamed",
+   "words": "I have a tail and I am not ashamed"
+  },
+  {
+   "id": "legs",
+   "label": "I have legs but no trousers",
+   "words": "I have legs but no trousers"
+  },
+  {
+   "id": "hungry",
+   "label": "I am always hungry",
+   "words": "I am always hungry"
+  },
+  {
+   "id": "hot",
+   "label": "I will burn you if you hurry",
+   "words": "I will burn you if you hurry"
+  },
+  {
+   "id": "cold",
+   "label": "I make your ears red",
+   "words": "I make your ears red"
+  },
+  {
+   "id": "wet",
+   "label": "I am wet even on a dry day",
+   "words": "I am wet even on a dry day"
+  },
+  {
+   "id": "travels",
+   "label": "I travel all day and never pay for a bed",
+   "words": "I travel all day and never pay for a bed"
+  },
+  {
+   "id": "stands",
+   "label": "I stand all my life and never get tired",
+   "words": "I stand all my life and never get tired"
+  },
+  {
+   "id": "silent",
+   "label": "I know everything and say nothing",
+   "words": "I know everything and say nothing"
+  },
+  {
+   "id": "loud",
+   "label": "I wake up people who did nothing wrong",
+   "words": "I wake up people who did nothing wrong"
+  },
+  {
+   "id": "old",
+   "label": "I was here before your grandmother",
+   "words": "I was here before your grandmother"
+  },
+  {
+   "id": "tiny",
+   "label": "I am small, but I ruin big men",
+   "words": "I am small, but I ruin big men"
+  },
+  {
+   "id": "big",
+   "label": "I cannot fit in your sleeve",
+   "words": "I cannot fit in your sleeve"
+  },
+  {
+   "id": "falls",
+   "label": "I fall down and nobody helps me up",
+   "words": "I fall down and nobody helps me up"
+  },
+  {
+   "id": "grows",
+   "label": "I get bigger when nobody looks",
+   "words": "I get bigger when nobody looks"
+  },
+  {
+   "id": "shrinks",
+   "label": "I get smaller every hour",
+   "words": "I get smaller every hour"
+  },
+  {
+   "id": "round",
+   "label": "I have no corners to hide in",
+   "words": "I have no corners to hide in"
+  },
+  {
+   "id": "light",
+   "label": "I chase the dark away",
+   "words": "I chase the dark away"
+  },
+  {
+   "id": "dark",
+   "label": "I am darkest when the sun is strongest",
+   "words": "I am darkest when the sun is strongest"
+  },
+  {
+   "id": "sky",
+   "label": "I live above everybody and pay no rent",
+   "words": "I live above everybody and pay no rent"
+  },
+  {
+   "id": "nightwalker",
+   "label": "I come out when good disciples sleep",
+   "words": "I come out when good disciples sleep"
+  },
+  {
+   "id": "night",
+   "label": "I work at night",
+   "words": "I work at night"
+  },
+  {
+   "id": "sleepless",
+   "label": "I never sleep, not even in lectures",
+   "words": "I never sleep, not even in lectures"
+  },
+  {
+   "id": "empty",
+   "label": "I am full of nothing",
+   "words": "I am full of nothing"
+  },
+  {
+   "id": "carries",
+   "label": "I carry other people’s things",
+   "words": "I carry other people’s things"
+  },
+  {
+   "id": "follows",
+   "label": "I follow you even to the toilet",
+   "words": "I follow you even to the toilet"
+  },
+  {
+   "id": "answers",
+   "label": "I answer, but I never ask",
+   "words": "I answer, but I never ask"
+  },
+  {
+   "id": "repeats",
+   "label": "I say only what you said first",
+   "words": "I say only what you said first"
+  },
+  {
+   "id": "voice",
+   "label": "I have a voice but no face",
+   "words": "I have a voice but no face"
+  },
+  {
+   "id": "bodiless",
+   "label": "I cannot be hugged",
+   "words": "I cannot be hugged"
+  },
+  {
+   "id": "beaten",
+   "label": "I only speak when somebody hits me",
+   "words": "I only speak when somebody hits me"
+  },
+  {
+   "id": "bows",
+   "label": "I bow to every guest",
+   "words": "I bow to every guest"
+  },
+  {
+   "id": "guests",
+   "label": "I meet every guest before you do",
+   "words": "I meet every guest before you do"
+  },
+  {
+   "id": "doorless",
+   "label": "I am a house with no door",
+   "words": "I am a house with no door"
+  },
+  {
+   "id": "inside",
+   "label": "I hide the best part inside",
+   "words": "I hide the best part inside"
+  },
+  {
+   "id": "fragile",
+   "label": "I am ruined by one mistake",
+   "words": "I am ruined by one mistake"
+  },
+  {
+   "id": "white",
+   "label": "I am white as the face of a guilty monk",
+   "words": "I am white as the face of a guilty monk"
+  },
+  {
+   "id": "breakfast",
+   "label": "I disappear at breakfast",
+   "words": "I disappear at breakfast"
+  },
+  {
+   "id": "smelly",
+   "label": "I arrive after my smell",
+   "words": "I arrive after my smell"
+  },
+  {
+   "id": "secret",
+   "label": "I have a secret, and it is not good news",
+   "words": "I have a secret, and it is not good news"
+  },
+  {
+   "id": "disappointing",
+   "label": "I disappoint the whole temple three times a day",
+   "words": "I disappoint the whole temple three times a day"
+  },
+  {
+   "id": "salty",
+   "label": "I taste like somebody cried in me",
+   "words": "I taste like somebody cried in me"
+  },
+  {
+   "id": "soft",
+   "label": "I am softer than the heart of the cook",
+   "words": "I am softer than the heart of the cook"
+  },
+  {
+   "id": "buried",
+   "label": "I spent my childhood underground",
+   "words": "I spent my childhood underground"
+  },
+  {
+   "id": "still",
+   "label": "I have better meditation than the Prior",
+   "words": "I have better meditation than the Prior"
+  },
+  {
+   "id": "stubborn",
+   "label": "I say no before you ask",
+   "words": "I say no before you ask"
+  },
+  {
+   "id": "beard",
+   "label": "I have a beard and no wisdom",
+   "words": "I have a beard and no wisdom"
+  },
+  {
+   "id": "proud",
+   "label": "I think I am better than you",
+   "words": "I think I am better than you"
+  },
+  {
+   "id": "climbs",
+   "label": "I go up and up and never reach Heaven",
+   "words": "I go up and up and never reach Heaven"
+  },
+  {
+   "id": "slow",
+   "label": "I was late yesterday and will be late tomorrow",
+   "words": "I was late yesterday and will be late tomorrow"
+  },
+  {
+   "id": "house",
+   "label": "I carry my house, because I do not trust anybody",
+   "words": "I carry my house, because I do not trust anybody"
+  },
+  {
+   "id": "jumps",
+   "label": "I jump when I should think",
+   "words": "I jump when I should think"
+  },
+  {
+   "id": "works",
+   "label": "I work every day and get no wages",
+   "words": "I work every day and get no wages"
+  },
+  {
+   "id": "arms",
+   "label": "I have two arms and no hands",
+   "words": "I have two arms and no hands"
+  },
+  {
+   "id": "skirt",
+   "label": "I wear a skirt to work",
+   "words": "I wear a skirt to work"
+  },
+  {
+   "id": "everyroom",
+   "label": "I have seen every room in the temple",
+   "words": "I have seen every room in the temple"
+  },
+  {
+   "id": "dusty",
+   "label": "I am dirtier after I clean",
+   "words": "I am dirtier after I clean"
+  },
+  {
+   "id": "hangs",
+   "label": "I hang all day and nobody arrested me",
+   "words": "I hang all day and nobody arrested me"
+  },
+  {
+   "id": "hugs",
+   "label": "I hug you every morning and you never hug me back",
+   "words": "I hug you every morning and you never hug me back"
+  },
+  {
+   "id": "borrowed",
+   "label": "I am yours, but others use me more",
+   "words": "I am yours, but others use me more"
+  },
+  {
+   "id": "yours",
+   "label": "I have been with you since you were born",
+   "words": "I have been with you since you were born"
+  },
+  {
+   "id": "runs",
+   "label": "I run, but I stay on your face",
+   "words": "I run, but I stay on your face"
+  },
+  {
+   "id": "abovehead",
+   "label": "I am closer to Heaven than your chin",
+   "words": "I am closer to Heaven than your chin"
+  },
+  {
+   "id": "lonelywithoutother",
+   "label": "I am useless without my brother",
+   "words": "I am useless without my brother"
+  },
+  {
+   "id": "opens",
+   "label": "I open for thieves and Elders the same",
+   "words": "I open for thieves and Elders the same"
+  },
+  {
+   "id": "squeaks",
+   "label": "I complain each time you move me",
+   "words": "I complain each time you move me"
+  },
+  {
+   "id": "cries",
+   "label": "I cry and nobody asks why",
+   "words": "I cry and nobody asks why"
+  },
+  {
+   "id": "changes",
+   "label": "I am tall in the morning and short at noon",
+   "words": "I am tall in the morning and short at noon"
+  },
+  {
+   "id": "feared",
+   "label": "I make even the Elders run",
+   "words": "I make even the Elders run"
+  },
+  {
+   "id": "counts",
+   "label": "I count money that is not mine",
+   "words": "I count money that is not mine"
+  },
+  {
+   "id": "string",
+   "label": "I am free, but somebody holds my string",
+   "words": "I am free, but somebody holds my string"
+  },
+  {
+   "id": "pushes",
+   "label": "I push everybody and say sorry to nobody",
+   "words": "I push everybody and say sorry to nobody"
+  },
+  {
+   "id": "nosmell",
+   "label": "I have no smell, which is rare in this temple",
+   "words": "I have no smell, which is rare in this temple"
+  },
+  {
+   "id": "onefoot",
+   "label": "I sleep on one foot to show off",
+   "words": "I sleep on one foot to show off"
+  },
+  {
+   "id": "sleeps",
+   "label": "I sleep sixteen hours and am respected",
+   "words": "I sleep sixteen hours and am respected"
+  },
+  {
+   "id": "whiskers",
+   "label": "I have whiskers and a bad opinion of you",
+   "words": "I have whiskers and a bad opinion of you"
+  },
+  {
+   "id": "fast",
+   "label": "I am gone before you can say bless you",
+   "words": "I am gone before you can say bless you"
+  }
+ ],
+ "whens": [
+  {
+   "id": "small",
+   "label": "When I was small",
+   "words": "when I was small"
+  },
+  {
+   "id": "winter",
+   "label": "One terrible winter",
+   "words": "one terrible winter"
+  },
+  {
+   "id": "last_night",
+   "label": "Last night",
+   "words": "last night"
+  },
+  {
+   "id": "hundred",
+   "label": "A hundred years ago",
+   "words": "a hundred years ago"
+  },
+  {
+   "id": "festival",
+   "label": "On the day of the festival",
+   "words": "on the day of the festival"
+  },
+  {
+   "id": "before_roof",
+   "label": "Before this temple had a roof",
+   "words": "before this temple had a roof"
+  },
+  {
+   "id": "three_days",
+   "label": "For three days and three nights",
+   "words": "for three days and three nights"
+  },
+  {
+   "id": "toilet",
+   "label": "On the way to the toilet",
+   "words": "on the way to the toilet"
+  },
+  {
+   "id": "lecture",
+   "label": "In the middle of a lecture",
+   "words": "in the middle of a lecture"
+  },
+  {
+   "id": "dream",
+   "label": "In a dream, or maybe not",
+   "words": "in a dream, or maybe not"
+  },
+  {
+   "id": "full_moon",
+   "label": "Under the full moon",
+   "words": "under the full moon"
+  },
+  {
+   "id": "before_breakfast",
+   "label": "Before breakfast",
+   "words": "before breakfast"
+  },
+  {
+   "id": "no_trousers",
+   "label": "On the day I had no trousers",
+   "words": "on the day I had no trousers"
+  },
+  {
+   "id": "tomorrow",
+   "label": "Tomorrow, which already happened once",
+   "words": "tomorrow, which already happened once"
+  }
+ ],
+ "heroes": [
+  {
+   "id": "monk",
+   "label": "An old monk with no eyebrows",
+   "words": "an old monk with no eyebrows"
+  },
+  {
+   "id": "goat",
+   "label": "A goat of good family",
+   "words": "a goat of good family"
+  },
+  {
+   "id": "grandmother",
+   "label": "My grandmother",
+   "words": "my grandmother"
+  },
+  {
+   "id": "bandit",
+   "label": "A very small bandit",
+   "words": "a very small bandit"
+  },
+  {
+   "id": "cook",
+   "label": "The uncle of the cook",
+   "words": "the uncle of the cook"
+  },
+  {
+   "id": "master",
+   "label": "A kung fu master who was afraid of geese",
+   "words": "a kung fu master who was afraid of geese"
+  },
+  {
+   "id": "prince",
+   "label": "A prince in a borrowed hat",
+   "words": "a prince in a borrowed hat"
+  },
+  {
+   "id": "ghost",
+   "label": "A polite ghost",
+   "words": "a polite ghost"
+  },
+  {
+   "id": "twins",
+   "label": "Two twins who hated each other’s soup",
+   "words": "two twins who hated each other’s soup"
+  },
+  {
+   "id": "donkey",
+   "label": "A donkey who could read",
+   "words": "a donkey who could read"
+  },
+  {
+   "id": "nun",
+   "label": "A nun with a famous elbow",
+   "words": "a nun with a famous elbow"
+  },
+  {
+   "id": "nobody",
+   "label": "Nobody at all",
+   "words": "nobody at all"
+  }
+ ],
+ "dids": [
+  {
+   "id": "fought",
+   "label": "Fought …",
+   "words": "fought {thing}"
+  },
+  {
+   "id": "married",
+   "label": "Almost married …",
+   "words": "almost married {thing}"
+  },
+  {
+   "id": "chased",
+   "label": "Was chased by …",
+   "words": "was chased by {thing}"
+  },
+  {
+   "id": "swallowed",
+   "label": "Swallowed …",
+   "words": "swallowed {thing}"
+  },
+  {
+   "id": "stole",
+   "label": "Stole …",
+   "words": "stole {thing}"
+  },
+  {
+   "id": "taught",
+   "label": "Taught kung fu to …",
+   "words": "taught kung fu to {thing}"
+  },
+  {
+   "id": "stare",
+   "label": "Lost a staring contest with …",
+   "words": "lost a staring contest with {thing}"
+  },
+  {
+   "id": "sold",
+   "label": "Sold … to Heaven for two coins",
+   "words": "sold {thing} to Heaven for two coins"
+  },
+  {
+   "id": "found",
+   "label": "Found … inside a dumpling",
+   "words": "found {thing} inside a dumpling"
+  },
+  {
+   "id": "argued",
+   "label": "Argued all night with …",
+   "words": "argued all night with {thing}"
+  },
+  {
+   "id": "friends",
+   "label": "Became best friends with …",
+   "words": "became best friends with {thing}"
+  },
+  {
+   "id": "prior",
+   "label": "Bowed to … by mistake, thinking it was the Prior",
+   "words": "bowed to {thing} by mistake, thinking it was the Prior"
+  },
+  {
+   "id": "hid",
+   "label": "Hid under … from the Elders",
+   "words": "hid under {thing} from the Elders"
+  },
+  {
+   "id": "prayed",
+   "label": "Prayed to …, and it answered",
+   "words": "prayed to {thing}, and it answered"
+  },
+  {
+   "id": "wore",
+   "label": "Wore … as a hat",
+   "words": "wore {thing} as a hat"
+  },
+  {
+   "id": "apologized",
+   "label": "Had to say sorry to …",
+   "words": "had to say sorry to {thing}"
+  },
+  {
+   "id": "cooked",
+   "label": "Cooked … for forty guests",
+   "words": "cooked {thing} for forty guests"
+  },
+  {
+   "id": "raced",
+   "label": "Raced against … and came second",
+   "words": "raced against {thing} and came second"
+  },
+  {
+   "id": "sang",
+   "label": "Sang to … until it cried",
+   "words": "sang to {thing} until it cried"
+  },
+  {
+   "id": "lost",
+   "label": "Lost everything in a bet with …",
+   "words": "lost everything in a bet with {thing}"
+  }
+ ],
+ "places": [
+  {
+   "id": "kitchen",
+   "label": "In the kitchen",
+   "words": "in the kitchen"
+  },
+  {
+   "id": "roof",
+   "label": "On the roof",
+   "words": "on the roof"
+  },
+  {
+   "id": "well",
+   "label": "At the bottom of the well",
+   "words": "at the bottom of the well"
+  },
+  {
+   "id": "moon",
+   "label": "On the far side of the moon",
+   "words": "on the far side of the moon"
+  },
+  {
+   "id": "altar",
+   "label": "Behind the altar",
+   "words": "behind the altar"
+  },
+  {
+   "id": "capital",
+   "label": "In the capital, in front of the Emperor",
+   "words": "in the capital, in front of the Emperor"
+  },
+  {
+   "id": "goose",
+   "label": "On the back of a goose",
+   "words": "on the back of a goose"
+  },
+  {
+   "id": "bed",
+   "label": "Under somebody else’s bed",
+   "words": "under somebody else’s bed"
+  },
+  {
+   "id": "mountain",
+   "label": "At the top of the mountain, where there is no soup",
+   "words": "at the top of the mountain, where there is no soup"
+  },
+  {
+   "id": "river",
+   "label": "In the river, going the wrong way",
+   "words": "in the river, going the wrong way"
+  },
+  {
+   "id": "wedding",
+   "label": "At a wedding where nobody was invited",
+   "words": "at a wedding where nobody was invited"
+  },
+  {
+   "id": "toilet",
+   "label": "In the toilet of a rich man",
+   "words": "in the toilet of a rich man"
+  },
+  {
+   "id": "cave",
+   "label": "In a cave that smelled of feet",
+   "words": "in a cave that smelled of feet"
+  },
+  {
+   "id": "nowhere",
+   "label": "In a place that is not on any map",
+   "words": "in a place that is not on any map"
+  }
+ ],
+ "ends": [
+  {
+   "id": "soup",
+   "label": "To this day, nobody there will eat soup.",
+   "words": "To this day, nobody there will eat soup."
+  },
+  {
+   "id": "wedding",
+   "label": "There was a wedding, and everybody cried for the wrong reason.",
+   "words": "There was a wedding, and everybody cried for the wrong reason."
+  },
+  {
+   "id": "rule",
+   "label": "The Elders wrote a rule about it.",
+   "words": "The Elders wrote a rule about it."
+  },
+  {
+   "id": "scar",
+   "label": "There is a scar, but I will not show it.",
+   "words": "There is a scar, but I will not show it."
+  },
+  {
+   "id": "moon",
+   "label": "And this is why the moon is round.",
+   "words": "And this is why the moon is round."
+  },
+  {
+   "id": "clapped",
+   "label": "Everybody clapped, even the horse.",
+   "words": "Everybody clapped, even the horse."
+  },
+  {
+   "id": "rich",
+   "label": "They were rich for one afternoon.",
+   "words": "They were rich for one afternoon."
+  },
+  {
+   "id": "donkey",
+   "label": "The donkey was never seen again.",
+   "words": "The donkey was never seen again."
+  },
+  {
+   "id": "sequel",
+   "label": "And tomorrow it will happen again.",
+   "words": "And tomorrow it will happen again."
+  },
+  {
+   "id": "lesson",
+   "label": "The lesson is: always bring a second pair of sandals.",
+   "words": "The lesson is: always bring a second pair of sandals."
+  },
+  {
+   "id": "no_lesson",
+   "label": "There is no lesson. I looked for it.",
+   "words": "There is no lesson. I looked for it."
+  },
+  {
+   "id": "arrested",
+   "label": "Three people were arrested, and one radish.",
+   "words": "Three people were arrested, and one radish."
+  },
+  {
+   "id": "heaven",
+   "label": "Heaven saw it and looked away.",
+   "words": "Heaven saw it and looked away."
+  },
+  {
+   "id": "snack",
+   "label": "And then they had a snack.",
+   "words": "And then they had a snack."
+  },
+  {
+   "id": "me",
+   "label": "And that disciple was me.",
+   "words": "And that disciple was me."
+  },
+  {
+   "id": "true",
+   "label": "I would not believe it also, but I have the hat.",
+   "words": "I would not believe it also, but I have the hat."
+  }
+ ],
+ "embellishments": [
+  {
+   "id": "dragon",
+   "label": "And also there was a dragon",
+   "words": "And also there was a dragon."
+  },
+  {
+   "id": "also",
+   "label": "And … was there the whole time, watching",
+   "words": "And {thing} was there the whole time, watching."
+  },
+  {
+   "id": "big",
+   "label": "It was as big as …. No, two of them",
+   "words": "It was as big as {thing}. No, two of them."
+  },
+  {
+   "id": "fainted",
+   "label": "{who} saw it and fainted",
+   "words": "{who} saw it and fainted."
+  },
+  {
+   "id": "saved",
+   "label": "{who} came to help and made it worse",
+   "words": "{who} came to help and made it worse."
+  },
+  {
+   "id": "raining",
+   "label": "And it was raining fish",
+   "words": "And it was raining fish."
+  },
+  {
+   "id": "naked",
+   "label": "And nobody was wearing trousers",
+   "words": "And nobody was wearing trousers."
+  },
+  {
+   "id": "hands",
+   "label": "I did it with one hand. The other hand was holding tea",
+   "words": "I did it with one hand. The other hand was holding tea."
+  },
+  {
+   "id": "blind",
+   "label": "With my eyes closed",
+   "words": "With my eyes closed."
+  },
+  {
+   "id": "thousand",
+   "label": "There were a thousand of them. I counted two times",
+   "words": "There were a thousand of them. I counted two times."
+  },
+  {
+   "id": "fire",
+   "label": "Everything was on fire, but in a beautiful way",
+   "words": "Everything was on fire, but in a beautiful way."
+  },
+  {
+   "id": "music",
+   "label": "A flute was playing, and nobody had a flute",
+   "words": "A flute was playing, and nobody had a flute."
+  },
+  {
+   "id": "backwards",
+   "label": "And all of this happened backwards",
+   "words": "And all of this happened backwards."
+  },
+  {
+   "id": "emperor",
+   "label": "The Emperor himself sent a letter, asking me to stop",
+   "words": "The Emperor himself sent a letter, asking me to stop."
+  },
+  {
+   "id": "flying",
+   "label": "At this point I could fly, a little",
+   "words": "At this point I could fly, a little."
+  },
+  {
+   "id": "talking",
+   "label": "And then … started to talk. It had good manners",
+   "words": "And then {thing} started to talk. It had good manners."
+  },
+  {
+   "id": "crane",
+   "label": "A crane landed, nodded at me, and left",
+   "words": "A crane landed, nodded at me, and left."
+  },
+  {
+   "id": "smell",
+   "label": "The smell was so strong, it had a name",
+   "words": "The smell was so strong, it had a name."
+  },
+  {
+   "id": "twin",
+   "label": "Then my twin came. I do not have a twin",
+   "words": "Then my twin came. I do not have a twin."
+  },
+  {
+   "id": "exploded",
+   "label": "Then it exploded. Quietly",
+   "words": "Then it exploded. Quietly."
+  },
+  {
+   "id": "mother",
+   "label": "And the whole time my mother was shouting advice",
+   "words": "And the whole time my mother was shouting advice."
+  },
+  {
+   "id": "gold",
+   "label": "Everything turned to gold, then back to soup",
+   "words": "Everything turned to gold, then back to soup."
+  },
+  {
+   "id": "hundred",
+   "label": "I was one hundred years old at this time",
+   "words": "I was one hundred years old at this time."
+  },
+  {
+   "id": "bow",
+   "label": "And … bowed to me first",
+   "words": "And {thing} bowed to me first."
+  },
+  {
+   "id": "sold",
+   "label": "I sold the bones to …. Ask them",
+   "words": "I sold the bones to {who}. Ask them."
+  },
+  {
+   "id": "years",
+   "label": "It took seven years. I missed lunch",
+   "words": "It took seven years. I missed lunch."
+  },
+  {
+   "id": "cat",
+   "label": "The cat knows it is true. Look at how it avoids you",
+   "words": "The cat knows it is true. Look at how it avoids you."
+  },
+  {
+   "id": "kick",
+   "label": "I kicked so hard, the sound arrived next week",
+   "words": "I kicked so hard, the sound arrived next week."
+  }
+ ]
+}

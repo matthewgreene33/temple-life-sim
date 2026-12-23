@@ -96,6 +96,7 @@ var bridges: Array = []        # Rect2i spans of stone bridges across ponds
 var bridge_tiles := {}         # Rect2i of ponds made by apply_theme
 var astar := AStarGrid2D.new()
 var focus_id := "buddha"   # what sits on the altar: set by the simulation
+var focus_design := {}     # this temple's own version of it (worldgen/focus_design.gd)
 
 ## From the generated layout (empty on the hand-made map).
 var layout := {}
@@ -565,6 +566,10 @@ func spare_plot_tiles() -> Array:
 		for x in range(g.position.x, g.end.x):
 			out.append(Vector2i(x, y))
 	return out
+
+
+## Things a fight has knocked from one tile to another: old tile -> new tile.
+var moved := {}
 
 
 func _rebuild_courtyard_list() -> void:

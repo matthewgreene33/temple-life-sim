@@ -8,9 +8,11 @@ const ClockHud = preload("res://scripts/ui/clock_hud.gd")
 const InspectPanel = preload("res://scripts/ui/inspect_panel.gd")
 const NoticeBoardPanel = preload("res://scripts/ui/notice_board_panel.gd")
 const HeldBreath = preload("res://scripts/ui/held_breath.gd")
+const KungfuPanel = preload("res://scripts/ui/kungfu_panel.gd")
 const InventoryPanel = preload("res://scripts/ui/inventory_panel.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
 const AlertStack = preload("res://scripts/ui/alert_stack.gd")
+const Settings = preload("res://scripts/ui/title/settings.gd")
 
 const SPEED_LABELS := ["Pause", "1x", "2x", "4x", "8x", "16x", "32x"]
 
@@ -27,6 +29,7 @@ var feed_text: RichTextLabel
 var inspect
 var board
 var inventory
+var kungfu
 var alerts                 # scripts/ui/alert_stack.gd: fires, raids, someone Down... click to look
 var held_breath
 var hint_label: Label
@@ -53,6 +56,10 @@ func _ready() -> void:
 	inventory.sim = sim
 	inventory.ui = self
 	add_child(inventory)
+	kungfu = KungfuPanel.new()
+	kungfu.sim = sim
+	kungfu.ui = self
+	add_child(kungfu)
 	alerts = AlertStack.new()
 	alerts.sim = sim
 	add_child(alerts)
@@ -99,6 +106,9 @@ func _build_top_bar() -> void:
 	var temple_btn := Style.button("Temple (T)", false)
 	temple_btn.pressed.connect(func(): sim.show_temple_info())
 	h2.add_child(temple_btn)
+	var focus_btn := Style.button("Focus (I)", false)
+	focus_btn.pressed.connect(func(): sim.visit_focus())
+	h2.add_child(focus_btn)
 	var new_btn := Style.button("New Season (R)", false)
 	new_btn.pressed.connect(func(): sim.new_season())
 	h2.add_child(new_btn)
@@ -124,11 +134,22 @@ func _build_feed() -> void:
 	highlights_only = Style.check("Highlights")
 	highlights_only.toggled.connect(func(_on): rebuild_feed())
 	h.add_child(highlights_only)
+	var results := OptionButton.new()
+	results.focus_mode = Control.FOCUS_NONE
+	for t in ["Talk results: off", "Talk results: mine", "Talk results: everyone"]:
+		results.add_item(t)
+	results.select(Settings.talk_results)
+	results.tooltip_text = "After a conversation, show how it changed what each person feels and knows."
+	results.item_selected.connect(func(i: int):
+		Settings.talk_results = i
+		Settings.save_settings()
+		rebuild_feed())
 	var sub := Label.new()
 	sub.text = "Click a name to follow them, >> to look where it happened."
 	sub.add_theme_font_size_override("font_size", 11)
 	sub.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 	v.add_child(sub)
+	v.add_child(results)
 	feed_text = Style.rich(on_meta_clicked)
 	feed_text.scroll_following = true
 	v.add_child(feed_text)
@@ -189,7 +210,7 @@ func _help_text() -> String:
 		return "WATCHING   Right-click a disciple to take control   WASD/right-drag: pan   Space: pause"
 	if sim.mode.watch:
 		return "WATCHING   WASD/right-drag: pan   Wheel: zoom   Click: inspect   F: follow   G: auto-director   .: next event   Space: pause   1-6: speed   Tab: all-seeing   P: play"
-	return "PLAYING   WASD: walk   Right-click: act   E: inventory   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch   F2: bug note"
+	return "PLAYING   WASD: walk   Right-click: act   E: inventory   U: kung fu   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch   F2: bug note"
 
 
 # ---------------------------------------------------------------- per frame
@@ -251,6 +272,8 @@ func _feed_line(e: Dictionary) -> String:
 
 
 func _passes(e: Dictionary) -> bool:
+	if e.has("talk"):
+		return true
 	if highlights_only != null and highlights_only.button_pressed and float(e.get("interest", 0.0)) < 0.5:
 		return false
 	return true
@@ -341,6 +364,10 @@ func toggle_board() -> void:
 
 func open_board() -> void:
 	board.open("board")
+
+
+func toggle_kungfu() -> void:
+	kungfu.toggle()
 
 
 func toggle_inventory() -> void:
@@ -445,6 +472,9 @@ func offer_continue(label: String) -> void:
 
 ## Escape closes the topmost popup. Returns true if something was closed.
 func close_popups() -> bool:
+	if kungfu.visible:
+		kungfu.toggle()
+		return true
 	if inventory.visible:
 		inventory.visible = false
 		return true

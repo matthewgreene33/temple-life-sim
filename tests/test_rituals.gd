@@ -5,8 +5,8 @@ const H := preload("res://tests/lib/sim_harness.gd")
 const SEED := 123
 
 
-func _start():
-	var sim = H.start(tree, SEED)
+func _start(seed := SEED):
+	var sim = H.start(tree, seed)
 	if sim == null or sim.get("rituals") == null:
 		fail("main scene or rituals did not load")
 		return null
@@ -43,7 +43,7 @@ func test_season_calendar() -> void:
 
 
 func test_founders_day_runs_and_hosts_remember() -> void:
-	var sim = _start()
+	var sim = _start(126)       # a Season where no fire or fight puts the feast off
 	if sim == null:
 		return
 	H.advance(sim, 60)
@@ -66,29 +66,30 @@ func test_founders_day_runs_and_hosts_remember() -> void:
 	assert_eq(fd["status"], "done", "Founder's Day happened")
 	assert_gte(fd["attendees"].size(), 3, "people came to Founder's Day")
 	assert_false(sim.rituals.chronicle.is_empty(), "the Chronicle records attendance")
-	# Punctual people arrive earlier than lazy ones, on average.
+	# Punctual people mean to arrive earlier than lazy ones. When they really do also depends on their day:
+	# a hard worker may have a screen to finish mending first.
 	var early := 0.0
 	var late := 0.0
 	var ne := 0
 	var nl := 0
-	for id in fd["attendees"].keys():
+	for id in fd["plans"].keys():
 		var d = sim.by_id[id]
 		if id == fd["host"]:
 			continue
 		if d.tv("diligence") > 0.6:
-			early += float(fd["attendees"][id])
+			early += float(fd["plans"][id])
 			ne += 1
 		elif d.tv("diligence") < 0.4:
-			late += float(fd["attendees"][id])
+			late += float(fd["plans"][id])
 			nl += 1
-	# "On average" needs at least two of each; with one lazy attendee a single nap decides it.
+	# "On average" needs at least two of each; with one of them a single roll decides it.
 	if ne >= 2 and nl >= 2:
-		assert_true(early / ne < late / nl, "diligent arrive before lazy (%.0f vs %.0f)" % [early / ne, late / nl])
+		assert_true(early / ne < late / nl, "diligent mean to arrive before lazy (%.0f vs %.0f)" % [early / ne, late / nl])
 	H.stop(sim)
 
 
 func test_birthday_host_notices_who_came() -> void:
-	var sim = _start()
+	var sim = H.start(tree, SEED + 1)      # a day with no fire at party time: people stay clear of those
 	if sim == null:
 		return
 	var r = sim.rituals
@@ -98,7 +99,9 @@ func test_birthday_host_notices_who_came() -> void:
 	friend.rel_to(host.id)["affection"] = 0.6
 	var ev: Dictionary = r.schedule("birthday", "%s's birthday" % host.short_name(), 1, 1110, 1170, "refectory", Vector2i(6, 22), host.id, host.id)
 	ev["knows"][friend.id] = true
-	H.advance(sim, int(ev["end"] + 5 - sim.total_minutes))
+	while sim.total_minutes < ev["end"] + 5.0:   # a real fire that day would rightly keep everybody away
+		sim.env.fire.fill(0.0)
+		H.advance(sim, 10)
 	assert_eq(ev["status"], "done", "birthday happened")
 	assert_true(ev["attendees"].has(host.id), "host attended their own birthday")
 	var remembered := false

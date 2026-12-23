@@ -134,6 +134,6 @@ static func answer(b, a: Dictionary, choice: String) -> void:
 		b.say("%s restrains %s." % [other.name, f.name], "move")
 	else:
 		f.who.add_memory("%s accepted my surrender." % other.name, 0.65)
-		f.who.add_affection(other.who, 0.04)
+		f.who.add_affection(other.who, 0.04, "accepted my surrender")
 	b.out_of(f, "yields", "%s accepts %s's surrender." % [other.name, f.name])
 	b.check_end()

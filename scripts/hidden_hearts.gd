@@ -1092,7 +1092,7 @@ func _recruit(h: Dictionary, d, o) -> void:
 	if sim.roll(d, clampf(chance, 0.05, 0.9)):
 		h["data"]["faction"][o.id] = true
 		o.add_memory("%s told me the Prior has strayed. They may be right." % d.short_name(), 0.7)
-		o.add_affection(d, 0.1)
+		o.add_affection(d, 0.1, "confided in me about the Prior")
 		sim.log_event("%s wins %s over to the faction. (%d of %d)" % [d.label(), o.label(), h["data"]["faction"].size(), sim.cast.size()], false)
 	else:
 		o.add_memory("%s said strange things about the Prior." % d.short_name(), 0.6)

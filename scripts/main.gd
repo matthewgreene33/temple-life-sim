@@ -3,6 +3,7 @@ extends Node2D
 ## Owns the clock, the map, the cast, the notice board and the event feed, and resolves
 ## anything that involves more than one disciple (seating, gossip, theft, praise).
 
+const Why = preload("res://scripts/why/why.gd")
 const TempleTraitsScript = preload("res://scripts/worldgen/temple_traits.gd")
 const TempleFeaturesScript = preload("res://scripts/temple_features.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
@@ -15,6 +16,7 @@ const Lines = preload("res://scripts/lines.gd")
 const Combat = preload("res://scripts/combat.gd")
 const WorldGen = preload("res://scripts/worldgen/world_gen.gd")
 const TempleLore = preload("res://scripts/worldgen/temple_lore.gd")
+const FocusDesign = preload("res://scripts/worldgen/focus_design.gd")
 const Clans = preload("res://scripts/worldgen/clans.gd")
 const MindSystem = preload("res://scripts/mind/mind_system.gd")
 const Progression = preload("res://scripts/progression.gd")
@@ -184,6 +186,7 @@ var print_clues: Array = []    # strangers' footprints that dusters swept away
 
 var notices: Array = []
 var notices_version := 0
+var _talk_n := 0               # talk results count down, so they never share a number with an event
 var feed: Array = []           # {text, public, n, t} + where/ids/known/interest from play_mode.gd
 var _feed_n := 0
 var all_seeing := false
@@ -324,6 +327,7 @@ func _ready() -> void:
 		annals = HistorySim.run(self, GameSetup.history_years)
 		if not temple.is_empty():
 			temple["annals"] = annals
+	map.focus_design = FocusDesign.make(temple, focus, annals)   # after the annals: they leave marks too
 	progression = Progression.new()
 	progression.setup(self)
 	for d in cast:
@@ -439,6 +443,7 @@ func _ready() -> void:
 	law.setup(self)
 	lineage = Lineage.new()
 	lineage.setup(self)
+	HistorySim.settle(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
 	authority = Authority.new()
@@ -469,6 +474,8 @@ func _ready() -> void:
 	debug_menu = DebugMenu.new()
 	debug_menu.sim = self
 	add_child(debug_menu)
+	debug_menu.guide = load("res://scripts/ui/playtest_guide.gd").new()
+	add_child(debug_menu.guide)
 	add_child(load("res://scripts/ui/fps_counter.gd").new())   # F3: frame rate
 	add_child(load("res://scripts/ui/graphics_toggles.gd").new())   # F4: switch graphics effects off and on
 	bug_note = BugNote.new()
@@ -924,6 +931,8 @@ func _on_env_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"fire_started":
 			var cause: String = str(data.get("cause", ""))
+			if conversations != null:
+				conversations.news.happened("fire", [], data.tile)
 			log_event("[color=orange][b]Fire![/b][/color] The %s catches in the %s%s." % [data.get("material", "wood"), room, (" (" + cause + ")") if cause != "" else ""], true)
 		"fire_spread":
 			log_event("The fire spreads through the %s." % room, true)
@@ -951,6 +960,8 @@ func _on_env_event(kind: String, data: Dictionary) -> void:
 		"person_overcome":
 			var p = data.get("person")
 			var why: String = {"smoke": "the smoke", "fire": "the flames", "cold": "the cold", "heat": "the heat"}.get(data.get("cause", ""), "the air")
+			if conversations != null:
+				conversations.news.happened("down", [p.id], p.tile)
 			log_event("[b]%s is overcome by %s and goes Down.[/b]" % [link(p), why], true)
 
 
@@ -995,6 +1006,19 @@ func log_event(text: String, public: bool) -> void:
 		mode.on_event(entry)   # who/where it happened, what the player knows, director interest
 	var shown: bool = mode.entry_visible(entry) if mode != null else (public or all_seeing)
 	if ui != null and shown and not replaying:   # a replay rebuilds the feed once at the end
+		ui.append_feed(entry)
+
+
+## What came of a conversation (scripts/talk/outcome.gd). It goes in the feed for the person at the
+## screen only: nobody in the temple sees it, and it leaves the numbering of real events alone.
+func log_talk(text: String, who: Array) -> void:
+	_talk_n -= 1
+	var entry := {"text": "[color=#a89a80]Day %d %s[/color]  %s" % [day(), fmt_time(minute_of_day()), text],
+		"public": false, "n": _talk_n, "t": total_minutes, "talk": who, "where": by_id[who[0]].tile, "ids": who}
+	feed.append(entry)
+	if feed.size() > Tuning.FEED_CAP:
+		feed.remove_at(0)
+	if ui != null and mode != null and mode.entry_visible(entry) and not replaying:
 		ui.append_feed(entry)
 
 
@@ -1209,11 +1233,11 @@ func meal_finished(d) -> void:
 
 	for n in neighbours:
 		var amount: float = 0.04 + 0.06 * (d.tv("sociability") + n.tv("sociability")) * 0.5
-		d.add_affection(n, amount)
-		n.add_affection(d, amount)
+		d.add_affection(n, amount, "we ate together")
+		n.add_affection(d, amount, "we ate together")
 		if n.role == "prior":
 			var rr: Dictionary = d.rel_to(n.id)
-			rr["respect"] = float(rr["respect"]) + 0.05
+			Why.shift(d, n, "respect", float(rr["respect"]) + 0.05, "we ate at the same table")
 		share_gossip(d, n)
 		share_gossip(n, d)
 	if rng.randf() < 0.3:
@@ -1240,9 +1264,10 @@ func _spill(d, neighbours: Array) -> void:
 			d.add_grudge(n, 0.12 + 0.3 * d.tv("pride"), "laughed when I spilled my food")
 			if social_threads_enabled:
 				conversations.history.remember(d,n,"mockery",dish)
+				conversations.deeds.note(n, "mock", d.id)
 		elif n.tv("kindness") > 0.6:
 			n.bark("help")
-			d.add_affection(n, 0.15)
+			d.add_affection(n, 0.15, "helped me when I spilled my food")
 			if social_threads_enabled:
 				conversations.history.remember(d,n,"kindness",dish)
 		elif n.role == "prior":
@@ -1322,8 +1347,8 @@ func chat_finished(a, b) -> void:
 		a.bark("chat_missed", {"friend": b.given_name})
 		return
 	var amount: float = 0.03 + 0.05 * a.tv("sociability")
-	a.add_affection(b, amount)
-	b.add_affection(a, amount)
+	a.add_affection(b, amount, "we had a chat")
+	b.add_affection(a, amount, "we had a chat")
 	a.bark("chat")
 	share_gossip(a, b)
 	share_gossip(b, a)
@@ -1465,6 +1490,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_all_seeing(not all_seeing)
 			KEY_T:
 				show_temple_info()
+			KEY_I:
+				visit_focus()
 			KEY_F:
 				follow = selected != null and not follow
 			KEY_R:
@@ -1712,14 +1739,30 @@ func tile_subtitle(t: Vector2i) -> String:
 
 func show_focus_info() -> void:
 	select(null)
-	info = TempleLore.focus_page(temple, focus)
+	info = TempleLore.focus_page(temple, focus, map.focus_design.get("marks", []))
 	ui.refresh()
+
+
+## "Focus (I)": the camera goes to the Sacred Focus and its page opens beside it.
+func visit_focus() -> void:
+	for t in map.objects:
+		if map.objects[t] == "statue" and map.objects.get(t - Vector2i(1, 0), "") != "statue":
+			show_focus_info()
+			mode.jump_camera_to(t)
+			# Aim just west and short of the wall behind (beyond it, the wall would fade), so it
+			# sits clear of the clock above and the page beside it.
+			camera.position = Vector2(t.x + 0.3, t.y + 0.1) * TempleMap.TILE
+			camera.zoom = Vector2(2.3, 2.3 * TempleMap.OBLIQUE_Y)
+			if _diorama_shown():
+				diorama_view.view_pitch = 34.0   # low enough that the hall's roof lifts
+			return
 
 
 func show_temple_info() -> void:
 	select(null)
+	ui.inspect.why_pages.clear()
 	info = TempleLore.temple_page(temple, focus)
-	info["body"] = str(info["body"]) + elders.roster_text() + HistorySim.annals_text(annals)
+	info["body"] = str(info["body"]) + elders.roster_text() + HistorySim.annals_text(annals, 200, all_seeing and mode != null and mode.watch)
 	ui.refresh()
 
 

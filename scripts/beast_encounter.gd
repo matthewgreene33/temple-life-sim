@@ -993,7 +993,7 @@ func _bargain(d, b) -> void:
 		if worst >= 0:
 			var who = sim.by_id[worst]
 			sim.log_event("%s refuses: \"The temple does not give up its own.\" %s looks grateful, and slightly worried." % [sim.link(d), sim.link(who)], true)
-			who.add_affection(d, 0.2)
+			who.add_affection(d, 0.2, "bargained with the beast to keep me safe")
 		else:
 			sim.log_event("%s refuses. The %s is angrier than before." % [sim.link(d), b.beast_name], true)
 		b.skill += 0.05

@@ -1,6 +1,7 @@
 extends RefCounted
 ## A statement has an original subject, an evidence key and a speaker.
 ## A listener receives an attributed account, never the speaker's witness record.
+const Why = preload("res://scripts/why/why.gd")
 const Word = preload("res://scripts/word.gd")
 var sim
 var agreements := {} # speaker -> evidence key -> buyer
@@ -27,8 +28,8 @@ func _record(a,b,r: Dictionary,deny := false) -> void:
 	b.add_memory("%s %s “%s”" % [a.short_name(),"denied" if deny else "told me",r.text],0.7)
 	if conflict:
 		b.mind.feel("suspicion",0.25)
-		b.add_affection(a,-0.05)
-		b.rel_to(a.id).respect = clampf(b.rel_to(a.id).respect - 0.08,-1.0,1.0)
+		b.add_affection(a,-0.05, "told what they promised to keep quiet")
+		Why.shift(b, a, "respect", clampf(b.rel_to(a.id).respect - 0.08,-1.0,1.0), "told what they promised to keep quiet")
 		b.add_memory("The accounts disagree about “%s”." % r.text,0.75)
 
 func _seal(holder,buyer,r: Dictionary) -> void:

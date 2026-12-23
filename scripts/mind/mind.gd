@@ -6,6 +6,7 @@ extends RefCounted
 ## combat and the theft plot. This mind adds candidate goals ("mind:<action id>") to the same
 ## utility contest, so routine still wins at routine times and personality fills everything else.
 
+const Why = preload("res://scripts/why/why.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 
 const MAX_MEMORIES := 60
@@ -58,6 +59,7 @@ var done_ambitions: Array = []
 var done_with := {}            # action id -> {partner id: true}, for once-per-partner actions
 
 # ---- debug / expression
+var partner_for := {}          # goal key -> who it would be done with
 var last_scores: Array = []    # [[score, key]] from the last think, for the inspect panel
 var quirk_timer := 60.0
 var pending := {}              # action id -> partner id chosen at plan time
@@ -143,6 +145,10 @@ func new_day() -> void:
 
 
 ## Repeated experiences shift traits a little (§5: NPCs grow during a Season).
+const GREW_AFTER := {"won_fight": "winning a fight", "lost_fight": "losing a fight", "praised": "being praised",
+	"humiliated": "being humiliated", "survived_fear": "facing something frightening"}
+
+
 func _grow() -> void:
 	var p: Dictionary = MindData.personality()
 	for rule in p["growth"]:
@@ -152,6 +158,8 @@ func _grow() -> void:
 		var t: String = rule["trait"]
 		var before: float = d.tv(t)
 		d.traits[t] = clampf(before + float(rule["amount"]) * float(n), 0.02, 0.98)
+		if d.traits[t] != before:
+			d.growth.get_or_add(t, []).append({"day": sim.day(), "up": d.traits[t] > before, "after": GREW_AFTER.get(rule["tag"], "what happened that day")})
 		if absf(d.traits[t] - before) > 0.04:
 			var ph: Dictionary = p["trait_phrases"].get(t + ("+" if d.traits[t] > before else "-"), {})
 			sim.log_event("%s is growing more %s." % [sim.link(d), ph.get("adj", t)], false)
@@ -450,6 +458,7 @@ func candidates(night: bool, in_chores: bool) -> Array:
 			s = minf(s, DAY_CAP if not coping else 1.0)
 		if s > 0.05:
 			scored.append([s, "mind:" + id])
+			partner_for["mind:" + id] = partner.id if partner != null else -1
 	scored.append_array(sim.minds.join_candidates(d, night))
 	scored.sort_custom(func(x, y): return x[0] > y[0])
 	last_scores = scored.slice(0, TOP_CANDIDATES)
@@ -468,45 +477,95 @@ func candidates(night: bool, in_chores: bool) -> Array:
 	return out
 
 
-func score_action(a: Dictionary, partner) -> float:
+## parts, when given, collects what the score is made of (scripts/why/why.gd).
+func score_action(a: Dictionary, partner, parts = null) -> float:
 	var p: Dictionary = MindData.personality()
+	var who: String = d.short_name()
 	var s: float = a["base"]
+	if parts != null:
+		Why.part(parts, s, "it is an everyday thing to do")
 	for tag in a["tags"]:
 		s += 0.2 * tag_attraction(tag)
+		if parts != null:
+			var weights: Dictionary = p["tag_traits"].get(tag, {})
+			for t in weights.keys():
+				var lean: float = float(weights[t]) * (tv(t) - 0.5)
+				if lean != 0.0 and t != "energy":
+					Why.trait_part(d, parts, 0.4 * lean, t, tv(t) >= 0.5)
 	for n in a["needs"].keys():
-		s += float(needs.get(n, 0.0)) * float(a["needs"][n]) * 1.4
+		var pull: float = float(needs.get(n, 0.0)) * float(a["needs"][n]) * 1.4
+		s += pull
+		if parts != null:
+			Why.part(parts, pull, "%s %s" % [who, Why.NEEDS.get(n, "needs " + n)])
 	for t in a["topics"]:
-		s += 0.25 * affinity_of(t)
+		var liking: float = 0.25 * affinity_of(t)
+		s += liking
+		if parts != null:
+			Why.part(parts, liking, "%s %s %s" % [who, "loves" if liking > 0.0 else "cannot stand", topic_name(t)])
 	for e in emo.keys():
 		var lv: float = emo[e]
 		if lv < 0.05:
 			continue
 		var pulls: Dictionary = p["emotions"][e]["tags"]
 		for tag in a["tags"]:
-			s += lv * float(pulls.get(tag, 0.0)) * 0.5
+			var moved: float = lv * float(pulls.get(tag, 0.0)) * 0.5
+			s += moved
+			if parts != null:
+				Why.part(parts, moved, "%s is feeling %s" % [who, e])
 	for v in a["values"].keys():
-		s += 0.15 * float(values.get(v, 0.0)) * float(a["values"][v])
+		var worth: float = 0.15 * float(values.get(v, 0.0)) * float(a["values"][v])
+		s += worth
+		if parts != null:
+			Why.part(parts, worth, "%s cares about %s" % [who, p["values"].get(v, v)] if worth > 0.0 else "it goes against what %s holds dear" % who)
 	if a["forbidden"]:
-		s -= (tv("piety") * 0.5 + (1.0 - tv("courage")) * 0.3)
-	s -= float(a["risk"]) * (1.0 - tv("courage")) * 0.6
+		var rule: float = tv("piety") * 0.5 + (1.0 - tv("courage")) * 0.3
+		s -= rule
+		if parts != null:
+			Why.part(parts, -rule, "it is forbidden")
+	var danger: float = float(a["risk"]) * (1.0 - tv("courage")) * 0.6
+	s -= danger
+	if parts != null:
+		Why.part(parts, -danger, "it is risky")
 	for qt in d.quirks:
 		var q: Dictionary = MindData.quirk_by_text(qt)
 		if not q.is_empty():
-			s += float(q["actions"].get(a["id"], 0.0))
+			var habit: float = float(q["actions"].get(a["id"], 0.0))
+			s += habit
+			if parts != null:
+				Why.part(parts, habit, "a habit of %s: %s" % [who, qt])
 	if not ambition.is_empty() and ambition.get("method", "") == a["id"]:
 		s += AMBITION_BONUS
-	s += 0.25 * float(action_op.get(a["id"], 0.0))
-	s -= 0.18 * float(today.get(a["id"], 0))
+		if parts != null:
+			Why.part(parts, AMBITION_BONUS, "%s wants this Season: %s" % [who, ambition["name"]])
+	var learned: float = 0.25 * float(action_op.get(a["id"], 0.0))
+	s += learned
+	if parts != null:
+		Why.part(parts, learned, "it has gone well for %s before" % who if learned > 0.0 else "%s was caught at it before" % who)
+	var tired: float = 0.18 * float(today.get(a["id"], 0))
+	s -= tired
+	if parts != null:
+		Why.part(parts, -tired, "%s has already done it today" % who)
 	if partner != null:
 		var r: Dictionary = d.rel_to(partner.id)
 		if "kind" in a["tags"] or "generous" in a["tags"] or "social" in a["tags"]:
-			s += 0.2 * float(r["affection"])
+			var warm: float = 0.2 * float(r["affection"])
+			s += warm
+			if parts != null:
+				Why.bond_part(d, partner, parts, warm, "%s likes %s" if warm > 0.0 else "%s does not like %s")
 		if "cruel" in a["tags"] or "violent" in a["tags"]:
-			s += 0.4 * float(r["grudge"]) - 0.2 * float(r["affection"])
+			var spite: float = 0.4 * float(r["grudge"]) - 0.2 * float(r["affection"])
+			s += spite
+			if parts != null:
+				Why.bond_part(d, partner, parts, spite, "%s holds a grudge against %s" if spite > 0.0 else "%s is fond of %s")
 	if silent_until > now() and ("social" in a["tags"] or "gossip" in a["tags"]):
 		s -= 0.4
+		if parts != null:
+			Why.part(parts, -0.4, "%s has been keeping quiet" % who)
 	# Spiky people are consistent; only a little noise (§9.5).
-	s += d._jitter("mind:" + a["id"]) * 0.6
+	var noise: float = d._jitter("mind:" + a["id"]) * 0.6
+	s += noise
+	if parts != null:
+		Why.part(parts, noise, "chance")
 	return s
 
 

@@ -25,6 +25,11 @@ func test_you_choose_your_plea_at_your_hearing() -> void:
 		assert_true(sim.mode.has_decision(key), "being accused asks how you will plead")
 		sim.mode.act("decide", [key, plea])
 		assert_false(sim.mode.has_decision(key), "the choice is made")
+		for d in [sim.law.judge, you, accuser]:   # a plea is only heard from somebody who came
+			d._abort()
+			d.asleep = false
+		sim.law.judge.tile = sim.law.JUDGE_SPOT
+		you.tile = sim.law.JUDGE_SPOT
 		sim.law._hold_hearing(c)
 		var feed: Array = H.plain_feed(sim)
 		var said: String = "confesses" if plea == 0 else "denies everything"

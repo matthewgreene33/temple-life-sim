@@ -75,9 +75,11 @@ const TUNING_DEFS := {
 	"contestCost": [30.0, "Deny weapon recovery", "Disarm"],
 	"recoverCost": [100.0, "Recover a dropped sword (ATB)", "Disarm"],
 	"beastHpPerPart": [200.0, "Beast HP per point of part size", "Beasts"],
-	"beastDamage": [60.0, "Beast base damage", "Beasts"],
-	"beastAtbMult": [0.6, "Beast ATB speed vs disciples", "Beasts"],
+	"beastDamage": [75.0, "Beast base damage", "Beasts"],
+	"beastAtbMult": [1.0, "Beast ATB speed vs disciples", "Beasts"],
+	"beastPack": [0.25, "Beast ATB speed gained per extra opponent", "Beasts"],
 	"beastRealmGap": [3.0, "Realm needed to pierce a beast's hide", "Beasts"],
+	"hideFloor": [0.3, "Least damage a hide lets through", "Beasts"],
 	"hideMult": [0.45, "Damage through hide, per realm below", "Beasts"],
 	"beastNeck": [0.2, "Beast neck size (share of body)", "Beasts"],
 	"areaChance": [25.0, "Chance % a body/tail/wing move hits everyone", "Beasts"],
@@ -96,8 +98,8 @@ const STATS := ["breathing", "body", "fighting", "striking", "footwork", "stance
 ## Beast retreat by temperament: flee below this HP share; eye loss sends the "eye" ones at once.
 const RETREAT := {
 	"territorial": {"at": 0.25, "eye": false}, "hungry": {"at": 0.2, "eye": false},
-	"cunning": {"at": 0.5, "eye": true}, "curious": {"at": 0.5, "eye": true},
-	"vengeful": {"at": 0.15, "eye": false}, "sorrowful": {"at": 0.45, "eye": true},
+	"cunning": {"at": 0.4, "eye": false}, "curious": {"at": 0.45, "eye": true},
+	"vengeful": {"at": 0.15, "eye": false}, "sorrowful": {"at": 0.45, "eye": false},
 }
 const TO_THE_DEATH := ["territorial", "hungry", "vengeful"]
 
@@ -192,6 +194,39 @@ class Fighter:
 	var flies := false
 	var who = null             # the temple disciple this fighter stands for, if any
 	var prefer = null          # a foe it goes after first (a live beast's grudge, beast_mind.gd)
+
+	# contextual kung fu (scripts/kungfu/flow.gd, docs/kungfu.md)
+	var kf_ready := false
+	var pos := Vector2.ZERO    # where they stand, in tiles
+	var real_tile := Vector2i(-9999, -9999)
+	var moved := false         # the battle view walks them there
+	var radius := 0.5
+	var root := 100.0          # footing: at 0 they go down
+	var heart := 100.0         # nerve: at 0 they freeze or give up
+	var wits := 0.3
+	var stance := ""
+	var high := ""             # "up" on a perch, "ride" on a beast's back
+	var perch := Vector2.ZERO
+	var mount = null
+	var warding = null
+	var lured_by = null
+	var openings: Array = []   # {grade, group, text, seen, tech}
+	var status := {}           # blind, veil, wet, trap, bait, ward, matador...
+	var school := ""
+	var style_name := ""
+	var techs: Array = []
+	var last_tech = null
+	var tried := {}            # technique id -> times used in this fight
+	var used := {}             # trick or answer id -> times used in this fight
+	var seen := {}             # technique id -> times seen
+	var flaws := {}            # technique id -> true once they see through it
+	var stolen: Array = []     # techniques copied by watching
+	var dirty := 0             # tricks no gentleman would use
+	var turns := 0            # blows thrown in this fight
+	var turn_tick := -1
+	var drained := 0.0         # qi knocked out of them since their last turn
+	var next_move = null       # a beast's next move, shown before it comes
+	var told := false
 
 	func alive() -> bool:
 		return out == ""
@@ -383,7 +418,8 @@ static func cap_of(f: Fighter, T: Dictionary) -> float:
 static func fill_rate(f: Fighter, T: Dictionary) -> float:
 	if f.kind == "beast":
 		return T.atbFillBase * (0.6 + 0.2 * f.speed) * T.beastAtbMult
-	return T.atbFillBase * (1.0 + f.stats.breathing * (T.atbBreathing - 1.0)) * (1.0 + f.realm * T.realmSpeed)
+	var legs_gone := f.parts.filter(func(p): return p["group"] == "leg" and p["severed"]).size()
+	return T.atbFillBase * (1.0 + f.stats.breathing * (T.atbBreathing - 1.0)) * (1.0 + f.realm * T.realmSpeed) * [1.0, 0.7, 0.45][mini(2, legs_gone)]
 
 
 static func parts_of(f: Fighter, group: String) -> Array:
@@ -494,6 +530,38 @@ static func bind_gear(f: Fighter) -> void:
 		return
 	f.gear = f.who.sim.gear
 	refresh_weapon(f)
+
+
+## A real disciple brings the arms and legs they have: what an old fight took is gone, and what is
+## still broken is no use yet.
+static func carry_limbs(f: Fighter, d) -> void:
+	if d.get("limbs") == null or d.get("lost") == null:
+		return
+	for p in f.parts:
+		if d.lost.has(p.key):
+			p.severed = true
+			p.crippled = true
+			p.hp = 0.0
+			p.carried = true
+		elif d.limbs.has(p.key) and p.kind in ["arm", "leg"] and d.limb(p.key) >= 0.8:
+			p.crippled = true
+			p.hp = 0.0
+			p.carried = true
+
+
+## What the fight did to somebody's arms and legs, once each.
+static func write_limbs(f: Fighter, d) -> void:
+	if not d.has_method("hurt_limb"):
+		return
+	for p in f.parts:
+		if not p.kind in ["arm", "leg"] or p.get("carried", false):
+			continue
+		if p.severed and not p.get("lost_told", false):
+			p.lost_told = true
+			d.lose_limb(p.key)
+		elif p.crippled and not p.severed and not p.get("hurt_told", false):
+			p.hurt_told = true
+			d.hurt_limb(p.key, 0.35)
 
 
 static func refresh_weapon(f: Fighter) -> void:

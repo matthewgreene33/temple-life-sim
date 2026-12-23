@@ -50,6 +50,7 @@ func test_diorama_uses_same_injury_atlas() -> void:
 	assert_eq(sprite.sprite.texture,tex,"same injury does not rebuild every minute")
 	sprite.set_injuries([])
 	assert_eq(sprite.sprite.texture,intact)
+	preload("res://tests/lib/sim_harness.gd").drop_meshes(sprite)
 	sprite.free()
 
 

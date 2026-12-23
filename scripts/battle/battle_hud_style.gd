@@ -166,6 +166,14 @@ static func chance_word(pct: float) -> String:
 	return "little chance to slip it"
 
 
+## The same, for something you try rather than something you slip.
+static func odds_word(pct: float) -> String:
+	if pct >= 75.0: return "likely to work"
+	if pct >= 50.0: return "a fair chance"
+	if pct >= 30.0: return "a slim chance"
+	return "a long shot"
+
+
 static func bond_word(affection: float) -> String:
 	if affection >= 0.85: return "sworn to you"
 	if affection >= 0.65: return "devoted"

@@ -1131,6 +1131,23 @@ func _can_evacuate(carrier, patient) -> bool:
 		and carrier.health() > 0.5 and carrier.tv("courage") >= 0.45 and _evacuation_danger(patient.tile)
 
 
+## The nearest helpless person d would drag out of danger, as a goal key, or "".
+func evacuation_goal(d) -> String:
+	var best := ""
+	var near := 9
+	if not sim.emergency_rescue_enabled:
+		return best
+	for patient in sim.cast:
+		if patient == d or not patient.is_down() or patient.dead or patient.gone or patient.rescuer != null:
+			continue
+		var key := "w:evacuate:%d" % patient.id
+		var distance: int = _distance(d.tile, patient.tile)
+		if distance < near and float(d.blocked.get(key, -1.0)) < sim.total_minutes and _can_evacuate(d, patient) and pickup_tile(d, patient, true).x >= 0:
+			near = distance
+			best = key
+	return best
+
+
 func _evacuation_route(start: Vector2i) -> Dictionary:
 	var parents := {start: start}
 	var distance := {start: 0}

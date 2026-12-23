@@ -6,6 +6,7 @@ extends RefCounted
 ## way anything is ever said. One line takes one temple minute, so the answer comes a minute later
 ## and other people have time to walk over.
 
+const Why = preload("res://scripts/why/why.gd")
 const ConversationThreads = preload("res://scripts/social/conversation_threads.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
@@ -18,11 +19,17 @@ const PASSING_CHANCE := 0.02
 const TALKS_A_DAY := 7          # nobody starts more than this many in a day
 ## Things people can do and talk at the same time.
 const BUSY_HANDS := ["eat", "rest", "tend_brazier", "repair", "clear_rubble", "brew", "sweep", "dust", "eat_ration", "chop", "garden", "wash", "change_robe"]
+const ON_DUTY := ["attend:", "cook:", "elders:", "law_", "word_", "social_meeting", "promise"]
 const FREE := ["", "look", "sit", "read", "wander", "train"]
 
 var sim
 var rng := RandomNumberGenerator.new()   # talk rolls its own dice, so chatting never shifts the rest of the Season
 var facts
+var small                      # thoughts and questions about anything, and their words
+var news                       # what really happened, and who saw it
+var afterwards                 # what people go and do because of talk
+var opinions                   # what people think, who told them, and how talk changes it
+var play                       # made-up riddles and stories
 var words
 var pieces
 var deeds
@@ -30,6 +37,7 @@ var hearing
 var answers
 var openers
 var errands
+var outcome
 var history
 var restitution
 var encounters
@@ -58,11 +66,17 @@ func _init(temple) -> void:
 	facts = preload("res://scripts/talk/facts.gd").new(sim)
 	words = preload("res://scripts/talk/words.gd").new(sim)
 	pieces = preload("res://scripts/talk/pieces.gd").new(sim, facts, words)
+	play = preload("res://scripts/talk/play.gd").new(sim)
+	afterwards = preload("res://scripts/talk/afterwards.gd").new(sim)
+	news = preload("res://scripts/talk/news.gd").new(sim)
+	small = preload("res://scripts/talk/small_talk.gd").new(sim)
+	opinions = preload("res://scripts/talk/opinions.gd").new(sim)
 	deeds = preload("res://scripts/talk/deeds.gd").new(sim)
 	hearing = preload("res://scripts/talk/hearing.gd").new(sim)
 	answers = preload("res://scripts/talk/answers.gd").new(sim)
 	openers = preload("res://scripts/talk/openers.gd").new(sim)
 	errands = preload("res://scripts/talk/errands.gd").new(sim)
+	outcome = preload("res://scripts/talk/outcome.gd").new(sim)
 
 
 func _pair(a, b) -> Vector2i:
@@ -99,6 +113,7 @@ func _cut_in(b) -> void:
 	for s in talks.duplicate():
 		if b.id in [s.opener, s.other]:
 			talks.erase(s)
+			_part(s)
 			_release(sim.by_id.get(s.opener))
 			_release(sim.by_id.get(s.other))
 
@@ -148,6 +163,7 @@ func begin(a, b) -> bool:
 			var first: Dictionary = openers.line_for(b, a, s)
 			if not first.is_empty():
 				say(b, a, first, s)
+		_hold(s)   # or they pick something else to do before their first answer
 		sim.mode.show_conversation()
 		return true
 	var line: Dictionary = openers.line_for(a, b, s)
@@ -169,11 +185,12 @@ func _launch(s: Dictionary, a, b, line: Dictionary) -> bool:
 		next_invitation_at = sim.total_minutes + INVITATION_COOLDOWN
 		active = s
 	else:
-		if b.approach_target != null:
-			s.passing = true   # on their way to somebody: a few words, without stopping them
+		if b.approach_target != null or _expected(b) or _in_the_way(a.tile) or _in_the_way(b.tile):
+			s.passing = true   # on their way to somebody, or in a doorway: a few words, without stopping
 		talks.append(s)
 	say(a, b, line, s)
 	if _played(a, b):
+		_hold(s)
 		sim.mode.show_conversation()
 	return true
 
@@ -183,7 +200,7 @@ func approach(a, b) -> Array:
 	if not begin(a, b):
 		a._block("chat")
 		return []
-	return [{"act": "conversation", "mins": 3.0, "text": "Talking with %s" % b.short_name(), "face_who": b}]
+	return [{"act": "conversation", "mins": 1.0 if _in_the_way(a.tile) else 3.0, "text": "Talking with %s" % b.short_name(), "face_who": b}]
 
 
 ## Someone walked up to the player to ask a favour (scripts/player/favours.gd).
@@ -240,7 +257,11 @@ func target_of(s: Dictionary, re) -> Dictionary:
 ## The solution of the riddle that something was an answer to, or "".
 func facts_answer(s: Dictionary, t: Dictionary) -> String:
 	var asked: Dictionary = target_of(s, t.re) if t.has("re") else {}
-	return str(Data.row("riddles", asked.riddle).answer) if asked.get("i", "") == "riddle" else ""
+	if asked.get("i", "") == "riddle":
+		return play.answer_word(asked.riddle)
+	# A guess made after a hint answers the hint.
+	var riddle = play.asked_by(s, owner_of(s, t.re)) if asked.get("claim", {}).get("p", "") == "clue" else null
+	return play.answer_word(riddle) if riddle != null else ""
 
 
 func owner_of(s: Dictionary, re) -> int:
@@ -268,37 +289,62 @@ func hanging(p, s: Dictionary) -> Array:
 	return out
 
 
-## Lines that could be marked: a lie, a bluff, flattery or an empty promise, as the speaker knows it.
+## What in a line is not straight, as the speaker knows it: one row for each idea, each a list of
+## [tag, why]. Only the speaker ever sees this.
+func idea_marks(line: Dictionary, sp, li) -> Array:
+	return line.ideas.map(func(d): return _marks_of(d, sp, li))
+
+
+func _marks_of(d: Dictionary, sp, li) -> Array:
+	var mean: bool = d.get("mean", true)
+	for part in ["claim", "mydeed", "mine", "danger"]:
+		if d.has(part) and d[part].has("p") and not d.i in ["check", "interrogate"]:
+			var c: Dictionary = d[part]
+			if d.i == "deny":
+				c = c.duplicate()
+				c["not"] = not c.get("not", false)
+				c.erase("src")
+			if facts.is_lie(sp, c, mean):
+				return [["LIE", _why_lie(sp, c)]]
+	if d.has("heard") and d.i == "chat" and not opinions.told_me(sp, int(d.heard), d.subject, d.think) \
+			or d.has("heard") and d.i == "would" and not opinions.vowed(sp, int(d.heard), d):
+		return [["LIE", "%s never told you this." % sim.by_id[int(d.heard)].short_name()]]
+	if d.i == "chat" and not d.has("heard") and d.think.get("k", "") == "there" and news.was(sp, d.subject, d.think.v) == d.think.get("not", false):
+		return [["LIE", "That is not where you were."]]
+	if d.has("behalf") and not errands.jobs.any(func(j): return j.by == sp.id and j.asker == int(d.behalf) and j.who == li.id and j.msg.i == d.i):
+		return [["LIE", "%s did not ask you to say this." % sim.by_id[int(d.behalf)].short_name()]]
+	var proof: String = d.get("proof", {}).get("k", "")
+	if proof == "saw" and d.has("claim") and not facts._saw(sp, d.claim):
+		return [["LIE", "You did not see it yourself."]]
+	if proof == "item" and not facts.holds(sp, d.proof.name):
+		return [["LIE", "You do not have the %s." % d.proof.name]]
+	if d.i == "threaten" and (not mean or (d.harm.h == "claim" and facts.knows(sp, d.harm.claim) < 0.6)):
+		return [["BLUFF", "You do not mean to do it." if not mean else "You have nothing to tell."]]
+	if d.i == "praise" and (not mean or (d["for"].f == "claim" and facts.knows(sp, d["for"].claim) < 0.6)):
+		return [["FLATTERY", "You do not mean it." if not mean else "You do not know that they did this."]]
+	if not mean:
+		return [["EMPTY PROMISE", "You do not plan to do it."] if d.i in ["promise", "swear", "accept", "offer", "bargain", "invite"] else ["NOT MEANT", "You chose not to mean it."]]
+	if d.i == "story" and play.is_tall(d):
+		return [["TALL TALE", "Made up for fun. Nobody will call you a liar for it."]]
+	return []
+
+
+func _why_lie(sp, c: Dictionary) -> String:
+	if c.who == sp.id:
+		return "You chose not to mean it." if c.p in facts.INNER else "You know this is not so."
+	match str(c.get("src", "")).get_slice(":", 0):
+		"saw": return "You did not see this with your own eyes."
+		"told": return "They never told you this."
+		"think", "think_lie": return "You know better."
+	return "You know this is not so." if facts.knows(sp, c) <= -0.6 else "You do not know this. You made it up."
+
+
 func marks(line: Dictionary, sp, li) -> Array:
 	var out := []
-	for d in line.ideas:
-		var tag := ""
-		var mean: bool = d.get("mean", true)
-		for part in ["claim", "mydeed", "mine", "danger"]:
-			if d.has(part) and d[part].has("p") and not d.i in ["check", "interrogate"]:
-				var c: Dictionary = d[part]
-				if d.i == "deny":
-					c = c.duplicate()
-					c["not"] = not c.get("not", false)
-					c.erase("src")
-				if facts.is_lie(sp, c, mean):
-					tag = "LIE"
-		if d.get("proof", {}).get("k", "") == "saw" and d.has("claim") and not facts._saw(sp, d.claim) or d.get("proof", {}).get("k", "") == "item" and not facts.holds(sp, d.proof.name):
-			tag = "LIE"
-		if d.i == "threaten" and (not mean or (d.harm.h == "claim" and facts.knows(sp, d.harm.claim) < 0.6)):
-			tag = "BLUFF"
-		if d.i == "praise" and (not mean or (d["for"].f == "claim" and facts.knows(sp, d["for"].claim) < 0.6)):
-			tag = "FLATTERY"
-		if not mean and tag == "":
-			tag = "EMPTY PROMISE" if d.i in ["promise", "swear", "accept", "offer", "bargain", "invite"] else "NOT MEANT"
-		if d.i == "share" and mean and facts.knows(sp, {"p": "feels", "who": sp.id, "what": d.feeling}) < 0.0:
-			tag = "LIE"
-		if d.get("embroider", false):
-			tag = "LIE"
-		if d.has("behalf") and not errands.jobs.any(func(j): return j.by == sp.id and j.asker == int(d.behalf) and j.who == li.id and j.msg.i == d.i):
-			tag = "LIE"
-		if tag != "" and not tag in out:
-			out.append(tag)
+	for row in idea_marks(line, sp, li):
+		for m in row:
+			if not m[0] in out:
+				out.append(m[0])
 	return out
 
 
@@ -314,17 +360,21 @@ func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 		rec.text = words.voiced(sp, rec.text, rec.n)
 	else:
 		rec.marks = marks(line, sp, li)
+		rec.segs = words.segs
+		rec.idea_marks = idea_marks(line, sp, li)
 		cooldowns[_pair(sp, li)] = sim.total_minutes + COOLDOWN
 	s.log.append(rec)
 	s.said_at = sim.total_minutes
 	sp.say(rec.text)
 	_met(s, sp, li)
 	var near: Array = sim.cast.filter(func(o): return o != li and hearing.can_hear(o, sp, int(line.volume)))
+	var was: Dictionary = outcome.before(s, sp, li, near)
 	rec.heard = {li.id: hearing.receive(sp, li, rec, s, near)}
 	for id in s.get("joined", []):
 		var o = sim.by_id.get(id)
 		if line.all and o != null and o != sp and o != li and hearing.can_hear(o, sp, int(line.volume)):
 			rec.heard[id] = hearing.receive(sp, o, rec, s, near)
+	opinions.overheard(sp, li, rec.text)
 	for k in line.ideas.size():
 		var d: Dictionary = line.ideas[k]
 		if d.has("behalf"):
@@ -340,6 +390,7 @@ func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 		_recall(sp, li, d, s)
 	_skips(sp, li, line, s)
 	rec.interest = hearing.bystanders(sp, li, rec, s)
+	outcome.after(s, rec, was)
 	if not s.get("over", false):
 		if line.ideas.any(func(d): return d.i == "walk_away"):
 			s.over = true
@@ -425,7 +476,7 @@ func _reasons(t: Dictionary, asker, s: Dictionary) -> void:
 			if d == t:
 				if t.has("reason"):
 					t.act.why = {"i": "justify", "reason": t.reason}
-			elif (d.i == "inform" and d.claim.get("who", -1) == asker.id and not d.claim.p in ["stock", "answer"]) or d.i == "share" or (d.i == "justify" and d.reason != "private"):
+			elif (d.i == "inform" and d.claim.get("who", -1) == asker.id and not d.claim.p in ["stock", "answer", "clue"]) or d.i == "share" or (d.i == "justify" and d.reason != "private"):
 				t.act.why = d.duplicate(true)
 				t.act.hush = t.act.hush or d.get("secret", false)
 
@@ -554,7 +605,11 @@ func quick_replies() -> Array:
 			var d: Dictionary = answers.build(id, p, li, h.idea, h.re, active, true)
 			if d.is_empty() or pieces.idea_problem(d, p, li, h.idea) != "":
 				continue
-			out.append({"id": id, "label": Data.reply(id).label, "idea": d, "tone": int(Data.reply(id).get("tone", 0)), "re": h.re, "words": h.words})
+			out.append({"id": id, "label": answers.label(id, d, p, li), "idea": d, "tone": int(Data.reply(id).get("tone", 0)), "re": h.re, "words": h.words})
+	if out.is_empty():
+		for d in opinions.starters(p, li):
+			if pieces.idea_problem(d, p, li, {}) == "":
+				out.append({"id": "start", "label": answers.label("start", d, p, li), "idea": d, "tone": 0, "re": null, "words": ""})
 	return out
 
 
@@ -565,6 +620,7 @@ func finish() -> void:
 	if active.has("encounter") and other != null:
 		encounters.pending.erase(other.id)
 	var p = sim.mode.player
+	var was: Dictionary = outcome.before(active, p, other, []) if other != null else {}
 	if other != null and not active.log.is_empty() and not active.get("over", false) and not sim.mode.watch:
 		for h in hanging(p, active):
 			if h.idea.i in ["accuse", "interrogate", "blame"]:
@@ -572,10 +628,23 @@ func finish() -> void:
 			elif h.hang in ["request", "offer"]:
 				if h.idea.get("act", {}).get("a", "") == "favour":
 					sim.mode.favours._decline(h.idea.act.f)
-				other.add_affection(p, -0.01)
+				other.add_affection(p, -0.01, "asked me a favour and was turned down")
+	_part(active, was)
 	for id in [active.opener, active.other] + active.get("joined", []):
 		_release(sim.by_id.get(id))
 	active = {}
+
+
+## A talk is more than its lines. One that both enjoyed brings people closer than any single remark,
+## and one where nothing they said pleased the other leaves a taste as well.
+func _part(s: Dictionary, was := {}) -> void:
+	var a = sim.by_id.get(s.opener)
+	var b = sim.by_id.get(s.other)
+	var how: int = opinions.how_it_went(s)
+	if was.is_empty() and how != 0:
+		was = outcome.before(s, a, b, [])
+	opinions.talk_over(a, b, s, how)
+	outcome.close(s, was, {1: "a good talk", -1: "a talk that went nowhere good"}.get(how, ""))
 
 
 func _release(d) -> void:
@@ -645,8 +714,9 @@ func step() -> void:
 	for s in talks.duplicate():
 		var a = sim.by_id.get(s.opener)
 		var b = sim.by_id.get(s.other)
-		if s.get("over", false) or s.pending.is_empty() or not _able(a, s) or not _able(b, s) or _distance(a, b) > 4 or s.log.size() > 8:
+		if s.get("over", false) or s.pending.is_empty() or not _able(a, s) or not _able(b, s) or _distance(a, b) > 4 or s.log.size() > 13:
 			talks.erase(s)
+			_part(s)
 			_release(a)
 			_release(b)
 			continue
@@ -703,6 +773,20 @@ func _can_chat(d) -> bool:
 		return d.activity in ["", "look", "sit", "eat"]
 	var key: String = d.goal_key
 	return not (key == "hide" or key == "sleep" or key.begins_with("crime") or key.begins_with("env:") or key.begins_with("w:treat") or key.contains("sneak") or key.contains("prank") or key.contains("steal"))
+
+
+## Others are waiting for them: a class to lead, a meal to cook, a rite, a meeting.
+func _expected(d) -> bool:
+	if sim.word._is_player(d) and not sim.mode.watch:
+		return false   # the player's time is their own, and their goal is not part of a save
+	return ON_DUTY.any(func(k): return str(d.goal_key).begins_with(k))
+
+
+## A gap one tile wide, such as a doorway or a gate: standing there to talk shuts everybody else out.
+func _in_the_way(t: Vector2i) -> bool:
+	var m = sim.map
+	return (not m.walkable(t + Vector2i.LEFT) and not m.walkable(t + Vector2i.RIGHT)) \
+		or (not m.walkable(t + Vector2i.UP) and not m.walkable(t + Vector2i.DOWN))
 
 
 ## With nothing pressing to do, so they can stop and stand for a proper talk.
@@ -833,6 +917,6 @@ func _tally(rec: Dictionary, sp, s: Dictionary) -> void:
 			var good: bool = (yes > no) == (d.motion.id == "trust")
 			for id in s.votes:
 				var r: Dictionary = sim.by_id[id].rel_to(who.id)
-				r.respect = clampf(float(r.respect) + (0.05 if good else -0.05), -1.0, 1.0)
+				Why.shift(sim.by_id[id], who, "respect", clampf(float(r.respect) + (0.05 if good else -0.05), -1.0, 1.0), "the vote went that way")
 			who.face += 0.05 if good else -0.05
 	s.erase("votes")

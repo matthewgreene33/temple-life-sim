@@ -8,6 +8,7 @@ const PortraitSlot = preload("res://scripts/ui/portrait_slot.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Pieces = preload("res://scripts/talk/pieces.gd")
 const LIE := Color("#ff9d6b")
+const TALL := Color("#9fd3c7")
 const SOFT := Color(1, 1, 1, 0.6)
 const ONE_TAP := ["accept", "refuse", "gesture", "silent", "goodbye", "greet"]
 const TONES := ["Polite", "Warm", "Blunt"]
@@ -26,8 +27,12 @@ var _transcript: RichTextLabel
 var _quick: VBoxContainer
 var _build: VBoxContainer
 var _scroll: ScrollContainer
+var _quick_scroll: ScrollContainer
+var _frame: Control
 var _foot: VBoxContainer
-var _preview: Label
+var _preview: RichTextLabel
+var _why: Label
+var _dice := RandomNumberGenerator.new()   # for "Surprise me". The line it makes is what gets saved
 var _say: Button
 var _leave: Button
 var _walk: Button
@@ -46,6 +51,7 @@ func _ready() -> void:
 	add_child(center)
 	var frame := Style.panel(Color(0.11, 0.08, 0.06, 0.97))
 	center.add_child(frame)
+	_frame = frame
 	var column := VBoxContainer.new()
 	var view := get_viewport_rect().size
 	column.custom_minimum_size.x = clampf(view.x - 48.0, 320.0, 780.0)
@@ -76,7 +82,12 @@ func _ready() -> void:
 	_transcript.scroll_following = true
 	column.add_child(_transcript)
 	_quick = VBoxContainer.new()
-	column.add_child(_quick)
+	_quick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quick_scroll = ScrollContainer.new()
+	_quick_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_quick_scroll.follow_focus = true
+	column.add_child(_quick_scroll)
+	_quick_scroll.add_child(_quick)
 	column.add_child(HSeparator.new())
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -88,12 +99,31 @@ func _ready() -> void:
 	_scroll.add_child(_build)
 	_foot = VBoxContainer.new()
 	column.add_child(_foot)
-	_preview = _wrapped("", 16, Style.PAPER)
+	_preview = Style.rich()
+	_preview.fit_content = true
+	_preview.scroll_active = false
 	_foot.add_child(_preview)
+	_why = _wrapped("", 13, SOFT)
+	_foot.add_child(_why)
 	_say = _button("Say it", _on_say)
 	_say.custom_minimum_size.y = 38
 	_foot.add_child(_say)
+	for part in [_quick, _build, _foot, _transcript]:
+		part.minimum_size_changed.connect(_fit)
 	clear()
+
+
+## Shares the height between the ready answers and the builder, so "Say it" is always on the screen.
+func _fit() -> void:
+	var answers := _quick.get_combined_minimum_size().y
+	var parts := _build.get_combined_minimum_size().y if _scroll.visible else 0.0
+	var rest := _frame.get_combined_minimum_size().y - _quick_scroll.custom_minimum_size.y - (_scroll.custom_minimum_size.y if _scroll.visible else 0.0)
+	var room := maxf(get_viewport_rect().size.y - 24.0 - rest, 120.0)
+	if answers + parts > room:
+		answers = minf(answers, maxf(room * 0.42, room - parts))
+		parts = minf(parts, room - answers)
+	_quick_scroll.custom_minimum_size.y = answers
+	_scroll.custom_minimum_size.y = parts
 
 
 func _wrapped(text: String, size: int, color: Color) -> Label:
@@ -167,17 +197,29 @@ func refresh() -> void:
 		var mine: bool = r.speaker == mode.player.id
 		var to_other: bool = int(r.to) != (other.id if mine else mode.player.id) and int(r.to) >= 0
 		_words(("You" if mine else mode.sim.by_id[r.speaker].short_name()) + (" to %s" % mode.sim.by_id[int(r.to)].short_name() if to_other and int(r.to) != mode.player.id else "") + "  ", Style.GOLD)
-		if not r.get("marks", []).is_empty():
-			_words("[%s] " % ", ".join(PackedStringArray(r.marks)), LIE)
-		_words(r.text + "\n", Style.PAPER)
+		if r.get("marks", []).is_empty():
+			_words(r.text + "\n", Style.PAPER)
+		else:
+			_marked(_transcript, r.segs, r.idea_marks)
+			_words("\n", Style.PAPER)
 	_transcript.custom_minimum_size.y = clampf(12.0 + 23.0 * maxi(s.log.size(), 1), 40.0, clampf(get_viewport_rect().size.y * 0.24, 90.0, 230.0))
 	_fill_quick(done)
 	_scroll.visible = not done
 	_foot.visible = not done
+	_fit()
 	if not done:
 		_fill_builder()
 	else:
 		_leave.grab_focus()
+
+
+## A line of the player's with only the crooked parts coloured, each under its own tag.
+func _marked(box: RichTextLabel, segs: Array, marks: Array) -> void:
+	for k in segs.size():
+		var tag: String = marks[k][0][0] if not marks[k].is_empty() else ""
+		box.push_color(Style.PAPER if tag == "" else (TALL if tag == "TALL TALE" else LIE))
+		box.add_text(segs[k] if tag == "" else "%s[%s] %s" % [" " if k > 0 else "", tag, segs[k].strip_edges(true, false)])
+		box.pop()
 
 
 func _words(text: String, color: Color) -> void:
@@ -198,18 +240,56 @@ func _fill_quick(done: bool) -> void:
 		return
 	var row: HFlowContainer = null
 	var answering = null
-	for r in _talk().quick_replies():
-		if r.re != answering:
+	var ready: Array = _talk().quick_replies()
+	for i in ready.size():
+		var r: Dictionary = ready[i]
+		if row == null or r.re != answering:
 			answering = r.re
-			_quick.add_child(_wrapped("%s: %s" % [mode.sim.by_id[_talk().owner_of(_talk().active, r.re)].short_name(), r.words], 13, SOFT))
+			_quick.add_child(_wrapped("%s: %s" % [mode.sim.by_id[_talk().owner_of(_talk().active, r.re)].short_name(), r.words] if r.re != null else "From before:", 13, SOFT))
 			row = HFlowContainer.new()
 			_quick.add_child(row)
 		var whole := {"ideas": [r.idea], "tone": r.tone, "volume": 1, "all": false}
 		var b := _button(r.label, _take_shortcut.bind(r))
 		b.tooltip_text = _talk().preview(whole, _listener())
-		if not _talk().marks(whole, mode.player, _listener()).is_empty():
-			b.add_theme_color_override("font_color", LIE)
+		var tags: Array = _talk().marks(whole, mode.player, _listener())
+		if not tags.is_empty():
+			b.add_theme_color_override("font_color", TALL if tags == ["TALL TALE"] else LIE)
 		row.add_child(b)
+		if r.re != null and (i == ready.size() - 1 or ready[i + 1].re != r.re):
+			_own_words(row, r.re)
+
+
+## The way into the builder with the subject already filled in. The ready answers are only a start.
+func _own_words(row: HFlowContainer, re: Dictionary) -> void:
+	var t: Dictionary = _talk().target_of(_talk().active, re)
+	var starts := []
+	var subj = _talk().small.subject_of(t)
+	if t.get("topic", {}).get("on", "") == "suppose":
+		var e: Dictionary = t.topic.duplicate()
+		e.erase("on")
+		e.erase("ask")
+		starts.append(["Make your own answer…", {"i": "would", "suppose": e}])
+	elif t.has("suppose"):
+		starts.append(["Say what you would do…", {"i": "would", "suppose": t.suppose.duplicate(true)}])
+	elif subj != null:
+		var about_me: bool = _talk().small.is_person(subj) and int(subj.who) == mode.player.id
+		if not about_me or t.i == "ask":
+			starts.append(["Make your own answer…" if t.i == "ask" else "Say your own thing…", {"i": "chat", "subject": subj}])
+		if not about_me:
+			starts.append(["Ask your own question…", {"i": "ask", "topic": {"on": "person", "who": int(subj.who)} if _talk().small.is_person(subj) else {"on": "idea", "what": subj}}])
+	for r in starts:
+		var b := _button(r[0], _start_own.bind(r[1], re))
+		b.add_theme_color_override("font_color", Style.GOLD)
+		row.add_child(b)
+
+
+func _start_own(d: Dictionary, re: Dictionary) -> void:
+	d = d.duplicate(true)
+	d.re = re.duplicate()
+	line = {"ideas": [d], "tone": 0, "volume": 1, "all": false}
+	at = 0
+	group = Data.intent(d.i).group
+	redraw()
 
 
 ## A bare yes, no or nod is one tap. Everything else opens in the builder, ready to say or change.
@@ -253,6 +333,10 @@ func _fill_builder() -> void:
 		if ideas.size() < 3 and at < ideas.size() and talk.problem(line, li) == "":
 			tabs.add_child(_button("+ Another idea", _open_idea.bind(ideas.size())))
 		if at < ideas.size():
+			if ideas[at].i in ["riddle", "story", "chat", "would"] or ideas[at].i == "ask" and ideas[at].get("topic", {}).get("on", "") in ["idea", "suppose"]:
+				var lucky := _button("Surprise me", _surprise)
+				lucky.tooltip_text = "Make one up at random. You can change any part of it."
+				tabs.add_child(lucky)
 			tabs.add_child(_button("Remove", _remove_idea))
 	var d: Dictionary = ideas[at] if at < ideas.size() else {}
 	var hanging: Array = talk.hanging(p, talk.active)
@@ -272,7 +356,7 @@ func _fill_builder() -> void:
 				rows.append(["%s: %s" % [mode.sim.by_id[h.who].short_name(), h.words], h.re])
 			_choice("What it answers", rows, d.get("re"), _set_answering, true, true)
 		for f in pieces.fields(d, p, li, target):
-			_choice(f.label, f.rows, f.value, _set_piece.bind(f.path), true, false, Callable() if f.needed or f.path.size() > 1 or f.path == ["mean"] else _set_piece.bind(null, f.path))
+			_choice(f.label, f.rows, f.value, _set_piece.bind(f.path), true, not f.rows.is_empty() and f.rows[0][1] == null, Callable() if f.needed or f.value == null or f.path.size() > 1 or f.path == ["mean"] else _set_piece.bind(null, f.path))
 		var more: Array = pieces.extras(d, p, li)
 		if not more.is_empty():
 			var add := MenuButton.new()
@@ -294,7 +378,7 @@ func _fill_builder() -> void:
 		var whom: Array = people.map(func(o): return ["To " + o.short_name(), o.id]) + [["To everybody here", -1]]
 		_select(how, whom, -1 if line.all else li.id, _set_listener)
 	_show_preview()
-	_scroll.custom_minimum_size.y = clampf(_build.get_combined_minimum_size().y, 60.0, clampf(get_viewport_rect().size.y * 0.36, 120.0, 340.0))
+	_fit()
 
 
 func _pairs(names: Array) -> Array:
@@ -307,8 +391,21 @@ func _pairs(names: Array) -> Array:
 func _show_preview() -> void:
 	var wrong: String = "" if line.ideas.is_empty() else _talk().problem(line, _listener())
 	var text: String = "" if line.ideas.is_empty() or wrong != "" else _talk().preview(line, _listener())
-	_preview.text = text if text != "" else (wrong if wrong != "" else "Choose what you do, or tap a quick answer.")
-	_preview.add_theme_color_override("font_color", SOFT if text == "" else (LIE if text.begins_with("[") else Style.PAPER))
+	_preview.clear()
+	_why.text = ""
+	if text == "":
+		_preview.push_color(SOFT)
+		_preview.add_text(wrong if wrong != "" else "Choose what you do, or tap a quick answer.")
+		_preview.pop()
+	else:
+		var marks: Array = _talk().idea_marks(line, mode.player, _listener())
+		_marked(_preview, _talk().words.segs, marks)
+		var reasons := []
+		for m in marks:
+			if not m.is_empty() and not m[0][1] in reasons:
+				reasons.append(m[0][1])
+		_why.text = " ".join(PackedStringArray(reasons))
+	_why.visible = _why.text != ""
 	_say.disabled = text == ""
 
 
@@ -360,6 +457,12 @@ func _open_idea(k: int) -> void:
 	redraw()
 
 
+func _surprise() -> void:
+	var d: Dictionary = line.ideas[at]
+	line.ideas[at] = _talk().play.surprise(d, mode.player, _listener(), _dice) if d.i in ["riddle", "story"] else _talk().small.surprise(d, mode.player, _listener(), _dice)
+	redraw()
+
+
 func _remove_idea() -> void:
 	line.ideas.remove_at(at)
 	if not line.ideas.is_empty():
@@ -404,8 +507,29 @@ func _set_answering(re) -> void:
 
 
 func _set_piece(value, path: Array) -> void:
+	_loosen(line.ideas[at], path, value)
 	Pieces.put(line.ideas[at], path, value)
 	redraw()
+
+
+## Another kind of thought or question starts empty, and a new subject keeps only what still fits.
+func _loosen(d: Dictionary, path: Array, value) -> void:
+	if path == ["think", "k"]:
+		d.erase("think")
+	elif path == ["subject"] and d.has("think") and d.think.has("k"):
+		var small = _talk().small
+		if not d.think.k in small.kinds(value, mode.player) or (small.LISTS.has(d.think.k) and d.think.has("v") and not small.pieces(d.think.k, value, mode.player).any(func(r): return r[1] == d.think.v)):
+			d.erase("think")
+	elif path == ["topic", "ask"]:
+		d.topic.erase("with")
+		d.topic.erase("thing")
+	elif path == ["suppose", "e"]:
+		d.erase("suppose")
+		d.erase("would")
+	elif path == ["topic", "e"]:
+		d.topic.erase("who")
+	elif path == ["topic", "with"] and value == null:
+		d.topic.erase("thing")
 
 
 func _add_piece(slot: String) -> void:

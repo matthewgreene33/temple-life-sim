@@ -7,8 +7,10 @@ extends Node3D
 ##
 ## One map tile = one world unit = 32 sprite pixels. Tile (x, y) sits at (x + 0.5, 0, y + 0.5).
 
+const Arena := preload("res://scripts/kungfu/arena.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const TempleProps = preload("res://scripts/render/temple_props.gd")
+const TempleFoci = preload("res://scripts/render/temple_foci.gd")
 const TempleTraits = preload("res://scripts/worldgen/temple_traits.gd")
 const FlameLight = preload("res://scripts/render/flame_light.gd")
 const NormalMapGen = preload("res://scripts/render/normal_map_gen.gd")
@@ -28,6 +30,7 @@ var _door_lights := {}
 var structures
 var _walls_dirty := false
 var _props_dirty := false
+var focus_node: Node3D          # the Sacred Focus on its tiles (temple_foci.gd)
 
 
 func build(temple_map = null, building_state = null) -> void:
@@ -35,6 +38,7 @@ func build(temple_map = null, building_state = null) -> void:
 	if structures != null:
 		structures.structure_changed.connect(_structure_changed)
 		structures.roof_changed.connect(_mark_walls_dirty)
+		structures.debris_changed.connect(_props_changed)
 	map = temple_map if temple_map else TempleMap.new()
 	_build_ground()
 	_build_walls()
@@ -48,7 +52,12 @@ func _structure_changed(t: Vector2i, _broken: bool, _cause: String) -> void:
 	var part: Dictionary = structures.parts.get(t, {})
 	if part.get("orig_kind") == TempleMap.WALL:
 		_mark_walls_dirty()
-	elif part.get("kind") == "furniture" and not _props_dirty:
+	elif part.get("kind") == "furniture" or _cause == "moved":
+		_props_changed()
+
+
+func _props_changed() -> void:
+	if not _props_dirty and has_node("Props"):
 		_props_dirty = true
 		_build_props.call_deferred()
 
@@ -441,38 +450,98 @@ static func _box(st: SurfaceTool, origin: Vector3, size: Vector3, col: Color) ->
 ## them back with center = null.
 var clear_center = null          # Vector2 in tiles, or null
 var clear_radius := 0.0
+var clear_toward := Vector2.ZERO    # and the lane to the camera
 
 
-func set_clear_area(center, radius: float) -> void:
-	if center == clear_center and radius == clear_radius:
+## What the fight on stage has changed: tile -> object ("" for gone), and tile -> rubble colour.
+## A real fight changes the temple too (arena.gd settle); practice puts everything back.
+var staged := {}
+var staged_rubble := {}
+
+
+func stage_thing(t: Vector2i, what: String) -> void:
+	staged[t] = what
+	_props_changed()
+
+
+func stage_rubble(t: Vector2i, col: Color) -> void:
+	staged_rubble[t] = col
+	_props_changed()
+
+
+## One piece of furniture on its own, centred, for the moment it is in the air.
+func prop_mesh(what: String, t: Vector2i) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	if not TempleProps.add(st, what, t, map):
+		_box(st, Vector3(t.x + 0.1, 0, t.y + 0.1), Vector3(0.8, 0.5, 0.8), Color(0.47, 0.29, 0.16))
+	var flat: ArrayMesh = st.commit()
+	var out := SurfaceTool.new()
+	out.append_from(flat, 0, Transform3D(Basis(), -Vector3(t.x + 0.5, 0.35, t.y + 0.5)))
+	return out.commit()
+
+
+func prop_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.8
+	return m
+
+
+## Splinters, shards and torn paper on the ground.
+func _rubble(st: SurfaceTool, t: Vector2i, amount: float, col: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(t)
+	for i in 3 + int(amount * 9.0):
+		var size := Vector3(rng.randf_range(0.08, 0.34), rng.randf_range(0.03, 0.09), rng.randf_range(0.05, 0.12))
+		if rng.randf() < 0.5:
+			size = Vector3(size.z, size.y, size.x)
+		_box(st, Vector3(t.x + rng.randf_range(0.0, 0.7), 0.0, t.y + rng.randf_range(0.0, 0.8)), size, col.darkened(rng.randf_range(0.0, 0.35)))
+
+
+func set_clear_area(center, radius: float, toward := Vector2.ZERO) -> void:
+	if center == clear_center and radius == clear_radius and toward == clear_toward:
 		return
+	if center == null:
+		staged.clear()
+		staged_rubble.clear()
 	clear_center = center
 	clear_radius = radius
+	clear_toward = toward
 	_props_dirty = has_node("Props")
 	_build_props()
 	for l in lights:     # standing braziers too (lanterns hang on the walls and stay)
 		if is_instance_valid(l) and l.kind == "brazier":
-			l.visible = center == null or Vector2(l.position.x, l.position.z).distance_to(center) >= radius
+			l.visible = center == null or not Arena.steps_aside(Arena.tile_of(Vector2(l.position.x, l.position.z)), center, radius, toward)
 
 
 func _build_props() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for t in map.objects.keys():
-		var what: String = map.objects[t]
-		if clear_center != null and (Vector2(t) + Vector2(0.5, 0.5)).distance_to(clear_center) < clear_radius:
+	if structures != null:
+		for t in structures.debris:
+			_rubble(st, t, float(structures.debris[t]["amount"]), structures.MATERIALS[structures.debris[t]["mat"]]["color"])
+	for t in staged_rubble:
+		if structures == null or not structures.debris.has(t):
+			_rubble(st, t, 0.7, staged_rubble[t])
+	var things: Dictionary = map.objects
+	if not staged.is_empty():
+		things = map.objects.duplicate()
+		things.merge(staged, true)
+	var focus_at := Vector2i(-1, -1)   # stays so if the Focus is broken or cleared away
+	for t in things.keys():
+		var what: String = things[t]
+		if what == "" or (clear_center != null and Arena.steps_aside(t, clear_center, clear_radius, clear_toward, what)):
 			continue
 		var o := Vector3(t.x, 0, t.y)
 		if structures != null and structures.parts.get(t, {}).get("broken", false):
 			continue
+		if what == "statue" and map.objects.get(t + Vector2i(-1, 0), "") != "statue":
+			focus_at = t
 		if TempleProps.add(st, what, t, map):
 			continue
 		match what:
-			"statue":
-				if map.objects.get(t + Vector2i(-1, 0), "") != "statue":
-					_box(st, o + Vector3(0.2, 0, 0.1), Vector3(1.6, 0.5, 0.8), Color(0.45, 0.3, 0.2))
-					_box(st, o + Vector3(0.5, 0.5, 0.2), Vector3(1.0, 1.1, 0.6), Color(0.85, 0.66, 0.22))
-					_box(st, o + Vector3(0.7, 1.6, 0.3), Vector3(0.6, 0.55, 0.45), Color(0.9, 0.72, 0.28))
 			"altar":
 				_box(st, o + Vector3(0.05, 0, 0.2), Vector3(0.9, 0.7, 0.6), Color(0.55, 0.12, 0.10))
 			"cushion":
@@ -517,18 +586,31 @@ func _build_props() -> void:
 				if not what.begins_with("prop:lantern"):
 					var hcol := Color.from_hsv(float(absi(what.hash()) % 360) / 360.0, 0.35, 0.55)
 					_box(st, o + Vector3(0.2, 0, 0.2), Vector3(0.6, 0.45, 0.6), hcol)
+	_place_focus(focus_at)
 	if _props_dirty:
 		_props_dirty = false
 		get_node("Props").mesh = st.commit()
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.8
-	mi.material_override = m
+	mi.material_override = prop_material()
 	mi.name = "Props"
 	add_child(mi)
+
+
+func _place_focus(t: Vector2i) -> void:
+	var here := t != Vector2i(-1, -1)
+	if focus_node == null:
+		if not here:
+			return
+		focus_node = TempleFoci.new()
+		focus_node.name = "SacredFocus"
+		focus_node.kind = map.focus_id
+		focus_node.design = map.focus_design
+		add_child(focus_node)
+	focus_node.visible = here
+	if here:
+		focus_node.position = Vector3(t.x, 0, t.y)
 
 
 # ---------------------------------------------------------------- lights

@@ -19,6 +19,7 @@ extends Node2D
 ## and on_cook_done(). Other systems can call receive(), take_firewood(), take_water(),
 ## storeroom_temperature(), dark_at() and start_poison_scheme().
 
+const Why = preload("res://scripts/why/why.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const VectoraithTiles = preload("res://scripts/render/vectoraith_tiles.gd")
 
@@ -1036,7 +1037,7 @@ func _serve(ev: Dictionary, key: String) -> void:
 				official.add_grudge(c, 0.1, "took over my kitchen")
 				official.say("Who said you could touch my stove?")
 			else:
-				official.add_affection(c, 0.1)
+				official.add_affection(c, 0.1, "took over the cooking")
 		if not skill.has(c.id):
 			skill[c.id] = clampf(0.15 + 0.3 * c.tv("diligence"), 0.0, 1.0)
 	var cold: bool = outdoor_temperature() < 8.0
@@ -1208,7 +1209,7 @@ func _meal_effects(d) -> void:
 	if c != null and c != d:
 		if q >= 0.7 and rng.randf() < 0.25:
 			_say(d, "good_food")
-			d.add_affection(c, 0.03)
+			d.add_affection(c, 0.03, "cooked a good meal")
 		elif meal["thin"] and rng.randf() < 0.4:
 			_say(d, "thin")
 		elif q < 0.3 and rng.randf() < 0.35:
@@ -1243,7 +1244,7 @@ func _extra_portion(d, c) -> void:
 	var what: String = "two extra dumplings" if meal["dumplings"] else "an extra scoop"
 	d.hunger = 0.0
 	d.mood = minf(1.0, d.mood + 0.1)
-	d.add_affection(c, 0.08)
+	d.add_affection(c, 0.08, "gave me an extra portion")
 	favours[d.id] = int(favours.get(d.id, 0)) + 1
 	if rng.randf() < 0.4:
 		_say(d, "extra")
@@ -1488,7 +1489,7 @@ func _chore_done(d, chore: String, text: String) -> void:
 	sim.log_event("%s (%s)" % [text, sim.link(d)], true)
 	var c = cook()
 	if c != null and c != d:
-		c.add_affection(d, 0.04)
+		c.add_affection(d, 0.04, "did their kitchen chore")
 
 
 func _burn_lamps(m: float, mod: float) -> void:
@@ -1553,8 +1554,8 @@ func _begged(d) -> void:
 		if d.tv("kindness")<0.55 or d.hunger>0.6:
 			eat_snack(d)
 		d.mood = minf(1.0, d.mood + 0.1)
-		d.add_affection(k, 0.08)
-		k.add_affection(d, 0.05)
+		d.add_affection(k, 0.08, "gave me food when I asked")
+		k.add_affection(d, 0.05, "came to me hungry and I fed them")
 		promised[d.id] = true
 		var deal := ""
 		if k.tv("greed") > 0.5 and rota.get("water", -1) != d.id:
@@ -1627,7 +1628,7 @@ func share_gossip(teller, listener) -> void:
 				if s.role == "cook":
 					_say(s, "accused")
 				continue
-			listener.add_affection(s, -0.1)
+			listener.add_affection(s, -0.1, "is said to have poisoned somebody")
 			if float(listener.rel_to(v.id)["affection"]) > 0.3:
 				listener.add_grudge(s, 0.15, "they say %s poisoned %s" % [s.given_name, v.given_name])
 			sim.log_event("%s whispers to %s that %s poisoned %s." % [sim.link(teller), sim.link(listener), sim.link(s), sim.link(v)], false)
@@ -1683,7 +1684,7 @@ func nudge_poison() -> void:
 	if best == null:
 		return
 	var r: Dictionary = best.rel_to(best_target.id)
-	r["grudge"] = maxf(float(r["grudge"]), POISON_GRUDGE)
+	Why.shift(best, best_target, "grudge", maxf(float(r["grudge"]), POISON_GRUDGE), "the grievance festered until poison came to mind")
 	start_poison_scheme(best, best_target, "a nudge from the heavens")
 
 
@@ -1847,7 +1848,7 @@ func _poisoned(d, t: Dictionary) -> void:
 	if schemes.has(poisoner.id):
 		schemes.erase(poisoner.id)
 		var r: Dictionary = poisoner.rel_to(d.id)
-		r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.5)
+		Why.shift(poisoner, d, "grudge", maxf(0.0, float(r["grudge"]) - 0.5), "I have had my revenge")
 		poisoner.add_memory("Watched %s fall. It is done." % d.short_name(), 0.9)
 	if d.down:
 		sim.log_event("[color=#ff9090]%s clutches their stomach and collapses at the table![/color]" % sim.link(d), true)
@@ -1936,7 +1937,7 @@ func _investigate(inc: Dictionary) -> void:
 			if k != null:
 				k.face -= 0.15
 				var rr: Dictionary = judge.rel_to(k.id)
-				rr["respect"] = float(rr["respect"]) - 0.1
+				Why.shift(judge, k, "respect", float(rr["respect"]) - 0.1, "was looked into over the poisoning")
 				k.add_memory("Scolded before everyone for spoiled food.", 0.7)
 				suspected_cook = maxf(0.0, suspected_cook - 0.2)
 			return

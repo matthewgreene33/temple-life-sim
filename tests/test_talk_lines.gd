@@ -3,12 +3,15 @@ extends "res://tests/lib/talk_case.gd"
 
 
 func test_every_intent_can_be_built_said_and_answered() -> void:
-	assert_eq(Data.intents().size(), 56)
+	assert_eq(Data.intents().size(), 59)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	var silent := []
 	for round in 3:
 		for it in Data.intents():
+			s.word.confrontations.clear()      # an Elder who came over what was said last time has gone,
+			for inc in s.word.incidents:       # and has settled it
+				inc.judged = true
 			talk()
 			var target := {}
 			var re := {}

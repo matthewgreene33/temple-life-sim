@@ -29,6 +29,8 @@ func _ready() -> void:
 func set_controlled(on: bool) -> void:
 	if on == controlled:
 		return
+	if controlled and not on:
+		pos = block_pos()   # carry on from the journaled spot, which is all a loaded game knows
 	controlled = on
 	interaction_heading = Vector2i.ZERO
 	if rescuer != null and rescuer.is_dragging():
@@ -41,6 +43,11 @@ func set_controlled(on: bool) -> void:
 	else:
 		goal_text = "Looking around"
 		think_timer = 0.0
+		# The journal knows which tile you stood on, not where on it: start from the middle, so a
+		# replayed Season walks off exactly as this one does.
+		move_progress = 0.0
+		if map != null:
+			pos = map.tile_center(tile)
 
 
 ## While the player is in control, the utility-AI never picks goals for this disciple.
@@ -213,7 +220,8 @@ func _process(delta: float) -> void:
 	beats.update(self, delta, counting, controlled and sim != null and not sim.replaying)
 	queue_redraw()
 	if controlled and (rescue_patient == null or is_dragging()) and rescuer == null:
-		sync_pos()
+		if path.is_empty():
+			sync_pos()   # frames never touch a walk the sim is making for them: a replay has no frames
 		position = pos
 
 

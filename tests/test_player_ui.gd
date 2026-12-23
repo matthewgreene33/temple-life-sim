@@ -32,6 +32,15 @@ func _place(sim, t: Vector2i) -> void:
 	p.facing = Vector2i(0, 1)
 
 
+## Sends anybody standing on or next to a spot away, so the player can get there.
+func _clear_spot(sim, t: Vector2i) -> void:
+	for o in sim.cast:
+		if o != sim.mode.player and Vector2(o.tile - t).length() < 2.0:
+			o._abort()
+			o.tile = o.bed_tile
+			o.sync_pos()
+
+
 func test_needs_tab_displays_satisfaction_and_prioritizes_high_deficits() -> void:
 	var sim = _start()
 	if sim == null:
@@ -192,7 +201,8 @@ func test_player_joins_the_cast() -> void:
 	for d in sim.cast:
 		assert_false(beds.has(d.bed_tile), "%s has their own bed" % d.short_name())
 		beds[d.bed_tile] = true
-	assert_eq(p.items.size(), 1, "player owns one thing")
+	# The first letter from home is still in the porter's bag.
+	assert_eq(p.items.filter(func(i): return i.location == "chest").size(), 1, "player owns one thing")
 	assert_ne(p.job, "", "the rota gives the player a chore")
 	if p.job == "dust":
 		assert_ne(p.duty_room, "", "a dusting chore names its room")
@@ -598,6 +608,9 @@ func test_lore_pages_and_season_hud() -> void:
 	assert_true(sim.info.has("body") and String(sim.info["body"]).length() > 200, "focus page has a story")
 	sim.ui.refresh()
 	assert_true(sim.ui.inspect.visible, "info shows in the inspect panel")
+	sim.visit_focus()
+	assert_true(String(sim.info["body"]).contains("What you can see"), "Focus (I) opens its page")
+	assert_true(sim.mode.detached, "and the camera goes to look at it")
 	sim.show_temple_info()
 	assert_true(String(sim.info["body"]).contains("Precepts"), "temple page lists precepts")
 	sim.select(null)
@@ -993,6 +1006,7 @@ func test_player_meditates_and_breathes_from_the_menu() -> void:
 			c = cu
 			break
 	assert_ne(c, Vector2i(-1, -1), "a free cushion to sit on")
+	_clear_spot(sim, c)
 	m._order({"kind": "call", "tile": c, "fn": func(): m._do_meditate(c)})
 	_walk_out(m, p)
 	assert_eq(p.tile, c, "walked to the cushion")
@@ -1012,6 +1026,7 @@ func test_player_meditates_and_breathes_from_the_menu() -> void:
 	assert_gte(p.realm, 1, "meditation lets the player feel qi")
 	assert_gte(float(p.skills["breathing"]), b0, "breathing does not fall")
 	# Breathing exercises at the well.
+	_clear_spot(sim, sim.map.WELL_SIDE)
 	m._order({"kind": "call", "tile": sim.map.WELL_SIDE, "fn": func(): m._do_breathe()})
 	_walk_out(m, p)
 	assert_eq(p.activity, "breathe", "breathing exercises at the well")

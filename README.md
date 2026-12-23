@@ -17,8 +17,9 @@ before it), **New**, **Options** (fullscreen, VSync, scale, volume, starting spe
 
 **New** sets up the Season: temple **size** (small, medium, large), a **seed** with a picture of the
 temple it grows, how many **disciples** (4 to 14) and **Elders** (0 to 4, plus the Prior), how many
-**years of history** to live through first (0 to 100: friendships, grudges, duels, disasters and
-promotions that the cast remembers, written in the temple's annals, **T**), and play or watch.
+**years of history** to live through first (0 to 100, 20 by default: events that grow out of each
+other, so a quarrel leads to a duel, the duel to a bad arm and the arm to a lost place, all written
+in the temple's annals, **T**, and clickable with All-seeing), and play or watch.
 The **character maker** hand-makes people (name, Sister or Brother, place in the temple, age, home,
 quirks, story, fighting, a legendary blade, any of the 16 traits, and their look on the real
 layered sprite). Tick who joins the Season, and pick one to **play as**. Characters are kept in
@@ -62,6 +63,7 @@ You watch a generated temple live its days (the "watch mode" from systems-map.md
 | **The Season** (`scripts/season.gd`): a 6 to 9 day clock and a reason it closes. On the last day the **Great Bell** rings and an incense stick burns for two hours; whoever reaches the Mountain Gate in time **descends**. The Prior rings it early when things go badly (or the Elders vote if the Prior is Down or disgraced). **Ruin endings**: fire, the Guardian Array's seal breaking, a raid or army holding the hall, plague, schism, or the god turning away (Divine Favour falls to 0). An end-of-Season Chronicle summary lists every life, every hidden heart's goals and the big moments | `season.gd` | §1, §5, §15 |
 | **Hidden hearts** (`scripts/hidden_hearts.gd`): eight secret antagonists with goals and ways to be found out. Planted Disciple (village contact, then night sabotage: Array stones, the altar sutra, poisoned tea, a defiled altar), Black Banner Inside Man (signals the raid, loots the offering box), Schism Leader (whispers a faction, then revolts), Carrier of the Restless Dead (corpse qi spreads, the taken rise at night, a cure takes days), Night Blade (smoke in the woodshed, a knife at a bedside), Gate Kicker (challenges disciples at the gate, confesses a secret when beaten), Yaoguai in Disguise (fox, snake, tiger or crane; tells, weak to the bell; spared or driven out), Petty Thief (the existing theft system). Witnesses and light sleepers add suspicion until the heart is **exposed** | `hidden_hearts.gd` | §15 |
 | **Raids** (`scripts/outsider.gd`): the Black Banner Sect by night (by surprise over the back cliff if their inside man signalled) aiming for the altar or an Array stone, or an invading army at dawn with two days' warning. The brave defend, the rest hide; raiders torch halls and flee when beaten | `hidden_hearts.gd`, `outsider.gd` | §15 |
+| **Why Scroll** (watch mode, All-seeing): press **why?** beside what somebody is doing, or beside how they feel about someone. It shows the reasons the game actually used ("Mostly", "Partly", "Despite"), each clickable, and the things said and done that built a feeling. Nothing is made up: where no reason was kept, it says so | `scripts/why/why.gd` | |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `main.gd` → `describe` | §24 |
 | Inspect panel, event feed, notice board, and an **All-seeing** toggle that shows traits, Fortune, memories, schemes and secret events | `scripts/ui.gd`, `scripts/ui/`, `main.gd` → `describe` | §24 |
 
@@ -81,6 +83,7 @@ when you start a new Season.
 | **.** | | Skip to the next scheduled event (stops early if something big happens) |
 | **G** | | Auto-director: the camera cuts between highlights, with "meanwhile" shots between |
 | **Tab** | | All-seeing (traits, schemes, secret feed lines) |
+| **I** | Go and see the Sacred Focus: the camera goes to it and its page opens, listing what you can see and why | Same |
 | **O** | Switch between the diorama view (the lit HD-2D temple, on by default) and the flat map | Same |
 | **Middle-drag** | Diorama: turn the camera round the spot you look at, and tilt it | Same |
 | **[** / **]** | Diorama: turn the camera 45° | Same |
@@ -208,6 +211,14 @@ docs/                  Design documents
 ## Next steps (from systems-map.md §21)
 
 - Room temperature (§4b), now in the design.
+- Every temple's Sacred Focus is its own model in the diorama (press **I**): eleven kinds, shaped by
+  its origin story, its god (sacred animal, plant, colour, number, domains, temper), its founder, its
+  disasters and its wealth (`scripts/worldgen/focus_design.gd`, `scripts/render/temple_foci.gd`,
+  `scripts/render/focus_details.gd`).
+  The centrepiece itself also differs from temple to temple (posture, blade, bell profile, trunk and
+  so on: `SHAPES` in `focus_design.gd`), and its page describes that shape.
+  It is assembled from generated parts (plinth, backdrop, freely varying proportions:
+  `focus_kit.gd`) and shrunk to fit its alcove if the parts add up too large.
 - The diorama view (**O** in a Season) shows the live temple and its people in the HD-2D lit
   scene (`scripts/render/diorama_view.gd`, see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)). It has
   curved roofs that fade to show inside and layered foliage. Next: animals, items, fire and emotes in 3D.

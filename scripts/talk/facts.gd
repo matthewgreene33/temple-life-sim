@@ -177,6 +177,8 @@ func self_facts(p) -> Array:
 	else:
 		put.call("work", "{who} have no work today", "", true)
 	put.call("rest", "{who} slept enough", "{who} have not slept enough", p.energy >= 0.4)
+	var trouble := _awake(p)
+	put.call("awake", trouble if trouble != "" else "nothing keeps {whom} awake", "nothing keeps {whom} awake" if trouble != "" else "the snoring keeps {whom} awake", true)
 	put.call("last_night", "{who} slept the whole night", "{who} walked about in the night", not _out_last_night(p))
 	put.call("food", "{who} think the food here is good", "{who} think the food here is a punishment", p.mind.affinity_of("food") >= 0.0)
 	put.call("faith", "{who} believe in the practices", "{who} only pretend to believe in the practices", p.tv("piety") >= 0.4)
@@ -220,6 +222,24 @@ func self_fact(p, id: String) -> Dictionary:
 		if f.id == id and f.ok:
 			return f.c
 	return {}
+
+
+## What somebody lies awake over, or "" when they sleep well.
+func _awake(p) -> String:
+	if float(p.mind.emo.get("grief", 0.0)) > 0.3:
+		return "grief sits on the end of the bed and keeps {whom} awake"
+	if float(p.mind.emo.get("fear", 0.0)) > 0.3:
+		return "every small noise at night is a beast to {whom}"
+	if p.hunger > 0.6:
+		return "an empty stomach keeps {whom} awake"
+	if p.mind.crush_id >= 0:
+		return "somebody keeps {whom} awake, only by being in the world"
+	var r = p.mind.rival()
+	if r != null and float(p.rel_to(r.id).grudge) > 0.4:
+		return "{who} lie there and argue with somebody who is not in the room"
+	if p.tv("ambition") > 0.65:
+		return "{who} think about this Season and cannot stop"
+	return ""
 
 
 func _out_last_night(p) -> bool:
@@ -296,14 +316,14 @@ func _about_self(p, c: Dictionary) -> float:
 		"did": yes = _did(p, c)
 		"at": yes = sim.map.room_at(p.tile) == c.what if c.get("when", "now") == "now" else false
 		"has": yes = holds(p, c.what)
-		"likes": yes = p.mind.loves(str(c.what)) if c.what is String else float(p.rel_to(c.what).affection) > 0.15
+		"likes": yes = (not c.get("not", false) if sim.conversations.opinions.decides(p) else p.mind.loves(str(c.what))) if c.what is String else float(p.rel_to(c.what).affection) > 0.15
 		"feels": yes = _feels(p, c.what)
 		"is":
 			var q := Data.row("qualities", c.what)
 			yes = p.tv(q.trait) >= 0.58 if q.high == 1 else p.tv(q.trait) <= 0.42
 		"wants": yes = not p.mind.ambition.is_empty()
 		"loves": yes = p.mind.crush_id == int(c.get("to", -1))
-		"will", "answer": return 0.0
+		"will", "answer", "clue": return 0.0
 		"fact":
 			if str(c.get("key", "")).begins_with("me:"):
 				return 1.0 if self_facts(p).any(func(f): return f.ok and f.c.text == c.text) else -1.0
@@ -347,7 +367,7 @@ func knows(p, c: Dictionary) -> float:
 
 
 func _knows(p, c: Dictionary) -> float:
-	if c.p in ["stock", "answer"]:
+	if c.p in ["stock", "answer", "clue"]:
 		return 0.0
 	if str(c.get("key", "")).begins_with("errand:"):
 		return sim.conversations.errands.truth(p, c)
@@ -416,7 +436,7 @@ func _elsewhere(p, c: Dictionary) -> bool:
 ## A claim is a lie when the speaker knows it is false, or says it as known without knowing it.
 ## What someone feels, wants or means to do is theirs to say: "mean" decides, for them.
 func is_lie(p, c: Dictionary, mean := true) -> bool:
-	if c.p in ["stock", "answer"]:
+	if c.p in ["stock", "answer", "clue"]:
 		return false
 	if c.who == p.id and c.p in INNER:
 		return not mean

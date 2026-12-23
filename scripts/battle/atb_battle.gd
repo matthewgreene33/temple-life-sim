@@ -2,12 +2,16 @@ extends RefCounted
 ## One ATB battle (docs/battle-system-design.md). Rules data and helpers live in atb_rules.gd.
 ## A GDScript port of tools/battle_sim/engine.js: keep the two in step.
 ##
+## With {"kungfu": arena} the wuxia layer is on (scripts/kungfu/flow.gd, docs/kungfu.md): real
+## ground, techniques, openings, tricks and contextual answers. engine.js has only the plain rules.
+##
 ## Drive it with step(): it runs until a fighter the player controls must choose something and
 ## returns {need = "turn", f}, {need = "react", pending}, {need = "done", result} or {need = "tick"}.
 ## Answer with choose_turn() or choose_reaction().
 
 const Ground = preload("res://scripts/battle/ground_weapons.gd")
 const R = preload("res://scripts/battle/atb_rules.gd")
+const Flow = preload("res://scripts/kungfu/flow.gd")
 
 
 ## Only a real foreground battle connects this to the Season clock.
@@ -30,6 +34,7 @@ var wait_turn = null      # a player fighter whose turn it is
 var combo_f = null        # a player fighter whose attack just landed with qi to spare: offer the next blow
 var result := {}
 var queue: Array = []
+var flow = null           # scripts/kungfu/flow.gd, or null for the plain rules
 
 func _init(o: Dictionary) -> void:
 	T = R.default_tuning()
@@ -39,6 +44,10 @@ func _init(o: Dictionary) -> void:
 	terms = str(o.get("terms", "any"))
 	fire = bool(o.get("fire", false))
 	fighters = o.get("fighters", [])
+	if o.get("kungfu") != null:
+		flow = Flow.new(self, o.kungfu)
+		for f in fighters:
+			flow.enter(f)
 	for f in fighters:
 		f.cap = R.cap_of(f, T)
 		f.atb = minf(f.cap, f.stats.stance * T.atbStartStance + rng.randf() * T.atbStartRandom)
@@ -52,6 +61,10 @@ func _init(o: Dictionary) -> void:
 func say(text: String, kind := "", extra := {}) -> void:
 	var e := {"t": minute, "text": text, "kind": kind}
 	e.merge(extra)
+	if flow != null:
+		var walked: Array = flow.take_moves()
+		if not walked.is_empty():
+			e["moves"] = walked
 	events.append(e)
 
 func side(s: String) -> Array:
@@ -92,6 +105,8 @@ func step(max_ticks := 1000000) -> Dictionary:
 				f.blade_return = false
 				f.disarmed = false
 				say("%s's flying blade whistles back into their hand." % f.name, "move")
+			if flow != null:
+				flow.turn_starts(f)
 			if f.control == "player":
 				wait_turn = f
 				return {"need": "turn", "f": f}
@@ -125,7 +140,9 @@ func advance() -> void:
 	for f in fighters:
 		if not f.alive() or (f.team != null and f.team.get("waiting", false)):
 			continue
-		f.atb = minf(f.cap, f.atb + R.fill_rate(f, T))
+		f.atb = minf(f.cap, f.atb + R.fill_rate(f, T) * _surrounded(f))
+		if flow != null:
+			flow.tick(f)
 	if tick % int(maxf(1.0, T.ticksPerMinute)) == 0:
 		minute += 1
 		minute_elapsed.emit()
@@ -171,12 +188,18 @@ func actions(f) -> Array:
 	if f.control == "player" and not friends(f).is_empty() and (R.empty_hands(f) or R.has_sword(f)):
 		out.append({"type": "team", "label": "Offer a team attack", "cost": 0.0, "ok": not partners.is_empty() and f.team == null,
 			"why": "" if not partners.is_empty() else "No ally likes you enough"})
+	if flow != null:
+		out.append_array(flow.offers(f))
 	if f.atb >= T.attackCost + 1.0 and f.atb < f.cap:
 		out.append({"type": "wait", "label": "Keep charging", "cost": 0.0, "ok": true})
 	return out
 
 func team_partners(f) -> Array:
 	return friends(f).filter(func(g): return (R.empty_hands(g) or R.has_sword(g)) and g.kind == "disciple" and g.control != "player" and g.affection >= T.teamAffection and g.team == null)
+
+## Would they take a limb off this person? Only in a fight to the death, or out of real hatred.
+func maims(f, tgt) -> bool:
+	return lethal() or (flow != null and flow.facts(f, tgt).has("grudge"))
 
 func severable(e) -> Array:
 	return e.parts.filter(func(p): return p["crippled"] and not p["severed"] and p["kind"] in R.LIMBS)
@@ -201,6 +224,22 @@ func do_turn(f, c: Dictionary) -> void:
 		if prepare(f, t) and f.control == "player" and f.atb >= T.attackCost:
 			wait_turn = f
 		return
+	if t in ["tech", "trick", "move"]:
+		if flow == null:
+			return
+		if t == "tech":
+			_break_terms(f, "sword" if c.tech.blade else "kungfu")
+			flow.do_tech(f, c)
+		elif t == "trick":
+			flow.do_trick(f, c)
+		else:
+			flow.do_move(f, c)
+		if f.control == "player" and f.alive() and f.atb >= T.attackCost:
+			if pending == null and t != "tech":
+				wait_turn = f
+			else:
+				combo_f = f
+		return
 	if not legal_strike(f, t) or (t == "recover" and f.gear != null):
 		return
 	if t == "recover":
@@ -218,20 +257,29 @@ func do_turn(f, c: Dictionary) -> void:
 		g.team = {"partner": f, "target": c["target"], "part": c["part"]}
 		say("%s and %s lock eyes. A team attack is coming the next time %s is ready." % [f.name, g.name, g.name], "team")
 		return
+	_break_terms(f, t)
+	f.atb -= T.attackCost
+	if flow != null and c.get("target") != null:
+		f.atb = maxf(Flow.DEBT, f.atb - flow.reach_cost(f, c.target, 3.0))
+		flow.approach(f, c.target)
+		f.stance = ""
+		f.last_tech = null
+	if f.control == "player" and f.atb >= T.attackCost:
+		combo_f = f     # once this blow is done, they may chain another (or pass and keep the qi)
+	declare(f, c)
+
+func _break_terms(f, t: String) -> void:
 	if mode == "duel" and terms != "any" and t in ["sword", "kungfu", "sever", "disarm", "tool"]:
 		if (terms == "kungfu" and t != "kungfu") or (terms == "sword" and t in ["kungfu", "tool"]):
 			f.dishonour += 1
 			say("%s breaks the duel's terms! Everyone saw it. (A crime under temple law.)" % f.name, "crime")
-	f.atb -= T.attackCost
-	if f.control == "player" and f.atb >= T.attackCost:
-		combo_f = f     # once this blow is done, they may chain another (or pass and keep the qi)
-	declare(f, c)
 
 ## Declare an attack; pause for any reaction the player can make.
 func declare(att, c: Dictionary) -> void:
 	var kind: String = c["type"]
 	if not legal_strike(att, kind):
 		return
+	att.turns += 1
 	var move = R.tool_move(att) if kind == "tool" else c.get("move", null)
 	var uid := -1
 	if att.gear != null and att.gear.hand_of(att.who) != null:
@@ -241,6 +289,8 @@ func declare(att, c: Dictionary) -> void:
 		kind = "beast"
 	var team = att.team["partner"] if att.team != null and not att.team.get("waiting", true) else null
 	var targets: Array = foes(att) if area else [c["target"]]
+	var tech = c.get("tech")
+	var tags: Array = flow.tags_of(att, kind, move, tech) if flow != null else []
 	queue = []
 	for def in targets:
 		var part = c.get("part", null)
@@ -249,7 +299,7 @@ func declare(att, c: Dictionary) -> void:
 			if part == null:
 				part = def.parts[0]
 		queue.append({"uid": uid, "execution": c.get("execution", false), "att": att, "def": def, "part": part, "kind": kind, "move": move, "area": area, "team": team,
-			"sever": kind == "sever", "disarm": kind == "disarm"})
+			"sever": kind == "sever", "disarm": kind == "disarm", "tech": tech, "tags": tags, "feint": c.get("feint") if att.control != "player" else c.get("feint", false) == true})
 	var t0 = targets[0]
 	if kind == "beast":
 		last_beast_target = t0.who.id if not area and t0.gear != null else -1
@@ -258,6 +308,8 @@ func declare(att, c: Dictionary) -> void:
 	var pn: String = c["part"]["name"] if c.get("part") != null else "body"
 	if team != null:
 		say("TEAM ATTACK! %s and %s strike together at %s's %s!" % [att.name, team.name, t0.name, pn], "team", ev)
+	elif tech != null:
+		say(flow.words(_tech_line(tech, c.get("fresh", false)), att, t0, {"part": pn}), "attack", ev)
 	elif area:
 		say("%s %s the whole line!" % [att.name, move.get("verb", "hits")], "attack", ev)
 	elif kind == "beast":
@@ -272,11 +324,30 @@ func declare(att, c: Dictionary) -> void:
 		say("%s %s at %s's %s." % [att.name, "slashes" if kind == "sword" else "strikes", t0.name, pn], "attack", ev)
 	next_in_queue()
 
+func _tech_line(t: Dictionary, fresh: bool) -> String:
+	if t.strike == "":
+		return "{me} comes at {foe}'s {part}!"
+	var D := Flow.Data
+	var verb: String = t.get("verb", "")
+	verb = D.row("strikes", t.strike).verb if verb == "" else verb + " at"
+	var line := "%s! {me} %s {foe}'s {part}, %s." % [t.name, verb, D.row("steps", t.step).text]
+	if fresh:
+		line = "{me} takes the %s stance, %s. " % [D.row("stances", t.stance).name, D.row("stances", t.stance).text] + line
+	return line
+
 func next_in_queue() -> void:
 	while not queue.is_empty():
 		var a: Dictionary = queue.pop_front()
 		if not a["def"].alive():
 			continue
+		if flow != null and not a["area"] and a["def"].control != "player":
+			var shield = flow.warded(a["def"])
+			if shield != null:
+				say("%s is standing in the way." % shield.name, "guard", {"guard": shield.id})
+				a["def"] = shield
+				a["part"] = flow.part_in(shield, a["part"]["group"])
+		if flow != null:
+			flow.disguise(a, a.get("feint"))
 		a["options"] = reactions(a["def"], a)
 		a["guards"] = guards(a)
 		if a["def"].control == "player" or a["guards"].any(func(g): return g["f"].control == "player"):
@@ -292,13 +363,15 @@ func reactions(def, a: Dictionary) -> Array:
 	out.append_array(preparations(def))
 	var dodge_cost := R.react_cost(def, "footwork", T)
 	var block_cost := R.react_cost(def, "stance", T)
-	var pct: float = clampf(T.dodgeBase + (R.evasiveness(def) - R.precision(a["att"])) * T.dodgeStatScale - R.crippled_legs(def) * T.dodgeLegPenalty, 5.0, 95.0)
+	var pct: float = clampf(T.dodgeBase + (R.evasiveness(def) - R.precision(a["att"])) * T.dodgeStatScale - R.crippled_legs(def) * T.dodgeLegPenalty + (flow.dodge_bonus(def, a) if flow != null and a.has("tags") else 0.0), 5.0, 95.0)
 	out.append({"type": "dodge", "label": "Dodge roll", "cost": dodge_cost, "ok": def.atb >= dodge_cost, "chance": pct})
 	if def.kind == "beast" or (R.working_arms(def) > 0 and (R.empty_hands(def) or R.has_sword(def))):
 		out.append({"type": "block", "label": "Block", "cost": block_cost, "ok": def.atb >= block_cost})
 	if R.has_sword(def) and a["kind"] in ["sword", "sever", "disarm"]:
 		out.append({"type": "deflect", "label": "Deflect", "cost": block_cost, "ok": def.atb >= block_cost})
 	out.append({"type": "take", "label": "Take the hit", "cost": 0.0, "ok": true})
+	if flow != null and a.has("tags"):
+		out.append_array(flow.answers(def, a))
 	return out
 
 func guards(a: Dictionary) -> Array:
@@ -381,6 +454,9 @@ func ai_reaction(a: Dictionary) -> Dictionary:
 		return {"type": "take"}
 	if def.team != null and def.team.get("waiting", false) and threat < 0.4:
 		return {"type": "take"}
+	if flow != null and def.kind == "disciple":
+		var r: Dictionary = flow.ai_answer(a)
+		return r if not r.is_empty() else {"type": "take"}
 	var by := {}
 	for o in opts:
 		by[o["type"]] = o
@@ -417,7 +493,7 @@ func raw_damage(att, def, part, kind: String, move, team) -> float:
 	if def.kind == "beast":
 		base *= 1.0 - minf(0.6, def.armor)
 		if att.kind != "beast" and att.realm < T.beastRealmGap and part != null and part["group"] != "eye":
-			base *= pow(T.hideMult, T.beastRealmGap - att.realm)
+			base *= maxf(T.hideFloor, pow(T.hideMult, T.beastRealmGap - att.realm))      # every hide has seams
 	if team != null:
 		base *= T.teamMult
 	return base
@@ -447,6 +523,7 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 			say("The water spills from %s's bucket." % att.name, "move")
 	var target = def
 	var reaction: String = r.get("type", "take")
+	var through := 1.0      # how much of the blow a contextual answer lets past
 	if reaction != "take" and def.team != null and def.team.get("waiting", false):
 		cancel_team(def, "%s breaks off to defend. The team attack is lost." % def.name)
 	if reaction == "guard":
@@ -455,6 +532,16 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 		target = g
 		say("%s throws themself in the way to guard %s!" % [g.name, def.name], "guard", {"guard": g.id})
 		reaction = "block"
+	elif reaction in ["kf", "build"]:
+		through = flow.answer(def, a, r) if flow != null else 1.0
+		reaction = "take"
+		if not def.alive():
+			return
+		if through <= 0.0:
+			_finish(a, false)
+			return
+		if not att.alive():
+			return
 	elif reaction != "take":
 		var opt := _option(a, reaction)
 		if opt.is_empty() or not opt["ok"]:
@@ -482,9 +569,10 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 		return
 	var hit_part = part
 	if not a["area"] and target == def:
-		hit_part = roll(R.odds_table(att, def, part, T, T.severBonusAim if a["sever"] else 0.0))
+		hit_part = roll(odds(att, def, part, a["kind"], a.get("tech"), a.get("tags", [])))
 	if hit_part == null:
 		say("%s misses %s completely." % [att.name, def.name], "miss", {"target": def.id, "miss": true})
+		_finish(a, false)
 		return
 	if hit_part != part and not a["area"]:
 		say("Missed the %s, but hit the %s!" % [part["name"], hit_part["name"]], "stray")
@@ -492,6 +580,9 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 	if reaction == "dodge":
 		if rng.randf() * 100.0 < float(_option(a, "dodge").get("chance", 0.0)):
 			say("%s rolls clear!" % target.name, "dodge", {"target": target.id, "miss": true})
+			if flow != null:
+				flow.apply({"go": "away"}, target, att)
+			_finish(a, false)
 			return
 		crit_x = T.dodgeFailCritX
 		say("%s dodges too late!" % target.name, "dodge")
@@ -499,7 +590,9 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 		def.who.die("murder", att.who)
 		kill(def, "")
 		return
-	var dmg: float = raw_damage(att, target, hit_part, a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0) * (0.85 + rng.randf() * 0.3)
+	var dmg: float = raw_damage(att, target, hit_part, a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0) * (0.85 + rng.randf() * 0.3) * through
+	if flow != null:
+		dmg = dmg * flow.dmg_mult(att, target, hit_part, a) + flow.open_bite(target, hit_part) * through
 	var crit := false
 	if reaction == "block" or reaction == "deflect":
 		var swordish: bool = a["kind"] in ["sword", "sever"]
@@ -513,12 +606,16 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 	if a["sever"] and hit_part == part and part["crippled"] and reaction != "block" and reaction != "deflect":
 		damage(att, target, hit_part, dmg, {"kind": a["kind"]})
 		sever(att, target, hit_part)
+		_finish(a, true)
 		return
 	var wound := "bruise" if a.kind == "kungfu" else "cut"
 	var technique: String = a.kind
 	if a.kind == "tool":
 		wound = a.move.dmg
 		technique = a.move.name
+	elif a.get("tech") != null:
+		technique = a.tech.name
+	var guarded: bool = reaction == "block" or reaction == "deflect" or through < 0.6
 	damage(att, target, hit_part, dmg, {"kind": a["kind"], "crit": crit, "wound": wound, "technique": technique})
 	var mv = a["move"]
 	if mv != null and str(mv.get("effect", "")) == "stun" and target.alive() and reaction != "block":
@@ -527,6 +624,20 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 	if R.has_sword(target) and reaction != "block" and reaction != "deflect" and target.alive():
 		if rng.randf() * 100.0 < (T.disarmOnCrit if crit else T.disarmOnHit):
 			disarm(target, "The blow knocks %s's sword away!" % target.name)
+	if flow != null:
+		flow.landed(a, target, hit_part, dmg, guarded)
+	_finish(a, true)
+
+func _finish(a: Dictionary, hit: bool) -> void:
+	if flow != null and a.has("tags"):
+		flow.finished(a, hit)
+
+## The odds the aiming screen shows and the blow rolls on: aim, plus what the situation adds.
+func odds(att, def, part, kind: String, tech = null, tags: Array = []) -> Dictionary:
+	var extra: float = T.severBonusAim if kind == "sever" else 0.0
+	if flow != null:
+		extra += flow.aim_bonus(att, def, part, tech, tags)
+	return R.odds_table(att, def, part, T, extra)
 
 func roll(tab: Dictionary):
 	var r := rng.randf()
@@ -548,8 +659,8 @@ func damage(att, f, part: Dictionary, dmg: float, o: Dictionary) -> void:
 	if att != null:
 		att.dealt += dmg
 	if not o.get("fire", false):
-		var extra := " (+%d%% to the limb)" % int(roundf((limb_x - 1.0) * 100.0)) if limb_x > 1.0 else ""
-		say("%s's %s takes %d%s.%s" % [f.name, part["name"], int(dmg), extra, " CRITICAL!" if o.get("crit", false) else ""],
+		var extra := " (+%d%% to the limb)" % int(roundf((limb_x - 1.0) * 100.0)) if limb_x > 1.0 and flow == null else ""
+		say("%s's %s takes %d%s.%s" % [f.name, part["name"], int(dmg), extra, " CRITICAL!" if o.get("crit", false) and (flow == null or dmg >= f.max_hp * 0.03) else ""],
 			"crit" if o.get("crit", false) else "hit", {"target": f.id, "wound": o.get("wound", "cut"), "technique": o.get("technique", "strike"), "dmg": int(dmg), "part_key": part["key"], "part_kind": part["kind"], "att": att.id if att != null else 0})
 	var cripple_now: bool = before > 0.0 and part["hp"] <= 0.0
 	if o.get("crit", false) and part["kind"] in R.LIMBS and not part["crippled"]:
@@ -632,17 +743,24 @@ func check_fighter(f) -> void:
 		return
 	if f.kind == "disciple" and not lethal() and not Mercy.enabled(self, f):
 		var y: float = T.yieldSpar if mode == "spar" else T.yieldDuel
+		if flow != null and mode == "spar" and f.turns == 0:
+			y *= 0.5      # nobody gives up a friendly spar before they have had a turn
 		if f.hp / f.max_hp < y:
 			out_of(f, "yields", "%s raises a hand and yields." % f.name)
 
 func kill(f, text: String) -> void:
-	out_of(f, "dead", "%s %s is dead." % [text, f.name])
+	# A real person is out of the fight, but only the Season decides whether they die of it
+	# (live_battle.gd sync), and it announces that itself. Saying it here started false mourning.
+	if f.gear != null:
+		out_of(f, "dead", text if "does not rise" in text else ("%s %s does not get up." % [text.replace("is fatal", "lands terribly"), f.name]).strip_edges())
+	else:
+		out_of(f, "dead", "%s %s is dead." % [text, f.name])
 
 func out_of(f, why: String, text: String) -> void:
 	if not f.alive():
 		return
 	f.out = why
-	say(text, "death" if why == "dead" else "out", {"target": f.id, "out": why})
+	say(text, "out" if why != "dead" else ("fallen" if f.gear != null else "death"), {"target": f.id, "out": why})
 	if f.team != null:
 		var g = f.team.get("partner")
 		cancel_team(f, "The team attack falls through." if g != null else "")
@@ -688,14 +806,23 @@ func ai_turn(f) -> void:
 			cancel_team(lead)
 			return
 		cancel_team(f)
+	if flow != null and flow.gives_way(f):
+		return
 	var c := ai_choice(f)
 	if c["type"] == "wait":
 		return
 	if f.kind == "beast":
 		f.atb -= T.attackCost
+		if flow != null and c.has("target"):
+			flow.approach(f, c.target)
 		declare(f, c)
 		return
 	do_turn(f, c)
+
+## A Great Beast fights everybody at once: the more of them there are, the oftener it moves.
+func _surrounded(f) -> float:
+	return 1.0 + T.beastPack * (foes(f).size() - 1) if f.kind == "beast" and foes(f).size() > 1 else 1.0
+
 
 func wants_to_flee(f) -> bool:
 	var r: Dictionary = R.RETREAT.get(f.temperament, {"at": 0.3, "eye": false})
@@ -714,12 +841,18 @@ func ai_choice(f) -> Dictionary:
 		return {"type": decision}
 	fs.sort_custom(func(a, b): return a.hp / a.max_hp < b.hp / b.max_hp)
 	var tgt = fs[0] if rng.randf() < 0.7 else pick(fs)
-	if f.prefer != null and fs.has(f.prefer):
+	if f.lured_by != null:
+		if fs.has(f.lured_by) and f.lured_by.status.has("bait"):
+			tgt = f.lured_by
+		f.lured_by = null
+	elif f.prefer != null and fs.has(f.prefer):
 		tgt = f.prefer      # the one it is angry with, or came for (live Seasons only)
 	if f.kind == "beast":
 		var usable: Array = f.moves.filter(func(m): return R.available_move(f,m))
-		var move = pick(usable) if not usable.is_empty() else {"name": "thrash", "verb": "thrashes at", "power": 0.8}
+		var move = f.next_move if f.next_move in usable else pick(usable) if not usable.is_empty() else {"name": "thrash", "verb": "thrashes at", "power": 0.8}
 		var area: bool = str(move.get("needs", "")) in ["body", "tail", "wing"] and fs.size() > 1 and rng.randf() * 100.0 < T.areaChance
+		f.next_move = null
+		f.told = false
 		return {"type": "beast", "move": move, "area": area, "target": tgt, "part": ai_aim(f, tgt)}
 	R.refresh_weapon(f)
 	var claim := Ground.ai_turn(self, f)
@@ -747,10 +880,16 @@ func ai_choice(f) -> Dictionary:
 		return {"type": "clear"}
 	if sword_ok:
 		var sev := severable(tgt)
+		if tgt.kind == "disciple" and not maims(f, tgt):
+			sev = []
 		if not sev.is_empty() and rng.randf() < 0.6:
 			return {"type": "sever", "target": tgt, "part": pick(sev)}
 		if R.has_sword(tgt) and rng.randf() < 0.12:
 			return {"type": "disarm", "target": tgt, "part": tgt.parts[0]}
+	if flow != null:
+		var plan: Dictionary = flow.ai_choice(f, tgt)
+		if not plan.is_empty():
+			return plan
 	var t := "sword" if sword_ok else "kungfu"
 	if sword_ok and kf_ok and tgt.atb > 60.0 and rng.randf() < 0.35:
 		t = "kungfu"
@@ -764,7 +903,7 @@ func ai_aim(f, tgt) -> Dictionary:
 		return necks[0]
 	if tgt.kind == "beast" and f.kind == "disciple" and f.realm < T.beastRealmGap:
 		var eyes := avail.filter(func(p): return p["group"] == "eye" and not p["crippled"])
-		if not eyes.is_empty() and rng.randf() < 0.45:
+		if not eyes.is_empty() and rng.randf() < 0.2:
 			return pick(eyes)
 	var r := rng.randf()
 	if not legs.is_empty() and r < 0.35:

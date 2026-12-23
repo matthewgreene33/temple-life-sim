@@ -335,8 +335,8 @@ func join(e: Dictionary, d, found: Dictionary) -> String:
 	var inst_name: String = Instruments.info(found["item"]["inst"])["name"]
 	sim.log_event("%s joins %s's music on the %s." % [sim.link(d), sim.link(e["leader"]), inst_name], true)
 	if e["leader"] != d:
-		d.add_affection(e["leader"], 0.02)
-		e["leader"].add_affection(d, 0.02)
+		d.add_affection(e["leader"], 0.02, "we made music together")
+		e["leader"].add_affection(d, 0.02, "we made music together")
 	return ""
 
 
@@ -543,7 +543,7 @@ func _effects(e: Dictionary, m: float) -> void:
 			d.mind.feel("joy", 0.01 * m)
 		for o in members:
 			if o != d:
-				d.add_affection(o, 0.003 * m)
+				d.add_affection(o, 0.003 * m, "I enjoyed their music")
 	# Listening.
 	for d in sim.cast:
 		if e["members"].has(d.id) or not _can_hear(d):
@@ -582,7 +582,7 @@ func _effects(e: Dictionary, m: float) -> void:
 				d.mind.learn_interest(leader.id, "music")
 			for p in members:
 				if like > 0.0:
-					d.add_affection(p, 0.04 * like)
+					d.add_affection(p, 0.04 * like, "played something I liked")
 			if rng.randf() < 0.35:
 				d.say(_reaction(like, taste))
 			if like > 0.25 and dist <= 6:

@@ -17,6 +17,7 @@ extends Node2D
 ## Disciples answer through tasks: the Prior (or whoever fits) is sent to the visitor with a plan
 ## ("season:v:task:N"), and free disciples come to watch a debate or a bout ("season:v:watch").
 
+const Why = preload("res://scripts/why/why.gd")
 const Visitor = preload("res://scripts/visitors/visitor.gd")
 
 const SECTS := [
@@ -556,7 +557,7 @@ func _debate_end(d, e) -> void:
 		sim.season.add_moment("%s out-argued the envoy of %s." % [d.short_name(), sect["info"]["name"]], 0.7, "debate", [d.id])
 		for o in sim.cast:
 			if o != d and _dist(o.tile, d.tile) <= 6:
-				o.rel_to(d.id)["respect"] = float(o.rel_to(d.id).get("respect", 0.0)) + 0.1
+				Why.shift(o, d, "respect", float(o.rel_to(d.id).get("respect", 0.0)) + 0.1, "I heard them debate")
 	else:
 		d.face -= 0.2
 		d.mood -= 0.15
@@ -673,7 +674,7 @@ func _court_done(d) -> void:
 		if d.tv("honesty") > 0.6:
 			var p = _prior()
 			if p != null:
-				p.add_affection(d, 0.2)
+				p.add_affection(d, 0.2, "courted me")
 				_rec("%s tells the Prior that %s is trying to steal disciples. The Prior's smile at breakfast will be very thin." % [sim.link(d), e.label()])
 				sect["exposed"] = true
 
@@ -684,8 +685,8 @@ func _persuade(friend, d) -> void:
 	var a: float = float(d.rel_to(friend.id).get("affection", 0.0))
 	if a + friend.tv("sociability") * 0.3 + rng.randf_range(0.0, 0.4) > 0.7:
 		sect["leaving"].erase(d)
-		d.add_affection(friend, 0.3)
-		friend.add_affection(d, 0.2)
+		d.add_affection(friend, 0.3, "talked me into staying")
+		friend.add_affection(d, 0.2, "listened to me and stayed")
 		d.add_memory("%s begged me not to go. I unpacked my bundle." % friend.short_name(), 1.0)
 		_rec("Late at night, %s finds %s packing a bundle and talks them out of leaving. They sit by the well until the moon goes down." % [sim.link(friend), sim.link(d)])
 		sim.season.add_moment("%s talked %s out of leaving with %s." % [friend.short_name(), d.short_name(), sect["info"]["name"]], 0.7, "friendship", [friend.id, d.id])
@@ -1093,7 +1094,7 @@ func _debt_minute(u) -> void:
 				var amt: int = mini(g.coins, rng.randi_range(1, 3))
 				g.coins -= amt
 				trouble["raised"] = int(trouble["raised"]) + amt
-				victim.add_affection(g, 0.3)
+				victim.add_affection(g, 0.3, "helped with my family's debt")
 				_rec("%s drops %d coin(s) into the debt collector's palm for %s. (%d of %d)" % [sim.link(g), amt, victim.short_name(), trouble["raised"], trouble["owed"]])
 	if int(trouble["raised"]) + victim.coins >= int(trouble["owed"]) - 3 and int(trouble["raised"]) > 0:
 		victim.coins = maxi(0, victim.coins - maxi(0, int(trouble["owed"]) - int(trouble["raised"])))

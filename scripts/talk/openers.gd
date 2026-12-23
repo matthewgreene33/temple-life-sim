@@ -2,11 +2,13 @@ extends RefCounted
 ## Why a computer character starts talking. Unfinished business first, then what is on their mind,
 ## then small talk that fits who they are. Every opener is a line the player could have built.
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 
 var sim
 var last := {}        # speaker -> listener -> intent of their last opener, so they vary
 var spoke_day := {}   # speaker -> listener -> day they last greeted
+var hearts := {}      # speaker -> listener -> day they last spoke of love, so a no is left alone for a while
 
 
 func _init(world) -> void:
@@ -27,14 +29,29 @@ static func one(idea: Dictionary, tone := 0, volume := 1) -> Dictionary:
 
 ## Finds the first line that makes sense and can really be said. {} when there is nothing.
 func line_for(a, b, s: Dictionary) -> Dictionary:
+	var night := _night()
+	var warm: float = float(_rel(a, b).affection) - float(_rel(a, b).grudge)
 	for list in [business(a, b), private_matters(a, b), idle(a, b)]:
 		for l in list:
+			if night and not l.is_empty() and not _whispered(l, warm):
+				continue   # it can wait until the Bell
 			if _fine(l, a, b, s):
 				return _greet(l, a, b) if s.log.is_empty() else l
 	if not s.log.is_empty():
 		return {}
 	var plain := one({"i": "greet", "warmth": _c().answers.warmth(a, b)})
 	return plain if _fine(plain, a, b, s) else {}
+
+
+## After the last bell and before the first, when most people sleep.
+func _night() -> bool:
+	var m: float = sim.minute_of_day()
+	return m >= 1290.0 or m < 270.0
+
+
+## Can anybody else hear them talk quietly?
+func _alone(a, b) -> bool:
+	return not sim.cast.any(func(o): return o != a and o != b and _c().hearing.can_hear(o, a, 1))
 
 
 func _fine(l: Dictionary, a, b, s: Dictionary) -> bool:
@@ -47,15 +64,22 @@ func _fine(l: Dictionary, a, b, s: Dictionary) -> bool:
 func _raised(d: Dictionary, s: Dictionary) -> bool:
 	for rec in s.log:
 		for o in rec.line.ideas:
-			if o.i == d.i and (not d.i in ["ask", "inform", "request"] or str(o.get("topic", o.get("claim", o.get("act", 0)))) == str(d.get("topic", d.get("claim", d.get("act", 0))))):
+			if o.i == d.i and (not d.i in ["ask", "inform", "request", "chat", "would"] or _core(o) == _core(d)):
 				return true
-			if d.i == "ask" and d.topic.get("ask", "") == o.get("topic", {}).get("ask", "-"):
+			if d.i == "ask" and d.topic.get("on", "") in ["person", "temple"] and d.topic.get("ask", "") == o.get("topic", {}).get("ask", "-"):
 				return true
 	return false
 
 
+## What an idea is about, without how it is joined or answered.
+static func _core(d: Dictionary) -> String:
+	return str(d.get("topic", d.get("claim", d.get("act", [d.get("subject"), d.get("think"), d.get("suppose")]))))
+
+
 func _greet(l: Dictionary, a, b) -> Dictionary:
 	last.get_or_add(a.id, {})[b.id] = l.ideas[0].i
+	if l.ideas[0].i == "declare":
+		hearts.get_or_add(a.id, {})[b.id] = sim.day()
 	var fresh: bool = spoke_day.get(a.id, {}).get(b.id, 0) != sim.day()
 	spoke_day.get_or_add(a.id, {})[b.id] = sim.day()
 	if fresh and _c().rng.randf() < 0.7 and l.ideas.size() < 3 and a.tv("sociability") > 0.55 and l.ideas[0].i in ["ask", "request", "invite", "inform", "bargain", "story", "advice"]:
@@ -76,6 +100,7 @@ func urgent(a, b) -> bool:
 func business(a, b) -> Array:
 	var out := []
 	var c = _c()
+	out.append_array(c.afterwards.lines(a, b))
 	var j: Dictionary = c.errands.carrying(a, b)
 	if not j.is_empty():
 		out.append(c.errands.delivery(j, a, b))
@@ -98,9 +123,10 @@ func business(a, b) -> Array:
 	return out
 
 
+## What this is really about. Somebody who only carries a grudge names nothing they did not see or hear of.
 func _wrong(intent: String, a, b) -> Dictionary:
-	var rows: Array = _c().pieces._wrongs(intent, a, b)
-	return rows.front()[1]
+	var rows: Array = _c().pieces.grievances(intent, a, b)
+	return rows.front()[1] if not rows.is_empty() else {"f": "nothing"}
 
 
 func _callbacks(a, b) -> Array:
@@ -160,7 +186,7 @@ func private_matters(a, b) -> Array:
 	if crush != null and c.pieces.grown(a, crush) and _once(a, "heart:%d" % b.id):
 		var bold: float = a.tv("courage") * 0.6 + a.tv("sociability") * 0.4
 		if crush == b and warm > 0.0:
-			if warm > 0.35 and bold > 0.55:
+			if warm > 0.35 and bold > 0.55 and not _night() and _alone(a, b) and today - int(hearts.get(a.id, {}).get(b.id, -9)) >= 4:
 				out.append(one({"i": "declare", "how": ["plain", "poem", "hint"][posmod(a.id, 3)]}, 1, 0 if c._distance(a, b) <= 1 else 1))
 			elif bold > 0.4:
 				out.append(one({"i": "invite", "outing": {"a": "dinner"}, "because": "love"}, 1))
@@ -205,10 +231,13 @@ func idle(a, b) -> Array:
 	var c = _c()
 	var r := _rel(a, b)
 	var warm: float = float(r.affection) - float(r.grudge)
+	var night := _night()
 	var bag := []    # [weight, line]
 	var put := func(w: float, l: Dictionary) -> void:
-		if w > 0.0 and not l.is_empty():
+		if w > 0.0 and not l.is_empty() and (not night or _whispered(l, warm)):
 			bag.append([w * (0.25 if last.get(a.id, {}).get(b.id, "") == l.ideas[0].i else 1.0), l])
+	if night:
+		put.call(1.2 * a.tv("curiosity") + 0.5, one({"i": "ask", "topic": {"on": "person", "who": b.id, "ask": "awake"}}))
 	# Company that both would enjoy.
 	if c.threads.can_invite(a, b) and a.tv("sociability") >= 0.5 and warm >= 0.1:
 		var times: Array = c.threads.open_times(a, b)
@@ -245,10 +274,21 @@ func idle(a, b) -> Array:
 	var memories: Array = c.pieces._memories(a)
 	memories = memories.filter(func(m): return not b.mind.beliefs.has(c.hearing.story_key(a, m[1].text)))   # not the same tale twice
 	if not memories.is_empty():
-		put.call(0.25 * a.tv("sociability") + 0.2 * a.tv("imagination"), one({"i": "story", "memory": memories[c.rng.randi_range(0, memories.size() - 1)][1]}))
+		var tale := {"i": "story", "memory": memories[c.rng.randi_range(0, memories.size() - 1)][1]}
+		if a.tv("imagination") > 0.55 and a.tv("honesty") < 0.6:
+			tale.embroider = c.play._embellishment(a, b, c.rng)
+		put.call(0.25 * a.tv("sociability") + 0.2 * a.tv("imagination"), one(tale))
+	if a.tv("imagination") > 0.5 and a.tv("humour") > 0.4:
+		put.call(0.35 * a.tv("imagination"), one({"i": "story", "memory": c.play.new_story(a, b, c.rng)}))
+	var heard: Dictionary = c.play.retell(a, b, c.rng)
+	if not heard.is_empty():
+		put.call(0.7 * a.tv("sociability"), one(heard))
+	for row in c.opinions.openers(a, b, c.rng):
+		if warm > -0.1:
+			put.call(row[0], {"ideas": row[1], "tone": 0, "volume": 1, "all": false})
 	# Play.
 	put.call(0.7 * maxf(0.0, a.tv("humour") - 0.3), one({"i": "joke", "target": {"k": "food"} if posmod(a.id + sim.day(), 2) == 0 else {"k": "person", "who": a.id}}))
-	put.call(0.4 * maxf(0.0, a.tv("imagination") - 0.4), one({"i": "riddle", "riddle": Data.rows("riddles")[posmod(hash([a.id, sim.day()]), Data.rows("riddles").size())].id}))
+	put.call(0.4 * maxf(0.0, a.tv("imagination") - 0.4), one({"i": "riddle", "riddle": c.play.new_riddle(a, b, c.rng) if c.rng.randf() < 0.6 else Data.rows("riddles")[posmod(hash([a.id, sim.day()]), Data.rows("riddles").size())].id}))
 	if warm > 0.15:
 		put.call(0.6 * maxf(0.0, a.tv("humour") - 0.35), one({"i": "tease", "flaw": c.answers.flaw(b)}, 1))
 	if a.coins > 0 and b.coins > 0:
@@ -267,6 +307,23 @@ func idle(a, b) -> Array:
 		if float(a.skills.get(k, 0.0)) - float(b.skills.get(k, 0.0)) > 0.25 and warm > 0.0:
 			put.call(0.25 * a.tv("kindness"), one({"i": "teach", "skill": k}))
 			break
+	# Kung fu: wanting what somebody else can do, and passing on what you can.
+	if a.tv("diligence") + a.tv("ambition") > 1.0 and warm > -0.1:
+		var wish: Array = Learning.heard_of(sim, b, a)
+		if not wish.is_empty():
+			# A stranger asks for something small. A friend asks for the good one.
+			for f in wish:
+				if a.kungfu_half.has(f.id):
+					wish = [f]        # finish what you started
+			var act := {"a": "form", "id": wish.front().id if warm > 0.4 else wish.back().id}
+			var ask := {"i": "request", "act": act}
+			if warm < 0.25 and a.coins > 1:
+				ask = {"i": "bargain", "give": {"a": "coin", "n": 2}, "get": act}
+			put.call((0.8 if a.kungfu_half.has(act.id) else 0.35) * (a.tv("diligence") + a.tv("ambition")), one(ask))
+	if warm > 0.3 and a.tv("kindness") > 0.5:
+		var gift: Dictionary = Learning.meant(sim, a, b, "")
+		if not gift.is_empty() and Learning.price(sim, a, b, gift) < 0.3:
+			put.call(0.35 * a.tv("kindness"), one({"i": "offer", "give": {"a": "form", "id": gift.id}}))
 	if a.tv("loyalty") > 0.7 and a.tv("courage") > 0.6:
 		put.call(0.1, one({"i": "rally", "cause": {"id": "for_work" if a.job != "" else "for_temple"}}, 1, 2))
 	# Simple curiosity.
@@ -288,6 +345,14 @@ func idle(a, b) -> Array:
 				bag.erase(e)
 				break
 	return out
+
+
+## What people say to each other when the lamps are out: little, and only friends open up.
+func _whispered(l: Dictionary, warm: float) -> bool:
+	match str(l.ideas[0].i):
+		"ask": return l.ideas[0].topic.get("ask", "") in ["awake", "rest", "health"]
+		"share", "comfort", "encourage", "advice": return warm > 0.35
+	return l.ideas.any(func(d): return d.has("behalf") or str(d.get("claim", {}).get("key", "")).get_slice(":", 0) in ["care", "errand"])
 
 
 # ---------------------------------------------------------------- special meetings

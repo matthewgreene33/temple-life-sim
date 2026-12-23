@@ -192,6 +192,10 @@ func test_trophies_are_belongings() -> void:
 	assert_eq(d.carrying,it,"must walk to chest first")
 	d.tile=d.bed_tile
 	sim.crime._store_trophy(d,it.id)
+	assert_eq(d.carrying,it,"nobody puts things away in their sleep")
+	d._abort()
+	d.asleep=false
+	sim.crime._store_trophy(d,it.id)
 	assert_eq(it.location,"chest")
 	assert_eq(d.carrying,null)
 	assert_eq(physical.holder,sim.item_world.chest_of(d.id))

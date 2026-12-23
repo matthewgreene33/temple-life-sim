@@ -27,6 +27,12 @@ uniform float flat_px = 24.0;
 uniform bool gl_compat = false;      // Compatibility renderer: clip z is -1..1
 uniform vec4 modulate : source_color = vec4(1.0);
 uniform float flash = 0.0;           // white hit flash
+uniform float veil = 0.0;            // half lost in leaves, rain or fog: every other pixel shows
+uniform int cuts = 0;                // limbs cut off: no pixel is drawn near these bones
+uniform vec3 cut_from[4];            // elbow or knee, in sprite pixels from the feet (x right, y up, z away)
+uniform vec3 cut_to[4];              // hand or foot
+uniform vec2 cell_px = vec2(64.0);
+uniform vec2 pivot_px = vec2(32.0, 60.0);
 uniform float wrap = 0.45;
 uniform float rim_strength = 0.25;
 
@@ -37,6 +43,7 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = UV;
+	vec2 cell_at = UV * cell_px;
 	if (flip_h) {
 		uv.x = 1.0 - uv.x;
 	}
@@ -61,6 +68,19 @@ void fragment() {
 	}
 	if (cov < 0.5) {
 		discard;
+	}
+	vec2 spot = floor(cell_at);
+	if (veil > 0.5 && mod(spot.x + spot.y, 2.0) < 0.5) {
+		discard;
+	}
+	for (int i = 0; i < cuts; i++) {
+		vec3 here = vec3(cell_at.x - pivot_px.x, pivot_px.y - cell_at.y, has_depth ? px : 0.0);
+		vec3 bone = cut_to[i] - cut_from[i];
+		float k = dot(here - cut_from[i], bone) / max(dot(bone, bone), 0.001);
+		vec3 off = here - cut_from[i] - bone * clamp(k, 0.0, 2.2);
+		if (k > 0.12 && length(vec3(off.xy, off.z * 0.6)) < 4.2) {
+			discard;
+		}
 	}
 	vec3 v = VERTEX;
 	v.z -= (px - bias_px) * world_per_px;     // + px = further from the camera (view space looks down -z)

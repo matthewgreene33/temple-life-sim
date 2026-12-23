@@ -3,6 +3,7 @@ extends RefCounted
 ## so the temple works through all of them before one comes back. Only spoken() moves that on, so
 ## the preview a player reads is exactly what gets said.
 
+const Learning = preload("res://scripts/kungfu/learning.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const PAST := ["Saw", "Was", "Got", "Lost", "Beat", "Took", "Set", "Put", "Swear", "Went", "Woke", "Found", "Told", "Heard", "Had", "Stood", "Dreamt", "Became", "Fell", "Kept", "Won", "Gave", "Made", "Ate", "Fought", "Cannot", "Caught", "Spent", "Wrote", "Read", "Began", "Ran", "Hid", "Sat", "Slept", "Built", "Left", "Met", "Rubbed", "Tended"]
@@ -10,8 +11,10 @@ const TONES := ["polite", "warm", "blunt"]
 
 var sim
 var parts: Array = []        # the words of each idea in the line written last
+var segs: Array = []         # the same with the joining words, so they add up to the whole line
 var _said := {}              # phrase -> when it was last said, counted in lines
 var _count := 0
+var _before := ""             # what the idea before this one was about, so it can become "they"
 var _picked: Array = []      # phrases the line written last would use
 var _speaking := 0           # above 0 while a line is being written, not a drop-down label or a record
 var _patterns: Array = []    # [text before *, text after *, phrases]
@@ -69,7 +72,10 @@ func name(id: int, sp, li) -> String:
 	if li != null and id == li.id:
 		return "you"
 	var who = sim.by_id.get(id)
-	return who.short_name() if who != null else "somebody"
+	if who == null:
+		return "somebody"
+	var nick: String = sim.conversations.opinions.nick_of(sp, id) if _speaking > 0 and sp != null else ""
+	return who.short_name() + (" " + nick if nick != "" and _count % 3 != 0 else "")
 
 
 func _subject(id: int, sp, li, stand_in: String) -> String:
@@ -100,6 +106,8 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 		return _pick([row.words] + row.get("also", []), [sp.id if sp != null else 0, li.id if li != null else 0, c.what]).trim_suffix(".")
 	if c.p == "answer":
 		return "it is " + str(c.what)
+	if c.p == "clue":
+		return "one more clue: " + str(sim.conversations.play.row("clues", c.what).words)
 	var who := _subject(int(c.who), sp, li, stand_in)
 	var neg: bool = c.get("not", false)
 	var s := ""
@@ -125,7 +133,7 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 		"wants":
 			var person = sim.by_id.get(int(c.who))
 			var dream: String = person.mind.ambition.get("name", "something big") if person != null else "something big"
-			s = "%s %s: %s" % [who, "do not want this" if neg else "want one thing this Season", dream.to_lower().trim_suffix(".")]
+			s = "%s %s: %s" % [who, "do not want this" if neg else "want one thing this Season", (dream.left(1).to_lower() + dream.substr(1)).trim_suffix(".")]
 		"loves":
 			s = ("%s have no feelings for %s" if neg else "%s have a crush on %s") % [who, name(int(c.get("to", -1)), sp, li)]
 		"will":
@@ -142,8 +150,21 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 	elif src.begins_with("told:"):
 		var from := cap(name(int(src.get_slice(":", 1)), sp, li))
 		var seen: String = {"saw": " that they saw it:", "told": " what somebody told them:"}.get(c.get("via", ""), " that")
-		s = "%s told me%s %s" % [from, seen, s]
+		s = "%s told me%s %s" % [from, seen, _about_teller(s, from)]
 	return s
+
+
+## "Song Hua told me that they want one thing", not "that Song Hua wants one thing".
+static func _about_teller(s: String, from: String) -> String:
+	if from in ["", "you", "You", "me", "I"]:
+		return s
+	s = s.replace(from + "’s", "their").replace(from + "'s", "their")
+	if not s.begins_with(from + " "):
+		return s
+	var rest := s.trim_prefix(from + " ")
+	var verb := rest.get_slice(" ", 0)
+	var plain: String = {"is": "are", "was": "were", "has": "have", "does": "do", "likes": "like", "loves": "love", "feels": "feel", "wants": "want", "will": "will"}.get(verb, verb)
+	return "they " + plain + rest.substr(verb.length())
 
 
 func _deed_words(c: Dictionary, sp, li, neg: bool) -> String:
@@ -203,6 +224,9 @@ func action(a: Dictionary, doer, asker, sp, li) -> String:
 		"back": return "stand on %s side" % ("my" if me == "me" else ("your" if me == "you" else me + "’s"))
 		"rest": return "go and rest"
 		"physician": return "tell the physician about %s" % who
+		"form":
+			var form: Dictionary = Learning.find(sim, doer, str(a.get("id", ""))) if doer != null and str(a.get("id", "")) != "" else {}
+			return "teach %s %s" % [me, form.name if not form.is_empty() else "one of the techniques"]
 		"spar": return "spar with %s" % me
 		"swear": return "swear it before Heaven"
 		"stay": return "stay a little longer"
@@ -265,6 +289,10 @@ func reason_for(f: Dictionary, sp, li, intent: String) -> String:
 
 
 func topic(t: Dictionary, sp, li) -> String:
+	if t.on == "suppose":
+		return "What would you do if %s?" % sim.conversations.small.suppose_words(t, sp, li, "you")
+	if sim.conversations.small.is_open_talk(t):
+		return sim.conversations.small.ask_words(t, sp, li)
 	var f := Data.row("facets", t.ask)
 	var id: int = int(t.get("who", -1))
 	if t.on == "person":
@@ -295,17 +323,22 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it[d.get("warmth", "plain")]
 	elif d.i == "reject":
 		rows = it[d.get("how_gently", "plain")]
+	elif d.i == "refuse" and d.get("reason", "") == "private":
+		rows = it["private"]
 	elif d.i == "goodbye" and d.has("meet_again"):
 		rows = it.meet
+	elif d.i in ["chat", "would"]:
+		# Nobody makes a speech before an answer, or before the second half of a line.
+		rows = it[""] if d.has("re") or d.has("join") or d.has("heard") or _count % 2 == 0 else it.open
 	elif d.i == "inform":
-		var bare: bool = d.claim.p in ["stock", "answer"]
+		var bare: bool = d.claim.p in ["stock", "answer", "clue"]
 		if d.get("secret", false):
 			rows = it.secret
 		elif not bare and int(d.claim.get("who", -1)) != (sp.id if sp != null else -1):
 			rows = it.news
 		else:   # an answer about oneself mostly needs no run-up
 			rows = it.own if not bare and _count % 4 == 0 else it[""]
-	elif d.i == "ask" and (d.topic.on == "line" or _count % 2 == 0):
+	elif d.i == "ask" and (d.topic.on == "line" or d.has("join") or _count % 2 == 0):
 		rows = ["{topic}"]
 	elif rows.is_empty():
 		rows = it.get("", it.values().front())
@@ -320,7 +353,7 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 			text = {"warm": "With my whole heart, " + cap_low(text), "cold": "Hmph. " + text}.get(d.warmth, text)
 		if d.has("condition"):
 			text += " But only if you %s." % action(d.condition, li, sp, sp, li)
-		if d.has("reason"):
+		if d.has("reason") and not (d.i == "refuse" and d.reason == "private"):   # that one is the whole answer
 			text += " " + cap(vary(Data.row("reasons", d.reason).words)) + "."
 	elif d.has("reason") and d.i != "justify":
 		text += " " + cap(vary(Data.row("reasons", d.reason).words)) + "."
@@ -350,6 +383,8 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		text += " %s is my witness." % cap(name(int(d.witness), sp, li))
 	if d.has("for") and d.i == "introduce":
 		text += " " + reason_for(d.for, sp, sim.by_id.get(int(d.person)), "introduce")
+	if d.has("heard") and d.i == "story":
+		text = vary("* told me this one.".replace("*", cap(name(int(d.heard), sp, li)))) + " " + text
 	if d.get("secret", false):
 		text += " " + vary("Keep this between us.")
 	if d.has("behalf") and int(d.behalf) != (owner.id if owner != null else -1):
@@ -399,6 +434,8 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 		"you":
 			return li.short_name() if li != null else "friend"
 		"claim", "mine", "mydeed":
+			if key == "claim" and d.get("too", false):
+				return clause(d.claim, sp, li) + (" either" if d.claim.get("not", false) else " too")
 			return clause(d[key], sp, li) if d.has(key) else "…"
 		"danger":
 			if d.danger.has("p"):
@@ -455,8 +492,14 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 				kind = "you" if int(t.who) == li.id else ("me" if int(t.who) == sp.id else "who")
 			return _pick(jokes[kind], [sp.id, kind]).replace("{name}", sim.by_id[int(t.who)].short_name() if t.has("who") else "").replace("{what}", topic_name(t.get("what", "")))
 		"memory":
-			return told(str(d.memory.text)) + (" And also there was a dragon." if d.get("embroider", false) else "")
-		"riddle": return Data.row("riddles", d.riddle).words
+			var play = sim.conversations.play
+			return (told(str(d.memory.text)) if d.memory.has("text") else play.tale(d.memory, sp, li)) + play.extra(d, sp, li)
+		"nick", "nick_low":
+			var called: String = "%s %s" % [{"me": "I am", "you": "you are"}.get(name(int(d.person), sp, li), sim.by_id[int(d.person)].short_name() + " is"), d.nick]
+			return cap(called) if key == "nick" else called
+		"think": return cap(sim.conversations.small.quoted(d.subject, d.think, d.get("heard"), sp, li, _before == sim.conversations.small.key(d.subject)))
+		"would": return cap(sim.conversations.small.would_words(d, sp, li))
+		"riddle": return sim.conversations.play.riddle_words(d.riddle)
 		"wager": return Data.row("wagers", d.wager).words
 		"cause", "plan", "motion":
 			var list: String = {"cause": "causes", "plan": "plans", "motion": "motions"}[key]
@@ -521,26 +564,41 @@ func told(text: String) -> String:
 ## The whole line: up to three ideas and the words that join them.
 func line(l: Dictionary, sp, li) -> String:
 	var joins: Dictionary = Data.file("words").join
-	var out := ""
+	segs = []
 	var before := ""
 	_picked.clear()
 	parts = []
+	_before = ""
+	var last := {}
 	for d in l.ideas:
 		var words := idea(d, sp, li, int(l.get("tone", 0)))
+		if d.i == "ask" and last.get("i", "") == "chat" and _same_question(d.topic, last):
+			words = "You?"
+		last = d
+		var subj = sim.conversations.small.subject_of(d) if d.i in ["chat", "ask", "inform"] else null
+		_before = sim.conversations.small.key(subj) if subj != null else ""
 		parts.append(words)
 		var join: String = d.get("join", "")
-		if before == "greet":
+		if before in ["greet", "gesture"]:
 			join = "greet"
 		before = d.i
-		if out == "":
-			out = words
+		if segs.is_empty():
+			segs.append(words)
 		elif join == "greet":
-			out += " " + words
+			segs.append(" " + words)
 		elif join == "if":
-			out = out.trim_suffix(".") + joins["if"] + cap_low(words)
+			segs[-1] = segs[-1].trim_suffix(".")
+			segs.append(joins["if"] + cap_low(words))
 		else:
-			out += joins.get(join, " ") + (words if words.begins_with("I ") or words.begins_with("I’") or join == "else" else cap_low(words) if not _starts_with_name(words) else words)
-	return out
+			segs.append(joins.get(join, " ") + (words if words.begins_with("I ") or words.begins_with("I’") or join == "else" else cap_low(words) if not _starts_with_name(words) else words))
+	_before = ""
+	return "".join(PackedStringArray(segs))
+
+
+## "Frogs are wet. And you?" is enough when the question is the one just answered.
+func _same_question(t: Dictionary, said: Dictionary) -> bool:
+	var small = sim.conversations.small
+	return small.is_open_talk(t) and small.key(small.topic_subject(t)) == small.key(said.subject) and t.ask == said.think.k and t.get("with", said.think.get("v")) == said.think.get("v")
 
 
 func _starts_with_name(t: String) -> bool:

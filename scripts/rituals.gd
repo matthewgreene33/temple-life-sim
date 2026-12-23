@@ -14,6 +14,7 @@ extends Node2D
 ##   schedule(), postpone(), cancel(), disrupt(), on_death(), hearth_note(), change_favour(),
 ##   ghost_chance(), is_ghost_month(), favour_word()
 
+const Why = preload("res://scripts/why/why.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 
 ## Season length in days. Nothing else defines it yet; the calendar is laid out on it.
@@ -865,8 +866,8 @@ func _socialise(ev: Dictionary) -> void:
 	if a == b or float(a.rel_to(b.id)["grudge"]) > 0.4:
 		return
 	var amount: float = 0.025 + 0.04 * (a.tv("sociability") + b.tv("sociability")) * 0.5
-	a.add_affection(b, amount)
-	b.add_affection(a, amount)
+	a.add_affection(b, amount, "we spent a festival together")
+	b.add_affection(a, amount, "we spent a festival together")
 	sim.share_gossip(a, b)
 	sim.share_gossip(b, a)
 	if rng.randf() < 0.25:
@@ -929,8 +930,8 @@ func _end_main(ev: Dictionary) -> void:
 				best = d
 		# Catch an Elder's eye at a lecture (§25e).
 		if best != null and host != null:
-			best.rel_to(host.id)["respect"] = float(best.rel_to(host.id)["respect"]) + 0.1
-			host.add_affection(best, 0.08)
+			Why.shift(best, host, "respect", float(best.rel_to(host.id)["respect"]) + 0.1, "hosted a fine occasion")
+			host.add_affection(best, 0.08, "did well at my occasion")
 			best.face += 0.05
 			best.add_memory("Asked a good question at the lecture. The Elder nodded.", 0.5)
 			sim.log_event("%s asks a sharp question. %s strokes their beard and looks pleased." % [sim.link(best), sim.link(host)], true)
@@ -950,7 +951,7 @@ func _finish(ev: Dictionary) -> void:
 		for a in came:
 			var friend: bool = float(host.rel_to(a.id)["affection"]) >= 0.3
 			var amount: float = (0.1 if personal else 0.02) + (0.1 if friend and personal else 0.0)
-			host.add_affection(a, amount)
+			host.add_affection(a, amount, "came to my occasion")
 			a.mood = minf(1.0, a.mood + 0.05)
 			if personal and friend:
 				friends_came.append(a.short_name())
@@ -958,7 +959,7 @@ func _finish(ev: Dictionary) -> void:
 			# Bringing a gift adds more (§25e).
 			if personal and a.tv("kindness") > 0.55 and float(a.rel_to(host.id)["affection"]) > 0.15 and rng.randf() < 0.6:
 				var gift: String = GIFTS[rng.randi_range(0, GIFTS.size() - 1)]
-				host.add_affection(a, 0.08)
+				host.add_affection(a, 0.08, "brought me a gift")
 				sim.log_event("%s gives %s %s." % [sim.link(a), sim.link(host), gift], true)
 		if personal:
 			if not friends_came.is_empty():
@@ -1229,7 +1230,7 @@ func _drum_done(d) -> void:
 		sim.log_event("[b]BONG-ba-BOOM-bong.[/b] A wrong drumbeat at %s. The whole temple heard %s's mistake." % [sim.fmt_time(sim.minute_of_day()), sim.link(d)], true)
 		for o in sim.cast:
 			if o != d and not o.asleep and rng.randf() < 0.3:
-				o.rel_to(d.id)["respect"] = float(o.rel_to(d.id)["respect"]) - 0.05
+				Why.shift(o, d, "respect", float(o.rel_to(d.id)["respect"]) - 0.05, "woke me with the drum")
 
 
 func can_ring_morning_bell(d) -> bool:

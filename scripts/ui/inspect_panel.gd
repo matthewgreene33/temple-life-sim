@@ -11,6 +11,7 @@ const PortraitSlot = preload("res://scripts/ui/portrait_slot.gd")
 const Knowledge = preload("res://scripts/watch/knowledge.gd")
 const UnitSheet = preload("res://scripts/ui/unit_sheet.gd")
 const SwordArt = preload("res://scripts/items/sword_art.gd")
+const Why = preload("res://scripts/why/why.gd")
 
 var sim
 var ui
@@ -24,6 +25,9 @@ var tabs: TabBar
 var tab_index := 0        # remembered between people, like Dwarf Fortress's unit sheet
 var _tab_texts: Array = []
 var _shown_id := -1
+var why_pages: Array = []   # the Why Scroll: the pages followed, newest last (All-seeing only)
+var _why_for := -1
+var _why_title := ""   # the page the scroll was opened from, when nobody is selected
 var _sword_portrait: AcceptDialog
 var _sword_preview: Control
 var _sword_spec: Dictionary = {}
@@ -84,6 +88,10 @@ func _ready() -> void:
 
 func _on_meta_clicked(meta) -> void:
 	var link := str(meta)
+	if link.begins_with("why:"):
+		open_why(link)
+		return
+	why_pages.clear()
 	if not link.begins_with("sword:"):
 		ui.on_meta_clicked(meta)
 		return
@@ -93,6 +101,40 @@ func _on_meta_clicked(meta) -> void:
 		if int(sword["uid"]) == int(link.substr(6)):
 			_show_sword_portrait(sword)
 			return
+
+
+## Follows a link into the Why Scroll, or steps back.
+func open_why(link: String) -> void:
+	if link == "why:back":
+		why_pages.pop_back()
+		if why_pages.is_empty():
+			_show_tab_again()
+	else:
+		why_pages.append(link)
+		_why_for = sim.selected.id if sim.selected != null else -1
+		_why_title = str(sim.info.get("title", ""))
+		body.text = ""
+	refresh()
+
+
+func _show_tab_again() -> void:
+	body.text = ""
+	body.scroll_to_line(0)
+
+
+## True while the panel is showing a page of the scroll instead of the tabs.
+func _showing_why(d) -> bool:
+	if why_pages.is_empty():
+		return false
+	if not sim.all_seeing or (d.id if d != null else -1) != _why_for or d == null and str(sim.info.get("title", "")) != _why_title:
+		why_pages.clear()
+		return false
+	var page: Dictionary = Why.page(sim, why_pages.back())
+	if page.is_empty():
+		why_pages.clear()
+		return false
+	_plain("[url=why:back][color=#d8b060]< Back[/color][/url]\n\n[b]%s[/b]\n\n%s" % [page.title, page.text])
+	return true
 
 
 func _show_sword_portrait(sword: Dictionary) -> void:
@@ -139,11 +181,14 @@ func refresh() -> void:
 		seeing_button.visible = false
 		name_label.text = sim.info["title"]
 		sub_label.text = sim.info["sub"]
-		_plain(sim.info["body"])
+		if not _showing_why(null):
+			_plain(sim.info["body"])
 		return
 	follow_button.set_pressed_no_signal(sim.follow)
 	seeing_button.visible = sim.mode.watch
 	seeing_button.set_pressed_no_signal(sim.all_seeing)
+	if not sim.mode.watch:
+		why_pages.clear()
 	if d == null:
 		portrait.visible = false
 		follow_button.visible = false
@@ -158,7 +203,8 @@ func refresh() -> void:
 		portrait.set_subject(d)
 		name_label.text = d.full_title()
 		sub_label.text = "%s, %d · %s" % [d.rank, d.age, d.hall]
-		_sheet(UnitSheet.tabs(sim, d, sim.all_seeing))
+		if not _showing_why(d):
+			_sheet(UnitSheet.tabs(sim, d, sim.all_seeing))
 	elif mode.is_player(d):
 		portrait.set_subject(d)
 		name_label.text = "%s (you)" % d.full_title()

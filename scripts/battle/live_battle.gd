@@ -10,13 +10,14 @@ extends RefCounted
 
 const R = preload("res://scripts/battle/atb_rules.gd")
 const Battle = preload("res://scripts/battle/atb_battle.gd")
+const Arena = preload("res://scripts/kungfu/arena.gd")
+const Story = preload("res://scripts/kungfu/story.gd")
 
 var combat                      # combat.gd: logging, the blow signal, the encounter
 var battle                      # atb_battle.gd
 var mode := "duel"              # "duel", "spar", "hunt"
 var real := {}                  # fighter id -> the real disciple or beast
 var _last_hp := {}              # fighter id -> hp at the last sync
-var _parts_seen := {}           # "<fighter id>/<part key>" -> true once its crippling reached the real body
 var _ev_seen := 0
 var _last_att := 0              # the attacker of the attack being resolved (for misses)
 
@@ -24,7 +25,11 @@ var _last_att := 0              # the attacker of the attack being resolved (for
 func _init(c, m: String, seed_value: int) -> void:
 	combat = c
 	mode = m
-	battle = Battle.new({"fighters": [], "mode": m, "terms": "any", "fire": false, "seed": seed_value})
+	var opts := {"fighters": [], "mode": m, "terms": "any", "fire": false, "seed": seed_value}
+	if c != null and c.sim != null and c.sim.get("map") != null:
+		opts.kungfu = Arena.of_map(c.sim, Vector2.ZERO, 0.0, 200.0)
+		opts.kungfu.real = true
+	battle = Battle.new(opts)
 	_ev_seen = battle.events.size()
 
 
@@ -43,6 +48,7 @@ static func disciple_fighter(d, side: String, T: Dictionary):
 	var f = R.make_disciple(spec, T)
 	R.bind_gear(f)
 	f.hp = maxf(1.0, roundf(f.max_hp * float(d.health())))
+	R.carry_limbs(f, d)
 	return f
 
 
@@ -81,6 +87,9 @@ func add(node, side: String):
 			battle.entrants[node.id] = true
 	battle.fighters.append(f)
 	real[f.id] = node
+	if battle.flow != null:
+		battle.flow.enter(f)
+		battle.flow.follow(f, node.tile)
 	_last_hp[f.id] = f.hp
 	battle.result = {}
 	return f
@@ -91,6 +100,11 @@ func drop(node) -> void:
 	var f = fighter_of(node)
 	if f != null and f.alive():
 		f.out = "fled"
+
+
+## The fight is done, one way or another: let people talk about it.
+func conclude() -> void:
+	Story.tell(combat.sim, battle)
 
 
 func side_alive(s: String) -> Array:
@@ -104,6 +118,12 @@ func over() -> bool:
 ## One game minute of fighting, then the result written back to the real fighters.
 func step_minute() -> void:
 	_aim_beasts()
+	if battle.flow != null:
+		battle.flow.watchers = Story.onlookers(combat.sim, battle)
+		for f in battle.fighters:
+			var n = real.get(f.id)
+			if f.alive() and n != null and is_instance_valid(n):
+				battle.flow.follow(f, n.tile)
 	# Someone Down for another reason (fire, a stray blow) is out of the fight.
 	for f in battle.fighters:
 		var n = real.get(f.id)
@@ -128,6 +148,8 @@ func step_minute() -> void:
 
 ## Writes the battle's damage, crippled limbs, broken parts and outcomes onto the real fighters.
 func sync() -> void:
+	if battle.flow != null:
+		battle.flow.arena.settle()
 	for f in battle.fighters:
 		var n = real.get(f.id)
 		if n == null or not is_instance_valid(n):
@@ -141,11 +163,7 @@ func sync() -> void:
 			continue
 		if lost > 0.0 and not n.is_down():
 			R.apply_wounds(f, n, lost, mode == "spar")
-		for p in f.parts:
-			var key := "%d/%s" % [f.id, p["key"]]
-			if (p["crippled"] or p["severed"]) and not _parts_seen.has(key) and p["kind"] in ["arm", "leg"] and n.has_method("hurt_limb"):
-				_parts_seen[key] = true
-				n.hurt_limb(str(p["key"]), 0.6 if p["severed"] else 0.35)
+		R.write_limbs(f, n)
 		if f.out in ["down", "dead"] and not n.is_down():
 			n.take_hit("cut" if mode != "spar" else "bruise", float(n.health()) + 0.05)
 		if f.out == "dead" and mode == "hunt" and not n.get("dead") and n.has_method("die"):
@@ -163,8 +181,9 @@ func sync() -> void:
 ## moments for the event feed.
 func _tell() -> void:
 	var evs: Array = battle.events
-	var log_kinds: Array = {"duel": ["crit", "cripple", "sever", "disarm", "out", "death"],
-		"hunt": ["cripple", "sever", "death"], "spar": []}.get(mode, [])
+	var log_kinds: Array = {"duel": ["crit", "cripple", "sever", "disarm", "out", "death", "fallen"],
+		"hunt": ["cripple", "sever", "death", "fallen", "splash", "slam"], "spar": []}.get(mode, [])
+	log_kinds += {"duel": ["splash", "slam", "exploit", "insight", "blade", "secret"], "hunt": ["blade", "secret"], "spar": ["splash"]}.get(mode, [])
 	while _ev_seen < evs.size():
 		var e: Dictionary = evs[_ev_seen]
 		_ev_seen += 1

@@ -134,10 +134,10 @@ func settle(j: Dictionary, state: String, known := true) -> void:
 	if state in ["kept","broken","betrayed"]:
 		sim.conversations.history.remember(a,b,state,"dusting the " + sim.map.room_name(j.room) if j.kind == "dust" else ("our secret meeting" if j.kind == "secret" else "helping me"))
 	if kept:
-		a.add_affection(b,0.04)
+		a.add_affection(b,0.04, "kept a promise to me")
 	elif state in ["broken","betrayed"]:
 		a.add_grudge(b,0.12 if state == "broken" else 0.3,"broke a promise")
-		a.add_affection(b,-0.06)
+		a.add_affection(b,-0.06, "broke a promise to me")
 	if j.kind != "secret":
 		sim.log_event("%s · %s · %s" % [b.short_name(),TASKS[j.kind],state],false)
 
