@@ -12,6 +12,9 @@ MANTIS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)
 if MANTIS not in sys.path:
     sys.path.insert(0, MANTIS)
 from mantis import materials as M  # noqa: E402
+_TOOLS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', 'tools', 'monster_builder'))
+sys.path.append(_TOOLS)
+from shared_materials import ruby as RUBY  # noqa: E402  (the approved, universal Ruby)
 import mantis_material_gallery as G  # noqa: E402
 
 SIZE, PIVOT, SCALE = (320, 304), (160, 240), 1.66
@@ -24,6 +27,10 @@ COATS = {
     'grey': ramp('1b1c1b 34352f 4f5047 6d6e61 8d8e7d aead99 aead99'),
     'golden': ramp('231709 4a300f 744c14 9e6c1c c48f2a e2b54a e2b54a'),
     'white': ramp('2a2a30 5d5e66 85868a aaaaa6 cbc9be e9e6d8 e9e6d8'),
+    'crimson': ramp('22080c 46101a 6c1a26 942833 b83c42 da5c58 da5c58'),
+    'azure': ramp('0a1524 152c48 204670 2f6496 4a86b8 74aed2 74aed2'),
+    'moss': ramp('11170f 232f1c 37492a 4e6638 6c8649 92aa62 92aa62'),
+    'violet': ramp('160f22 2c1f42 443064 5e4588 7c60aa a284c8 a284c8'),
 }
 SILVER_SADDLE = ramp('1b1c20 3a3d46 595e69 7b818c 9fa4ac c3c6c9 c3c6c9')
 SKINS = {
@@ -33,6 +40,8 @@ SKINS = {
     'pink': ramp('281719 512c2d 7a4543 a0625a c08173 dba393 dba393'),
     'blue': ramp('111a24 1f3447 2f4f68 436c88 5e8ca6 83afc2 83afc2'),
     'red': ramp('230a0a 4d1210 741c17 9c2b20 c0432f de6a49 de6a49'),
+    'pale': ramp('2e2220 5e4a42 8a7062 b09482 cfb5a0 e9d5bf e9d5bf'),
+    'green': ramp('101a12 223826 35563a 4b7650 68966a 8db888 8db888'),
 }
 NAIL = ramp('14100f 1c1716 332a27 4a3d37 80695c a99a80 a99a80')
 PLAIN = {
@@ -42,16 +51,19 @@ PLAIN = {
     'wood': ramp('1c100a 3a2313 58361c 784d26 9a6a35 bd8b4b bd8b4b'),
     'red_cloth': ramp('21090c 4a1015 721a1f 992729 bd3b34 d95a45 d95a45'),
     'blue_cloth': ramp('08131a 102a39 19435a 25607a 388097 58a4ae 58a4ae'),
+    'white_cloth': ramp('26262c 5a5a64 86868c aeada8 cfccc0 ebe8dc ebe8dc'),
+    'black_cloth': ramp('0b0b0e 15161b 202229 2c2f38 3c404b 535866 535866'),
+    'gold_cloth': ramp('241803 4c3307 76520b a17412 c9981f e8bd3c e8bd3c'),
     'ridge': ramp('101c33 1f3f70 2f5f9e 4a86c2 6fb0da 9fd6ea 9fd6ea'),
 }
 EYE_COLOURS = {'amber': ((128, 72, 26), (214, 140, 40)), 'brown': ((46, 28, 20), (110, 66, 36)), 'pale': ((90, 98, 96), (190, 204, 196)),
                'green': ((48, 70, 30), (132, 170, 60))}
 # surfaces that take a material, and what they are when left alone
-SLOTS = ('coat', 'mane', 'skin', 'nails', 'eyes', 'growth', 'horns', 'cloth', 'trim', 'blade', 'wood', 'iron', 'flame')
-DEFAULTS = {'growth': 'stone_slab', 'trim': 'gold', 'blade': 'silver', 'flame': 'living_flame'}
+SLOTS = ('coat', 'mane', 'skin', 'nails', 'eyes', 'growth', 'horns', 'cloth', 'trim', 'wood', 'flame', 'gi', 'belt', 'glove', 'cuff', 'guru')
+DEFAULTS = {'growth': 'stone_slab', 'trim': 'gold', 'flame': 'living_flame', 'guru': 'jade'}
 NATURAL_MATERIALS = ('gold', 'silver', 'bronze', 'jade', 'ruby', 'sapphire', 'amethyst', 'royal_sapphire', 'stone_slab', 'pure_ice')
 OWNER_SLOT = {'fur': 'coat', 'mane': 'mane', 'face': 'skin', 'skin': 'skin', 'ridge': 'skin', 'stripe': 'skin', 'iron': 'iron', 'hollow': 'skin', 'nail': 'nails',
-              'claw': 'nails', 'growth': 'growth', 'horn': 'horns', 'cloth': 'cloth', 'trim': 'trim', 'blade': 'blade',
+              'claw': 'nails', 'growth': 'growth', 'horn': 'horns', 'cloth': 'cloth', 'trim': 'trim', 'gi': 'gi', 'belt': 'belt', 'glove': 'glove', 'cuff': 'cuff', 'guru': 'guru',
               'wood': 'wood', 'flame': 'flame'}
 for _n in range(4):
     OWNER_SLOT[f'finger{_n}'] = 'skin'
@@ -65,41 +77,47 @@ def universal():
 def spec(**kw):
     """A full layer selection; anything not named takes the layer's first choice."""
     s = {k: v[0] for k, v in LAYERS.items()}
-    s.update(coat='umber', skin='slate', cloth='red_cloth', materials={})
+    s.update(coat='umber', skin='slate', mane='coat', cloth='red_cloth', gi='white_cloth', glove='red_cloth', materials={})
     for k, v in kw.items():
         assert k in s, k
         if k in LAYERS:
             assert v in LAYERS[k], (k, v)
         s[k] = v
+    assert s['coat'] in COATS and s['skin'] in SKINS and s['mane'] in (*COATS, 'coat'), s
     for k, v in s['materials'].items():
         assert k in SLOTS and (v in universal() or v in PLAIN), (k, v)
     return s
 
 
 def roll(rng, supernatural=False):
-    """A random ape. A natural roll uses only real-animal parts and pigments."""
+    """A random ape. A natural roll uses only real-animal parts and natural colours."""
     pick = lambda seq: seq[int(rng.integers(len(seq)))]
-    kw = dict(coat=pick(list(COATS)), skin=pick(list(SKINS)))
+    kw = dict(coat=pick(['umber', 'black', 'russet', 'grey', 'golden', 'white']), skin=pick(['slate', 'black', 'tan', 'pink', 'blue', 'red', 'pale']))
+    rare = {'hair': .6, 'beard': .2, 'moustache': .15, 'brows': .15, 'tail': .3, 'headwear': .25, 'neck': .25, 'waist': .15,
+            'outfit': .3, 'gloves': .15, 'horns': .45, 'aura': .3, 'growth': .2, 'arm_count': .15, 'saddle': .2}
     for layer, choices in LAYERS.items():
         if layer == 'stance':
             continue
         odd = SUPERNATURAL.get(layer, set())
         natural = [c for c in choices if c not in odd]
-        if layer in ('neck', 'waist', 'wrists', 'back', 'weapon', 'headwear', 'tail'):
-            kw[layer] = pick(natural) if rng.random() < .35 else natural[0]
-        else:
-            kw[layer] = pick(natural)
-        if supernatural and odd and rng.random() < .4:
+        kw[layer] = pick(natural) if rng.random() < rare.get(layer, 1.0) else natural[0]
+        if supernatural and odd and rng.random() < rare.get(layer, .4):
             kw[layer] = pick(sorted(odd))
+    kw['gi'] = pick(['white_cloth', 'red_cloth', 'blue_cloth', 'black_cloth', 'gold_cloth'])
+    kw['cloth'] = pick(['red_cloth', 'blue_cloth', 'gold_cloth'])
+    kw['glove'] = pick(['red_cloth', 'blue_cloth'])
     if supernatural:
-        kw['materials'] = {'coat': pick([m for m in universal() if m not in NATURAL_MATERIALS])}
-        if rng.random() < .6:
-            kw['materials']['eyes'] = pick(['ruby', 'sapphire', 'amethyst', 'gold', 'jade'])
+        everything = universal()
+        kw['materials'] = {'coat': pick(everything)}
+        if rng.random() < .5:
+            kw['materials']['skin'] = pick(everything)
     return spec(**kw)
 
 
 def shared(name, c, mask, tt, local, normal):
     """Colours for the masked pixels from the shared material library's own shader."""
+    if name == 'ruby':
+        return RUBY.PALETTE[RUBY.tone_slots(local[mask], None, tt[mask])]
     if name in M.INDEXED:
         slot = M.slots(name, tt[mask] + 1, local[mask], 'body', tuple(np.nonzero(mask)[::-1]))
         col = M.RAMPS[name][np.minimum(slot, 7)].copy()
@@ -119,11 +137,10 @@ def shared(name, c, mask, tt, local, normal):
 def render(s=None, facing='battle'):
     s = s or spec()
     model = build(s)
-    hard = {k for k, v in s['materials'].items() if v not in PLAIN}
-    if 'coat' in hard:                                   # a gem or metal ape is carved: shallower fur
+    if 'coat' in s['materials'] and s['materials']['coat'] not in PLAIN:                                   # a gem or metal ape is carved: shallower fur
         for p, own in zip(model['prims'], model['owner']):
             if own == 'fur':
-                p['pamp'] *= .5
+                p['pamp'] *= .35
     c = engine.capture(model['prims'], FACINGS[facing], SIZE, PIVOT, SCALE)
     cov = c['cov']
     names = np.array(model['owner'] + [''])
@@ -150,6 +167,21 @@ def render(s=None, facing='battle'):
     for dy, dx in ((0, 1), (1, 0)):
         other = np.roll(digit, (dy, dx), (0, 1))
         tt[cov & (digit > 0) & (other > 0) & (digit != other)] = 1
+
+    # the gi's open collar shows the chest beneath; its lapels and hems are a darker band
+    lapel = np.zeros(cov.shape, bool)
+    wear = own == 'gi'
+    if wear.any():
+        cam = c['cam']
+        ys, xs = np.mgrid[0:SIZE[1], 0:SIZE[0]]
+        hp = (((xs + .5 - cam.pivot[0]) / SCALE)[..., None] * cam.right + ((cam.pivot[1] - ys - .5) / SCALE)[..., None] * cam.up
+              + (np.where(cov, c['depth'], 0) - 400.0)[..., None] * cam.fwd)
+        cx, cy, cz = model['stance']['chest']
+        half = (hp[..., 1] - (cy - 13)) * .46
+        front = wear & (grp == 30) & (hp[..., 2] > cz + 4) & (hp[..., 1] < cy + 24)
+        opening = front & (np.abs(hp[..., 0]) < half)
+        lapel = front & ~opening & (np.abs(hp[..., 0]) < half + 3.2) & (half > -1.5)
+        own = np.where(opening, 'skin', own)
 
     ink = c['border'] | (c['crease'] & (grp != EYES))
     local, normal = c['loc'], c['normal']
@@ -184,15 +216,18 @@ def render(s=None, facing='battle'):
         if slot == 'mane' and name is None:
             name = s['materials'].get('coat')
         name = name or DEFAULTS.get(slot)
-        if name in PLAIN:
+        if slot in ('gi', 'glove') and name is None:
+            put(mask, PLAIN[s[slot]])
+            if slot == 'gi':
+                rgb[mask & lapel & ~ink] = PLAIN[s[slot]][np.clip(tt[mask & lapel & ~ink] - 2, 1, 5)]
+        elif name in PLAIN:
             put(mask, PLAIN[name])
         elif name:
             rgb[mask] = shared(name, c, mask, tt, local, normal)
-            edge = M.RAMPS[name][1] if name in M.INDEXED else G.P[M.ALIAS.get(name, name)][1]
+            edge = RUBY.PALETTE[0] if name == 'ruby' else M.RAMPS[name][1] if name in M.INDEXED else G.P[M.ALIAS.get(name, name)][1]
             rgb[mask & ink] = edge
         elif slot in ('coat', 'mane'):
-            pale = slot == 'mane' and s['head'] in ('old_sage', 'tamarin')     # white whiskers
-            put(mask, COATS['white' if pale else s['coat']])
+            put(mask, COATS[s['mane'] if slot == 'mane' and s['mane'] != 'coat' else s['coat']])
             put(mask & saddle, SILVER_SADDLE)
         elif slot == 'skin':
             put(mask & (own != 'ridge') & (own != 'stripe'), SKINS[s['skin']])
@@ -203,8 +238,10 @@ def render(s=None, facing='battle'):
             put(mask & (own == 'claw'), PLAIN['claw'])
         elif slot == 'horns':
             put(mask, PLAIN['horn'])
-        elif slot == 'iron':
-            put(mask, PLAIN['iron'])
+        elif slot == 'belt':
+            put(mask, PLAIN['black_cloth'])
+        elif slot == 'cuff':
+            put(mask, PLAIN['white_cloth'])
         elif slot == 'cloth':
             put(mask, PLAIN[s['cloth']])
         else:
@@ -228,7 +265,8 @@ def render(s=None, facing='battle'):
     # ---- eyes
     gem = s['materials'].get('eyes') or (s['eyes'] if s['eyes'] in ('sapphire', 'ruby') else None)
     if gem:
-        deep, iris, pupil = (tuple(int(v) for v in M.RAMPS[gem][i]) for i in (4, 6, 2))
+        cut = RUBY.PALETTE if gem == 'ruby' else M.RAMPS[gem][1:]
+        deep, iris, pupil = (tuple(int(v) for v in cut[i]) for i in (3, 5, 1))
     else:
         (deep, iris), pupil = EYE_COLOURS[s['eyes']], (24, 18, 16)
     e = cov & (own == 'eye')
@@ -250,9 +288,4 @@ def render(s=None, facing='battle'):
             if len(ys):
                 k = np.lexsort((xs, ys))[0]
                 rgb[ys[k], xs[k]] = (255, 244, 214)
-    third = cov & (own == 'eye3')
-    if third.any():
-        rgb[third] = iris
-        rgb[third & (np.abs(x) < .55)] = pupil
-        rgb[third & ink] = (30, 24, 22)
     return np.dstack([rgb, np.where(cov, 255, 0)]).astype(np.uint8)
