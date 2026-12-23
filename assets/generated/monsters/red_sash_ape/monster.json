@@ -1,0 +1,57 @@
+{
+ "game": {
+  "seed": 979190,
+  "base": "ape",
+  "name": "Red-Sash Ape",
+  "art": "monsters/red_sash_ape",
+  "id": "red_sash_ape",
+  "come": true
+ },
+ "builder": {
+  "id": "red_sash_ape",
+  "name": "Red-Sash Ape",
+  "come": true,
+  "game": {
+   "seed": 979190
+  },
+  "animal": "ape",
+  "chimera": false,
+  "spec": {
+   "head": "gorilla",
+   "eyes": "amber",
+   "body": "silverback",
+   "arms": "gorilla",
+   "hands": "knuckled",
+   "legs": "crouched",
+   "ears": "small",
+   "hair": "crest",
+   "beard": "none",
+   "moustache": "none",
+   "brows": "none",
+   "cheek_fur": "none",
+   "mouth": "none",
+   "eyewear": "none",
+   "jewellery": "none",
+   "horns": "none",
+   "headwear": "none",
+   "tail": "none",
+   "tufts": "none",
+   "aura": "none",
+   "growth": "none",
+   "outfit": "gi",
+   "back": "none",
+   "neck": "beads",
+   "waist": "none",
+   "marks": "none",
+   "gloves": "wraps",
+   "saddle": "none",
+   "arm_count": "two",
+   "coat": "russet",
+   "skin": "slate",
+   "mane": "coat",
+   "gi": "red_cloth",
+   "cloth": "white_cloth",
+   "glove": "white_cloth"
+  }
+ }
+}

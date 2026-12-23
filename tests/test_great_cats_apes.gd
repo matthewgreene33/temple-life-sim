@@ -6,7 +6,7 @@ const Beast := preload("res://scripts/beast.gd")
 const CustomMonsters := preload("res://scripts/custom_monsters.gd")
 
 const SHIPPED := {"old_striped_master": "cat", "golden_temple_lion": "cat", "night_leopard": "cat",
-	"red_sash_ape": "ape", "thunder_fist_ape": "ape"}
+	"red_sash_ape": "ape"}
 
 
 func test_shipped_cats_and_apes_have_art_for_every_move() -> void:

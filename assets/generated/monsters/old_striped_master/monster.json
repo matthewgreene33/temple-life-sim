@@ -1,0 +1,48 @@
+{
+ "game": {
+  "seed": 955433,
+  "base": "cat",
+  "name": "Old Striped Master",
+  "art": "monsters/old_striped_master",
+  "id": "old_striped_master",
+  "come": true
+ },
+ "builder": {
+  "id": "old_striped_master",
+  "name": "Old Striped Master",
+  "come": true,
+  "game": {
+   "seed": 955433
+  },
+  "animal": "cat",
+  "chimera": false,
+  "spec": {
+   "body": "tiger",
+   "legs": "tiger",
+   "skull": "tiger",
+   "build": "bengal",
+   "ruff": "smooth",
+   "ears": "round",
+   "eyes": "amber",
+   "eye_style": "slit",
+   "fangs": "none",
+   "tail": "long",
+   "mane": "none",
+   "horns": "none",
+   "brow": "none",
+   "neck": "none",
+   "back": "none",
+   "guards": "none",
+   "paws": "normal",
+   "aura": "none",
+   "marks": "king",
+   "coat": "bengal",
+   "belly": "white",
+   "stripes": "ink",
+   "pattern": "tiger",
+   "mane_colour": "auto",
+   "stance": "rest",
+   "cloth": "red_cloth"
+  }
+ }
+}
