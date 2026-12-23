@@ -215,7 +215,8 @@ func _process(delta: float) -> void:
 	beats.update(self, delta, counting, controlled and sim != null and not sim.replaying)
 	queue_redraw()
 	if controlled and (rescue_patient == null or is_dragging()) and rescuer == null:
-		sync_pos()
+		if path.is_empty():
+			sync_pos()   # frames never touch a walk the sim is making for them: a replay has no frames
 		position = pos
 
 
