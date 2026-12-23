@@ -88,7 +88,7 @@ func test_founders_day_runs_and_hosts_remember() -> void:
 
 
 func test_birthday_host_notices_who_came() -> void:
-	var sim = _start()
+	var sim = H.start(tree, SEED + 1)      # a day with no fire at party time: people stay clear of those
 	if sim == null:
 		return
 	var r = sim.rituals
