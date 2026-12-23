@@ -4,7 +4,7 @@ import os, sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tiger import paint as P  # noqa: E402
+from tiger import eyes, paint as P  # noqa: E402
 from tiger.anatomy import LAYERS, NATURE  # noqa: E402
 from tiger.motion import ANIMS, STANCES  # noqa: E402
 
@@ -53,6 +53,10 @@ for sp in ('cougar', 'cheetah', 'lion'):
         check(sp, 'battle', species=sp, materials={'coat': 'living_darkness'}, aura='orbs', back='crystals', anim=a, frame=n // 2)
 for stance in STANCES:
     check('fire', 'right', species='cheetah', materials={'coat': 'living_flame'}, stance=stance)
+# every eye style with a colour and a material, and shut mid-blink
+for style in eyes.STYLES:
+    check(style, eye_style=style, eyes='sapphire')
+    check(style, eye_style=style, materials={'eyes': 'jade'}, anim='idle', frame=ANIMS['idle'][0] - 1)
 # every universal material takes on stripes, coat and eyes without crashing
 for m in P.universal():
     check(m, materials={'stripes': m, 'coat': m, 'eyes': m})

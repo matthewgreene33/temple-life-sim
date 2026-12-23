@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from tiger import paint as P  # noqa: E402
+from tiger import eyes, paint as P  # noqa: E402
 from tiger.anatomy import NATURE  # noqa: E402
 
 BG, INK, MUTED, GOLD = (49, 57, 63), (242, 236, 220), (190, 196, 196), (226, 190, 110)
@@ -82,6 +82,7 @@ def main():
           (('tiger', 'tiger'), ('lion', 'tiger'), ('jaguar', 'rosettes'), ('cheetah', 'spots'), ('cougar', 'clouded'))]
           + [('gold stripes', full(materials=ruby, stripes='gold'))], 3)
     board(os.path.join(out, 'materials.png'), 'EVERY UNIVERSAL MATERIAL', [(m.replace('_', ' '), full(materials={'coat': m})) for m in P.universal()], 6, scale=2)
+    board(os.path.join(out, 'eyes.png'), 'EYE STYLES', [(n.replace('_', ' '), full(eye_style=n, eyes='gold' if n in eyes.NATURAL else 'amber')) for n in eyes.STYLES], 6, scale=2)
     board(os.path.join(out, 'dressed.png'), 'DRESSED', [(n, full(**kw)) for n, kw in DRESSED], 3)
     rng = np.random.default_rng(8)
     rolls = [(f'natural {i + 1}', full(**_kw(P.roll(rng)))) for i in range(6)]

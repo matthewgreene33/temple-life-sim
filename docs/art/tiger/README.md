@@ -31,3 +31,9 @@ together before marching. The same three lines would speed up the other creature
 Thunder, living fire, ice, plague, stone, thicket, living bone, mist and living darkness call the Great Ape's own effect
 functions (`tiger/effects.py`), so they look and move as they do on the Ape. The `flames`, `crystals`, `cloud` and
 `orbs` choices are the Ape's too.
+
+## Eyes
+
+`eye_style` is the shape and design (eight natural ones, plus the Great Tortoise's ten spirit designs drawn by its own
+code); `eyes` is the colour, or any universal material through `materials={'eyes': ...}`. A spirit design keeps its
+own colours unless a spirit colour or a material is chosen, which then recolours it.

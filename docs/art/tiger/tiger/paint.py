@@ -7,7 +7,7 @@ from ape import engine
 from ape import paint as AP
 from ape.anatomy import unit
 
-from . import anatomy as A
+from . import anatomy as A, eyes
 from .anatomy import LAYERS, SUPERNATURAL, EYE_AT, EYE_R, EYES, HEAD_SCALE
 from .motion import STANCES, ANIMS, pose, stance as moving
 
@@ -114,7 +114,7 @@ def roll(rng, supernatural=False, species=None):
             kw[layer] = pick(LAYERS[layer][1:])
     kw['cloth'] = pick(['red_cloth', 'blue_cloth', 'gold_cloth', 'green_cloth', 'saffron', 'black_cloth'])
     if supernatural:
-        kw.update(materials={'coat': pick(universal())}, stripes=pick(SPIRIT_MARKS), eyes=pick(SPIRIT_EYES), mane_colour='auto',
+        kw.update(materials={'coat': pick(universal())}, stripes=pick(SPIRIT_MARKS), eyes=pick(SPIRIT_EYES), eye_style=pick(['slit', 'slit', 'glow', *eyes.SPIRIT]), mane_colour='auto',
                   pattern=pick([p for p in PATTERNS if p != 'plain']))
         for part in rng.permutation(['body', 'legs', 'skull', 'ears', 'ruff'])[:int(rng.integers(3))]:
             kw[str(part)] = pick(LAYERS[str(part)])
@@ -505,33 +505,27 @@ def render(s=None, facing='battle'):
     rgb[split | (lip & (st['gape'] < 6))] = line
 
     gem = mats.get('eyes') or (s['eyes'] if s['eyes'] in A.EYES_SPIRIT else None)
+    cut = AP.eye_ramp(gem) if gem else None
     if gem:
-        cut = AP.eye_ramp(gem)
         deep, iris = (tuple(int(v) for v in cut[i]) for i in (2, 4))
     else:
         deep, iris = EYE_COLOURS[s['eyes']]
     e = cov & (own == 'eye')
     if e.any():
         sg = np.sign(hx)
-        u = (hx - sg * EYE_AT[0]) * sg / EYE_R[0]
-        v = (hy - EYE_AT[1]) / EYE_R[1]
-        v2 = v - .22 * u                                  # cat eyes tilt up toward the outer corner
+        big = model['eye_size']
+        u = (hx - sg * EYE_AT[0]) * sg / (EYE_R[0] * big)
+        v = (hy - EYE_AT[1]) / (EYE_R[1] * big)
         shut = st['blink'] > .5
-        almond = .60 * np.sqrt(np.clip(1 - (u * u) * .72, 0, 1))
-        open_ = e & (v2 < almond + .04) & (v2 > -almond - .16) & (not shut)
-        rgb[e] = (30, 16, 12)                             # the liner
-        rgb[open_] = deep
-        ball = (u + .06) ** 2 + ((v2 + .04) * 1.15) ** 2
-        rgb[open_ & (ball < .42)] = iris
-        rgb[open_ & (np.abs(u + .06) < .13 + .08 * (1 - np.abs(v2) * 1.6).clip(0, 1)) & (np.abs(v2 + .02) < .48)] = (14, 6, 6)
+        lit = eyes.shade(rgb, e, s['eye_style'], u, v, deep, iris, cut, c['light'], shut)
         # skin right round the eye goes dark too, so the eye reads on any coat
         rim = face_pix & cov & (own != 'eye') & (np.roll(e, 1, 0) | np.roll(e, -1, 0) | np.roll(e, 1, 1) | np.roll(e, -1, 1))
         rgb[rim] = (36, 20, 16)
         if shut:
-            rgb[e & (np.abs(v2 + .1) < .2)] = (90, 46, 26)
+            rgb[e & (np.abs(v - .22 * u + .1) < .2)] = (90, 46, 26)
         else:
             for half in (hx < 0, hx > 0):
-                yy, xx = np.nonzero(open_ & half & (ball < .42) & (v2 > .05))
+                yy, xx = np.nonzero(lit & half)
                 if len(yy):
                     k = np.lexsort((xx, yy))[0]
                     rgb[yy[k], xx[k]] = (255, 250, 222)

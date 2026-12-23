@@ -6,6 +6,7 @@ coordinates (same axes, origin at the middle of the skull)."""
 import numpy as np
 from tortoise.anatomy import Frame, rx, ry, rz
 from ape.anatomy import Sculpt, flow, unit, BACK
+from . import eyes
 
 V = lambda *a: np.array(a, float)
 I = np.eye(3)
@@ -264,7 +265,7 @@ class Head:
             self.cone(S, mat, grp, (x * a[0], a[1], a[2]), (x * b[0], b[1], b[2]), r1, r2, blend=blend, amp=amp)
 
 
-def skull(S, h):
+def skull(S, h, eye=1.0):
     b = h.ball
     dz, mw, md = h.muzzle
     c = h.cheek
@@ -272,7 +273,7 @@ def skull(S, h):
     for x in (-1, 1):
         b(S, 'fur', HEAD, (x * 6.6 * c, -2.8, 1.2), (7.2 * c, 6.8 * c, 6.8), blend=4, amp=.3)            # cheeks
         h.cone(S, 'fur', HEAD, (x * 10.0, 4.6, 6.0), (x * 3.0, 4.8, 10.6), 2.2, 2.5, blend=1.6)          # heavy brow
-        b(S, 'eye', EYES, (x * EYE_AT[0], EYE_AT[1], EYE_AT[2]), tuple(EYE_R))
+        b(S, 'eye', EYES, (x * EYE_AT[0], EYE_AT[1], EYE_AT[2]), tuple(EYE_R * eye))
     h.cone(S, 'fur', HEAD, (0, 3.4, 8.0), h.m(0, -1.0, 13.6), 3.7, 3.5 * mw, blend=3)                     # nose bridge
     for x in (-1, 1):
         b(S, 'muzzle', FACE, h.m(x * 3.4, -5.0, 11.6), (4.8 * mw, 3.9 * md, 4.6), blend=1.4)             # whisker pads
@@ -720,11 +721,11 @@ EYES_PLAIN = ('amber', 'gold', 'green', 'ice', 'copper', 'blind')
 EYES_SPIRIT = ('ruby', 'sapphire', 'topaz', 'amethyst')
 
 LAYERS = {
-    'species': list(NATURE), 'body': list(FRAMES_OF), 'legs': list(LEGS), 'skull': list(SKULLS), 'build': list(BUILDS), 'ruff': list(RUFFS), 'ears': list(EARS), 'eyes': [*EYES_PLAIN, *EYES_SPIRIT], 'fangs': list(FANGS),
+    'species': list(NATURE), 'body': list(FRAMES_OF), 'legs': list(LEGS), 'skull': list(SKULLS), 'build': list(BUILDS), 'ruff': list(RUFFS), 'ears': list(EARS), 'eyes': [*EYES_PLAIN, *EYES_SPIRIT], 'eye_style': list(eyes.STYLES), 'fangs': list(FANGS),
     'tail': list(TAILS), 'mane': list(MANES), 'horns': list(HORNS), 'brow': list(BROWS), 'neck': list(NECKS), 'back': list(BACKS),
     'guards': list(GUARDS), 'aura': list(AURAS), 'marks': ['none', 'king', 'scar', 'war_paint', 'ink_seal'],
 }
-SUPERNATURAL = {'eyes': set(EYES_SPIRIT), 'tail': {'twin'}, 'mane': {'sage', 'curls', 'flowing'}, 'horns': {'jade_horn', 'ox', 'antlers', 'demon'},
+SUPERNATURAL = {'eyes': set(EYES_SPIRIT), 'eye_style': {'glow', *eyes.SPIRIT}, 'tail': {'twin'}, 'mane': {'sage', 'curls', 'flowing'}, 'horns': {'jade_horn', 'ox', 'antlers', 'demon'},
                 'brow': {'third_eye', 'talisman', 'jewel', 'circlet'}, 'back': {'crystals', 'flames'}, 'aura': {'cloud', 'orbs', 'pearl'}, 'fangs': {'tusks', 'saber'}}
 
 
@@ -751,7 +752,7 @@ def build(spec, st):
         leg(S, st, i, B, False)
     tail(S, st, B, spec['tail'], tail_rad)
     h = Head(st, q)
-    skull(S, h)
+    skull(S, h, eyes.size(spec['eye_style']))
     RUFFS[spec['ruff']](S, h)
     EARS[spec['ears']](S, h)
     for table, key in ((FANGS, 'fangs'), (HORNS, 'horns'), (BROWS, 'brow')):
@@ -763,4 +764,4 @@ def build(spec, st):
         if table[spec[key]]:
             table[spec[key]](S, st, B)
     veils = effects.living(S, st, B, mats)
-    return dict(veils=veils, phase=B['phase'], prims=S.prims, owner=S.owner, head=h.F, head_scale=h.scale, muzzle=h.muzzle, stance=st)
+    return dict(eye_size=eyes.size(spec['eye_style']), veils=veils, phase=B['phase'], prims=S.prims, owner=S.owner, head=h.F, head_scale=h.scale, muzzle=h.muzzle, stance=st)
