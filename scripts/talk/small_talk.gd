@@ -20,7 +20,7 @@ const LISTS := {"is": "is", "does": "does", "did": "did", "want": "want", "cause
 const NEEDS_THING := ["like", "better", "does", "cause", "blame"]
 const CAN_NOT := ["is", "like", "better", "feel", "does", "did", "want", "there", "blame"]
 const LIFE := {"home": "home", "work": "work", "training": "training", "health": "health", "rest": "rest",
-	"last_night": "rest", "food": "food", "faith": "faith", "hall": "hall", "wants": "wants", "next": "work"}
+	"last_night": "rest", "food": "food", "faith": "faith", "hall": "hall", "wants": "wants", "next": "work", "awake": "rest"}
 
 var sim
 
@@ -59,7 +59,7 @@ static func plural(words: String) -> String:
 	var bare := words.trim_prefix("a ").trim_prefix("an ")
 	if bare == words:
 		return words
-	return bare + ("es" if bare.right(1) in ["o", "s"] else "s")
+	return bare + ("es" if bare.right(1) in ["o", "s"] or bare.right(2) in ["sh", "ch"] else "s")
 
 
 ## One text for each subject, so books can be kept about it. Saves turn 3 into 3.0, hence the int.

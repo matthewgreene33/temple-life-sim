@@ -112,7 +112,7 @@ func _cut_in(b) -> void:
 	for s in talks.duplicate():
 		if b.id in [s.opener, s.other]:
 			talks.erase(s)
-			outcome.close(s)
+			_part(s)
 			_release(sim.by_id.get(s.opener))
 			_release(sim.by_id.get(s.other))
 
@@ -628,10 +628,22 @@ func finish() -> void:
 				if h.idea.get("act", {}).get("a", "") == "favour":
 					sim.mode.favours._decline(h.idea.act.f)
 				other.add_affection(p, -0.01)
-	outcome.close(active, was)
+	_part(active, was)
 	for id in [active.opener, active.other] + active.get("joined", []):
 		_release(sim.by_id.get(id))
 	active = {}
+
+
+## A talk is more than its lines. One that both enjoyed brings people closer than any single remark,
+## and one where nothing they said pleased the other leaves a taste as well.
+func _part(s: Dictionary, was := {}) -> void:
+	var a = sim.by_id.get(s.opener)
+	var b = sim.by_id.get(s.other)
+	var how: int = opinions.how_it_went(s)
+	if was.is_empty() and how != 0:
+		was = outcome.before(s, a, b, [])
+	opinions.talk_over(a, b, s, how)
+	outcome.close(s, was, {1: "a good talk", -1: "a talk that went nowhere good"}.get(how, ""))
 
 
 func _release(d) -> void:
@@ -703,7 +715,7 @@ func step() -> void:
 		var b = sim.by_id.get(s.other)
 		if s.get("over", false) or s.pending.is_empty() or not _able(a, s) or not _able(b, s) or _distance(a, b) > 4 or s.log.size() > 13:
 			talks.erase(s)
-			outcome.close(s)
+			_part(s)
 			_release(a)
 			_release(b)
 			continue

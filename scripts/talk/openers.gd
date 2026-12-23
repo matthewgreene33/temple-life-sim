@@ -7,6 +7,7 @@ const Data = preload("res://scripts/talk/talk_data.gd")
 var sim
 var last := {}        # speaker -> listener -> intent of their last opener, so they vary
 var spoke_day := {}   # speaker -> listener -> day they last greeted
+var hearts := {}      # speaker -> listener -> day they last spoke of love, so a no is left alone for a while
 
 
 func _init(world) -> void:
@@ -27,14 +28,29 @@ static func one(idea: Dictionary, tone := 0, volume := 1) -> Dictionary:
 
 ## Finds the first line that makes sense and can really be said. {} when there is nothing.
 func line_for(a, b, s: Dictionary) -> Dictionary:
+	var night := _night()
+	var warm: float = float(_rel(a, b).affection) - float(_rel(a, b).grudge)
 	for list in [business(a, b), private_matters(a, b), idle(a, b)]:
 		for l in list:
+			if night and not l.is_empty() and not _whispered(l, warm):
+				continue   # it can wait until the Bell
 			if _fine(l, a, b, s):
 				return _greet(l, a, b) if s.log.is_empty() else l
 	if not s.log.is_empty():
 		return {}
 	var plain := one({"i": "greet", "warmth": _c().answers.warmth(a, b)})
 	return plain if _fine(plain, a, b, s) else {}
+
+
+## After the last bell and before the first, when most people sleep.
+func _night() -> bool:
+	var m: float = sim.minute_of_day()
+	return m >= 1290.0 or m < 270.0
+
+
+## Can anybody else hear them talk quietly?
+func _alone(a, b) -> bool:
+	return not sim.cast.any(func(o): return o != a and o != b and _c().hearing.can_hear(o, a, 1))
 
 
 func _fine(l: Dictionary, a, b, s: Dictionary) -> bool:
@@ -61,6 +77,8 @@ static func _core(d: Dictionary) -> String:
 
 func _greet(l: Dictionary, a, b) -> Dictionary:
 	last.get_or_add(a.id, {})[b.id] = l.ideas[0].i
+	if l.ideas[0].i == "declare":
+		hearts.get_or_add(a.id, {})[b.id] = sim.day()
 	var fresh: bool = spoke_day.get(a.id, {}).get(b.id, 0) != sim.day()
 	spoke_day.get_or_add(a.id, {})[b.id] = sim.day()
 	if fresh and _c().rng.randf() < 0.7 and l.ideas.size() < 3 and a.tv("sociability") > 0.55 and l.ideas[0].i in ["ask", "request", "invite", "inform", "bargain", "story", "advice"]:
@@ -167,7 +185,7 @@ func private_matters(a, b) -> Array:
 	if crush != null and c.pieces.grown(a, crush) and _once(a, "heart:%d" % b.id):
 		var bold: float = a.tv("courage") * 0.6 + a.tv("sociability") * 0.4
 		if crush == b and warm > 0.0:
-			if warm > 0.35 and bold > 0.55:
+			if warm > 0.35 and bold > 0.55 and not _night() and _alone(a, b) and today - int(hearts.get(a.id, {}).get(b.id, -9)) >= 4:
 				out.append(one({"i": "declare", "how": ["plain", "poem", "hint"][posmod(a.id, 3)]}, 1, 0 if c._distance(a, b) <= 1 else 1))
 			elif bold > 0.4:
 				out.append(one({"i": "invite", "outing": {"a": "dinner"}, "because": "love"}, 1))
@@ -212,10 +230,13 @@ func idle(a, b) -> Array:
 	var c = _c()
 	var r := _rel(a, b)
 	var warm: float = float(r.affection) - float(r.grudge)
+	var night := _night()
 	var bag := []    # [weight, line]
 	var put := func(w: float, l: Dictionary) -> void:
-		if w > 0.0 and not l.is_empty():
+		if w > 0.0 and not l.is_empty() and (not night or _whispered(l, warm)):
 			bag.append([w * (0.25 if last.get(a.id, {}).get(b.id, "") == l.ideas[0].i else 1.0), l])
+	if night:
+		put.call(1.2 * a.tv("curiosity") + 0.5, one({"i": "ask", "topic": {"on": "person", "who": b.id, "ask": "awake"}}))
 	# Company that both would enjoy.
 	if c.threads.can_invite(a, b) and a.tv("sociability") >= 0.5 and warm >= 0.1:
 		var times: Array = c.threads.open_times(a, b)
@@ -306,6 +327,14 @@ func idle(a, b) -> Array:
 				bag.erase(e)
 				break
 	return out
+
+
+## What people say to each other when the lamps are out: little, and only friends open up.
+func _whispered(l: Dictionary, warm: float) -> bool:
+	match str(l.ideas[0].i):
+		"ask": return l.ideas[0].topic.get("ask", "") in ["awake", "rest", "health"]
+		"share", "comfort", "encourage", "advice": return warm > 0.35
+	return l.ideas.any(func(d): return d.has("behalf") or str(d.get("claim", {}).get("key", "")).get_slice(":", 0) in ["care", "errand"])
 
 
 # ---------------------------------------------------------------- special meetings

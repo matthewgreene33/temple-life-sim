@@ -11,6 +11,8 @@ extends RefCounted
 
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Small = preload("res://scripts/talk/small_talk.gd")
+const PLEASED := ["liked", "agrees", "injoke", "convinced", "crush"]
+const UPSET := ["caught", "not_there", "insulted", "overstep", "misquoted", "innocent", "seen_through", "differs"]
 const SWAY := 0.12       # how far one remark moves somebody's taste when they had none
 
 var sim
@@ -19,6 +21,7 @@ var swayed := {}         # person -> "subject|thought" -> how far, -1 to 1
 var spread := {}         # person -> [{s, think, from, told: []}] things worth passing on
 var jokes := {}          # "3:8" -> [{s, think, by, times, day}]
 var nicks := {}          # person -> {somebody: {nick, from}} what they call people
+var good_talks := {}     # "3:8" -> [day, how many whole talks left a mark that day]
 var vows := {}           # listener -> speaker -> event -> {suppose, would, day, raised}
 
 
@@ -431,6 +434,69 @@ static func _event_key(e: Dictionary) -> String:
 
 
 # ---------------------------------------------------------------- how it lands
+
+## 1 when both enjoyed the whole of it, -1 when neither did, 0 for everything between.
+## It takes at least two lines from each: a nod in passing is not a conversation.
+func how_it_went(s: Dictionary) -> int:
+	var felt := {s.opener: 0, s.other: 0}
+	var lines := {s.opener: 0, s.other: 0}
+	for rec in s.log:
+		if not felt.has(rec.to) or not lines.has(rec.speaker):
+			continue
+		lines[rec.speaker] += 1
+		for ctx in rec.get("heard", {}).get(rec.to, []):
+			if PLEASED.any(func(k): return ctx.get(k, false)):
+				felt[rec.to] += 1
+			elif UPSET.any(func(k): return ctx.get(k, false)):
+				felt[rec.to] -= 1
+		for d in rec.line.ideas:
+			if d.i in ["thank", "accept", "praise", "comfort", "encourage", "share"] or d.get("too", false):
+				felt[rec.to] += 1
+			elif d.i in ["insult", "mock", "walk_away", "accuse", "blame"]:
+				felt[rec.to] -= 1
+	if mini(lines[s.opener], lines[s.other]) < 2:
+		return 0
+	if mini(felt[s.opener], felt[s.other]) >= 1 and felt[s.opener] + felt[s.other] >= 3:
+		return 1
+	return -1 if maxi(felt[s.opener], felt[s.other]) <= -1 else 0
+
+
+## What a whole talk leaves behind. The third good one in a day adds little.
+func talk_over(a, b, s: Dictionary, how: int) -> void:
+	if how == 0 or a == null or b == null:
+		return
+	var k := _pair(a.id, b.id)
+	var row: Array = good_talks.get(k, [0, 0])
+	var today: int = row[1] if row[0] == sim.day() else 0
+	good_talks[k] = [sim.day(), today + 1]
+	for two in [[a, b], [b, a]]:
+		var d = two[0]
+		var o = two[1]
+		d.add_affection(o, (0.05 if how > 0 else -0.03) / (1.0 + today))
+		if how > 0:
+			d.mind.needs.social = maxf(0.0, float(d.mind.needs.social) - 0.1)
+			if today == 0:
+				var about = _most_about(s)
+				d.mind.remember("%s and I had a good talk%s." % [o.short_name(), "" if about == null else " about " + str(_small()._name(about, d, o))], 0.35, [], [about] if about is String and Small.is_taste(about) else [], [o.id], 0.3)
+
+
+## The subject that came up the most, or null.
+func _most_about(s: Dictionary):
+	var seen := {}
+	var best = null
+	var most := 0
+	for rec in s.log:
+		for d in rec.line.ideas:
+			var subj = _small().subject_of(d)
+			if subj == null or Small.is_person(subj):
+				continue
+			var k := Small.key(subj)
+			seen[k] = int(seen.get(k, 0)) + 1
+			if seen[k] > most:
+				most = seen[k]
+				best = subj
+	return best
+
 
 func _notes(li, who: int, s) -> Dictionary:
 	return heard.get_or_add(li.id, {}).get_or_add(who, {}).get_or_add(Small.key(s), {"s": s, "day": 0, "said": {}})

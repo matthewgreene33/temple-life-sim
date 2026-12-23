@@ -111,14 +111,14 @@ func _learn(note: Dictionary, id: int, text: String) -> void:
 
 # ---------------------------------------------------------------- writing it down
 
-## The conversation is over. was is a last look from before anything that leaving did.
-func close(s: Dictionary, was := {}) -> void:
+## The conversation is over. was is a last look from before anything that ending it did, and why says what.
+func close(s: Dictionary, was := {}, why := "") -> void:
 	if not notes.has(s.get("id", -1)):
 		return
 	var note: Dictionary = notes[s.id]
 	notes.erase(s.id)
 	for id in was:
-		_compare(note, int(id), was[id], {})
+		_compare(note, int(id), was[id], {"why": why if why != "" else "being left without an answer"})
 	var talkers: Array = ([s.opener, s.other] + s.get("joined", [])).filter(func(id): return sim.by_id.has(id))
 	var lines := []
 	for id in talkers:
@@ -157,7 +157,9 @@ func _move(id: int, to: int, row: Dictionary, quote: bool) -> String:
 			parts.append("%s (%s)" % [f[1 if v > 0.0 else 2] % _name(to), _signed(v)])
 	var text: String = " and ".join(PackedStringArray(parts)) if not parts.is_empty() else "ends up feeling the same about %s" % _name(to)
 	if row.why.is_empty():
-		return text + ", for being left without an answer"
+		return text
+	if row.why.has("why"):
+		return text + ", for " + row.why.why
 	if not quote:
 		return text
 	text += ", mostly because %s said %s" % [_name(row.why.speaker), _quote(str(row.why.text).trim_suffix("."))]

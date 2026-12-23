@@ -132,7 +132,7 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 		"wants":
 			var person = sim.by_id.get(int(c.who))
 			var dream: String = person.mind.ambition.get("name", "something big") if person != null else "something big"
-			s = "%s %s: %s" % [who, "do not want this" if neg else "want one thing this Season", dream.to_lower().trim_suffix(".")]
+			s = "%s %s: %s" % [who, "do not want this" if neg else "want one thing this Season", (dream.left(1).to_lower() + dream.substr(1)).trim_suffix(".")]
 		"loves":
 			s = ("%s have no feelings for %s" if neg else "%s have a crush on %s") % [who, name(int(c.get("to", -1)), sp, li)]
 		"will":
@@ -319,6 +319,8 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it[d.get("warmth", "plain")]
 	elif d.i == "reject":
 		rows = it[d.get("how_gently", "plain")]
+	elif d.i == "refuse" and d.get("reason", "") == "private":
+		rows = it["private"]
 	elif d.i == "goodbye" and d.has("meet_again"):
 		rows = it.meet
 	elif d.i in ["chat", "would"]:
@@ -347,7 +349,7 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 			text = {"warm": "With my whole heart, " + cap_low(text), "cold": "Hmph. " + text}.get(d.warmth, text)
 		if d.has("condition"):
 			text += " But only if you %s." % action(d.condition, li, sp, sp, li)
-		if d.has("reason"):
+		if d.has("reason") and not (d.i == "refuse" and d.reason == "private"):   # that one is the whole answer
 			text += " " + cap(vary(Data.row("reasons", d.reason).words)) + "."
 	elif d.has("reason") and d.i != "justify":
 		text += " " + cap(vary(Data.row("reasons", d.reason).words)) + "."

@@ -478,6 +478,8 @@ func private(p, sp, t: Dictionary) -> bool:
 	if int(t.get("topic", {}).get("who", -1)) == p.id:
 		if ask in ["loves", "secrets"]:
 			return near < 0.45 - 0.2 * (1.0 - p.tv("loyalty"))
+		if ask == "awake":
+			return near < 0.1 and not str(_c().facts.self_fact(p, "awake").text).begins_with("nothing")
 		if ask in ["wants", "home"]:
 			return near < 0.0
 		if ask == "last_night":
@@ -712,7 +714,7 @@ func _about_line(p, sp, t: Dictionary, q: Dictionary, s: Dictionary) -> Dictiona
 		"more": return _say({"p": "stock", "what": "said"})
 		"hint": return _say({"p": "stock", "what": "easy"})
 		"threat": return _say({"p": "stock", "what": "agree"}) if said.i == "threaten" else {"i": "justify", "reason": "friend" if float(p.rel_to(sp.id).affection) > 0.1 else "temple"}
-		"catch": return _say({"p": "stock", "what": "nothing"})
+		"catch": return _say({"p": "stock", "what": "no_catch"})
 		"why", "care":
 			if said.i == "chat":
 				return _c().opinions.because(p, sp, said, s)
@@ -800,6 +802,8 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 		return ["thank", "pull_away"]   # they have already opened up
 	if t.i == "ask" and t.topic.get("ask", "") == "hint":
 		return ["give_hint"]
+	if t.i == "thank" and t.has("re") and _c().target_of(s, t.re).get("i", "") in ["praise", "comfort", "encourage"]:
+		return ["meant_it", "nod"]   # thanked for words, not for work
 	if t.i == "gesture" and t.gesture in ["nod", "shrug", "laugh", "groan", "blush"]:
 		return []
 	if t.i == "greet" and s.log.any(func(r): return r.speaker == p.id and r.line.ideas.any(func(d): return d.i == "greet")):
@@ -835,7 +839,8 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 			return ["sympathy", "nod", "ask_subject", "chat_back"]
 		if str(c.get("key", "")).begins_with("me:") or c.p in ["feels", "wants", "is"]:
 			var bad: bool = token("their_trouble", p, sp, t, s) != null
-			return (["sympathize", "sympathy", "nod"] if bad else ["rejoice", "noted", "nod"]) + ["ask_subject", "ask_subject2", "chat_back"] + (["doubt"] if _c().facts.knows(p, c) <= -0.6 else [])
+			var plain: bool = str(c.get("key", "")).get_slice(":", 2) in ["home", "hall", "training", "next"]   # nothing to be glad about
+			return (["sympathize", "sympathy", "nod"] if bad else (["noted", "nod"] if plain else ["rejoice", "noted", "nod"])) + ["ask_subject", "ask_subject2", "chat_back"] + (["doubt"] if _c().facts.knows(p, c) <= -0.6 else [])
 	return ["thank", "doubt", "who_said", "knew", "shrug", "noted"]
 
 
