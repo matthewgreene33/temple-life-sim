@@ -14,6 +14,9 @@ const FocusDetails = preload("res://scripts/render/focus_details.gd")
 
 const C := Vector3(1.0, 0.0, 0.5)
 const SPRING_LIFT := 0.5
+## The room a Focus has: nothing the parts add up to may stick out of this.
+const ROOM_HALF_WIDTH := 1.45
+const ROOM_HEIGHT := 3.15
 
 const STONE := Color(0.50, 0.49, 0.47)
 const STONE_DARK := Color(0.30, 0.29, 0.29)
@@ -57,6 +60,7 @@ func _ready() -> void:
 	if not has_method(build):
 		build = "_build_buddha"
 	call(build)
+	_build_backdrop()
 	# The model so far is the Focus proper; what surrounds it stays level when it leans.
 	var model := Node3D.new()
 	model.name = "Model"
@@ -69,13 +73,14 @@ func _ready() -> void:
 	_commit(model, _paint, _material(0.0, 0.85))
 	_commit(model, _metal, _material(0.45, 0.42))
 	_commit(model, _glow, _glow_material())
+	_fit(model)
 	_paint = _begin()
 	_metal = _begin()
 	_glow = _begin()
 	FocusDetails.add(self)
 	if askew:
-		model.position = Vector3(1.0, 0, 0.5) - Basis(Vector3.BACK, 0.07) * Vector3(1.0, 0, 0.5)
-		model.rotation.z = 0.07
+		var lean := Basis(Vector3.BACK, 0.07)
+		model.transform = Transform3D(lean, C - lean * C) * model.transform
 	_commit(self, _paint, _material(0.0, 0.85))
 	_commit(self, _metal, _material(0.45, 0.42))
 	_commit(self, _glow, _glow_material())
@@ -174,6 +179,7 @@ func _build_buddha() -> void:
 		for s in [-1.0, 1.0]:
 			_ball(_paint, h + Vector3(s * 0.075, 0.0, 0.20), Vector3(0.03, 0.022, 0.012), IVORY)
 	_box(_paint, h + Vector3(-0.045, -0.10, 0.188), Vector3(0.09, 0.02, 0.012), Color(0.60, 0.20, 0.14))
+	build *= Vector3(_vary("girth", 0.9, 1.1), _vary("height", 0.92, 1.1), 1.0)
 	_part_end(part, C + Vector3(0, y, 0), build)
 	var hc := C + Vector3(0, y + 1.02 * build.y, -0.32)
 	_buddha_halo(_pick("halo"), hc, gold)
@@ -286,8 +292,10 @@ func _build_sword() -> void:
 	var part := _part_begin()
 	var g := _sword_blade(_pick("blade"), tip)
 	_sword_hilt(_pick("guard"), g)
-	_part_end(part, tip, Vector3.ONE, lean)
-	var hold := tip + Vector3(0, 1.13, 0).rotated(Vector3.BACK, lean)
+	var size := Vector3(_vary("blade_wide", 0.7, 1.45), _vary("blade_long", 0.8, 1.15), 1.0)
+	lean *= _vary("lean", 0.4, 1.8)
+	_part_end(part, tip, size, lean)
+	var hold := tip + Vector3(0, 1.13 * size.y, 0).rotated(Vector3.BACK, lean)
 	match _pick("bind"):
 		0, 1:
 			for z in ([0.28] if _pick("bind") == 0 else [0.34, -0.30]):
@@ -297,7 +305,7 @@ func _build_sword() -> void:
 					_box(_metal, a + Vector3(-0.05, -0.2, -0.05), Vector3(0.1, 0.26, 0.1), BRONZE)
 		2:
 			for i in 5:
-				var at := tip + Vector3(0, 0.30 + i * 0.17, 0).rotated(Vector3.BACK, lean)
+				var at := tip + Vector3(0, (0.30 + i * 0.17) * size.y, 0).rotated(Vector3.BACK, lean)
 				_torus(_paint, at, 0.17, 0.022, _silk, Vector3(sin(i * 1.3) * 0.3, 1, 0.1).normalized())
 			for s in [-1.0, 1.0]:
 				_tube(_paint, [hold, hold + Vector3(s * 0.45, -0.35, 0.18), hold + Vector3(s * 0.52, -0.85, 0.24)], [0.015, 0.03, 0.05], _silk, 5)
@@ -322,7 +330,7 @@ func _sword_blade(style: int, tip: Vector3) -> Vector3:
 			var secs: Array = []
 			for i in 7:
 				var u := i / 6.0
-				secs.append([tip + Vector3(0.34 * pow(1.0 - u, 2.0), u * 1.25, 0), lerpf(0.13, 0.09, u)])
+				secs.append([tip + Vector3(_vary("curve", 0.18, 0.55) * pow(1.0 - u, 2.0), u * 1.25, 0), lerpf(0.13, 0.09, u)])
 			_slab(_metal, secs, 0.045, steel)
 			for i in 6:
 				_tube(_glow, [secs[i][0] + Vector3(0, 0, 0.05), secs[i + 1][0] + Vector3(0, 0, 0.05)], [0.012, 0.012], shine, 5)
@@ -330,7 +338,7 @@ func _sword_blade(style: int, tip: Vector3) -> Vector3:
 			var secs: Array = []
 			for i in 11:
 				var u := i / 10.0
-				secs.append([tip + Vector3(sin(u * PI * 5.0) * 0.07 * (1.0 - u * 0.5), u * 1.25, 0), 0.11])
+				secs.append([tip + Vector3(sin(u * PI * _vary("waves", 3.0, 8.0)) * _vary("ripple", 0.04, 0.10) * (1.0 - u * 0.5), u * 1.25, 0), 0.11])
 			_slab(_metal, secs, 0.045, steel)
 			for i in 10:
 				_tube(_glow, [secs[i][0] + Vector3(0, 0, 0.05), secs[i + 1][0] + Vector3(0, 0, 0.05)], [0.012, 0.012], Color(1.0, 0.62, 0.25), 5)
@@ -404,6 +412,7 @@ func _build_lamp() -> void:
 			_box(_paint, C + Vector3(-0.28, 1.19, -0.28), Vector3(0.56, 0.12, 0.56), STONE_DARK)
 		_:
 			_lathe(_metal, C + Vector3(0, 0.45, 0), [[0.44, 0.0], [0.20, 0.14], [0.11, 0.34], [0.20, 0.46], [0.10, 0.58], [0.12, 0.72], [0.30, 0.84]], BRONZE, 14)
+	var part := _part_begin()
 	var oil := 1.455
 	match _pick("bowl"):
 		1:   # wide dish
@@ -421,11 +430,14 @@ func _build_lamp() -> void:
 		_:
 			_lotus(C + Vector3(0, 1.22, 0), 0.52, 0.34, BRONZE, GOLD)
 			_lathe(_metal, C + Vector3(0, 1.28, 0), [[0.20, 0.0], [0.46, 0.14], [0.50, 0.24], [0.43, 0.24], [0.36, 0.17], [0.0, 0.17]], GOLD_DARK, 16)
+	_part_end(part, C + Vector3(0, 1.28, 0), Vector3(_vary("bowl_wide", 0.78, 1.25), _vary("bowl_deep", 0.75, 1.3), 1.0))
+	oil = 1.28 + (oil - 1.28) * _vary("bowl_deep", 0.75, 1.3)
 	_lathe(_glow, C + Vector3(0, oil, 0), [[0.30, 0.0], [0.0, 0.012]], Color(0.75, 0.40, 0.08), 16)   # the oil
 	var flame := C + Vector3(0, oil, 0)
-	_flame(flame, 0.42)
-	for i in 4:
-		var a := TAU * i / 4.0 + PI / 4.0
+	_flame(flame, _vary("flame", 0.32, 0.55))
+	var wicks := int(_vary("wicks", 2.0, 8.99))
+	for i in wicks:
+		var a := TAU * i / wicks + PI / 4.0
 		_flame(flame + Vector3(cos(a) * 0.24, -0.02, sin(a) * 0.24), 0.18)
 	match _pick("tier"):
 		1:
@@ -473,7 +485,7 @@ func _build_pearl() -> void:
 		return
 	var hide: Color = [Color(0.16, 0.52, 0.38), Color(0.86, 0.85, 0.80), Color(0.16, 0.15, 0.18), GOLD, Color(0.66, 0.10, 0.08)][_pick("dragon")]
 	var trim := GOLD_DARK if _pick("dragon") != 3 else LACQUER
-	var turns: float = [2.25, 3.5, 1.15][_pick("coil")]
+	var turns: float = [2.25, 3.5, 1.15][_pick("coil")] + _vary("turns", -0.3, 0.5)
 	var thick: float = [0.14, 0.11, 0.19][_pick("coil")]
 	var flip := -1.0 if _pick("neck") == 1 else 1.0
 	var high := 0.40 if _pick("neck") == 2 else 0.0
@@ -507,7 +519,7 @@ func _pearl_orb() -> void:
 		[Color(0.72, 0.93, 0.90), Color(0.25, 0.75, 0.70)], [Color(0.98, 0.72, 0.76), Color(0.85, 0.30, 0.45)],
 		[Color(0.12, 0.10, 0.18), Color(0.20, 0.08, 0.40)], [Color(1.00, 0.82, 0.34), Color(0.85, 0.52, 0.08)],
 		[Color(0.66, 0.78, 1.00), Color(0.25, 0.40, 0.95)]][_pick("pearl")]
-	var r: float = [0.30, 0.21, 0.40][_pick("size")]
+	var r: float = [0.30, 0.21, 0.40][_pick("size")] * _vary("pearl", 0.85, 1.15)
 	var pearl := Node3D.new()
 	pearl.position = C + Vector3(0.04, 1.78, 0)
 	add_child(pearl)
@@ -530,7 +542,7 @@ func _pearl_orb() -> void:
 			for tilt in [0.45, -0.45]:
 				_torus(around, Vector3.ZERO, r + 0.22, 0.016, tone[1].lightened(0.55), Vector3(tilt, 1, 0.35).normalized())
 		else:
-			var count := 3 if company == 1 else 18
+			var count := int(_vary("moons", 2.0, 6.99)) if company == 1 else int(_vary("swarm", 10.0, 30.0))
 			for i in count:
 				var a := TAU * i / count
 				_ball(around, Vector3(cos(a) * (r + 0.30), sin(a * 2.0) * 0.12, sin(a) * (r + 0.20)), Vector3.ONE * (0.085 if company == 1 else 0.035), tone[0].lightened(0.2), 9, 6)
@@ -553,6 +565,11 @@ func _build_bell() -> void:
 		[[0.60, 0.04], [0.55, 0.14], [0.45, 0.34], [0.41, 0.72], [0.37, 0.98], [0.27, 1.16], [0.11, 1.24], [0.0, 1.25]],
 		[[0.40, 0.06], [0.52, 0.28], [0.56, 0.60], [0.53, 0.92], [0.42, 1.12], [0.24, 1.21], [0.10, 1.24], [0.0, 1.25]],
 	][_pick("shape")]
+	var wide := _vary("bell_wide", 0.82, 1.14)
+	var belly := _vary("belly", 0.85, 1.2)
+	for i in profile.size():   # this founder's own casting: the waist fuller or leaner, the whole wider or not
+		var u: float = profile[i][1] / 1.25
+		profile[i] = [float(profile[i][0]) * wide * lerpf(1.0, belly, sin(u * PI)), profile[i][1]]
 	var base := C + Vector3(0, 0.98, 0)
 	_torus(_metal, C + Vector3(0, 2.32, 0), 0.11, 0.035, BRONZE, Vector3.BACK)
 	_lathe(_metal, base, profile, metal, 24)
@@ -563,10 +580,11 @@ func _build_bell() -> void:
 			_ball(_metal, base + Vector3(cos(a) * 0.57, 0.03, sin(a) * 0.57), Vector3(0.11, 0.09, 0.11), metal)
 	match _pick("face"):
 		0:
-			for row in 3:
-				for i in 14:
-					var a := TAU * (i + 0.5 * (row % 2)) / 14.0
-					var h := 0.62 + row * 0.11
+			var around := int(_vary("bosses", 8.0, 22.0))
+			for row in int(_vary("rows", 1.0, 4.99)):
+				for i in around:
+					var a := TAU * (i + 0.5 * (row % 2)) / around
+					var h := 0.56 + row * 0.11
 					var r := _radius_at(profile, h)
 					_ball(_metal, base + Vector3(cos(a) * r, h, sin(a) * r), Vector3.ONE * 0.028, GOLD_DARK)
 		1:
@@ -665,6 +683,11 @@ func _build_tree() -> void:
 		[Vector3(-1.05, 1.55, 0.08), Vector3(-0.85, 1.72, 0.0), Vector3(1.05, 1.95, 0.0), Vector3(0.85, 2.12, 0.05), Vector3(0.0, 2.80, -0.02), Vector3(-0.22, 2.64, 0.10)],
 	][crown]
 	var spread := 0.60 if crown == 3 else 1.0
+	var grow := Vector2(_vary("boughs_wide", 0.72, 1.02), _vary("boughs_tall", 0.9, 1.1))
+	for i in tips.size():
+		tips[i] = Vector3(tips[i].x * grow.x + rng.randf_range(-0.18, 0.18), tips[i].y * grow.y + rng.randf_range(-0.15, 0.15), tips[i].z)
+	for i in int(_vary("limbs", 0.0, 3.99)):   # and a few boughs no other tree has
+		tips.append(Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(1.5, 2.5), rng.randf_range(-0.1, 0.25)))
 	for i in tips.size():
 		var from: Vector3 = top + Vector3(0.05 if i % 2 == 0 else -0.02, -0.55 + 0.11 * i, 0)
 		var to: Vector3 = C + tips[i]
@@ -820,11 +843,15 @@ func _build_star() -> void:
 		_:
 			_rock(Vector3.ZERO, Vector3(0.46, 0.52, 0.40), dark, rng, paint)
 			_cracks(glow, Vector3.ZERO, Vector3(0.46, 0.52, 0.40), 7, fire, rng)
+	var bulk := Vector3(_vary("star_w", 0.8, 1.2), _vary("star_h", 0.8, 1.2), 1.0)
 	_commit(star, paint, _material(0.55, 0.35))
 	_commit(star, glow, _glow_material(2.0))
+	star.scale = bulk
 	_halo(Vector3.ZERO, 2.2, fire.darkened(0.1), 0.55, star)
 	_float(star, 0.08, 0.8, 0.12 if _pick("rock") in [0, 2] else 0.0)
 	var count: int = [6, 3, 22, 0][_pick("shards")]
+	if count > 0:
+		count += int(_vary("shards", -1.0, 3.99))
 	if count > 0:
 		var ring := Node3D.new()
 		ring.position = star.position
@@ -868,7 +895,8 @@ func _build_body() -> void:
 			_box(_paint, C + Vector3(s * 1.02 - 0.05, 0.55, 0.2), Vector3(0.10, 0.62, 0.10), WOOD)
 			for i in 6:
 				_box(_paint, C + Vector3(s * 1.02 - 0.085, 0.66 + i * 0.085, 0.30 + 0.002 * i), Vector3(0.17, 0.05, 0.008), IVORY.darkened(0.06 * (i % 3)))
-	_ball(_paint, C + Vector3(0, y + 0.05, 0.02), Vector3(0.58, 0.06, 0.38), Color(0.90, 0.68, 0.18))     # cushion
+	_ball(_paint, C + Vector3(0, y + 0.05, 0.02), Vector3(0.58, 0.06, 0.38), Color(0.90, 0.68, 0.18).lerp(_silk, _vary("cushion", 0.0, 1.0)))     # cushion
+	var part := _part_begin()
 	_ball(_paint, C + Vector3(0, y + 0.22, 0.04), Vector3(0.50, 0.17, 0.34), robe.darkened(0.2))
 	_lathe(_paint, C + Vector3(0, y + 0.24, -0.04), [[0.34, 0.0], [0.26, 0.26], [0.27, 0.52], [0.18, 0.66], [0.08, 0.72]], robe, 12, 0.72)
 	if _pick("robe") == 1:   # patches
@@ -894,13 +922,14 @@ func _build_body() -> void:
 	_body_head(_pick("head"), h, robe)
 	var beard := _pick("beard")
 	if beard != 1:
-		var long := 0.55 if beard == 2 else 0.19
+		var long := (0.55 if beard == 2 else 0.19) * _vary("beard", 0.6, 1.3)
 		for s in [-1.0, 1.0]:
 			_tube(_paint, [h + Vector3(s * 0.03, -0.065, 0.15), h + Vector3(s * 0.10, -0.12, 0.13), h + Vector3(s * 0.11, -0.28, 0.14)], [0.014, 0.012, 0.004], IVORY, 5)
 		_tube(_paint, [h + Vector3(0, -0.14, 0.12), h + Vector3(0, -0.19 - long, 0.19 + long * 0.3)], [0.055 + long * 0.06, 0.006], IVORY, 7)
 	if beard == 3:
 		for s in [-1.0, 1.0]:
 			_tube(_paint, [h + Vector3(s * 0.04, 0.05, 0.155), h + Vector3(s * 0.19, 0.06, 0.13), h + Vector3(s * 0.21, -0.30, 0.15)], [0.022, 0.022, 0.004], IVORY, 5)
+	_part_end(part, C + Vector3(0, y + 0.05, 0), Vector3(_vary("frame", 0.84, 1.18), _vary("stature", 0.88, 1.14), 1.0))
 	for s in [-1.0, 1.0]:
 		var p := C + Vector3(s * 0.55, y, 0.28)
 		_lathe(_paint, p, [[0.05, 0.0], [0.09, 0.08], [0.05, 0.12], [0.0, 0.13]], Color(0.75, 0.82, 0.78), 10)   # tea
@@ -982,7 +1011,7 @@ func _build_bones() -> void:
 	_dais(STONE_DARK, STONE, 0.40)
 	var bone := IVORY
 	var style := _pick("ribs")
-	var pairs: int = [4, 3, 6, 4][style]
+	var pairs: int = [4, 3, 6, 4][style] + int(_vary("ribs", 0.0, 2.99))
 	var thick: float = [0.085, 0.13, 0.055, 0.085][style]
 	for i in pairs:
 		var x := 0.30 + i * 0.60 / (pairs - 1)
@@ -1030,7 +1059,7 @@ func _build_bones() -> void:
 		_box(_paint, k + Vector3(-0.085, -0.10, 0.325), Vector3(0.17, 0.30, 0.012), Color(0.93, 0.80, 0.34))
 		_box(_paint, k + Vector3(-0.012, -0.06, 0.34), Vector3(0.024, 0.22, 0.004), _silk)
 		_box(_paint, k + Vector3(-0.055, 0.09, 0.34), Vector3(0.11, 0.024, 0.004), _silk)
-	_part_end(part, k, [Vector3(1, 1, 1), Vector3(0.74, 1.20, 1.0), Vector3(1.30, 0.90, 1.0), Vector3(0.95, 1.22, 1.0)][_pick("skull")])
+	_part_end(part, k, [Vector3(1, 1, 1), Vector3(0.74, 1.20, 1.0), Vector3(1.30, 0.90, 1.0), Vector3(0.95, 1.22, 1.0)][_pick("skull")] * Vector3(_vary("skull_w", 0.85, 1.15), _vary("skull_h", 0.88, 1.12), 1.0))
 	for i in 7:
 		_rock(C + Vector3(rng.randf_range(-0.85, 0.85), 0.43, rng.randf_range(0.18, 0.36)), Vector3(0.09, 0.045, 0.06), bone.darkened(0.3), rng)
 	_halo(k + Vector3(0, 0, -0.35), 2.2, Color(1.0, 0.35, 0.12), 0.35)
@@ -1067,7 +1096,9 @@ func _build_spring() -> void:
 	var rng := _rng(int(design.get("seed", 41)))
 	var spout := _pick("spout")
 	_box(_paint, Vector3(-0.12, -SPRING_LIFT, 0.04), Vector3(2.24, SPRING_LIFT, 0.92), STONE_DARK.darkened(0.1))
+	var part := _part_begin()
 	_spring_crag(_pick("crag"), rng)
+	_part_end(part, Vector3(C.x, 0, 0), Vector3(_vary("crag_w", 0.85, 1.15), _vary("crag_h", 0.8, 1.3), 1.0))
 	var water: Color = [Color(0.30, 0.78, 0.82), Color(0.24, 0.72, 0.42), Color(0.82, 0.88, 0.86), Color(0.90, 0.60, 0.18)][_pick("water")]
 	var fall := water.lightened(0.35)
 	match _pick("basin"):
@@ -1174,9 +1205,9 @@ func _build_mirror() -> void:
 	var trim := GOLD_DARK if _pick("metal") != 1 else BRONZE
 	_mirror_stand(_pick("stand"))
 	var shape := _pick("shape")
-	var sides: int = [28, 8, 28, 28][shape]
-	var tall := 1.24 if shape == 3 else 1.0
-	var wide := 0.80 if shape == 3 else 1.0
+	var sides: int = [28, int(_vary("sides", 5.0, 10.99)), 28, 28][shape]
+	var tall := (1.24 if shape == 3 else 1.0) * _vary("mirror_h", 0.9, 1.1)
+	var wide := (0.80 if shape == 3 else 1.0) * _vary("mirror_w", 0.88, 1.08)
 	var part := _part_begin()
 	_lathe(_metal, c - Vector3(0, 0, 0.03), [[0.0, -0.04], [0.70, -0.03], [0.72, 0.03], [0.62, 0.06], [0.58, 0.03]], frame, sides, 1.0, Vector3.BACK)
 	_lathe(_glow, c, [[0.58, 0.0], [0.30, 0.018], [0.0, 0.024]], Color(0.52, 0.68, 0.70), sides, 1.0, Vector3.BACK)
@@ -1293,11 +1324,123 @@ func _part_end(was: Array, pivot: Vector3, stretch := Vector3.ONE, lean := 0.0) 
 	_glow = was[2]
 
 
-## The two-step platform most of them stand on: h is its top.
+## A number of this temple's own between lo and hi: the same every visit, different for every part.
+func _vary(part: String, lo: float, hi: float) -> float:
+	return lerpf(lo, hi, _rng(int(design.get("seed", 0)) * 31 + part.hash()).randf())
+
+
+## Shrink the finished model about its footing until it is inside the room, however the parts added up.
+func _fit(model: Node3D) -> void:
+	var box := _bounds(model, Transform3D.IDENTITY)
+	if box.size == Vector3.ZERO:
+		return
+	var half := maxf(C.x - box.position.x, box.end.x - C.x)
+	var k := minf(1.0, minf(ROOM_HALF_WIDTH / half, (ROOM_HEIGHT - model.position.y) / box.end.y))
+	var foot := Vector3(C.x, 0, C.z)
+	model.scale = Vector3.ONE * k
+	model.position += foot - foot * k
+
+
+## The box round every built mesh (not the soft halo cards) under node.
+static func _bounds(node: Node, at: Transform3D) -> AABB:
+	var box := AABB()
+	for n in node.get_children():
+		if not n is Node3D:
+			continue
+		var t: Transform3D = at * (n as Node3D).transform
+		var found := AABB()
+		if n is MeshInstance3D and n.mesh is ArrayMesh and n.mesh.get_surface_count() > 0:
+			found = t * (n.mesh as ArrayMesh).get_aabb()
+		var below := _bounds(n, t)
+		for b in [found, below]:
+			if b.size != Vector3.ZERO:
+				box = b if box.size == Vector3.ZERO else box.merge(b)
+	return box
+
+
+## The platform most of them stand on: h is its top, whatever shape the temple's masons gave it.
 func _dais(body: Color, trim: Color, h: float) -> void:
-	_box(_paint, Vector3(0.0, 0.0, 0.04), Vector3(2.0, h * 0.4, 0.92), body.darkened(0.15))
-	_box(_paint, Vector3(0.08, h * 0.4, 0.10), Vector3(1.84, h * 0.6 - 0.05, 0.80), body)
-	_box(_metal, Vector3(0.04, h - 0.05, 0.07), Vector3(1.92, 0.05, 0.86), trim)
+	var kit: Dictionary = design.get("kit", {})
+	var sides: int = kit.get("sides", 0)
+	var tiers: int = kit.get("tiers", 2)
+	var taper: float = kit.get("taper", 0.08)
+	var step := h / tiers
+	for i in tiers:
+		var in_by := taper * (float(i) / maxi(1, tiers - 1)) if tiers > 1 else 0.0
+		var col := body.darkened(0.15) if i % 2 == 0 else body
+		var lip := Vector2(1.0 - in_by, 0.46 - in_by * 0.45)   # half width, half depth
+		var y := i * step
+		if sides == 0:
+			_box(_paint, Vector3(C.x - lip.x, y, C.z - lip.y), Vector3(lip.x * 2.0, step - 0.035, lip.y * 2.0), col)
+			_box(_metal, Vector3(C.x - lip.x - 0.01, y + step - 0.035, C.z - lip.y - 0.01), Vector3(lip.x * 2.0 + 0.02, 0.035, lip.y * 2.0 + 0.02), trim)
+		else:
+			var at := Vector3(C.x, y, C.z)
+			_lathe(_paint, at, [[lip.x * 1.04, 0.0], [lip.x, step - 0.035]], col, sides, lip.y / lip.x)
+			_lathe(_metal, at + Vector3(0, step - 0.035, 0), [[lip.x * 1.02, 0.0], [lip.x * 1.02, 0.035], [0.0, 0.035]], trim, sides, lip.y / lip.x)
+	for s in [-1.0, 1.0]:   # what finishes its front corners
+		var p := Vector3(C.x + s * (0.93 - taper), h, C.z + 0.27)
+		match int(kit.get("finial", 0)):
+			1:
+				_ball(_metal, p + Vector3(0, 0.08, 0), Vector3.ONE * 0.08, trim.lightened(0.1))
+			2:
+				_lathe(_paint, p, [[0.07, 0.0], [0.05, 0.22], [0.09, 0.26], [0.0, 0.38]], body.lightened(0.15), 6)
+			3:
+				_lotus(p, 0.11, 0.09, _silk, _silk.lightened(0.35))
+
+
+## A screen on the wall behind, generated from the kit's numbers. It sits at the back of the room,
+## behind every centrepiece.
+func _build_backdrop() -> void:
+	var kit: Dictionary = design.get("kit", {})
+	var style: int = kit.get("backdrop", 0)
+	if style == 0:
+		return
+	var n: int = kit.get("count", 7)
+	var r: float = kit.get("spread", 1.0)
+	var at := Vector3(C.x, 1.65 + float(kit.get("lift", 0.0)), 0.05)
+	var col := GOLD_DARK.lerp(_silk, _vary("screen", 0.0, 0.6))
+	match style:
+		1:   # rays
+			for i in n * 2:
+				var a := TAU * i / (n * 2.0)
+				var d := Vector3(cos(a), sin(a), 0)
+				_spike(_metal, at + d * 0.55 * r, at + d * (r + (0.18 if i % 2 == 0 else 0.0)), 0.05, col)
+			_torus(_metal, at, 0.55 * r, 0.03, col, Vector3.BACK)
+		2:   # arches
+			for k in n:
+				var w := r * (1.15 - 0.55 * k / float(n))
+				var pts: Array = []
+				var radii: Array = []
+				for i in 17:
+					var a := PI * i / 16.0
+					pts.append(Vector3(C.x - cos(a) * w, 1.25 + sin(a) * w * _vary("arch", 0.9, 1.4), 0.05 + 0.004 * k))
+					radii.append(0.035)
+				pts.push_front(Vector3(C.x - w, 0.3, 0.05))
+				pts.append(Vector3(C.x + w, 0.3, 0.05))
+				radii.append_array([0.035, 0.035])
+				_tube(_metal, pts, radii, col.lightened(0.08 * (k % 2)), 6)
+		3:   # rosette
+			for i in n:
+				var a := TAU * i / n + PI / 2.0
+				var d := Vector3(cos(a), sin(a), 0)
+				var side := Vector3(-d.y, d.x, 0) * r * sin(PI / n) * _vary("petal", 0.45, 0.85)
+				var loop := [at + d * 0.35, at + d * 0.7 * r + side, at + d * 1.12 * r, at + d * 0.7 * r - side, at + d * 0.35]
+				_tube(_metal, loop, [0.02, 0.03, 0.02, 0.03, 0.02], col, 5)
+		4:   # banners
+			var long := _vary("banner", 0.8, 1.7)
+			_tube(_paint, [Vector3(C.x - 1.3, 2.7, 0.06), Vector3(C.x + 1.3, 2.7, 0.06)], [0.04, 0.04], WOOD, 7)
+			for i in n:
+				var x := C.x - 1.15 + 2.3 * i / float(n - 1)
+				var drop := long * (1.0 - 0.3 * absf(sin(i * PI / maxf(1.0, n - 1))))
+				_box(_paint, Vector3(x - 0.11, 2.68 - drop, 0.05), Vector3(0.22, drop, 0.015), _silk.darkened(0.15 * (i % 2)))
+				_spike(_paint, Vector3(x, 2.68 - drop, 0.057), Vector3(x, 2.52 - drop, 0.057), 0.1, GOLD_DARK)
+		5:   # lattice
+			var half := 1.15 * r
+			for i in n:
+				var x := C.x - half + 2.0 * half * i / float(n - 1)
+				_box(_paint, Vector3(x - 0.018, 0.4, 0.04), Vector3(0.036, 2.1, 0.02), LACQUER_DARK.lerp(_silk, 0.3))
+			for k in 2 + n / 4:
+				_box(_paint, Vector3(C.x - half - 0.04, 0.9 + k * 0.42, 0.05), Vector3(half * 2.0 + 0.08, 0.036, 0.02), col)
 
 
 ## A ring or two of petals round a lotus seat of radius r and height h.

@@ -8,6 +8,7 @@ extends SceneTree
 
 const Harness := preload("res://tests/lib/sim_harness.gd")
 const WorldGen := preload("res://scripts/worldgen/world_gen.gd")
+const FocusKit = preload("res://scripts/worldgen/focus_kit.gd")
 const FocusDesign := preload("res://scripts/worldgen/focus_design.gd")
 
 
@@ -63,7 +64,10 @@ func _run() -> void:
 		if story >= 0 and seeds.is_empty():
 			sim.map.focus_design["variant"] = story
 		if looks > 0 and seeds.is_empty():
-			var own: Dictionary = FocusDesign.shape_for(kind, 1000 + 7919 * int(str(item).get_slice(":", 1)), sim.map.focus_design["variant"])
+			var other_seed := 1000 + 7919 * int(str(item).get_slice(":", 1))
+			var own: Dictionary = FocusDesign.shape_for(kind, other_seed, sim.map.focus_design["variant"])
+			sim.map.focus_design["seed"] = other_seed
+			sim.map.focus_design["kit"] = FocusKit.make(kind, other_seed)
 			sim.map.focus_design["shape"] = own["shape"]
 			print("%s  %s" % [item, "; ".join(own["words"])])
 		if sim.diorama_view == null or not sim.diorama_view.visible:

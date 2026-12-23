@@ -51,6 +51,17 @@ func test_centrepieces_differ_between_temples() -> void:
 	assert_false(FocusDesign.shape_for("pearl", 1, 0)["shape"].has("dragon"), "no dragon in the pond story")
 
 
+func test_focus_parts_are_generated_and_stable() -> void:
+	for kind in WorldGen.FOCUS_KINDS:
+		var seen := {}
+		for seed_value in 20:
+			var kit := FocusDesign.FocusKit.make(kind, seed_value)
+			assert_eq(kit, FocusDesign.FocusKit.make(kind, seed_value), "stable")
+			assert_eq(kit["backdrop"] == 0 or not kind in FocusDesign.FocusKit.BACKED, true, "%s brings its own backing" % kind)
+			seen[str(kit)] = true
+		assert_eq(seen.size(), 20, "%s: no two temples assemble the same" % kind)
+
+
 func test_focus_design_is_stable_and_follows_the_temple() -> void:
 	var world = WorldGen.get_world(7)
 	var rng := RandomNumberGenerator.new()

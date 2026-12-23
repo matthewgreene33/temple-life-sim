@@ -53,6 +53,8 @@ const TEMPERAMENT_MARKS := {
 
 ## The shape of the centrepiece itself: each trait is picked per temple, and the phrase says what
 ## it looks like. Option 0 is the plain form. temple_foci.gd builds by the same indexes.
+const FocusKit = preload("res://scripts/worldgen/focus_kit.gd")
+
 const SHAPES := {
 	"buddha": {
 		"gesture": ["its hands rest in its lap in meditation", "one hand reaches down to touch the earth", "its right hand is raised, palm out: do not be afraid", "its palms are pressed together", "it holds a begging bowl"],
@@ -77,9 +79,9 @@ const SHAPES := {
 	"pearl": {
 		"pearl": ["the pearl is pale green as river ice", "the pearl is rose-coloured", "the pearl is as dark as a well", "the pearl is golden", "the pearl is moon blue"],
 		"size": ["as large as a head", "small enough to cup in two hands", "wider than a cart hub"],
-		"company": ["it hangs alone", "three lesser pearls circle it", "two hoops of light turn about it", "a swarm of tiny pearls circles it"],
+		"company": ["it hangs alone", "lesser pearls circle it", "two hoops of light turn about it", "a swarm of tiny pearls circles it"],
 		"dragon": ["the dragon is jade", "the dragon is white marble", "the dragon is black iron", "the dragon is gilded", "the dragon is red lacquer"],
-		"coil": ["coiled twice about its seat", "coiled tight, three and a half times", "lying in one loose coil"],
+		"coil": ["coiled about its seat", "coiled tight, many times over", "lying in one loose coil"],
 		"neck": ["its head resting to the left", "its head resting to the right", "its head reared high over the pearl"],
 	},
 	"bell": {
@@ -96,7 +98,7 @@ const SHAPES := {
 	"star": {
 		"rock": ["one rounded lump", "a long splinter standing on end", "three pieces that never quite touch", "a flat disc like a millstone", "a rough ring with a hole through it"],
 		"light": ["its cracks burn blue", "its cracks burn gold", "its cracks burn green", "its cracks burn blood red", "its cracks burn white"],
-		"shards": ["six shards circling it", "three great shards circling it", "a swarm of small shards circling it", "nothing circling it at all"],
+		"shards": ["a few shards circling it", "great shards circling it", "a swarm of small shards circling it", "nothing circling it at all"],
 	},
 	"body": {
 		"robe": ["in saffron robes", "in a patchwork robe of many scraps", "in plain grey robes", "in deep red robes", "in black robes edged with gold"],
@@ -106,7 +108,7 @@ const SHAPES := {
 		"niche": ["beneath a curtained canopy", "inside a lacquered shrine cabinet", "in a rough stone alcove"],
 	},
 	"bones": {
-		"ribs": ["four pairs of ribs arch over it", "three pairs of huge ribs arch over it", "six pairs of fine ribs arch over it", "its ribs curl in around it like fingers"],
+		"ribs": ["a ring of ribs arches over it", "huge heavy ribs arch over it", "many fine ribs arch over it", "its ribs curl in around it like fingers"],
 		"skull": ["the skull is deep and heavy", "the skull is long and narrow", "the skull is very broad", "the skull is high-domed"],
 		"eyes": ["an ember in each socket", "one socket still lit", "a third socket in its brow", "both sockets dark"],
 		"mark": ["otherwise unmarked", "an old sword still lodged in the skull", "red prayers painted on the brow", "gold wire bound round the brow"],
@@ -118,7 +120,7 @@ const SHAPES := {
 		"crag": ["a mossy crag behind", "a tall cliff of rock behind", "a low garden of boulders behind"],
 	},
 	"mirror": {
-		"shape": ["a round mirror", "an eight-sided mirror", "a mirror with a flower-petal edge", "a tall oval mirror"],
+		"shape": ["a round mirror", "a many-cornered mirror", "a mirror with a flower-petal edge", "a tall oval mirror"],
 		"stand": ["cradled by curved wooden arms", "hung between two red posts", "carried on a stone tortoise", "held up by two dragons"],
 		"metal": ["in a bronze frame", "in a gilt frame", "in a black iron frame", "in a jade frame"],
 		"face": ["its face clear", "a crack running across its face", "its face rippling like water"],
@@ -133,7 +135,7 @@ static func make(temple: Dictionary, focus: Dictionary, annals: Array = []) -> D
 	var kind := str(focus.get("id", "buddha"))
 	var d := {"kind": kind, "variant": TempleLore.origin_index(temple, focus), "accent": ACCENTS["red"], "wealth": 0.5,
 		"animal": "", "plant": "", "number": 0, "domains": [], "temperament": "merciful", "disasters": [], "founder": "",
-		"rival": "", "shape": {}, "marks": []}
+		"rival": "", "shape": {}, "kit": {}, "marks": []}
 	if temple.is_empty():
 		d["seed"] = hash(kind)
 		return d
@@ -167,6 +169,10 @@ static func make(temple: Dictionary, focus: Dictionary, annals: Array = []) -> D
 	var wealth: float = d["wealth"]
 	var own := shape_for(kind, int(d["seed"]), int(d["variant"]))
 	d["shape"] = own["shape"]
+	d["kit"] = FocusKit.make(kind, int(d["seed"]))
+	var parts: Array = FocusKit.words(kind, d["kit"])
+	if not parts.is_empty():
+		marks.append("Put together from %s." % " and ".join(parts))
 	if not own["words"].is_empty():
 		marks.append("Its own shape: %s." % "; ".join(own["words"]))
 	marks.append("Its silks and ribbons are %s, the god's sacred colour." % sacred["colour"])

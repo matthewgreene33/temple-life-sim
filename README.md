@@ -217,6 +217,8 @@ docs/                  Design documents
   `scripts/render/focus_details.gd`).
   The centrepiece itself also differs from temple to temple (posture, blade, bell profile, trunk and
   so on: `SHAPES` in `focus_design.gd`), and its page describes that shape.
+  It is assembled from generated parts (plinth, backdrop, freely varying proportions:
+  `focus_kit.gd`) and shrunk to fit its alcove if the parts add up too large.
 - The diorama view (**O** in a Season) shows the live temple and its people in the HD-2D lit
   scene (`scripts/render/diorama_view.gd`, see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)). It has
   curved roofs that fade to show inside and layered foliage. Next: animals, items, fire and emotes in 3D.
