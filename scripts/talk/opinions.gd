@@ -126,6 +126,8 @@ func lean(p, s, th: Dictionary) -> float:
 					v = 0.9
 				elif p.id in _news().event(s).who:
 					v = 0.05   # they were busy, not watching
+				elif th.v == "went":
+					v = 0.7
 				elif th.v == "missed":
 					v = 0.35
 			return clampf(-v if th.get("not", false) else v, -1.0, 1.0)   # where they were is no opinion
@@ -165,6 +167,8 @@ func _ideas(p, sp, subj, kind := "") -> Array:
 	var fits: Array = Small.kinds(subj, p)
 	if kind != "":
 		fits = fits.filter(func(f): return f == kind)
+	elif Small.is_event(subj) and not row_bad(subj):
+		fits.erase("blame")   # nobody looks for a culprit when it went well
 	for f in fits:
 		var known: Array = row.get("good", []) + row.get("bad", []) if f == "is" else row.get(f, [])
 		if f in ["is", "did", "want", "feel", "cause", "there"]:
@@ -341,6 +345,8 @@ func question(subj, sp, li, s: Dictionary, nth := 0) -> Dictionary:
 	for kind in Small.kinds(subj, li):
 		if kind == "there" and li.id in _news().event(subj).get("who", []):
 			continue   # they were in the middle of it
+		if kind == "blame" and not row_bad(subj):
+			continue
 		var open: Dictionary = base.duplicate()
 		open.ask = kind
 		list.append(open)
@@ -482,6 +488,9 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 			quote.said[g] = {"think": th.duplicate(true), "day": sim.day(), "via": sp.id}
 	else:
 		var old: Dictionary = notes.said.get(g, {})
+		if not old.is_empty() and int(old.via) != sp.id:
+			_check_messenger(sp, li, s, old, th, ctx)
+			old = {}
 		ctx.changed_mind = not old.is_empty() and old.think.get("not", false) != th.get("not", false)
 		if ctx.changed_mind:
 			li.add_affection(sp, -0.01)
@@ -498,8 +507,8 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 	var odd: bool = th.k in ["does", "like", "did", "want"]
 	ctx.liked = li.tv("humour") * 0.6 + li.tv("imagination") * 0.3 + float(r.affection) * 0.2 - float(r.grudge) * 0.6 > (0.42 if odd else 0.65)
 	_personal(sp, li, d, s, th, ctx)
-	if Small.is_event(s) and not d.has("heard"):
-		_testimony(sp, li, s, th, before, ctx)
+	if Small.is_event(s) and (not d.has("heard") or th.k == "blame" and sim.by_id.has(int(d.heard))):
+		_testimony(sp if not d.has("heard") else sim.by_id[int(d.heard)], li, s, th, before, ctx)
 	if ctx.liked and odd and not d.has("heard"):
 		_joke(sp, li, s, th)
 	if not d.has("heard") and ctx.agrees and (Small.is_taste(s) or Small.is_person(s)):
@@ -507,6 +516,7 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 	if not th.k in ["did", "want", "cause", "there"] and not decides(li):
 		_persuade(sp, li, d, s, th, before, ctx, rec)
 	_taste(sp, li, d, s, ctx)
+	sim.conversations.afterwards.heard(sp, li, d, s, th, ctx)
 	if (ctx.liked or ctx.get("convinced", false) or ctx.agrees and th.k == "does") and not th.k in ["did", "want", "cause", "feel", "there"]:
 		_keep(li, s, th, int(d.get("heard", sp.id)), sp.id)
 
@@ -532,6 +542,19 @@ func _testimony(sp, li, s, th: Dictionary, before: float, ctx: Dictionary) -> vo
 			li.add_grudge(sim.by_id[who], 0.04, "said to be to blame for " + _news().name(s, null, null))
 
 
+## They had this from somebody else, and now hear it from the person themselves.
+func _check_messenger(sp, li, s, old: Dictionary, th: Dictionary, ctx: Dictionary) -> void:
+	var m = sim.by_id.get(int(old.via))
+	if m == null or m == li:
+		return
+	if old.think.get("not", false) == th.get("not", false):
+		li.add_affection(m, 0.02)   # so it was true
+		return
+	ctx.not_what_i_heard = true
+	li.add_affection(m, -0.06)
+	li.mind.remember("%s told me something about %s that %s never said." % [m.short_name(), _small()._name(s, null, null), sp.short_name()], 0.5, [], [], [m.id], -0.3)
+
+
 ## Being told what others said you said.
 func _reminded(sp, li, s, th: Dictionary, ctx: Dictionary) -> void:
 	ctx.misquoted = not _ever_said(li, s, th)
@@ -555,6 +578,11 @@ func _ever_said(p, s, th: Dictionary) -> bool:
 ## What is said about the listener, or about somebody they care for.
 func _personal(sp, li, d: Dictionary, s, th: Dictionary, ctx: Dictionary) -> void:
 	var v := Small.valence(th)
+	if d.has("heard") and sim.by_id.has(int(d.heard)) and int(d.heard) != li.id:
+		# The one who said it is to blame for it, not the one who passes it on.
+		if Small.is_person(s) and int(s.who) == li.id or th.k == "blame" and Small.is_person(th.thing) and int(th.thing.who) == li.id:
+			li.add_affection(sp, 0.01)
+			sp = sim.by_id[int(d.heard)]
 	if Small.is_person(s):
 		var who: int = int(s.who)
 		if who == li.id:
@@ -889,6 +917,25 @@ func openers(a, b, rng: RandomNumberGenerator) -> Array:
 		var id: String = mine[rng.randi_range(0, mini(mine.size(), 3) - 1)]
 		if not id in b.mind.interests_known_about(a.id):
 			out.append([0.3 * a.tv("sociability"), [{"i": "inform", "claim": {"p": "likes", "who": a.id, "what": id}}]])
+	# Somebody they cannot stand, or cannot stop praising.
+	var sore = null
+	var dear = null
+	for d in sim.cast:
+		if d == a or d == b or not _here(d.id):
+			continue
+		var f := fondness(a, {"who": d.id})
+		if f < -0.15 and (sore == null or f < fondness(a, {"who": sore.id})):
+			sore = d
+		if f > 0.35 and (dear == null or f > fondness(a, {"who": dear.id})):
+			dear = d
+	if sore != null:
+		var th := thought(a, b, {"who": sore.id}, none, "is", -1)
+		if not th.is_empty():
+			out.append([0.9 * (1.1 - a.tv("kindness")) * (0.4 + a.tv("sociability")), [{"i": "chat", "subject": {"who": sore.id}, "think": th}]])
+	if dear != null:
+		var th := thought(a, b, {"who": dear.id}, none, "is", 1)
+		if not th.is_empty():
+			out.append([0.35 * a.tv("loyalty"), [{"i": "chat", "subject": {"who": dear.id}, "think": th}]])
 	out.append_array(_again(a, b, rng))
 	var events := Small.rows("suppose")
 	var e: Dictionary = events[rng.randi_range(0, events.size() - 1)]
@@ -942,6 +989,7 @@ func passed_on(sp, li, d: Dictionary) -> void:
 		var v := heard_vow(sp.id, int(d.heard), d.suppose)
 		if not v.is_empty():
 			v.raised = true
+	sim.conversations.afterwards.said(sp, li, d)
 	if d.i != "chat" or not d.has("heard"):
 		return
 	for m in spread.get(sp.id, []):

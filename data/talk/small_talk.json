@@ -4384,6 +4384,14 @@
    "no": "did not only hear about {x}",
    "ask": "only hear about {x}",
    "if": "missed"
+  },
+  {
+   "id": "went",
+   "label": "Went to see the place after …",
+   "words": "went to see what was left after {x}",
+   "no": "did not go and look after {x}",
+   "ask": "go and look after {x}",
+   "if": "looked"
   }
  ],
  "events": [
@@ -4413,7 +4421,8 @@
    "like": [
     "dumpling",
     "soup"
-   ]
+   ],
+   "site": false
   },
   {
    "id": "duel_draw",
@@ -4440,7 +4449,8 @@
    "like": [
     "snail",
     "soup"
-   ]
+   ],
+   "site": false
   },
   {
    "id": "duel_refused",
@@ -4466,7 +4476,8 @@
    "like": [
     "hole",
     "door"
-   ]
+   ],
+   "site": false
   },
   {
    "id": "beast_arrives",
@@ -4495,7 +4506,8 @@
    "like": [
     "tiger",
     "dragon"
-   ]
+   ],
+   "site": true
   },
   {
    "id": "beast_slain",
@@ -4523,7 +4535,8 @@
    "like": [
     "bell",
     "sun"
-   ]
+   ],
+   "site": true
   },
   {
    "id": "beast_fled",
@@ -4551,7 +4564,8 @@
    "like": [
     "wind",
     "goat"
-   ]
+   ],
+   "site": false
   },
   {
    "id": "spill",
@@ -4581,7 +4595,8 @@
    "like": [
     "rain",
     "river"
-   ]
+   ],
+   "site": true
   },
   {
    "id": "praise",
@@ -4608,7 +4623,8 @@
    "like": [
     "sun",
     "soup"
-   ]
+   ],
+   "site": false
   },
   {
    "id": "fire",
@@ -4638,7 +4654,8 @@
    "like": [
     "dragon",
     "sun"
-   ]
+   ],
+   "site": true
   },
   {
    "id": "roof",
@@ -4669,7 +4686,8 @@
    "like": [
     "egg",
     "hat"
-   ]
+   ],
+   "site": true
   },
   {
    "id": "down",
@@ -4696,7 +4714,8 @@
    ],
    "like": [
     "candle"
-   ]
+   ],
+   "site": true
   },
   {
    "id": "death",
@@ -4724,7 +4743,8 @@
    "like": [
     "candle",
     "snow"
-   ]
+   ],
+   "site": true
   },
   {
    "id": "theft_found",
@@ -4752,7 +4772,8 @@
    "like": [
     "hole",
     "shadow"
-   ]
+   ],
+   "site": false
   },
   {
    "id": "breakthrough",
@@ -4780,7 +4801,8 @@
    "like": [
     "egg",
     "sun"
-   ]
+   ],
+   "site": false
   }
  ]
 }

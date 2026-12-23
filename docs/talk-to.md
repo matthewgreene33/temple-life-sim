@@ -43,6 +43,7 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 | `scripts/talk/outcome.gd` | What came of a talk, written in the feed when it ends: how feelings moved and why, what was learned, how they stand now. It only watches and is not saved |
 | `scripts/talk/opinions.gd` | What each person thinks of anything, who told them, and how talk changes it. Also shared jokes, nicknames and "what would you do" |
 | `scripts/talk/news.gd` | What really happened, who saw it, and who has been told |
+| `scripts/talk/afterwards.gd` | What people go and do because of talk: look at the place, visit a room, warn a friend, confront somebody |
 | `scripts/talk/play.gd` | Riddles, stories and embellishments people make up: guessing, judging, retelling, "Surprise me" |
 | `scripts/ui/conversation_panel.gd` | The window |
 

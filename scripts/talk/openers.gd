@@ -81,6 +81,7 @@ func urgent(a, b) -> bool:
 func business(a, b) -> Array:
 	var out := []
 	var c = _c()
+	out.append_array(c.afterwards.lines(a, b))
 	var j: Dictionary = c.errands.carrying(a, b)
 	if not j.is_empty():
 		out.append(c.errands.delivery(j, a, b))

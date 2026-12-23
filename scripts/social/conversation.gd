@@ -25,6 +25,7 @@ var rng := RandomNumberGenerator.new()   # talk rolls its own dice, so chatting 
 var facts
 var small                      # thoughts and questions about anything, and their words
 var news                       # what really happened, and who saw it
+var afterwards                 # what people go and do because of talk
 var opinions                   # what people think, who told them, and how talk changes it
 var play                       # made-up riddles and stories
 var words
@@ -64,6 +65,7 @@ func _init(temple) -> void:
 	words = preload("res://scripts/talk/words.gd").new(sim)
 	pieces = preload("res://scripts/talk/pieces.gd").new(sim, facts, words)
 	play = preload("res://scripts/talk/play.gd").new(sim)
+	afterwards = preload("res://scripts/talk/afterwards.gd").new(sim)
 	news = preload("res://scripts/talk/news.gd").new(sim)
 	small = preload("res://scripts/talk/small_talk.gd").new(sim)
 	opinions = preload("res://scripts/talk/opinions.gd").new(sim)

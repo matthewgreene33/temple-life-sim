@@ -149,8 +149,21 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 	elif src.begins_with("told:"):
 		var from := cap(name(int(src.get_slice(":", 1)), sp, li))
 		var seen: String = {"saw": " that they saw it:", "told": " what somebody told them:"}.get(c.get("via", ""), " that")
-		s = "%s told me%s %s" % [from, seen, s]
+		s = "%s told me%s %s" % [from, seen, _about_teller(s, from)]
 	return s
+
+
+## "Song Hua told me that they want one thing", not "that Song Hua wants one thing".
+static func _about_teller(s: String, from: String) -> String:
+	if from in ["", "you", "You", "me", "I"]:
+		return s
+	s = s.replace(from + "’s", "their").replace(from + "'s", "their")
+	if not s.begins_with(from + " "):
+		return s
+	var rest := s.trim_prefix(from + " ")
+	var verb := rest.get_slice(" ", 0)
+	var plain: String = {"is": "are", "was": "were", "has": "have", "does": "do", "likes": "like", "loves": "love", "feels": "feel", "wants": "want", "will": "will"}.get(verb, verb)
+	return "they " + plain + rest.substr(verb.length())
 
 
 func _deed_words(c: Dictionary, sp, li, neg: bool) -> String:
