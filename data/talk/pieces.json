@@ -43,8 +43,8 @@
   "mine": "What you did",
   "mydeed": "What you did",
   "target": "About",
-  "memory": "Which memory",
-  "embroider": "Embroider it",
+  "memory": "Which story",
+  "embroider": "Embellish it",
   "riddle": "Riddle",
   "wager": "The claim",
   "cause": "Stand",
@@ -55,7 +55,16 @@
   "gesture": "Gesture",
   "item": "With",
   "behalf": "Speaking for",
-  "mean": "Do you mean it?"
+  "mean": "Do you mean it?",
+  "embroider2": "And also",
+  "embroider3": "And on top of that",
+  "heard": "Who told you",
+  "subject": "About what",
+  "too": "You feel the same",
+  "think": "Say",
+  "suppose": "If",
+  "would": "You would",
+  "nick": "From now on"
  },
  "bad": [
   {
@@ -854,7 +863,15 @@
     "Yes! Finally somebody say it.",
     "You took the words out of my mouth.",
     "I could not say it better.",
-    "Exactly so."
+    "Exactly so.",
+    "So it is.",
+    "I have said this for years, and nobody listened.",
+    "Yes. Even the cat would agree.",
+    "This is the first sensible thing I hear today.",
+    "My grandfather said the same, and he was right two times.",
+    "I was afraid I was the only one who noticed.",
+    "You see it too! Good.",
+    "Nobody can argue with that. I tried once."
    ]
   },
   {
@@ -924,6 +941,110 @@
     "I did not know that about you.",
     "Hm, hm. I see.",
     "That explains some things."
+   ]
+  },
+  {
+   "id": "clever",
+   "label": "That was a good one",
+   "words": "Ha! That is a good one. I will ask my brother.",
+   "also": [
+    "Clever. It fit like old sandal.",
+    "Now I will think about it all day. Good."
+   ]
+  },
+  {
+   "id": "nonsense",
+   "label": "That makes no sense",
+   "words": "This is not a riddle. This is a bag of words.",
+   "also": [
+    "I thought about it, and now my head is wet.",
+    "No, no, no. Who taught you riddles? A chicken?",
+    "This make no sense. Tell me another one."
+   ]
+  },
+  {
+   "id": "amazed",
+   "label": "No! Truly?",
+   "words": "No! Truly? And you lived?",
+   "also": [
+    "I knew it. I always knew such things happen.",
+    "Aiya! And nobody told me this?",
+    "Swear it. No, do not swear it. I believe you."
+   ]
+  },
+  {
+   "id": "tall",
+   "label": "That did not happen",
+   "words": "That did not happen.",
+   "also": [
+    "Every time you breathe in, the story gets bigger.",
+    "My grandmother tell this better, and she is dead.",
+    "And I am the Emperor."
+   ]
+  },
+  {
+   "id": "changed_mind",
+   "label": "You told me something else before",
+   "words": "Last time you told me the opposite.",
+   "also": [
+    "Wait. That is not what you said before.",
+    "You change like the weather, and I liked the old weather."
+   ]
+  },
+  {
+   "id": "turned",
+   "label": "You changed my mind",
+   "words": "I never looked at it like that. Now I think you are right.",
+   "also": [
+    "Hm. I came here with one opinion, and I leave with yours.",
+    "You turned my head around. It was stuck anyway.",
+    "Fine. You win this one. I will think it your way."
+   ]
+  },
+  {
+   "id": "never_said",
+   "label": "I never said that",
+   "words": "I never said that. Who told you I said that?",
+   "also": [
+    "Those are not my words. Somebody is using my mouth.",
+    "I say many stupid things, but not this one."
+   ]
+  },
+  {
+   "id": "our_joke",
+   "label": "That one again!",
+   "words": "Ha! That one again. It gets better every time.",
+   "also": [
+    "Stop, stop. My stomach still hurts from the first time.",
+    "You remember it! I tell it to myself when I sweep."
+   ]
+  },
+  {
+   "id": "same_would",
+   "label": "I would do the same",
+   "words": "I would do the same.",
+   "also": [
+    "Yes. The same, and maybe faster.",
+    "Then there are two of us."
+   ]
+  },
+  {
+   "id": "was_news",
+   "label": "I had not heard",
+   "words": "What? Nobody tells me anything.",
+   "also": [
+    "This is the first I hear of it.",
+    "When was this? Where was I?",
+    "And I only hear it now!"
+   ]
+  },
+  {
+   "id": "not_there",
+   "label": "You were not there",
+   "words": "I was there. You were not.",
+   "also": [
+    "Strange. I was there, and I do not remember your face.",
+    "You were there? I looked at everybody, and I did not see you."
    ]
   }
  ],

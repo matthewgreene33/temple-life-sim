@@ -926,6 +926,8 @@ func check_chest(d) -> void:
 		var where := "from their chest" if rec.is_empty() or rec["method"] != "pickpocket" else "from their person"
 		if it.get("trophy",false) and not it.get("stored_once",false):
 			where="from the battlefield"
+		if sim.get("conversations") != null:
+			sim.conversations.news.happened("theft_found", [d.id], d.tile, str(it["name"]))
 		sim.log_event("%s finds the %s is gone %s!" % [sim.link(d), it["name"], where], true)
 		_investigate(d, it)
 		if not pursuits.has(d.id) or pursuits[d.id]["item"] != it["id"]:

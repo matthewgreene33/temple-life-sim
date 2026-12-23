@@ -9,9 +9,10 @@ extends RefCounted
 
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
+const Play = preload("res://scripts/talk/play.gd")
 const JOINS := [["and", "and"], ["but", "but"], ["because", "because"], ["if", "if"], ["or else", "else"]]
 const MEANT := ["promise", "swear", "accept", "offer", "bargain", "praise", "thank", "apologize", "forgive", "comfort",
-	"encourage", "flirt", "declare", "invite", "share", "greet", "threaten", "plead", "boast"]
+	"encourage", "flirt", "declare", "invite", "share", "greet", "threaten", "plead", "boast", "would"]
 const CARRIED := ["request", "invite", "inform", "ask", "apologize", "thank", "praise", "warn", "declare", "threaten", "goodbye"]
 const DARK := ["mockery", "broken", "betrayed", "deceit", "missed", "insulted"]
 const TOOLS := ["bucket", "broom", "rake", "hatchet", "hoe", "trowel", "pruners"]
@@ -25,6 +26,23 @@ func _init(world, f, w) -> void:
 	sim = world
 	facts = f
 	words = w
+
+
+func _small():
+	return sim.conversations.small
+
+
+func _opinions():
+	return sim.conversations.opinions
+
+
+func _play():
+	return sim.conversations.play
+
+
+## Somebody answered a riddle or gave up, so the solution can be told.
+static func _riddle_told(target: Dictionary) -> bool:
+	return target.get("i", "") == "inform" and (target.claim.get("p", "") == "answer" or target.claim.get("what", "") in ["dunno", "right"])
 
 
 func grown(a, b) -> bool:
@@ -135,7 +153,7 @@ func fields(d: Dictionary, sp, li, target := {}, prefix: Array = []) -> Array:
 	for s in it.needs:
 		_slot(out, d, s, sp, li, target, prefix, true)
 	for s in it.opt:
-		if d.has(s):
+		if d.has(s) or s in Play.EXTRA and (s == Play.EXTRA[0] or d.has(Play.EXTRA[Play.EXTRA.find(s) - 1])):
 			_slot(out, d, s, sp, li, target, prefix, false)
 	if d.has("behalf"):
 		out.append(_field(prefix + ["behalf"], "Speaking for", people(sp, li, false, false), d.behalf, false))
@@ -157,7 +175,7 @@ func can_pretend(d: Dictionary, sp) -> bool:
 func extras(d: Dictionary, sp, li, prefix: Array = []) -> Array:
 	var out := []
 	for s in Data.intent(d.get("i", "")).get("opt", []):
-		if not d.has(s):
+		if not d.has(s) and not s in Play.EXTRA:   # embellishments are always on show
 			var row = first(d, s, sp, li)
 			if row != null:
 				out.append([Data.file("pieces").slots[s], s])
@@ -207,10 +225,27 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 			var shown = value
 			if value is Dictionary:
 				shown = value.duplicate()
-				shown.erase("ask")
+				for part in ["ask", "with", "thing"]:
+					shown.erase(part)
+				if value.on == "suppose":
+					shown = {"on": "suppose", "ask": "do"}
 			out.append(_field(path, label, rows, shown, needed))
-			if value is Dictionary:
-				out.append(_field(path + ["ask"], "What about it", _facets(value, sp, li), value.get("ask"), needed))
+			if value is Dictionary and value.on == "suppose":
+				_more(out, path, _small().suppose_fields(value, sp, li))
+			elif value is Dictionary:
+				var about = _small().topic_subject({"on": value.on, "what": value.get("what"), "who": value.get("who", -1), "ask": "is"})
+				out.append(_field(path + ["ask"], "What about it", _facets(value, sp, li) + (_small().asks(about, li) if about != null else []), value.get("ask"), needed))
+				_more(out, path, _small().ask_fields(value, sp, li))
+		"subject":
+			out.append(_field(path, label, _small().subjects(sp, li, target), value, needed))
+		"think":
+			_more(out, path, _small().thought_fields(d, sp, li))
+		"nick":
+			out.append(_field(path, label, _small().rows("nicks").map(func(r): return [words.cap(r.label), r.id]), value, needed))
+		"suppose":
+			_more(out, prefix, _small().would_fields(d, sp, li))
+		"would":
+			pass   # comes with the imagined thing it answers
 		"danger":
 			var rows: Array = Data.rows("dangers").map(func(r): return [r.label, {"d": r.id}])
 			for c in facts.known(sp):
@@ -240,7 +275,7 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 					rows.push_front(["The escort", {"k": "escort", "text": sim.conversations.threads.road_words(sp, li)}])
 			out.append(_field(path, label, rows, value, needed))
 		"person":
-			out.append(_field(path, label, people(sp, li, true, false), value, needed))
+			out.append(_field(path, label, people(sp, li, true, d.i == "nickname"), value, needed))
 		"witness":
 			out.append(_field(path, label, people(sp, li, false, false), value, needed))
 		"proof":
@@ -254,7 +289,13 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 			rows += _topic_rows().map(func(r): return [words.cap(r[0]), {"k": "topic", "what": r[1]}])
 			out.append(_field(path, label, rows, value, needed))
 		"memory":
-			out.append(_field(path, label, _memories(sp), value, needed))
+			out.append_array(_play().fields(s, value, sp, li, path, label, _memories(sp), needed))
+		"embroider", "embroider2", "embroider3":
+			out.append_array(_play().fields(s, value, sp, li, path, label, [], needed))
+		"riddle":
+			out.append_array(_play().fields(s, value, sp, li, path, label, Data.rows("riddles").map(func(r): return [r.label, r.id]), needed))
+		"heard":
+			out.append(_field(path, label, people(sp, li, false, d.i != "story"), value, needed))
 		"cause", "plan", "motion":
 			var list: String = {"cause": "causes", "plan": "plans", "motion": "motions"}[s]
 			var rows: Array = Data.rows(list).map(func(r): return [r.label, {"id": r.id}])
@@ -264,9 +305,9 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 			out.append(_field(path, label, _held(sp).map(func(n): return [n, {"name": n}]), value, needed))
 		"flaw":
 			out.append(_field(path, label, Data.file("words").flaws.keys().map(func(t): return ["Their " + ("wits" if t == "imagination" else t), t]), value, needed))
-		"skill", "swear_on", "name", "stop", "contest", "stakes", "admire", "how", "how_gently", "feeling", "riddle", "wager", "verdict", "gesture", "warmth", "penalty", "reason", "when":
+		"skill", "swear_on", "name", "stop", "contest", "stakes", "admire", "how", "how_gently", "feeling", "wager", "verdict", "gesture", "warmth", "penalty", "reason", "when":
 			var list: String = {"skill": "skills", "swear_on": "swears", "name": "names", "stop": "stops", "contest": "contests", "admire": "looks",
-				"how": "plainly", "how_gently": "gently", "feeling": "feelings", "riddle": "riddles", "wager": "wagers", "verdict": "verdicts",
+				"how": "plainly", "how_gently": "gently", "feeling": "feelings", "wager": "wagers", "verdict": "verdicts",
 				"gesture": "gestures", "penalty": "penalties", "reason": "reasons", "when": "deadlines"}.get(s, s)
 			var rows: Array = Data.rows(list)
 			if not (sp.age >= 18 and li.age >= 18):
@@ -276,8 +317,16 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 			out.append(_field(path, label, [["The evening meal", "meal"], ["Tomorrow", "tomorrow"]], value, needed))
 		"who_does":
 			out.append(_field(path, label, [["You", "you"], ["Me", "me"]], value, needed))
-		"secret", "show", "cost", "embroider":
+		"too":
+			if not _opinions().tastes(sp, target).is_empty():
+				out.append(_field(path, label, [["Yes", true]], value, needed))
+		"secret", "show", "cost":
 			out.append(_field(path, label, [["Yes", true]], value, needed))
+
+
+func _more(out: Array, path: Array, list: Array) -> void:
+	for f in list:
+		out.append(_field(path + f[0], f[1], f[2], f[3], f[4]))
 
 
 func _with_who(out: Array, path: Array, label: String, rows: Array, value, needed: bool, sp, li, key: String, kinds: Array) -> void:
@@ -327,14 +376,18 @@ func _topics(sp, li, target: Dictionary) -> Array:
 		rows.append(["The " + n, {"on": "item", "what": n}])
 	for id in sim.map.rooms:
 		rows.append([words.cap(words.place(id)), {"on": "place", "what": id}])
-	for r in _topic_rows():
-		rows.append([words.cap(r[0]), {"on": "idea", "what": r[1]}])
+	rows.append(["What if…", {"on": "suppose", "ask": "do"}])
+	for r in _small().subjects(sp, li, target):
+		if not _small().is_person(r[1]):
+			rows.append([r[0], {"on": "idea", "what": r[1]}])
 	return rows
 
 
 func _facets(t: Dictionary, sp, li) -> Array:
 	var out := []
 	for f in Data.rows("facets"):
+		if t.on == "idea" and not _small().is_taste(t.what):
+			break   # whether somebody likes it only makes sense for a taste
 		var fits: bool = f.on == t.on or (f.on == "other" and t.on == "person" and int(t.who) != li.id and int(t.who) != sp.id)
 		if t.on == "person":
 			var who = sim.by_id.get(int(t.who))
@@ -390,7 +443,7 @@ func _claim(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pr
 					whom = whom.filter(func(r): return sim.by_id[r[1]].age >= 18)
 				whom = whom.filter(func(r): return r[1] != c.get("who", sp.id))
 				out.append(_field(path + ["to"], "To whom", whom, c.get("to"), c.p == "loves"))
-	if c.has("p") and not c.p in ["fact", "answer"] and not d.i in ["accuse", "confess", "boast"]:
+	if c.has("p") and not c.p in ["fact", "answer", "clue"] and not d.i in ["accuse", "confess", "boast"]:
 		out.append(_field(path + ["not"], "So or not", [["It is so", false], ["It is not so", true]], c.get("not", false), false))
 	if c.get("p", "") == "did" and made:
 		out.append(_field(path + ["where"], "Where", [["Not saying", ""]] + sim.map.rooms.keys().map(func(id): return [words.cap(words.place(id)), id]), c.get("where", ""), false))
@@ -404,7 +457,7 @@ func _claim(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pr
 
 func _sources(sp, li, c: Dictionary) -> Array:
 	var out := [["Just say it", ""], ["I saw it", "saw"], ["I think so (honest guess)", "think"], ["I think so (I know better)", "think_lie"]]
-	for r in people(sp, li, false, false):
+	for r in people(sp, li):
 		out.append(["%s told me" % r[0], "told:%d" % r[1]])
 	return out
 
@@ -440,16 +493,19 @@ func _claims(intent: String, s: String, sp, li, target: Dictionary) -> Array:
 		elif intent != "deny":
 			list += facts.known(sp)
 			if intent == "inform":
-				list += _about_me(sp, li)
+				list = _opinions().tastes(sp, target) + list + _about_me(sp, li)
 		if intent in ["check", "interrogate", "accuse"]:
 			for r in list.duplicate():
 				if intent == "accuse" and r.who == sp.id:
 					list.erase(r)
 	var rows := []
-	if target.get("i", "") == "riddle" and intent == "inform":
-		for r in Data.rows("riddles"):
-			list.push_front({"p": "answer", "who": sp.id, "what": r.answer})
-	for c in list.slice(0, 90):
+	if intent == "inform" and target.get("i", "") == "riddle":
+		list = _play().guesses(sp, li).map(func(w): return {"p": "answer", "who": sp.id, "what": w})
+	elif intent == "inform" and _riddle_told(target):
+		list = _play().guesses(sp, li).map(func(w): return {"p": "answer", "who": sp.id, "what": w}) + list
+	elif intent == "inform" and target.get("topic", {}).get("ask", "") == "hint":
+		list = Play.rows("clues").map(func(r): return {"p": "clue", "who": sp.id, "what": r.id}) + list
+	for c in list.slice(0, 160):
 		var v: Dictionary = c.duplicate()
 		var shown: Dictionary = words._flat(v)
 		rows.append([words.cap(words.clause(shown, sp, li)), v])
@@ -514,7 +570,7 @@ func _memory_words(m: Dictionary, sorry: bool) -> String:
 		"practice": ["You trained beside me.", ""], "kept": ["You kept your word about %s.", ""], "meeting": ["You came to meet me at the %s.", ""],
 		"deceit": ["You lied to me about %s.", "I lied to you about %s."], "missed": ["I waited and you never come.", "I made you wait and I never come."],
 		"broken": ["You broke your word about %s.", "I broke my word about %s."], "betrayed": ["You sold my secret about %s.", "I sold your secret about %s."],
-		"insulted": ["You insulted me before everybody.", "I insulted you."], "gift": ["You gave me %s.", ""], "comfort": ["You sat with me when it was dark.", ""]}
+		"interest": ["You asked me about %s, and you listened.", ""], "insulted": ["You insulted me before everybody.", "I insulted you."], "gift": ["You gave me %s.", ""], "comfort": ["You sat with me when it was dark.", ""]}
 	var text: String = t.get(m.kind, ["You remember what happened.", "You remember what happened."])[1 if sorry else 0]
 	return text % m.detail if "%s" in text else text
 
@@ -551,7 +607,8 @@ func _merits(d: Dictionary, sp, li) -> Array:
 	return out
 
 
-func _wrongs(intent: String, sp, li) -> Array:
+## Wrongs that really happened, as far as the one who was hurt knows.
+func grievances(intent: String, sp, li) -> Array:
 	var sorry: bool = intent == "apologize"
 	var doer = sp if sorry else li
 	var hurt = li if sorry else sp
@@ -559,6 +616,15 @@ func _wrongs(intent: String, sp, li) -> Array:
 	var list: Array = facts.own_deeds(sp, false) if sorry else facts.known(sp).filter(func(c): return c.who == li.id and facts.valence(c) < 0.0)
 	for c in list:
 		out.append([words.cap(words.clause(words._flat(c), sp, li)), {"f": "claim", "claim": _bare(c)}])
+	return out
+
+
+## The same, and everything a person could say without it being so.
+func _wrongs(intent: String, sp, li) -> Array:
+	var sorry: bool = intent == "apologize"
+	var doer = sp if sorry else li
+	var hurt = li if sorry else sp
+	var out := grievances(intent, sp, li)
 	for b in Data.rows("bad"):
 		if b.id in ["lied", "broke_word", "theft", "assault", "intimidation", "slack"]:
 			var c := {"p": "did", "who": doer.id, "what": b.id}
@@ -591,14 +657,18 @@ func _troubles(mine: bool, sp, li) -> Array:
 	return out
 
 
+static func _short(t: String) -> String:
+	return t if t.length() <= 90 else t.left(88).rstrip(" ,.") + "…"
+
+
 func _memories(sp) -> Array:
 	var out := []
 	var list: Array = sp.mind.memories.filter(func(m): return float(m.salience) >= 0.4)
 	list.sort_custom(func(a, b): return float(a.salience) > float(b.salience))
 	for m in list.slice(0, 10):
-		out.append([words.told(str(m.text)).left(70), {"text": str(m.text)}])
+		out.append([_short(words.told(str(m.text))), {"text": str(m.text)}])
 	for t in sp.backstory:
-		out.append([words.told(str(t)).left(70), {"text": str(t)}])
+		out.append([_short(words.told(str(t))), {"text": str(t)}])
 	if out.is_empty():
 		out.append(["A story about nothing", {"text": "One time, nothing happened. It was a good day."}])
 	return out
@@ -624,7 +694,7 @@ func _act(out: Array, d: Dictionary, s: String, doer, asker, sp, li, prefix: Arr
 	var t = sim.conversations.threads
 	match a.a:
 		"coin":
-			out.append(_field(path + ["n"], "How many", [1, 2, 3, 5].map(func(n): return [str(n), n]), a.get("n"), needed))
+			out.append(_field(path + ["n"], "How many", [1, 2, 3, 5].filter(func(n): return doer != sp or n <= sp.coins).map(func(n): return [str(n), n]), a.get("n"), needed))
 		"quiet":
 			var keys := [["What we just said", ""]]
 			for c in facts.known(doer if doer != sp else sp):
@@ -674,7 +744,8 @@ func act_kinds(doer, asker, sp, li, s: String, advice: bool, prefix: Array) -> A
 			out.append(["Train together", {"a": "train"}])
 		out.append(["Spar", {"a": "spar"}])
 		return out
-	out.append(["Coins", {"a": "coin"}])
+	if doer != sp or sp.coins > 0:   # nobody can hand over what is not in their purse
+		out.append(["Coins", {"a": "coin"}])
 	out.append(["A favour, some day", {"a": "favor"}])
 	out.append(["Tell what is known about somebody", {"a": "tell"}])
 	out.append(["Keep quiet", {"a": "quiet"}])

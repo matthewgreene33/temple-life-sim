@@ -10,6 +10,7 @@ static var vsync := true
 static var ui_scale := 1.0
 static var master_volume := 0.8
 static var start_speed := 1
+static var talk_results := 2   # what came of talks, in the feed: 0 nobody's, 1 your own, 2 everybody's
 
 
 static func load_settings() -> void:
@@ -19,6 +20,7 @@ static func load_settings() -> void:
 		vsync = bool(cf.get_value("display", "vsync", vsync))
 		ui_scale = clampf(float(cf.get_value("display", "ui_scale", ui_scale)), 0.75, 1.75)
 		master_volume = clampf(float(cf.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
+		talk_results = clampi(int(cf.get_value("game", "talk_results", talk_results)), 0, 2)
 		start_speed = clampi(int(cf.get_value("game", "start_speed", start_speed)), 0, 6)
 	loaded = true
 
@@ -30,6 +32,7 @@ static func save_settings() -> void:
 	cf.set_value("display", "ui_scale", ui_scale)
 	cf.set_value("audio", "master_volume", master_volume)
 	cf.set_value("game", "start_speed", start_speed)
+	cf.set_value("game", "talk_results", talk_results)
 	if cf.save(PATH) != OK:
 		push_warning("could not write %s" % PATH)
 

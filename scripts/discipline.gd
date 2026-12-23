@@ -388,6 +388,8 @@ func start_sentence(d) -> void:
 	d._abort()
 	if sim.live_confrontations:
 		d.goal_key = "law_serve"
+		if d.get("controlled") == true:
+			d.pos = d.block_pos()   # walk from the journaled spot, which is all a loaded game knows
 	d.plan = steps
 	d._next_step()
 	if sim.ui != null and d.get("controlled") == true:
@@ -1164,6 +1166,7 @@ func _kneel_onlookers() -> void:
 				o.say(pick("kneel_mock"))
 				d.add_grudge(o, 0.1, "mocked me while I knelt")
 				sim.log_event("%s mocks %s, kneeling in the courtyard." % [sim.link(o), sim.link(d)], true)
+				sim.conversations.deeds.note(o, "mock", d.id)   # somebody may have been promised this
 			elif o.tv("kindness") > 0.7:
 				o.say(pick("kneel_pity"))
 				d.add_affection(o, 0.15)

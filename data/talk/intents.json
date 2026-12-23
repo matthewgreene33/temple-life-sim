@@ -1,5 +1,5 @@
 {
- "_doc": "The 56 things a line can do (docs/talk-to.md). needs/opt are slots (pieces.json). hang is what the line leaves open: question, request, claim, offer, feeling. replies are shortcut ids (replies.json). fx is how it lands on a listener who takes it well; hearing.gd scales or sours it by who they are. reply: only offered as an answer. adult: both people must be grown.",
+ "_doc": "The 59 things a line can do (docs/talk-to.md). needs/opt are slots (pieces.json). hang is what the line leaves open: question, request, claim, offer, feeling. replies are shortcut ids (replies.json). fx is how it lands on a listener who takes it well; hearing.gd scales or sours it by who they are. reply: only offered as an answer. adult: both people must be grown.",
  "groups": [
   {
    "id": "find",
@@ -163,7 +163,8 @@
     "claim"
    ],
    "opt": [
-    "secret"
+    "secret",
+    "too"
    ],
    "tags": [
     "news"
@@ -529,6 +530,79 @@
    }
   },
   {
+   "id": "chat",
+   "group": "bond",
+   "label": "Say what you think",
+   "hang": "feeling",
+   "needs": [
+    "subject",
+    "think"
+   ],
+   "opt": [
+    "heard",
+    "secret"
+   ],
+   "tags": [
+    "funny"
+   ],
+   "replies": [
+    "not_there",
+    "was_news",
+    "never_said",
+    "our_joke",
+    "turned",
+    "caught_taste",
+    "stand_by",
+    "laugh",
+    "agree_with",
+    "differ",
+    "same_here",
+    "chat_back",
+    "ask_why",
+    "ask_subject",
+    "ask_subject2",
+    "me_too",
+    "not_for_me",
+    "noted",
+    "nod"
+   ],
+   "fx": {
+    "fun": 0.05,
+    "social": 0.05,
+    "aff": 0.01
+   }
+  },
+  {
+   "id": "would",
+   "group": "self",
+   "label": "Say what you would do",
+   "hang": "feeling",
+   "needs": [
+    "suppose",
+    "would"
+   ],
+   "opt": [
+    "heard"
+   ],
+   "tags": [
+    "open"
+   ],
+   "replies": [
+    "never_said",
+    "would_back",
+    "same_would",
+    "agree_with",
+    "laugh",
+    "ask_why",
+    "noted",
+    "nod"
+   ],
+   "fx": {
+    "social": 0.04,
+    "novelty": 0.04
+   }
+  },
+  {
    "id": "praise",
    "group": "bond",
    "label": "Praise",
@@ -596,6 +670,31 @@
    "fx": {
     "aff": 0.02,
     "fun": 0.12
+   }
+  },
+  {
+   "id": "nickname",
+   "group": "bond",
+   "label": "Give a nickname",
+   "hang": "feeling",
+   "needs": [
+    "person",
+    "nick"
+   ],
+   "opt": [],
+   "tags": [
+    "funny"
+   ],
+   "replies": [
+    "laugh",
+    "tease_back",
+    "offense",
+    "agree_with",
+    "shrug"
+   ],
+   "fx": {
+    "fun": 0.08,
+    "social": 0.03
    }
   },
   {
@@ -1159,13 +1258,20 @@
     "memory"
    ],
    "opt": [
-    "embroider"
+    "embroider",
+    "embroider2",
+    "embroider3",
+    "heard"
    ],
    "tags": [
     "funny",
     "news"
    ],
    "replies": [
+    "amazed",
+    "laugh",
+    "tall_no",
+    "top_it",
     "listen",
     "more",
     "doubt",

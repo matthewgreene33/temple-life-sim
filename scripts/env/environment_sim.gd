@@ -1831,6 +1831,11 @@ func pour_bucket(p, target: Vector2i, uid: int) -> bool:
 func emergency_goal(p) -> String:
 	if _active_fire <= 0 or p.dead or p.gone or p.down:
 		return ""
+	# Somebody brave enough pulls a person who cannot walk away from the flames before running.
+	if not is_burning(p.tile) and smoke_at(p.tile) < SMOKE_CHOKING:
+		var pull: String = sim.outdoors.evacuation_goal(p)
+		if pull != "":
+			return pull
 	var carries_water: bool = p.goal_key.begins_with("env:") and sim.gear.holding(p,"bucket") and sim.gear.hand_of(p).get("garden_water",0)>0
 	if smoke_at(p.tile) >= SMOKE_THICK or is_burning(p.tile) or (_fire_within(p.tile,2) and not carries_water):
 		return "env_flee"

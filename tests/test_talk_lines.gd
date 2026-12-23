@@ -3,7 +3,7 @@ extends "res://tests/lib/talk_case.gd"
 
 
 func test_every_intent_can_be_built_said_and_answered() -> void:
-	assert_eq(Data.intents().size(), 56)
+	assert_eq(Data.intents().size(), 59)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	var silent := []

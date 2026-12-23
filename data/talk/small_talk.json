@@ -1,0 +1,4786 @@
+{
+ "_doc": "Small talk is built from these pieces (scripts/talk/small_talk.gd, docs/talk-to.md). Nothing here is a whole line. says/does/did/want/cause are the choices for each kind of thought: good is 1 when it speaks well of the subject, -1 when it speaks badly. A subject's own lists are only what comes to people's minds first; anybody may say any of it about anything.",
+ "kinds": [
+  {
+   "id": "is",
+   "label": "A quality"
+  },
+  {
+   "id": "like",
+   "label": "A likeness"
+  },
+  {
+   "id": "better",
+   "label": "A comparison"
+  },
+  {
+   "id": "feel",
+   "label": "A feeling it gives"
+  },
+  {
+   "id": "does",
+   "label": "A secret habit"
+  },
+  {
+   "id": "did",
+   "label": "Something that happened"
+  },
+  {
+   "id": "want",
+   "label": "A wish"
+  },
+  {
+   "id": "cause",
+   "label": "A reason"
+  },
+  {
+   "id": "there",
+   "label": "Where you were"
+  },
+  {
+   "id": "blame",
+   "label": "Whose fault it was"
+  }
+ ],
+ "asks": [
+  {
+   "id": "why_like",
+   "label": "What is good about it"
+  },
+  {
+   "id": "why_not",
+   "label": "What is bad about it"
+  },
+  {
+   "id": "is",
+   "label": "A quality"
+  },
+  {
+   "id": "like",
+   "label": "A likeness"
+  },
+  {
+   "id": "better",
+   "label": "A comparison"
+  },
+  {
+   "id": "feel",
+   "label": "A feeling it gives"
+  },
+  {
+   "id": "does",
+   "label": "A secret habit"
+  },
+  {
+   "id": "did",
+   "label": "Something that happened"
+  },
+  {
+   "id": "want",
+   "label": "A wish"
+  },
+  {
+   "id": "there",
+   "label": "Where they were"
+  },
+  {
+   "id": "blame",
+   "label": "Whose fault it was"
+  }
+ ],
+ "is": [
+  {
+   "id": "honest",
+   "label": "Honest",
+   "adj": "honest",
+   "good": 1,
+   "trait": [
+    "honesty",
+    1
+   ]
+  },
+  {
+   "id": "brave",
+   "label": "Brave",
+   "adj": "brave",
+   "good": 1,
+   "trait": [
+    "courage",
+    1
+   ]
+  },
+  {
+   "id": "wise",
+   "label": "Wise",
+   "adj": "wise",
+   "good": 1,
+   "trait": [
+    "curiosity",
+    1
+   ]
+  },
+  {
+   "id": "polite",
+   "label": "Polite",
+   "adj": "polite",
+   "good": 1,
+   "trait": [
+    "kindness",
+    1
+   ]
+  },
+  {
+   "id": "beautiful",
+   "label": "Beautiful",
+   "adj": "beautiful",
+   "good": 1
+  },
+  {
+   "id": "delicious",
+   "label": "Delicious",
+   "adj": "delicious",
+   "good": 1
+  },
+  {
+   "id": "quiet",
+   "label": "Quiet",
+   "adj": "quiet",
+   "good": 1,
+   "trait": [
+    "sociability",
+    -1
+   ]
+  },
+  {
+   "id": "funny",
+   "label": "Funny",
+   "adj": "funny",
+   "good": 1,
+   "trait": [
+    "humour",
+    1
+   ]
+  },
+  {
+   "id": "holy",
+   "label": "Holy",
+   "adj": "holy",
+   "good": 1,
+   "trait": [
+    "piety",
+    1
+   ]
+  },
+  {
+   "id": "patient",
+   "label": "More patient than the Elders",
+   "adj": "more patient than the Elders",
+   "good": 1,
+   "trait": [
+    "temper",
+    -1
+   ]
+  },
+  {
+   "id": "knees",
+   "label": "Good for the knees",
+   "adj": "good for the knees",
+   "good": 1
+  },
+  {
+   "id": "misunderstood",
+   "label": "Misunderstood",
+   "adj": "misunderstood",
+   "good": 1
+  },
+  {
+   "id": "free",
+   "label": "Free of charge",
+   "adj": "free of charge",
+   "good": 1
+  },
+  {
+   "id": "wet",
+   "label": "Wet",
+   "adj": "wet",
+   "good": 0
+  },
+  {
+   "id": "round",
+   "label": "Round",
+   "adj": "round",
+   "good": 0
+  },
+  {
+   "id": "old",
+   "label": "Older than the temple",
+   "adj": "older than the temple",
+   "good": 0
+  },
+  {
+   "id": "sad",
+   "label": "Sad",
+   "adj": "sad",
+   "good": 0
+  },
+  {
+   "id": "shameless",
+   "label": "Shameless",
+   "adj": "shameless",
+   "good": 0,
+   "trait": [
+    "vanity",
+    1
+   ]
+  },
+  {
+   "id": "bigger",
+   "label": "Bigger than people think",
+   "adj": "bigger than people think",
+   "good": 0
+  },
+  {
+   "id": "smaller",
+   "label": "Smaller than people think",
+   "adj": "smaller than people think",
+   "good": 0
+  },
+  {
+   "id": "midnight",
+   "label": "Better after midnight",
+   "adj": "better after midnight",
+   "good": 0
+  },
+  {
+   "id": "strange",
+   "label": "Strange",
+   "adj": "strange",
+   "good": 0,
+   "trait": [
+    "imagination",
+    1
+   ]
+  },
+  {
+   "id": "loud",
+   "label": "Too loud",
+   "adj": "too loud",
+   "good": -1,
+   "trait": [
+    "sociability",
+    1
+   ]
+  },
+  {
+   "id": "greedy",
+   "label": "Greedy",
+   "adj": "greedy",
+   "good": -1,
+   "trait": [
+    "greed",
+    1
+   ]
+  },
+  {
+   "id": "suspicious",
+   "label": "Suspicious",
+   "adj": "suspicious",
+   "good": -1,
+   "trait": [
+    "honesty",
+    -1
+   ]
+  },
+  {
+   "id": "dangerous",
+   "label": "Dangerous",
+   "adj": "dangerous",
+   "good": -1,
+   "trait": [
+    "temper",
+    1
+   ]
+  },
+  {
+   "id": "slippery",
+   "label": "Slippery",
+   "adj": "slippery",
+   "good": -1,
+   "trait": [
+    "loyalty",
+    -1
+   ]
+  },
+  {
+   "id": "lazy",
+   "label": "Lazy",
+   "adj": "lazy",
+   "good": -1,
+   "trait": [
+    "diligence",
+    -1
+   ]
+  },
+  {
+   "id": "proud",
+   "label": "Too proud",
+   "adj": "too proud",
+   "good": -1,
+   "trait": [
+    "pride",
+    1
+   ]
+  },
+  {
+   "id": "boring",
+   "label": "Boring",
+   "adj": "boring",
+   "good": -1,
+   "trait": [
+    "imagination",
+    -1
+   ]
+  },
+  {
+   "id": "sticky",
+   "label": "Sticky",
+   "adj": "sticky",
+   "good": -1
+  },
+  {
+   "id": "expensive",
+   "label": "Too expensive",
+   "adj": "too expensive",
+   "good": -1
+  },
+  {
+   "id": "overrated",
+   "label": "Not worth the walk",
+   "adj": "not worth the walk",
+   "good": -1
+  },
+  {
+   "id": "one_word",
+   "label": "Say one word all night and mean it",
+   "one": "says one word all night and means it",
+   "many": "say one word all night and mean it",
+   "good": 1
+  },
+  {
+   "id": "promises",
+   "label": "Keep every promise",
+   "one": "keeps every promise",
+   "many": "keep every promise",
+   "good": 1,
+   "trait": [
+    "loyalty",
+    1
+   ]
+  },
+  {
+   "id": "nothing",
+   "label": "Ask for nothing",
+   "one": "asks for nothing",
+   "many": "ask for nothing",
+   "good": 1,
+   "trait": [
+    "greed",
+    -1
+   ]
+  },
+  {
+   "id": "statue",
+   "label": "Deserve a small statue",
+   "one": "deserves a small statue",
+   "many": "deserve a small statue",
+   "good": 1
+  },
+  {
+   "id": "beats",
+   "label": "Beat any Elder",
+   "one": "beats any Elder",
+   "many": "beat any Elder",
+   "good": 1
+  },
+  {
+   "id": "listens",
+   "label": "Listen better than people do",
+   "one": "listens better than people do",
+   "many": "listen better than people do",
+   "good": 1,
+   "trait": [
+    "kindness",
+    1
+   ]
+  },
+  {
+   "id": "warms",
+   "label": "Warm the bones",
+   "one": "warms the bones",
+   "many": "warm the bones",
+   "good": 1,
+   "trait": [
+    "kindness",
+    1
+   ]
+  },
+  {
+   "id": "forgives",
+   "label": "Forgive me every morning",
+   "one": "forgives {me} every morning",
+   "many": "forgive {me} every morning",
+   "good": 1
+  },
+  {
+   "id": "kitchen",
+   "label": "Belong in the kitchen",
+   "one": "belongs in the kitchen",
+   "many": "belong in the kitchen",
+   "good": 0
+  },
+  {
+   "id": "changes",
+   "label": "Change when nobody looks",
+   "one": "changes when nobody looks",
+   "many": "change when nobody looks",
+   "good": 0
+  },
+  {
+   "id": "follows",
+   "label": "Follow me around",
+   "one": "follows {me} around",
+   "many": "follow {me} around",
+   "good": 0
+  },
+  {
+   "id": "owes",
+   "label": "Look at me like I owe them money",
+   "one": "looks at {me} like {i} owe {it} money",
+   "many": "look at {me} like {i} owe {it} money",
+   "good": -1,
+   "trait": [
+    "greed",
+    1
+   ]
+  },
+  {
+   "id": "knows",
+   "label": "Know something and will not say it",
+   "one": "knows something and will not say it",
+   "many": "know something and will not say it",
+   "good": -1,
+   "trait": [
+    "curiosity",
+    1
+   ]
+  },
+  {
+   "id": "smells",
+   "label": "Smell like a wet temple",
+   "one": "smells like a wet temple",
+   "many": "smell like a wet temple",
+   "good": -1
+  },
+  {
+   "id": "worst_time",
+   "label": "Come at the worst time",
+   "one": "comes at the worst time",
+   "many": "come at the worst time",
+   "good": -1
+  },
+  {
+   "id": "eats",
+   "label": "Eat too much",
+   "one": "eats too much",
+   "many": "eat too much",
+   "good": -1,
+   "trait": [
+    "greed",
+    1
+   ]
+  },
+  {
+   "id": "bites",
+   "label": "Bite",
+   "one": "bites",
+   "many": "bite",
+   "good": -1
+  },
+  {
+   "id": "early",
+   "label": "Get up too early",
+   "one": "gets up too early",
+   "many": "get up too early",
+   "good": -1,
+   "trait": [
+    "diligence",
+    1
+   ]
+  },
+  {
+   "id": "sorry",
+   "label": "Blame other people",
+   "one": "blames other people",
+   "many": "blame other people",
+   "good": -1,
+   "trait": [
+    "pride",
+    1
+   ]
+  },
+  {
+   "id": "back",
+   "label": "Hurt {my} back",
+   "one": "hurts {my} back",
+   "many": "hurt {my} back",
+   "good": -1
+  }
+ ],
+ "does": [
+  {
+   "id": "dream",
+   "label": "Dream about …",
+   "one": "dreams about {thing}",
+   "many": "dream about {thing}"
+  },
+  {
+   "id": "whisper",
+   "label": "Whisper about …",
+   "one": "whispers about {thing}",
+   "many": "whisper about {thing}"
+  },
+  {
+   "id": "fear",
+   "label": "Fear …",
+   "one": "fears {thing}",
+   "many": "fear {thing}"
+  },
+  {
+   "id": "hide",
+   "label": "Hide … under the floor",
+   "one": "hides {thing} under the floor",
+   "many": "hide {thing} under the floor"
+  },
+  {
+   "id": "remember",
+   "label": "Remember …",
+   "one": "remembers {thing}",
+   "many": "remember {thing}"
+  },
+  {
+   "id": "argue",
+   "label": "Argue about … all night",
+   "one": "argues about {thing} all night",
+   "many": "argue about {thing} all night"
+  },
+  {
+   "id": "pray",
+   "label": "Pray for …",
+   "one": "prays for {thing}",
+   "many": "pray for {thing}"
+  },
+  {
+   "id": "poems",
+   "label": "Write poems about …",
+   "one": "writes poems about {thing}",
+   "many": "write poems about {thing}"
+  },
+  {
+   "id": "collect",
+   "label": "Collect …",
+   "one": "collects {thing}",
+   "many": "collect {thing}"
+  },
+  {
+   "id": "count",
+   "label": "Count … every night",
+   "one": "counts {thing} every night",
+   "many": "count {thing} every night"
+  },
+  {
+   "id": "rule",
+   "label": "Secretly rule over …",
+   "one": "secretly rules over {thing}",
+   "many": "secretly rule over {thing}"
+  },
+  {
+   "id": "wait",
+   "label": "Wait for …",
+   "one": "waits for {thing}",
+   "many": "wait for {thing}"
+  },
+  {
+   "id": "laugh",
+   "label": "Laugh at …",
+   "one": "laughs at {thing}",
+   "many": "laugh at {thing}"
+  },
+  {
+   "id": "owe",
+   "label": "Owe money to …",
+   "one": "owes money to {thing}",
+   "many": "owe money to {thing}"
+  },
+  {
+   "id": "sing",
+   "label": "Sing about …",
+   "one": "sings about {thing}",
+   "many": "sing about {thing}"
+  },
+  {
+   "id": "guard",
+   "label": "Guard …",
+   "one": "guards {thing}",
+   "many": "guard {thing}"
+  },
+  {
+   "id": "envy",
+   "label": "Envy …",
+   "one": "envies {thing}",
+   "many": "envy {thing}"
+  },
+  {
+   "id": "become",
+   "label": "Turn into … at night",
+   "one": "turns into {thing} at night",
+   "many": "turn into {thing} at night"
+  }
+ ],
+ "did": [
+  {
+   "id": "ate",
+   "label": "Ate …",
+   "words": "ate {x}",
+   "ever": "eaten {x}",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "chased",
+   "label": "Was chased by …",
+   "words": "was chased by {x}",
+   "ever": "been chased by {x}",
+   "good": -1,
+   "person": false
+  },
+  {
+   "id": "dreamed",
+   "label": "Dreamed about …",
+   "words": "dreamed about {x}",
+   "ever": "dreamed about {x}",
+   "good": 0,
+   "person": true
+  },
+  {
+   "id": "bet",
+   "label": "Lost … in a bet",
+   "words": "lost {x} in a bet",
+   "ever": "lost {x} in a bet",
+   "good": -1,
+   "person": false
+  },
+  {
+   "id": "argued",
+   "label": "Argued with …",
+   "words": "argued with {x}",
+   "ever": "argued with {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "hid",
+   "label": "Hid from …",
+   "words": "hid from {x}",
+   "ever": "hidden from {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "sang",
+   "label": "Sang to …",
+   "words": "sang to {x}",
+   "ever": "sung to {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "slept",
+   "label": "Slept next to …",
+   "words": "slept next to {x}",
+   "ever": "slept next to {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "tripped",
+   "label": "Tripped over …",
+   "words": "tripped over {x}",
+   "ever": "tripped over {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "cried",
+   "label": "Cried because of …",
+   "words": "cried because of {x}",
+   "ever": "cried because of {x}",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "followed",
+   "label": "Followed … for a whole day",
+   "words": "followed {x} for a whole day",
+   "ever": "followed {x} for a whole day",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "breakfast",
+   "label": "Shared my breakfast with …",
+   "words": "shared {my} breakfast with {x}",
+   "ever": "shared {my} breakfast with {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "friends",
+   "label": "Made friends with …",
+   "words": "made friends with {x}",
+   "ever": "made friends with {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "bowed",
+   "label": "Bowed to … by mistake",
+   "words": "bowed to {x} by mistake",
+   "ever": "bowed to {x} by mistake",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "learned",
+   "label": "Learned something from …",
+   "words": "learned something from {x}",
+   "ever": "learned something from {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "sold",
+   "label": "Sold … to a monk",
+   "words": "sold {x} to a monk",
+   "ever": "sold {x} to a monk",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "saved",
+   "label": "Was saved by …",
+   "words": "was saved by {x}",
+   "ever": "been saved by {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "stared",
+   "label": "Stared at … until dawn",
+   "words": "stared at {x} until dawn",
+   "ever": "stared at {x} until dawn",
+   "good": 0,
+   "person": false
+  }
+ ],
+ "want": [
+  {
+   "id": "live",
+   "label": "Live with …",
+   "words": "live with {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "like",
+   "label": "Be more like …",
+   "words": "be more like {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "fight",
+   "label": "Fight …",
+   "words": "fight {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "eat",
+   "label": "Eat …",
+   "words": "eat {x}",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "name",
+   "label": "Give … a name",
+   "words": "give {x} a name",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "run",
+   "label": "Run away from …",
+   "words": "run away from {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "read",
+   "label": "Teach … to read",
+   "words": "teach {x} to read",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "paint",
+   "label": "Paint …",
+   "words": "paint {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "hide",
+   "label": "Hide … in the Prior’s room",
+   "words": "hide {x} in the Prior’s room",
+   "good": 0,
+   "person": false
+  },
+  {
+   "id": "protect",
+   "label": "Protect …",
+   "words": "protect {x}",
+   "good": 1,
+   "person": true
+  },
+  {
+   "id": "become",
+   "label": "Become …",
+   "words": "become {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "sell",
+   "label": "Sell …",
+   "words": "sell {x}",
+   "good": -1,
+   "person": false
+  },
+  {
+   "id": "temple",
+   "label": "Build a temple for …",
+   "words": "build a temple for {x}",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "mother",
+   "label": "Introduce … to my mother",
+   "words": "introduce {x} to {my} mother",
+   "good": 1,
+   "person": false
+  },
+  {
+   "id": "understand",
+   "label": "Understand …",
+   "words": "understand {x}",
+   "good": 0,
+   "person": true
+  },
+  {
+   "id": "forget",
+   "label": "Forget …",
+   "words": "forget {x}",
+   "good": -1,
+   "person": true
+  },
+  {
+   "id": "ban",
+   "label": "Forbid …",
+   "words": "forbid {x}",
+   "good": -1,
+   "person": false
+  },
+  {
+   "id": "dance",
+   "label": "Dance with …",
+   "words": "dance with {x}",
+   "good": 1,
+   "person": false
+  }
+ ],
+ "cause": [
+  {
+   "id": "miss",
+   "label": "I miss …",
+   "words": "I miss {thing}"
+  },
+  {
+   "id": "lost",
+   "label": "I lost …",
+   "words": "I lost {thing}"
+  },
+  {
+   "id": "found",
+   "label": "I found …",
+   "words": "I found {thing}"
+  },
+  {
+   "id": "dreamed",
+   "label": "I dreamed about …",
+   "words": "I dreamed about {thing}"
+  },
+  {
+   "id": "thinking",
+   "label": "I cannot stop thinking about …",
+   "words": "I cannot stop thinking about {thing}"
+  },
+  {
+   "id": "laughed",
+   "label": "… laughed at me",
+   "words": "{thing} laughed at me"
+  },
+  {
+   "id": "smiled",
+   "label": "… smiled at me",
+   "words": "{thing} smiled at me"
+  },
+  {
+   "id": "nobody",
+   "label": "Nobody asks me about …",
+   "words": "nobody asks me about {thing}"
+  },
+  {
+   "id": "believe",
+   "label": "Nobody believes me about …",
+   "words": "nobody believes me about {thing}"
+  },
+  {
+   "id": "won",
+   "label": "I won against …",
+   "words": "I won against {thing}"
+  },
+  {
+   "id": "lost_to",
+   "label": "I lost to …",
+   "words": "I lost to {thing}"
+  },
+  {
+   "id": "ate",
+   "label": "I ate …",
+   "words": "I ate {thing}"
+  },
+  {
+   "id": "waiting",
+   "label": "I am waiting for …",
+   "words": "I am waiting for {thing}"
+  },
+  {
+   "id": "left",
+   "label": "… left without me",
+   "words": "{thing} left without me"
+  },
+  {
+   "id": "forgave",
+   "label": "… forgave me",
+   "words": "{thing} forgave me"
+  },
+  {
+   "id": "knows",
+   "label": "… knows what I did",
+   "words": "{thing} knows what I did"
+  },
+  {
+   "id": "tomorrow",
+   "label": "Tomorrow I must face …",
+   "words": "tomorrow I must face {thing}"
+  },
+  {
+   "id": "carried",
+   "label": "I carried … all day",
+   "words": "I carried {thing} all day"
+  }
+ ],
+ "doubles": [
+  "frog",
+  "cat",
+  "crane",
+  "dragon",
+  "ghost",
+  "kite",
+  "mountain"
+ ],
+ "subjects": [
+  {
+   "id": "frogs",
+   "name": "frogs",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "one_word",
+    "honest",
+    "shameless",
+    "wet"
+   ],
+   "bad": [
+    "owes",
+    "slippery",
+    "loud"
+   ],
+   "does": [
+    [
+     "sing",
+     "rain"
+    ],
+    [
+     "count",
+     "moon"
+    ],
+    [
+     "whisper",
+     "soup"
+    ]
+   ],
+   "did": [
+    "followed",
+    "tripped",
+    "friends"
+   ],
+   "want": [
+    "name",
+    "live"
+   ],
+   "like": [
+    "beard",
+    "sneeze"
+   ]
+  },
+  {
+   "id": "cats",
+   "name": "cats",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "wise",
+    "quiet",
+    "beautiful"
+   ],
+   "bad": [
+    "knows",
+    "proud",
+    "lazy"
+   ],
+   "does": [
+    [
+     "rule",
+     "soup"
+    ],
+    [
+     "laugh",
+     "dogs"
+    ],
+    [
+     "guard",
+     "soup"
+    ]
+   ],
+   "did": [
+    "breakfast",
+    "slept",
+    "bowed"
+   ],
+   "want": [
+    "like",
+    "name"
+   ],
+   "like": [
+    "prior",
+    "pillow"
+   ]
+  },
+  {
+   "id": "dogs",
+   "name": "dogs",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "promises",
+    "brave",
+    "forgives"
+   ],
+   "bad": [
+    "loud",
+    "smells",
+    "eats"
+   ],
+   "does": [
+    [
+     "wait",
+     "dumpling"
+    ],
+    [
+     "dream",
+     "bun"
+    ],
+    [
+     "guard",
+     "door"
+    ]
+   ],
+   "did": [
+    "chased",
+    "friends",
+    "breakfast"
+   ],
+   "want": [
+    "protect",
+    "live"
+   ],
+   "like": [
+    "bun",
+    "bell"
+   ]
+  },
+  {
+   "id": "cranes",
+   "name": "cranes",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "beautiful",
+    "polite",
+    "holy"
+   ],
+   "bad": [
+    "proud",
+    "expensive"
+   ],
+   "does": [
+    [
+     "envy",
+     "hat"
+    ],
+    [
+     "remember",
+     "capital"
+    ],
+    [
+     "poems",
+     "river"
+    ]
+   ],
+   "did": [
+    "followed",
+    "stared",
+    "bowed"
+   ],
+   "want": [
+    "dance",
+    "paint"
+   ],
+   "like": [
+    "robe",
+    "ladder"
+   ]
+  },
+  {
+   "id": "insects",
+   "name": "insects",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "brave",
+    "patient",
+    "smaller"
+   ],
+   "bad": [
+    "bites",
+    "early",
+    "follows"
+   ],
+   "does": [
+    [
+     "collect",
+     "radish"
+    ],
+    [
+     "count",
+     "sandal"
+    ],
+    [
+     "rule",
+     "soup"
+    ]
+   ],
+   "did": [
+    "argued",
+    "learned",
+    "slept"
+   ],
+   "want": [
+    "understand",
+    "run"
+   ],
+   "like": [
+    "mosquito",
+    "foreigners"
+   ]
+  },
+  {
+   "id": "animals",
+   "name": "animals",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "honest",
+    "listens",
+    "nothing"
+   ],
+   "bad": [
+    "smells",
+    "eats",
+    "loud"
+   ],
+   "does": [
+    [
+     "laugh",
+     "robe"
+    ],
+    [
+     "whisper",
+     "goat"
+    ],
+    [
+     "fear",
+     "broom"
+    ]
+   ],
+   "did": [
+    "friends",
+    "followed",
+    "chased"
+   ],
+   "want": [
+    "live",
+    "read"
+   ],
+   "like": [
+    "donkey",
+    "shadow"
+   ]
+  },
+  {
+   "id": "flowers",
+   "name": "flowers",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "beautiful",
+    "quiet",
+    "nothing"
+   ],
+   "bad": [
+    "boring",
+    "expensive"
+   ],
+   "does": [
+    [
+     "wait",
+     "sun"
+    ],
+    [
+     "fear",
+     "goat"
+    ],
+    [
+     "dream",
+     "river"
+    ]
+   ],
+   "did": [
+    "sang",
+    "cried",
+    "stared"
+   ],
+   "want": [
+    "paint",
+    "name"
+   ],
+   "like": [
+    "candle",
+    "poetry"
+   ]
+  },
+  {
+   "id": "kites",
+   "name": "kites",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "brave",
+    "free",
+    "funny"
+   ],
+   "bad": [
+    "slippery",
+    "changes"
+   ],
+   "does": [
+    [
+     "envy",
+     "cranes"
+    ],
+    [
+     "fear",
+     "ladder"
+    ],
+    [
+     "dream",
+     "moon"
+    ]
+   ],
+   "did": [
+    "followed",
+    "bet",
+    "tripped"
+   ],
+   "want": [
+    "become",
+    "dance"
+   ],
+   "like": [
+    "sneeze",
+    "robe"
+   ]
+  },
+  {
+   "id": "music",
+   "name": "music",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "beautiful",
+    "warms",
+    "forgives"
+   ],
+   "bad": [
+    "loud",
+    "worst_time"
+   ],
+   "does": [
+    [
+     "remember",
+     "home"
+    ],
+    [
+     "sing",
+     "river"
+    ],
+    [
+     "become",
+     "smoke"
+    ]
+   ],
+   "did": [
+    "cried",
+    "dreamed",
+    "slept"
+   ],
+   "want": [
+    "dance",
+    "understand"
+   ],
+   "like": [
+    "river",
+    "wind"
+   ]
+  },
+  {
+   "id": "poetry",
+   "name": "poetry",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "wise",
+    "misunderstood",
+    "free"
+   ],
+   "bad": [
+    "boring",
+    "overrated"
+   ],
+   "does": [
+    [
+     "hide",
+     "love"
+    ],
+    [
+     "argue",
+     "moon"
+    ],
+    [
+     "wait",
+     "nothing"
+    ]
+   ],
+   "did": [
+    "cried",
+    "sold",
+    "learned"
+   ],
+   "want": [
+    "understand",
+    "like"
+   ],
+   "like": [
+    "shadow",
+    "smoke"
+   ]
+  },
+  {
+   "id": "books",
+   "name": "books",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "wise",
+    "patient",
+    "quiet"
+   ],
+   "bad": [
+    "boring",
+    "back"
+   ],
+   "does": [
+    [
+     "remember",
+     "capital"
+    ],
+    [
+     "whisper",
+     "ghost"
+    ],
+    [
+     "guard",
+     "abacus"
+    ]
+   ],
+   "did": [
+    "slept",
+    "learned",
+    "stared"
+   ],
+   "want": [
+    "protect",
+    "read"
+   ],
+   "like": [
+    "pillow",
+    "door"
+   ]
+  },
+  {
+   "id": "stars",
+   "name": "the stars",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "old",
+    "beautiful",
+    "one_word"
+   ],
+   "bad": [
+    "knows",
+    "overrated"
+   ],
+   "does": [
+    [
+     "count",
+     "sandal"
+    ],
+    [
+     "laugh",
+     "mountain"
+    ],
+    [
+     "remember",
+     "home"
+    ]
+   ],
+   "did": [
+    "stared",
+    "sang",
+    "argued"
+   ],
+   "want": [
+    "understand",
+    "name"
+   ],
+   "like": [
+    "candle",
+    "ghost"
+   ]
+  },
+  {
+   "id": "mountains",
+   "name": "the mountain",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "old",
+    "patient",
+    "statue"
+   ],
+   "bad": [
+    "back",
+    "proud"
+   ],
+   "does": [
+    [
+     "wait",
+     "snow"
+    ],
+    [
+     "count",
+     "sandal"
+    ],
+    [
+     "dream",
+     "river"
+    ]
+   ],
+   "did": [
+    "argued",
+    "tripped",
+    "learned"
+   ],
+   "want": [
+    "fight",
+    "like"
+   ],
+   "like": [
+    "prior",
+    "tofu"
+   ]
+  },
+  {
+   "id": "water",
+   "name": "water",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "free",
+    "honest",
+    "wet"
+   ],
+   "bad": [
+    "changes",
+    "slippery"
+   ],
+   "does": [
+    [
+     "remember",
+     "moon"
+    ],
+    [
+     "argue",
+     "bucket"
+    ],
+    [
+     "become",
+     "snow"
+    ]
+   ],
+   "did": [
+    "saved",
+    "argued",
+    "stared"
+   ],
+   "want": [
+    "like",
+    "understand"
+   ],
+   "like": [
+    "shadow",
+    "soup"
+   ]
+  },
+  {
+   "id": "fire",
+   "name": "fire",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "warms",
+    "beautiful",
+    "brave"
+   ],
+   "bad": [
+    "dangerous",
+    "eats",
+    "greedy"
+   ],
+   "does": [
+    [
+     "fear",
+     "bucket"
+    ],
+    [
+     "laugh",
+     "snow"
+    ],
+    [
+     "dream",
+     "kite"
+    ]
+   ],
+   "did": [
+    "stared",
+    "hid",
+    "saved"
+   ],
+   "want": [
+    "fight",
+    "protect"
+   ],
+   "like": [
+    "dogs",
+    "sun"
+   ]
+  },
+  {
+   "id": "weapons",
+   "name": "weapons",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "honest",
+    "beautiful",
+    "promises"
+   ],
+   "bad": [
+    "dangerous",
+    "back",
+    "proud"
+   ],
+   "does": [
+    [
+     "dream",
+     "radish"
+    ],
+    [
+     "remember",
+     "blood"
+    ],
+    [
+     "owe",
+     "hat"
+    ]
+   ],
+   "did": [
+    "tripped",
+    "slept",
+    "bet"
+   ],
+   "want": [
+    "understand",
+    "paint"
+   ],
+   "like": [
+    "broom",
+    "nose"
+   ]
+  },
+  {
+   "id": "dragon",
+   "name": "dragons",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "wise",
+    "holy",
+    "misunderstood"
+   ],
+   "bad": [
+    "greedy",
+    "dangerous",
+    "bigger"
+   ],
+   "does": [
+    [
+     "collect",
+     "sandal"
+    ],
+    [
+     "guard",
+     "soup"
+    ],
+    [
+     "poems",
+     "rain"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "bowed",
+    "chased"
+   ],
+   "want": [
+    "become",
+    "mother"
+   ],
+   "like": [
+    "river",
+    "beard"
+   ]
+  },
+  {
+   "id": "ghost",
+   "name": "ghosts",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "polite",
+    "patient",
+    "sad"
+   ],
+   "bad": [
+    "worst_time",
+    "follows",
+    "suspicious"
+   ],
+   "does": [
+    [
+     "count",
+     "bun"
+    ],
+    [
+     "argue",
+     "door"
+    ],
+    [
+     "wait",
+     "love"
+    ]
+   ],
+   "did": [
+    "argued",
+    "slept",
+    "hid"
+   ],
+   "want": [
+    "mother",
+    "understand"
+   ],
+   "like": [
+    "smoke",
+    "robe"
+   ]
+  },
+  {
+   "id": "beast",
+   "name": "monsters",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "misunderstood",
+    "brave",
+    "shameless"
+   ],
+   "bad": [
+    "dangerous",
+    "eats",
+    "smells"
+   ],
+   "does": [
+    [
+     "dream",
+     "pillow"
+    ],
+    [
+     "fear",
+     "mosquito"
+    ],
+    [
+     "pray",
+     "dumpling"
+    ]
+   ],
+   "did": [
+    "chased",
+    "hid",
+    "friends"
+   ],
+   "want": [
+    "fight",
+    "name"
+   ],
+   "like": [
+    "donkey",
+    "goat"
+   ]
+  },
+  {
+   "id": "alchemy",
+   "name": "alchemy",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "wise",
+    "strange",
+    "midnight"
+   ],
+   "bad": [
+    "expensive",
+    "smells",
+    "dangerous"
+   ],
+   "does": [
+    [
+     "hide",
+     "gold"
+    ],
+    [
+     "become",
+     "smoke"
+    ],
+    [
+     "fear",
+     "sneeze"
+    ]
+   ],
+   "did": [
+    "ate",
+    "learned",
+    "tripped"
+   ],
+   "want": [
+    "understand",
+    "sell"
+   ],
+   "like": [
+    "soup",
+    "teapot"
+   ]
+  },
+  {
+   "id": "prophecy",
+   "name": "prophecy",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "wise",
+    "old",
+    "strange"
+   ],
+   "bad": [
+    "suspicious",
+    "worst_time",
+    "knows"
+   ],
+   "does": [
+    [
+     "whisper",
+     "prior"
+    ],
+    [
+     "laugh",
+     "abacus"
+    ],
+    [
+     "wait",
+     "rain"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "cried",
+    "argued"
+   ],
+   "want": [
+    "forget",
+    "understand"
+   ],
+   "like": [
+    "egg",
+    "echo"
+   ]
+  },
+  {
+   "id": "curse",
+   "name": "curses",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "promises",
+    "patient",
+    "strange"
+   ],
+   "bad": [
+    "follows",
+    "expensive",
+    "worst_time"
+   ],
+   "does": [
+    [
+     "collect",
+     "name"
+    ],
+    [
+     "remember",
+     "nose"
+    ],
+    [
+     "owe",
+     "ghost"
+    ]
+   ],
+   "did": [
+    "hid",
+    "learned",
+    "saved"
+   ],
+   "want": [
+    "run",
+    "understand"
+   ],
+   "like": [
+    "mosquito",
+    "belt"
+   ]
+  },
+  {
+   "id": "relic",
+   "name": "relics",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "holy",
+    "old",
+    "quiet"
+   ],
+   "bad": [
+    "expensive",
+    "suspicious",
+    "overrated"
+   ],
+   "does": [
+    [
+     "remember",
+     "tiger"
+    ],
+    [
+     "pray",
+     "sun"
+    ],
+    [
+     "whisper",
+     "bell"
+    ]
+   ],
+   "did": [
+    "tripped",
+    "bowed",
+    "sold"
+   ],
+   "want": [
+    "protect",
+    "sell"
+   ],
+   "like": [
+    "sandal",
+    "pillow"
+   ]
+  },
+  {
+   "id": "treasure",
+   "name": "treasure",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "beautiful",
+    "misunderstood",
+    "quiet"
+   ],
+   "bad": [
+    "suspicious",
+    "expensive",
+    "back"
+   ],
+   "does": [
+    [
+     "wait",
+     "donkey"
+    ],
+    [
+     "hide",
+     "hole"
+    ],
+    [
+     "fear",
+     "ant"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "followed",
+    "bet"
+   ],
+   "want": [
+    "understand",
+    "hide"
+   ],
+   "like": [
+    "radish",
+    "hole"
+   ]
+  },
+  {
+   "id": "gold",
+   "name": "gold",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "beautiful",
+    "warms",
+    "promises"
+   ],
+   "bad": [
+    "greedy",
+    "overrated",
+    "back"
+   ],
+   "does": [
+    [
+     "rule",
+     "capital"
+    ],
+    [
+     "envy",
+     "sun"
+    ],
+    [
+     "whisper",
+     "wine"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "bet",
+    "stared"
+   ],
+   "want": [
+    "hide",
+    "sell"
+   ],
+   "like": [
+    "sun",
+    "egg"
+   ]
+  },
+  {
+   "id": "red",
+   "name": "the colour red",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "beautiful",
+    "brave",
+    "warms"
+   ],
+   "bad": [
+    "loud",
+    "proud"
+   ],
+   "does": [
+    [
+     "fear",
+     "snow"
+    ],
+    [
+     "envy",
+     "radish"
+    ],
+    [
+     "remember",
+     "blood"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "stared",
+    "cried"
+   ],
+   "want": [
+    "paint",
+    "become"
+   ],
+   "like": [
+    "nose",
+    "tiger"
+   ]
+  },
+  {
+   "id": "food",
+   "name": "food",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "delicious",
+    "warms",
+    "forgives"
+   ],
+   "bad": [
+    "eats",
+    "changes",
+    "expensive"
+   ],
+   "does": [
+    [
+     "owe",
+     "goat"
+    ],
+    [
+     "dream",
+     "wine"
+    ],
+    [
+     "wait",
+     "nothing"
+    ]
+   ],
+   "did": [
+    "cried",
+    "dreamed",
+    "stared"
+   ],
+   "want": [
+    "protect",
+    "eat"
+   ],
+   "like": [
+    "love",
+    "home"
+   ]
+  },
+  {
+   "id": "wine",
+   "name": "wine",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "honest",
+    "warms",
+    "funny"
+   ],
+   "bad": [
+    "slippery",
+    "back",
+    "knows"
+   ],
+   "does": [
+    [
+     "whisper",
+     "love"
+    ],
+    [
+     "laugh",
+     "prior"
+    ],
+    [
+     "owe",
+     "pillow"
+    ]
+   ],
+   "did": [
+    "sang",
+    "argued",
+    "sold"
+   ],
+   "want": [
+    "hide",
+    "understand"
+   ],
+   "like": [
+    "river",
+    "donkey"
+   ]
+  },
+  {
+   "id": "gambling",
+   "name": "dice",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "honest",
+    "funny",
+    "brave"
+   ],
+   "bad": [
+    "suspicious",
+    "expensive",
+    "slippery"
+   ],
+   "does": [
+    [
+     "laugh",
+     "abacus"
+    ],
+    [
+     "owe",
+     "cats"
+    ],
+    [
+     "fear",
+     "prior"
+    ]
+   ],
+   "did": [
+    "argued",
+    "bet",
+    "cried"
+   ],
+   "want": [
+    "fight",
+    "forget"
+   ],
+   "like": [
+    "egg",
+    "goat"
+   ]
+  },
+  {
+   "id": "heights",
+   "name": "heights",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "beautiful",
+    "quiet",
+    "free"
+   ],
+   "bad": [
+    "dangerous",
+    "proud",
+    "owes"
+   ],
+   "does": [
+    [
+     "laugh",
+     "hat"
+    ],
+    [
+     "whisper",
+     "wind"
+    ],
+    [
+     "envy",
+     "mountain"
+    ]
+   ],
+   "did": [
+    "cried",
+    "hid",
+    "stared"
+   ],
+   "want": [
+    "run",
+    "fight"
+   ],
+   "like": [
+    "ladder",
+    "prior"
+   ]
+  },
+  {
+   "id": "darkness",
+   "name": "the dark",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "quiet",
+    "polite",
+    "listens"
+   ],
+   "bad": [
+    "suspicious",
+    "follows",
+    "bigger"
+   ],
+   "does": [
+    [
+     "hide",
+     "sandal"
+    ],
+    [
+     "collect",
+     "sneeze"
+    ],
+    [
+     "fear",
+     "candle"
+    ]
+   ],
+   "did": [
+    "argued",
+    "hid",
+    "slept"
+   ],
+   "want": [
+    "understand",
+    "name"
+   ],
+   "like": [
+    "soup",
+    "hole"
+   ]
+  },
+  {
+   "id": "blood",
+   "name": "blood",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "honest",
+    "brave",
+    "warms"
+   ],
+   "bad": [
+    "sticky",
+    "dangerous",
+    "expensive"
+   ],
+   "does": [
+    [
+     "remember",
+     "home"
+    ],
+    [
+     "sing",
+     "weapons"
+    ],
+    [
+     "fear",
+     "rain"
+    ]
+   ],
+   "did": [
+    "cried",
+    "stared",
+    "tripped"
+   ],
+   "want": [
+    "protect",
+    "forget"
+   ],
+   "like": [
+    "wine",
+    "river"
+   ]
+  },
+  {
+   "id": "foreigners",
+   "name": "foreigners",
+   "group": "topic",
+   "many": true,
+   "good": [
+    "polite",
+    "brave",
+    "funny"
+   ],
+   "bad": [
+    "strange",
+    "loud"
+   ],
+   "does": [
+    [
+     "dream",
+     "home"
+    ],
+    [
+     "poems",
+     "tofu"
+    ],
+    [
+     "argue",
+     "chopsticks"
+    ]
+   ],
+   "did": [
+    "learned",
+    "friends",
+    "bowed"
+   ],
+   "want": [
+    "understand",
+    "mother"
+   ],
+   "like": [
+    "cranes",
+    "wind"
+   ]
+  },
+  {
+   "id": "capital",
+   "name": "the capital",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "beautiful",
+    "bigger",
+    "funny"
+   ],
+   "bad": [
+    "expensive",
+    "loud",
+    "smells"
+   ],
+   "does": [
+    [
+     "fear",
+     "mountain"
+    ],
+    [
+     "laugh",
+     "frogs"
+    ],
+    [
+     "owe",
+     "river"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "cried",
+    "followed"
+   ],
+   "want": [
+    "forget",
+    "live"
+   ],
+   "like": [
+    "tiger",
+    "cats"
+   ]
+  },
+  {
+   "id": "prior",
+   "name": "the Prior",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "wise",
+    "patient",
+    "promises"
+   ],
+   "bad": [
+    "knows",
+    "early",
+    "owes"
+   ],
+   "does": [
+    [
+     "count",
+     "bun"
+    ],
+    [
+     "whisper",
+     "mountain"
+    ],
+    [
+     "hide",
+     "dumpling"
+    ]
+   ],
+   "did": [
+    "hid",
+    "bowed",
+    "learned"
+   ],
+   "want": [
+    "like",
+    "understand"
+   ],
+   "like": [
+    "tofu",
+    "great_bell"
+   ]
+  },
+  {
+   "id": "love",
+   "name": "love",
+   "group": "topic",
+   "many": false,
+   "good": [
+    "brave",
+    "beautiful",
+    "strange"
+   ],
+   "bad": [
+    "dangerous",
+    "worst_time",
+    "expensive"
+   ],
+   "does": [
+    [
+     "hide",
+     "poetry"
+    ],
+    [
+     "laugh",
+     "abacus"
+    ],
+    [
+     "become",
+     "snow"
+    ]
+   ],
+   "did": [
+    "cried",
+    "hid",
+    "tripped"
+   ],
+   "want": [
+    "understand",
+    "run"
+   ],
+   "like": [
+    "sneeze",
+    "soup"
+   ]
+  },
+  {
+   "id": "home",
+   "name": "home",
+   "group": "life",
+   "many": false,
+   "good": [
+    "warms",
+    "forgives",
+    "smaller"
+   ],
+   "bad": [
+    "loud",
+    "follows",
+    "changes"
+   ],
+   "does": [
+    [
+     "remember",
+     "pillow"
+    ],
+    [
+     "wait",
+     "river"
+    ],
+    [
+     "sing",
+     "rain"
+    ]
+   ],
+   "did": [
+    "dreamed",
+    "cried",
+    "sang"
+   ],
+   "want": [
+    "protect",
+    "understand"
+   ],
+   "like": [
+    "bun",
+    "candle"
+   ]
+  },
+  {
+   "id": "work",
+   "name": "work",
+   "group": "life",
+   "many": false,
+   "good": [
+    "honest",
+    "nothing",
+    "knees"
+   ],
+   "bad": [
+    "back",
+    "early",
+    "greedy"
+   ],
+   "does": [
+    [
+     "laugh",
+     "sandal"
+    ],
+    [
+     "count",
+     "ant"
+    ],
+    [
+     "become",
+     "mountain"
+    ]
+   ],
+   "did": [
+    "argued",
+    "hid",
+    "cried"
+   ],
+   "want": [
+    "run",
+    "forget"
+   ],
+   "like": [
+    "donkey",
+    "bucket"
+   ]
+  },
+  {
+   "id": "training",
+   "name": "training",
+   "group": "life",
+   "many": false,
+   "good": [
+    "brave",
+    "honest",
+    "knees"
+   ],
+   "bad": [
+    "back",
+    "early",
+    "sticky"
+   ],
+   "does": [
+    [
+     "laugh",
+     "nose"
+    ],
+    [
+     "envy",
+     "cats"
+    ],
+    [
+     "owe",
+     "belt"
+    ]
+   ],
+   "did": [
+    "cried",
+    "slept",
+    "argued"
+   ],
+   "want": [
+    "understand",
+    "fight"
+   ],
+   "like": [
+    "ladder",
+    "goat"
+   ]
+  },
+  {
+   "id": "health",
+   "name": "the body",
+   "group": "life",
+   "many": false,
+   "good": [
+    "honest",
+    "forgives",
+    "funny"
+   ],
+   "bad": [
+    "back",
+    "loud",
+    "lazy"
+   ],
+   "does": [
+    [
+     "remember",
+     "ladder"
+    ],
+    [
+     "argue",
+     "soup"
+    ],
+    [
+     "dream",
+     "pillow"
+    ]
+   ],
+   "did": [
+    "argued",
+    "cried",
+    "bet"
+   ],
+   "want": [
+    "understand",
+    "protect"
+   ],
+   "like": [
+    "donkey",
+    "teapot"
+   ]
+  },
+  {
+   "id": "rest",
+   "name": "sleep",
+   "group": "life",
+   "many": false,
+   "good": [
+    "warms",
+    "free",
+    "polite"
+   ],
+   "bad": [
+    "worst_time",
+    "slippery",
+    "overrated"
+   ],
+   "does": [
+    [
+     "hide",
+     "bell"
+    ],
+    [
+     "fear",
+     "mosquito"
+    ],
+    [
+     "laugh",
+     "candle"
+    ]
+   ],
+   "did": [
+    "followed",
+    "bet",
+    "dreamed"
+   ],
+   "want": [
+    "live",
+    "protect"
+   ],
+   "like": [
+    "river",
+    "cats"
+   ]
+  },
+  {
+   "id": "wants",
+   "name": "dreams for the Season",
+   "group": "life",
+   "many": true,
+   "good": [
+    "brave",
+    "free",
+    "bigger"
+   ],
+   "bad": [
+    "follows",
+    "expensive"
+   ],
+   "does": [
+    [
+     "wait",
+     "snow"
+    ],
+    [
+     "whisper",
+     "name"
+    ],
+    [
+     "envy",
+     "kites"
+    ]
+   ],
+   "did": [
+    "cried",
+    "followed",
+    "learned"
+   ],
+   "want": [
+    "protect",
+    "understand"
+   ],
+   "like": [
+    "kites",
+    "egg"
+   ]
+  },
+  {
+   "id": "faith",
+   "name": "the practices",
+   "group": "life",
+   "many": true,
+   "good": [
+    "holy",
+    "quiet",
+    "knees"
+   ],
+   "bad": [
+    "early",
+    "boring"
+   ],
+   "does": [
+    [
+     "pray",
+     "soup"
+    ],
+    [
+     "count",
+     "candle"
+    ],
+    [
+     "remember",
+     "bell"
+    ]
+   ],
+   "did": [
+    "slept",
+    "learned",
+    "cried"
+   ],
+   "want": [
+    "understand",
+    "like"
+   ],
+   "like": [
+    "ladder",
+    "river"
+   ]
+  },
+  {
+   "id": "hall",
+   "name": "the temple",
+   "group": "life",
+   "many": false,
+   "good": [
+    "holy",
+    "statue",
+    "warms"
+   ],
+   "bad": [
+    "smells",
+    "loud"
+   ],
+   "does": [
+    [
+     "remember",
+     "sandal"
+    ],
+    [
+     "hide",
+     "cats"
+    ],
+    [
+     "argue",
+     "wind"
+    ]
+   ],
+   "did": [
+    "tripped",
+    "learned",
+    "slept"
+   ],
+   "want": [
+    "protect",
+    "paint"
+   ],
+   "like": [
+    "teapot",
+    "beard"
+   ]
+  },
+  {
+   "id": "weather",
+   "name": "the weather",
+   "group": "life",
+   "many": false,
+   "good": [
+    "free",
+    "honest",
+    "funny"
+   ],
+   "bad": [
+    "worst_time",
+    "changes",
+    "sorry"
+   ],
+   "does": [
+    [
+     "laugh",
+     "hat"
+    ],
+    [
+     "argue",
+     "mountain"
+    ],
+    [
+     "owe",
+     "river"
+    ]
+   ],
+   "did": [
+    "argued",
+    "cried",
+    "bowed"
+   ],
+   "want": [
+    "ban",
+    "understand"
+   ],
+   "like": [
+    "prior",
+    "cats"
+   ]
+  },
+  {
+   "id": "proud",
+   "name": "feeling proud",
+   "group": "feeling",
+   "cause": [
+    "won",
+    "forgave",
+    "carried"
+   ]
+  },
+  {
+   "id": "afraid",
+   "name": "feeling afraid",
+   "group": "feeling",
+   "cause": [
+    "tomorrow",
+    "knows",
+    "dreamed"
+   ]
+  },
+  {
+   "id": "angry",
+   "name": "feeling angry",
+   "group": "feeling",
+   "cause": [
+    "laughed",
+    "lost_to",
+    "believe"
+   ]
+  },
+  {
+   "id": "ashamed",
+   "name": "feeling ashamed",
+   "group": "feeling",
+   "cause": [
+    "knows",
+    "lost",
+    "ate"
+   ]
+  },
+  {
+   "id": "sad",
+   "name": "feeling sad",
+   "group": "feeling",
+   "cause": [
+    "miss",
+    "lost",
+    "left"
+   ]
+  },
+  {
+   "id": "jealous",
+   "name": "feeling jealous",
+   "group": "feeling",
+   "cause": [
+    "nobody",
+    "thinking",
+    "laughed"
+   ]
+  },
+  {
+   "id": "curious",
+   "name": "feeling curious",
+   "group": "feeling",
+   "cause": [
+    "found",
+    "dreamed",
+    "thinking"
+   ]
+  },
+  {
+   "id": "suspicious",
+   "name": "feeling suspicious",
+   "group": "feeling",
+   "cause": [
+    "smiled",
+    "dreamed",
+    "knows"
+   ]
+  },
+  {
+   "id": "lonely",
+   "name": "feeling lonely",
+   "group": "feeling",
+   "cause": [
+    "miss",
+    "nobody",
+    "left"
+   ]
+  },
+  {
+   "id": "tired",
+   "name": "feeling tired",
+   "group": "feeling",
+   "cause": [
+    "carried",
+    "thinking",
+    "waiting"
+   ]
+  },
+  {
+   "id": "shy",
+   "name": "feeling shy",
+   "group": "feeling",
+   "cause": [
+    "smiled",
+    "tomorrow",
+    "thinking"
+   ]
+  },
+  {
+   "id": "happy",
+   "name": "feeling happy",
+   "group": "feeling",
+   "cause": [
+    "found",
+    "smiled",
+    "forgave"
+   ]
+  },
+  {
+   "id": "mother",
+   "name": "{my} mother",
+   "group": "own",
+   "many": false,
+   "good": [
+    "warms",
+    "brave",
+    "listens",
+    "forgives"
+   ],
+   "bad": [
+    "loud",
+    "early",
+    "sorry"
+   ],
+   "does": [
+    [
+     "pray",
+     "rain"
+    ],
+    [
+     "count",
+     "bun"
+    ],
+    [
+     "hide",
+     "gold"
+    ],
+    [
+     "remember",
+     "sneeze"
+    ]
+   ],
+   "did": [
+    "learned",
+    "argued",
+    "saved",
+    "cried"
+   ],
+   "want": [
+    "understand",
+    "protect"
+   ],
+   "like": [
+    "sun",
+    "teapot"
+   ]
+  },
+  {
+   "id": "father",
+   "name": "{my} father",
+   "group": "own",
+   "many": false,
+   "good": [
+    "honest",
+    "patient",
+    "quiet"
+   ],
+   "bad": [
+    "proud",
+    "back",
+    "owes"
+   ],
+   "does": [
+    [
+     "argue",
+     "donkey"
+    ],
+    [
+     "guard",
+     "radish"
+    ],
+    [
+     "fear",
+     "nothing"
+    ]
+   ],
+   "did": [
+    "argued",
+    "hid",
+    "learned"
+   ],
+   "want": [
+    "understand",
+    "like"
+   ],
+   "like": [
+    "mountain",
+    "door"
+   ]
+  },
+  {
+   "id": "grandmother",
+   "name": "{my} grandmother",
+   "group": "own",
+   "many": false,
+   "good": [
+    "wise",
+    "funny",
+    "beats",
+    "strange"
+   ],
+   "bad": [
+    "knows",
+    "eats",
+    "loud"
+   ],
+   "does": [
+    [
+     "rule",
+     "goat"
+    ],
+    [
+     "laugh",
+     "prior"
+    ],
+    [
+     "owe",
+     "ghost"
+    ]
+   ],
+   "did": [
+    "learned",
+    "breakfast",
+    "sang",
+    "hid"
+   ],
+   "want": [
+    "like",
+    "paint"
+   ],
+   "like": [
+    "dragon",
+    "soup"
+   ]
+  },
+  {
+   "id": "sibling",
+   "name": "{my} little brother",
+   "group": "own",
+   "many": false,
+   "good": [
+    "brave",
+    "funny",
+    "shameless"
+   ],
+   "bad": [
+    "loud",
+    "sticky",
+    "follows"
+   ],
+   "does": [
+    [
+     "collect",
+     "frogs"
+    ],
+    [
+     "fear",
+     "bell"
+    ],
+    [
+     "envy",
+     "hat"
+    ]
+   ],
+   "did": [
+    "argued",
+    "saved",
+    "followed"
+   ],
+   "want": [
+    "protect",
+    "sell"
+   ],
+   "like": [
+    "sneeze",
+    "goat"
+   ]
+  },
+  {
+   "id": "village",
+   "name": "the village of {my} childhood",
+   "group": "own",
+   "many": false,
+   "good": [
+    "warms",
+    "smaller",
+    "honest"
+   ],
+   "bad": [
+    "boring",
+    "smells"
+   ],
+   "does": [
+    [
+     "remember",
+     "river"
+    ],
+    [
+     "argue",
+     "mountain"
+    ],
+    [
+     "wait",
+     "rain"
+    ]
+   ],
+   "did": [
+    "cried",
+    "dreamed",
+    "learned"
+   ],
+   "want": [
+    "understand",
+    "live"
+   ],
+   "like": [
+    "bun",
+    "bucket"
+   ]
+  },
+  {
+   "id": "teacher",
+   "name": "{my} first teacher",
+   "group": "own",
+   "many": false,
+   "good": [
+    "wise",
+    "patient",
+    "strange"
+   ],
+   "bad": [
+    "early",
+    "owes",
+    "sorry"
+   ],
+   "does": [
+    [
+     "count",
+     "sandal"
+    ],
+    [
+     "hide",
+     "wine"
+    ],
+    [
+     "poems",
+     "tofu"
+    ]
+   ],
+   "did": [
+    "hid",
+    "learned",
+    "bowed"
+   ],
+   "want": [
+    "like",
+    "understand"
+   ],
+   "like": [
+    "crane",
+    "ladder"
+   ]
+  },
+  {
+   "id": "first_day",
+   "name": "{my} first day in this temple",
+   "group": "own",
+   "many": false,
+   "good": [
+    "funny",
+    "sad",
+    "strange"
+   ],
+   "bad": [
+    "worst_time",
+    "overrated"
+   ],
+   "does": [
+    [
+     "remember",
+     "bucket"
+    ],
+    [
+     "laugh",
+     "hat"
+    ]
+   ],
+   "did": [
+    "tripped",
+    "cried",
+    "hid"
+   ],
+   "want": [
+    "forget",
+    "understand"
+   ],
+   "like": [
+    "soup",
+    "smoke"
+   ]
+  },
+  {
+   "id": "old_friend",
+   "name": "{my} friend from before",
+   "group": "own",
+   "many": false,
+   "good": [
+    "brave",
+    "funny",
+    "promises"
+   ],
+   "bad": [
+    "slippery",
+    "follows",
+    "owes"
+   ],
+   "does": [
+    [
+     "envy",
+     "robe"
+    ],
+    [
+     "dream",
+     "capital"
+    ],
+    [
+     "owe",
+     "donkey"
+    ]
+   ],
+   "did": [
+    "argued",
+    "breakfast",
+    "bet"
+   ],
+   "want": [
+    "understand",
+    "forget"
+   ],
+   "like": [
+    "kite",
+    "cat"
+   ]
+  },
+  {
+   "id": "robe_mine",
+   "name": "{my} old robe",
+   "group": "own",
+   "many": false,
+   "good": [
+    "patient",
+    "honest",
+    "warms"
+   ],
+   "bad": [
+    "smells",
+    "sticky",
+    "smaller"
+   ],
+   "does": [
+    [
+     "remember",
+     "soup"
+    ],
+    [
+     "fear",
+     "river"
+    ]
+   ],
+   "did": [
+    "slept",
+    "tripped",
+    "bet"
+   ],
+   "want": [
+    "protect",
+    "forget"
+   ],
+   "like": [
+    "shadow",
+    "tofu"
+   ]
+  },
+  {
+   "id": "luck",
+   "name": "{my} luck",
+   "group": "own",
+   "many": false,
+   "good": [
+    "funny",
+    "strange",
+    "free"
+   ],
+   "bad": [
+    "slippery",
+    "lazy",
+    "worst_time"
+   ],
+   "does": [
+    [
+     "laugh",
+     "hat"
+    ],
+    [
+     "wait",
+     "donkey"
+    ]
+   ],
+   "did": [
+    "argued",
+    "followed",
+    "cried"
+   ],
+   "want": [
+    "understand",
+    "run"
+   ],
+   "like": [
+    "cat",
+    "egg"
+   ]
+  },
+  {
+   "id": "snoring",
+   "name": "{my} snoring",
+   "group": "own",
+   "many": false,
+   "good": [
+    "brave",
+    "honest",
+    "loud"
+   ],
+   "bad": [
+    "loud",
+    "follows",
+    "sorry"
+   ],
+   "does": [
+    [
+     "argue",
+     "wind"
+    ],
+    [
+     "envy",
+     "bell"
+    ]
+   ],
+   "did": [
+    "argued",
+    "cried",
+    "slept"
+   ],
+   "want": [
+    "sell",
+    "understand"
+   ],
+   "like": [
+    "tiger",
+    "river"
+   ]
+  }
+ ],
+ "would": [
+  {
+   "id": "report",
+   "label": "Tell an Elder",
+   "words": "tell an Elder",
+   "traits": {
+    "honesty": 0.6,
+    "loyalty": 0.4,
+    "kindness": -0.2
+   },
+   "shows": "honest",
+   "nice": 0
+  },
+  {
+   "id": "keep",
+   "label": "Keep it and say nothing",
+   "words": "keep it and say nothing",
+   "traits": {
+    "greed": 0.8,
+    "honesty": -0.6
+   },
+   "shows": "greedy",
+   "nice": -1
+  },
+  {
+   "id": "give_back",
+   "label": "Give it back",
+   "words": "give it back",
+   "traits": {
+    "honesty": 0.7,
+    "greed": -0.5
+   },
+   "shows": "honest",
+   "nice": 1
+  },
+  {
+   "id": "fight",
+   "label": "Fight",
+   "words": "fight",
+   "traits": {
+    "courage": 0.6,
+    "temper": 0.5
+   },
+   "shows": "brave",
+   "nice": 0
+  },
+  {
+   "id": "run",
+   "label": "Run and not look back",
+   "words": "run and not look back",
+   "traits": {
+    "courage": -0.8
+   },
+   "shows": "coward",
+   "nice": -1
+  },
+  {
+   "id": "forgive",
+   "label": "Forgive it",
+   "words": "forgive it",
+   "traits": {
+    "kindness": 0.7,
+    "pride": -0.4,
+    "temper": -0.3
+   },
+   "shows": "kind",
+   "nice": 1
+  },
+  {
+   "id": "nobody",
+   "label": "Tell nobody",
+   "words": "tell nobody",
+   "traits": {
+    "loyalty": 0.5,
+    "sociability": -0.4
+   },
+   "shows": "loyal",
+   "nice": 0
+  },
+  {
+   "id": "everybody",
+   "label": "Tell everybody before breakfast",
+   "words": "tell everybody before breakfast",
+   "traits": {
+    "sociability": 0.6,
+    "loyalty": -0.5
+   },
+   "shows": "nosy",
+   "nice": -1
+  },
+  {
+   "id": "ask_first",
+   "label": "Ask them about it first",
+   "words": "ask them about it first",
+   "traits": {
+    "kindness": 0.3,
+    "curiosity": 0.4,
+    "courage": 0.2
+   },
+   "shows": "calm",
+   "nice": 1
+  },
+  {
+   "id": "help",
+   "label": "Go and help",
+   "words": "go and help",
+   "traits": {
+    "kindness": 0.6,
+    "courage": 0.5
+   },
+   "shows": "kind",
+   "nice": 1
+  },
+  {
+   "id": "pray",
+   "label": "Pray, and then look again",
+   "words": "pray, and then look again",
+   "traits": {
+    "piety": 0.8
+   },
+   "shows": "devout",
+   "nice": 0
+  },
+  {
+   "id": "revenge",
+   "label": "Wait three years and then take revenge",
+   "words": "wait three years and then take revenge",
+   "traits": {
+    "pride": 0.5,
+    "temper": 0.4,
+    "kindness": -0.6
+   },
+   "shows": "cruel",
+   "nice": -1
+  },
+  {
+   "id": "nothing",
+   "label": "Do nothing and drink tea",
+   "words": "do nothing and drink tea",
+   "traits": {
+    "diligence": -0.5,
+    "temper": -0.4
+   },
+   "shows": "lazy",
+   "nice": 0
+  },
+  {
+   "id": "cry",
+   "label": "Cry a little, and then a lot",
+   "words": "cry a little, and then a lot",
+   "traits": {
+    "courage": -0.4,
+    "kindness": 0.2
+   },
+   "shows": "",
+   "nice": 0
+  },
+  {
+   "id": "laugh",
+   "label": "Laugh until somebody stops me",
+   "words": "laugh until somebody stops {me}",
+   "traits": {
+    "humour": 0.7
+   },
+   "shows": "funny",
+   "nice": 0
+  },
+  {
+   "id": "share",
+   "label": "Share it with everybody",
+   "words": "share it with everybody",
+   "traits": {
+    "kindness": 0.5,
+    "greed": -0.7
+   },
+   "shows": "generous",
+   "nice": 1
+  },
+  {
+   "id": "sell",
+   "label": "Sell it before lunch",
+   "words": "sell it before lunch",
+   "traits": {
+    "greed": 0.7,
+    "piety": -0.2
+   },
+   "shows": "greedy",
+   "nice": -1
+  },
+  {
+   "id": "price",
+   "label": "Name a price",
+   "words": "name a price",
+   "traits": {
+    "greed": 0.7,
+    "honesty": -0.3
+   },
+   "shows": "greedy",
+   "nice": -1
+  },
+  {
+   "id": "work",
+   "label": "Work twice as hard",
+   "words": "work twice as hard",
+   "traits": {
+    "diligence": 0.8
+   },
+   "shows": "hardworking",
+   "nice": 1
+  },
+  {
+   "id": "change_all",
+   "label": "Change every rule before noon",
+   "words": "change every rule before noon",
+   "traits": {
+    "ambition": 0.6,
+    "pride": 0.4
+   },
+   "shows": "proud",
+   "nice": 0
+  },
+  {
+   "id": "leave",
+   "label": "Leave and send letters",
+   "words": "leave and send letters",
+   "traits": {
+    "curiosity": 0.5,
+    "loyalty": -0.6
+   },
+   "shows": "fickle",
+   "nice": 0
+  },
+  {
+   "id": "stay",
+   "label": "Stay where I am",
+   "words": "stay where {i} {am}",
+   "traits": {
+    "loyalty": 0.7
+   },
+   "shows": "loyal",
+   "nice": 1
+  },
+  {
+   "id": "look",
+   "label": "Go and look closer",
+   "words": "go and look closer",
+   "traits": {
+    "curiosity": 0.8,
+    "courage": 0.2
+   },
+   "shows": "brave",
+   "nice": 0
+  },
+  {
+   "id": "tea",
+   "label": "Make tea for everybody there",
+   "words": "make tea for everybody there",
+   "traits": {
+    "kindness": 0.4,
+    "humour": 0.4,
+    "courage": 0.2
+   },
+   "shows": "calm",
+   "nice": 1
+  },
+  {
+   "id": "bell",
+   "label": "Forbid the morning bell",
+   "words": "forbid the morning bell",
+   "traits": {
+    "diligence": -0.7,
+    "humour": 0.3
+   },
+   "shows": "lazy",
+   "nice": 0
+  },
+  {
+   "id": "eat",
+   "label": "Eat until I cannot stand",
+   "words": "eat until {i} cannot stand",
+   "traits": {
+    "greed": 0.6,
+    "piety": -0.4
+   },
+   "shows": "greedy",
+   "nice": 0
+  },
+  {
+   "id": "no",
+   "label": "Say no, and then say it louder",
+   "words": "say no, and then say it louder",
+   "traits": {
+    "honesty": 0.7,
+    "courage": 0.4
+   },
+   "shows": "honest",
+   "nice": 1
+  },
+  {
+   "id": "lie",
+   "label": "Say I saw nothing",
+   "words": "say {i} saw nothing",
+   "traits": {
+    "honesty": -0.7,
+    "loyalty": 0.2
+   },
+   "shows": "liar",
+   "nice": -1
+  }
+ ],
+ "suppose": [
+  {
+   "id": "stole",
+   "label": "Somebody stole from you",
+   "words": "{who} stole from {me}",
+   "who": true,
+   "would": [
+    "report",
+    "fight",
+    "forgive",
+    "ask_first",
+    "revenge",
+    "cry",
+    "nothing"
+   ],
+   "about": "theft"
+  },
+  {
+   "id": "purse",
+   "label": "You found a purse full of coins",
+   "words": "{i} found a purse full of coins",
+   "who": false,
+   "would": [
+    "keep",
+    "give_back",
+    "share",
+    "report",
+    "look"
+   ],
+   "about": "theft"
+  },
+  {
+   "id": "saw_steal",
+   "label": "You saw somebody steal",
+   "words": "{i} saw {who} steal",
+   "who": true,
+   "would": [
+    "report",
+    "nobody",
+    "ask_first",
+    "everybody",
+    "price",
+    "lie"
+   ],
+   "about": "theft"
+  },
+  {
+   "id": "last_coin",
+   "label": "Somebody asked you for your last coin",
+   "words": "{who} asked {me} for {my} last coin",
+   "who": true,
+   "would": [
+    "help",
+    "laugh",
+    "price",
+    "share",
+    "cry"
+   ],
+   "about": ""
+  },
+  {
+   "id": "elder_asks",
+   "label": "An Elder asked you what somebody did last night",
+   "words": "an Elder asked {me} what {who} did last night",
+   "who": true,
+   "would": [
+    "ask_first",
+    "lie",
+    "nobody",
+    "everybody",
+    "pray"
+   ],
+   "about": ""
+  },
+  {
+   "id": "fire",
+   "label": "Somebody was trapped in a fire",
+   "words": "{who} was trapped in a fire",
+   "who": true,
+   "would": [
+    "help",
+    "run",
+    "pray",
+    "cry",
+    "report"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "prior",
+   "label": "You were the Prior for one day",
+   "words": "{i} {was} the Prior for one day",
+   "who": false,
+   "would": [
+    "change_all",
+    "bell",
+    "nothing",
+    "work",
+    "laugh"
+   ],
+   "about": ""
+  },
+  {
+   "id": "free",
+   "label": "The gate stood open and nobody was looking",
+   "words": "the gate stood open and nobody was looking",
+   "who": false,
+   "would": [
+    "leave",
+    "stay",
+    "look",
+    "report",
+    "pray"
+   ],
+   "about": ""
+  },
+  {
+   "id": "secret",
+   "label": "I told you a secret",
+   "words": "{other} told {me} a secret",
+   "who": false,
+   "would": [
+    "nobody",
+    "everybody",
+    "price",
+    "laugh",
+    "pray"
+   ],
+   "about": "tell"
+  },
+  {
+   "id": "beast",
+   "label": "A beast came over the wall tonight",
+   "words": "a beast came over the wall tonight",
+   "who": false,
+   "would": [
+    "fight",
+    "run",
+    "look",
+    "pray",
+    "help"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "bribe",
+   "label": "Somebody paid you to lie",
+   "words": "somebody paid {me} to lie",
+   "who": false,
+   "would": [
+    "keep",
+    "report",
+    "laugh",
+    "price",
+    "no"
+   ],
+   "about": "honest"
+  },
+  {
+   "id": "hungry",
+   "label": "You were hungry and the kitchen was open",
+   "words": "{i} {was} hungry and the kitchen was open",
+   "who": false,
+   "would": [
+    "eat",
+    "ask_first",
+    "nothing",
+    "pray",
+    "look"
+   ],
+   "about": "theft"
+  },
+  {
+   "id": "duel",
+   "label": "Somebody challenged you to a duel",
+   "words": "{who} challenged {me} to a duel",
+   "who": true,
+   "would": [
+    "fight",
+    "laugh",
+    "run",
+    "forgive",
+    "report"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "immortal",
+   "label": "You could live forever",
+   "words": "{i} could live forever",
+   "who": false,
+   "would": [
+    "nothing",
+    "work",
+    "laugh",
+    "cry",
+    "leave"
+   ],
+   "about": ""
+  },
+  {
+   "id": "rich",
+   "label": "You woke up rich",
+   "words": "{i} woke up rich",
+   "who": false,
+   "would": [
+    "share",
+    "keep",
+    "leave",
+    "stay",
+    "work",
+    "eat"
+   ],
+   "about": ""
+  },
+  {
+   "id": "ghost",
+   "label": "A ghost sat down next to you at dinner",
+   "words": "a ghost sat down next to {me} at dinner",
+   "who": false,
+   "would": [
+    "tea",
+    "run",
+    "look",
+    "pray",
+    "laugh"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "exam",
+   "label": "You failed the examination",
+   "words": "{i} failed the examination",
+   "who": false,
+   "would": [
+    "cry",
+    "work",
+    "laugh",
+    "leave",
+    "nothing"
+   ],
+   "about": ""
+  },
+  {
+   "id": "insult",
+   "label": "Somebody laughed at you before everybody",
+   "words": "{who} laughed at {me} before everybody",
+   "who": true,
+   "would": [
+    "fight",
+    "laugh",
+    "forgive",
+    "cry",
+    "revenge",
+    "ask_first"
+   ],
+   "about": ""
+  },
+  {
+   "id": "frog",
+   "label": "You woke up as a frog",
+   "words": "{i} woke up as a frog",
+   "who": false,
+   "would": [
+    "laugh",
+    "look",
+    "nothing",
+    "cry",
+    "leave"
+   ],
+   "about": ""
+  },
+  {
+   "id": "friend_expelled",
+   "label": "Somebody was sent away from the temple",
+   "words": "{who} was sent away from the temple",
+   "who": true,
+   "would": [
+    "help",
+    "cry",
+    "nothing",
+    "leave",
+    "laugh"
+   ],
+   "about": ""
+  },
+  {
+   "id": "beast_friend",
+   "label": "A small monster followed you home",
+   "words": "a small monster followed {me} home",
+   "who": false,
+   "would": [
+    "tea",
+    "report",
+    "run",
+    "look",
+    "nobody"
+   ],
+   "about": ""
+  },
+  {
+   "id": "letter",
+   "label": "You got a letter meant for somebody",
+   "words": "{i} got a letter meant for {who}",
+   "who": true,
+   "would": [
+    "look",
+    "give_back",
+    "nobody",
+    "everybody",
+    "laugh"
+   ],
+   "about": "honest"
+  },
+  {
+   "id": "war",
+   "label": "Soldiers came to the gate",
+   "words": "soldiers came to the gate",
+   "who": false,
+   "would": [
+    "fight",
+    "run",
+    "pray",
+    "stay",
+    "leave",
+    "tea"
+   ],
+   "about": "brave"
+  },
+  {
+   "id": "love",
+   "label": "Somebody loved somebody they should not",
+   "words": "{who} loved somebody they should not",
+   "who": true,
+   "would": [
+    "nobody",
+    "everybody",
+    "laugh",
+    "cry",
+    "help"
+   ],
+   "about": "tell"
+  }
+ ],
+ "nicks": [
+  {
+   "id": "the Unwashed",
+   "label": "the Unwashed"
+  },
+  {
+   "id": "the Thunder",
+   "label": "the Thunder"
+  },
+  {
+   "id": "the Dumpling",
+   "label": "the Dumpling"
+  },
+  {
+   "id": "the Second Moon",
+   "label": "the Second Moon"
+  },
+  {
+   "id": "the Almost Elder",
+   "label": "the Almost Elder"
+  },
+  {
+   "id": "the Radish",
+   "label": "the Radish"
+  },
+  {
+   "id": "the Sneeze",
+   "label": "the Sneeze"
+  },
+  {
+   "id": "the Wet Broom",
+   "label": "the Wet Broom"
+  },
+  {
+   "id": "the Iron Belly",
+   "label": "the Iron Belly"
+  },
+  {
+   "id": "the Nine-Fingered",
+   "label": "the Nine-Fingered"
+  },
+  {
+   "id": "the Silent Goose",
+   "label": "the Silent Goose"
+  },
+  {
+   "id": "the Tiger of the Kitchen",
+   "label": "the Tiger of the Kitchen"
+  },
+  {
+   "id": "the Last to Wake",
+   "label": "the Last to Wake"
+  },
+  {
+   "id": "the Great Eyebrow",
+   "label": "the Great Eyebrow"
+  },
+  {
+   "id": "the Leaking Bucket",
+   "label": "the Leaking Bucket"
+  },
+  {
+   "id": "the Wise Donkey",
+   "label": "the Wise Donkey"
+  },
+  {
+   "id": "the Terror of Frogs",
+   "label": "the Terror of Frogs"
+  },
+  {
+   "id": "the Moon Thief",
+   "label": "the Moon Thief"
+  },
+  {
+   "id": "the Honest Bandit",
+   "label": "the Honest Bandit"
+  },
+  {
+   "id": "the Soup General",
+   "label": "the Soup General"
+  },
+  {
+   "id": "the Small Mountain",
+   "label": "the Small Mountain"
+  },
+  {
+   "id": "the Flying Sandal",
+   "label": "the Flying Sandal"
+  },
+  {
+   "id": "the Butterfly",
+   "label": "the Butterfly"
+  },
+  {
+   "id": "the Old Ghost",
+   "label": "the Old Ghost"
+  }
+ ],
+ "there": [
+  {
+   "id": "saw",
+   "label": "Saw …",
+   "words": "saw {x} with {my} own eyes",
+   "no": "did not see {x}",
+   "ask": "see {x}",
+   "if": "saw"
+  },
+  {
+   "id": "close",
+   "label": "Stood so close to …",
+   "words": "stood so close to {x} that {my} eyebrows remember",
+   "no": "did not stand close to {x}",
+   "ask": "stand close to {x}",
+   "if": "saw"
+  },
+  {
+   "id": "hid",
+   "label": "Hid until … was over",
+   "words": "hid until {x} was over",
+   "no": "did not hide from {x}",
+   "ask": "hide from {x}",
+   "if": "saw"
+  },
+  {
+   "id": "ran",
+   "label": "Ran away from …",
+   "words": "ran away from {x}, and lost a sandal",
+   "no": "did not run away from {x}",
+   "ask": "run away from {x}",
+   "if": "saw"
+  },
+  {
+   "id": "laughed",
+   "label": "Laughed all through …",
+   "words": "laughed all through {x}",
+   "no": "did not laugh at {x}",
+   "ask": "laugh at {x}",
+   "if": "saw"
+  },
+  {
+   "id": "shook",
+   "label": "Could not stop shaking after …",
+   "words": "could not stop shaking after {x}",
+   "no": "did not shake after {x}",
+   "ask": "shake after {x}",
+   "if": "saw"
+  },
+  {
+   "id": "cheered",
+   "label": "Cheered during …",
+   "words": "cheered during {x}",
+   "no": "did not cheer during {x}",
+   "ask": "cheer during {x}",
+   "if": "saw"
+  },
+  {
+   "id": "prayed",
+   "label": "Prayed all through …",
+   "words": "prayed all through {x}",
+   "no": "did not pray during {x}",
+   "ask": "pray during {x}",
+   "if": "saw"
+  },
+  {
+   "id": "ate",
+   "label": "Kept eating during …",
+   "words": "kept eating during {x}",
+   "no": "did not eat during {x}",
+   "ask": "keep eating during {x}",
+   "if": "saw"
+  },
+  {
+   "id": "middle",
+   "label": "Was in the middle of …",
+   "words": "was in the middle of {x}",
+   "no": "had nothing to do with {x}",
+   "ask": "stand in the middle of {x}",
+   "if": "in"
+  },
+  {
+   "id": "slept",
+   "label": "Slept through …",
+   "words": "slept through {x}",
+   "no": "did not sleep through {x}",
+   "ask": "sleep through {x}",
+   "if": "slept"
+  },
+  {
+   "id": "missed",
+   "label": "Missed …",
+   "words": "missed {x} completely",
+   "no": "did not miss {x}",
+   "ask": "miss {x}",
+   "if": "missed"
+  },
+  {
+   "id": "heard",
+   "label": "Only heard about …",
+   "words": "only heard about {x} from others",
+   "no": "did not only hear about {x}",
+   "ask": "only hear about {x}",
+   "if": "missed"
+  }
+ ],
+ "events": [
+  {
+   "id": "duel",
+   "name": "{a}’s duel with {b}",
+   "bad": false,
+   "good": [
+    "brave",
+    "beautiful"
+   ],
+   "bad_is": [
+    "loud",
+    "overrated"
+   ],
+   "feel": [
+    "proud",
+    "curious"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "goat"
+   ],
+   "like": [
+    "dumpling",
+    "soup"
+   ]
+  },
+  {
+   "id": "duel_draw",
+   "name": "{a}’s endless duel with {b}",
+   "bad": false,
+   "good": [
+    "patient",
+    "funny"
+   ],
+   "bad_is": [
+    "boring",
+    "overrated"
+   ],
+   "feel": [
+    "tired"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "snail"
+   ],
+   "like": [
+    "snail",
+    "soup"
+   ]
+  },
+  {
+   "id": "duel_refused",
+   "name": "{a}’s refused challenge to {b}",
+   "bad": true,
+   "good": [
+    "wise"
+   ],
+   "bad_is": [
+    "sad",
+    "strange"
+   ],
+   "feel": [
+    "shy",
+    "suspicious"
+   ],
+   "there": [
+    "laughed"
+   ],
+   "blame": [
+    "hat"
+   ],
+   "like": [
+    "hole",
+    "door"
+   ]
+  },
+  {
+   "id": "beast_arrives",
+   "name": "the coming of the {what}",
+   "bad": true,
+   "good": [
+    "misunderstood"
+   ],
+   "bad_is": [
+    "dangerous",
+    "loud"
+   ],
+   "feel": [
+    "afraid"
+   ],
+   "there": [
+    "hid",
+    "ran",
+    "shook",
+    "prayed"
+   ],
+   "blame": [
+    "bell",
+    "moon"
+   ],
+   "like": [
+    "tiger",
+    "dragon"
+   ]
+  },
+  {
+   "id": "beast_slain",
+   "name": "the end of the {what}",
+   "bad": false,
+   "good": [
+    "brave",
+    "holy"
+   ],
+   "bad_is": [
+    "sad",
+    "loud"
+   ],
+   "feel": [
+    "proud",
+    "happy"
+   ],
+   "there": [
+    "cheered",
+    "shook"
+   ],
+   "blame": [
+    "broom"
+   ],
+   "like": [
+    "bell",
+    "sun"
+   ]
+  },
+  {
+   "id": "beast_fled",
+   "name": "the flight of the {what}",
+   "bad": false,
+   "good": [
+    "funny",
+    "wise"
+   ],
+   "bad_is": [
+    "suspicious"
+   ],
+   "feel": [
+    "happy",
+    "suspicious"
+   ],
+   "there": [
+    "cheered",
+    "hid"
+   ],
+   "blame": [
+    "broom",
+    "sneeze"
+   ],
+   "like": [
+    "wind",
+    "goat"
+   ]
+  },
+  {
+   "id": "spill",
+   "name": "{a}’s accident with the food",
+   "bad": true,
+   "good": [
+    "funny",
+    "wet"
+   ],
+   "bad_is": [
+    "sticky",
+    "sad"
+   ],
+   "feel": [
+    "shy",
+    "happy"
+   ],
+   "there": [
+    "laughed",
+    "ate"
+   ],
+   "blame": [
+    "bucket",
+    "soup",
+    "cat"
+   ],
+   "like": [
+    "rain",
+    "river"
+   ]
+  },
+  {
+   "id": "praise",
+   "name": "the Prior’s praise for {a}",
+   "bad": false,
+   "good": [
+    "wise",
+    "polite"
+   ],
+   "bad_is": [
+    "overrated",
+    "suspicious"
+   ],
+   "feel": [
+    "jealous",
+    "proud"
+   ],
+   "there": [
+    "ate"
+   ],
+   "blame": [
+    "broom"
+   ],
+   "like": [
+    "sun",
+    "soup"
+   ]
+  },
+  {
+   "id": "fire",
+   "name": "the fire in {room}",
+   "bad": true,
+   "good": [
+    "holy"
+   ],
+   "bad_is": [
+    "dangerous",
+    "greedy"
+   ],
+   "feel": [
+    "afraid"
+   ],
+   "there": [
+    "ran",
+    "shook",
+    "prayed",
+    "close"
+   ],
+   "blame": [
+    "candle",
+    "ghost",
+    "cat"
+   ],
+   "like": [
+    "dragon",
+    "sun"
+   ]
+  },
+  {
+   "id": "roof",
+   "name": "the fall of the roof over {room}",
+   "bad": true,
+   "good": [
+    "midnight"
+   ],
+   "bad_is": [
+    "dangerous",
+    "expensive",
+    "loud"
+   ],
+   "feel": [
+    "afraid",
+    "tired"
+   ],
+   "there": [
+    "ran",
+    "shook",
+    "close"
+   ],
+   "blame": [
+    "snail",
+    "wind",
+    "ghost"
+   ],
+   "like": [
+    "egg",
+    "hat"
+   ]
+  },
+  {
+   "id": "down",
+   "name": "the day {a} fell down in {room}",
+   "bad": true,
+   "good": [
+    "brave"
+   ],
+   "bad_is": [
+    "dangerous",
+    "sad"
+   ],
+   "feel": [
+    "afraid",
+    "sad"
+   ],
+   "there": [
+    "shook",
+    "prayed",
+    "close"
+   ],
+   "blame": [
+    "smoke"
+   ],
+   "like": [
+    "candle"
+   ]
+  },
+  {
+   "id": "death",
+   "name": "the death of {a}",
+   "bad": true,
+   "good": [
+    "quiet",
+    "holy"
+   ],
+   "bad_is": [
+    "sad"
+   ],
+   "feel": [
+    "sad",
+    "afraid"
+   ],
+   "there": [
+    "prayed",
+    "shook"
+   ],
+   "blame": [
+    "ghost",
+    "moon"
+   ],
+   "like": [
+    "candle",
+    "snow"
+   ]
+  },
+  {
+   "id": "theft_found",
+   "name": "the shouting about {a}’s missing {what}",
+   "bad": true,
+   "good": [
+    "funny"
+   ],
+   "bad_is": [
+    "shameless",
+    "suspicious"
+   ],
+   "feel": [
+    "suspicious",
+    "angry"
+   ],
+   "there": [
+    "laughed",
+    "close"
+   ],
+   "blame": [
+    "ghost",
+    "cat"
+   ],
+   "like": [
+    "hole",
+    "shadow"
+   ]
+  },
+  {
+   "id": "breakthrough",
+   "name": "{a}’s breakthrough",
+   "bad": false,
+   "good": [
+    "beautiful",
+    "brave"
+   ],
+   "bad_is": [
+    "loud",
+    "overrated"
+   ],
+   "feel": [
+    "jealous",
+    "curious"
+   ],
+   "there": [
+    "cheered",
+    "close"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "egg",
+    "sun"
+   ]
+  }
+ ]
+}

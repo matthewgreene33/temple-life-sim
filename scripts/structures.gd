@@ -297,6 +297,8 @@ func damage_roof(room_id: String, amount: float, cause: String = "weather") -> v
 	if r["hp"] <= 0.0:
 		r["broken"] = true
 		roof_changed.emit()
+		if sim.get("conversations") != null:
+			sim.conversations.news.happened("roof", [], map.rooms[room_id].rect.get_center(), "", room_id)
 		sim.log_event("[b]Half the roof of the %s comes down![/b] The room is open to the sky." % map.room_name(room_id), true)
 		_mood_hit_room(room_id, 0.15, "Saw the roof of the %s come down." % map.room_name(room_id))
 	elif before >= 0.6 and after < 0.6:

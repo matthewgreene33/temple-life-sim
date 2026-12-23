@@ -98,7 +98,9 @@ func test_birthday_host_notices_who_came() -> void:
 	friend.rel_to(host.id)["affection"] = 0.6
 	var ev: Dictionary = r.schedule("birthday", "%s's birthday" % host.short_name(), 1, 1110, 1170, "refectory", Vector2i(6, 22), host.id, host.id)
 	ev["knows"][friend.id] = true
-	H.advance(sim, int(ev["end"] + 5 - sim.total_minutes))
+	while sim.total_minutes < ev["end"] + 5.0:   # a real fire that day would rightly keep everybody away
+		sim.env.fire.fill(0.0)
+		H.advance(sim, 10)
 	assert_eq(ev["status"], "done", "birthday happened")
 	assert_true(ev["attendees"].has(host.id), "host attended their own birthday")
 	var remembered := false

@@ -681,6 +681,37 @@
    "": [
     "(walks away)"
    ]
+  },
+  "chat": {
+   "": [
+    "{think}."
+   ],
+   "open": [
+    "{think}.",
+    "You know what I think? {think}.",
+    "I was sweeping, and it came to me. {think}.",
+    "Can I tell you something? {think}.",
+    "I have thought about this for days. {think}.",
+    "{think}. That is what I think."
+   ]
+  },
+  "would": {
+   "": [
+    "{would}."
+   ],
+   "open": [
+    "{would}.",
+    "I thought about it in bed. {would}.",
+    "Listen. {would}."
+   ]
+  },
+  "nickname": {
+   "": [
+    "{nick}.",
+    "I have decided something. {nick}.",
+    "From today, {nick_low}.",
+    "Everybody listen. {nick}."
+   ]
   }
  },
  "join": {
@@ -1221,6 +1252,23 @@
   ],
   "You sigh so much, the candles go out.": [
    "You fall in love every time somebody hand you a bowl."
+  ],
+  "* told me this one.": [
+   "I have this from *, so half of it is true.",
+   "This is the story of *, not mine."
+  ],
+  "What do you like about *?": [
+   "Why *, of all things?",
+   "Tell me what is so good about *."
+  ],
+  "What do you have against *?": [
+   "What did * do to you?",
+   "Why not? What is wrong with *?"
+  ],
+  "You asked me about *, and you listened.": [
+   "You let me talk about *, and you did not look at the door.",
+   "Nobody else asks me about *. You did.",
+   "I still think about our talk about *."
   ]
  }
 }

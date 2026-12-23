@@ -26,6 +26,7 @@ const Director = preload("res://scripts/watch/director.gd")
 const Shroud = preload("res://scripts/watch/shroud.gd")
 const TalkData = preload("res://scripts/talk/talk_data.gd")
 const ConversationPanel = preload("res://scripts/ui/conversation_panel.gd")
+const Settings = preload("res://scripts/ui/title/settings.gd")
 const Favours = preload("res://scripts/player/favours.gd")
 
 const PLAY_MAX_SPEED := 3          # index into main.SPEEDS: 4x is the fastest in play mode
@@ -2738,6 +2739,8 @@ func _note_seen(entry: Dictionary, ids: Array) -> void:
 
 
 func entry_visible(entry: Dictionary) -> bool:
+	if entry.has("talk"):
+		return Settings.talk_results == 2 or (Settings.talk_results == 1 and player != null and player.id in entry.talk)
 	if watch:
 		return entry["public"] or sim.all_seeing
 	return bool(entry.get("known", entry["public"]))

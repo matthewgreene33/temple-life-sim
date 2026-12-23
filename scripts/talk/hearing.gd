@@ -452,6 +452,18 @@ func _to_authority(sp, li, d: Dictionary, c: Dictionary, lie: bool, ctx: Diction
 		_c().deeds.note(sp, "report", who.id)
 
 
+## The answer to a riddle this person asked. A good one earns respect, and nonsense at least a laugh.
+func _solved(sp, li, s: Dictionary) -> void:
+	var riddle = _c().play.asked_by(s, sp.id)
+	if not riddle is Dictionary:
+		return
+	if _c().play.fit(riddle) >= _c().play.FAIR:
+		li.rel_to(sp.id).respect = clampf(float(li.rel_to(sp.id).respect) + 0.02, -1.0, 1.0)
+		li.add_affection(sp, 0.01)
+	elif li.tv("humour") > 0.42:
+		li.add_affection(sp, 0.02)
+
+
 # ---------------------------------------------------------------- what single intents do beyond that
 
 func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictionary) -> void:
@@ -543,7 +555,8 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 				var c := {"p": "feels", "who": sp.id, "what": d.feeling}
 				if d.get("secret", false):
 					_c().facts.believe(li, sp, c, false, true)
-			ctx.fake = _c().facts.knows(sp, {"p": "feels", "who": sp.id, "what": d.feeling}) < 0.0
+			# The player decides what they feel. The numbers inside only speak for everybody else.
+			ctx.fake = not d.get("mean", true) if not sim.mode.watch and sp == sim.mode.player else _c().facts.knows(sp, {"p": "feels", "who": sp.id, "what": d.feeling}) < 0.0
 			ctx.fake_seen = ctx.fake and li.tv("curiosity") * 0.6 + li.tv("kindness") * 0.3 > 0.62
 		"introduce":
 			var who = sim.by_id.get(int(d.person))
@@ -552,12 +565,19 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 		"gesture":
 			_gesture(sp, li, d, ctx)
 		"story":
-			li.mind.beliefs[story_key(sp, d.memory.text)] = {"key": story_key(sp, d.memory.text), "kind": "rumour",
-				"about": sp.id, "partner": -1, "action": "", "level": 1 if d.get("embroider", false) else 0, "truth": not d.get("embroider", false), "secret": false,
-				"juicy": 0.4, "valence": 0.2, "source": "told by " + sp.short_name(), "source_id": sp.id, "day": sim.day(), "text": "{who} says: “%s”" % d.memory.text}
+			var text: String = _c().play.plain(d.memory)
+			var tall: bool = _c().play.is_tall(d)
+			li.mind.beliefs[story_key(sp, text)] = {"key": story_key(sp, text), "kind": "rumour",
+				"about": sp.id, "partner": -1, "action": "", "level": 1 if tall else 0, "truth": not tall, "secret": false,
+				"juicy": 0.4, "valence": 0.2, "source": "told by " + sp.short_name(), "source_id": sp.id, "day": sim.day(), "text": "{who} says: “%s”" % text}
 			for m in sp.mind.memories:
-				if m.text == d.memory.text:
+				if m.text == text:
 					m.get_or_add("told_to", {})[li.id] = true
+			_c().play.hear(sp, li, d, ctx)
+			_c().play.told(sp, li, d)
+		"inform":
+			if d.claim.get("p", "") == "answer":
+				_solved(sp, li, s)
 		"boundary":
 			ctx.wants_space = true
 		"rally":
@@ -570,6 +590,10 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 			ctx.merge(_vow(sp, li, d), true)
 		"walk_away":
 			li.add_affection(sp, -0.015)
+	_c().opinions.hear(sp, li, d, ctx, rec)
+	_c().opinions.passed_on(sp, li, d)
+	if d.i == "nickname":
+		_c().opinions.named(sp, li, d, ctx)
 	if d.has("item") or d.get("proof", {}).get("k", "") == "item":
 		_show(sp, li, d.item.name if d.has("item") else d.proof.name)
 
@@ -843,7 +867,7 @@ func _overhear(o, sp, li, d: Dictionary, rec: Dictionary) -> void:
 	if o == null:
 		return
 	for part in ["claim", "mydeed", "mine"]:
-		if not d.has(part) or d[part].get("p", "") in ["stock", "answer"] or d.i in ["check", "interrogate"]:
+		if not d.has(part) or d[part].get("p", "") in ["stock", "answer", "clue"] or d.i in ["check", "interrogate"]:
 			continue
 		var c: Dictionary = d[part]
 		if c.who == o.id:
