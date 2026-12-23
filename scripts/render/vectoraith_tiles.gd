@@ -71,6 +71,7 @@ const CROPS := {
 ## Free-standing props (sheet 1 unless marked 2): name -> [sheet, source rect].
 const PROPS := {
 	"bench": [1, Rect2i(66, 4, 60, 26)], "signboard": [1, Rect2i(192, 74, 64, 52)], "lantern_post": [1, Rect2i(164, 128, 24, 92)],
+	"tea_table": [1, Rect2i(66, 4, 60, 26)],
 	"notice_board": [1, Rect2i(192, 76, 64, 50), "", 0.75],
 	"herb_bed": [2, Rect2i(160, 480, 32, 32)],
 	"cabbage_head": [1, Rect2i(388, 292, 24, 22)],

@@ -91,6 +91,7 @@ const LABELS := {
 	"stele": ["Stone stele", "A carved tablet recording some deed of the temple's past."],
 	"barrel": ["Barrel", "A wooden barrel."],
 	"jar": ["Storage jar", "A big glazed jar of pickles or rainwater."],
+	"tea_table": ["Tea table", "A low table out in the yard, for tea and gossip."],
 	"crates": ["Crates", "Wooden crates of supplies."],
 	"hay": ["Hay", "A bale of hay."],
 	"cart": ["Cart", "A two-wheeled handcart."],

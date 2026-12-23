@@ -18,7 +18,6 @@ var battle                      # atb_battle.gd
 var mode := "duel"              # "duel", "spar", "hunt"
 var real := {}                  # fighter id -> the real disciple or beast
 var _last_hp := {}              # fighter id -> hp at the last sync
-var _parts_seen := {}           # "<fighter id>/<part key>" -> true once its crippling reached the real body
 var _ev_seen := 0
 var _last_att := 0              # the attacker of the attack being resolved (for misses)
 
@@ -29,6 +28,7 @@ func _init(c, m: String, seed_value: int) -> void:
 	var opts := {"fighters": [], "mode": m, "terms": "any", "fire": false, "seed": seed_value}
 	if c != null and c.sim != null and c.sim.get("map") != null:
 		opts.kungfu = Arena.of_map(c.sim, Vector2.ZERO, 0.0, 200.0)
+		opts.kungfu.real = true
 	battle = Battle.new(opts)
 	_ev_seen = battle.events.size()
 
@@ -48,6 +48,7 @@ static func disciple_fighter(d, side: String, T: Dictionary):
 	var f = R.make_disciple(spec, T)
 	R.bind_gear(f)
 	f.hp = maxf(1.0, roundf(f.max_hp * float(d.health())))
+	R.carry_limbs(f, d)
 	return f
 
 
@@ -147,6 +148,8 @@ func step_minute() -> void:
 
 ## Writes the battle's damage, crippled limbs, broken parts and outcomes onto the real fighters.
 func sync() -> void:
+	if battle.flow != null:
+		battle.flow.arena.settle()
 	for f in battle.fighters:
 		var n = real.get(f.id)
 		if n == null or not is_instance_valid(n):
@@ -160,11 +163,7 @@ func sync() -> void:
 			continue
 		if lost > 0.0 and not n.is_down():
 			R.apply_wounds(f, n, lost, mode == "spar")
-		for p in f.parts:
-			var key := "%d/%s" % [f.id, p["key"]]
-			if (p["crippled"] or p["severed"]) and not _parts_seen.has(key) and p["kind"] in ["arm", "leg"] and n.has_method("hurt_limb"):
-				_parts_seen[key] = true
-				n.hurt_limb(str(p["key"]), 0.6 if p["severed"] else 0.35)
+		R.write_limbs(f, n)
 		if f.out in ["down", "dead"] and not n.is_down():
 			n.take_hit("cut" if mode != "spar" else "bruise", float(n.health()) + 0.05)
 		if f.out == "dead" and mode == "hunt" and not n.get("dead") and n.has_method("die"):

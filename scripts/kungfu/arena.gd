@@ -6,6 +6,17 @@ const WATER := "water"
 const WALL := "wall"
 const TREE := "tree"
 const TABLE := "table"
+const HEAVY := "heavy"         # a well, an altar, a stone lion: nobody kicks these anywhere
+## Things a kick can send across a yard: [name, material (structures.gd), does it land in one piece?].
+## Temple furniture people sit and work at breaks rather than being carried off somewhere else.
+const LOOSE := {
+	"table": ["table", "wood", false], "prop:tea_table": ["tea table", "wood", false],
+	"desk": ["desk", "wood", false], "seat": ["bench", "wood", false],
+	"bench": ["bench", "wood", true], "prop:bench": ["bench", "wood", true], "prop:crates": ["crate", "wood", true],
+	"prop:barrel": ["barrel", "wood", true], "prop:jar": ["jar", "tile", false], "prop:urns": ["urn", "tile", false],
+	"screen": ["paper screen", "paper", false], "dummy": ["training dummy", "wood", true],
+}
+const TALL := ["screen", "dummy"]      # these would stand between you and the fight
 
 var map = null
 var sim = null
@@ -14,7 +25,10 @@ var bounds := 9.0
 var toward := Vector2.ZERO    # where the camera stands
 var cleared := 0.0        # the battle view takes the furniture away this close to the centre
 var yard := {}            # practice: tile -> feature
-var broken := {}          # furniture smashed in this fight
+var staged := {}          # tile -> what stands there now, "" for gone: what this fight has changed
+var rubble := {}          # tile -> material, from this fight
+var real := false         # a real fight: what breaks here breaks in the temple (settle())
+var changes: Array = []   # for settle(), in order
 var _names := {}
 
 
@@ -45,8 +59,8 @@ static func practice():
 
 ## What stands on this tile: "", "water", "wall", "tree" or "table" (any furniture).
 func at(t: Vector2i) -> String:
-	if broken.has(t):
-		return ""
+	if staged.has(t):
+		return TABLE if staged[t] != "" else ""
 	if map == null:
 		return yard.get(t, "")
 	if not map.in_bounds(t):
@@ -64,31 +78,136 @@ func at(t: Vector2i) -> String:
 				return ""
 			if "tree" in o or "bush" in o or "hedge" in o:
 				return TREE
-			return TABLE
+			return TABLE if LOOSE.has(o) else HEAVY
 	return ""
 
 
 func _taken_away(t: Vector2i) -> bool:
-	return steps_aside(t, centre, cleared, toward)
+	return steps_aside(t, centre, cleared, toward, str(map.objects.get(t, "")))
 
 
-## Furniture that gives way to the fight: all of it close by, and whatever stands between the
-## fighters and the camera (`toward`). The view and the rules both ask here, so nobody is thrown
+## The object on this tile as things stand in the fight, or "".
+func object_at(t: Vector2i) -> String:
+	if staged.has(t):
+		return staged[t]
+	if map == null:
+		return "table" if yard.get(t, "") == TABLE else ""
+	if not map.in_bounds(t) or _taken_away(t):
+		return ""
+	if sim.get("structures") != null and sim.structures.is_broken(t):
+		return ""
+	return str(map.objects.get(t, ""))
+
+
+## The nearest thing somebody could kick, throw or stand on, benches you can walk over included.
+func loose_near(p: Vector2, reach: float):
+	var best = null
+	var bd := reach
+	var c := tile_of(p)
+	var r := int(ceilf(reach))
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			var t := c + Vector2i(x, y)
+			var mid := Vector2(t) + Vector2(0.5, 0.5)
+			if p.distance_to(mid) <= bd and inside(mid) and LOOSE.has(object_at(t)):
+				best = t
+				bd = p.distance_to(mid) - 0.0001
+	return best
+
+
+## Broken bits underfoot, from this fight or an older one.
+func rubble_near(p: Vector2, reach := 1.8) -> bool:
+	var c := tile_of(p)
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			var t := c + Vector2i(x, y)
+			if p.distance_to(Vector2(t) + Vector2(0.5, 0.5)) <= reach and (rubble.has(t) or (sim != null and sim.get("structures") != null and sim.structures.debris.has(t))):
+				return true
+	return false
+
+
+## Send the thing on this tile through the air to a spot. It breaks, or it stands where it landed.
+func send(t: Vector2i, to: Vector2, breaks: bool) -> Dictionary:
+	var what := object_at(t)
+	var row: Array = LOOSE[what]
+	var spot = null if breaks or not row[2] else _room_for(tile_of(to))
+	staged[t] = ""
+	if spot == null:
+		var down := tile_of(land(to))
+		rubble[down] = row[1]
+		changes.append({"op": "break", "tile": t, "at": down, "name": row[0], "mat": row[1]})
+		return {"what": what, "name": row[0], "at": t, "to": down, "broke": true, "mat": row[1]}
+	staged[spot] = what
+	changes.append({"op": "move", "tile": t, "at": spot})
+	return {"what": what, "name": row[0], "at": t, "to": spot, "broke": false, "mat": row[1]}
+
+
+## A tile near here where a crate can stand without blocking anybody's way.
+func _room_for(c: Vector2i):
+	for r in 2:
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var t := c + Vector2i(x, y)
+				var clear := object_at(t) == "" and open(Vector2(t) + Vector2(0.5, 0.5))
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						clear = clear and at(t + Vector2i(dx, dy)) == ""
+				if clear:
+					return t
+	return null
+
+
+## Somebody hits a wall this hard. True if they go straight through it (a paper screen).
+func strike_wall(t: Vector2i, force: float, by = null) -> bool:
+	if not real or map == null or sim.get("structures") == null:
+		return false
+	var part: Dictionary = sim.structures.parts.get(t, {})
+	if part.is_empty() or part.broken:
+		return false
+	var through: bool = part.mat == "paper" and force * 1.6 >= float(part.hp)
+	if through:
+		staged[t] = ""
+	changes.append({"op": "wall", "tile": t, "force": force, "by": by})
+	return through
+
+
+## Make the fight's changes to the temple itself. Practice bouts change nothing.
+func settle() -> void:
+	var todo := changes
+	changes = []
+	if not real or sim == null or sim.get("structures") == null:
+		return
+	for c in todo:
+		match str(c.op):
+			"break":
+				sim.structures.wreck(c.tile, c.at, c.name, c.mat)
+			"move":
+				sim.structures.shift_object(c.tile, c.at)
+			"wall":
+				sim.structures.damage_tile(c.tile, c.force, "blow", c.by if c.by != null and is_instance_valid(c.by) else null)
+
+
+## Tall things that give way to the fight because they stand between the fighters and the camera
+## (`toward`), as the near walls do, and anything inside `radius`. The view and the rules both ask here, so nobody is thrown
 ## into a table that can't be seen.
-static func steps_aside(t: Vector2i, c: Vector2, radius: float, toward: Vector2) -> bool:
-	if radius <= 0.0:
+static func steps_aside(t: Vector2i, c: Vector2, radius: float, toward: Vector2, what := "") -> bool:
+	if radius <= 0.0 and toward == Vector2.ZERO:
 		return false
 	var d := Vector2(t) + Vector2(0.5, 0.5) - c
 	if d.length() < radius:
 		return true
+	if LOOSE.has(what) and not what in TALL:
+		return false      # low enough to see over
 	return toward != Vector2.ZERO and d.dot(toward) > 0.0 and d.dot(toward) < 9.0 and absf(d.dot(toward.orthogonal())) < 3.5
 
 
 func thing(t: Vector2i) -> String:
+	if LOOSE.has(object_at(t)):
+		return LOOSE[object_at(t)][0]
 	if map == null:
-		return "tea table"
+		return "table"
 	var o := str(map.objects.get(t, "")).trim_prefix("prop:").replace("_", " ")
-	return {"": "table", "seat": "bench", "none": "table", "cot": "bed", "plot": "planter"}.get(o, o)
+	return {"": "stonework", "none": "stonework", "board": "notice board", "burner": "incense burner", "seat": "bench", "cot": "bed", "plot": "planter"}.get(o, o)
 
 
 static func tile_of(p: Vector2) -> Vector2i:

@@ -26,11 +26,16 @@ func setup(m, t: Vector2i, crop: String, obj: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if map.moved.has(tile) and map.objects.get(map.moved[tile], "") == object_name:      # kicked across the yard
+		remove_from_group("tall_props")
+		setup(map, map.moved[tile], prop, object_name)
 	if map.objects.get(tile, "") != object_name:   # burned down, cut, or otherwise gone
 		queue_free()
 		return
 	if FlatView.hidden:
 		return
+	var home = get_parent().get("structures")
+	visible = home == null or not home.is_broken(tile)
 	var joined := _lantern_joined()
 	if joined != _joined:
 		_joined = joined

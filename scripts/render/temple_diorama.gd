@@ -36,6 +36,7 @@ func build(temple_map = null, building_state = null) -> void:
 	if structures != null:
 		structures.structure_changed.connect(_structure_changed)
 		structures.roof_changed.connect(_mark_walls_dirty)
+		structures.debris_changed.connect(_props_changed)
 	map = temple_map if temple_map else TempleMap.new()
 	_build_ground()
 	_build_walls()
@@ -49,7 +50,12 @@ func _structure_changed(t: Vector2i, _broken: bool, _cause: String) -> void:
 	var part: Dictionary = structures.parts.get(t, {})
 	if part.get("orig_kind") == TempleMap.WALL:
 		_mark_walls_dirty()
-	elif part.get("kind") == "furniture" and not _props_dirty:
+	elif part.get("kind") == "furniture" or _cause == "moved":
+		_props_changed()
+
+
+func _props_changed() -> void:
+	if not _props_dirty and has_node("Props"):
 		_props_dirty = true
 		_build_props.call_deferred()
 
@@ -445,20 +451,59 @@ var clear_radius := 0.0
 var clear_toward := Vector2.ZERO    # and the lane to the camera
 
 
-var smashed := {}                # furniture broken in the fight on stage; it is mended afterwards
+## What the fight on stage has changed: tile -> object ("" for gone), and tile -> rubble colour.
+## A real fight changes the temple too (arena.gd settle); practice puts everything back.
+var staged := {}
+var staged_rubble := {}
 
 
-func smash_prop(t: Vector2i) -> void:
-	smashed[t] = true
-	_props_dirty = has_node("Props")
-	_build_props()
+func stage_thing(t: Vector2i, what: String) -> void:
+	staged[t] = what
+	_props_changed()
+
+
+func stage_rubble(t: Vector2i, col: Color) -> void:
+	staged_rubble[t] = col
+	_props_changed()
+
+
+## One piece of furniture on its own, centred, for the moment it is in the air.
+func prop_mesh(what: String, t: Vector2i) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color.WHITE)
+	if not TempleProps.add(st, what, t, map):
+		_box(st, Vector3(t.x + 0.1, 0, t.y + 0.1), Vector3(0.8, 0.5, 0.8), Color(0.47, 0.29, 0.16))
+	var flat: ArrayMesh = st.commit()
+	var out := SurfaceTool.new()
+	out.append_from(flat, 0, Transform3D(Basis(), -Vector3(t.x + 0.5, 0.35, t.y + 0.5)))
+	return out.commit()
+
+
+func prop_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.8
+	return m
+
+
+## Splinters, shards and torn paper on the ground.
+func _rubble(st: SurfaceTool, t: Vector2i, amount: float, col: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(t)
+	for i in 3 + int(amount * 9.0):
+		var size := Vector3(rng.randf_range(0.08, 0.34), rng.randf_range(0.03, 0.09), rng.randf_range(0.05, 0.12))
+		if rng.randf() < 0.5:
+			size = Vector3(size.z, size.y, size.x)
+		_box(st, Vector3(t.x + rng.randf_range(0.0, 0.7), 0.0, t.y + rng.randf_range(0.0, 0.8)), size, col.darkened(rng.randf_range(0.0, 0.35)))
 
 
 func set_clear_area(center, radius: float, toward := Vector2.ZERO) -> void:
 	if center == clear_center and radius == clear_radius and toward == clear_toward:
 		return
 	if center == null:
-		smashed.clear()
+		staged.clear()
+		staged_rubble.clear()
 	clear_center = center
 	clear_radius = radius
 	clear_toward = toward
@@ -472,11 +517,19 @@ func set_clear_area(center, radius: float, toward := Vector2.ZERO) -> void:
 func _build_props() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for t in map.objects.keys():
-		var what: String = map.objects[t]
-		if clear_center != null and Arena.steps_aside(t, clear_center, clear_radius, clear_toward):
-			continue
-		if smashed.has(t):
+	if structures != null:
+		for t in structures.debris:
+			_rubble(st, t, float(structures.debris[t]["amount"]), structures.MATERIALS[structures.debris[t]["mat"]]["color"])
+	for t in staged_rubble:
+		if structures == null or not structures.debris.has(t):
+			_rubble(st, t, 0.7, staged_rubble[t])
+	var things: Dictionary = map.objects
+	if not staged.is_empty():
+		things = map.objects.duplicate()
+		things.merge(staged, true)
+	for t in things.keys():
+		var what: String = things[t]
+		if what == "" or (clear_center != null and Arena.steps_aside(t, clear_center, clear_radius, clear_toward, what)):
 			continue
 		var o := Vector3(t.x, 0, t.y)
 		if structures != null and structures.parts.get(t, {}).get("broken", false):
@@ -539,10 +592,7 @@ func _build_props() -> void:
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.8
-	mi.material_override = m
+	mi.material_override = prop_material()
 	mi.name = "Props"
 	add_child(mi)
 

@@ -114,6 +114,8 @@ func test_the_ground_joins_in() -> void:
 	b.flow.knock(foe, foe.pos - me.pos, 3.0, me)
 	assert_true(b.events.any(func(e): return e.kind == "splash"))
 	assert_true(foe.status.has("wet"))
+	assert_true(b.flow.in_water(foe), "they are really in the pond")
+	b.flow.turn_starts(foe)
 	assert_true(b.flow.arena.open(foe.pos), "they climb out")
 	foe.pos = Vector2(-2.5, -1.5)
 	var hp: float = foe.hp
@@ -430,3 +432,117 @@ func test_nobody_gives_up_a_spar_before_their_first_turn() -> void:
 	f.turns = 1
 	b.check_fighter(f)
 	assert_false(f.alive(), "now they have")
+
+
+## A real fight beside a real piece of furniture somewhere in this temple.
+func _beside_furniture(s, whole: bool) -> Array:
+	var a = Arena.of_map(s, Vector2.ZERO, 0.0, 400.0)
+	a.real = true
+	for t in s.map.objects:
+		if Arena.LOOSE.has(a.object_at(t)) and Arena.LOOSE[a.object_at(t)][2] == whole and s.map.kind[s.map.idx(t)] == s.map.SOLID:
+			var stand = a.beside(Vector2(t), t)
+			if stand != null:
+				var T := R.default_tuning()
+				var fs := []
+				for side in ["ally", "enemy"]:
+					fs.append(R.make_disciple({"name": side, "side": side, "weapon": "none", "realm": 1}, T))
+				var b = Battle.new({"fighters": fs, "mode": "duel", "seed": 5, "kungfu": a})
+				fs[0].pos = stand
+				fs[1].pos = a.land(stand + Vector2(2.2, 0))
+				return [b, t]
+	return []
+
+
+func test_a_kicked_table_breaks_in_the_temple_too() -> void:
+	var s = H.start(tree, 77)
+	var row := _beside_furniture(s, false)
+	assert_false(row.is_empty(), "this temple has furniture")
+	var b = row[0]
+	var t: Vector2i = row[1]
+	assert_true(b.flow.facts(b.fighters[0], b.fighters[1]).has("me:near_table"))
+	b.flow._send(t, b.fighters[0], b.fighters[1])
+	var e: Dictionary = b.events.filter(func(x): return x.kind == "smash")[0]
+	assert_eq(e.at, t)
+	assert_true(e.broke)
+	assert_eq(b.flow.arena.object_at(t), "", "it can't be kicked twice")
+	assert_false(s.structures.is_broken(t), "nothing changes until the blow is shown")
+	b.flow.arena.settle()
+	assert_true(s.structures.is_broken(t))
+	assert_true(s.structures.debris.has(e.to), "the pieces lie where it landed")
+	assert_true(s.map.walkable(t), "there is no table to walk round")
+	s.structures.repair_tile(t, 1.0)
+	for i in 20:
+		if s.structures.is_broken(t): s.structures.repair_tile(t, 1.0)
+	assert_false(s.map.walkable(t), "mended and back in its place")
+	H.stop(s)
+
+
+func test_a_solid_thing_lands_and_stays_there() -> void:
+	var s = H.start(tree, 77)
+	var row := _beside_furniture(s, true)
+	if row.is_empty():
+		H.stop(s)
+		return
+	var a = row[0].flow.arena
+	var t: Vector2i = row[1]
+	var what: String = s.map.objects[t]
+	for i in 12:
+		var to: Vector2 = Vector2(t) + Vector2.from_angle(i * TAU / 12.0) * 4.0
+		if a._room_for(Arena.tile_of(to)) != null:
+			var gone: Dictionary = a.send(t, to, false)
+			a.settle()
+			assert_eq(str(s.map.objects.get(gone.to, "")), what)
+			assert_false(s.map.objects.has(t))
+			assert_true(s.map.walkable(t) and not s.map.walkable(gone.to))
+			break
+	H.stop(s)
+
+
+func test_practice_never_touches_the_temple() -> void:
+	var s = H.start(tree, 77)
+	var row := _beside_furniture(s, false)
+	row[0].flow.arena.real = false
+	row[0].flow._smash(row[1], Vector2(row[1]))
+	row[0].flow.arena.settle()
+	assert_false(s.structures.is_broken(row[1]))
+	H.stop(s)
+
+
+func test_a_lost_leg_ends_the_kicks_and_stays_lost() -> void:
+	var b = _fight()
+	var f = b.fighters[1]
+	var kick := Tech.build("crane", "leap", "fly_kick", "none", "one_leg")
+	var palm := Tech.build("horse", "rooted", "palm", "none", "open_neck")
+	assert_eq(b.flow.unable(f, kick), "")
+	var speed := R.fill_rate(f, b.T)
+	for p in f.parts:
+		if p.key == "leg_l":
+			p.severed = true
+			p.crippled = true
+	assert_true(b.flow.unable(f, kick) != "")
+	assert_eq(b.flow.unable(f, palm), "")
+	assert_true(R.fill_rate(f, b.T) < speed)
+	var s = H.start(tree, 78)
+	var d = s.cast[1]
+	R.write_limbs(f, d)
+	R.write_limbs(f, d)
+	assert_true(d.lost.has("leg_l"))
+	H.advance(s, 200)
+	assert_eq(d.limb("leg_l"), 1.0, "it does not grow back")
+	var next := R.make_disciple({"name": "x", "side": "ally", "weapon": "none"}, b.T)
+	R.carry_limbs(next, d)
+	assert_true(next.parts.any(func(p): return p.key == "leg_l" and p.severed), "the next fight starts without it")
+	H.stop(s)
+
+
+func test_a_beast_outnumbered_moves_oftener() -> void:
+	var T := R.default_tuning()
+	var fs := []
+	for i in 4:
+		fs.append(R.make_disciple({"name": "d%d" % i, "side": "ally", "weapon": "sword"}, T))
+	var beast = R.make_disciple({"name": "it", "side": "enemy", "weapon": "none"}, T)
+	fs.append(beast)
+	var b = Battle.new({"fighters": fs, "mode": "hunt", "seed": 2, "kungfu": Arena.practice()})
+	beast.kind = "beast"
+	assert_true(b._surrounded(beast) > 1.5)
+	assert_eq(b._surrounded(fs[0]), 1.0)

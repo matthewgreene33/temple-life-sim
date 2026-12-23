@@ -47,7 +47,7 @@ const SLOWMO := 0.3             # Engine.time_scale through the impact
 const LETTERBOX := 0.1          # black bar height, as a share of the screen
 ## Furniture this close to the middle steps aside; beyond it the pond, the trees and the walls
 ## are part of the fight.
-const CLEAR_RADIUS := 3.3
+const CLEAR_RADIUS := 0.0      # the furniture stays: people fight round it, over it and with it
 const DECIDE_TALL := 330.0      # how high the choices may grow above the bottom edge
 const SPEED_NAMES := ["Slow", "Normal", "Fast", "Very fast"]
 
@@ -758,6 +758,7 @@ func _fighters_from(s: Dictionary, force_ai := false) -> Array:
 			if is_real() and d.get("who") != null and is_instance_valid(d["who"]) and d["who"].has_method("health"):
 				R.bind_gear(f)
 				f.hp = maxf(1.0, f.max_hp * float(d["who"].health()))   # comes in as hurt as they are
+				R.carry_limbs(f, d["who"])
 		out.append(f)
 	return out
 
@@ -820,7 +821,9 @@ func _arena():
 		if is_real():
 			real.stage_spot = _stage_spot
 	var c: Vector3 = _stage_spot[0]
-	return Arena.of_map(sim, Vector2(c.x, c.z), CLEAR_RADIUS, 7.5, _toward_camera(float(_stage_spot[1])))
+	var a = Arena.of_map(sim, Vector2(c.x, c.z), CLEAR_RADIUS, 7.5, _toward_camera(float(_stage_spot[1])))
+	a.real = is_real()
+	return a
 
 
 ## Which way the camera stands from the fight, on the map.
@@ -1108,10 +1111,11 @@ func _battle_spot() -> Array:
 		var extra := 0
 		for x in N:
 			var t := me + Vector2i(x - R, y - R)
-			run += 1 if map.walkable(t) and map.room_at(t) in ["", "courtyard"] and not map.objects.has(t) else 0
+			# Low furniture does not spoil a spot: it is something to fight with.
+			run += 1 if map.room_at(t) in ["", "courtyard"] and (Arena.LOOSE.has(map.objects.get(t, "")) or (map.walkable(t) and not map.objects.has(t))) else 0
 			sat[(y + 1) * (N + 1) + x + 1] = sat[y * (N + 1) + x + 1] + run
 			var pond: bool = map.in_bounds(t) and map.kind[map.idx(t)] == map.WATER
-			extra += (3 if pond else 1) if pond or map.objects.has(t) else 0
+			extra += (6 if Arena.LOOSE.has(map.objects.get(t, "")) else 3 if pond else 1) if pond or map.objects.has(t) else 0
 			scenery[(y + 1) * (N + 1) + x + 1] = scenery[y * (N + 1) + x + 1] + extra
 	var lively := func(x: int, y: int) -> float:
 		var x0 := maxi(0, x - 6)
@@ -1133,7 +1137,7 @@ func _battle_spot() -> Array:
 				180.0: [x - 5, y - 11, x + 5, y + 4], 270.0: [x - 11, y - 5, x + 4, y + 5]}
 			for yaw in wins:
 				var w: Array = wins[yaw]
-				var score: float = float(box.call(w[0], w[1], w[2], w[3])) - Vector2(x - R, y - R).length() * 1.5 + lively.call(x, y) * 1.2
+				var score: float = float(box.call(w[0], w[1], w[2], w[3])) - Vector2(x - R, y - R).length() * (4.0 if is_real() else 1.5) + lively.call(x, y) * 1.2
 				if score > best_score:
 					best_score = score
 					best = me + Vector2i(x - R, y - R)
@@ -1386,6 +1390,9 @@ func _update_plates() -> void:
 		if sev:
 			tags.append("%d severed" % sev)
 		_flow_tags(f, tags)
+		if e.has("f3d") and is_instance_valid(e["f3d"]) and f.kind == "disciple":
+			e["f3d"].missing = f.parts.filter(func(p): return p["severed"]).map(func(p): return p["key"])
+			e["f3d"].veiled = f.status.has("veil")
 		e["status"].text = "  ".join(tags)
 		e["status"].visible = not tags.is_empty()
 		if e.has("f3d"):
@@ -2229,7 +2236,8 @@ func _walk(moves: Array) -> void:
 		else:
 			var to := _ground_at(m.pos)
 			var far: float = n.position.distance_to(to)
-			n.move_to(to, clampf((far - 1.5) * 0.25, 0.0, 1.1) if n.kind == "disciple" else 0.0)
+			var wading: bool = battle.flow.arena.at(Arena.tile_of(m.pos)) == Arena.WATER
+			n.move_to(to, clampf((far - 1.5) * 0.25, 0.0, 1.1) if n.kind == "disciple" else 0.0, -0.5 if wading else 0.0)
 		_reframe = true
 	if not moves.is_empty():
 		_look_at_foes()
@@ -2279,6 +2287,13 @@ func _show_flow(e: Dictionary) -> void:
 				_float(who, "Answered!" if e.won else "Too late!", Color(0.75, 0.9, 1.0) if e.won else Color(1.0, 0.7, 0.6))
 			if e.kind == "trick":
 				Sfx.play(self, "swing", -10.0)
+				var id: String = e.get("trick", "")
+				if THROWN.has(id):
+					_throw(e)
+				if id in ["shake_leaves", "up_tree"]:
+					_burst(who, Color(0.45, 0.68, 0.32), 46)
+				if id == "glint" and e.won:
+					_flash_k = maxf(_flash_k, 0.4)
 		"opening":
 			if e.grade >= 2:
 				_float(e.target, "★ " + ("WIDE OPEN" if e.grade == 3 else "A gap") + " · " + str(e.group), Color(1.0, 0.88, 0.45))
@@ -2307,10 +2322,86 @@ func _show_flow(e: Dictionary) -> void:
 			_shake = 0.25
 			Sfx.play(self, "crit", -4.0)
 		"smash":
-			if _live and _diorama().diorama.has_method("smash_prop"):
-				_diorama().diorama.smash_prop(e.at)
+			_fly_thing(e)
 		"shaken":
 			_float(e.target, "Shaken!", Color(0.82, 0.66, 1.0))
+
+
+## Things thrown by hand: trick -> [size, colour, how many].
+const THROWN := {
+	"splash": [0.09, Color(0.62, 0.84, 1.0), 14], "bucket": [0.11, Color(0.62, 0.84, 1.0), 18],
+	"sand": [0.06, Color(0.62, 0.50, 0.34), 16], "snowball": [0.2, Color(0.96, 0.98, 1.0), 1],
+	"scabbard": [0.8, Color(0.24, 0.12, 0.10), 1], "poke_eye": [0.16, Color(0.55, 0.54, 0.52), 1],
+}
+
+
+## A small thing on its way from one fighter to another, in the scene with them.
+func _throw(e: Dictionary) -> void:
+	var from = _nodes.get(int(e.att), {}).get("f3d")
+	var to = _nodes.get(int(e.def), {}).get("f3d")
+	if not _live or from == null or to == null:
+		return
+	var row: Array = THROWN[e.trick]
+	for i in int(row[2]):
+		var box := BoxMesh.new()
+		box.size = Vector3(row[0], 0.09, 0.09) if e.trick == "scabbard" else Vector3.ONE * float(row[0])
+		var loose := Vector3(_rng.randf_range(-0.35, 0.35), _rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.35, 0.35)) if int(row[2]) > 1 else Vector3.ZERO
+		var past: Vector3 = Vector3.ZERO if e.won else (to.position - from.position).normalized() * 1.6
+		_arc(box, row[1], from.position + Vector3(0, 0.8, 0), to.position + Vector3(0, 0.7 if e.won else 0.05, 0) + loose + past, 0.3 + 0.004 * i, 0.5, e.trick == "scabbard" or int(row[2]) == 1)
+
+
+func _arc(mesh: Mesh, col, from: Vector3, to: Vector3, secs: float, hop: float, spin: bool, then := Callable()) -> void:
+	var dv = _diorama()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m: StandardMaterial3D = dv.diorama.prop_material()
+	if col != null:
+		m.vertex_color_use_as_albedo = false
+		m.albedo_color = col
+	mi.material_override = m
+	mi.position = from
+	dv.vp.add_child(mi)
+	var tw = mi.create_tween()
+	tw.tween_method(func(k: float):
+		mi.position = from.lerp(to, k) + Vector3(0, sin(k * PI) * hop, 0)
+		if spin:
+			mi.rotation = Vector3(k * 7.0, k * 4.0, k * 5.0), 0.0, 1.0, secs)
+	tw.tween_callback(func():
+		mi.queue_free()
+		if then.is_valid():
+			then.call())
+
+
+## The furniture itself: it leaves the place where it stood, crosses the yard, and breaks where it
+## lands or stands there. In a real fight the temple changes with it.
+func _fly_thing(e: Dictionary) -> void:
+	if is_real():
+		battle.flow.arena.settle()
+	if not _live:
+		return
+	var d = _diorama().diorama
+	d.stage_thing(e.at, "")
+	var from := Vector3(e.at.x + 0.5, 0.35, e.at.y + 0.5)
+	var to := Vector3(e.to.x + 0.5, 0.35, e.to.y + 0.5)
+	var hit = _nodes.get(int(e.get("target", -1)), {}).get("f3d")
+	var aim: Vector3 = hit.position + Vector3(0, 0.7, 0) if hit != null and is_instance_valid(hit) else to
+	var col: Color = sim.structures.MATERIALS[e.mat]["color"]
+	var land := func():
+		if not is_instance_valid(d) or not _live:
+			return
+		if e.broke:
+			d.stage_rubble(e.to, col)
+			for i in 12:
+				var shard := BoxMesh.new()
+				shard.size = Vector3(_rng.randf_range(0.06, 0.3), 0.05, 0.08)
+				_arc(shard, col.darkened(_rng.randf_range(0.0, 0.35)), aim, to + Vector3(_rng.randf_range(-0.9, 0.9), -0.3, _rng.randf_range(-0.9, 0.9)), _rng.randf_range(0.25, 0.5), 0.6, true)
+			Sfx.play(self, "crit", -6.0)
+		else:
+			_arc(d.prop_mesh(e.what, e.at), null, aim, to, 0.25, 0.3, true, func():
+				if is_instance_valid(d) and _live: d.stage_thing(e.to, e.what))
+			Sfx.play(self, "hit", -4.0)
+		_shake = maxf(_shake, 0.18)
+	_arc(d.prop_mesh(e.what, e.at), null, from, aim, clampf(from.distance_to(aim) / 9.0, 0.16, 0.4), 0.7, true, land)
 
 
 ## The technique's name, brushed across the screen as it is thrown.
@@ -3258,6 +3349,7 @@ func _carry_beast_wounds(f, rb) -> void:
 func _advance_temple() -> void:
 	if not is_real() or real.applied or sim.replaying or sim.season.ended:
 		return
+	battle.flow.arena.settle()
 	_sync_people()
 	_sync_beast_parts()
 	sim._sim_step(1.0)
@@ -3304,6 +3396,7 @@ func _sync_people() -> void:
 		var d = f.who
 		if d.dead or d.gone or d.is_down():
 			continue
+		R.write_limbs(f, d)
 		var extra: float = maxf(0.0, d.health() - f.hp / maxf(1.0, f.max_hp))
 		if f.out in ["dead", "down"]:
 			extra = d.health() + (0.3 if f.out == "dead" else 0.05)
@@ -3317,6 +3410,7 @@ func _apply_real() -> void:
 	if not is_real() or real.get("applied", false) or battle == null:
 		return
 	real["applied"] = true
+	battle.flow.arena.settle()
 	_sync_people()
 	Story.tell(sim, battle)
 	for d in real.engaged:

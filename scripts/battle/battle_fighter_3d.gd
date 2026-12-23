@@ -571,6 +571,38 @@ func _show(anim: String, frame: int) -> void:
 		(p.material_override as ShaderMaterial).set_shader_parameter("frame_rect", rect)
 
 
+var missing: Array = []       # limbs cut off ("arm_l", "leg_r"...): not drawn below the elbow or the knee
+var veiled := false           # half lost in the leaves, the rain or the fog
+var _bones: Array = []        # joints of the frame shown
+const STUMPS := {"arm_l": ["elbowL", "handL"], "arm_r": ["elbowR", "handR"], "leg_l": ["kneeL", "ankleL"], "leg_r": ["kneeR", "ankleR"]}
+
+
+func _show_wounds() -> void:
+	for p in _parts:
+		var m := p.material_override as ShaderMaterial
+		m.set_shader_parameter("veil", 1.0 if veiled else 0.0)
+		m.set_shader_parameter("cuts", 0)
+	if missing.is_empty() or _cur_frame >= _bones.size() or not _quad.has("pivot"):
+		return
+	var from := PackedVector3Array()
+	var to := PackedVector3Array()
+	for k in missing:
+		if STUMPS.has(k):
+			for i in 2:
+				var j: Array = _bones[_cur_frame][STUMPS[k][i]]
+				(from if i == 0 else to).append(Vector3(j[0], j[1], j[2]))
+	while from.size() < 4:
+		from.append(Vector3.ZERO)
+		to.append(Vector3.ZERO)
+	for p in _parts:
+		var m := p.material_override as ShaderMaterial
+		m.set_shader_parameter("cuts", missing.filter(func(k): return STUMPS.has(k)).size())
+		m.set_shader_parameter("cut_from", from)
+		m.set_shader_parameter("cut_to", to)
+		m.set_shader_parameter("cell_px", _quad.cell)
+		m.set_shader_parameter("pivot_px", _quad.pivot)
+
+
 var _home := Vector3.ZERO
 var _from := Vector3.ZERO
 var _goal := Vector3.ZERO
@@ -613,6 +645,9 @@ func _process(delta: float) -> void:
 	_recoil = _recoil.lerp(Vector3.ZERO, clampf(delta * 8.0, 0.0, 1.0))
 	position = _home + step + _recoil
 	_place_sword()
+	if kind == "disciple":
+		_bones = _joints.get(_cur_anim, [])
+		_show_wounds()
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta)
 		for p in _parts:

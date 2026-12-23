@@ -41,6 +41,11 @@ func set_controlled(on: bool) -> void:
 	else:
 		goal_text = "Looking around"
 		think_timer = 0.0
+		# The journal knows which tile you stood on, not where on it: start from the middle, so a
+		# replayed Season walks off exactly as this one does.
+		move_progress = 0.0
+		if map != null:
+			pos = map.tile_center(tile)
 
 
 ## While the player is in control, the utility-AI never picks goals for this disciple.

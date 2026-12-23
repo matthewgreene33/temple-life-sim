@@ -67,8 +67,26 @@ and with Scripture. You always know the flaws in your own school's techniques.
 **Root** is footing. Slick stone, shoves and sweeps wear it down; at nothing, you go down. **Heart** is
 nerve. Insults, blood and a master's eyes move it. Everybody stands at a real spot. Walking and crossing
 extra ground cost qi by the tile, a step piece carries you part of the way for free, and a hard blow throws people back
-into whatever is really there: a pond, a wall, a table. Furniture close to the fight, or between it and the camera, steps
-aside for both the view and the rules (`Arena.steps_aside`).
+into whatever is really there: a pond, a wall, a table. Tall things between the fight and the camera step
+aside for both the view and the rules (`Arena.steps_aside`). Everything else stays.
+
+## The scene is real
+
+A line of text about a thing needs the thing. `Arena.LOOSE` lists what can be kicked, thrown or smashed (tables, benches,
+crates, barrels, jars, paper screens, training dummies); anything else solid is `HEAVY` and behaves like a wall.
+
+- `Arena.send` moves a thing for this fight: it lands somewhere and stands there, or it breaks and leaves rubble. The battle view flies the object itself across the yard (`_fly_thing`).
+- In a real fight `Arena.settle` then changes the temple through `structures.gd`: `wreck`, `shift_object`, `damage_tile`. The Hall of Works mends what broke. Practice fights (F6) never change the temple.
+- Walls take real damage from bodies and beasts, and a hard enough blow goes through a paper screen.
+- Somebody knocked into a pond stands in it until their next turn, and their robe is wet in the Season.
+- Dirt, stones, water, a scabbard or a bucket must be there to be thrown, and are used up.
+- `prop_placer.gd` sets out a few tea tables in the yard, and the battle view prefers a spot with something in it.
+
+## Lost limbs
+
+A severed arm or leg is gone for good (`disciple.gd lose_limb`): it never heals, and the next fight starts without it.
+`flow.gd unable` says which techniques a body can no longer throw: kicks and leaps need both legs, some strikes need
+both arms. Losing a leg also slows the bar. Disciples only maim each other in a fight to the death or out of a grudge.
 
 A clever fighter comes in from the side that leaves a hazard behind you, and walks to where one of their secrets comes true.
 
@@ -87,7 +105,8 @@ allow, and **Build a response**, which joins one choice each for feet, hands and
 
 Beasts have no duel manners and no five-piece techniques. They give a tell before a big blow and leave an opening after
 it. Allies can bait, ride, stand in front of each other and throw each other. A charge you bait into
-a wall or a pond stops there, and leaves the beast wide open.
+a wall or a pond stops there, and leaves the beast wide open. A beast moves oftener the more people it faces
+(`beastPack`), and smashes the furniture it walks through. Five strong disciples usually win. Five novices usually do not.
 
 ## Giving way (讓招)
 
@@ -102,10 +121,8 @@ The battle says a real person has fallen, never that they are dead: `live_battle
 
 ## Not built yet
 
-Putting your own technique together by hand, learning techniques or their flaws from teachers, manuals and Talk To,
-and naming or banning techniques.
-
-## Checking it
+Learning techniques from manuals, hearing about a flaw through gossip, techniques made as counters, and
+banning techniques.
 
 ## Learning and making
 

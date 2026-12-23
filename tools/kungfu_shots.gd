@@ -38,6 +38,10 @@ func _run() -> void:
 	await _frames(30)
 	var bs = sim.battle_sim
 	await bs.open()
+	if "things" in which:
+		await _things(bs)
+		quit()
+		return
 	for w in which:
 		bs._preset(w)
 		for s in bs.setup.allies + bs.setup.enemies:
@@ -80,3 +84,52 @@ func _run() -> void:
 		await _frames(10)
 	bs.close()
 	quit()
+
+
+## The scene itself taking part: a thing kicked across the yard frame by frame, the pieces left
+## behind, somebody in the pond, and a fighter who has lost a leg.
+func _things(bs) -> void:
+	bs._preset("duel")
+	bs.start_fight()
+	await _frames(70)
+	bs.set_process(true)
+	var b = bs.battle
+	var arena = b.flow.arena
+	var me = b.fighters[0]
+	var foe = b.fighters[1]
+	var t = arena.loose_near(me.pos, 7.0)
+	print("nearest loose thing: ", t, " ", arena.object_at(t) if t != null else "none", " fighters at ", me.pos, foe.pos)
+	if t != null:
+		me.pos = arena.beside(me.pos, t)
+		var mid := Vector2(t) + Vector2(0.5, 0.5)
+		foe.pos = arena.land(mid + (mid - me.pos).normalized() * 2.4)
+		me.moved = true
+		foe.moved = true
+		bs._walk(b.flow.take_moves())
+		await _frames(60)
+		await _shot("things_0_before")
+		b.flow._send(t, me, foe)
+		bs._show_flow(b.events[-1])
+		print(b.events[-1])
+		for i in 5:
+			await _frames(1)
+			await _shot("things_1_%d" % i)
+		await _frames(50)
+		await _shot("things_2_after")
+	var pond = arena.nearest(foe.pos, "water", 9.0)
+	if pond != null:
+		foe.pos = arena.land(arena.beside(foe.pos, pond))
+		b.flow.knock(foe, Vector2(pond) + Vector2(0.5, 0.5) - foe.pos, 3.0, me)
+		foe.moved = true
+		bs._walk(b.flow.take_moves())
+		await _frames(60)
+		await _shot("things_3_pond")
+	for p in foe.parts:
+		if p.key in ["leg_l", "arm_r"]:
+			p.severed = true
+			p.crippled = true
+	foe.pos = arena.land(me.pos + Vector2(1.6, 0))
+	foe.moved = true
+	bs._walk(b.flow.take_moves())
+	await _frames(60)
+	await _shot("things_4_limbs")

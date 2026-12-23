@@ -48,6 +48,11 @@ static func add(st: SurfaceTool, what: String, t: Vector2i, map) -> bool:
 				_cyl(st, o + Vector3(0.5, 0.63, 0.45), 0.09, 0.12, Color(0.32, 0.42, 0.48), 8)   # teapot
 				_cyl(st, o + Vector3(0.28, 0.63, 0.55), 0.04, 0.05, PAPER, 6)
 				_cyl(st, o + Vector3(0.72, 0.63, 0.55), 0.04, 0.05, PAPER, 6)
+		"prop:tea_table":
+			_table(st, o, 0.42)
+			_cyl(st, o + Vector3(0.5, 0.49, 0.45), 0.09, 0.12, Color(0.32, 0.42, 0.48), 8)       # teapot
+			for x in [0.26, 0.74]:
+				_cyl(st, o + Vector3(x, 0.49, 0.58), 0.04, 0.05, PAPER, 6)
 		"desk":
 			_table(st, o, 0.38)
 			_box(st, o + Vector3(0.25, 0.46, 0.35), Vector3(0.5, 0.01, 0.28), PAPER)           # paper

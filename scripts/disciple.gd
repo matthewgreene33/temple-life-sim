@@ -99,6 +99,21 @@ const LIMB_NAMES := {"head": "head", "eyes": "eyes", "torso": "ribs", "arm_l": "
 	"leg_l": "left leg", "leg_r": "right leg"}
 
 
+var lost := {}                 # limbs cut off for good: part -> day it happened
+
+
+## Cut off, not just hurt: it never grows back.
+func lose_limb(part: String) -> void:
+	if not limbs.has(part) or lost.has(part):
+		return
+	lost[part] = sim.day() if sim != null else 0
+	limbs[part] = 1.0
+	mood = maxf(-1.0, mood - 0.4)
+	add_memory("Lost my %s in a fight. I still feel it." % LIMB_NAMES[part], 1.0)
+	if sim != null:
+		sim.log_event("%s has lost their %s. It will not grow back." % [sim.link(self), LIMB_NAMES[part]], true)
+
+
 func limb(part: String) -> float:
 	return float(limbs.get(part, 0.0))
 
@@ -554,6 +569,8 @@ func _heal(m: float) -> void:
 			continue   # bleeding out: only a healer can turn this around
 		wounds[k] = maxf(0.0, float(wounds[k]) - float(rates[k]) * m * mult)
 	for part in limbs.keys():
+		if lost.has(part):
+			continue
 		limbs[part] = maxf(0.0, float(limbs[part]) - 0.00025 * m * mult)   # a broken arm takes days
 	if down and health() > 0.35:
 		down = false
@@ -781,7 +798,7 @@ func _walk(m: float) -> void:
 		if not detour.is_empty():
 			path = detour
 	var hurry := 1.35 if pursuing and not approach_case.is_empty() and map.in_view(tile, approach_target.tile) else 1.0
-	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry
+	move_progress += m * WALK_TILES_PER_MIN * (0.8 + 0.4 * tv("diligence")) * burden_mult() * hurry * (0.55 if lost.has("leg_l") or lost.has("leg_r") else 1.0)
 	if burden != "" and sim.get("cultivation") != null:
 		sim.cultivation.practise(self, "strength", 0.0009 * m)   # hauling is body-hardening
 	# Walk in pixels along the tile path, steering round other people (see _step_toward). The

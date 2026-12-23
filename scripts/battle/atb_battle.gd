@@ -140,7 +140,7 @@ func advance() -> void:
 	for f in fighters:
 		if not f.alive() or (f.team != null and f.team.get("waiting", false)):
 			continue
-		f.atb = minf(f.cap, f.atb + R.fill_rate(f, T))
+		f.atb = minf(f.cap, f.atb + R.fill_rate(f, T) * _surrounded(f))
 		if flow != null:
 			flow.tick(f)
 	if tick % int(maxf(1.0, T.ticksPerMinute)) == 0:
@@ -196,6 +196,10 @@ func actions(f) -> Array:
 
 func team_partners(f) -> Array:
 	return friends(f).filter(func(g): return (R.empty_hands(g) or R.has_sword(g)) and g.kind == "disciple" and g.control != "player" and g.affection >= T.teamAffection and g.team == null)
+
+## Would they take a limb off this person? Only in a fight to the death, or out of real hatred.
+func maims(f, tgt) -> bool:
+	return lethal() or (flow != null and flow.facts(f, tgt).has("grudge"))
 
 func severable(e) -> Array:
 	return e.parts.filter(func(p): return p["crippled"] and not p["severed"] and p["kind"] in R.LIMBS)
@@ -487,7 +491,7 @@ func raw_damage(att, def, part, kind: String, move, team) -> float:
 	if def.kind == "beast":
 		base *= 1.0 - minf(0.6, def.armor)
 		if att.kind != "beast" and att.realm < T.beastRealmGap and part != null and part["group"] != "eye":
-			base *= pow(T.hideMult, T.beastRealmGap - att.realm)
+			base *= maxf(T.hideFloor, pow(T.hideMult, T.beastRealmGap - att.realm))      # every hide has seams
 	if team != null:
 		base *= T.teamMult
 	return base
@@ -813,6 +817,11 @@ func ai_turn(f) -> void:
 		return
 	do_turn(f, c)
 
+## A Great Beast fights everybody at once: the more of them there are, the oftener it moves.
+func _surrounded(f) -> float:
+	return 1.0 + T.beastPack * (foes(f).size() - 1) if f.kind == "beast" and foes(f).size() > 1 else 1.0
+
+
 func wants_to_flee(f) -> bool:
 	var r: Dictionary = R.RETREAT.get(f.temperament, {"at": 0.3, "eye": false})
 	if f.intelligence == "dumb" and f.temperament in R.TO_THE_DEATH:
@@ -869,6 +878,8 @@ func ai_choice(f) -> Dictionary:
 		return {"type": "clear"}
 	if sword_ok:
 		var sev := severable(tgt)
+		if tgt.kind == "disciple" and not maims(f, tgt):
+			sev = []
 		if not sev.is_empty() and rng.randf() < 0.6:
 			return {"type": "sever", "target": tgt, "part": pick(sev)}
 		if R.has_sword(tgt) and rng.randf() < 0.12:
@@ -890,7 +901,7 @@ func ai_aim(f, tgt) -> Dictionary:
 		return necks[0]
 	if tgt.kind == "beast" and f.kind == "disciple" and f.realm < T.beastRealmGap:
 		var eyes := avail.filter(func(p): return p["group"] == "eye" and not p["crippled"])
-		if not eyes.is_empty() and rng.randf() < 0.45:
+		if not eyes.is_empty() and rng.randf() < 0.2:
 			return pick(eyes)
 	var r := rng.randf()
 	if not legs.is_empty() and r < 0.35:

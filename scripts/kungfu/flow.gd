@@ -7,6 +7,9 @@ extends RefCounted
 ## An opening has a grade: 1 a hint, 2 a gap, 3 wide open. It is real whether or not anyone has
 ## noticed it, and lasts until that fighter's next turn.
 
+const LEG_STRIKES := ["sweep", "spin_kick", "fly_kick", "leap_cut"]
+const LEG_STEPS := ["leap", "skim", "spin", "lunge"]
+const TWO_ARMS := ["flurry", "claw"]
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
 const Tech = preload("res://scripts/kungfu/technique.gd")
 const Arena = preload("res://scripts/kungfu/arena.gd")
@@ -181,7 +184,18 @@ func about(f, foe = null) -> Dictionary:
 		if R.working_arms(f) > 1:
 			o["both_arms"] = true
 		if f.gear != null and f.gear.hand_of(f.who) != null:
-			o[str(f.gear.hand_of(f.who).kind)] = true
+			var held = f.gear.hand_of(f.who)
+			o[str(held.kind)] = true
+			if held.kind == "bucket" and int(held.get("garden_water", 0)) > 0:
+				o["bucket_full"] = true
+		if f.gear == null:
+			o["scabbard"] = f.weapon == "sword"
+			if not o.scabbard:
+				o.erase("scabbard")
+		else:
+			var sc = f.gear.scabbard_of(f.who)
+			if sc != null and sc.sword == null:
+				o["scabbard"] = true
 		if f.realm >= 1:
 			o["qi"] = true
 		_person(f, o)
@@ -189,6 +203,8 @@ func about(f, foe = null) -> Dictionary:
 	for p in f.parts:
 		if hurt.has(p.group) and (p.crippled or p.severed or p.hp < p.max * 0.5):
 			o[hurt[p.group]] = true
+			if p.severed and p.group == "leg":
+				o["one_leg"] = true
 	if f.hp < f.max_hp * 0.5:
 		o["wounded"] = true
 	if f.hp > f.max_hp * 0.8:
@@ -249,8 +265,10 @@ func _ground(f, o: Dictionary, foe) -> void:
 		o["near_wall"] = true
 	if arena.nearest(f.pos, Arena.TREE, 1.7) != null:
 		o["near_tree"] = true
-	if arena.nearest(f.pos, Arena.TABLE, 1.7) != null:
+	if arena.loose_near(f.pos, 1.7) != null:
 		o["near_table"] = true
+	if o.has("on_dirt") or arena.rubble_near(f.pos):
+		o["stones"] = true       # something small and hard to pick up
 	if foe != null:
 		var push: Dictionary = arena.slide(f.pos, f.pos - foe.pos, 2.6)
 		if push.hit == Arena.WATER:
@@ -386,7 +404,7 @@ func _fill(me, foe) -> Dictionary:
 	e.fallen = f.name if f != null else "the fallen"
 	var m = master(me)
 	e.master = m.short_name() if m != null else "the master"
-	var t = arena.nearest(me.pos, Arena.TABLE, 1.8)
+	var t = arena.loose_near(me.pos, 1.8)
 	e.thing = arena.thing(t) if t != null else "table"
 	var ins := Data.rows("insults", "tricks")
 	e.insult = ins[b.rng.randi_range(0, ins.size() - 1)]
@@ -414,6 +432,9 @@ func turn_starts(f) -> void:
 		return
 	f.turn_tick = b.tick
 	f.drained = 0.0
+	if in_water(f):
+		f.pos = arena.land(f.pos)      # up the bank, dripping
+		f.moved = true
 	f.openings.clear()
 	for s in ["bait", "ward", "matador", "feigned", "blind"]:
 		if f.status.has(s):
@@ -483,7 +504,24 @@ func reach_cost(f, foe, dash: float) -> float:
 	return roundf(maxf(0.0, gap(f, foe) - 1.0 - dash) * TILE_COST)
 
 
+## Why this body can't throw that technique any more, or "". A kick needs two good legs, and
+## nobody rains blows with one arm.
+func unable(f, t: Dictionary) -> String:
+	if R.crippled_legs(f) > 0 and (t.strike in LEG_STRIKES or t.step in LEG_STEPS):
+		return "Your leg won't carry it"
+	if R.working_arms(f) < 2 and t.strike in TWO_ARMS:
+		return "It needs both arms"
+	if R.working_arms(f) < 1 and not t.strike in LEG_STRIKES:
+		return "You have no arm to throw it with"
+	return ""
+
+
 func usable_techs(f) -> Array:
+	return armed_techs(f).filter(func(t): return unable(f, t) == "")
+
+
+## What they know that suits what is in their hands.
+func armed_techs(f) -> Array:
 	if f.kind == "beast":
 		return []
 	var out: Array = []
@@ -502,10 +540,11 @@ func offers(f) -> Array:
 	if f.kind == "beast":
 		return out
 	var need := minf(f.cap, 100.0)
-	for t in usable_techs(f):
+	for t in armed_techs(f):
+		var no := unable(f, t)
 		var terms: bool = b.terms_block("sword" if t.blade else "kungfu")
 		out.append({"type": "tech", "id": t.id, "tech": t, "label": t.name, "hz": t.hz, "cost": t.cost,
-			"ok": f.atb >= need, "why": "Fill your bar first", "hint": Tech.describe(t), "dishonour": terms})
+			"ok": f.atb >= need and no == "", "why": no if no != "" else "Fill your bar first", "hint": Tech.describe(t), "dishonour": terms})
 	for foe in b.foes(f):
 		var fx := facts(f, foe)
 		var fill := _fill(f, foe)
@@ -655,6 +694,8 @@ func approach(f, foe, flank := false) -> void:
 	if flank or f.pos.distance_to(foe.pos + dir * want) > 0.3:
 		f.pos = arena.land(foe.pos + dir * want)
 		f.moved = true
+		if f.kind == "beast":
+			_trample(f)
 
 
 ## A clever fighter comes in from the side that leaves the pond, the wall or the table behind you.
@@ -779,7 +820,7 @@ func _shift_root(f, n: float) -> void:
 	if n == 0.0 or not f.alive():
 		return
 	if n < 0.0 and f.kind == "beast":
-		n *= 0.35
+		n *= 0.22      # it weighs as much as a hall
 	f.root = clampf(f.root + n, 0.0, 120.0)
 	if f.root <= 0.0:
 		f.root = 55.0
@@ -884,9 +925,16 @@ func apply(do: Dictionary, me, foe) -> void:
 					for o in foe.openings: o.seen = true
 			"launch_ally":
 				_launch(me, foe)
-			"break":
-				var t = arena.nearest(me.pos, Arena.TABLE, 1.8)
-				if t != null: _smash(t)
+			"send_thing":
+				var t = arena.loose_near(me.pos, 1.8)
+				if t != null and foe != null: _send(t, me, foe)
+			"shield_thing":
+				var t = arena.loose_near(me.pos, 1.8)
+				if t != null: _smash(t, me.pos)
+			"scabbard":
+				if me.gear != null: me.gear.drop(me.who, "scabbard")
+			"empty_bucket":
+				if me.gear != null and me.gear.hand_of(me.who) != null: me.gear.hand_of(me.who)["garden_water"] = 0
 			"go":
 				_go(str(v), me, foe)
 			"again":
@@ -926,7 +974,7 @@ func _go(how: String, me, foe) -> void:
 		"high":
 			me.high = "up"
 			var t = arena.nearest(me.pos, Arena.TREE, 1.8)
-			if t == null: t = arena.nearest(me.pos, Arena.TABLE, 1.8)
+			if t == null: t = arena.loose_near(me.pos, 1.8)
 			if t == null: t = arena.nearest(me.pos, Arena.WALL, 1.8)
 			me.perch = Vector2(t) + Vector2(0.5, 0.5) if t != null else me.pos
 			me.moved = true
@@ -980,7 +1028,7 @@ func hurt(by, f, x: float, group: String, soft: bool) -> void:
 func hide(att, def, part) -> float:
 	if def.kind != "beast" or att.kind == "beast" or att.realm >= b.T.beastRealmGap or part.group == "eye":
 		return 1.0
-	return pow(b.T.hideMult, b.T.beastRealmGap - att.realm)
+	return maxf(b.T.hideFloor, pow(b.T.hideMult, b.T.beastRealmGap - att.realm))
 
 
 ## Throw somebody backward into whatever is there.
@@ -1002,13 +1050,27 @@ func knock(f, dir: Vector2, dist: float, by) -> void:
 		"water":
 			var line := "%s goes backward into the pond!" % f.name
 			b.say(line, "splash", {"target": f.id, "at": s.tile})
+			f.pos = Vector2(s.tile) + Vector2(0.5, 0.5)      # in it, until their next turn
 			moment(0.75, "%s put %s in the pond." % [by.name, f.name] if by != null else line, [by, f])
 			_soak(f)
 			_bar(f, -25.0)
 			_shift_heart(f, -12.0)
 			add_open(f, 2, "body", "climbing out of a pond", by)
+		"heavy":
+			b.say("%s hits the %s. It does not move." % [f.name, arena.thing(s.tile)], "slam", {"target": f.id})
+			b.damage(by, f, part_in(f, "body"), roundf(hard), {"wound": "bruise", "technique": "the furniture"})
+			_shift_root(f, -18.0)
+			add_open(f, 2, "body", "with nowhere to go back to", by)
 		"wall":
-			b.say("%s hits the wall. Dust comes down." % f.name, "slam", {"target": f.id})
+			if arena.strike_wall(s.tile, hard, by.who if by != null else null):
+				b.say("%s goes straight through the paper screen!" % f.name, "slam", {"target": f.id, "wall": s.tile})
+				moment(0.8, "%s went through a paper screen backward." % f.name, [by, f])
+				f.pos = arena.slide(Vector2(s.tile) + Vector2(0.5, 0.5), dir, 1.2).pos
+				b.damage(by, f, part_in(f, "body"), roundf(hard * 0.4), {"wound": "cut", "technique": "the screen"})
+				_shift_root(f, -25.0)
+				add_open(f, 3, "body", "wearing a paper screen", by)
+				return
+			b.say("%s hits the wall. Dust comes down." % f.name, "slam", {"target": f.id, "wall": s.tile})
 			b.damage(by, f, part_in(f, "body"), roundf(hard), {"wound": "bruise", "technique": "the wall"})
 			_shift_root(f, -18.0)
 			add_open(f, 2, "body", "with a wall at their back", by)
@@ -1018,26 +1080,52 @@ func knock(f, dir: Vector2, dist: float, by) -> void:
 			_shift_root(f, -14.0)
 			add_open(f, 1, "body", "leaning on a tree", by)
 		"table":
-			b.say("%s goes through the %s." % [f.name, arena.thing(s.tile)], "slam", {"target": f.id})
+			var thing: String = arena.thing(s.tile)
+			b.say("%s goes through the %s." % [f.name, thing], "slam", {"target": f.id})
 			b.damage(by, f, part_in(f, "body"), roundf(hard * 0.8), {"wound": "bruise", "technique": "the furniture"})
-			_smash(s.tile)
-			moment(0.5, "%s was thrown through the %s." % [f.name, arena.thing(s.tile)], [by, f])
+			_smash(s.tile, Vector2(s.tile) + Vector2(0.5, 0.5))
+			moment(0.5, "%s was thrown through the %s." % [f.name, thing], [by, f])
 			_shift_root(f, -14.0)
 
 
-func _smash(t: Vector2i) -> void:
-	arena.broken[t] = true
-	b.say("The %s is now several pieces of wood." % arena.thing(t), "smash", {"at": t})
+## It breaks, and the pieces come down at `to`.
+func _smash(t: Vector2i, to: Vector2) -> void:
+	var gone: Dictionary = arena.send(t, to, true)
+	b.say("The %s is now several pieces of %s." % [gone.name, {"tile": "clay"}.get(gone.mat, gone.mat)], "smash", gone)
+
+
+## Kicked across the yard into somebody. A light thing breaks on them; a good solid one may not.
+func _send(t: Vector2i, me, foe) -> void:
+	var dir: Vector2 = (foe.pos - me.pos).normalized()
+	var gone: Dictionary = arena.send(t, foe.pos + dir * 0.7, b.rng.randf() < 0.55)
+	gone["target"] = foe.id
+	b.say("The %s breaks over %s." % [gone.name, foe.name] if gone.broke else "The %s bounces off %s and comes to rest behind them." % [gone.name, foe.name], "smash", gone)
+
+
+## Something the size of a hall does not walk round the benches.
+func _trample(f) -> void:
+	for tries in 3:
+		var t = arena.loose_near(f.pos, f.radius)
+		if t == null:
+			return
+		_smash(t, Vector2(t) + Vector2(0.5, 0.5))
+
+
+func in_water(f) -> bool:
+	return f.high == "" and arena.at(Arena.tile_of(f.pos)) == Arena.WATER
 
 
 func _soak(f) -> void:
 	f.status["wet"] = 1
+	if arena.real and f.gear != null and f.who.sim.get("outdoors") != null:
+		f.who.sim.outdoors.medicine.wet[f.who.id] = 1.0       # their robe is wet after the fight, too
 	_shift_root(f, -14.0)
 
 
 ## It charged, you were not there, and something else was.
 func _crash(me, beast) -> void:
 	var water = arena.nearest(me.pos, Arena.WATER, 1.8)
+	var wall = arena.nearest(me.pos, Arena.WALL, 2.2)
 	beast.pos = arena.land(me.pos)
 	beast.moved = true
 	go(me, arena.slide(me.pos, (me.pos - beast.pos).orthogonal() + Vector2(0.01, 0), 1.8).pos)
@@ -1047,7 +1135,9 @@ func _crash(me, beast) -> void:
 		_bar(beast, -60.0)
 		add_open(beast, 3, "body", "wallowing in a pond", me)
 	else:
-		b.say("The %s runs into the wall. The whole temple hears it." % beast.name, "slam", {"target": beast.id})
+		if wall != null:
+			arena.strike_wall(wall, 45.0, beast.src)
+		b.say("The %s runs into the wall. The wall shakes from end to end." % beast.name, "slam", {"target": beast.id, "wall": wall})
 		var part := part_in(beast, "head")
 		b.damage(me, beast, part, roundf(beast.max_hp * 0.07), {"wound": "bruise", "technique": "the wall"})
 		_bar(beast, -45.0)
@@ -1083,7 +1173,7 @@ func add_open(f, grade: int, group: String, text: String, by = null) -> void:
 			return
 	f.openings.append({"grade": grade, "group": group, "text": text, "seen": true, "by": by.id if by != null else 0})
 	if grade > 1:       # a hint is shown on their plate, not shouted
-		b.say("%s is %s: %s (%s)." % [f.name, text, GRADE_WORD[grade], group], "opening", {"target": f.id, "grade": grade, "group": group})
+		b.say("%s %s %s: %s (%s)." % [f.name, "has" if text.begins_with("its ") else "is", text, GRADE_WORD[grade], group], "opening", {"target": f.id, "grade": grade, "group": group})
 
 
 func opening_at(f, part) -> Dictionary:
@@ -1314,7 +1404,7 @@ func landed(a: Dictionary, target, part, dmg: float, blocked: bool) -> void:
 	var o := opening_at(target, part)
 	if not o.is_empty() and not blocked:
 		target.openings.erase(o)
-		var line := "%s takes the opening: %s was %s." % [att.name, target.name, o.text]
+		var line := "%s takes the opening: %s %s %s." % [att.name, target.name, "had" if o.text.begins_with("its ") else "was", o.text]
 		b.say(line, "exploit", {"att": att.id, "target": target.id, "grade": o.grade})
 		moment(0.25 * o.grade, "%s caught %s %s." % [att.name, target.name, o.text], [att, target])
 		_shift_root(target, [0.0, -8.0, -20.0, -34.0][o.grade])
