@@ -28,6 +28,11 @@ def pose(**moves):
 
 STANCES = {
     'stand': {},
+    'menace': dict(open=.66, raise_=32.0, sweep=6.0, chest=(0, 57, 12), belly=(0, 52, -2), pelvis=(0, 47, -15), head=(0, 96, 40),
+                   pitch=16, gape=13, bow=.95, feet=((14, 0, 9), (14, 0, -10))),
+    'loom': dict(open=.8, raise_=46.0, sweep=4.0, chest=(0, 62, 8), head=(0, 112, 22), pitch=20, gape=16, bow=1.25, feet=((13, 0, 7), (13, 0, -9))),
+    'stalk': dict(open=.55, raise_=42.0, chest=(0, 50, 15), belly=(0, 49, 0), pelvis=(0, 49, -15), head=(0, 75, 58), pitch=8, gape=14, bow=.75,
+                  feet=((14, 0, 16), (14, 0, -15))),
     'one_leg': dict(feet=((5, 0, -2), (6, 34, 2)), curl=(0, .8), head=(0, 98, 22), pitch=12),
     'display': dict(open=1.0, raise_=30.0, head=(0, 108, 20), pitch=-22, gape=10, bow=.8),
     'guard': dict(open=.62, raise_=4.0, sweep=14.0, chest=(0, 50, 12), belly=(0, 49, -2), head=(0, 68, 44), pitch=14, bow=.7,

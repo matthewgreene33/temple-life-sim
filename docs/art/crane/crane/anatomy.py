@@ -5,6 +5,7 @@ x = screen right from the front, y = up, z = forward, ground y = 0."""
 import numpy as np
 from ape.anatomy import Sculpt, unit
 from tortoise.anatomy import rx, ry, rz
+from .shapes import TORSOS, NECKS_OF, LEG_SHAPES, HEADS
 
 V = lambda *a: np.array(a, float)
 
@@ -80,53 +81,113 @@ class Crane:
 
 
 # ------------------------------------------------------------------ body
+def body_feathers(C, st, B, girth):
+    """Rows of overlapping plumes lying back over the trunk, so it reads as a bird and not a ball."""
+    pel, belly, chest = st['pelvis'], st['belly'], st['chest']
+    spine = (chest + V(0, 0, 4), chest * .5 + belly * .5, belly, belly * .4 + pel * .6, pel + V(0, 0, -2))
+    radii = ((11, 12.4), (12, 13), (12.5, 13), (11, 11.5), (9, 9.5))
+    for row, (c, (rx_, ry_)) in enumerate(zip(spine, radii)):
+        for n, a in enumerate(np.linspace(-2.2, 2.2, 7) + (.35 if row % 2 else 0)):
+            if a > 2.4:
+                continue
+            out = V(np.sin(a) * rx_ * girth[0], np.cos(a) * ry_ * girth[1], 0)
+            d = unit(out)
+            root = c + out * .93 + V(0, 0, 4)
+            C.leaf('body', root, V(d[0] * .12, d[1] * .1 - .22, -1), 14.5 * B['body'], 7.8 * B['feather'], d, base=GEAR + 80 + 4 * (row % 2), thick=1.5)
+
+
 def torso(C, st, B):
     pel, belly, chest = st['pelvis'], st['belly'], st['chest']
-    k = B['body']
-    C.ball('body', TORSO, belly, (12.5 * k, 13 * k, 19 * k * B['length']))
-    C.ball('body', TORSO, chest, (11 * k, 12 * k, 12 * k), blend=8)
-    C.ball('body', TORSO, pel, (9 * k, 9.5 * k, 13 * k), blend=8)
-    C.cone('body', TORSO, chest + V(0, 2, 3), st['neck_line'][3], 9 * k, 4.6 * B['neck'], blend=5)
+    k, T = B['body'], B['torso']
+    girth = V(T['wide'], T['tall'], 1) * k
+    C.ball('body', TORSO, belly, V(12.5, 13, 19 * B['length']) * girth)
+    C.ball('body', TORSO, chest, V(11, 12, 12) * girth * T['chest'], blend=8)
+    C.ball('body', TORSO, pel, V(9, 9.5, 13) * girth * T['rear'], blend=8)
+    for at, r in T['extra']:
+        C.ball('body', TORSO, belly + V(*at) * k, V(*r) * girth, blend=7)
+    body_feathers(C, st, B, girth)
+    C.cone('body', TORSO, chest + V(0, 2, 3), st['neck_line'][3], 9 * k, max(4.6 * B['neck'], B['neck_shape']['thick'][0] * .7), blend=5)
     # a row of breast and belly plumes so the body reads as feathered, not smooth
     for row, (y, z, ln) in enumerate(((-4, 7, 11), (-8, 1, 12), (-10, -8, 11))):
         for x in (-6, -2, 2, 6):
-            root = chest + V(x * k, y * k, (z + (abs(x) < 4) * 2) * k)
+            root = chest + V(x * k, y * k, (z + (abs(x) < 4) * 2) * k) * V(T['wide'], T['tall'], 1)
             C.leaf('body', root, V(x * .03, -.75, -.55), ln * k, 5.2 * B['feather'], V(x * .1, -.2, 1), base=GEAR + 8, thick=1.4)
 
 
+def neck_radius(B, t):
+    base, mid, top = B['neck_shape']['thick']
+    return float(np.interp(t, (0, .55, 1), (base, mid, top))) * B['neck']
+
+
+def hackles(C, st, line, B, grp):
+    n = len(line)
+    for j, t in enumerate((.18, .3, .42, .54, .66, .78, .9)):
+        i = int(t * (n - 2))
+        ax = unit(line[i + 1] - line[i])
+        back = unit(np.cross(ax, V(1, 0, 0)))
+        if back[2] > 0:
+            back = -back
+        r = neck_radius(B, t)
+        for x in (-1, 0, 1):
+            root = line[i] + back * r * .5 + V(x * r * .7, 0, 0)
+            way = back * 1.0 - ax * .75 + V(x * .35, .05 * np.sin(st['wag'] + j), 0)
+            C.leaf('hackle', root, way, 13.5 - j * .6 + (x == 0) * 3, 4.2, V(x * .5, .4, .8), base=CREST + 8)
+
+
 def neck(C, line, B, grp):
-    k = B['neck']
     n = len(line)
     for i in range(n - 1):
-        r = lambda j: (6.2 - 3.0 * min(1, j / (n * .55)) + .5 * max(0, j / (n - 1) - .8) * 5) * k
-        C.cone('neck', grp, line[i], line[i + 1], r(i), r(i + 1), blend=1.2)
+        C.cone('neck', grp, line[i], line[i + 1], neck_radius(B, i / (n - 1)), neck_radius(B, (i + 1) / (n - 1)), blend=1.2)
+    if B['neck_shape']['sac']:
+        q, ahead = line[int(n * .68)], V(0, -.35, 1)
+        C.ball('sac', grp, q + ahead * 6, (5.6, 9.5, 6.4), blend=3)
 
 
 def head(C, H, B, spec, grp, eye_size):
-    """H: head centre, frame R (columns right, up, forward), size."""
+    """H: head centre, frame R (columns right, up, forward), size. Returns the drawing helpers and the eyes."""
     c, R, k = H
     at = lambda x, y, z: c + R @ V(x, y, z) * k
     ball = lambda mat, g, p, r, blend=0.: C.ball(mat, g, at(*p), V(*r) * k, blend=blend, rot=R)
     cone = lambda mat, g, a, b, r1, r2, blend=0.: C.cone(mat, g, at(*a), at(*b), r1 * k, r2 * k, blend=blend)
-    ball('head', grp, (0, 0, 0), (6.4, 6.4, 7.2))
-    ball('head', grp, (0, -1.6, 3.6), (4.6, 4.2, 5.4), 3)
-    ball('crown', grp, (0, 4.6, 1.4), (4.2, 2.6, 5.0), .6)
+    loose = {'collar': CREST + 6, 'brow': grp}
+    first = len(C.S.prims)
+    rig = HEADS[spec['head']](lambda mat, p, r, blend=0.: ball(mat, loose.get(mat, grp), p, r, blend),
+                              lambda mat, a, b, r1, r2, blend=0.: cone(mat, loose.get(mat, grp), a, b, r1, r2, blend))
+    ex, ey, ez = rig['eye']
+    if rig['size'] != 1:                                    # a bigger head: grow what is already drawn, then the rest
+        k = k * rig['size']
+        for p in C.S.prims[first:]:
+            for key in ('a', 'b'):
+                if key == 'a' or p['kind'] == 1:
+                    p[key] = c + (p[key] - c) * rig['size']
+            if p['kind'] == 1:
+                p['r1'] *= rig['size']
+                p['r2'] *= rig['size']
+            else:
+                p['b'] = p['b'] * rig['size']
     for x in (-1, 1):
-        ball('eye', EYES, (x * 4.7, .8, 3.8), V(2.35, 2.35, 2.35) * eye_size)
+        ball('eye', EYES, (x * ex, ey, ez), V(1, 1, 1) * rig['eye_r'] * eye_size)
+    lift, push, thick, long = rig['beak']
+    move = lambda p: (p[0], p[1] + lift, 6 + push + (p[2] - 6) * long)
     gape = spec['gape']
     bg = BEAK if grp == HEAD else BEAK2
     for mat, pts in BEAKS[spec['beak']](gape):
         for (p0, r0), (p1, r1) in zip(pts, pts[1:]):
-            cone(mat, bg, p0, p1, r0, r1, .4)
+            cone(mat, bg, move(p0), move(p1), r0 * thick, r1 * thick, .4)
+    for x in (-1, 1):                                          # a nostril slit
+        cone('dark', bg, move((x * 2.3 * thick ** .5, -1.0, 9.5)), move((x * 1.8 * thick ** .5, -1.6, 13.5)), .85, .5)
     if spec['beak'] == 'serrated':
         for x in (-1, 1):
             for z in (11, 15, 19, 23):
-                cone('ivory', bg + 90, (x * 1.5, -2.6, z), (x * 2.0, -5.6, z + .6), .9, .1)
-    return at, ball, cone
+                cone('ivory', bg + 90, move((x * 1.5, -2.6, z)), move((x * 2.0, -5.6, z + .6)), .9, .1)
+    return at, ball, cone, dict(rig, scale=k)
 
 
 # the beak: upper and lower mandible as (point, radius) chains in head space
 BEAKS = {
+    'dagger': lambda g: [('beak', [((0, .2, 6), 3.6), ((0, -.6, 16), 2.4), ((0, -2.2, 25), 1.3), ((0, -5.6, 29), .3)]),
+                         ('beak', [((0, -3.8, 6), 2.6), ((0, -4.6 - g * .25, 16), 1.5), ((0, -5.6 - g * .55, 25), .35)]),
+                         ('gums', [((0, -2.4, 6), 2.0), ((0, -2.8 - g * .14, 15), .8)])],
     'spear': lambda g: [('beak', [((0, -.6, 6), 3.0), ((0, -1.8, 16), 1.7), ((0, -3.0, 26), .35)]),
                         ('beak', [((0, -3.4, 6), 2.0), ((0, -3.6 - g * .12, 15), 1.1), ((0, -3.6 - g * .3, 23), .3)])],
     'needle': lambda g: [('beak', [((0, -.8, 6), 2.4), ((0, -3, 20), 1.1), ((0, -6.6, 34), .3)]),
@@ -145,26 +206,45 @@ BEAKS = {
 def leg(C, st, i, B):
     """A crane's leg: the visible backward 'knee' is its ankle. Fixed bones, so feet go anywhere."""
     side = -1 if i == 0 else 1
-    k = B['leg']
-    hip = st['pelvis'] + V(side * 6.0 * B['body'], -3, 7)
-    foot = st['feet'][i] * V(side, 1, 1)
+    L = B['leg_shape']
+    k = B['leg'] * L['thick']
+    wide = B['body'] * B['torso']['wide']
+    hip = st['pelvis'] + V(side * 6.0 * wide, -3, 7)
+    foot = st['feet'][i] * V(side * (1 + .25 * (L['thick'] - 1)), 1, 1)
     ankle, foot = two_bone(hip, foot + V(0, 2.2, 0), 25 * B['legs'], 29 * B['legs'], V(side * .1, 0, -1))
     foot = foot - V(0, 2.2, 0)
     g = LEG[i]
-    C.ball('body', TORSO, hip + (ankle - hip) * .18, (4.8 * B['body'], 7 * B['body'], 5.8 * B['body']), blend=4)
-    C.cone('body', TORSO, hip, hip + (ankle - hip) * .42, 4.6 * k, 2.4 * k, blend=2)
+    t = L['thigh'] * B['body']
+    C.ball('body', TORSO, hip + (ankle - hip) * .18, (4.8 * t, 7 * t, 5.8 * t), blend=4)
+    C.cone('body', TORSO, hip, hip + (ankle - hip) * .42, 4.6 * k * L['thigh'] ** .5, 2.4 * k, blend=2)
     C.cone('leg', g, hip + (ankle - hip) * .3, ankle, 2.1 * k, 1.9 * k)
     C.ball('leg', g, ankle, V(2.6, 2.8, 2.6) * k, blend=1)
     C.cone('leg', g, ankle, foot + V(0, 2.2, 0), 1.8 * k, 1.6 * k, blend=1)
+    if L['fluff']:                                              # feathered trousers
+        for n, x in enumerate((-4, 0, 4)):
+            root = hip + (ankle - hip) * .3 + V(x, 0, 0)
+            C.leaf('body', root, ankle - hip + V(x * .6, 0, -3), 19, 7.5, V(x * .2, 0, 1), base=GEAR + 90)
     curl = st['curl'][i]
     root = foot + V(0, 2.2, 0)
-    for n, (ax, az, ln) in enumerate(((-.62, .78, 12), (0, 1, 14.5), (.62, .78, 12), (0, -1, 7.5))):
+    tips = []
+    thick = L['thick'] ** .6 * B['leg']
+    for n, (ax, az, share) in enumerate(L['toes']):
+        ln = L['toe'] * share
         way = V(ax * side, 0, az)
         mid = root + way * ln * .55 * (1 - .4 * curl) + V(0, -.9 - curl * 4, 0)
         end = root + way * ln * (1 - .7 * curl) + V(0, -1.3 - curl * 8, 0)
-        C.cone('leg', FOOT[i] + 20 * (n % 2), root, mid, 1.7 * k, 1.2 * k, blend=.4)
-        C.cone('leg', FOOT[i] + 20 * (n % 2), mid, end, 1.2 * k, .9 * k, blend=.4)
-        C.cone('claw', FOOT[i] + 40, end, end + way * 2.6 + V(0, -.9 - curl * 2, 0), .9, .1)
+        C.cone('leg', FOOT[i] + 20 * (n % 2), root, mid, 1.7 * thick, 1.2 * thick, blend=.4)
+        C.cone('leg', FOOT[i] + 20 * (n % 2), mid, end, 1.2 * thick, .9 * thick, blend=.4)
+        c = L['claw']
+        C.cone('claw', FOOT[i] + 40, end, end + way * (1.4 + 1.3 * c) + V(0, -.9 - curl * 2 - .5 * c, 0), .9 * c ** .6, .1)
+        tips.append(end)
+    if L['web']:
+        for a, b in zip(tips[:2], tips[1:3]):
+            for f in (.2, .4, .6, .8):
+                C.cone('leg', FOOT[i], root, a + (b - a) * f, 1.1, .8, blend=1.5)
+    if L['spur']:
+        at = ankle + (foot - ankle) * .66
+        C.cone('claw', FOOT[i] + 41, at, at + V(side * 2, 3.5, -10), 2.0, .1)
     st.setdefault('limbs', {})[i] = (hip, ankle, foot)
 
 
@@ -183,15 +263,17 @@ WINGS = {   # primaries, their length, width, how far they fan; secondaries
 
 
 def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0, drop=0.0):
+    scale = 1 + (scale - 1) * (.3 + .7 * open_)                      # great spread wings that still fold away
     side = -1 if i == 0 else 1
     m = V(side, 1, 1)
     W = WINGS[kind]
-    k = B['body']
-    shoulder = st['chest'] + V(side * 8.0 * k, 5.5 * k - drop, -1)
+    k, T = B['body'], B['torso']
+    wx, wy = T['wide'], T['tall']
+    shoulder = st['chest'] + V(side * 8.0 * k * wx, 5.5 * k * wy - drop, -1)
     spin = rz(side * raise_ * open_) @ ry(-side * sweep * open_)
     joints = [shoulder]
     for a, b in zip(FOLD, SPREAD):
-        closed = a * V(k, k, B['length'])
+        closed = a * V(k * wx, k * wy, B['length'] * T['long'])
         joints.append(shoulder + (closed + (spin @ ((b * scale) * m) * m - closed) * open_) * m)
     sh, el, wr, tip = joints
     base, vane = WING[i], VANE[i]
@@ -200,9 +282,9 @@ def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0
     shut = 1 - open_
     # the arm itself: a rounded leading edge under small coverts, slimming as the wing shuts
     r = .3 + .7 * open_
-    C.cone('covert', base, sh, el, 4.4 * k * r, 3.2 * k * r, blend=2)
-    C.cone('covert', base, el, wr, 3.2 * k * r, 2.4 * k * r, blend=2)
-    C.cone('covert', base, wr, tip, 2.4 * k * r, 1.0, blend=2)
+    C.cone('covert', base, sh, el, 4.4 * k * r * scale * 1.3, 3.2 * k * r * scale * 1.3, blend=2)
+    C.cone('covert', base, el, wr, 3.2 * k * r * scale * 1.3, 2.4 * k * r * scale * 1.3, blend=2)
+    C.cone('covert', base, wr, tip, 2.4 * k * r * scale * 1.3, 1.0, blend=2)
     back_open, back_shut = V(.04, -.78, -.62), V(0, -.2, -1)
     trail = lambda shut_way, open_way: unit(shut_way * shut + (spin @ (open_way * m)) * open_)
     along = lambda t: sh + (el - sh) * min(1, t * 2) if t < .5 else el + (wr - el) * (t - .5) * 2
@@ -212,7 +294,7 @@ def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0
         way = trail(back_shut, back_open)
         ln = W['sec'] * scale * (.82 + .25 * np.sin(np.pi * (t * .8 + .1))) * (.82 + .18 * open_)
         root = along(t) + up * (.2 + .25 * (n % 2)) + V(0, -7 * shut * np.sin(np.pi * t), 0)
-        C.feather(mat_flight, vane + n % 3, root, way, ln, W['wide'] * f * 1.05, up)
+        C.feather(mat_flight, vane + n % 3, root, way, ln, W['wide'] * f * 1.05 * scale, up)
     # primaries fan from the hand, outermost longest
     for n in range(W['n']):
         t = n / (W['n'] - 1)
@@ -221,11 +303,11 @@ def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0
         a = min(a, 1.5)
         spread_way = V(np.sin(a), -.72 * np.cos(a) + .1, -.66 * np.cos(a))
         ln = W['long'] * scale * W['shape'][n] * (.78 + .22 * open_)
-        C.feather(mat_flight, vane + 3 + n % 3, root, trail(V(-side * .06 * t, -.22 + .05 * t, -1), spread_way), ln, W['wide'] * f, up)
+        C.feather(mat_flight, vane + 3 + n % 3, root, trail(V(-side * .06 * t, -.22 + .05 * t, -1), spread_way), ln, W['wide'] * f * scale, up)
     # three rows of coverts lie over the quills; folded, they stack down the flank like tiles
     # coverts: the same eighteen feathers shut or open. Shut, they tile the flank and melt into one smooth
     # shield; open, each keeps its own edge. Anything painted on a feather therefore goes where it goes.
-    mid = st['chest'] + V(side * 10.8 * k, -.5 - drop, -9 * B['length'])
+    mid = st['chest'] + V(side * 10.8 * k * wx, -.5 - drop, -9 * B['length'] * T['long'])
     loose = min(1.0, max(0.0, (open_ - .1) / .3))
     for row, (ln, wide, lift, count, high) in enumerate(((19, 7.0, 1.2, 7, -5.0), (13, 6.2, 2.1, 6, .5), (9, 5.6, 3.0, 5, 5.5))):
         for n in range(count):
@@ -236,9 +318,12 @@ def wing(C, st, B, i, kind, open_, raise_, sweep, mat_flight='flight', scale=1.0
             way = trail(V(-side * .03, -.22 + .05 * row, -1), V(.05 + t * .25, -.78, -.62))
             face = unit(V(side, .2, 0) * shut + up * open_)
             size = (.72 + .28 * open_) * scale * k
-            C.feather('covert', base + 1 + ((n + row) % 3 if loose > .5 else 0), root, way, ln * size, wide * f * (1.15 - .15 * open_), face,
+            C.feather('covert', base + 1 + ((n + row) % 3 if loose > .5 else 0), root, way, ln * size, wide * f * (1.15 - .15 * open_) * scale, face,
                       thick=1.25 + .5 * shut, blend=2.2 * (1 - loose) if n else 0.)
     st.setdefault('wings', {})[i] = (sh, el, wr, tip, up)
+
+
+WING_SIZE = 1.4
 
 
 # ------------------------------------------------------------------ tails
@@ -358,7 +443,7 @@ def ring(C, mat, grp, c, axis, r, thick, n=15):
 def on_neck(st, B, t):
     line = st['neck_line']
     i = int(t * (len(line) - 2))
-    return line[i], unit(line[i + 1] - line[i]), (6.2 - 3.0 * min(1, i / (len(line) * .55))) * B['neck']
+    return line[i], unit(line[i + 1] - line[i]), neck_radius(B, i / (len(line) - 1))
 
 
 def neck_beads(C, st, B):
@@ -506,11 +591,10 @@ def aura_halo(C, st, B):
 
 
 AURAS = {'none': None, 'pearl': aura_pearl, 'orbs': aura_orbs, 'cloud': aura_cloud, 'halo': aura_halo}
-NECK_SHAPES = ('s_curve', 'straight', 'coiled', 'twin')
 
 LAYERS = {
     'species': tuple(FRAMES_OF), 'body': tuple(FRAMES_OF), 'legs': tuple(FRAMES_OF), 'skull': tuple(FRAMES_OF),
-    'build': tuple(BUILDS), 'neck_shape': NECK_SHAPES, 'beak': tuple(BEAKS), 'wings': tuple(WINGS), 'tail': tuple(TAILS),
+    'build': tuple(BUILDS), 'hackles': ('mane', 'none'), 'torso': tuple(TORSOS), 'neck_shape': tuple(NECKS_OF), 'head': tuple(HEADS), 'leg_shape': tuple(LEG_SHAPES), 'beak': tuple(BEAKS), 'wings': tuple(WINGS), 'tail': tuple(TAILS),
     'crest': tuple(CRESTS), 'neck': tuple(NECKS), 'back': tuple(BACKS), 'guards': GUARDS, 'aura': tuple(AURAS),
 }
 SUPERNATURAL = {'neck_shape': {'coiled', 'twin'}, 'wings': {'cloud_sleeve', 'four'}, 'tail': {'phoenix'},
@@ -518,21 +602,27 @@ SUPERNATURAL = {'neck_shape': {'coiled', 'twin'}, 'wings': {'cloud_sleeve', 'fou
 
 
 def neck_curve(st, B, shape, twist=0.0):
-    """The neck from chest to head. The head sits where the stance says; the shape decides the road there."""
-    base = st['chest'] + V(0, 5 * B['body'], 7 * B['body'])
-    reach = (st['head'] - st['neck_base']) * B['neck_len']
+    """The neck from chest to head. The head sits where the stance says, scaled by the shape's length."""
+    N = B['neck_shape']
+    base = st['chest'] + V(0, 5 * B['body'] * B['torso']['tall'], 7 * B['body'])
+    reach = (st['head'] - st['neck_base']) * B['neck_len'] * N['length']
     end = st['chest'] + (st['neck_base'] - st['chest']) + reach + V(twist, 0, 0)
+    end[1] = max(end[1], 12)
     d = end - base
     bow = st['bow']
     if shape == 'straight':
         p1, p2 = base + d * .35 + V(0, 1, 2), base + d * .7 + V(0, 2, 0)
     else:
-        p1 = base + V(twist * .2, d[1] * .30 - 2, 17 * bow)
-        p2 = end + V(-twist * .1, -d[1] * .42, -19 * bow - 3)
-    line = bezier(base, p1, p2, end, 17)
+        (lu, lf), (hd, hb) = N['low'], N['high']
+        p1 = base + V(twist * .2, d[1] * lu - 2, lf * bow)
+        p2 = end + V(-twist * .1, -d[1] * hd, -hb * bow - 3)
+    line = bezier(base, p1, p2, end, 25)
+    t = np.linspace(0, 1, len(line))
+    fade = (t * (1 - t) * 4)[:, None]
+    if N['wave']:
+        line = line + np.stack([np.zeros_like(t), np.zeros_like(t), np.sin(t * 2 * np.pi * 1.5) * N['wave']], 1) * fade
     if shape == 'coiled':
-        t = np.linspace(0, 1, len(line))
-        line = line + np.stack([np.sin(t * 7.5 + st['wag'] * .0) * 9, np.zeros_like(t), np.cos(t * 7.5) * 3], 1) * (t * (1 - t) * 4)[:, None]
+        line = line + np.stack([np.sin(t * 7.5) * 9, np.zeros_like(t), np.cos(t * 7.5) * 3], 1) * fade
     return line, end
 
 
@@ -544,11 +634,16 @@ def build(spec, st):
     B['legs'] = legs['legs']
     B['neck_len'] = body['neck']
     B['head'] = skull['head']
+    B['torso'], B['neck_shape'], B['leg_shape'] = TORSOS[spec['torso']], NECKS_OF[spec['neck_shape']], LEG_SHAPES[spec['leg_shape']]
+    B['legs'] *= B['leg_shape']['length']
     st = dict(st)
     lift = (B['legs'] - 1) * 46
     st['neck_base'] = st['chest'] + V(0, 5, 7)
     for k in ('pelvis', 'belly', 'chest', 'neck_base', 'head'):
-        st[k] = st[k] * V(1, 1, B['length']) + V(0, lift, 0)
+        st[k] = st[k] * V(1, 1, B['length'] * B['torso']['long']) + V(0, lift, 0)
+    rise = B['torso']['rise']
+    for k, share in (('chest', .6), ('neck_base', .6), ('head', .6), ('pelvis', -.4)):
+        st[k] = st[k] + V(0, rise * share, 0)
     C = Crane()
     twin = spec['neck_shape'] == 'twin'
     necks = []
@@ -562,11 +657,13 @@ def build(spec, st):
         leg(C, st, i, B)
     for n, (line, c, R) in enumerate(necks):
         neck(C, line, B, NECK2 if n else NECK)
-        at, ball, cone = head(C, (c, R, B['head'] * 1.16), B, dict(spec, gape=st['gape']), HEAD2 if n else HEAD, spec['eye_size'])
+        if spec['hackles'] == 'mane':
+            hackles(C, st, line, B, NECK2 if n else NECK)
+        at, ball, cone, rig = head(C, (c, R, B['head'] * 1.16), B, dict(spec, gape=st['gape']), HEAD2 if n else HEAD, spec['eye_size'])
         if CRESTS[spec['crest']]:
             CRESTS[spec['crest']](C, dict(st, head_rot=R), B, at, ball, cone)
     for i in (0, 1):
-        wing(C, st, B, i, spec['wings'], st['open'], st['raise'], st['sweep'])
+        wing(C, st, B, i, spec['wings'], st['open'], st['raise'], st['sweep'], scale=WING_SIZE)
         if spec['wings'] == 'four':
             wing(C, st, B, i, 'four', max(.12, st['open'] * .9), -st['raise'] * .6 - 30, 26, scale=.62, drop=9)
     TAILS[spec['tail']](C, st, B)
@@ -575,5 +672,5 @@ def build(spec, st):
             table[spec[key]](C, st, B)
     if spec['guards'] != 'none':
         leg_gear(C, st, B, spec['guards'])
-    heads = [(c, R, B['head'] * 1.16) for _, c, R in necks]
+    heads = [(c, R, rig['scale'], rig) for _, c, R in necks]
     return dict(C=C, st=st, B=B, heads=heads, necks=[n[0] for n in necks])

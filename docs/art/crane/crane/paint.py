@@ -10,7 +10,7 @@ from ape import paint as AP
 from tortoise.paint import ramp, tones, flatten
 from tiger import eyes, paint as TP
 
-SIZE, PIVOT, SCALE = (520, 440), (260, 356), 1.66
+SIZE, PIVOT, SCALE = (820, 720), (410, 590), 2.25          # a Great Beast: a third bigger at the same pixel size
 FACINGS = {'down': 0, 'left': -90, 'right': 90, 'up': 180, 'battle': -28}
 FRAMES = 6
 
@@ -188,12 +188,12 @@ def render(s=None, facing='battle'):
         col = np.where(pale, 'body' if mark == 'top' else 'nape', 'neck')
         area[m] = col
     if mark == 'front':                                        # the white stripe runs back from the eye
-        for (hc, R, k), gid in zip(model['heads'], (A.HEAD, A.HEAD2)):
+        for (hc, R, k, _), gid in zip(model['heads'], (A.HEAD, A.HEAD2)):
             m = head_px & (grp == gid)
             q3 = (hp - hc) @ R / k
             area[m & (own == 'head') & (q3[..., 2] < .5) & (q3[..., 1] > -2.6) & (q3[..., 1] < 3.4)] = 'nape'
     if s['species'] == 'grey_crowned':                         # white cheek patch under a black cap, red throat wattle
-        for hc, R, k in model['heads']:
+        for hc, R, k, _ in model['heads']:
             q3 = (hp - hc) @ R / k
             area[(own == 'head') & (q3[..., 1] > 2.6)] = 'crown'
             area[(own == 'head') & (q3[..., 1] < -4.0) & (q3[..., 2] > 0)] = 'wattle'
@@ -234,6 +234,14 @@ def render(s=None, facing='battle'):
         if slot == 'body' and mats.get('body') not in (None, *PLAIN) and s[a + '_colour'] in ('ink', 'slate'):
             rgb[m] = (rgb[m] * .4).astype(np.uint8)
     put(cov & (area == 'wattle'), COLOURS['crimson'])
+    surface(own == 'mask', 'crown', colour['crown'])
+    surface(own == 'hackle', 'flight' if s['flight_colour'] == 'ink' else 'nape', COLOURS['ink'])
+    put(own == 'gums', COLOURS['crimson'])
+    surface(own == 'disc', 'nape', colour['nape'])
+    surface(own == 'collar', 'body', colour['body'])
+    surface(own == 'brow', 'head', COLOURS['ink'])
+    surface(own == 'casque', 'beak', COLOURS['gold'])
+    put(own == 'sac', COLOURS['crimson'] if not mats.get('neck') and not mats.get('body') else PLAIN['cloud'])
 
     # ---- markings on the feathers
     feathers = leaf & np.isin(own, ('flight', 'covert', 'tail', 'body'))
@@ -317,26 +325,39 @@ def render(s=None, facing='battle'):
         else:
             put(m, cols)
 
+    # ---- hide: scaled rings round the legs, a dark tip on the beak
+    ring_ = (own == 'leg') & (np.mod(hp[..., 1] + .35 * hp[..., 2], 4.6) < 1.25) & ~ink
+    rgb[ring_] = (rgb[ring_] * .62).astype(np.uint8)
+    for (hc, R, k, rig), gid in zip(model['heads'], (A.BEAK, A.BEAK2)):
+        push = rig['beak'][1]
+        tip = (own == 'beak') & (grp == gid) & (((hp - hc) @ R[:, 2]) / k > 19 + push) & ~ink
+        rgb[tip] = (rgb[tip] * .45).astype(np.uint8)
+
     # ---- eyes
     gem = mats.get('eyes') or (s['eyes'] if s['eyes'] in TP.A.EYES_SPIRIT else None)
     cut = AP.eye_ramp(gem) if gem else None
     deep, iris = (tuple(int(x) for x in cut[i]) for i in (2, 4)) if gem else EYE_COLOURS[s['eyes']]
     big = eyes.size(s['eye_style'])
-    for (hc, R, k), gid in zip(model['heads'], (A.HEAD, A.HEAD2)):
+    for (hc, R, k, rig), gid in zip(model['heads'], (A.HEAD, A.HEAD2)):
+        ex, ey, ez = rig['eye']
+        er = rig['eye_r'] * .915 * big
         q3 = (hp - hc) @ R / k
         hx, hy, hz = q3[..., 0], q3[..., 1], q3[..., 2]
-        mine = (np.sign(hx) != 0) & (np.linalg.norm(hp - hc, axis=-1) < 14 * k)
+        mine = (np.sign(hx) != 0) & (np.linalg.norm(hp - hc, axis=-1) < 20 * k)
         e = cov & (own == 'eye') & mine
         if not e.any():
             continue
         sg = np.sign(hx)
-        # seen from the side of the head: u runs back to front, v up
-        eu = (hz - 3.8) / (2.15 * big)
-        ev = (hy - .8) / (2.15 * big)
+        # u runs back to front across the face of the eyeball (turned forward on some heads), v up
+        t = np.radians(rig['turn'])
+        eu = ((hz - ez) * np.cos(t) - (hx - sg * ex) * sg * np.sin(t)) / er
+        ev = (hy - ey) / er * rig['squint']                # below 1 opens the lids wider
         shut = st['blink'] > .5
         lit = eyes.shade(rgb, e, s['eye_style'], eu, ev, deep, iris, cut, c['light'], shut)
         rim = cov & (own == 'head') & mine & (np.roll(e, 1, 0) | np.roll(e, -1, 0) | np.roll(e, 1, 1) | np.roll(e, -1, 1))
-        rgb[rim] = (22, 12, 12)
+        rgb[rim] = (8, 4, 6)
+        rim2 = cov & np.isin(own, ('head', 'mask', 'brow')) & mine & ~rim & (np.roll(rim, 1, 0) | np.roll(rim, -1, 0) | np.roll(rim, 1, 1) | np.roll(rim, -1, 1))
+        rgb[rim2] = (8, 4, 6)
         if not shut:
             for half in (hx < 0, hx > 0):
                 yy, xx = np.nonzero(lit & half)
