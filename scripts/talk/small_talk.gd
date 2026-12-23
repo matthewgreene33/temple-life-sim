@@ -377,6 +377,8 @@ func _say(s, th: Dictionary, sp, li, heard = null, again := false) -> String:
 		voice = VOICES.you if li != null and int(heard) == li.id else (VOICES.me if sp != null and int(heard) == sp.id else VOICES.them)
 	var no: bool = th.get("not", false)
 	var thing: String = _thing(th.thing, sp, li, th.k in ["does", "better"]) if th.get("thing") != null else ""
+	if no and thing == "nothing":
+		thing = "anything"
 	var dont: String = "did not" if is_event(s) else ("do not" if g.many else "does not")
 	match str(th.k):
 		"is":
@@ -392,7 +394,7 @@ func _say(s, th: Dictionary, sp, li, heard = null, again := false) -> String:
 			if went.begins_with("was "):
 				went = voice.was + went.substr(3)
 			return "%s %s" % [voice.i, went]
-		"blame": return "%s %s %sto blame for %s" % [thing, _is(th.thing, sp, li), "not " if no else "", g.it if again else g.subj]
+		"blame": return "%s %s %sto blame for %s" % ["I" if thing == "me" else thing, _is(th.thing, sp, li), "not " if no else "", g.it if again else g.subj]
 		"feel": return "%s %s %s %s" % [g.subj, dont + " make" if no else ("made" if is_event(s) else ("make" if g.many else "makes")), voice.me, Data.row("feelings", th.v).label]
 		"does":
 			var a := piece("does", th.v)

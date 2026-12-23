@@ -86,6 +86,12 @@ func test_the_words_fit_together() -> void:
 	assert_eq(c.words.topic({"on": "idea", "what": "frogs", "ask": "does", "with": "dream"}, p, n), "What do frogs dream about?")
 
 
+func test_blame_and_nothing_read_right() -> void:
+	talk()
+	assert_eq(c.small.say("frogs", {"k": "blame", "thing": {"who": p.id}, "not": true}, p, n), "I am not to blame for frogs")
+	assert_eq(c.small.say("frogs", {"k": "like", "thing": "nothing", "not": true}, p, n), "frogs do not remind me of anything")
+
+
 func test_two_ideas_and_a_reason() -> void:
 	talk()
 	var l := {"ideas": [_chat("frogs", HONEST), _chat("frogs", {"k": "did", "v": "friends"}, {"join": "because"})], "tone": 0, "volume": 1, "all": false}
