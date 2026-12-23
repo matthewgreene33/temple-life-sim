@@ -51,11 +51,89 @@ const TEMPERAMENT_MARKS := {
 }
 
 
+## The shape of the centrepiece itself: each trait is picked per temple, and the phrase says what
+## it looks like. Option 0 is the plain form. temple_foci.gd builds by the same indexes.
+const SHAPES := {
+	"buddha": {
+		"gesture": ["its hands rest in its lap in meditation", "one hand reaches down to touch the earth", "its right hand is raised, palm out: do not be afraid", "its palms are pressed together", "it holds a begging bowl"],
+		"build": ["it sits upright and even", "it is slender and very tall", "it is round-bellied and broad", "it is as broad-shouldered as a wrestler"],
+		"halo": ["a ring of sun rays stands behind it", "a halo of leaping flames stands behind it", "a halo of lotus petals stands behind it", "three plain rings stand behind it", "a tall pointed aureole stands behind it"],
+		"head": ["its hair is in a topknot", "it wears a five-leaf crown", "it wears a travelling hood", "its head is shaved smooth"],
+		"seat": ["it sits on a lotus throne", "it sits on a stepped lion throne", "it sits on a flat slab of rock"],
+	},
+	"sword": {
+		"blade": ["the blade is straight and double-edged", "it is a broad, heavy greatsword", "it is a curved single-edged sabre", "the blade ripples like a flame", "the blade splits into two points"],
+		"guard": ["a long straight crossguard", "a round disc guard", "a crescent guard with upturned horns", "no guard at all"],
+		"rock": ["one broad crag holds it", "the crag beneath is split down the middle", "it stands in a stack of flat slabs", "a tall thin spire of rock holds it"],
+		"bind": ["two chains hold it down", "four chains hold it down", "old silk cords are wound about it", "nothing binds it"],
+		"lean": ["it stands dead upright", "it leans to the left", "it leans to the right"],
+	},
+	"lamp": {
+		"bowl": ["the bowl is ringed with lotus petals", "the bowl is a wide shallow dish", "the bowl is a square bronze cauldron", "the bowl is tall as a wine cup"],
+		"stem": ["on a turned stem", "with a dragon coiled up its stem", "on three bent legs", "on a plain square pillar"],
+		"tier": ["a single great flame", "a second small bowl burning above the first", "a ring of small lamps hanging over it"],
+		"side": ["two standing lamps beside it", "four standing lamps beside it", "no other lamp near it, by custom"],
+	},
+	"pearl": {
+		"pearl": ["the pearl is pale green as river ice", "the pearl is rose-coloured", "the pearl is as dark as a well", "the pearl is golden", "the pearl is moon blue"],
+		"size": ["as large as a head", "small enough to cup in two hands", "wider than a cart hub"],
+		"company": ["it hangs alone", "three lesser pearls circle it", "two hoops of light turn about it", "a swarm of tiny pearls circles it"],
+		"dragon": ["the dragon is jade", "the dragon is white marble", "the dragon is black iron", "the dragon is gilded", "the dragon is red lacquer"],
+		"coil": ["coiled twice about its seat", "coiled tight, three and a half times", "lying in one loose coil"],
+		"neck": ["its head resting to the left", "its head resting to the right", "its head reared high over the pearl"],
+	},
+	"bell": {
+		"shape": ["a flared bell", "a tall narrow bell", "a squat bell as wide as it is high", "a bell with a scalloped lotus lip", "a round-shouldered drum of a bell"],
+		"metal": ["green with age", "of bright bronze", "of black iron", "gilded"],
+		"frame": ["under a red roofed frame", "on a plain timber A-frame", "beneath a stone arch", "slung from a beam with a dragon's head at each end"],
+		"face": ["rows of bosses on its shoulder", "bands of raised script round it", "one great lotus cast on its face", "its skin completely plain"],
+	},
+	"tree": {
+		"trunk": ["a single twisting trunk", "twin trunks wound round each other", "three trunks from one root", "a hollow old trunk with a dark heart", "a trunk bent far over and propped on a crutch"],
+		"crown": ["a round full crown", "a wide flat crown", "a tall narrow crown", "foliage gathered in three separate clouds"],
+		"hung": ["hung with prayer ribbons", "hung with ribbons and small bronze bells", "hung with wooden wish tablets", "hung with little paper lanterns"],
+	},
+	"star": {
+		"rock": ["one rounded lump", "a long splinter standing on end", "three pieces that never quite touch", "a flat disc like a millstone", "a rough ring with a hole through it"],
+		"light": ["its cracks burn blue", "its cracks burn gold", "its cracks burn green", "its cracks burn blood red", "its cracks burn white"],
+		"shards": ["six shards circling it", "three great shards circling it", "a swarm of small shards circling it", "nothing circling it at all"],
+	},
+	"body": {
+		"robe": ["in saffron robes", "in a patchwork robe of many scraps", "in plain grey robes", "in deep red robes", "in black robes edged with gold"],
+		"head": ["bare-headed", "wearing a tall abbot's hat", "wearing a meditation hood", "wearing a lotus crown"],
+		"beard": ["with a long white beard", "clean-shaven", "with a beard down to the lap", "with white eyebrows hanging past the chin"],
+		"hands": ["hands folded", "a staff across the knees", "a fly whisk over one arm", "a string of prayer beads in the hands"],
+		"niche": ["beneath a curtained canopy", "inside a lacquered shrine cabinet", "in a rough stone alcove"],
+	},
+	"bones": {
+		"ribs": ["four pairs of ribs arch over it", "three pairs of huge ribs arch over it", "six pairs of fine ribs arch over it", "its ribs curl in around it like fingers"],
+		"skull": ["the skull is deep and heavy", "the skull is long and narrow", "the skull is very broad", "the skull is high-domed"],
+		"eyes": ["an ember in each socket", "one socket still lit", "a third socket in its brow", "both sockets dark"],
+		"mark": ["otherwise unmarked", "an old sword still lodged in the skull", "red prayers painted on the brow", "gold wire bound round the brow"],
+	},
+	"spring": {
+		"basin": ["a round stone basin", "a square carved trough", "a basin shaped like a lotus", "two basins, one spilling into the other"],
+		"spout": ["fed from a bronze spout", "fed from a stone dragon's mouth", "fed along a split bamboo pipe", "fed by twin falls from two clefts", "welling up from the middle"],
+		"water": ["the water clear blue", "the water jade green", "the water milky white", "the water warm amber"],
+		"crag": ["a mossy crag behind", "a tall cliff of rock behind", "a low garden of boulders behind"],
+	},
+	"mirror": {
+		"shape": ["a round mirror", "an eight-sided mirror", "a mirror with a flower-petal edge", "a tall oval mirror"],
+		"stand": ["cradled by curved wooden arms", "hung between two red posts", "carried on a stone tortoise", "held up by two dragons"],
+		"metal": ["in a bronze frame", "in a gilt frame", "in a black iron frame", "in a jade frame"],
+		"face": ["its face clear", "a crack running across its face", "its face rippling like water"],
+	},
+}
+
+## Traits that only exist when the dragon does (the pearl's sleeping-dragon story).
+const DRAGON_TRAITS := ["dragon", "coil", "neck"]
+
+
 static func make(temple: Dictionary, focus: Dictionary, annals: Array = []) -> Dictionary:
 	var kind := str(focus.get("id", "buddha"))
 	var d := {"kind": kind, "variant": TempleLore.origin_index(temple, focus), "accent": ACCENTS["red"], "wealth": 0.5,
 		"animal": "", "plant": "", "number": 0, "domains": [], "temperament": "merciful", "disasters": [], "founder": "",
-		"rival": "", "marks": []}
+		"rival": "", "shape": {}, "marks": []}
 	if temple.is_empty():
 		d["seed"] = hash(kind)
 		return d
@@ -87,6 +165,10 @@ static func make(temple: Dictionary, focus: Dictionary, annals: Array = []) -> D
 
 	var marks: Array = d["marks"]
 	var wealth: float = d["wealth"]
+	var own := shape_for(kind, int(d["seed"]), int(d["variant"]))
+	d["shape"] = own["shape"]
+	if not own["words"].is_empty():
+		marks.append("Its own shape: %s." % "; ".join(own["words"]))
 	marks.append("Its silks and ribbons are %s, the god's sacred colour." % sacred["colour"])
 	var made := "plain wood and fired clay, which is what the temple could afford" if wealth < 0.34 \
 		else ("grey stone and bronze" if wealth < 0.67 else "gilded metal, paid for by better years than most temples see")
@@ -102,6 +184,22 @@ static func make(temple: Dictionary, focus: Dictionary, annals: Array = []) -> D
 	if d["rival"] != "":
 		marks.append("Yellow paper wards are pasted to the guardians' plinths against the sect of %s." % d["rival"])
 	return d
+
+
+## One pick for every trait of this kind: {shape: {trait: index}, words: the visible ones}.
+static func shape_for(kind: String, seed_value: int, variant: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 99
+	var shape := {}
+	var words: Array = []
+	for key in SHAPES.get(kind, {}):
+		var options: Array = SHAPES[kind][key]
+		var i := rng.randi_range(0, options.size() - 1)
+		if kind == "pearl" and variant != 1 and key in DRAGON_TRAITS:
+			continue
+		shape[key] = i
+		words.append(options[i])
+	return {"shape": shape, "words": words}
 
 
 static func plural(animal: String) -> String:

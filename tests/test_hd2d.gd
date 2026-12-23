@@ -39,6 +39,18 @@ func test_every_sacred_focus_has_a_diorama_model() -> void:
 	foci.free()
 
 
+func test_centrepieces_differ_between_temples() -> void:
+	for kind in WorldGen.FOCUS_KINDS:
+		var seen := {}
+		for seed_value in 12:
+			var own := FocusDesign.shape_for(kind, seed_value, 1)
+			assert_eq(own["shape"], FocusDesign.shape_for(kind, seed_value, 1)["shape"], "stable")
+			assert_eq(own["words"].size(), FocusDesign.SHAPES[kind].size(), "every trait is described")
+			seen[str(own["shape"])] = true
+		assert_between(seen.size(), 8, 12, "%s: temples get their own shapes" % kind)
+	assert_false(FocusDesign.shape_for("pearl", 1, 0)["shape"].has("dragon"), "no dragon in the pond story")
+
+
 func test_focus_design_is_stable_and_follows_the_temple() -> void:
 	var world = WorldGen.get_world(7)
 	var rng := RandomNumberGenerator.new()

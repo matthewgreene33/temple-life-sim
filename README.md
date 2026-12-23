@@ -213,6 +213,8 @@ docs/                  Design documents
   its origin story, its god (sacred animal, plant, colour, number, domains, temper), its founder, its
   disasters and its wealth (`scripts/worldgen/focus_design.gd`, `scripts/render/temple_foci.gd`,
   `scripts/render/focus_details.gd`).
+  The centrepiece itself also differs from temple to temple (posture, blade, bell profile, trunk and
+  so on: `SHAPES` in `focus_design.gd`), and its page describes that shape.
 - The diorama view (**O** in a Season) shows the live temple and its people in the HD-2D lit
   scene (`scripts/render/diorama_view.gd`, see [`docs/hd2d-rendering.md`](docs/hd2d-rendering.md)). It has
   curved roofs that fade to show inside and layered foliage. Next: animals, items, fire and emotes in 3D.
