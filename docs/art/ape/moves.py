@@ -27,8 +27,8 @@ SLASH = (0, 1, 2, 3, 3, 4, 5, 0)
 def _job(job):
     anim, frame, view, look = job
     extra = {}
-    if look == 'chimera':                       # the body and the scythes each keep their own animation
-        extra['graft_arms'] = ('scythe', SLASH[frame])
+    if look == 'chimera':                       # the scythes slash on the punch only and rest otherwise
+        extra['graft_arms'] = ('scythe', SLASH[frame]) if anim == 'punch' else ('idle', frame * 6 // ANIMS[anim][0])
     return P.render(P.spec(anim=anim, frame=frame, **LOOKS[look], **extra), view)
 
 
