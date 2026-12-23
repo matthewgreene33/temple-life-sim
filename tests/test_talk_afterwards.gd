@@ -82,3 +82,17 @@ func test_somebody_who_talks_about_themselves_is_not_named_twice() -> void:
 	assert_eq(c.words._about_teller("Song Hua wants one thing", "Song Hua"), "they want one thing")
 	assert_eq(c.words._about_teller("Tang Li salted Bai Li's tea", "Bai Li"), "Tang Li salted their tea")
 	assert_eq(c.words._about_teller("Tang Li is kind", "Bai Li"), "Tang Li is kind")
+
+
+func test_small_talk_does_not_stop_somebody_who_is_expected() -> void:
+	n.goal_key = "elders:call_drill"
+	n.activity = ""
+	friend.activity = ""
+	friend.tile = s.word._near_tile(n.tile)
+	assert_true(c.open_with(friend, n, one(_line("frogs"))))
+	c._hold(c.talks.back())
+	assert_true(n.activity != "conversation", "they answer on the way")
+
+
+func _line(subject) -> Dictionary:
+	return {"i": "chat", "subject": subject, "think": {"k": "is", "v": "honest"}}

@@ -847,7 +847,7 @@ func bystanders(sp, li, rec: Dictionary, s: Dictionary) -> Array:
 			if not player:
 				_overhear(o, sp, li, d, rec)
 		var doing := "listens"
-		if not player and sim.conversations.available(o, true):
+		if not player and sim.conversations.available(o, true) and not sim.conversations._expected(o):
 			var bold: float = want + 0.3 * o.tv("sociability") + 0.2 * o.tv("courage") + rng.randf_range(-0.1, 0.1)
 			if (about_them and bold > 1.15) or (rec.line.all and bold > 0.95):
 				doing = "joins in"

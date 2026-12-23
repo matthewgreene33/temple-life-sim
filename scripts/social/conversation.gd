@@ -18,6 +18,7 @@ const PASSING_CHANCE := 0.02
 const TALKS_A_DAY := 7          # nobody starts more than this many in a day
 ## Things people can do and talk at the same time.
 const BUSY_HANDS := ["eat", "rest", "tend_brazier", "repair", "clear_rubble", "brew", "sweep", "dust", "eat_ration", "chop", "garden", "wash", "change_robe"]
+const ON_DUTY := ["attend:", "cook:", "elders:", "law_", "word_", "social_meeting", "promise"]
 const FREE := ["", "look", "sit", "read", "wander", "train"]
 
 var sim
@@ -183,7 +184,7 @@ func _launch(s: Dictionary, a, b, line: Dictionary) -> bool:
 		next_invitation_at = sim.total_minutes + INVITATION_COOLDOWN
 		active = s
 	else:
-		if b.approach_target != null:
+		if b.approach_target != null or _expected(b):
 			s.passing = true   # on their way to somebody: a few words, without stopping them
 		talks.append(s)
 	say(a, b, line, s)
@@ -759,6 +760,13 @@ func _can_chat(d) -> bool:
 		return d.activity in ["", "look", "sit", "eat"]
 	var key: String = d.goal_key
 	return not (key == "hide" or key == "sleep" or key.begins_with("crime") or key.begins_with("env:") or key.begins_with("w:treat") or key.contains("sneak") or key.contains("prank") or key.contains("steal"))
+
+
+## Others are waiting for them: a class to lead, a meal to cook, a rite, a meeting.
+func _expected(d) -> bool:
+	if sim.word._is_player(d) and not sim.mode.watch:
+		return false   # the player's time is their own, and their goal is not part of a save
+	return ON_DUTY.any(func(k): return str(d.goal_key).begins_with(k))
 
 
 ## With nothing pressing to do, so they can stop and stand for a proper talk.
