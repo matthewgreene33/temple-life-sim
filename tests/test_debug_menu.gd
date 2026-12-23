@@ -62,3 +62,16 @@ func test_held_instruments_can_go_straight_to_hand() -> void:
 	msg = dm.spawn_instrument("guzheng")
 	assert_true(msg.begins_with("Debug: spawned"), "a big one still goes on the ground: %s" % msg)
 	H.stop(sim)
+
+
+func test_the_playtest_guide_opens_from_it() -> void:
+	var sim = H.start(tree, 324)
+	var dm = sim.debug_menu
+	dm.toggle()
+	assert_eq(dm.open_guide(), "", "opens")
+	assert_true(dm.guide.is_open(), "the guide is up")
+	assert_false(dm.is_open(), "and the menu is out of the way")
+	assert_true(dm.guide.text.get_parsed_text().contains("Playtest"), "with the file's text in it")
+	dm.guide._unhandled_input(_key(KEY_ESCAPE))
+	assert_false(dm.guide.is_open(), "Esc shuts it")
+	H.stop(sim)

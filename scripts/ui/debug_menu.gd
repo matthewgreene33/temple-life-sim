@@ -14,6 +14,7 @@ const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 const KEYS := [KEY_F1, KEY_QUOTELEFT]
 
 var sim
+var guide                      # the playtest guide panel (scripts/ui/playtest_guide.gd), set by main
 var spawned: Array = []        # [tile, item] for everything this menu put on the ground
 var into_hands := false        # held instruments go straight into your hands (or sleeve)
 var _root: PanelContainer
@@ -106,9 +107,24 @@ func _run(fn: Callable) -> void:
 
 
 func _build_sections() -> void:
+	_playtest_section()
 	_battle_section()
 	_monster_section()
 	_instrument_section()
+
+
+# ---------------------------------------------------------------- Playtest guide
+
+func _playtest_section() -> void:
+	add_section("Playtest", [["Open the playtest guide", open_guide, "What to go through in this playtest"]], 1)
+
+
+func open_guide() -> String:
+	if guide == null:
+		return "No game running."
+	close()
+	guide.open()
+	return ""
 
 
 # ---------------------------------------------------------------- Battle simulator

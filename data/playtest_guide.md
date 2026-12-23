@@ -1,0 +1,57 @@
+# Playtest: what to go through
+
+Press F1 any time and choose "Open the playtest guide" to come back here. Scroll to read. Esc closes it.
+
+## 0. Setting up
+- Start a New game. Leave history at 20 years. Saves from before this build may not replay the same, so do not judge the game from an old save.
+- You start in play mode. P switches between playing and watching.
+- F2 saves a bug note on the spot, handy while writing your comments. F3 shows the frame rate. F4 turns graphics effects off and on.
+
+## 1. Fights (the new kung fu)
+- F6 opens the battle simulator. Practice fights there never change the temple, so try things freely.
+- Press U to see what your disciple knows, choose what to bring into a fight, and try the bench for making a technique of your own.
+- In the temple, right-click somebody and Spar, or Challenge to a duel. Also fight at least one group fight and one beast.
+- When a blow comes, try the ready-made answers, then "Build a response": feet, hands, what is around you, voice.
+- Watch for feints. Try to read one, and see what happens when you call a real blow a feint.
+- Fight the same person several times. Does studying them really pay off? Does leaning on one dodge stop working?
+- Use the ground: knock someone into a pond, a wall or a table. Afterwards, check the temple kept the damage and somebody mends it.
+- Questions to answer: Is the reaction panel too much to read? Do fights last long enough? How soon does the fight writing repeat?
+
+## 2. Learning techniques
+- Talk to somebody and use "Teach a technique": ask for a lesson, offer one, pay, promise or trade.
+- A lesson takes half an hour, once a day. Training alone finishes a half-learned one.
+- Watch whether disciples teach, trade and invent techniques on their own.
+
+## 3. Talk To
+- Have several real conversations. Right-click a person, then Talk to them.
+- Tell somebody about a place, a room or a person, then follow them. Do they go and look, warn a friend, or confront somebody?
+- After a talk you both enjoyed, and after a bad one, check the feed and how you stand with them.
+- Try "what would you do?", compliments and a private question.
+- Try talking after 9:30 p.m. People should only ask why you are awake, or open up to a friend.
+- Note any reply that makes no sense or repeats too often.
+
+## 4. Why Scroll and history
+- Switch to watch (P), turn on All-seeing (Tab), and click a person.
+- Press "why?" beside what they are doing, how they feel, a bond or an old hurt. Follow the links back.
+- Press T for the annals. Can you trace a grudge back to the years before the Season?
+- Questions to answer: Do the reasons sound true to what you saw? Is anything missing or confusing?
+- Not done yet: feed lines, rumours, objects and injuries from during a Season have no "why?".
+
+## 5. The Sacred Focus
+- Press I (or the Focus button) to fly to the altar and read its page.
+- Start three or four new temples with different seeds. Do the Focus models look different from each other, and does each match its page?
+- Note any that float, clip into the alcove or look broken.
+
+## 6. Great Apes and Great Cats
+- Not in this build yet. This section will be filled in when they are merged.
+
+## 7. A whole Season
+- Play one Season through to the end, watching at higher speed (1 to 6) if you like.
+- In watch mode, B calls a beast, H starts a raid, K poisons and L upsets the lamp, if nothing is happening.
+- Save, load, and check the Season carries on as it was.
+- Listen for music and sound that are missing or too loud.
+- Note any freeze, stutter or error, with what you were doing.
+
+## Known gaps
+- Lost limbs show on the character sheet and in battle, not yet on the temple map.
+- You cannot learn techniques from manuals yet.
