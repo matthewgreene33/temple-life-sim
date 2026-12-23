@@ -20,11 +20,15 @@ LOOKS = {
 }
 
 
+# The Mantis slash has 6 poses, the Ape's moves have 8 frames. The strike (3) lands with the punch and holds.
+SLASH = (0, 1, 2, 3, 3, 4, 5, 0)
+
+
 def _job(job):
     anim, frame, view, look = job
     extra = {}
-    if look == 'chimera':                       # the scythes slash on the strikes and rest otherwise
-        extra['graft_arms'] = ('scythe', frame % 6) if anim == 'punch' else ('idle', frame)
+    if look == 'chimera':                       # the body and the scythes each keep their own animation
+        extra['graft_arms'] = ('scythe', SLASH[frame])
     return P.render(P.spec(anim=anim, frame=frame, **LOOKS[look], **extra), view)
 
 

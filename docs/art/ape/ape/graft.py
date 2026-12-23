@@ -35,6 +35,14 @@ def legs(S, st, profile='elephantine'):
             S.owner.append('turtle_claw' if o.endswith('claws') else 'turtle_leg')
 
 
+def reined(p, limit=48.0):
+    """Ease in anything reaching past `limit` forward, so the full strike stays on the beast canvas."""
+    if p[2] > limit:
+        p = p.copy()
+        p[2] = limit + (p[2] - limit) * .35
+    return p
+
+
 def scythes(S, st, anim='idle', frame=0, size=1.75):
     """The Great Mantis's scythe arms in place of the Ape's own, posed by the Mantis's own animation."""
     import mantis_material_gallery as G
@@ -46,5 +54,5 @@ def scythes(S, st, anim='idle', frame=0, size=1.75):
         S.ball('scythe', 50 + i, shoulder, (8.5, 8.0, 8.5), blend=2)
         for n, prim in enumerate(parts[name]):
             a, b, ra, rb = prim.args
-            a, b = ((np.array(p, float) - root) * size + shoulder for p in (a, b))
+            a, b = (reined((np.array(p, float) - root) * size + shoulder) for p in (a, b))
             S.cone('scythe_spine' if n >= 5 else 'scythe', 50 + i + 2 * (n >= 4), a, b, ra * size, rb * size, blend=1.0 if n < 4 else 0)
