@@ -239,7 +239,7 @@ def brand_king(x, y, z):
 
 
 # ------------------------------------------------------------------ render
-def render(s=None, facing='battle'):
+def render(s=None, facing='battle', pitch=None, with_depth=False):
     s = s or spec()
     model = model_of(s)
     st = model['stance']
@@ -251,7 +251,7 @@ def render(s=None, facing='battle'):
     # the marcher walks every group id up to the largest, so pack them together and map back after
     groups = np.unique([p['grp'] for p in model['prims']])
     packed = [dict(p, grp=int(np.searchsorted(groups, p['grp']))) for p in model['prims']]
-    c = engine.capture(packed, FACINGS[facing], SIZE, PIVOT, SCALE)
+    c = engine.capture(packed, FACINGS[facing], SIZE, PIVOT, SCALE, pitch)
     c['grp'] = np.where(c['grp'] >= 0, groups[np.clip(c['grp'], 0, len(groups) - 1)], -1)
     c['frame'] = s['frame']
     cov, cam = c['cov'], c['cam']
@@ -618,4 +618,7 @@ def render(s=None, facing='battle'):
         rgb[over] = (rgb[over] * (1 - a[over][:, None]) + col[over] * a[over][:, None]).astype(np.uint8)
         rgb[m & ~cov] = col[m & ~cov]
         alpha = np.where(m & ~cov, np.maximum(alpha, (a * 255).astype(int)), alpha)
-    return np.dstack([rgb, alpha]).astype(np.uint8)
+    out = np.dstack([rgb, alpha]).astype(np.uint8)
+    if with_depth:    # sprite pixels behind the pivot plane, for the battle view; infinite off the body
+        return out, np.where(cov, (c['depth'] - 400.0) * cam.scale, np.inf)
+    return out

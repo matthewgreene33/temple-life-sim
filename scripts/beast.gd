@@ -43,6 +43,7 @@ var weaknesses: Array = []  # ids in D.WEAKNESSES
 var abilities := {}         # tag -> true
 var notes: Array = []
 var attack_anim := "bite"    # sprite animation for the current strike
+var _blows := 0
 var battle_pose := false      # on the battle simulator's stage: hold the battle view angle
 var battle_mirror := false    # ...turned to face right (a beast on the player's side)
 var facing4 := "down"        # which of the sprite's four directions it faces: down, up, left, right
@@ -920,6 +921,11 @@ func play_attack(target = null, _move: Dictionary = {}) -> void:
 	attack_left = ATTACK_TIME
 	var fallback := "bite" if str(_move.get("needs", "head")) in ["head", "mouth"] else "crush"
 	attack_anim = _move.get("anim", fallback)
+	if base_id == "ape" and attack_anim == "punch":
+		# looks only: every third blow is a kick
+		_blows += 1
+		if _blows % 3 == 0:
+			attack_anim = "kick"
 	if base_id == "mantis":
 		# The sweep leads with the left arm. The paired thrust also works
 		# with only the right arm, so a broken lead arm never swings.

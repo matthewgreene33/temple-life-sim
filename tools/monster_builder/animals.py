@@ -5,7 +5,7 @@ Every animal offers:
   render(spec, facing)      one RGBA frame (numpy uint8 HxWx4) from the real generator
   sheet(spec, progress)     every frame the game needs: {anim: {facing: [frames]}}, plus cell and pivot
 
-Current animals (the ones in active art review): Great Tortoise, Mantis, Serpent.
+Current animals: Great Tortoise, Mantis, Serpent, and the Great Cat and Great Ape (creatures.py).
 Beta animals are the game's older hand-drawn bodies: they have no generated art yet, so the
 builder sets up their gameplay only and the game draws them its old way.
 """
@@ -552,13 +552,14 @@ def animals():
     global _animals
     if _animals is None:
         _animals = {}
-        for cls in (Tortoise, Mantis, Serpent):
+        from creatures import GreatCat, GreatApe
+        for cls in (Tortoise, Mantis, Serpent, GreatCat, GreatApe):
             try:
                 a = cls()
                 _animals[a.id] = a
             except Exception as e:  # an engine that cannot load is left out, and says why
                 print('Could not load %s: %r' % (cls.__name__, e))
         for base, name in BETAS:
-            _animals[base] = Beta(base, name)
+            _animals.setdefault(base, Beta(base, name))
     return _animals
 

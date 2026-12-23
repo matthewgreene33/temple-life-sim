@@ -216,14 +216,14 @@ def shared(name, c, mask, tt, local, normal):
     return G.shade(buf, M.ALIAS.get(name, name))[0]
 
 
-def render(s=None, facing='battle'):
+def render(s=None, facing='battle', pitch=None, with_depth=False):
     s = s or spec()
     model = build(s)
     if 'coat' in s['materials'] and s['materials']['coat'] not in PLAIN:                                   # a gem or metal ape is carved: shallower fur
         for p, own in zip(model['prims'], model['owner']):
             if own == 'fur':
                 p['pamp'] *= .35
-    c = engine.capture(model['prims'], FACINGS[facing], SIZE, PIVOT, SCALE)
+    c = engine.capture(model['prims'], FACINGS[facing], SIZE, PIVOT, SCALE, pitch)
     cov = c['cov']
     c['frame'] = s['frame']
     names = np.array(model['owner'] + [''])
@@ -530,4 +530,7 @@ def render(s=None, facing='battle'):
         rgb[behind] = (rgb[behind] * (1 - a[behind][:, None]) + col[behind] * a[behind][:, None]).astype(np.uint8)
         rgb[m & ~cov] = col[m & ~cov]
         alpha = np.where(m & ~cov, np.maximum(alpha, (a * 255).astype(int)), alpha)
-    return np.dstack([rgb, alpha]).astype(np.uint8)
+    out = np.dstack([rgb, alpha]).astype(np.uint8)
+    if with_depth:    # sprite pixels behind the pivot plane, for the battle view; infinite off the body
+        return out, np.where(cov, (c['depth'] - 400.0) * cam.scale, np.inf)
+    return out

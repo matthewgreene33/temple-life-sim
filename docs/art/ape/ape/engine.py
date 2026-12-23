@@ -21,9 +21,10 @@ def lib():
     return _lib
 
 
-def capture(prims, yaw, size, pivot, scale):
+def capture(prims, yaw, size, pivot, scale, pitch=None):
     saved, T._lib = T._lib, lib()
     try:
-        return T.capture(dict(prims=prims, shell=CShell()), yaw, pivot=pivot, size=size, scale=scale, shell=False)
+        return T.capture(dict(prims=prims, shell=CShell()), yaw, pivot=pivot, size=size, scale=scale, shell=False,
+                         pitch=T.PITCH if pitch is None else pitch)
     finally:
         T._lib = saved
