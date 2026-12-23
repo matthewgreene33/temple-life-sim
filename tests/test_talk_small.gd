@@ -315,3 +315,18 @@ func test_shortcuts_fit_the_moment() -> void:
 	c.say(n, p, one(_chat("frogs", HONEST, {"heard": p.id})), c.active)
 	c.active.pending = []
 	assert_true("never_said" in _ids(), "but somebody misquoted can say so")
+
+
+func test_somebody_who_is_asked_something_stays_to_answer() -> void:
+	if not c.active.is_empty():
+		s.mode._end_conversation()
+	c.cooldowns.clear()
+	n.goal_key = "mind:extra_chores"
+	n.activity = ""
+	n.think_timer = 0.0
+	p.tile = s.word._near_tile(n.tile)
+	assert_true(c.begin(p, n))
+	assert_true(n.hold_until > s.total_minutes, "they stop what they were doing")
+	c.speak(one({"i": "ask", "topic": {"on": "idea", "what": "frogs", "ask": "is"}}))
+	H.advance(s, 2)
+	assert_true(c.active.get("log", []).any(func(r): return r.speaker == n.id), "and answer")

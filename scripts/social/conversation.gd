@@ -156,6 +156,7 @@ func begin(a, b) -> bool:
 			var first: Dictionary = openers.line_for(b, a, s)
 			if not first.is_empty():
 				say(b, a, first, s)
+		_hold(s)   # or they pick something else to do before their first answer
 		sim.mode.show_conversation()
 		return true
 	var line: Dictionary = openers.line_for(a, b, s)
@@ -182,6 +183,7 @@ func _launch(s: Dictionary, a, b, line: Dictionary) -> bool:
 		talks.append(s)
 	say(a, b, line, s)
 	if _played(a, b):
+		_hold(s)
 		sim.mode.show_conversation()
 	return true
 
