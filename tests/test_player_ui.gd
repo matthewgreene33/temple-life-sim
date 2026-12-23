@@ -201,7 +201,8 @@ func test_player_joins_the_cast() -> void:
 	for d in sim.cast:
 		assert_false(beds.has(d.bed_tile), "%s has their own bed" % d.short_name())
 		beds[d.bed_tile] = true
-	assert_eq(p.items.size(), 1, "player owns one thing")
+	# The first letter from home is still in the porter's bag.
+	assert_eq(p.items.filter(func(i): return i.location == "chest").size(), 1, "player owns one thing")
 	assert_ne(p.job, "", "the rota gives the player a chore")
 	if p.job == "dust":
 		assert_ne(p.duty_room, "", "a dusting chore names its room")
