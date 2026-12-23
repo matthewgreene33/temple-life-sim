@@ -339,6 +339,8 @@ func question(subj, sp, li, s: Dictionary, nth := 0) -> Dictionary:
 	var turn: int = s.get("log", []).size()
 	var list := []
 	for kind in Small.kinds(subj, li):
+		if kind == "there" and li.id in _news().event(subj).get("who", []):
+			continue   # they were in the middle of it
 		var open: Dictionary = base.duplicate()
 		open.ask = kind
 		list.append(open)
@@ -512,8 +514,7 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 ## Where somebody says they were, heard by one who was there, and what blame does to people.
 func _testimony(sp, li, s, th: Dictionary, before: float, ctx: Dictionary) -> void:
 	if th.k == "there":
-		ctx.same_there = before > 0.0 and not th.get("not", false)
-		ctx.agrees = ctx.same_there
+		ctx.agrees = before > 0.0 and not th.get("not", false)
 		ctx.differs = false
 		if _news().saw(li, s) and _news().was(sp, s, th.v) == th.get("not", false):
 			ctx.not_there = not th.get("not", false)

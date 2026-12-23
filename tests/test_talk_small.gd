@@ -303,3 +303,15 @@ func test_blame_sticks_to_people() -> void:
 	c.active.pending = []
 	c.say(p, n, one(_chat(s1, {"k": "blame", "thing": {"who": n.id}})), c.active)
 	assert_true(n.rel_to(p.id).affection < liked, "nobody likes to be blamed")
+
+
+func test_shortcuts_fit_the_moment() -> void:
+	talk()
+	c.active.pending = []
+	c.say(n, p, one(_chat("frogs", HONEST)), c.active)
+	c.active.pending = []
+	for id in ["not_there", "was_news", "never_said", "our_joke", "turned"]:
+		assert_false(id in _ids(), id + " does not fit")
+	c.say(n, p, one(_chat("frogs", HONEST, {"heard": p.id})), c.active)
+	c.active.pending = []
+	assert_true("never_said" in _ids(), "but somebody misquoted can say so")

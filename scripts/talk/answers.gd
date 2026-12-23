@@ -808,6 +808,9 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 		var ids: Array = Data.intent(t.i).replies.duplicate()
 		if t.i in ["accuse", "interrogate"] and token("my_quiet", p, sp, t, s) != null:
 			ids = ids.slice(0, 2) + ["return_it", "buy_quiet", "beg_quiet", "had_leave"] + ids.slice(2)
+		if _c().opinions.decides(p):
+			var got := _heard_as(p, t, s)
+			ids = ids.filter(func(id): return not id in ONLY_IF or Data.reply(id).need.all(func(f): return got.get(f, false)))
 		return ids
 	var c: Dictionary = t.claim
 	var asked: Dictionary = _c().target_of(s, t.re) if t.has("re") else {}
@@ -834,6 +837,20 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 			var bad: bool = token("their_trouble", p, sp, t, s) != null
 			return (["sympathize", "sympathy", "nod"] if bad else ["rejoice", "noted", "nod"]) + ["ask_subject", "ask_subject2", "chat_back"] + (["doubt"] if _c().facts.knows(p, c) <= -0.6 else [])
 	return ["thank", "doubt", "who_said", "knew", "shrug", "noted"]
+
+
+## Shortcuts that only make sense after something that happened in the line itself.
+const ONLY_IF := ["not_there", "was_news", "never_said", "our_joke", "turned", "caught_taste"]
+
+
+## What this line was to the one who heard it: news, an old joke, a false quote.
+func _heard_as(p, t: Dictionary, s: Dictionary) -> Dictionary:
+	for rec in s.get("log", []):
+		var at: int = rec.line.ideas.find(t)
+		var got: Array = rec.get("heard", {}).get(p.id, [])
+		if at >= 0 and at < got.size():
+			return got[at]
+	return {}
 
 
 ## What a thought in reply is about. Asked what they think of the speaker's cat, they talk about the cat.
