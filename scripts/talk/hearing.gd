@@ -3,6 +3,7 @@ extends RefCounted
 ## Reactions come from what a line means and who is listening. Nobody writes one per sentence.
 ## Nothing here tells the speaker whether it worked. They read that from what people do and say.
 
+const Why = preload("res://scripts/why/why.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Word = preload("res://scripts/word.gd")
 const DAY := 1440.0
@@ -192,9 +193,9 @@ func read_motive(li, sp, size: float, ctx: Dictionary) -> void:
 		ctx.warm = 0.12   # the vain never notice
 		return
 	ctx.seen_through = true
-	li.add_affection(sp, -0.05)
+	li.add_affection(sp, -0.05, "I saw what they were after")
 	li.mind.feel("suspicion", 0.2)
-	li.rel_to(sp.id).respect = clampf(float(li.rel_to(sp.id).respect) - 0.04, -1.0, 1.0)
+	Why.shift(li, sp, "respect", clampf(float(li.rel_to(sp.id).respect) - 0.04, -1.0, 1.0), "I saw what they were after")
 	li.mind.remember("%s was only nice because they wanted something." % sp.short_name(), 0.5, [], [], [sp.id], -0.3)
 
 
@@ -223,6 +224,14 @@ func _tone(li, tone: int) -> float:
 	if tone == 2:
 		return -0.02 * li.tv("pride")
 	return 0.0
+
+
+## The words themselves, so a feeling can be traced to what was actually said (scripts/why/why.gd).
+static func _quote(rec: Dictionary) -> String:
+	var said := str(rec.get("text", ""))
+	if said == "":
+		return "something they said to me"
+	return "said to me: \"%s\"" % (said if said.length() <= 90 else said.left(87) + "...")
 
 
 func _feel(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, watching: Array) -> void:
@@ -255,15 +264,15 @@ func _feel(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, watching: Ar
 				liked = false
 		ctx.liked = liked
 		if not liked:
-			li.add_affection(sp, -0.015)
+			li.add_affection(sp, -0.015, "said something I did not like")
 			li.mind.feel("anger", 0.06 * li.tv("temper"))
 			return
 	if "harsh" in tags or "cruel" in tags:
 		hurt = 0.7 + 0.6 * li.tv("pride") + minf(0.6, 0.2 * watching.size())
 		fade = 1.0
-	li.add_affection(sp, (float(fx.get("aff", 0.0)) * (sour if float(fx.get("aff", 0.0)) > 0.0 else hurt) * (fade if times > 0 else 1.0)) + (_tone(li, int(rec.line.tone)) if times == 0 else 0.0))
+	li.add_affection(sp, (float(fx.get("aff", 0.0)) * (sour if float(fx.get("aff", 0.0)) > 0.0 else hurt) * (fade if times > 0 else 1.0)) + (_tone(li, int(rec.line.tone)) if times == 0 else 0.0), _quote(rec))
 	if fx.has("respect"):
-		r.respect = clampf(float(r.respect) + float(fx.respect) * fade, -1.0, 1.0)
+		Why.shift(li, sp, "respect", clampf(float(r.respect) + float(fx.respect) * fade, -1.0, 1.0), _quote(rec))
 	for e in EMOS:
 		if fx.has(e):
 			li.mind.feel(e, float(fx[e]) * (hurt if float(fx[e]) > 0.0 and e in ["anger", "shame", "fear"] else sour) * fade)
@@ -353,7 +362,7 @@ func _claim(sp, li, d: Dictionary, c: Dictionary, rec: Dictionary, ctx: Dictiona
 	if sure <= -0.6 and lie:
 		_see_lie(sp, li, c, ctx, sure <= -1.0)
 	elif sure <= -1.0 and str(c.get("src", "")).begins_with("told:"):
-		li.rel_to(sp.id).respect = clampf(float(li.rel_to(sp.id).respect) - 0.03, -1.0, 1.0)   # their name suffers too
+		Why.shift(li, sp, "respect", clampf(float(li.rel_to(sp.id).respect) - 0.03, -1.0, 1.0), "told me an ugly story")   # their name suffers too
 		if sim.by_id.has(int(str(c.src).get_slice(":", 1))):
 			_bump(caught, li.id, int(str(c.src).get_slice(":", 1)))
 	if key.begins_with("incident:") or key.begins_with("suspect:"):
@@ -378,11 +387,11 @@ func _see_lie(sp, li, c: Dictionary, ctx: Dictionary, certain: bool) -> void:
 	# "I think" leaves a way out: you were only mistaken.
 	var soft: bool = str(c.get("src", "")).begins_with("think") or not certain
 	li.mind.feel("suspicion", 0.12 if soft else 0.3)
-	li.rel_to(sp.id).respect = clampf(float(li.rel_to(sp.id).respect) - (0.03 if soft else 0.1), -1.0, 1.0)
+	Why.shift(li, sp, "respect", clampf(float(li.rel_to(sp.id).respect) - (0.03 if soft else 0.1), -1.0, 1.0), "lied to me")
 	if soft:
 		return
 	_bump(caught, li.id, sp.id)
-	li.add_affection(sp, -0.05)
+	li.add_affection(sp, -0.05, "lied to me")
 	_c().history.remember(li, sp, "deceit", _c().words.clause(_c().words._flat(c), null, null))
 
 
@@ -393,13 +402,13 @@ func _change_heart(sp, li, c: Dictionary, ctx: Dictionary) -> void:
 		if c.p == "loves" and int(c.get("to", -1)) == li.id:
 			ctx.loved = true
 		elif c.p == "likes" and c.what is String and li.mind.loves(c.what) and not c.get("not", false):
-			li.add_affection(sp, 0.05)   # somebody who loves the same thing
+			li.add_affection(sp, 0.05, "loves what I love")   # somebody who loves the same thing
 			for d in [li, sp]:
 				d.mind.needs["social"] = maxf(0.0, float(d.mind.needs.get("social", 0.0)) - 0.08)
 		return
 	var v: float = _c().facts.valence(c)
 	var r: Dictionary = li.rel_to(who.id)
-	r.respect = clampf(float(r.respect) + 0.08 * v, -1.0, 1.0)
+	Why.shift(li, who, "respect", clampf(float(r.respect) + 0.08 * v, -1.0, 1.0), "I learned what they did to somebody")
 	if c.p == "did" and int(c.get("to", -1)) == li.id and v < 0.0:
 		li.add_grudge(who, 0.35 * absf(v), _c().words.clause(_c().words._flat(c), li, null, "they"))
 		if c.what == "theft":
@@ -433,9 +442,9 @@ func _about_listener(sp, li, d: Dictionary, c: Dictionary, sure: float, ctx: Dic
 			_bump(caught, li.id, sp.id)
 	elif v > 0.0 and d.i != "praise":
 		li.mind.feel("pride", 0.1)
-		li.add_affection(sp, 0.02)
+		li.add_affection(sp, 0.02, "spoke well of me")
 	if d.i in ["defend", "deny"] and v > -0.01:
-		li.add_affection(sp, 0.05)
+		li.add_affection(sp, 0.05, "stood up for me")
 
 
 ## Someone in authority believed it. A believed lie punishes the wrong person.
@@ -458,10 +467,10 @@ func _solved(sp, li, s: Dictionary) -> void:
 	if not riddle is Dictionary:
 		return
 	if _c().play.fit(riddle) >= _c().play.FAIR:
-		li.rel_to(sp.id).respect = clampf(float(li.rel_to(sp.id).respect) + 0.02, -1.0, 1.0)
-		li.add_affection(sp, 0.01)
+		Why.shift(li, sp, "respect", clampf(float(li.rel_to(sp.id).respect) + 0.02, -1.0, 1.0), "helped me with a worry")
+		li.add_affection(sp, 0.01, "helped me with a worry")
 	elif li.tv("humour") > 0.42:
-		li.add_affection(sp, 0.02)
+		li.add_affection(sp, 0.02, "made a joke of my worry, and it helped")
 
 
 # ---------------------------------------------------------------- what single intents do beyond that
@@ -478,7 +487,7 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 				_threat(sp, li, d, ctx)
 			if d.i == "order" and _c().answers.rank(sp) <= _c().answers.rank(li):
 				li.mind.feel("anger", 0.12 * li.tv("pride"))
-				li.add_affection(sp, -0.04)
+				li.add_affection(sp, -0.04, "presumed to lecture me")
 				deeds.overstep(sp, li, "order")
 			if d.i == "invite":
 				s.invited = true
@@ -493,18 +502,18 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 				ctx.crush = true
 				li.mind.feel("love", 0.25)
 				li.mind.feel("joy", 0.2)
-				li.add_affection(sp, 0.05)
+				li.add_affection(sp, 0.05, "told me something sweet")
 			elif float(r.affection) < 0.0 or float(r.grudge) > 0.2:
-				li.add_affection(sp, -0.03)
+				li.add_affection(sp, -0.03, "made advances I did not want")
 			else:
-				li.add_affection(sp, 0.02 * li.tv("romance"))
+				li.add_affection(sp, 0.02 * li.tv("romance"), "made advances to me")
 			if d.i == "declare" and d.get("mean", true):
 				var c := {"p": "loves", "who": sp.id, "to": li.id}
 				_c().facts.believe(li, sp, c, sp.mind.crush_id != li.id, true)
 		"confess":
 			var c: Dictionary = d.mydeed
 			if ctx.get("believed", false):
-				r.respect = clampf(float(r.respect) + 0.04, -1.0, 1.0)
+				Why.shift(li, sp, "respect", clampf(float(r.respect) + 0.04, -1.0, 1.0), "owned up to what they did")
 				if int(c.get("to", -1)) == li.id:
 					li.add_grudge(sp, 0.08, "did wrong by me, and said so")
 			sp.mind.feel("shame", -0.2)
@@ -529,7 +538,7 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 			if f.get("f", "") == "memory":
 				_spoken(sp, li, f)
 			if d.i == "forgive" and d.get("mean", true):
-				sp.rel_to(li.id).grudge = maxf(0.0, float(sp.rel_to(li.id).grudge) - 0.12)
+				Why.shift(sp, li, "grudge", maxf(0.0, float(sp.rel_to(li.id).grudge) - 0.12), "they apologised to me")
 		"warn":
 			if d.danger.get("d", "") == "person":
 				var who = sim.by_id.get(int(d.danger.who))
@@ -537,14 +546,14 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 				ctx.disbelieved = not ctx.believed
 				if ctx.believed:
 					li.mind.feel("suspicion", 0.2)
-					li.rel_to(who.id).respect = clampf(float(li.rel_to(who.id).respect) - 0.05, -1.0, 1.0)
+					Why.shift(li, who, "respect", clampf(float(li.rel_to(who.id).respect) - 0.05, -1.0, 1.0), "I was told something bad about them")
 		"complain":
 			if d.about.k == "person" and int(d.about.who) != li.id:
 				var about: Dictionary = li.rel_to(int(d.about.who))
 				ctx.fond = float(about.affection) > 0.3
-				li.add_affection(sp, -0.03 if ctx.fond else 0.04 * float(about.grudge))
+				li.add_affection(sp, -0.03 if ctx.fond else 0.04 * float(about.grudge), "spoke to me about somebody I feel strongly about")
 			elif d.about.k == "person":
-				li.add_affection(sp, -0.06)
+				li.add_affection(sp, -0.06, "said something about a person I did not care for")
 			sp.mind.feel("anger", -0.1)
 		"share":
 			var row := Data.row("feelings", d.feeling)
@@ -561,7 +570,7 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 		"introduce":
 			var who = sim.by_id.get(int(d.person))
 			if who != null and who != li and float(li.rel_to(who.id).affection) < 0.3:
-				li.add_affection(who, 0.02)
+				li.add_affection(who, 0.02, "was spoken well of to me")
 		"gesture":
 			_gesture(sp, li, d, ctx)
 		"story":
@@ -589,7 +598,7 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 		"promise", "swear":
 			ctx.merge(_vow(sp, li, d), true)
 		"walk_away":
-			li.add_affection(sp, -0.015)
+			li.add_affection(sp, -0.015, "walked away from me")
 	_c().opinions.hear(sp, li, d, ctx, rec)
 	_c().opinions.passed_on(sp, li, d)
 	if d.i == "nickname":
@@ -632,7 +641,7 @@ func _threat(sp, li, d: Dictionary, ctx: Dictionary) -> void:
 
 func _gesture(sp, li, d: Dictionary, ctx: Dictionary) -> void:
 	match Data.row("gestures", d.gesture).like:
-		"kind", "humble": li.add_affection(sp, 0.01)
+		"kind", "humble": li.add_affection(sp, 0.01, "made a courteous gesture")
 		"harsh": li.mind.feel("fear" if li.tv("courage") < 0.4 else "anger", 0.1)
 		"cruel":
 			li.add_grudge(sp, 0.08, "spat at my feet")
@@ -641,7 +650,7 @@ func _gesture(sp, li, d: Dictionary, ctx: Dictionary) -> void:
 			if d.has("item"):
 				var it = sim.gear.hand_of(sp)
 				if it != null and it.name == d.item.name and _c().deeds.commit(sp, li, {"a": "hand", "uid": int(it.uid), "name": it.name}):
-					li.add_affection(sp, 0.05)
+					li.add_affection(sp, 0.05, "gave me what they showed me")
 					_c().history.remember(li, sp, "gift", "the " + it.name)
 					_sweeten(li, sp)
 
@@ -704,7 +713,7 @@ func accepted(sp, li, t: Dictionary, d: Dictionary, s: Dictionary) -> bool:
 			if done and t.give.a in ["coin", "hand"]:
 				_c().history.remember(sp, li, "gift", _c().words.action(t.give, li, sp, li, sp).trim_prefix("give you ").trim_prefix("hand you "))
 				_sweeten(sp, li)
-				sp.add_affection(li, 0.04)
+				sp.add_affection(li, 0.04, "said yes to what I asked")
 			return done
 		"teach":
 			var k := str(t.skill)
@@ -718,8 +727,8 @@ func accepted(sp, li, t: Dictionary, d: Dictionary, s: Dictionary) -> bool:
 		"invite":
 			var ok: bool = deeds.commit(sp, li, t.outing, mean, minutes)
 			if ok:
-				sp.add_affection(li, 0.02)
-				li.add_affection(sp, 0.02)
+				sp.add_affection(li, 0.02, "we agreed on something")
+				li.add_affection(sp, 0.02, "we agreed on something")
 			return ok
 		"challenge":
 			match t.contest:
@@ -739,11 +748,11 @@ func accepted(sp, li, t: Dictionary, d: Dictionary, s: Dictionary) -> bool:
 			else:
 				li.mind.told["false_friend"] = {sp.id: true}
 		"rally":
-			sp.add_affection(li, 0.03)
-			li.rel_to(sp.id).respect = clampf(float(li.rel_to(sp.id).respect) + 0.03, -1.0, 1.0)
+			sp.add_affection(li, 0.03, "stood with me when I called")
+			Why.shift(li, sp, "respect", clampf(float(li.rel_to(sp.id).respect) + 0.03, -1.0, 1.0), "stood with me when I called")
 			if t.cause.has("who") and mean:
 				var who: Dictionary = sp.rel_to(int(t.cause.who))
-				who.respect = clampf(float(who.respect) + (0.06 if t.cause.id == "for_person" else -0.08), -1.0, 1.0)
+				Why.shift(sp, sim.by_id[int(t.cause.who)], "respect", clampf(float(who.respect) + (0.06 if t.cause.id == "for_person" else -0.08), -1.0, 1.0), "I was asked to take a side about them")
 		"boundary":
 			if mean:
 				deeds.limits.get_or_add(sp.id, {})[li.id] = t.stop
@@ -761,7 +770,7 @@ func refused(sp, li, t: Dictionary, d: Dictionary, s: Dictionary) -> void:
 			if not act.is_empty() and str(t.get("reason", "")) == "owe" and _c().obligations.owed(sp, li) > 0:
 				li.add_grudge(sp, 0.06, "refused to repay a favour")
 			elif t.i != "offer" and not sim.word._is_player(li):
-				li.add_affection(sp, -0.01)
+				li.add_affection(sp, -0.01, "asked for something I would not give")
 			var inc: Dictionary = _c().deeds.incident_of(act) if not act.is_empty() else {}
 			if act.get("a", "") == "quiet" and pays.get("a", "") in ["coin", "favor"] and (not inc.is_empty() or sim.word.is_authority(sp)):
 				sim.word.witness(sp, li, "bribery", "offer payment for silence", sp)
@@ -769,7 +778,7 @@ func refused(sp, li, t: Dictionary, d: Dictionary, s: Dictionary) -> void:
 				sim.mode.favours._decline(act.f)
 		"declare": broken_heart(li, sp)
 		"invite":
-			li.add_affection(sp, -0.01)
+			li.add_affection(sp, -0.01, "invited me when I did not want to go")
 			if li.mind.crush_id == sp.id:
 				li.mind.feel("grief", 0.15)
 		"challenge":
@@ -781,7 +790,7 @@ func refused(sp, li, t: Dictionary, d: Dictionary, s: Dictionary) -> void:
 		"vote": s.get_or_add("votes", {})[sp.id] = false
 		"rally":
 			if t.cause.has("who") and t.cause.id == "for_person":
-				li.add_affection(sp, -0.02)
+				li.add_affection(sp, -0.02, "wanted to pass it on to somebody else")
 		"apologize":
 			li.mind.feel("shame", 0.1)
 
@@ -789,10 +798,10 @@ func refused(sp, li, t: Dictionary, d: Dictionary, s: Dictionary) -> void:
 func forgiven(sp, li, t: Dictionary) -> void:
 	var r: Dictionary = sp.rel_to(li.id)
 	if float(r.grudge) > 0.6 or float(r.affection) < -0.35:
-		r.grudge = maxf(0.0, float(r.grudge) - 0.03)
+		Why.shift(sp, li, "grudge", maxf(0.0, float(r.grudge) - 0.03), "they apologised to me")
 	else:
-		r.grudge = maxf(0.0, float(r.grudge) - (0.14 if t.get("wrong", {}).get("f", "") != "nothing" else 0.05))
-		sp.add_affection(li, 0.03)
+		Why.shift(sp, li, "grudge", maxf(0.0, float(r.grudge) - (0.14 if t.get("wrong", {}).get("f", "") != "nothing" else 0.05)), "they made amends and I forgave them")
+		sp.add_affection(li, 0.03, "forgave me")
 	if t.get("wrong", {}).get("f", "") == "memory":
 		_spoken(sp, li, t.wrong)
 
@@ -804,7 +813,7 @@ func hearts(a, b) -> void:
 		pair[0].mind.crush_id = pair[1].id
 		pair[0].mind.feel("love", 0.7)
 		pair[0].mind.feel("joy", 0.6)
-		pair[0].add_affection(pair[1], 0.25)
+		pair[0].add_affection(pair[1], 0.25, "we are courting")
 		pair[0].mind.remember("%s said yes." % pair[1].short_name(), 1.0, [], ["love"], [pair[1].id], 1.0)
 		if pair[0].mind.ambition.get("id", "") == "win_crush" and not sim.word._is_player(pair[0]):
 			pair[0].mind.complete_ambition()
@@ -823,7 +832,7 @@ func skipped(sp, li, t: Dictionary) -> void:
 	li.mind.feel("suspicion", 0.12)
 	var c: Dictionary = t.get("claim", {})
 	if c.get("p", "") == "did" and c.get("who", -1) == sp.id:
-		li.rel_to(sp.id).respect = clampf(float(li.rel_to(sp.id).respect) - 0.04, -1.0, 1.0)
+		Why.shift(li, sp, "respect", clampf(float(li.rel_to(sp.id).respect) - 0.04, -1.0, 1.0), "claimed something I doubt")
 		if _c().facts.knows(li, c) == 0.0 and li.tv("imagination") + li.tv("curiosity") > 0.9:
 			_c().facts.believe(li, li, c, _c().facts.knows(sp, c) < 0.0)
 
@@ -893,6 +902,6 @@ func _overhear(o, sp, li, d: Dictionary, rec: Dictionary) -> void:
 			facts.believe(o, sp, c, sp.mind.crush_id != li.id)
 		"mock", "insult":
 			if float(o.rel_to(li.id).affection) > 0.25:
-				o.add_affection(sp, -0.04)
+				o.add_affection(sp, -0.04, "courted somebody where I could hear")
 			elif o.tv("kindness") < 0.4:
 				o.mind.feel("joy", 0.08)

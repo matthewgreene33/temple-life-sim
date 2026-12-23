@@ -16,6 +16,7 @@ extends RefCounted
 ## - New feuds start by accident: a grudge that grows too big, a theft, a forged letter, a death.
 ## - Everything is written into the families' histories (world memory, §29d).
 
+const Why = preload("res://scripts/why/why.gd")
 const FamilySource = preload("res://scripts/kin/family_source.gd")
 
 var kin
@@ -77,27 +78,27 @@ func _learn(d, o, r: Dictionary, at_start: bool) -> void:
 	var how := "" if at_start else "%s hears the gossip: %s is one of the %s family. " % [kin.link(d), o.short_name(), o.surname]
 	match String(r["kind"]):
 		"fought_together":
-			rr["affection"] = clampf(float(rr["affection"]) + 0.25, -1.0, 1.0)
-			rr["respect"] = float(rr["respect"]) + 0.15
+			Why.shift(d, o, "affection", clampf(float(rr["affection"]) + 0.25, -1.0, 1.0), "our families fought side by side")
+			Why.shift(d, o, "respect", float(rr["respect"]) + 0.15, "our families fought side by side")
 			if not at_start:
 				d.say("Our grandfathers held the bridge together!")
 			kin.feed("%s%s greets %s warmly: their families fought side by side." % [how, kin.link(d), kin.link(o)], not at_start)
 		"allied":
-			rr["affection"] = clampf(float(rr["affection"]) + 0.2, -1.0, 1.0)
+			Why.shift(d, o, "affection", clampf(float(rr["affection"]) + 0.2, -1.0, 1.0), "our families are allies")
 			kin.feed("%s%s treats %s almost like a cousin (allied families)." % [how, kin.link(d), kin.link(o)], not at_start)
 		"owes_gratitude":
 			if String(r.get("debtor", "")) == d.surname:
-				rr["respect"] = float(rr["respect"]) + 0.2
-				rr["affection"] = clampf(float(rr["affection"]) + 0.1, -1.0, 1.0)
+				Why.shift(d, o, "respect", float(rr["respect"]) + 0.2, "my family owes theirs")
+				Why.shift(d, o, "affection", clampf(float(rr["affection"]) + 0.1, -1.0, 1.0), "my family owes theirs")
 				kin.feed("%s%s feels obliged to %s: the %s family owes the %s family a great debt." % [how, kin.link(d), kin.link(o), d.surname, o.surname], not at_start)
 		"like_minded":
-			rr["affection"] = clampf(float(rr["affection"]) + 0.08, -1.0, 1.0)
+			Why.shift(d, o, "affection", clampf(float(rr["affection"]) + 0.08, -1.0, 1.0), "our families think alike")
 		"same_region":
-			rr["affection"] = clampf(float(rr["affection"]) + 0.05, -1.0, 1.0)
+			Why.shift(d, o, "affection", clampf(float(rr["affection"]) + 0.05, -1.0, 1.0), "we come from the same region")
 			if not at_start:
 				d.say("You also from %s? Finally somebody who cook properly!" % o.home)
 		"rivals":
-			rr["grudge"] = clampf(float(rr["grudge"]) + 0.1, 0.0, 1.0)
+			Why.shift(d, o, "grudge", clampf(float(rr["grudge"]) + 0.1, 0.0, 1.0), "our families are rivals")
 			kin.feed("%s%s eyes %s competitively (old family rivals)." % [how, kin.link(d), kin.link(o)], false)
 		"feud":
 			var i: float = float(r.get("intensity", 0.4))
@@ -108,7 +109,7 @@ func _learn(d, o, r: Dictionary, at_start: bool) -> void:
 			if kin.tv(d, "kindness") > 0.7:
 				g *= 0.5
 			if at_start:
-				rr["grudge"] = clampf(float(rr["grudge"]) + g, 0.0, 1.0)
+				Why.shift(d, o, "grudge", clampf(float(rr["grudge"]) + g, 0.0, 1.0), "there is a feud between our families")
 				kin.feed("%s arrives already distrusting %s: the %s and %s families have a blood feud." % [kin.link(d), kin.link(o), d.surname, o.surname], false)
 			else:
 				d.add_grudge(o, g, "is a %s, and we remember what the %s did" % [o.surname, o.surname])
@@ -246,7 +247,7 @@ func _escalate(f: Dictionary, d, t, slot: String) -> void:
 			for o in sim.cast:
 				if o != d and o != t:
 					var r: Dictionary = o.rel_to(d.id)
-					r["respect"] = float(r["respect"]) - 0.03
+					Why.shift(o, d, "respect", float(r["respect"]) - 0.03, "refused to eat beside somebody")
 			f["insults"][d.id] = int(f["insults"].get(d.id, 0)) + 1
 			_raise(f, 0.05)
 			if int(f["insults"][d.id]) >= 3:
@@ -264,7 +265,7 @@ func _escalate(f: Dictionary, d, t, slot: String) -> void:
 			for o in sim.cast:
 				if o != d and o != t and rng.randf() < 0.3:
 					var r: Dictionary = o.rel_to(t.id)
-					r["respect"] = float(r["respect"]) - 0.05
+					Why.shift(o, t, "respect", float(r["respect"]) - 0.05, "was insulted in front of me")
 			_raise(f, 0.03)
 	kin.memo(d, "Stood up for the %s family against %s." % [d.surname, t.short_name()], 0.5)
 	if rng.randf() < 0.1:
@@ -336,8 +337,8 @@ func _reconcile(f: Dictionary, d, t, slot: String) -> void:
 				kin.feed("%s turns away without a word." % kin.link(t), true)
 			else:
 				var r: Dictionary = t.rel_to(d.id)
-				r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.2)
-				r["respect"] = float(r["respect"]) + 0.15
+				Why.shift(t, d, "grudge", maxf(0.0, float(r["grudge"]) - 0.2), "they made peace with me")
+				Why.shift(t, d, "respect", float(r["respect"]) + 0.15, "they made peace with me")
 				_gain(f, t.surname, 0.1, t)
 		"mediation":
 			f["mediation_day"] = sim.day() + 1
@@ -349,8 +350,8 @@ func _reconcile(f: Dictionary, d, t, slot: String) -> void:
 			if not f.has("sworn"):
 				f["sworn"] = {}
 			f["sworn"][pair] = true
-			d.add_affection(t, 0.2)
-			t.add_affection(d, 0.2)
+			d.add_affection(t, 0.2, "we swore to end the feud")
+			t.add_affection(d, 0.2, "we swore to end the feud")
 			_gain(f, d.surname, 0.4, d)
 			_gain(f, t.surname, 0.4, t)
 		"marriage":
@@ -363,7 +364,7 @@ func _reconcile(f: Dictionary, d, t, slot: String) -> void:
 			heir["missed"] = false
 			d.scheme.clear()
 			kin.feed("[b]%s returns %s's %s[/b], taken for the feud, and asks forgiveness." % [kin.link(d), kin.link(t), heir["name"]], true)
-			t.add_affection(d, 0.15)
+			t.add_affection(d, 0.15, "returned what was taken in the feud")
 			_gain(f, d.surname, 0.5, d)
 			_gain(f, t.surname, 0.25, t)
 
@@ -423,8 +424,8 @@ func _check_end(f: Dictionary) -> void:
 		for o in sides[1]:
 			for pair in [[d, o], [o, d]]:
 				var r: Dictionary = pair[0].rel_to(pair[1].id)
-				r["grudge"] = maxf(0.0, float(r["grudge"]) - 0.4)
-				r["affection"] = clampf(float(r["affection"]) + 0.15, -1.0, 1.0)
+				Why.shift(pair[0], pair[1], "grudge", maxf(0.0, float(r["grudge"]) - 0.4), "the feud is over")
+				Why.shift(pair[0], pair[1], "affection", clampf(float(r["affection"]) + 0.15, -1.0, 1.0), "the feud is over")
 
 
 # ---------------------------------------------------------------- saving a life, a shared enemy
@@ -448,7 +449,7 @@ func _save_lives() -> void:
 				if rng.randf() < 0.2 + 0.5 * kin.tv(d, "kindness") + 0.2 * kin.tv(d, "courage"):
 					_helped[k] = true
 					t.heal_some(0.15)
-					t.add_affection(d, 0.35)
+					t.add_affection(d, 0.35, "saved my life")
 					kin.memo(t, "%s, a %s, saved my life." % [d.short_name(), d.surname], 1.0)
 					kin.feed("[b]%s, a %s, kneels by the fallen %s and binds their wounds.[/b] Everyone sees it." % [kin.link(d), d.surname, kin.link(t)], true)
 					_gain(f, d.surname, 0.45, d)
@@ -470,8 +471,8 @@ func _shared_enemy() -> void:
 			var b: Array = _beast_fighters.values().filter(func(d): return d.surname == f["b"])
 			if not a.is_empty() and not b.is_empty():
 				kin.feed("[b]%s and %s fought the beast shoulder to shoulder.[/b] Hard to hate someone who guarded your back." % [kin.link(a[0]), kin.link(b[0])], true)
-				a[0].add_affection(b[0], 0.15)
-				b[0].add_affection(a[0], 0.15)
+				a[0].add_affection(b[0], 0.15, "we fought the beast shoulder to shoulder")
+				b[0].add_affection(a[0], 0.15, "we fought the beast shoulder to shoulder")
 				_gain(f, f["a"], 0.25, a[0])
 				_gain(f, f["b"], 0.25, b[0])
 		_beast_fighters.clear()

@@ -53,7 +53,7 @@ func _close(r: Dictionary, state: String) -> void:
 			w.think_timer = 0
 		if state == "contradicted":
 			w.add_grudge(a,0.18,"the owner denied giving permission")
-			w.add_affection(a,-0.12)
+			w.add_affection(a,-0.12, "took something and claimed I allowed it")
 			sim.conversations.history.remember(w,a,"deceit","the claim of permission for the %s" % it.name)
 		elif state == "missing":
 			# An empty chest is evidence of absence, not proof of who removed it.

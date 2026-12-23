@@ -145,7 +145,7 @@ func reported(sp, li, c: Dictionary) -> void:
 	for j in jobs:
 		if "errand:%d" % j.id == str(c.get("key", "")) and j.by == sp.id and j.asker == li.id and j.state != "done":
 			j.state = "done"
-			li.add_affection(sp, 0.04)
+			li.add_affection(sp, 0.04, "did an errand for me")
 			_c().history.remember(li, sp, "kept", "carrying my message")
 			li.mind.feel("joy" if " yes " in str(c.text) else "grief", 0.2)
 
@@ -232,7 +232,7 @@ func step() -> void:
 		if pair[0].activity == "eat" and pair[1].activity == "eat" and pair[0].tile.distance_to(pair[1].tile) <= 3.0:
 			p.state = "kept"
 			for i in 2:
-				pair[i].add_affection(pair[1 - i], 0.08)
+				pair[i].add_affection(pair[1 - i], 0.08, "we had the dinner that was arranged")
 				_c().history.remember(pair[i], pair[1 - i], "meeting", "evening meal")
 				pair[i].mind.needs.social = maxf(0.0, float(pair[i].mind.needs.social) - 0.25)
 				pair[i].add_memory("%s and I ate together, as we said." % pair[1 - i].short_name(), 0.65)

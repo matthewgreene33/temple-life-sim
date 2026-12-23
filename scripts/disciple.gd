@@ -18,6 +18,7 @@ const DiscipleSprite2D = preload("res://scripts/render/disciple_sprite_2d.gd")
 var _art_tried := false
 const EnvReactions = preload("res://scripts/env/env_reactions.gd")
 const MartialArts = preload("res://scripts/martial_arts.gd")
+const Why = preload("res://scripts/why/why.gd")
 
 const WALK_TILES_PER_MIN := 3.0
 const THINK_EVERY := 5.0
@@ -194,6 +195,11 @@ var treated_day := 0
 
 # ---- inner state
 var rel := {}                  # other id -> {affection, respect, grudge}
+var history := {}              # other id -> the changes that built rel (scripts/why/why.gd)
+var history_serial := 0
+var growth := {}               # trait -> how it has changed this Season, and after what
+var choice := {}               # why the current goal was chosen
+var scars: Array = []          # {text, event}: old hurts from before the Season (history_sim.gd)
 var memories: Array = []       # {day, time, text, salience}
 var beliefs := {}              # "theft:<item id>" -> {thief, victim, item, source}
 var suspects := {}             # item id -> suspected thief id
@@ -599,10 +605,11 @@ func add_memory(text: String, salience: float) -> void:
 		mind.on_memory(text, salience)
 
 
-func add_affection(other, amount: float) -> void:
+func add_affection(other, amount: float, why := "") -> void:
 	var r := rel_to(other.id)
 	var before: float = r["affection"]
 	r["affection"] = clampf(before + amount, -1.0, 1.0)
+	Why.bond(self, other.id, "affection", float(r["affection"]) - before, why)
 	if before < 0.3 and r["affection"] >= 0.3:
 		if float(other.rel_to(id)["affection"]) >= 0.3:
 			sim.log_event("%s and %s become friends." % [sim.link(self), sim.link(other)], true)
@@ -611,7 +618,7 @@ func add_affection(other, amount: float) -> void:
 
 func add_grudge(other, amount: float, reason: String) -> void:
 	var r := rel_to(other.id)
-	r["grudge"] = clampf(float(r["grudge"]) + amount, 0.0, 1.0)
+	Why.shift(self, other, "grudge", clampf(float(r["grudge"]) + amount, 0.0, 1.0), reason)
 	add_memory("%s: %s" % [other.short_name(), reason], 0.4 + amount)
 	mood = maxf(-1.0, mood - amount * 0.5)
 	sim.log_event("%s holds a grudge against %s (%s). Grudge now %.2f." % [sim.link(self), sim.link(other), reason, r["grudge"]], false)
@@ -1263,22 +1270,25 @@ func reconsider() -> void:
 	if best == null:
 		return
 	if best["key"] != goal_key:
-		switch_goal(best["key"])
+		switch_goal(best["key"], cands)
 	elif plan.is_empty() and path.is_empty() and activity == "":
 		plan = make_plan(goal_key)
 		if plan.is_empty():
 			_block(goal_key)
 
 
-func switch_goal(key: String) -> void:
+func switch_goal(key: String, cands := []) -> void:
 	var was_attending := goal_key.begins_with("attend:") and activity != ""
 	_abort()
 	goal_key = key
 	if key == "crime_steal" and was_attending:
 		bark("excuse")
+	var why := Why.decided(self, key, cands)
 	plan = make_plan(key)
 	if plan.is_empty():
 		_block(key)
+	else:
+		choice = why
 
 
 func _block(key: String) -> void:

@@ -122,7 +122,7 @@ func _ready() -> void:
 	_years = HSlider.new()
 	_years.min_value = 0
 	_years.max_value = GameSetup.MAX_HISTORY_YEARS
-	_years.value = GameSetup.history_years
+	_years.value = GameSetup.history_years if GameSetup.active else 20
 	_years.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_years.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_years_label = Style.label("", 14)

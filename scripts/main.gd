@@ -3,6 +3,7 @@ extends Node2D
 ## Owns the clock, the map, the cast, the notice board and the event feed, and resolves
 ## anything that involves more than one disciple (seating, gossip, theft, praise).
 
+const Why = preload("res://scripts/why/why.gd")
 const TempleTraitsScript = preload("res://scripts/worldgen/temple_traits.gd")
 const TempleFeaturesScript = preload("res://scripts/temple_features.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
@@ -442,6 +443,7 @@ func _ready() -> void:
 	law.setup(self)
 	lineage = Lineage.new()
 	lineage.setup(self)
+	HistorySim.settle(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
 	authority = Authority.new()
@@ -1229,11 +1231,11 @@ func meal_finished(d) -> void:
 
 	for n in neighbours:
 		var amount: float = 0.04 + 0.06 * (d.tv("sociability") + n.tv("sociability")) * 0.5
-		d.add_affection(n, amount)
-		n.add_affection(d, amount)
+		d.add_affection(n, amount, "we ate together")
+		n.add_affection(d, amount, "we ate together")
 		if n.role == "prior":
 			var rr: Dictionary = d.rel_to(n.id)
-			rr["respect"] = float(rr["respect"]) + 0.05
+			Why.shift(d, n, "respect", float(rr["respect"]) + 0.05, "we ate at the same table")
 		share_gossip(d, n)
 		share_gossip(n, d)
 	if rng.randf() < 0.3:
@@ -1263,7 +1265,7 @@ func _spill(d, neighbours: Array) -> void:
 				conversations.deeds.note(n, "mock", d.id)
 		elif n.tv("kindness") > 0.6:
 			n.bark("help")
-			d.add_affection(n, 0.15)
+			d.add_affection(n, 0.15, "helped me when I spilled my food")
 			if social_threads_enabled:
 				conversations.history.remember(d,n,"kindness",dish)
 		elif n.role == "prior":
@@ -1343,8 +1345,8 @@ func chat_finished(a, b) -> void:
 		a.bark("chat_missed", {"friend": b.given_name})
 		return
 	var amount: float = 0.03 + 0.05 * a.tv("sociability")
-	a.add_affection(b, amount)
-	b.add_affection(a, amount)
+	a.add_affection(b, amount, "we had a chat")
+	b.add_affection(a, amount, "we had a chat")
 	a.bark("chat")
 	share_gossip(a, b)
 	share_gossip(b, a)
@@ -1756,8 +1758,9 @@ func visit_focus() -> void:
 
 func show_temple_info() -> void:
 	select(null)
+	ui.inspect.why_pages.clear()
 	info = TempleLore.temple_page(temple, focus)
-	info["body"] = str(info["body"]) + elders.roster_text() + HistorySim.annals_text(annals)
+	info["body"] = str(info["body"]) + elders.roster_text() + HistorySim.annals_text(annals, 200, all_seeing and mode != null and mode.watch)
 	ui.refresh()
 
 

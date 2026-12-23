@@ -9,6 +9,7 @@ extends RefCounted
 ## An urge is only a reason to walk over. What is said there is an ordinary line, and it can go wrong.
 
 const Small = preload("res://scripts/talk/small_talk.gd")
+const Why = preload("res://scripts/why/why.gd")
 const LASTS := 2 * 1440.0
 const PRIVATE := ["quarters", "court", "dorm", "cave", "ossuary"]   # nobody strolls into these
 
@@ -58,10 +59,10 @@ func heard(sp, li, d: Dictionary, s, th: Dictionary, ctx: Dictionary) -> void:
 	if Small.is_event(s):
 		var e: Dictionary = _c().news.event(s)
 		if ctx.get("news", false) and _c().news.row(e.kind).get("site", false) and li.tv("curiosity") > 0.35:
-			_want(li, {"do": "look", "event": int(s.event)})
+			_want(li, {"do": "look", "event": int(s.event), "from": sp.id})
 	elif s is Dictionary and s.has("place") and Small.valence(th) > 0 and (ctx.get("agrees", false) or ctx.get("convinced", false)):
 		if not PRIVATE.any(func(w): return w in str(s.place)):
-			_want(li, {"do": "visit", "place": s.place})
+			_want(li, {"do": "visit", "place": s.place, "from": sp.id})
 	_behind_their_back(sp, li, d, s, th)
 	_face(sp, li, d, s, th)
 
@@ -83,7 +84,7 @@ func _behind_their_back(sp, li, d: Dictionary, s, th: Dictionary) -> void:
 		return
 	var loyal: float = float(li.rel_to(who.id).affection) * 1.5 + 0.4 * li.tv("loyalty") - float(li.rel_to(sp.id).affection)
 	if float(li.rel_to(who.id).affection) > 0.15 and loyal > 0.3:
-		_want(li, {"do": "tell", "who": who.id, "idea": {"i": "chat", "subject": s, "think": th.duplicate(true), "heard": sp.id}})
+		_want(li, {"do": "tell", "from": sp.id, "who": who.id, "idea": {"i": "chat", "subject": s, "think": th.duplicate(true), "heard": sp.id}})
 
 
 func _face(sp, li, d: Dictionary, s, th: Dictionary) -> void:
@@ -98,9 +99,9 @@ func _face(sp, li, d: Dictionary, s, th: Dictionary) -> void:
 				q = {"on": "person", "who": li.id, "ask": th.k, "with": th.v}
 				if not th.k in Small.kinds({"who": li.id}, li):
 					return
-			_want(li, {"do": "face", "who": int(d.heard), "idea": {"i": "ask", "topic": q}})
+			_want(li, {"do": "face", "from": sp.id, "who": int(d.heard), "idea": {"i": "ask", "topic": q}})
 	elif th.k == "blame" and who != sp and li.tv("temper") + li.tv("courage") > 1.0 and _c().opinions.lean(li, s, th) > 0.2 and not who.dead and not who.gone:
-		_want(li, {"do": "face", "who": who.id, "idea": {"i": "chat", "subject": s, "think": th.duplicate(true)}})
+		_want(li, {"do": "face", "from": sp.id, "who": who.id, "idea": {"i": "chat", "subject": s, "think": th.duplicate(true)}})
 
 
 # ---------------------------------------------------------------- acting on them
@@ -160,6 +161,31 @@ func _looked(p, u: Dictionary) -> void:
 		e.looked.append(p.id)
 	p.mind.feel("curiosity", 0.1)
 	p.mind.remember("Went to see what was left after %s." % _c().news.name({"event": u.event}, null, null), 0.4)
+
+
+## Who said what, behind the urge candidates() and make_plan() are acting on (scripts/why/why.gd).
+func reasons(p, what: String, out: Array) -> void:
+	for u in _open(p):
+		if u.do != what:
+			continue
+		var sp = sim.by_id.get(int(u.get("from", -1)))
+		if sp == null:
+			return
+		match what:
+			"look":
+				Why.bond_part(p, sp, out, 0.3, "%s heard from %s what happened")
+				Why.trait_part(p, out, 0.4 * p.tv("curiosity"), "curiosity")
+			"visit":
+				Why.bond_part(p, sp, out, 0.38, "%s heard %s speak well of " + str(_c().words.place(u.place)).replace("%", ""))
+			"tell":
+				var b = sim.by_id.get(u.who)
+				Why.bond_part(p, sp, out, 0.6, "%s heard %s speak against " + (b.short_name() if b != null else "a friend"))
+				if b != null:
+					Why.bond_part(p, b, out, 0.2 * p.tv("loyalty"), "%s is a friend to %s")
+			"face":
+				Why.bond_part(p, sp, out, 0.6, "%s heard %s say something that cannot be let pass")
+				Why.trait_part(p, out, 0.2 * p.tv("temper"), "temper")
+		return
 
 
 ## Lines a has been meaning to say to b.

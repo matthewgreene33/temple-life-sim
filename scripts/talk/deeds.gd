@@ -298,7 +298,7 @@ func _close(p: Dictionary, kept: bool) -> void:
 		return
 	sim.conversations.history.remember(a, b, "kept" if kept else "broken", sim.conversations.words.action(p.act, b, a, b, a).replace("you ", "me "))
 	if kept:
-		a.add_affection(b, 0.04)
+		a.add_affection(b, 0.04, "kept a promise")
 	else:
 		a.add_grudge(b, 0.1, "broke a promise")
 

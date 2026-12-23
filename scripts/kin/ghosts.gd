@@ -13,6 +13,7 @@ extends RefCounted
 ## - A murdered ghost haunting someone is a clue for the Discipline Hall, but "the ghost told me"
 ##   is not accepted as proof without something else.
 
+const Why = preload("res://scripts/why/why.gd")
 const BASE_CHANCE := 0.02
 const GHOST_MONTH_CHANCE := 0.06
 
@@ -503,7 +504,7 @@ func _deliver(g: Dictionary, h) -> void:
 		kin.feed("%s gives %s the letter %s never sent. %s reads it twice and goes very quiet." % [kin.link(h), kin.link(t), g["name"], t.given_name], true)
 		kin.memo(t, "Got a letter from %s, from beyond the grave." % g["name"], 1.0)
 		kin.mood(t, 0.15)
-		t.add_affection(h, 0.25)
+		t.add_affection(h, 0.25, "delivered what the dead left for me")
 	else:
 		kin.feed("%s finds the unsent letter of %s and gives it to the porter for their family." % [kin.link(h), g["name"]], true)
 	_move_on(g, h, "watches the letter go down the mountain")
@@ -537,7 +538,7 @@ func _exposed(g: Dictionary, t, h) -> void:
 	for d in sim.cast:
 		if d != t:
 			var r: Dictionary = d.rel_to(t.id)
-			r["respect"] = float(r["respect"]) - 0.3
+			Why.shift(d, t, "respect", float(r["respect"]) - 0.3, "a ghost showed what they had done")
 	kin.notify("ghost_exposed", {"ghost": g["name"], "culprit": t.id, "helper": h.id if h != null else -1})
 	kin.chronicle("Day %d: %s was exposed for the death of %s, with a ghost's help." % [sim.day(), t.short_name(), g["name"]])
 	if g["business"] == "haunt" or g["business"] == "expose":

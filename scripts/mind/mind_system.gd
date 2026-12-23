@@ -6,6 +6,7 @@ extends RefCounted
 const Learning = preload("res://scripts/kungfu/learning.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
+const Why = preload("res://scripts/why/why.gd")
 
 const SIGHT := 7
 const NIGHT_SIGHT := 3
@@ -424,15 +425,15 @@ func _partner_effects(d, a: Dictionary, partner) -> void:
 		pm.feel(e, float(a["partner_emo"][e]))
 	var rel: Dictionary = a["rel"]
 	if rel.has("affection"):
-		partner.add_affection(d, float(rel["affection"]))
+		partner.add_affection(d, float(rel["affection"]), str(a["name"]).to_lower())
 	if rel.has("respect"):
 		var rr: Dictionary = partner.rel_to(d.id)
-		rr["respect"] = float(rr["respect"]) + float(rel["respect"])
+		Why.shift(partner, d, "respect", float(rr["respect"]) + float(rel["respect"]), str(a["name"]).to_lower())
 	if rel.has("grudge") and float(rel["grudge"]) > 0.0 and not a["secret"]:
 		partner.add_grudge(d, float(rel["grudge"]), a["name"].to_lower())
 	var sr: Dictionary = a["self_rel"]
 	if sr.has("affection"):
-		d.add_affection(partner, float(sr["affection"]))
+		d.add_affection(partner, float(sr["affection"]), str(a["name"]).to_lower())
 	if a["partner_skill"].has("fighting"):
 		partner.fighting = minf(1.0, partner.fighting + float(a["partner_skill"]["fighting"]))
 	if not a["partner_lines"].is_empty() and not partner.asleep:
@@ -466,8 +467,8 @@ func _close_gathering(d, a: Dictionary) -> void:
 		var jn: Dictionary = gd.get("join_needs", {})
 		for n in jn.keys():
 			o.mind.needs[n] = clampf(float(o.mind.needs.get(n, 0.0)) - float(jn[n]), 0.0, 1.0)
-		o.add_affection(d, 0.04)
-		d.add_affection(o, 0.03)
+		o.add_affection(d, 0.04, "joined what I started")
+		d.add_affection(o, 0.03, "I joined what they started")
 		_appraise(o, d, a, null)
 		if o.activity == "watch":
 			o.activity_left = 0.0
@@ -570,10 +571,10 @@ func _appraise(o, actor, a: Dictionary, partner) -> void:
 		var rr: Dictionary = o.rel_to(actor.id)
 		if w2 > 0.2:
 			bump.call("joy", 0.1)
-			rr["respect"] = float(rr["respect"]) + 0.03
+			Why.shift(o, actor, "respect", float(rr["respect"]) + 0.03, "I saw them do something I admire")
 		elif w2 < -0.2:
 			bump.call("disgust", 0.2)
-			rr["respect"] = float(rr["respect"]) - 0.04
+			Why.shift(o, actor, "respect", float(rr["respect"]) - 0.04, "I saw them do something shameful")
 	if a["forbidden"] and o.tv("piety") > 0.7:
 		bump.call("disgust", 0.2)
 		bump.call("suspicion", 0.2)
@@ -709,7 +710,7 @@ func gossip(teller, listener) -> String:
 		return rumour_text(b)
 	if float(b["valence"]) < 0.0:
 		var rr: Dictionary = listener.rel_to(about.id)
-		rr["respect"] = float(rr["respect"]) - 0.05 * float(b["juicy"])
+		Why.shift(listener, about, "respect", float(rr["respect"]) - 0.05 * float(b["juicy"]), "I heard a rumour about them")
 		lm.feel("suspicion", 0.15)
 	# The Prior hears it: the subject is scolded, fairly or not.
 	if listener.role == "prior" and b.get("secret", false) and float(b["valence"]) < -0.2:
@@ -767,7 +768,7 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 		"joke":
 			if partner.tv("humour") > 0.45:
 				partner.mind.feel("joy", 0.3)
-				partner.add_affection(d, 0.06)
+				partner.add_affection(d, 0.06, "did me a kindness")
 				partner.say(partner.mind.voiced("Ha! Hahaha! Again!"))
 			else:
 				partner.say(partner.mind.voiced("Hm. No."))
@@ -778,10 +779,10 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				partner.say(partner.mind.voiced("Sorry is cheap. Like your sandals."))
 				m.feel("shame", 0.2)
 			else:
-				rp["grudge"] = maxf(0.0, float(rp["grudge"]) - 0.3)
+				Why.shift(partner, d, "grudge", maxf(0.0, float(rp["grudge"]) - 0.3), "we made it up")
 				var rd: Dictionary = d.rel_to(partner.id)
-				rd["grudge"] = maxf(0.0, float(rd["grudge"]) - 0.25)
-				partner.add_affection(d, 0.1)
+				Why.shift(d, partner, "grudge", maxf(0.0, float(rd["grudge"]) - 0.25), "we made it up")
+				partner.add_affection(d, 0.1, "we made it up")
 				partner.say(partner.mind.voiced("...Fine. Is forgotten."))
 				sim.log_event("%s and %s make up." % [sim.link(d), sim.link(partner)], true)
 				if m.rival_id == partner.id:
@@ -1015,8 +1016,8 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 			# The letter only reaches the Prior if the forger is close enough to slip it to them.
 			if prior2 != null and partner != null and _dist(prior2, d) <= 4:
 				var rr2: Dictionary = prior2.rel_to(partner.id)
-				rr2["respect"] = float(rr2["respect"]) - 0.2
-				rr2["affection"] = float(rr2["affection"]) - 0.15
+				Why.shift(prior2, partner, "respect", float(rr2["respect"]) - 0.2, "was reported to me")
+				Why.shift(prior2, partner, "affection", float(rr2["affection"]) - 0.15, "was reported to me")
 				sim.log_event("A letter in %s's handwriting, insulting the sutras, reaches %s." % [sim.link(partner), sim.link(prior2)], true)
 		"manual":
 			m.has_manual = true
@@ -1074,8 +1075,8 @@ func _confess(d, partner) -> void:
 		m.feel("joy", 0.8)
 		partner.mind.feel("love", 0.6)
 		partner.mind.crush_id = d.id
-		d.add_affection(partner, 0.3)
-		partner.add_affection(d, 0.3)
+		d.add_affection(partner, 0.3, "I told them I love them")
+		partner.add_affection(d, 0.3, "told me they love me")
 		m.remember("%s said yes." % partner.short_name(), 1.0, [], ["love"], [partner.id], 1.0)
 		partner.mind.remember("%s confessed to me at the moon gate." % d.short_name(), 0.9, [], ["love"], [d.id], 0.8)
 		if m.ambition.get("id", "") == "win_crush":
