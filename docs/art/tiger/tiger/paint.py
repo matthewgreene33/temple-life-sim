@@ -88,8 +88,8 @@ def spec(**kw):
     return s
 
 
-# layers that may sit empty: these come up bare half the time, so a roll is not buried under every kind of gear
-OPTIONAL = ('mane', 'horns', 'brow', 'neck', 'back', 'guards', 'aura', 'marks')
+# how often a roll fills each layer that may sit empty, so no one piece of gear keeps turning up
+OPTIONAL = {'mane': .5, 'horns': .25, 'brow': .3, 'neck': .3, 'back': .25, 'guards': .3, 'aura': .1, 'marks': .3}
 
 
 def roll(rng):
@@ -101,7 +101,7 @@ def roll(rng):
         if layer == 'species':
             continue
         if layer in OPTIONAL:
-            kw[layer] = pick(choices[1:]) if rng.random() < .5 else choices[0]
+            kw[layer] = pick(choices[1:]) if rng.random() < OPTIONAL[layer] else choices[0]
         else:
             kw[layer] = pick(choices)
     kw.update(coat=pick(list(COATS)), belly=pick(list(BELLY)), stripes=pick(list(STRIPES)), pattern=pick(PATTERNS),
