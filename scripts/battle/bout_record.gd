@@ -77,7 +77,7 @@ static func _story_of(battle) -> Dictionary:
 		var t = f.last_tech
 		fighters.append({"id": int(f.id), "who": int(f.who.id), "side": str(f.side), "dirty": int(f.dirty),
 			"school": str(f.school), "style_name": str(f.style_name),
-			"last_tech": {} if t == null else {"name": str(t.name), "copied": bool(t.get("copied")), "by": int(t.get("by") if t.get("by") != null else -1),
+			"last_tech": {} if t == null else {"name": str(t.name), "copied": t.get("copied") == true, "by": int(t.get("by") if t.get("by") != null else -1),
 				"school": str(t.get("school") if t.get("school") != null else "-")}})
 	return {"mode": str(battle.mode), "moments": moments, "fighters": fighters,
 		"watchers": flow.watchers.filter(func(w): return is_instance_valid(w)).map(func(w): return int(w.id))}
