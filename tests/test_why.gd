@@ -149,3 +149,77 @@ func test_the_annals_open_in_the_scroll() -> void:
 	panel.open_why("why:back")
 	assert_true(panel.body.text.contains("The annals"), "back to the temple page")
 	H.stop(sim)
+
+
+## One cause that pushed a feeling both ways is one line, and old things are dated and in order.
+func test_past_changes_are_netted_and_dated() -> void:
+	var sim = _with_history(20)
+	var e: Dictionary = sim.annals.filter(func(x): return x.ago > 1)[0]
+	var list := [
+		{"n": 1, "day": 0, "key": "affection", "delta": 0.1, "why": "between our families: a debt", "times": 1, "event": -1, "then": {}},
+		{"n": 2, "day": 0, "key": "affection", "delta": 0.2, "why": "saved my life, %d years ago" % e.ago, "times": 1, "event": e.id, "then": {}},
+		{"n": 3, "day": 1, "key": "affection", "delta": 0.2, "why": "said a thing", "times": 1, "event": -1, "then": {}},
+		{"n": 4, "day": 1, "key": "affection", "delta": -0.3, "why": "said a thing", "times": 1, "event": -1, "then": {}},
+		{"n": 5, "day": 1, "key": "respect", "delta": 0.1, "why": "said a thing", "times": 1, "event": -1, "then": {}},
+	]
+	var rows: Array = Why.dated(sim, list)
+	assert_eq(rows.size(), 3, "one row for each cause")
+	assert_eq(rows.map(func(r): return r.date), ["Day 1", "%d years ago" % e.ago, "Family story"])
+	assert_eq(rows[1].why, "saved my life")
+	assert_true(is_equal_approx(rows[0].net.affection, -0.1), "netted")
+	assert_true(rows[0].up.has("affection") and rows[0].down.has("affection"), "and both pushes are known")
+	H.stop(sim)
+
+
+func test_injuries_feed_memories_and_damage_say_why() -> void:
+	var sim = H.start(tree, 4242)
+	H.advance(sim, 120)
+	var d = sim.cast[1]
+	d.hurt_limb("arm_l", 0.5, "struck by a test")
+	d.add_memory("A test happened.", 0.9)
+	assert_true("Struck by a test" in Why.page(sim, "why:hurt:%d:arm_l" % d.id).text)
+	assert_true("A test happened." in Why.page(sim, "why:memory:%d:%d" % [d.id, d.memories[-1].n]).text)
+	var lines: Array = sim.feed.filter(func(x): return not x.get("then", {}).is_empty())
+	assert_true(not lines.is_empty(), "feed lines keep what people were doing")
+	assert_true(not Why.page(sim, "why:feed:%d" % lines[-1].n).is_empty())
+	var t: Vector2i = sim.structures.parts.keys()[0]
+	sim.structures.damage_tile(t, 100000.0, "blow", d)
+	assert_true("broken" in Why.page(sim, "why:broke:%d:%d" % [t.x, t.y]).text)
+	H.stop(sim)
+
+
+## A duel between two of the cast is a real fight, and what it left on them is what history says.
+func test_history_duels_are_really_fought() -> void:
+	var fought := 0
+	var told := 0
+	for seed in [4242, 423701]:
+		GameSetup.reset()
+		GameSetup.active = true
+		GameSetup.history_years = 20
+		var sim = H.start(tree, seed)
+		for e in sim.annals:
+			if e.kind == "duel" and e.played:
+				fought += 1
+				assert_true(not e.blows.is_empty(), "the blows are kept: %s" % e.text)
+			elif not e.played:
+				told += 1
+			if e.kind == "injury" and e.played:
+				var d = sim.by_id[e.who[0]]
+				assert_true(not d.lost.is_empty() or d.limbs.values().any(func(v): return v > 0.0), e.text)
+		for d in sim.cast:
+			assert_true(not d.dead and not d.is_down(), "everybody is on their feet when the Season starts")
+		assert_true(not sim.feed.any(func(x): return "gives way" in x.text), "old fights are not today's news")
+		print("  %d: %s" % [seed, sim.annals.filter(func(e): return e.played).map(func(e): return [e.text, e.blows])])
+		H.stop(sim)
+	assert_true(fought > 0, "%d real duels, %d told" % [fought, told])
+
+
+func test_a_rumour_says_who_it_came_through() -> void:
+	var sim = H.start(tree, 4242)
+	var d = sim.cast[1]
+	var teller = sim.cast[2]
+	d.mind.beliefs["t:1"] = {"kind": "rumour", "about": sim.cast[3].id, "truth": false, "text": "salted the tea", "source": "heard from %s" % teller.short_name()}
+	var page: Dictionary = Why.page(sim, "why:rumour:%d:%s" % [d.id, "t:1".uri_encode()])
+	assert_true(teller.short_name() + " passed it on" in page.text, page.text)
+	assert_true("It is not true." in page.text, "All-seeing knows")
+	H.stop(sim)

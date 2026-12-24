@@ -12,10 +12,18 @@ extends RefCounted
 ## (long-serving outer disciples may already have passed their examinations).
 ## Every line goes in the temple's annals, read from the temple page (T).
 ##
+## Duels between two people who are still here are not decided by this file: they are fought with
+## the live game's own battle rules, and the winner, the hurts and what never mended are whatever
+## came out of the fight. Everything else is marked "told": there are no real rules behind it yet.
+##
 ## It uses its own RNG, so a Season with no history plays exactly as before.
 
 const Why = preload("res://scripts/why/why.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
+const LiveBattle = preload("res://scripts/battle/live_battle.gd")
+
+const FIGHT_MINUTES := 30   # a duel that has not ended by now is called off, as in the Season
+const MEND_MINUTES := 90 * 1440
 
 const ZODIAC := ["Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"]
 const FATES := [
@@ -52,7 +60,12 @@ static func run(sim, years: int) -> Array:
 	if years <= 0 or sim.cast.is_empty():
 		return []
 	var h := History.new()
+	# What happens in these years is not this Season's news.
+	var lines: int = sim.feed.size()
+	var numbered: int = sim._feed_n
 	h.run(sim, years)
+	sim.feed.resize(lines)
+	sim._feed_n = numbered
 	return h.annals
 
 
@@ -168,7 +181,7 @@ class History extends RefCounted:
 
 	func add(kind: String, text: String, notable: bool, actors: Array, causes: Array = []) -> int:
 		var id := annals.size()
-		annals.append({"id": id, "ago": ago, "year": year, "kind": kind, "text": text, "notable": notable,
+		annals.append({"id": id, "ago": ago, "year": year, "kind": kind, "text": text, "notable": notable, "played": false, "blows": [],
 			"who": actors.filter(func(p): return p >= 0), "causes": causes.filter(func(c): return c >= 0)})
 		return id
 
@@ -183,6 +196,8 @@ class History extends RefCounted:
 	func remember(p: int, text: String, salience: float) -> void:
 		if p >= 0:
 			people[p].d.add_memory("%s, %s" % ["%d years ago" % ago if ago > 1 else "Last year", text], salience)
+			# Always called just after the event it remembers is written down.
+			people[p].d.memories[-1]["event"] = annals.size() - 1
 
 	func _when() -> String:
 		return "%d years ago" % ago if ago > 1 else "last year"
@@ -424,7 +439,18 @@ class History extends RefCounted:
 				feel(b, a, "affection", 0.12, "made it up with me", id)
 
 	func _duel(a: int, b: int, cause: int) -> void:
-		var win: int = a if skill(a) + rng.randf_range(-0.2, 0.2) >= skill(b) else b
+		var bout := {}
+		if a >= 0 and b >= 0:
+			bout = fight(people[a].d, people[b].d)
+		var win: int
+		if not bout.is_empty():
+			if bout.winner == null:
+				var drawn := add("duel", "%s and %s fought in the training yard until neither could go on." % [nm(a), nm(b)], true, [a, b], [cause])
+				_fought_out(drawn, bout, [a, b])
+				return
+			win = a if bout.winner == people[a].d else b
+		else:
+			win = a if skill(a) + rng.randf_range(-0.2, 0.2) >= skill(b) else b
 		var lose: int = b if win == a else a
 		var id := add("duel", "%s beat %s in a duel in the training yard." % [nm(win), nm(lose)], true, [win, lose], [cause])
 		for p in [win, lose]:
@@ -437,19 +463,76 @@ class History extends RefCounted:
 		feel(lose, win, "respect", 0.1, "beat me in a duel", id)
 		remember(lose, "%s beat me in a duel in front of everyone." % nm(win), 0.65)
 		remember(win, "I beat %s in a duel." % nm(lose), 0.4)
-		if rng.randf() < 0.35:
-			var part := one(["left arm", "right hand", "knee", "shoulder"])
-			var hurt := add("injury", "%s's %s never healed right." % [nm(lose), part], true, [lose], [id])
-			if lose >= 0:
-				people[lose].d.scars.append({"text": "A bad %s" % part, "event": hurt})
-			later("passed_over", lose, win, hurt, 1, 3)
-		elif rng.randf() < 0.4:
-			var teachers := present(func(p): return p != lose and p != win and is_teacher(p) and not students.get(p, []).any(func(row): return row.s == lose))
+		if not bout.is_empty():
+			var hurt_id := _fought_out(id, bout, [win, lose])
+			if hurt_id >= 0:
+				later("passed_over", lose, win, hurt_id, 1, 3)
+				return
+		if rng.randf() < 0.4:
+			var teachers := present(func(p): return is_teacher(p) and p != lose and p != win and not students.get(p, []).any(func(row): return row.s == lose))
 			if not teachers.is_empty() and not is_teacher(lose):
 				var t := pick(teachers)
 				taught_by.erase(lose)
 				_take_student(t, lose, id)
 				later("rematch", lose, win, taught_by.get(lose, id), 1, 3)
+
+	## Two people fight it out by the live game's rules, then have a season to mend.
+	func fight(x, y) -> Dictionary:
+		if sim.combat == null or x.is_down() or y.is_down():
+			return {}
+		var before := {x: x.lost.keys(), y: y.lost.keys()}
+		var battle = LiveBattle.new(sim.combat, "duel", rng.randi(), true)
+		battle.add(x, "ally")
+		battle.add(y, "enemy")
+		for minute in FIGHT_MINUTES:
+			battle.step_minute()
+			if battle.over():
+				break
+		var up := func(d): return battle.fighter_of(d).alive() and not d.is_down()
+		var winner = null
+		if up.call(x) != up.call(y):
+			winner = x if up.call(x) else y
+		var blows: Array = []
+		for e in battle.battle.events:
+			if str(e.get("kind", "")) in ["crit", "cripple", "sever", "out", "fallen", "exploit"]:
+				blows.append(str(e["text"]))
+		# What the fight left, before they mend.
+		var crippled := {}
+		for d in [x, y]:
+			for part in d.limbs:
+				if d.limb(part) >= 0.8 and not part in before[d]:
+					crippled.get_or_add(d, []).append(part)
+			_mend(d)
+		return {"winner": winner, "blows": blows.slice(maxi(0, blows.size() - 6)), "before": before, "crippled": crippled}
+
+	## Rest and the live healing rules. Whatever is still wrong afterwards stays with them.
+	func _mend(d) -> void:
+		var lying: bool = d.asleep
+		d.asleep = true
+		for i in MEND_MINUTES / 360:
+			if d.dead:
+				break
+			d._heal(360.0)
+		d.asleep = lying
+
+	## Ties the real fight to its annal. Returns the annal of a hurt that never mended, or -1.
+	func _fought_out(id: int, bout: Dictionary, who: Array) -> int:
+		annals[id].played = true
+		annals[id].blows = bout.blows
+		var out := -1
+		for p in who:
+			var d = people[p].d
+			for part in d.LIMB_NAMES:
+				var gone: bool = d.lost.has(part) and not part in bout.before[d]
+				if not gone and not (part in bout.crippled.get(d, []) and d.limb(part) >= 0.4):
+					continue
+				var name: String = d.LIMB_NAMES[part]
+				out = add("injury", "%s lost their %s." % [nm(p), name] if gone else "%s's %s never healed right." % [nm(p), name], true, [p], [id])
+				annals[out].played = true
+				d.scars.append({"text": "Lost %s" % name if gone else "A bad %s" % name, "event": out})
+				if d.hurts.has(part):
+					d.hurts[part]["event"] = out
+		return out
 
 	## A lasting hurt costs somebody the place they wanted.
 	func _passed_over(a: int, cause: int) -> void:
@@ -506,6 +589,7 @@ static func annals_text(annals: Array, limit := 200, linked := false) -> String:
 		return ""
 	var years: int = int(annals[0]["ago"])
 	var s := "\n[b]The annals[/b] (the last %d years)\n" % years
+	s += "[i]Lines marked (played out) really happened by the game's rules. The rest are stories the temple tells.[/i]\n"
 	# When there is too much to show, the small things go first, oldest first.
 	var drop := annals.size() - limit
 	var last_ago := -1
@@ -519,5 +603,5 @@ static func annals_text(annals: Array, limit := 200, linked := false) -> String:
 		var text: String = e["text"]
 		if linked:
 			text = "[url=why:event:%d]%s[/url]" % [e["id"], text]
-		s += "  %s%s%s\n" % ["[b]" if e["notable"] else "", text, "[/b]" if e["notable"] else ""]
+		s += "  %s%s%s%s\n" % ["[b]" if e["notable"] else "", text, "[/b]" if e["notable"] else "", " (played out)" if e.get("played", false) else ""]
 	return s

@@ -274,7 +274,7 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		var p: float = MA.phase_mult(move.get("element", ""), def.style.get("element", "") if "style" in def else "")
 		dealt = def.take_hit(move["dmg"], amount * p)
 		limb_part = _part_for(move)
-		limb_line = def.hurt_limb(limb_part, dealt * 2.0) if "limbs" in def else ""
+		limb_line = def.hurt_limb(limb_part, dealt * 2.0, _struck_by(att)) if "limbs" in def else ""
 		if move.get("poison", false):
 			dealt += def.take_hit("internal", amount * 0.3)
 		# A legendary blade raised to meet the blow takes some of it.
@@ -292,7 +292,7 @@ func exchange(att, def, kind: String, move_override: Dictionary = {}) -> void:
 		dealt = def.take_hit(move["dmg"], amount * p2)
 		if "limbs" in def:
 			limb_part = _part_for(move)
-			limb_line = def.hurt_limb(limb_part, dealt * (1.6 if limb_part == "eyes" else 2.2))
+			limb_line = def.hurt_limb(limb_part, dealt * (1.6 if limb_part == "eyes" else 2.2), _struck_by(att))
 	if limb_part != "" and part_txt == "" and "LIMB_NAMES" in def:
 		part_txt = " on the %s" % def.LIMB_NAMES.get(limb_part, limb_part)
 	if limb_line != "":
@@ -480,29 +480,29 @@ func _wrestle(att, def, kind: String, move: Dictionary) -> void:
 			def.held_by = null
 			def.stunned = 1
 			part = "torso" if rng.randf() < 0.7 else "head"
-			limb_line = def.hurt_limb(part, dealt * 2.0 + 0.05)
+			limb_line = def.hurt_limb(part, dealt * 2.0 + 0.05, _struck_by(att))
 			line = "%s throws %s to the ground" % [A, B]
 		"lock":
 			part = "arm_r" if rng.randf() < 0.6 else "arm_l"
 			dealt = def.take_hit("internal", amount * 0.6)
-			limb_line = def.hurt_limb(part, 0.22 + amount * 2.0)
+			limb_line = def.hurt_limb(part, 0.22 + amount * 2.0, _struck_by(att))
 			line = "%s twists %s's %s behind their back" % [A, B, def.LIMB_NAMES[part]]
 		"gouge":
 			part = "eyes"
 			dealt = def.take_hit("cut", amount * 0.5)
-			limb_line = def.hurt_limb("eyes", 0.3 + amount)
+			limb_line = def.hurt_limb("eyes", 0.3 + amount, _struck_by(att))
 			line = "%s jabs a thumb into %s's eye" % [A, B]
 		"headbutt":
 			part = "head"
 			dealt = def.take_hit("bruise", amount)
-			limb_line = def.hurt_limb("head", dealt * 2.4)
-			att.hurt_limb("head", 0.05)
+			limb_line = def.hurt_limb("head", dealt * 2.4, _struck_by(att))
+			att.hurt_limb("head", 0.05, "butting heads in a fight")
 			line = "%s headbutts %s square on the nose" % [A, B]
 		"trip":
 			part = "leg_l" if rng.randf() < 0.5 else "leg_r"
 			dealt = def.take_hit("bruise", amount)
 			def.stunned = 1
-			limb_line = def.hurt_limb(part, dealt * 1.5)
+			limb_line = def.hurt_limb(part, dealt * 1.5, _struck_by(att))
 			line = "%s hooks %s's leg and drops them" % [A, B]
 	if kind == "duel" or w in ["throw", "gouge", "lock"] or limb_line != "":
 		sim.log_event("%s%s." % [line, (". " + _cap(limb_line)) if limb_line != "" else ""], true)
@@ -968,3 +968,10 @@ func _slay_beast() -> void:
 
 static func _cap(t: String) -> String:
 	return t if t == "" else t[0].to_upper() + t.substr(1)
+
+
+## For the record of an injury: who dealt it.
+func _struck_by(att) -> String:
+	if att is Beast:
+		return "struck by the %s" % att.beast_name
+	return "struck by %s" % att.short_name() if att != null and att.has_method("short_name") else "hurt in a fight"

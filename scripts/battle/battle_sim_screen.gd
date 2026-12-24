@@ -3443,7 +3443,8 @@ func _sync_people() -> void:
 		var d = f.who
 		if d.dead or d.gone or d.is_down():
 			continue
-		R.write_limbs(f, d)
+		var foes: Array = battle.fighters.filter(func(o): return o.side != f.side).map(func(o): return o.name)
+		R.write_limbs(f, d, "hurt in a fight with %s" % ", ".join(PackedStringArray(foes.slice(0, 3))))
 		var extra: float = maxf(0.0, d.health() - f.hp / maxf(1.0, f.max_hp))
 		if f.out in ["dead", "down"]:
 			extra = d.health() + (0.3 if f.out == "dead" else 0.05)

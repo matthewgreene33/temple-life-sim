@@ -101,18 +101,25 @@ const LIMB_NAMES := {"head": "head", "eyes": "eyes", "torso": "ribs", "arm_l": "
 
 
 var lost := {}                 # limbs cut off for good: part -> day it happened
+var hurts := {}                # part -> {day, time, cause, then}: how it happened, for the Why Scroll
 
 
 ## Cut off, not just hurt: it never grows back.
-func lose_limb(part: String) -> void:
+func lose_limb(part: String, cause := "") -> void:
 	if not limbs.has(part) or lost.has(part):
 		return
+	_note_hurt(part, cause)
 	lost[part] = sim.day() if sim != null else 0
 	limbs[part] = 1.0
 	mood = maxf(-1.0, mood - 0.4)
 	add_memory("Lost my %s in a fight. I still feel it." % LIMB_NAMES[part], 1.0)
 	if sim != null:
 		sim.log_event("%s has lost their %s. It will not grow back." % [sim.link(self), LIMB_NAMES[part]], true)
+
+
+func _note_hurt(part: String, cause: String) -> void:
+	if sim != null:
+		hurts[part] = {"day": sim.day(), "time": sim.minute_of_day(), "cause": cause, "then": choice}
 
 
 func limb(part: String) -> float:
@@ -128,11 +135,14 @@ func worst_leg() -> float:
 
 
 ## Hurt one part. Returns the line to tell when it crosses a threshold (limp, broken), or "".
-func hurt_limb(part: String, amount: float) -> String:
+func hurt_limb(part: String, amount: float, cause := "") -> String:
 	if not limbs.has(part):
 		return ""
 	var before: float = limb(part)
 	var after: float = minf(1.0, before + amount)
+	# Kept when it first starts to limp or hang useless, not for every bruise.
+	if before < 0.4 and after >= 0.4 or before < 0.8 and after >= 0.8:
+		_note_hurt(part, cause)
 	limbs[part] = after
 	var nm: String = LIMB_NAMES[part]
 	if before < 0.8 and after >= 0.8:
@@ -598,7 +608,8 @@ func add_memory(text: String, salience: float) -> void:
 	if sim != null:
 		t = sim.minute_of_day()
 		dnum = sim.day()
-	memories.append({"day": dnum, "time": t, "text": text, "salience": salience})
+	history_serial += 1
+	memories.append({"day": dnum, "time": t, "text": text, "salience": salience, "n": history_serial, "then": choice})
 	if memories.size() > 30:
 		memories.remove_at(0)
 	if mind != null:
