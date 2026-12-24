@@ -62,23 +62,32 @@ def pack_prims(src):
     return pr
 
 
+CHUNK = 1 << 18      # rays per dispatch: keeps buffers under WebGPU's 128 MB and dispatches short
+
+
 def run(prims, shell, params, rays):
     import wgpu
     dev, pipe = _device(), _state['pipe']
     U = wgpu.BufferUsage
-    bufs = [dev.create_buffer_with_data(data=a.tobytes(), usage=U.STORAGE) for a in (prims, shell, params)]
-    out = dev.create_buffer(size=rays * OUT * 4, usage=U.STORAGE | U.COPY_SRC)
+    bufs = [dev.create_buffer_with_data(data=a.tobytes(), usage=U.STORAGE) for a in (prims, shell)]
+    size = min(rays, CHUNK)
+    pbuf = dev.create_buffer(size=(params.size + 1) * 4, usage=U.STORAGE | U.COPY_DST)
+    out = dev.create_buffer(size=size * OUT * 4, usage=U.STORAGE | U.COPY_SRC)
     rb = dev.create_buffer(size=out.size, usage=U.MAP_READ | U.COPY_DST)
     bg = dev.create_bind_group(layout=pipe.get_bind_group_layout(0), entries=[
-        {'binding': i, 'resource': {'buffer': b, 'offset': 0, 'size': b.size}} for i, b in enumerate(bufs + [out])])
-    enc = dev.create_command_encoder()
-    cp = enc.begin_compute_pass(); cp.set_pipeline(pipe); cp.set_bind_group(0, bg); cp.dispatch_workgroups((rays + 63) // 64); cp.end()
-    enc.copy_buffer_to_buffer(out, 0, rb, 0, rb.size)
-    dev.queue.submit([enc.finish()])
-    rb.map_sync(wgpu.MapMode.READ)
-    o = np.frombuffer(rb.read_mapped(), np.float32).reshape(rays, OUT).copy()
-    rb.unmap()
-    for b in bufs + [out, rb]:
+        {'binding': i, 'resource': {'buffer': b, 'offset': 0, 'size': b.size}} for i, b in enumerate(bufs + [pbuf, out])])
+    o = np.empty((rays, OUT), np.float32)
+    for first in range(0, rays, size):
+        count = min(size, rays - first)
+        dev.queue.write_buffer(pbuf, 0, np.append(params, np.float32(first)).tobytes())
+        enc = dev.create_command_encoder()
+        cp = enc.begin_compute_pass(); cp.set_pipeline(pipe); cp.set_bind_group(0, bg); cp.dispatch_workgroups((count + 63) // 64); cp.end()
+        enc.copy_buffer_to_buffer(out, 0, rb, 0, count * OUT * 4)
+        dev.queue.submit([enc.finish()])
+        rb.map_sync(wgpu.MapMode.READ, 0, count * OUT * 4)
+        o[first:first + count] = np.frombuffer(rb.read_mapped(0, count * OUT * 4), np.float32).reshape(count, OUT)
+        rb.unmap()
+    for b in bufs + [pbuf, out, rb]:
         b.destroy()
     return o
 
