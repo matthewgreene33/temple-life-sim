@@ -13,6 +13,16 @@ const BUNDLED := "res://assets/generated/monsters"
 
 static var _sheets := {}     # art dir -> {info, texture}
 
+## The art generators draw each body far bigger than the temple: a Huge lion stood four disciples
+## tall. These shrink the pictures so a Huge beast stands about two to two and a half disciples
+## tall (a serpent about seven long); Colossal and Giant grow from there (beast_data.gd SIZES).
+const ART_SCALE := {"cat": 0.5, "ape": 0.55, "tortoise": 0.6, "mantis": 0.8, "serpent": 0.5}
+
+
+## How big to draw a beast's rendered frames: its size (Beast.scale_f) and its body's shrink.
+static func draw_scale(base_id: String, size_scale: float) -> float:
+	return size_scale * float(ART_SCALE.get(base_id, 0.5))
+
 
 ## Every monster the builder has sent to the game: [{game spec}], sorted by name.
 static func list() -> Array:

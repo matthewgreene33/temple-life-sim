@@ -803,6 +803,9 @@ func _beast_round() -> void:
 		return
 	if beast.state != "hunting" and beast.state != "fleeing":
 		return
+	if beast.broke_away > 0:
+		reset_beast_battle()   # it got clear: no one can lay hands on it until they catch up
+		return
 	var near: Array = []
 	for d in sim.cast:
 		if not d.is_down() and _near(d.tile, beast.tile, 2):
@@ -828,10 +831,11 @@ func _beast_round() -> void:
 		return
 	if beast.state != "hunting" and beast.state != "fleeing":
 		return
-	if beast_battle != null and beast_battle.fighter_of(beast) != null and beast_battle.fighter_of(beast).out == "fled" and beast.state == "hunting":
-		beast.state = "fleeing"
-		beast.path.clear()
-		sim.log_event("The %s breaks off and turns back!" % beast.beast_name, true)
+	if beast_battle != null and beast_battle.fighter_of(beast) != null and beast_battle.fighter_of(beast).out == "fled":
+		beast.break_away()
+		reset_beast_battle()
+		sim.log_event("The %s breaks away from the fight and runs for the way out!" % beast.beast_name, true)
+		return
 	# Bystanders: while nobody is fighting it, the beast lashes out at whoever is in reach.
 	var targets: Array = near.filter(func(d): return not d.is_down() and not enc.spares(beast, d) and not fighting.has(d))
 	var aggression: float = BD.TEMPERAMENTS[beast.temperament]["aggression"]

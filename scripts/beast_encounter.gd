@@ -231,6 +231,11 @@ func _choose_next() -> Dictionary:
 		if not st.is_empty():
 			customs[int(st["seed"])] = st
 			return {"seed": int(st["seed"]), "first": false}
+		# Great Cats and Great Apes likewise never come in the old drawing.
+		var cat := _dressed_cat_or_ape(fallback_seed)
+		if not cat.is_empty():
+			customs[fallback_seed] = cat
+			return {"seed": fallback_seed, "first": false}
 	return {"seed": fallback_seed, "first": first, "art_only": true}
 
 
@@ -249,6 +254,16 @@ func _unused_starter_if_serpent(seed_value: int) -> Dictionary:
 		if int(st["seed"]) != first_seed and not lore.has(int(st["seed"])):
 			return st
 	return {}
+
+
+## If the game's own generator would make a cat or ape from this seed, that seed in ready-made
+## new art (season_beasts.gd dressed), else {}.
+func _dressed_cat_or_ape(seed_value: int) -> Dictionary:
+	var probe = Beast.new()
+	probe.generate_from(seed_value, false, true)
+	var base: String = probe.base_id
+	probe.free()
+	return SeasonBeasts.dressed(seed_value, base) if base in ["cat", "ape"] else {}
 
 
 ## The next of this Season's rendered beasts that hasn't come yet, or {} if none is ready. A

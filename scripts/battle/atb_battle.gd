@@ -787,7 +787,7 @@ func ai_turn(f) -> void:
 		var wings := R.parts_of(f, "wing").filter(func(p): return not p["crippled"]).size()
 		var ok: bool = rng.randf() * 100.0 < T.fleeChance - R.crippled_legs(f) * 25.0 + (20.0 if f.flies and wings > 0 else 0.0)
 		if ok:
-			out_of(f, "fled", "%s breaks away and flees into the hills!%s" % [f.name, " It will remember who hurt it." if f.temperament == "vengeful" else ""])
+			out_of(f, "fled", "%s breaks away and runs for it!%s" % [f.name, " It will remember who hurt it." if f.temperament == "vengeful" else ""])
 			check_end()
 		else:
 			say("%s tries to flee but can't get away." % f.name, "move")

@@ -19,6 +19,7 @@ const Fighter3D = preload("res://scripts/battle/battle_fighter_3d.gd")
 const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 const Beast = preload("res://scripts/beast.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
+const SeasonBeasts = preload("res://scripts/season_beasts.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
 const H = preload("res://scripts/battle/battle_hud_style.gd")
 const Sfx = preload("res://scripts/battle/battle_audio.gd")
@@ -735,7 +736,16 @@ func _make_beast_node(s: Dictionary):
 	if bi >= 0 and bi < _builder.size():
 		b.generate_custom(_builder[bi])
 	else:
-		b.generate_from(int(s.get("seed", 1)), false, true)
+		var seed_value := int(s.get("seed", 1))
+		b.generate_from(seed_value, false, true)
+		# Serpents, cats and apes wear the new art, never the old drawings.
+		# The game's generator never rolls an ape (it has no old drawing), so one random pick in
+		# three is a Great Ape here.
+		var dressed := SeasonBeasts.dressed(seed_value, "ape" if seed_value % 3 == 0 else b.base_id)
+		if not dressed.is_empty():
+			b.free()
+			b = Beast.new()
+			b.generate_custom(dressed)
 	return b
 
 
@@ -978,7 +988,7 @@ func _build_live(dv) -> void:
 			if f.kind == "beast":
 				var b = f.src if f.src != null and is_instance_valid(f.src) else _make_beast_node(_spec_for(f))
 				f.src = b
-				ok = n.setup_beast(str(b.art_dir), float(b.scale_f), side, b)
+				ok = n.setup_beast(str(b.art_dir), CustomMonsters.draw_scale(b.base_id, float(b.scale_f)), side, b)
 				if not ok:
 					var m = Puppet.StageMap.new()
 					b.map = m
@@ -3513,10 +3523,9 @@ func _apply_real() -> void:
 			for d in heroes:
 				rb.attackers[d.id] = true
 			c._slay_beast()
-		elif f.out == "fled" and rb.state == "hunting":
-			rb.state = "fleeing"
-			rb.path.clear()
-			sim.log_event("The %s is badly hurt and turns back!" % rb.beast_name, true)
+		elif f.out == "fled" and (rb.state == "hunting" or rb.state == "fleeing"):
+			rb.break_away()
+			sim.log_event("The %s breaks away from the fight and runs for the way out!" % rb.beast_name, true)
 	if battle.result.get("winner", "") == "enemy":
 		sim.log_event("The %s beats back %s." % [rb.beast_name, ", ".join(PackedStringArray(battle.fighters.filter(func(f): return f.kind == "disciple").map(func(f): return f.name)))], true)
 

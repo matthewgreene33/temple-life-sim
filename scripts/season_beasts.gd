@@ -11,6 +11,7 @@ extends RefCounted
 
 const D = preload("res://scripts/beast_data.gd")
 const Beast = preload("res://scripts/beast.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 
 const ROOT := "user://season_beasts"
 ## Serpents rendered with the new engine that ship with the game (make_starter_serpents.py): the
@@ -131,6 +132,25 @@ static func starters(season_seed: int) -> Array:
 		_roll_stats(g)
 		out.append(g)
 	return out
+
+
+## New-art clothes for a beast from the game's own generator: the pictures of a ready-made serpent,
+## Great Cat or Great Ape, worn under this seed's own name. {} for bodies with no ready-made art.
+## Depends only on the seed, so the same seed always looks the same.
+static func dressed(seed_value: int, base: String) -> Dictionary:
+	var pool: Array = []
+	if base == "serpent":
+		pool = starters(seed_value)
+	elif base in ["cat", "ape"]:
+		pool = CustomMonsters.list_bundled().filter(func(m): return str(m.get("base", "")) == base and str(m.get("art", "")) != "")
+	if pool.is_empty():
+		return {}
+	var g: Dictionary = (pool[absi(seed_value) % pool.size()] as Dictionary).duplicate(true)
+	g.erase("name")
+	g.erase("bundled")
+	g["id"] = "dressed_%d" % seed_value
+	g["seed"] = seed_value
+	return g
 
 
 ## The ready-made serpent for this Season's first beast: small, dull and with one aspect, like the
