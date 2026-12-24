@@ -20,6 +20,20 @@ godot --headless --path . -s res://tests/run_tests.gd -- --filter=season   # jus
 
 On Windows/macOS use your Godot binary the same way (the console build on Windows).
 
+## Whole Seasons
+
+The tests above check one thing at a time. To have many whole Seasons played and summed up:
+
+```sh
+python3 tools/season_playtest.py --godot /path/to/godot --seeds 1-30 --out /tmp/seasons
+python3 tools/season_playtest.py --godot /path/to/godot --seeds 423701 -- --elder="Lin Hao" --stir
+```
+
+`summary.md` in the output folder lists engine errors, broken invariants, saves that load back
+differently, slow minutes, every fire and who fought it, thick smoke and the most repeated lines.
+Each Season takes a few minutes, so this is not part of CI. The runner fights your own character's
+spars and duels in the simulation, so it says nothing about the battle view.
+
 ## Writing a test
 
 ```gdscript
