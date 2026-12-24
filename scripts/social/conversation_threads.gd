@@ -243,6 +243,8 @@ func next_meeting(person) -> Dictionary:
 	var future := upcoming(person)
 	future.sort_custom(func(a, b): return a.at < b.at)
 	for plan in future:
+		if plan.topic == "plot" and sim.conversations.ventures.list.any(func(v): return v.meet == plan.id and v.liar == person.id):
+			continue   # they said yes and did not mean it
 		if sim.total_minutes >= float(plan["at"]) - 25.0:
 			return plan
 	return {}

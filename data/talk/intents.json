@@ -1354,12 +1354,13 @@
   {
    "id": "plot",
    "group": "group",
-   "label": "Plot",
+   "label": "Plan something together",
    "hang": "offer",
    "needs": [
     "plan"
    ],
    "opt": [
+    "meet_at",
     "who_does",
     "secret"
    ],

@@ -654,10 +654,15 @@
   },
   "plot": {
    "": [
-    "Speak low. We {plan}.{who_does}",
-    "I have a plan. We {plan}.{who_does}",
-    "Nobody is listening? Good. We {plan}.{who_does}",
-    "It came to me during prayers. We {plan}.{who_does}"
+    "Speak low. We {plan}.{who_does}{meet_at}",
+    "I have a plan. We {plan}.{who_does}{meet_at}",
+    "Nobody is listening? Good. We {plan}.{who_does}{meet_at}",
+    "It came to me during prayers. We {plan}.{who_does}{meet_at}"
+   ],
+   "kind": [
+    "I have an idea. We {plan}.{who_does}{meet_at}",
+    "Help me with something. We {plan}.{who_does}{meet_at}",
+    "Two is better than one. We {plan}.{who_does}{meet_at}"
    ]
   },
   "vote": {
