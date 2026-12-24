@@ -15,6 +15,10 @@ var playing := true
 var stride_rate := 1.0
 var tint := Color(1, 1, 1, 1)
 var sprite: Sprite3D
+## The rows below the feet (a near leg, a haunch, a tail coming forward), laid on the floor in front.
+## Upright they would be under it and cut off flat.
+var foot: Sprite3D
+var _flat := false           # the whole picture lies on the ground (lie_flat)
 var _clock := 0.0
 var _art := ""
 var _injuries: Array = []
@@ -39,6 +43,12 @@ func setup(art: String, s: float) -> void:
 		# Sprite3D's offset is in pixels from its bottom-left, y up.
 		sprite.offset = Vector2(-p.x, -(c.y - p.y))
 	add_child(sprite)
+	foot = sprite.duplicate()
+	foot.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	foot.rotation.x = -PI / 2.0
+	foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foot.visible = false
+	add_child(foot)
 	scale = Vector3.ONE * s
 	var blob := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -65,6 +75,20 @@ func lie_flat(camera_yaw: float, stretch: float, lift: float) -> void:
 	sprite.rotation.x = -PI / 2.0
 	sprite.scale = Vector3(1.0, stretch, 1.0)
 	sprite.position.y = lift / maxf(scale.y, 0.01)
+	_flat = true
+	_refresh()
+
+
+## Keeps an upright picture's rows below the feet on the floor, toward a camera at this yaw, where
+## they look as drawn (stretched by `stretch`, as for lie_flat).
+func stand(camera_yaw: float, stretch: float, lift: float) -> void:
+	rotation.y = deg_to_rad(camera_yaw)
+	if foot == null:
+		return
+	foot.scale = Vector3(1.0, stretch, 1.0)
+	foot.position.y = lift / maxf(scale.y, 0.01)
+	foot.visible = true
+	_refresh()
 
 
 func set_injuries(parts: Array) -> void:
@@ -107,5 +131,19 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	if sheet.is_empty() or sprite == null:
 		return
-	sprite.region_rect = CustomMonsters.cell(sheet, anim, facing, frame)["rect"]
+	var rect: Rect2 = CustomMonsters.cell(sheet, anim, facing, frame)["rect"]
+	var info: Dictionary = sheet["info"]
+	var pivot := Vector2(info["pivot"][0], info["pivot"][1])
+	var below := rect.size.y - pivot.y
+	# Standing with its foot laid out, the upright picture ends at the feet.
+	if foot.visible and not _flat and below > 0.0:
+		sprite.region_rect = Rect2(rect.position, Vector2(rect.size.x, pivot.y))
+		sprite.offset = Vector2(-pivot.x, 0.0)
+		foot.texture = sprite.texture
+		foot.region_rect = Rect2(rect.position + Vector2(0.0, pivot.y), Vector2(rect.size.x, below))
+		foot.offset = Vector2(-pivot.x, -below)
+		foot.modulate = tint
+	else:
+		sprite.region_rect = rect
+		sprite.offset = Vector2(-pivot.x, -below)
 	sprite.modulate = tint

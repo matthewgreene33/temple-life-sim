@@ -451,9 +451,13 @@ func _sync_custom_beast(b) -> void:
 ## A serpent's picture goes on the ground, turned to the camera and stretched so that from the
 ## camera's height it looks as drawn, with its body where the body really is.
 func _lay_on_ground(spr, b) -> void:
-	if not b.base_id in GROUND_BODIES or rig == null:
+	if rig == null:
 		return
-	spr.lie_flat(rig.yaw_degrees, 1.0 / sin(deg_to_rad(maxf(rig.pitch_degrees, FLAT_MIN_PITCH))), FLAT_LIFT)
+	var stretch := 1.0 / sin(deg_to_rad(maxf(rig.pitch_degrees, FLAT_MIN_PITCH)))
+	if b.base_id in GROUND_BODIES:
+		spr.lie_flat(rig.yaw_degrees, stretch, FLAT_LIFT)
+	elif spr.has_method("stand"):
+		spr.stand(rig.yaw_degrees, stretch, FLAT_LIFT)
 
 
 ## A roof fades away while someone is inside its building or the mouse points into it, the

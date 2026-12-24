@@ -739,7 +739,9 @@ func _make_beast_node(s: Dictionary):
 		var seed_value := int(s.get("seed", 1))
 		b.generate_from(seed_value, false, true)
 		# Serpents, cats and apes wear the new art, never the old drawings.
-		var dressed := SeasonBeasts.dressed(seed_value, b.base_id)
+		# The game's generator never rolls an ape (it has no old drawing), so one random pick in
+		# three is a Great Ape here.
+		var dressed := SeasonBeasts.dressed(seed_value, "ape" if seed_value % 3 == 0 else b.base_id)
 		if not dressed.is_empty():
 			b.free()
 			b = Beast.new()

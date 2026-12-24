@@ -2,6 +2,7 @@ extends "res://tests/lib/test_case.gd"
 
 const H := preload("res://tests/lib/sim_harness.gd")
 const SeasonBeasts := preload("res://scripts/season_beasts.gd")
+const CustomMonsters := preload("res://scripts/custom_monsters.gd")
 
 
 func _serpent(sim):
@@ -86,4 +87,31 @@ func test_serpent_lies_on_the_ground_in_the_diorama() -> void:
 	var spr = view.beast_view["sprite"]
 	assert_between(spr.sprite.rotation.x, -PI / 2.0 - 0.01, -PI / 2.0 + 0.01, "flat on the ground")
 	assert_between(spr.sprite.scale.y, 1.0, 2.01, "stretched along it")
+	H.stop(sim)
+
+
+func test_an_apes_lower_body_is_laid_on_the_floor_not_under_it() -> void:
+	var sim := H.start(tree, 423701)
+	sim.toggle_diorama()
+	var view = sim.diorama_view
+	sim.combat._get_encounter().queue_custom(CustomMonsters.by_id("red_sash_ape"))
+	sim.combat.summon_beast()
+	view._sync_beast()
+	var spr = view.beast_view["sprite"]
+	var pivot: float = spr.sheet["info"]["pivot"][1]
+	assert_true(spr.foot.visible, "the rows below the feet are drawn")
+	assert_eq(spr.sprite.region_rect.size.y, pivot, "the upright picture ends at the feet")
+	assert_eq(spr.foot.region_rect.size.y, float(spr.sheet["info"]["cell"][1]) - pivot, "the rest is on the floor")
+	H.stop(sim)
+
+
+func test_f6_random_pick_can_be_an_ape() -> void:
+	var sim := H.start(tree, 423701)
+	var bases := {}
+	for i in 30:
+		var b = sim.battle_sim._make_beast_node({"builder": -1, "seed": 1000 + i})
+		bases[b.base_id] = true
+		assert_ne(b.art_dir, "", "new art for a " + b.base_id)
+		b.free()
+	assert_has(bases, "ape", "apes turn up")
 	H.stop(sim)
