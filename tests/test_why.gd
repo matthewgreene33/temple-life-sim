@@ -149,3 +149,38 @@ func test_the_annals_open_in_the_scroll() -> void:
 	panel.open_why("why:back")
 	assert_true(panel.body.text.contains("The annals"), "back to the temple page")
 	H.stop(sim)
+
+
+## One cause that pushed a feeling both ways is one line, and old things are dated and in order.
+func test_past_changes_are_netted_and_dated() -> void:
+	var sim = _with_history(20)
+	var e: Dictionary = sim.annals.filter(func(x): return x.ago > 1)[0]
+	var list := [
+		{"n": 1, "day": 0, "key": "affection", "delta": 0.1, "why": "between our families: a debt", "times": 1, "event": -1, "then": {}},
+		{"n": 2, "day": 0, "key": "affection", "delta": 0.2, "why": "saved my life, %d years ago" % e.ago, "times": 1, "event": e.id, "then": {}},
+		{"n": 3, "day": 1, "key": "affection", "delta": 0.2, "why": "said a thing", "times": 1, "event": -1, "then": {}},
+		{"n": 4, "day": 1, "key": "affection", "delta": -0.3, "why": "said a thing", "times": 1, "event": -1, "then": {}},
+		{"n": 5, "day": 1, "key": "respect", "delta": 0.1, "why": "said a thing", "times": 1, "event": -1, "then": {}},
+	]
+	var rows: Array = Why.dated(sim, list)
+	assert_eq(rows.size(), 3, "one row for each cause")
+	assert_eq(rows.map(func(r): return r.date), ["Day 1", "%d years ago" % e.ago, "Family story"])
+	assert_eq(rows[1].why, "saved my life")
+	assert_true(is_equal_approx(rows[0].net.affection, -0.1), "netted")
+	assert_true(rows[0].up.has("affection") and rows[0].down.has("affection"), "and both pushes are known")
+
+
+func test_injuries_feed_memories_and_damage_say_why() -> void:
+	var sim = H.start(tree, 4242)
+	H.advance(sim, 120)
+	var d = sim.cast[1]
+	d.hurt_limb("arm_l", 0.5, "struck by a test")
+	d.add_memory("A test happened.", 0.9)
+	assert_true("Struck by a test" in Why.page(sim, "why:hurt:%d:arm_l" % d.id).text)
+	assert_true("A test happened." in Why.page(sim, "why:memory:%d:%d" % [d.id, d.memories[-1].n]).text)
+	var lines: Array = sim.feed.filter(func(x): return not x.get("then", {}).is_empty())
+	assert_true(not lines.is_empty(), "feed lines keep what people were doing")
+	assert_true(not Why.page(sim, "why:feed:%d" % lines[-1].n).is_empty())
+	var t: Vector2i = sim.structures.parts.keys()[0]
+	sim.structures.damage_tile(t, 100000.0, "blow", d)
+	assert_true("broken" in Why.page(sim, "why:broke:%d:%d" % [t.x, t.y]).text)

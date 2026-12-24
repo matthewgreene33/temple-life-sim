@@ -163,7 +163,7 @@ func sync() -> void:
 			continue
 		if lost > 0.0 and not n.is_down():
 			R.apply_wounds(f, n, lost, mode == "spar")
-		R.write_limbs(f, n)
+		R.write_limbs(f, n, _fought(f))
 		if f.out in ["down", "dead"] and not n.is_down():
 			n.take_hit("cut" if mode != "spar" else "bruise", float(n.health()) + 0.05)
 		if f.out == "dead" and mode == "hunt" and not n.get("dead") and n.has_method("die"):
@@ -241,3 +241,9 @@ func _aim_beasts() -> void:
 					break
 			if f.prefer != null:
 				break
+
+
+## Who this fighter was up against, for the record of an injury.
+func _fought(f) -> String:
+	var foes: Array = battle.fighters.filter(func(o): return o.side != f.side).map(func(o): return o.name)
+	return "hurt in a fight with %s" % ", ".join(PackedStringArray(foes.slice(0, 3))) if not foes.is_empty() else "hurt in a fight"

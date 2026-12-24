@@ -268,7 +268,10 @@ func _feed_line(e: Dictionary) -> String:
 	if e.get("where", Vector2i(-1, -1)) != Vector2i(-1, -1):
 		jump = "[url=at:%d][color=#d8b060]>>[/color][/url] " % int(e.get("n", 0))
 	var heard := "[color=#9a9a9a](heard)[/color] " if e.get("heard", false) else ""
-	return jump + heard + String(e["text"])
+	var why := ""
+	if sim.all_seeing and sim.mode != null and sim.mode.watch and not e.get("then", {}).is_empty():
+		why = "   [url=why:feed:%d][color=#d8b060]why?[/color][/url]" % int(e.get("n", 0))
+	return jump + heard + String(e["text"]) + why
 
 
 func _passes(e: Dictionary) -> bool:
@@ -299,6 +302,13 @@ func rebuild_feed() -> void:
 
 func on_meta_clicked(meta) -> void:
 	var s := str(meta)
+	if s.begins_with("why:feed:"):
+		# The page needs somebody or something to hang from: the first person in the line.
+		for e in sim.feed:
+			if str(e.get("n", 0)) == s.get_slice(":", 2) and not e.get("then", {}).is_empty():
+				sim.select(sim.by_id.get(e.then.keys()[0]))
+				inspect.open_why(s)
+		return
 	if s.begins_with("watchfight:"):
 		sim.combat_view.watch_offered()
 		return

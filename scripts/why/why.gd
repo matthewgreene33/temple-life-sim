@@ -263,6 +263,109 @@ static func _life(sim, d) -> Dictionary:
 	return {"title": "%s's years here" % d.short_name(), "text": s}
 
 
+# ---------------------------------------------------------------- dates
+
+static func years_ago(ago: int) -> String:
+	return "Last year" if ago == 1 else "%d years ago" % ago
+
+
+## The changes to one feeling, one row for each thing that caused them, newest first. Everything
+## one cause did is netted together, so a remark that both warmed and stung shows as one line.
+static func dated(sim, list: Array) -> Array:
+	var rows := {}
+	for e in list:
+		var at := "%d|%s|%d" % [e.day, e.why, e.event]
+		if not rows.has(at):
+			var date := "Day %d" % e.day
+			var text: String = e.why
+			var order: float = 1000000.0 + e.n
+			if e.day < 1:
+				var ev := _find(sim, e.event) if e.event >= 0 else {}
+				if not ev.is_empty():
+					date = years_ago(ev.ago)
+					text = text.trim_suffix(", %d years ago" % ev.ago).trim_suffix(", last year")
+					order = 1000.0 - ev.ago
+				elif text.begins_with("between our families: "):
+					date = "Family story"
+					text = text.trim_prefix("between our families: ")
+					order = -1.0
+				else:
+					date = "Before this Season"
+					order = 0.0
+			rows[at] = {"date": date, "why": text, "event": e.event, "net": {}, "up": {}, "down": {}, "times": 1, "then": -1, "order": order}
+		var row: Dictionary = rows[at]
+		row.net[e.key] = row.net.get(e.key, 0.0) + e.delta
+		row["up" if e.delta > 0.0 else "down"][e.key] = true
+		row.times = maxi(row.times, e.times)
+		row.order = maxf(row.order, 1000000.0 + e.n) if e.day >= 1 else row.order
+		if not e.then.is_empty():
+			row.then = e.n
+	var out: Array = rows.values()
+	out.sort_custom(func(a, b): return a.order > b.order)
+	return out
+
+
+# ---------------------------------------------------------------- things that happened
+
+## "What they were doing" under a happening: context that was kept, not a claim that it caused it.
+static func _meanwhile(sim, id: int, c: Dictionary) -> String:
+	var d = sim.by_id.get(id)
+	if d == null:
+		return ""
+	if c.is_empty():
+		return "\n[b]%s[/b]\n[i]Nothing was recorded about what they were doing.[/i]\n" % d.short_name()
+	return "\n[b]%s had chosen %s[/b] (day %d %s)\n%s" % [d.short_name(), goal_name(c.key), c.day, sim.fmt_time(c.time), reason_lines(c.parts)]
+
+
+static func _feed(sim, n: int) -> Dictionary:
+	for e in sim.feed:
+		if int(e.get("n", 0)) == n:
+			var s: String = e.text + "\n\n[i]What the people in it were doing when it happened:[/i]\n"
+			for id in e.get("then", {}):
+				s += _meanwhile(sim, id, e.then[id])
+			return {"title": "Why did this happen?", "text": s}
+	return {}
+
+
+static func _memory(sim, d, n: int) -> Dictionary:
+	for m in d.memories:
+		if int(m.get("n", -1)) != n:
+			continue
+		var event: int = m.get("event", -1)
+		if event >= 0:
+			return _event(sim, event)
+		var s := "[color=#a89a80]Day %d %s[/color]\n%s\n" % [m.day, sim.fmt_time(m.time), m.text]
+		if m.day <= 1 and m.get("then", {}).is_empty():
+			s += "\n[i]They brought this with them. No event behind it is recorded.[/i]"
+		else:
+			s += _meanwhile(sim, d.id, m.get("then", {}))
+		return {"title": "Why does %s remember this?" % d.short_name(), "text": s}
+	return {}
+
+
+static func _hurt(sim, d, part: String) -> Dictionary:
+	var h: Dictionary = d.hurts.get(part, {})
+	if h.is_empty():
+		return {}
+	var s := "[color=#a89a80]Day %d %s[/color]\n" % [h.day, sim.fmt_time(h.time)]
+	s += "%s.\n" % (str(h.cause).left(1).to_upper() + str(h.cause).substr(1) if h.cause != "" else "How it happened was not recorded")
+	s += _meanwhile(sim, d.id, h.then)
+	return {"title": "%s's %s" % [d.short_name(), d.LIMB_NAMES[part]], "text": s}
+
+
+static func _broke(sim, t: Vector2i) -> Dictionary:
+	var p: Dictionary = sim.structures.parts.get(t, {})
+	if not p.has("why"):
+		return {}
+	var w: Dictionary = p.why
+	var by = sim.by_id.get(w.by)
+	var s := "[color=#a89a80]Day %d %s[/color]\nThe %s was %s %s.\n" % [w.day, sim.fmt_time(w.time), p.name, "broken" if p.broken else "cracked", w.how]
+	if by != null:
+		s += "%s did it.\n" % by.short_name() if not by.short_name() in w.how else ""
+		s += _meanwhile(sim, by.id, w.then)
+	return {"title": "Why is the %s like this?" % p.name, "text": s}
+
+
 # ---------------------------------------------------------------- pages
 
 ## A page of the scroll, for a link like "why:bond:3:8". {} if it no longer leads anywhere.
@@ -270,12 +373,18 @@ static func page(sim, meta: String) -> Dictionary:
 	var bits := meta.split(":")
 	if bits[1] == "event":
 		return _event(sim, int(bits[2]))
+	if bits[1] == "feed":
+		return _feed(sim, int(bits[2]))
+	if bits[1] == "broke":
+		return _broke(sim, Vector2i(int(bits[2]), int(bits[3])))
 	var d = sim.by_id.get(int(bits[2])) if bits.size() > 2 else null
 	if d == null:
 		return {}
 	match bits[1]:
 		"doing": return _doing(sim, d)
 		"life": return _life(sim, d)
+		"memory": return _memory(sim, d, int(bits[3]))
+		"hurt": return _hurt(sim, d, bits[3])
 		"trait": return _trait(sim, d, bits[3])
 		"bond":
 			var o = sim.by_id.get(int(bits[3]))
@@ -360,7 +469,7 @@ static func _trait(_sim, d, name: String) -> Dictionary:
 	return {"title": "Why is %s like this?" % d.short_name(), "text": s}
 
 
-static func _bond(_sim, d, o) -> Dictionary:
+static func _bond(sim, d, o) -> Dictionary:
 	var r: Dictionary = d.rel_to(o.id)
 	var s := ""
 	for key in ["affection", "grudge", "respect"]:
@@ -373,13 +482,18 @@ static func _bond(_sim, d, o) -> Dictionary:
 		s += "\n[i]Nothing that happened this Season built this up. It comes from before.[/i]\n"
 	else:
 		s += "\n[b]What built this[/b]  [i](newest first)[/i]\n"
-		for i in range(list.size() - 1, -1, -1):
-			var e: Dictionary = list[i]
-			var word := "more" if e.delta > 0.0 else "less"
-			s += "  [color=#a89a80]%s[/color] %s %s: %s%s" % ["Before this Season" if e.day < 1 else "Day %d" % e.day,
-				word, FEELINGS[e.key].to_lower(), e.why if e.event < 0 else "[url=why:event:%d]%s[/url]" % [e.event, e.why], " (%d times)" % e.times if e.times > 1 else ""]
-			if not e.then.is_empty():
-				s += "  [url=why:then:%d:%d:%d]why %s?[/url]" % [d.id, o.id, e.n, o.short_name()]
+		for row in dated(sim, list):
+			var changes := PackedStringArray()
+			for key in ["affection", "grudge", "respect"]:
+				var delta: float = row.net.get(key, 0.0)
+				if not is_zero_approx(delta):
+					changes.append("%s %s%s" % ["more" if delta > 0.0 else "less", FEELINGS[key].to_lower(),
+						" on balance (it pushed both ways)" if row.up.has(key) and row.down.has(key) else ""])
+			var text: String = row.why if row.event < 0 else "[url=why:event:%d]%s[/url]" % [row.event, row.why]
+			s += "  [color=#a89a80]%s[/color] %s: %s%s" % [row.date, ", ".join(changes) if not changes.is_empty() else "no change in the end",
+				text, " (%d times)" % row.times if row.times > 1 else ""]
+			if row.then >= 0:
+				s += "  [url=why:then:%d:%d:%d]why %s?[/url]" % [d.id, o.id, row.then, o.short_name()]
 			s += "\n"
 		s += "\n[i]Feelings also fade, and some small or old changes are not kept.[/i]\n"
 	s += "\n[url=why:bond:%d:%d]And what %s feels about %s[/url]" % [o.id, d.id, o.short_name(), d.short_name()]

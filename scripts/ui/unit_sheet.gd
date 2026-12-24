@@ -107,7 +107,11 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 		h += "[color=#ff8080][b]DOWN[/b][/color]: cannot stand\n"
 	var wr: Array = []
 	for part in d.lost:
-		h += "[color=#e08070]Lost their %s on day %d. It will not grow back.[/color]\n" % [d.LIMB_NAMES[part], int(d.lost[part])]
+		h += "[color=#e08070]Lost their %s on day %d. It will not grow back.[/color]%s\n" % [d.LIMB_NAMES[part], int(d.lost[part]),
+			"   [url=why:hurt:%d:%s][color=#d8b060]why?[/color][/url]" % [d.id, part] if asking and d.hurts.has(part) else ""]
+	for part in d.hurts:
+		if not d.lost.has(part) and d.limb(part) >= 0.4:
+			h += "[b]Hurt %s[/b]%s\n" % [d.LIMB_NAMES[part], "   [url=why:hurt:%d:%s][color=#d8b060]why?[/color][/url]" % [d.id, part] if asking else ""]
 	for k in d.wounds.keys():
 		var v: float = float(d.wounds[k])
 		if v > 0.03:
@@ -127,7 +131,8 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 		if mems.is_empty():
 			th += "  nothing yet\n"
 		for mm in mems:
-			th += "  [color=#a89a80]Day %d %s[/color]  %s\n" % [mm["day"], sim.fmt_time(mm["time"]), mm["text"]]
+			th += "  [color=#a89a80]Day %d %s[/color]  %s%s\n" % [mm["day"], sim.fmt_time(mm["time"]), mm["text"],
+				"   [url=why:memory:%d:%d][color=#d8b060]why?[/color][/url]" % [d.id, mm["n"]] if asking and mm.has("n") else ""]
 		if m != null:
 			if not m.ambition.is_empty():
 				var def: Dictionary = MindData.ambitions().get(m.ambition["id"], {})

@@ -253,6 +253,8 @@ func damage_tile(t: Vector2i, amount: float, cause: String = "blow", by = null) 
 	if p["kind"] == "node":
 		array.on_node_damaged(t, dealt, cause, by)
 	var frac: float = float(p["hp"]) / float(p["max"])
+	if p["hp"] <= 0.0 or frac < 0.5 and not p["cracked"]:
+		_note_damage(p, cause, by)
 	if p["hp"] <= 0.0:
 		_break(t, cause, by)
 		return true
@@ -268,6 +270,17 @@ func damage_tile(t: Vector2i, amount: float, cause: String = "blow", by = null) 
 	return false
 
 
+## How it came to be damaged, for the Why Scroll.
+func _note_damage(p: Dictionary, cause: String, by) -> void:
+	var who := -1
+	var how: String = "in a fight" if cause == "fight" else _cause_text(cause, by).strip_edges()
+	if how == "":
+		how = "by %s" % by.short_name() if by != null and by.has_method("short_name") else "(%s)" % cause
+	if by != null and by.get("rel") != null and sim.by_id.get(by.get("id")) == by:
+		who = by.id
+	p["why"] = {"day": sim.day(), "time": sim.minute_of_day(), "how": how, "by": who, "then": {} if who < 0 else by.choice}
+
+
 ## A fight sent this piece of furniture flying and it broke where it landed. The Hall of Works
 ## mends it like anything else; until then the place where it stood is empty.
 func wreck(t: Vector2i, landed: Vector2i, part_name: String, mat: String) -> void:
@@ -281,6 +294,7 @@ func wreck(t: Vector2i, landed: Vector2i, part_name: String, mat: String) -> voi
 	p["hp"] = 0.0
 	p["broken"] = true
 	p["cracked"] = true
+	_note_damage(p, "fight", null)
 	if map.kind[map.idx(t)] == TempleMap.SOLID:
 		p["opened"] = true
 		map.kind[map.idx(t)] = _floor_beside(t)

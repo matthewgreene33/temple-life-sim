@@ -194,7 +194,8 @@ func refresh() -> void:
 		follow_button.visible = false
 		name_label.text = sim.tile_title(sim.selected_tile)
 		sub_label.text = sim.tile_subtitle(sim.selected_tile)
-		_plain(sim.describe_tile(sim.selected_tile))
+		if not _showing_why(null):
+			_plain(sim.describe_tile(sim.selected_tile))
 		return
 	portrait.visible = true
 	follow_button.visible = true

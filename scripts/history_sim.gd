@@ -183,6 +183,8 @@ class History extends RefCounted:
 	func remember(p: int, text: String, salience: float) -> void:
 		if p >= 0:
 			people[p].d.add_memory("%s, %s" % ["%d years ago" % ago if ago > 1 else "Last year", text], salience)
+			# Always called just after the event it remembers is written down.
+			people[p].d.memories[-1]["event"] = annals.size() - 1
 
 	func _when() -> String:
 		return "%d years ago" % ago if ago > 1 else "last year"
