@@ -268,13 +268,16 @@ func test_history_carries_the_fallen() -> void:
 ## the Hall starts the Season with no cases or sentences left over.
 func test_history_theft_and_teaching_use_the_live_rules() -> void:
 	var lessons := 0
-	for seed in [4242, 423701]:
+	for seed in [4242, 423701, 7, 99, 1, 2]:
 		GameSetup.reset()
 		GameSetup.active = true
 		GameSetup.history_years = 30
 		var sim = H.start(tree, seed)
 		assert_true(sim.law.cases.is_empty(), "no case waiting")
 		assert_true(sim.law.sentences.is_empty(), "no sentence waiting")
+		var you = sim.mode.player
+		assert_true(not you.beliefs.keys().any(func(k): return str(k).begins_with("theft:")), "you saw nothing before you came")
+		assert_true(not you.memories.any(func(m): return str(m.text).begins_with("Saw ")), "nor remember it")
 		for d in sim.cast:
 			assert_true(d.carrying == null, "nobody starts with loot in hand")
 		for e in sim.annals:

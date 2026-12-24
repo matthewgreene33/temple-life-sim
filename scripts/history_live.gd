@@ -182,23 +182,30 @@ func theft(thief, victim, others: Array) -> Dictionary:
 	if room.is_empty():
 		return {}
 	sim.law.register(thief)
-	for d in others:
-		if d != thief:
+	var back := {}             # those not about then, the player among them
+	for d in sim.cast:
+		if d == thief:
+			continue
+		if d in others:
 			# Most are elsewhere; now and then somebody is in the dormitory.
 			d.tile = room[rng.randi_range(0, room.size() - 1)] if rng.randf() < 0.3 else sim.map.GATE_INSIDE
 			d.asleep = false
-			d.beliefs.clear()
+		else:
+			back[d] = d.tile
+			d.tile = sim.map.GATE_INSIDE   # not here yet: nothing to see
 	thief.tile = victim.bed_tile
 	thief.asleep = false
 	thief.scheme = {"method": "empty_room", "target": victim.id}
 	var before: int = sim.crime.thefts.size()
 	var faults: int = sim.law.ledger[thief.id].history.size()
 	sim.crime.do_theft(thief, victim)
+	for d in back:
+		d.tile = back[d]
 	if sim.crime.thefts.size() == before:
 		return {}
 	var rec: Dictionary = sim.crime.thefts[-1]
 	var out := {"item": str(rec.item.name), "caught": rec.resolved, "seen_by": null, "sentence": ""}
-	for d in sim.cast:
+	for d in others:
 		if d != thief and d.beliefs.has("theft:%d" % rec.item.id):
 			out.seen_by = d
 	if not out.caught and out.seen_by != null:
