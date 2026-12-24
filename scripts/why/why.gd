@@ -233,6 +233,11 @@ static func _event(sim, id: int) -> Dictionary:
 	if e.is_empty():
 		return {}
 	var s := "%s\n\n" % e.text
+	if e.get("played", false):
+		if not e.blows.is_empty():
+			s += "[b]How it went[/b]\n  %s\n\n" % "\n  ".join(PackedStringArray(e.blows))
+	else:
+		s += "[i]A story the temple tells. It was not played out by the game's rules.[/i]\n\n"
 	if e.causes.is_empty():
 		s += "[i]Nothing recorded led to this. The chain starts here.[/i]\n"
 	else:
@@ -347,6 +352,8 @@ static func _hurt(sim, d, part: String) -> Dictionary:
 	var h: Dictionary = d.hurts.get(part, {})
 	if h.is_empty():
 		return {}
+	if h.has("event"):
+		return _event(sim, h.event)
 	var s := "[color=#a89a80]Day %d %s[/color]\n" % [h.day, sim.fmt_time(h.time)]
 	s += "%s.\n" % (str(h.cause).left(1).to_upper() + str(h.cause).substr(1) if h.cause != "" else "How it happened was not recorded")
 	s += _meanwhile(sim, d.id, h.then)

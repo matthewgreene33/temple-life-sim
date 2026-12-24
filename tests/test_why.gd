@@ -184,3 +184,29 @@ func test_injuries_feed_memories_and_damage_say_why() -> void:
 	var t: Vector2i = sim.structures.parts.keys()[0]
 	sim.structures.damage_tile(t, 100000.0, "blow", d)
 	assert_true("broken" in Why.page(sim, "why:broke:%d:%d" % [t.x, t.y]).text)
+
+
+## A duel between two of the cast is a real fight, and what it left on them is what history says.
+func test_history_duels_are_really_fought() -> void:
+	var fought := 0
+	var told := 0
+	for seed in [4242, 423701]:
+		GameSetup.reset()
+		GameSetup.active = true
+		GameSetup.history_years = 20
+		var sim = H.start(tree, seed)
+		for e in sim.annals:
+			if e.kind == "duel" and e.played:
+				fought += 1
+				assert_true(not e.blows.is_empty(), "the blows are kept: %s" % e.text)
+			elif not e.played:
+				told += 1
+			if e.kind == "injury" and e.played:
+				var d = sim.by_id[e.who[0]]
+				assert_true(not d.lost.is_empty() or d.limbs.values().any(func(v): return v > 0.0), e.text)
+		for d in sim.cast:
+			assert_true(not d.dead and not d.is_down(), "everybody is on their feet when the Season starts")
+		assert_true(not sim.feed.any(func(x): return "gives way" in x.text), "old fights are not today's news")
+		print("  %d: %s" % [seed, sim.annals.filter(func(e): return e.played).map(func(e): return [e.text, e.blows])])
+		H.stop(sim)
+	assert_true(fought > 0, "%d real duels, %d told" % [fought, told])

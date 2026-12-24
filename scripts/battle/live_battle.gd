@@ -22,13 +22,14 @@ var _ev_seen := 0
 var _last_att := 0              # the attacker of the attack being resolved (for misses)
 
 
-func _init(c, m: String, seed_value: int) -> void:
+## keep_temple: nothing the fighters do breaks the temple (history before the Season).
+func _init(c, m: String, seed_value: int, keep_temple := false) -> void:
 	combat = c
 	mode = m
 	var opts := {"fighters": [], "mode": m, "terms": "any", "fire": false, "seed": seed_value}
 	if c != null and c.sim != null and c.sim.get("map") != null:
 		opts.kungfu = Arena.of_map(c.sim, Vector2.ZERO, 0.0, 200.0)
-		opts.kungfu.real = true
+		opts.kungfu.real = not keep_temple
 	battle = Battle.new(opts)
 	_ev_seen = battle.events.size()
 
