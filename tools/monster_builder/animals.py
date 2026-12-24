@@ -490,7 +490,7 @@ class Serpent:
             result = []
             for n in range(len(jobs)):
                 z = np.load(os.path.join(out, '%d.npz' % n))
-                result.append((z['rgba'], z['d'], tuple(int(v) for v in z['pivot'])))
+                result.append((z['rgba'], z['d'], tuple(int(v) for v in z['pivot']), json.loads(str(z['info']))))
             return result
 
     def random_spec(self, rng):

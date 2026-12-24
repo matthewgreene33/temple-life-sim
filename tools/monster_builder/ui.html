@@ -171,14 +171,12 @@ function drawLook() {
     hs.oninput = () => { M.chimera.head_size = parseFloat(hs.value); changed(true); };
     c.append(row('Head size', hs));
     look.append(c);
-    const extras = (CAT.chimera.extras || {})[M.chimera.body];
-    if (extras) {
-      const x = el('div', { className: 'card' }, el('h2', { textContent: 'Borrowed limbs' })), s = specFor(M.chimera.body);
-      for (const p of extras) x.append(row(p.label, select(p.options, s[p.key], v => { s[p.key] = v; changed(); })));
-      look.append(x);
-    }
+    M.chimera.parts = M.chimera.parts || {};
+    const x = el('div', { className: 'card' }, el('h2', { textContent: 'Swap any part' }));
+    for (const p of CAT.chimera.parts) x.append(row(p.label, select(p.options.filter(o => o.id !== M.chimera.body), M.chimera.parts[p.key] || '', v => { M.chimera.parts[p.key] = v; drawLook(); changed(); })));
+    look.append(x);
     look.append(partsCard(M.chimera.body, 'Body: ' + ANIMALS[M.chimera.body].name));
-    if (M.chimera.head !== M.chimera.body) look.append(partsCard(M.chimera.head, 'Head: ' + ANIMALS[M.chimera.head].name));
+    for (const animal of lenders()) look.append(partsCard(animal, ANIMALS[animal].name + ' (lending: ' + borrowed(animal) + ')'));
     return;
   }
   const pick = el('div', { className: 'card' }, el('h2', { textContent: 'Animal' }));
@@ -193,6 +191,13 @@ function drawLook() {
   look.append(pick);
   look.append(partsCard(M.animal, 'Parts'));
 }
+// Who else is in this chimera, and what each of them lends it.
+function lent() {
+  const c = M.chimera, swaps = Object.entries(c.parts || {}).filter(([, a]) => ANIMALS[a] && a !== c.body);
+  return (c.head !== c.body && ANIMALS[c.head] ? [['head', c.head]] : []).concat(swaps);
+}
+function lenders() { return [...new Set(lent().map(([, a]) => a))]; }
+function borrowed(animal) { return lent().filter(([, a]) => a === animal).map(([slot]) => slot).join(', '); }
 function defaultHeadSize() {
   return 1.0;   // 1 = the donor head sized to match the head it replaces
 }
@@ -248,7 +253,7 @@ function payload() {
 async function renderAll() {
   const my = ++seq;
   const a = M.chimera ? null : ANIMALS[M.animal];
-  $('title').textContent = M.chimera ? `${ANIMALS[M.chimera.body].name} with the head of a ${ANIMALS[M.chimera.head].name}` : a.name;
+  $('title').textContent = M.chimera ? ANIMALS[M.chimera.body].name + ' body' + lenders().map(x => ' + ' + ANIMALS[x].name + ' ' + borrowed(x)).join('') : a.name;
   $('stagenote').textContent = (!M.chimera && a.status === 'beta') ? 'Beta animals have no generated art yet: the game draws them its old hand-drawn way.' : '';
   $('status').textContent = 'rendering…';
   const m = payload();
@@ -306,7 +311,7 @@ function loadMonster(m) {
   M = Object.assign(fresh(m.animal), JSON.parse(JSON.stringify(m)));
   $('name').value = M.name || ''; $('come').checked = M.come !== false;
   $('chimera').checked = !!M.chimera;
-  const s = M.chimera ? Object.values(M.specs)[0] || {} : M.spec;
+  const s = M.chimera ? M.specs[M.chimera.body] || Object.values(M.specs)[0] || {} : M.spec;
   $('perpart').checked = !!s.per_part;
   syncToggles(); drawLook(); drawGame(); changed();
 }
@@ -316,22 +321,30 @@ function loadMonster(m) {
 function rnd(list) { return list[Math.floor(Math.random() * list.length)]; }
 // Rolled by the builder itself: each engine's own roller where it has one, and never a refused mix.
 async function rolled(animal) {
-  return (await api('/api/random', { animal, per_part: $('perpart').checked })).spec;
+  const on = $('perpart').checked;
+  const s = (await api('/api/random', { animal, per_part: on })).spec;
+  if (!on && s.per_part) {               // one material over the whole body, as the toggle says
+    s.per_part = false;
+    const whole = ANIMALS[animal].options.whole || [];
+    if (whole.length) s.material = Math.random() < .5 ? '' : rnd(whole).id;
+  }
+  s.per_part = on;
+  return s;
 }
 async function randomize() {
   if (M.chimera) {
-    M.chimera.body = rnd(CAT.chimera.bodies).id; M.chimera.head = rnd(CAT.chimera.heads.filter(h => h.id !== M.chimera.body)).id; M.chimera.head_size = null;
-    M.specs = {};
-    for (const animal of [M.chimera.body, M.chimera.head]) M.specs[animal] = await rolled(animal);
-    for (const p of (CAT.chimera.extras || {})[M.chimera.body] || []) M.specs[M.chimera.body][p.key] = Math.random() < .35 ? rnd(p.options).id : '';
+    M.chimera.body = rnd(CAT.chimera.bodies).id; M.chimera.head = rnd(CAT.chimera.heads.filter(h => h.id !== M.chimera.body && h.id !== 'none')).id; M.chimera.head_size = null;
+    M.chimera.parts = {};
+    for (const p of CAT.chimera.parts) M.chimera.parts[p.key] = Math.random() < .3 ? rnd(p.options.filter(o => o.id && o.id !== M.chimera.body))?.id || '' : '';
+    const specs = {};
+    for (const animal of [...new Set([M.chimera.body, ...lenders()])]) specs[animal] = await rolled(animal);
+    M.specs = specs;
   } else {
     const animal = M.animal;
     try {
       const spec = await rolled(animal);
       if (M.animal !== animal || M.chimera) return;
       M.spec = spec;
-      $('perpart').checked = !!M.spec.per_part;
-      syncToggles();
     } catch(e) { $('status').textContent = 'Randomize failed: ' + e.message; return; }
   }
   drawLook(); changed();
@@ -355,6 +368,7 @@ $('chimera').onchange = () => {
 };
 $('perpart').onchange = () => {
   const on = $('perpart').checked;
+  if (M.chimera) for (const animal of [M.chimera.body, ...lenders()]) specFor(animal);
   const all = M.chimera ? Object.values(M.specs) : [M.spec];
   for (const s of all) {
     s.per_part = on;
@@ -379,8 +393,7 @@ $('tab-game').onclick = () => { $('look').style.display = 'none'; $('game').styl
   $('gamedir').textContent = 'Monsters sent to the game are kept in ' + CAT.game_dir + (CAT.game_dir.includes('\\') ? '\\' : '/') + 'monsters';
   const first = CAT.animals.find(a => a.status === 'current');
   M = fresh(first.id); M.spec = defaults(first.id);
-  library();
-  $('chimera').checked = true; $('chimera').onchange();   // Chimera mode is on from the start
+  syncToggles(); drawLook(); drawGame(); changed(); library();
 })();
 </script>
 </body>

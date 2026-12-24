@@ -100,43 +100,30 @@ def random_spec(seed):
     assert to_look(s)==l
     return s
 
-HEAD_PARTS = {'head', 'jaw', 'eye', 'horn', 'horns', 'fang', 'tongue', 'mouth_inside'}
-
-
-def with_limbs(look, spec):
-    """Chimera limbs: the Mantis's scythe arms on the Serpent (chimera_rig sockets)."""
-    if spec.get('arms') == 'mantis_scythes':
-        look = dict(look, chimera_attachments=[{'socket': s, 'donor': 'mantis_classic_scythe', 'material': 'inherit', 'scale': 1.0}
-                                               for s in ('arms_left', 'arms_right')])
-    return look
+# chimera_parts lives with the Builder, two folders up (app/ in the packaged build).
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from chimera_parts import serpent_filter
 
 
 def layer_job(job):
-    """One whole / head-only / body-only frame with its depth, for chimeras."""
+    """The chosen parts of one frame, with their depth and where every part is, for chimeras."""
     look, j, path = job
     S.F.PITCH = j['pitch'] or 24
     saved = S.F.SCALE, S.PIVOT, S.F.capture
     S.F.SCALE = saved[0] * j['zoom']
     S.PIVOT = tuple(int(round(v)) for v in (j['pivot'] or saved[1]))
+    info = {'_cam': (S.FACINGS[j['facing']], S.F.PITCH, saved[0])}
 
     def capture(m, yaw):
-        if j['cut'] != 'whole':                       # move the unwanted half far below the canvas
-            prims = []
-            for p, owner in zip(m['pr'], m['owners']):
-                if (owner in HEAD_PARTS) != (j['cut'] == 'head'):
-                    p = dict(p)
-                    for key in ('a',) + (('c',) if p.get('kind') == 0 else ('b',)):
-                        if key in p:
-                            p[key] = np.asarray(p[key], float) + (0.0, -5000.0, 0.0)
-                prims.append(p)
-            m = dict(m, pr=prims)
-        return saved[2](m, yaw)
+        prims, found = serpent_filter(m['owners'], m['pr'], j['keep'], j['drop'])
+        info.update(found)
+        return saved[2](dict(m, pr=prims), yaw)
     S.F.capture = capture
     try:
         spec, plan = S.from_game_look(look, j['anim'], j['i'], j['facing'])
         im, _, _, cap = S.render(spec, plan_override=plan)
         d = np.where(np.isfinite(cap['depth']), (cap['depth'] - 400.) * S.F.SCALE, np.inf)
-        np.savez(path, rgba=np.asarray(im), d=d, pivot=np.array(S.PIVOT))
+        np.savez(path, rgba=np.asarray(im), d=d, pivot=np.array(S.PIVOT), info=json.dumps(info))
     finally:
         S.F.SCALE, S.PIVOT, S.F.capture = saved
 
@@ -165,7 +152,7 @@ def main():
     if args.mode=='options': print(json.dumps(options()));return
     if args.mode=='random': print(json.dumps(random_spec(int(req['seed']))));return
     args.out.mkdir(parents=True,exist_ok=True)
-    look=with_limbs(to_look(req['spec']),req['spec'])
+    look=to_look(req['spec'])
     if args.mode=='layers':
         jobs=[(look,j,args.out/f'{n}.npz') for n,j in enumerate(req['jobs'])]
         if len(jobs)<4 or args.workers<2:
