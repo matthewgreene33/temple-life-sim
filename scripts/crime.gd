@@ -18,6 +18,7 @@ extends RefCounted
 ##   set a flour trap, or let it go.
 
 const Why = preload("res://scripts/why/why.gd")
+const Provenance = preload("res://scripts/talk/provenance.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 
 const WORN_ITEMS := ["jade pendant", "silver hairpin", "lucky copper coin"]
@@ -644,7 +645,7 @@ func do_theft(thief, victim, selected_id := -1) -> void:
 		var notice: float = 0.4 + 0.4 * d.tv("curiosity")
 		if sim.map.room_at(d.tile) != victim.dorm:
 			notice = 0.15 + 0.2 * d.tv("curiosity")
-		if not sim.roll(thief, 1.0 - notice):
+		if not sim.roll(thief, 1.0 - notice) and not sim.conversations.ventures.covers(thief, d):
 			_add_witness(d, thief, victim, best,rec.id)
 
 
@@ -882,6 +883,7 @@ func share_gossip(teller, listener) -> void:
 			continue
 		var copy := b.duplicate()
 		copy["source"] = "heard from " + teller.short_name()
+		copy["how"] = Provenance.passed(sim, teller, b, 0.6)
 		listener.beliefs[key] = copy
 		match kind:
 			"theft":
@@ -1525,7 +1527,7 @@ func _maybe_stumble_on_stash(d) -> void:
 func _found_other(d, it: Dictionary, where: String) -> void:
 	var owner = sim.by_id[it["owner"]]
 	stats["found"] += 1
-	var knows: bool = it["mark"] == "their name brushed underneath" or float(d.rel_to(owner.id)["affection"]) > 0.15 or d.notices_read >= 0
+	var knows: bool = it["mark"] == "their name brushed underneath" or float(d.rel_to(owner.id)["affection"]) > 0.15 or d.notices_read >= 0 or sim.conversations.ventures.seeks_for(d, owner)
 	var rec := record_for(it)
 	if rec.is_empty():
 		return

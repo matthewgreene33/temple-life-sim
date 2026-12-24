@@ -154,3 +154,33 @@ func test_every_other_wording_is_whole() -> void:
 		for row in also[k]:
 			assert_eq(row.contains("*"), k.contains("*"), "keeps the changing part: " + row)
 			assert_eq(row.contains("{who"), k.contains("{who"), "keeps the person: " + row)
+
+
+func test_flourishes_are_for_playful_people_and_light_moments() -> void:
+	var words: Dictionary = Data.file("words").lines
+	n.traits.humour = 0.1
+	n.traits.imagination = 0.2
+	var grave := {"i": "deny", "claim": {"p": "did", "who": n.id, "what": "theft"}}
+	for i in 40:
+		assert_false("ears" in c.words.line(one({"i": "greet", "warmth": "plain"}), n, p) or "mountain" in c.words.line(one({"i": "greet", "warmth": "plain"}), n, p), "a dry person greets plainly")
+		c.words.spoken()
+	n.traits.humour = 0.9
+	n.traits.imagination = 0.9
+	var light := false
+	for i in 40:
+		light = light or "mountain" in c.words.line(one({"i": "greet", "warmth": "plain"}), n, p)
+		c.words.spoken()
+		assert_false("soup" in c.words.line(one(grave), n, p), "nobody jokes about a theft")
+		c.words.spoken()
+	assert_true(light, "and a playful one does not")
+	assert_eq(words.greet.keys().filter(func(k): return "~play" in k).size(), 3)
+
+
+func test_an_invented_story_is_not_told_as_true() -> void:
+	var made := {"i": "story", "memory": c.play.new_story(n, p, c.rng)}
+	for i in 12:
+		var text: String = c.words.line(one(made), n, p)
+		assert_false("happened to me" in text or "is true" in text, text)
+		c.words.spoken()
+	var opened: bool = Data.file("words").lines.story.made.any(func(r): return c.words.line(one(made), n, p).begins_with(str(r).replace("{memory}", "").strip_edges()))
+	assert_true(opened, "it says it is invented")

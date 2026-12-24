@@ -1009,7 +1009,12 @@ func openers(a, b, rng: RandomNumberGenerator) -> Array:
 	var t := {"on": "suppose", "ask": "do", "e": e.id}
 	if e.who:
 		var people: Array = sim.cast.filter(func(d): return d != b and _here(d.id))
-		t.who = people[rng.randi_range(0, people.size() - 1)].id
+		# A question that names somebody comes from something the asker knows about them, when there is anything.
+		var noted: Array = sim.conversations.facts.known(a).filter(func(k): return k.who != b.id and _here(k.who) and absf(sim.conversations.facts.valence(k)) > 0.1)
+		var pick: int = rng.randi_range(0, people.size() - 1)
+		t.who = int(noted[pick % noted.size()].who) if not noted.is_empty() else people[pick].id
+		if e.id in ["elder_asks", "saw_steal"] and noted.is_empty():
+			t.e = "duel"   # nobody asks that about an ordinary night
 	if heard_vow(a.id, b.id, t).is_empty():
 		out.append([0.15 + 0.3 * a.tv("curiosity") * a.tv("imagination"), [{"i": "ask", "topic": t}]])
 	if a.tv("humour") > 0.5 and float(a.rel_to(b.id).affection) > 0.1 and not nicks.get(a.id, {}).has(b.id):
