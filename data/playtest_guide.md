@@ -1,6 +1,6 @@
 # Playtest: what to go through
 
-This is a test version. It holds updates that are not on main yet: the Why Scroll, Talk To menus, equipping techniques, temple fires and calmer Seasons.
+This is a test version. It holds updates that are not on main yet: the Why Scroll, Talk To menus, equipping techniques, temple fires, calmer Seasons and the live beast fixes.
 
 Press F1 any time and choose "Open the playtest guide" to come back here. Scroll to read. Esc closes it.
 
@@ -53,7 +53,9 @@ Press F1 any time and choose "Open the playtest guide" to come back here. Scroll
 ## 6. Great Apes and Great Cats
 Ready-made beasts: Old Striped Master, Golden Temple Lion, Night Leopard (scarred, one eye shut), Red-Sash Ape. Pick one in New Game's monster list, or summon it from the debug menu.
 - Cats pounce, claw and roar. Apes punch, and in the world every third blow is a kick.
-- Check their size next to disciples, how they look in battle, and any clipped tails or heads.
+- Beasts are now drawn to the temple's scale, about half their old size. Are they the right size, and do they still clip into the floor?
+- Fight one and run away: it should not re-engage for 10 game minutes. A serpent should lie on the ground, not stand upright.
+- Check how they look in battle, and any clipped tails or heads.
 - New Seasons can also roll random cats and apes. That needs the Python art renderer on the PC and takes a few minutes each.
 
 ## 7. Temple fires
@@ -70,7 +72,7 @@ Ready-made beasts: Old Striped Master, Golden Temple Lion, Night Leopard (scarre
 - Note any freeze, stutter or error, with what you were doing.
 
 ## Known gaps
-- The lion and the ape are far too big and clip into the floor, as other things do too. This version may not fix that.
+- Beast clipping is addressed in this version. Note anything else that still clips into the floor.
 - The new fight changes are not in this version yet.
 - Lost limbs show on the character sheet and in battle, not yet on the temple map.
 - You cannot learn techniques from manuals yet.
