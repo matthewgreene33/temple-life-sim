@@ -47,6 +47,7 @@ var rng: RandomNumberGenerator
 var fights: Array = []          # {kind, a, b, yield_at, rounds, event}
 var beast = null
 var beast_battle = null         # live_battle.gd: everyone fighting the beast now, or null
+var replayed_hunt = null        # the beast a loaded save's journal is fighting in the battle view
 var pending_duels: Array = []   # duel events for future days
 var duel_count := 0
 var encounter = null            # beast_encounter.gd: omens, sealing, taming, bargaining, trophies
@@ -531,7 +532,10 @@ func start_fight(kind: String, a, b, ev: Dictionary) -> void:
 	# Your own duel or spar plays in the battle view; it hands the result back (end_viewed_fight).
 	var me = sim.mode.get("player") if sim.get("mode") != null and sim.mode != null else null
 	var bs = sim.get("battle_sim")
-	if not sim.replaying and me != null and (a == me or b == me) and bs != null and bs.has_method("open_real_fight") and not bs.is_open():
+	# In watch mode your character fights like anyone else, and the clock runs on.
+	if me != null and (a == me or b == me) and not sim.mode.watch and sim.replaying:
+		f["viewed"] = sim.mode.has_coming_bout(kind)      # the journal has its result
+	elif me != null and (a == me or b == me) and not sim.mode.watch and bs != null and bs.has_method("open_real_fight") and not bs.is_open():
 		f["viewed"] = true
 		bs.open_real_fight(kind, [me], [b if a == me else a], f)
 	if kind == "duel":
@@ -787,7 +791,7 @@ func _beast_round() -> void:
 		return
 	# A viewed hunt owns the beast's movement and attacks. Other fights still run.
 	var screen = sim.get("battle_sim")
-	if screen != null and screen.is_real() and screen.real.get("beast") == beast:
+	if (screen != null and screen.is_real() and screen.real.get("beast") == beast) or replayed_hunt == beast:
 		beast.minutes_here += 1.0
 		return
 	var enc = _get_encounter()

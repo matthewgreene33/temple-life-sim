@@ -28,6 +28,7 @@ const Arena = preload("res://scripts/kungfu/arena.gd")
 const KF = preload("res://scripts/kungfu/kungfu_data.gd")
 const Tech = preload("res://scripts/kungfu/technique.gd")
 const Story = preload("res://scripts/kungfu/story.gd")
+const BoutRecord = preload("res://scripts/battle/bout_record.gd")
 
 const STAT_LABELS := {"breathing": "Breathing", "body": "Body hardening", "fighting": "Fighting",
 	"striking": "Striking", "footwork": "Footwork", "stance": "Stance"}
@@ -248,6 +249,7 @@ func open_real_fight(kind: String, allies_in: Array, enemies_in: Array, fight: D
 		if ongoing != null and not ongoing.over() and ongoing.has(beast):
 			real["handoff"] = ongoing
 		sim.combat.reset_beast_battle()
+		_journal("bout_open", [allies_in.map(func(d): return int(d.id))])
 		for d in allies_in:
 			_engage(d, beast)
 	visible = true
@@ -284,6 +286,7 @@ func _join_arrivals() -> void:
 		return
 	var me = _player()
 	for d in came:
+		_journal("bout_join", [int(d.id)])
 		_engage(d, beast)
 		var spec := _disciple_spec("ally", d, "ai")
 		spec["affection"] = clampf(float(me.rel_to(d.id)["affection"]) if me != null and me.has_method("rel_to") else 0.5, 0.0, 1.0)
@@ -2366,6 +2369,21 @@ func _ground_at(p: Vector2) -> Vector3:
 	return Vector3(p.x, 0.0, p.y)
 
 
+## The top of whatever someone has leapt onto, so their feet meet it.
+func _perch_height(perch: Vector2) -> float:
+	var t := Arena.tile_of(perch)
+	var on: String = battle.flow.arena.at(t)
+	if on == Arena.TREE or on == Arena.WALL:
+		return 1.5
+	var what: String = battle.flow.arena.object_at(t)
+	if what == "":
+		return 1.5      # nothing under them: a leap held in the air
+	if PERCH_TOPS.has(what):
+		return PERCH_TOPS[what]
+	var mesh: Mesh = _diorama().diorama.prop_mesh(what, t)     # built 0.35 below its footing
+	return clampf(mesh.get_aabb().end.y + 0.35, 0.1, 1.5)
+
+
 func _walk(moves: Array) -> void:
 	for m in moves:
 		var e: Dictionary = _nodes.get(m.id, {})
@@ -2378,7 +2396,7 @@ func _walk(moves: Array) -> void:
 			var toward_us: Vector3 = Basis(Vector3.UP, deg_to_rad(_diorama().battle_yaw)) * Vector3(0, 0, 0.3)
 			n.move_to(_ground_at(m.pos) + toward_us, 1.6, beast.head_height * 0.55)
 		elif m.high != "":
-			n.move_to(_ground_at(m.perch), 1.4, 1.5)
+			n.move_to(_ground_at(m.perch), 1.4, _perch_height(m.perch))
 		else:
 			var to := _ground_at(m.pos)
 			var far: float = n.position.distance_to(to)
@@ -2435,6 +2453,8 @@ func _show_flow(e: Dictionary) -> void:
 				if liar != null and is_instance_valid(liar):
 					liar.perform("hit" if e.called and e.won else str(e.get("foe_anim", "")))
 				_float(int(e.def), "虛 Seen through!" if e.called and e.won else "虛 A feint!", Color(0.82, 0.66, 1.0))
+			if e.get("heave", false):
+				_rattle(who)
 			if e.kind == "answer" and not e.get("miss", false):
 				_float(who, "Answered!" if e.won else "Too late!", Color(0.75, 0.9, 1.0) if e.won else Color(1.0, 0.7, 0.6))
 			if e.kind == "trick":
@@ -2477,6 +2497,10 @@ func _show_flow(e: Dictionary) -> void:
 			_fly_thing(e)
 		"shaken":
 			_float(e.target, "Shaken!", Color(0.82, 0.66, 1.0))
+
+
+## Table tops as temple_props builds them; the teapot and cups on them are not footing.
+const PERCH_TOPS := {"table": 0.63, "prop:tea_table": 0.49}
 
 
 ## Things thrown by hand: trick -> [size, colour, how many].
@@ -2554,6 +2578,35 @@ func _fly_thing(e: Dictionary) -> void:
 			Sfx.play(self, "hit", -4.0)
 		_shake = maxf(_shake, 0.18)
 	_arc(d.prop_mesh(e.what, e.at), null, from, aim, clampf(from.distance_to(aim) / 9.0, 0.16, 0.4), 0.7, true, land)
+
+
+## A kick that fails to shift the thing still jolts it where it stands.
+func _rattle(id: int) -> void:
+	var f = _fighter(id)
+	if f == null or not _live:
+		return
+	var t = battle.flow.arena.loose_near(f.pos, 1.8)
+	if t == null:
+		return
+	var d = _diorama().diorama
+	var what: String = battle.flow.arena.object_at(t)
+	var home := Vector3(t.x + 0.5, 0.35, t.y + 0.5)
+	var mi := MeshInstance3D.new()
+	mi.mesh = d.prop_mesh(what, t)
+	mi.material_override = d.prop_material()
+	mi.position = home
+	_diorama().vp.add_child(mi)
+	d.stage_thing(t, "")
+	var tw := mi.create_tween()
+	tw.tween_method(func(k: float):
+		var jolt := sin(k * PI * 5.0) * (1.0 - k)
+		mi.position = home + Vector3(jolt * 0.16, absf(jolt) * 0.14, 0)
+		mi.rotation.z = jolt * 0.2, 0.0, 1.0, 0.55)
+	tw.tween_callback(func():
+		mi.queue_free()
+		if is_instance_valid(d) and _live:
+			d.stage_thing(t, what))
+	Sfx.play(self, "hit", -8.0)
 
 
 ## The technique's name, brushed across the screen as it is thrown.
@@ -3540,76 +3593,27 @@ func _sync_beast_parts() -> void:
 			battle.check_end()
 
 
-func _sync_people() -> void:
-	for f in battle.fighters:
-		if f.kind != "disciple" or not is_instance_valid(f.who):
-			continue
-		var d = f.who
-		if d.dead or d.gone or d.is_down():
-			continue
-		var foes: Array = battle.fighters.filter(func(o): return o.side != f.side).map(func(o): return o.name)
-		R.write_limbs(f, d, "hurt in a fight with %s" % ", ".join(PackedStringArray(foes.slice(0, 3))))
-		var extra: float = maxf(0.0, d.health() - f.hp / maxf(1.0, f.max_hp))
-		if f.out in ["dead", "down"]:
-			extra = d.health() + (0.3 if f.out == "dead" else 0.05)
-		if extra > 0.0:
-			R.apply_wounds(f, d, extra, real.mode == "spar")
-
-
 ## Writes a real fight's outcome back into the Season, once: each disciple's wounds, the beast's
-## wounds and broken parts, and a slain or fleeing beast.
+## wounds and broken parts, and a slain or fleeing beast. The journal keeps the same record, so a
+## loaded save comes out the same (bout_record.gd).
 func _apply_real() -> void:
 	if not is_real() or real.get("applied", false) or battle == null:
 		return
 	real["applied"] = true
 	battle.flow.arena.settle()
-	_sync_people()
-	Story.tell(sim, battle)
-	for d in real.engaged:
-		if is_instance_valid(d):
-			d.leave_fight()
-	var rb = real.get("beast")
-	var c = sim.get("combat") if sim != null else null
-	if c == null:
-		return
-	var kind: String = str(real.get("mode", "hunt"))
-	if kind != "hunt":
-		_apply_real_bout(c)
-		return
-	if rb == null or not is_instance_valid(rb):
-		return
-	c.reset_beast_battle()
-	var heroes: Array = []
-	for f in battle.fighters:
-		if f.kind != "disciple" or f.who == null or not is_instance_valid(f.who):
-			continue
-		var d = f.who
-		if f.side == "ally":
-			rb.attackers[d.id] = true
-			if f.dealt > 0.0:
-				rb.wounders[d.id] = float(rb.wounders.get(d.id, 0.0)) + f.dealt
-			heroes.append(d)
-	for f in battle.fighters:
-		if f.kind != "beast":
-			continue
-		var now: float = clampf(f.hp / maxf(1.0, f.max_hp), 0.0, 1.0)
-		var lost: float = maxf(0.0, float(rb.health()) - now)
-		rb.wounds["cut"] = float(rb.wounds.get("cut", 0.0)) + lost * float(rb.toughness)
-		R.write_beast_parts(f,rb,true)
-		c._get_encounter().process_severed(rb)
-		if f.out == "dead" and c.beast == rb:
-			for d in heroes:
-				rb.attackers[d.id] = true
-			c._slay_beast()
-		elif f.out == "fled" and (rb.state == "hunting" or rb.state == "fleeing"):
-			rb.break_away()
-			sim.log_event("The %s breaks away from the fight and runs for the way out!" % rb.beast_name, true)
-	if battle.result.get("winner", "") == "enemy":
-		sim.log_event("The %s beats back %s." % [rb.beast_name, ", ".join(PackedStringArray(battle.fighters.filter(func(f): return f.kind == "disciple").map(func(f): return f.name)))], true)
+	var rec := BoutRecord.take(sim, battle, real)
+	_journal("bout", [rec])
+	BoutRecord.apply(sim, rec)
 
 
-## Your duel or spar from the battle view: everyone's wounds, then the winner back to combat.gd.
-func _apply_real_bout(c) -> void:
-	var fight: Dictionary = real.get("fight", {})
-	if not fight.is_empty():
-		c.end_viewed_fight(fight, _player(), str(battle.result.get("winner", "none")))
+## Entries a loaded save replays in place of this fight (play_mode.gd _exec).
+func _journal(c: String, a: Array) -> void:
+	if sim != null and sim.get("mode") != null and sim.mode != null:
+		sim.mode._record(c, a)
+
+
+## The disciples' wounds so far, written back while the fight is still going.
+func _sync_people() -> void:
+	var rec := BoutRecord.sync(sim, battle)
+	_journal("bout_tick", [rec, str(real.get("mode", "hunt"))])
+	BoutRecord.apply_people(sim, rec, str(real.get("mode", "hunt")) == "spar")

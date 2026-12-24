@@ -7,6 +7,7 @@ const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
 const DisciplePortrait = preload("res://scripts/render/disciple_portrait.gd")
 const SwordArt = preload("res://scripts/items/sword_art.gd")
+const LimbCut = preload("res://scripts/render/limb_cut.gd")
 const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 
 const SHADER_CODE := """
@@ -14,12 +15,23 @@ shader_type canvas_item;
 uniform sampler2D palette : filter_nearest;
 uniform int row = 0;
 uniform float flash = 0.0;
+uniform sampler2D limb_mask : filter_nearest, hint_default_transparent;
+uniform vec4 limb_cut = vec4(0.0);
 void fragment() {
 	vec4 t = texture(TEXTURE, UV);
 	if (t.a < 0.5) { discard; }
+	float shade = 1.0;
+	if (limb_cut != vec4(0.0)) {
+		vec4 m = texture(limb_mask, UV);
+		int limb = int(m.r * 255.0 / 50.0 + 0.5);
+		if (m.a > 0.5 && limb > 0 && limb < 5 && limb_cut[limb - 1] > 0.5) {
+			if (m.g < 0.5) { discard; }
+			shade = 0.55;
+		}
+	}
 	int slot = int(floor(t.r * 255.0 / 16.0 + 0.01));
 	vec4 c = texelFetch(palette, ivec2(slot, row), 0);
-	COLOR = vec4(mix(c.rgb, vec3(1.0, 0.96, 0.9), flash), 1.0);
+	COLOR = vec4(mix(c.rgb * shade, vec3(1.0, 0.96, 0.9), flash), 1.0);
 }
 """
 
@@ -52,6 +64,7 @@ const DRILL_FPS := 2.2
 var attack_target = null        # who the playing attack is aimed at (the attacker steps in to reach them)
 var _recoil := Vector2.ZERO     # knockback from a blow, easing back to zero
 var _flash := 0.0               # white hit flash, 0..1
+var _limbs := Vector4.ZERO      # lost limbs, cut out by the shader
 var _sheet_pose := false        # the current pose is drawn from sheet frames, not squashed
 const ATTACK_PIVOT := Vector2(22, 60)
 var attack := ""                # the attack playing now, or ""
@@ -274,6 +287,7 @@ func _process(delta: float) -> void:
 		pose = "fight"
 	_sheet_pose = pose.begins_with("stance_") and has_attacks(_dir) and _attack_part("body").get("layout", {}).get("anims", {}).has(pose.substr(7))
 	_apply_pose()
+	_limbs = LimbCut.of(disciple)
 	_recoil = _recoil.lerp(Vector2.ZERO, minf(1.0, delta * 7.0))
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	position += _recoil
@@ -477,6 +491,11 @@ func _set_frame(sprite: Sprite2D, part: Dictionary, cell: Dictionary, offset: Ve
 	sprite.region_rect = Rect2(rect.position * Vector2(sz), rect.size * Vector2(sz))
 	sprite.flip_h = cell["flip"]
 	sprite.position = offset
+	var mat := sprite.material as ShaderMaterial
+	mat.set_shader_parameter("limb_cut", _limbs)
+	if _limbs != Vector4.ZERO:
+		# The attack sheets are laid out differently, so they have their own mask.
+		mat.set_shader_parameter("limb_mask", LimbCut.mask(_dir.path_join("attacks") if is_same(part, _attack_parts.get(part["name"])) else _dir))
 
 
 ## Only a real item in the hand can choose a sword attack.

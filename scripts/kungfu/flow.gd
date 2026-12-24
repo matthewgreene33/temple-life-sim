@@ -812,7 +812,8 @@ func do_trick(f, c: Dictionary) -> void:
 	var fill := _fill(f, foe)
 	var line := words(str(t.win if won else t.get("lose", t.win)), f, foe, fill)
 	var anim: String = t.anim if R.has_sword(f) or not t.has("bare_anim") else t.bare_anim
-	b.say(line, "trick", {"att": f.id, "def": foe.id if foe != null else 0, "anim": anim, "won": won, "trick": t.id, "speak": t.has("speak")})
+	b.say(line, "trick", {"att": f.id, "def": foe.id if foe != null else 0, "anim": anim, "won": won, "trick": t.id, "speak": t.has("speak"),
+		"heave": not won and t["do"].has("send_thing")})      # the furniture is struck and stays put
 	moment(float(t.get("story", 0)) * (1.0 if won else 0.5), line, [f, foe])
 	if t.has("dirty"):
 		f.dirty += 1
@@ -1702,6 +1703,7 @@ func answer(def, a: Dictionary, r: Dictionary) -> float:
 		line = "%s waits for the real blow. That was the real blow. " % def.name + line
 	b.say(line, "answer", {"att": def.id, "def": att.id, "target": def.id, "anim": anim, "won": won, "miss": won and x.take <= 0.0,
 		"speak": row.has("speak") or voice.has("line"), "feint": feint, "called": called,
+		"heave": not won and row.get("do", {}).has("shield_thing"),
 		"foe_anim": str(a.tech.get("anim", "")) if a.get("tech") != null else ""})
 	moment(story, line, [def, att])
 	if row.get("id", "") == "spring_trap":

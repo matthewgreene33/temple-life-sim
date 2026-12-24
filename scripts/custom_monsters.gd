@@ -169,27 +169,75 @@ static func injury_texture(art: String, keys: Array) -> Texture2D:
 	var size := Vector2i(int(data["size"][0]), int(data["size"][1]))
 	if size != Vector2i(original.texture.get_width(), original.texture.get_height()):
 		return original.texture
+	var made := _compose(path.get_base_dir(), data, size, keys)
+	return original.texture if made.is_empty() else ImageTexture.create_from_image(made.albedo)
+
+
+## The same for the battle view's depth frames (injuries/battle3d.json, render_injuries.py):
+## {albedo, depth} with the severed limbs gone, or {} when there is nothing to change.
+static func injury_battle(art: String, keys: Array) -> Dictionary:
+	if keys.is_empty():
+		return {}
+	var id := "%s|%s" % [art, ",".join(PackedStringArray(keys))]
+	if _battle_cache.has(id):
+		return _battle_cache[id]
+	var base := art if art.begins_with("res://") or art.begins_with("user://") else "user://" + art
+	var path := base.path_join("injuries").path_join("battle3d.json")
+	var out := {}
+	if FileAccess.file_exists(path):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if data is Dictionary and data.has("size") and data.has("layers") and keys.any(func(k): return k in data.get("parts", [])):
+			var made := _compose(path.get_base_dir(), data, Vector2i(int(data["size"][0]), int(data["size"][1])), keys)
+			if not made.is_empty():
+				out = {"albedo": ImageTexture.create_from_image(made.albedo), "depth": ImageTexture.create_from_image(made.depth)}
+	_battle_cache[id] = out
+	return out
+
+
+static var _battle_cache := {}
+
+
+## Draws every layer that isn't part of a severed limb, back to front. {albedo, depth?} images.
+static func _compose(dir: String, data: Dictionary, size: Vector2i, keys: Array) -> Dictionary:
 	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var depth: Image = null
 	for layer in data.layers:
 		if layer.part in keys:
 			continue
-		var file: String = path.get_base_dir().path_join(str(layer.file))
-		var source: Image = null
-		if file.begins_with("res://") and ResourceLoader.exists(file):
-			var tex: Texture2D = load(file)
-			source = tex.get_image()
-			if source != null and source.is_compressed():
-				source.decompress()
-		elif FileAccess.file_exists(file):
-			source = Image.load_from_file(ProjectSettings.globalize_path(file))
-		if source == null or source.is_empty():
-			return original.texture
-		source.convert(Image.FORMAT_RGBA8)
+		var source := _layer_image(dir.path_join(str(layer.file)))
+		if source == null:
+			return {}
 		var dest := Vector2i(int(layer.offset[0]), int(layer.offset[1]))
 		img.blit_rect_mask(source, source, Rect2i(Vector2i.ZERO, source.get_size()), dest)
-	return ImageTexture.create_from_image(img)
+		if layer.has("depth"):
+			var d := _layer_image(dir.path_join(str(layer.depth)))
+			if d == null:
+				return {}
+			if depth == null:
+				depth = Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+			depth.blit_rect_mask(d, source, Rect2i(Vector2i.ZERO, source.get_size()), dest)
+	return {"albedo": img, "depth": depth}
 
 
+static func _layer_image(file: String) -> Image:
+	var source: Image = null
+	if file.begins_with("res://") and ResourceLoader.exists(file):
+		var tex: Texture2D = load(file)
+		source = tex.get_image()
+		if source != null and source.is_compressed():
+			source.decompress()
+	elif FileAccess.file_exists(file):
+		source = Image.load_from_file(ProjectSettings.globalize_path(file))
+	if source == null or source.is_empty():
+		return null
+	source.convert(Image.FORMAT_RGBA8)
+	return source
+
+
+## A region belongs to a particular actual SDF surface, not a proportional
+## guess over the sprite's bounding box. A missing region means that surface
+## is occluded at this pose. Other species can continue to use the legacy aim
+## zones until their art exporter supplies anatomical data.
 static var _injury_data := {}
 
 

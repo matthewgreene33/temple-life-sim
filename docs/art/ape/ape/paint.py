@@ -224,7 +224,7 @@ def render(s=None, facing='battle', pitch=None, with_depth=False):
             if own == 'fur':
                 p['pamp'] *= .35
     c = engine.capture(model['prims'], FACINGS[facing], SIZE, PIVOT, SCALE, pitch)
-    cov = c['cov']
+    cov, cam = c['cov'], c['cam']       # cam: also for a body drawn without its clothes (render_injuries.py)
     c['frame'] = s['frame']
     names = np.array(model['owner'] + [''])
     pid = np.clip(c['pid'], -1, len(names) - 1)

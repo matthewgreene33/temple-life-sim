@@ -14,6 +14,9 @@ const TempleDiorama = preload("res://scripts/render/temple_diorama.gd")
 const DayNightCycle = preload("res://scripts/render/day_night_cycle.gd")
 const HD2DEnvironment = preload("res://scripts/render/hd2d_environment.gd")
 const HD2DCamera = preload("res://scripts/render/hd2d_camera.gd")
+const LimbCut := preload("res://scripts/render/limb_cut.gd")
+const SightFade = preload("res://scripts/render/sight_fade.gd")
+const BattleFighter = preload("res://scripts/battle/battle_fighter_3d.gd")
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const BeastLook = preload("res://scripts/render/beast_look.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
@@ -57,6 +60,8 @@ var battle_yaw := 0.0          # which side the camera looks from (0: from the s
 var battle_distance := 9.0
 var battle_hide_radius := 2.5
 var battle_actor_ids := {}
+var sight_fade = SightFade.new()
+var _fight_light: OmniLight3D      # a little light on a fight after dark, so it can be followed
 var battle_beast = null
 var _normal_pitch := -1.0
 
@@ -215,6 +220,8 @@ func _process(delta: float) -> void:
 	_sync_animals()
 	_sync_beast()
 	_sync_roofs(delta)
+	_sync_sight(delta)
+	_sync_fight_light()
 	if beats_overlay != null:
 		beats_overlay.queue_redraw()
 
@@ -274,6 +281,47 @@ func _sync_camera(snap: bool) -> void:
 		rig.attributes.dof_blur_far_distance = rig.distance * lerpf(1.5, 2.5, low) + low * 6.0
 		rig.attributes.dof_blur_far_transition = rig.distance * lerpf(0.8, 2.0, low) + low * 10.0
 	_sync_walls()
+
+
+## At night the fighters were dark shapes on dark ground: a soft lamp over the fight, only then.
+func _sync_fight_light() -> void:
+	var dark := battle_focus != null and sun != null and sun.light_energy < 0.5
+	if not dark:
+		if _fight_light != null:
+			_fight_light.visible = false
+		return
+	if _fight_light == null:
+		_fight_light = OmniLight3D.new()
+		_fight_light.light_color = Color(1.0, 0.88, 0.7)
+		_fight_light.omni_range = 11.0
+		_fight_light.omni_attenuation = 0.8
+		vp.add_child(_fight_light)
+	_fight_light.visible = true
+	_fight_light.light_energy = 1.6 * clampf((0.5 - sun.light_energy) * 3.0, 0.0, 1.0)
+	var y := deg_to_rad(battle_yaw)
+	_fight_light.position = battle_focus + Vector3(sin(y) * 2.5, 3.0, cos(y) * 2.5)
+
+
+## A fight on screen is never hidden by scenery (sight_fade.gd).
+func _sync_sight(delta: float) -> void:
+	var near := INF
+	var far := -INF
+	if battle_focus != null and rig != null and rig.camera != null:
+		var cam: Camera3D = rig.camera
+		var ahead := -cam.global_transform.basis.z
+		for n in vp.get_children():
+			if n.get_script() == BattleFighter and n.visible and n.out != "fled":
+				var depth: float = (n.global_position - cam.global_position).dot(ahead)
+				near = minf(near, depth)
+				far = maxf(far, depth)
+	if near == INF:
+		sight_fade.restore()
+		return
+	var tall: Array = [halls, land, diorama.focus_node if diorama != null else null]
+	for c in vp.get_children():
+		if c.get_script() != null and str(c.get_script().resource_path).ends_with("temple_foliage.gd"):
+			tall.append(c)
+	sight_fade.update(delta, near, far, tall, [diorama], diorama.wall_material if diorama != null else null)
 
 
 ## Tells the walls which way the camera looks from, so the sides facing it fade.
@@ -342,6 +390,9 @@ func _sync_people(_delta: float) -> void:
 			DiscipleLook.apply(e["sprite"], look)
 			e["look_hash"] = h
 		var s = e["sprite"]     # LayeredSprite3D
+		var cut := LimbCut.of(d)
+		if cut != Vector4.ZERO or s.limb_cut != Vector4.ZERO:
+			s.set_limbs(cut, LimbCut.mask("%s/%s" % [DiscipleLook.ART_DIR, look["body"]]))
 		var gone: bool = bool(d.get("gone")) if d.get("gone") != null else false
 		s.visible = d.is_visible_in_tree() and not gone
 		if not s.visible:

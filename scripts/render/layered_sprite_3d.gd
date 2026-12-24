@@ -51,6 +51,8 @@ var lean := 0.0:
 ## worked out from it and the camera every frame, so a person walking north shows their back
 ## to a camera looking north and their front to one looking south.
 var world_dir := Vector3.ZERO
+var limb_cut := Vector4.ZERO     # lost limbs (see LimbCut), set with set_limbs()
+var limb_mask: Texture2D
 var cast_shadows := true
 var flat_stretch := 0.0      # above 0: the picture lies on the ground (lie_flat)
 var flat_lift := 0.0
@@ -248,6 +250,15 @@ func set_layer_visible(layer_name: String, on: bool) -> void:
 		bake()
 	else:
 		(l["mesh"] as MeshInstance3D).visible = on
+
+
+## Takes lost limbs off the drawn figure.
+func set_limbs(cut: Vector4, mask: Texture2D) -> void:
+	if cut == limb_cut and mask == limb_mask:
+		return
+	limb_cut = cut
+	limb_mask = mask
+	_refresh_materials()
 
 
 ## Recolours every layer at once with one palette (statue, ghost, ink-wash).
@@ -456,3 +467,5 @@ func _refresh_materials() -> void:
 		m.set_shader_parameter("lean", lean)
 		m.set_shader_parameter("billboard_y", lean > 0.0)   # lean 0: the node faces the camera itself
 		m.set_shader_parameter("fold_floor", true)
+		m.set_shader_parameter("limb_mask", limb_mask)
+		m.set_shader_parameter("limb_cut", limb_cut if limb_mask != null else Vector4.ZERO)
