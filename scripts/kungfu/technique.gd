@@ -7,6 +7,7 @@ extends RefCounted
 ## pool comes only from the Season's seed and the style, so it needs no saving.
 
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
+const Stats = preload("res://scripts/kungfu/tech_stats.gd")
 const POOL := 12
 ## The tier of each technique in a school's pool: 黃 Yellow, 玄 Mystic, 地 Earth, 天 Heaven. The last
 ## two are one Mystic and one Heaven, in either order, so a school's best may be a fist or a blade.
@@ -51,7 +52,7 @@ static func build(stance: String, step: String, strike: String, qi: String, flaw
 		"blade": sk.hands == "blade", "tags": tags, "anim": sk.anim, "stance_anim": st.anim,
 		"cost": roundf(100.0 + float(sd.get("cost", 0)) + float(q.cost)),
 		"dmg": float(sk.dmg) * float(sk.get("hits", 1)) * (1.0 + float(holds.get("dmg", 0)) + float(sd.get("dmg", 0)) + float(q.get("do", {}).get("dmg", 0))),
-		"aim": float(holds.get("aim", 0)) + float(sd.get("aim", 0)) + float(sk.get("point", 0)),
+		"aim": float(holds.get("aim", 0)) + float(sd.get("aim", 0)) + float(sk.get("point", 0)) + float(q.get("do", {}).get("aim", 0)),
 		"dash": float(sp.dash), "element": str(q.get("element", "")),
 	}
 
@@ -244,16 +245,11 @@ static func of_blade(bd, who: int) -> Array:
 	return out
 
 
-## One line that says what the pieces say.
-static func describe(t: Dictionary, show_flaw := true) -> String:
-	var q := Data.row("qi", t.qi)
-	var s := "%s stance, %s, %s. It %s the %s." % [Data.row("stances", t.stance).name, Data.row("stances", t.stance).text,
-		Data.row("steps", t.step).text, Data.row("strikes", t.strike).verb, Data.row("strikes", t.strike).aim]
-	if t.qi != "none":
-		s += " " + str(q.text).capitalize().left(1) + str(q.text).substr(1) + "."
-	var secret := secrets_text(t)
-	if secret != "":
-		s += " Secret: %s." % secret
-	if show_flaw:
-		s += " Its flaw: %s." % Data.row("flaws", t.flaw).text
-	return s
+## What it does in a fight, then how it looks.
+static func describe(t: Dictionary) -> String:
+	return Stats.card(t).text + "\n" + look(t)
+
+
+static func look(t: Dictionary) -> String:
+	var line := "%s stance, %s, %s." % [Data.row("stances", t.stance).name, Data.row("stances", t.stance).text, Data.row("steps", t.step).text]
+	return line if t.qi == "none" else line + " " + str(Data.row("qi", t.qi).text).left(1).to_upper() + str(Data.row("qi", t.qi).text).substr(1) + "."

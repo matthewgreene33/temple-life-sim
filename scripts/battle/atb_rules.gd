@@ -211,6 +211,7 @@ class Fighter:
 	var warding = null
 	var lured_by = null
 	var openings: Array = []   # {grade, group, text, seen, tech}
+	var conditions := {}       # what techniques have done to them (tech_stats.gd): {name: {turns, power}}
 	var status := {}           # blind, veil, wet, trap, bait, ward, matador...
 	var school := ""
 	var style_name := ""
