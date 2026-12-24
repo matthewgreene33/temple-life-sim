@@ -91,6 +91,7 @@ const SOURCE_TYPES := {
 
 # ---------------------------------------------------------------- tuning
 
+const DORM_VENT_RATE := 0.15
 const GONG_TILES := 6             # burning tiles before the alarm gong calls the whole temple
 const SMOKE_HAZE := 0.12
 const SMOKE_THICK := 0.4
@@ -298,6 +299,11 @@ func _setup_sources() -> void:
 		if map.rooms.has(id):
 			var r: Rect2i = map.rooms[id]["rect"]
 			vents.append({"tile": Vector2i(r.end.x - 3, r.end.y - 3) if id == "refectory" else r.get_center(), "rate": 0.05, "open": true})
+	# And one over each dormitory, or the unflued braziers fill it every cold night.
+	if bool(_prop(sim, "fire_buckets_enabled", false)):
+		for id in ["west_dorm", "east_dorm"]:
+			if map.rooms.has(id):
+				vents.append({"tile": map.rooms[id]["rect"].get_center(), "rate": DORM_VENT_RATE, "open": true})
 
 
 # ---------------------------------------------------------------- public builders
