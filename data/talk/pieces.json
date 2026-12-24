@@ -1120,6 +1120,93 @@
     "That is braver than it sounds. Or more foolish.",
     "Now I have to think what I would do."
    ]
+  },
+  {
+   "id": "no_idea",
+   "label": "I don't know about that",
+   "words": "I do not know.",
+   "about": {
+    "last_night": [
+     "I do not know where {who} was last night. I did not see them",
+     "Last night? I did not see {who}, so I cannot say"
+    ],
+    "seen": [
+     "I have seen {who} do nothing worth telling",
+     "I do not know what {who} do these days. I saw nothing"
+    ],
+    "where": [
+     "I do not know where {who} {is} now",
+     "{who} {is} not here, and nobody told me where"
+    ],
+    "secrets": [
+     "If {who} hide something, they hide it from me too",
+     "I know of nothing {who} {is} hiding"
+    ],
+    "health": [
+     "I cannot see {who} from here, so I do not know how they are"
+    ],
+    "think_me": [
+     "{who} never told me what they think of you"
+    ],
+    "likes": [
+     "I never asked {who} what they like"
+    ],
+    "wants": [
+     "{who} never told me what they want"
+    ],
+    "loves": [
+     "I know nothing about the heart of {who}"
+    ],
+    "work": [
+     "I did not see if {who} finished their work"
+    ],
+    "place": [
+     "I know of nothing that happened there",
+     "If something happened there, nobody told me"
+    ],
+    "item": [
+     "I do not know who has it",
+     "I have not seen it in any hand"
+    ],
+    "claim": [
+     "I do not know if that is so. I did not see it",
+     "I cannot say yes or no. I was not there"
+    ],
+    "": [
+     "About {who}, this I do not know",
+     "I do not know {who} well enough to say"
+    ]
+   }
+  },
+  {
+   "id": "wont_say",
+   "label": "I know, but I will not say",
+   "words": "I know something, but I will not say it.",
+   "about": {
+    "": [
+     "There is something about {who}, but I will not say it to you",
+     "I know a thing about {who}. It is not mine to give away",
+     "I will not talk about {who} behind their back"
+    ]
+   }
+  },
+  {
+   "id": "only_wondered",
+   "label": "I only wondered",
+   "words": "There is no story behind it. I only wondered.",
+   "also": [
+    "Nothing happened that I know of. I was only thinking aloud.",
+    "No reason. My head makes questions when it is bored."
+   ]
+  },
+  {
+   "id": "all_i_know",
+   "label": "That is all I know",
+   "words": "That is all I know.",
+   "also": [
+    "There is no more. That was the whole story.",
+    "I have told you everything I have."
+   ]
   }
  ],
  "reasons": [
@@ -1981,6 +2068,13 @@
    "label": "why",
    "on": "line",
    "words": "Why?",
+   "you": ""
+  },
+  {
+   "id": "what_happened",
+   "label": "what happened",
+   "on": "line",
+   "words": "What happened? Tell me plainly.",
    "you": ""
   },
   {

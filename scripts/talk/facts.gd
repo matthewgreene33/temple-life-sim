@@ -238,6 +238,11 @@ func _awake(p) -> String:
 	return ""
 
 
+## Did p sleep in the same room last night, and see whether the other bed was empty?
+func shared_room(p, who) -> bool:
+	return p != who and p.dorm == who.dorm and not _out_last_night(p)
+
+
 func _out_last_night(p) -> bool:
 	var dawn: float = float(sim.day() - 1) * 1440.0 + 300.0
 	return sim.word.incidents.any(func(i): return i.culprit == p.id and float(i.t) > dawn - 420.0 and float(i.t) < dawn)
@@ -391,6 +396,8 @@ func _knows(p, c: Dictionary) -> float:
 		return 0.0
 	if who == p:
 		return _about_self(p, c)
+	if str(c.get("key", "")) == "me:%d:last_night" % who.id and shared_room(p, who):
+		return _about_self(who, c)   # the bed beside theirs was full or empty
 	match c.p:
 		"did", "fact":
 			if _saw(p, c):

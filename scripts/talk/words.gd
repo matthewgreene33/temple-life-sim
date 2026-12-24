@@ -97,10 +97,27 @@ func place(id: String) -> String:
 	return n if n.begins_with("the ") else "the " + n.trim_prefix("The ")
 
 
+## "I do not know where Lin Tao was last night. Ask Li Kai, they sleep in the same room."
+func _about_on(c: Dictionary, row: Dictionary, sp, li) -> String:
+	var on: Dictionary = c.on
+	var id: int = int(on.get("who", -1))
+	var who := name(id, sp, li) if id >= 0 else "that"
+	if li != null and id == li.id:
+		who = "you"
+	var rows: Array = row.about.get(on.get("ask", ""), row.about[""])
+	var text: String = str(rows[0]) if _speaking == 0 else _pick(rows, [sp.id if sp != null else 0, id, on.get("ask", "")])
+	text = cap(text.replace("{who}", who).replace("{is}", "are" if who == "you" else "is"))
+	if c.has("lead"):
+		text += ". Ask %s, they %s" % [name(int(c.lead.who), sp, li), {"room": "sleep in the same room", "job": "work together"}[c.lead.by]]
+	return text
+
+
 ## One statement as a clause with no full stop: "Pang stole from you last night".
 func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 	if c.p == "stock":
 		var row := Data.row("stock", c.what)
+		if c.has("on"):
+			return _about_on(c, row, sp, li)
 		if _speaking == 0:
 			return str(row.words).trim_suffix(".")
 		return _pick([row.words] + row.get("also", []), [sp.id if sp != null else 0, li.id if li != null else 0, c.what]).trim_suffix(".")

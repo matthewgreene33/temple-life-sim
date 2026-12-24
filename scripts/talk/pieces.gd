@@ -510,6 +510,15 @@ func _claims(intent: String, s: String, sp, li, target: Dictionary) -> Array:
 		var v: Dictionary = c.duplicate()
 		var shown: Dictionary = words._flat(v)
 		rows.append([words.cap(words.clause(shown, sp, li)), v])
+	if intent == "inform" and target.get("i", "") in ["ask", "check", "interrogate"]:
+		for what in ["no_idea", "wont_say"]:
+			var v: Dictionary = sim.conversations.answers.about_that(what, sp, li, target)
+			if v.has("on"):
+				rows.append([words.cap(words.clause(v, sp, li)), v])
+				if v.has("lead"):
+					var plain: Dictionary = v.duplicate()
+					plain.erase("lead")
+					rows.append([words.cap(words.clause(plain, sp, li)), plain])
 	if intent == "inform" or (intent == "deny" and s == "claim"):
 		for r in Data.rows("stock"):
 			if not target.is_empty():
