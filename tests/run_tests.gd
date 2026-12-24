@@ -13,11 +13,22 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var filters: Array[String] = []
+	var shard := 0
+	var shards := 1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--filter="):
 			filters.append(a.trim_prefix("--filter="))
+		if a.begins_with("--shard="):   # --shard=0/4 runs the first quarter
+			shard = int(a.trim_prefix("--shard=").get_slice("/", 0))
+			shards = maxi(1, int(a.get_slice("/", 1)))
 	var files := _find_tests(TEST_DIR)
 	files.sort()
+	if shards > 1:   # every shards-th file, so the slow ones are spread out
+		var mine: Array = []
+		for i in files.size():
+			if i % shards == shard:
+				mine.append(files[i])
+		files = mine
 	var passed := 0
 	var failed: Array = []
 	var t0 := Time.get_ticks_msec()

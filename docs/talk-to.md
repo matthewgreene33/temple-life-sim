@@ -65,6 +65,10 @@ A subject is a topic or object (`"frogs"`), a person (`{"who": 3}`), something o
 
 An event starts when the game calls `news.happened()`. The people nearby saw it, and others learn of it by being told. After a day everybody has heard. Where somebody was is a fact, and saying otherwise is a lie. Whose fault it was is an opinion.
 
+What happened, who did it and who saw it are facts as well: the `tell`, `who` and `witness` thoughts. `news.fact()` says whether one is so *as far as that person knows*. Somebody who was told the wrong winner repeats it in good faith, until a witness corrects them. Asked about something they missed, people name a witness or say they only heard. In the window, "Talk about something that happened" is a shorter way to the same `chat` and `ask` lines.
+
+Once a talk is about an event, later lines call it "it". The log keeps the full name.
+
 ## A plan
 
 "Plan something together" is an ordinary line with a plan, a time and who does what. The rows are `plans` in `pieces.json`, and `do` says how each is carried out in `ventures.gd`.
@@ -109,7 +113,7 @@ Saves replay the player's input. Each spoken line is stored in the journal, and 
 
 - **A new subject:** add a row to `subjects` in `small_talk.json`, and list the pieces that suit it. Every other piece still works with it.
 - **A new piece of small talk:** add a row to `is`, `does`, `did`, `want` or `cause`. It then works with every subject.
-- **A new kind of event:** add a row to `events`, and call `conversations.news.happened()` where it happens.
+- **A new kind of event:** add a row to `events`, and call `conversations.news.happened()` where it happens. `say` holds what happened, what it looked like (after "looked like") and what came after. `key` is for events somebody wins or does. A moment the Season records with `add_moment()` only needs a line in `SEASON` in `news.gd`; `{text}` stands for the Season's own sentence.
 
 - **A new phrasing:** add it to `words.json`, under `lines` for an intent, or under `also` for a small fixed phrase. `*` stands for the part that changes. The phrase unsaid for the longest is picked, so more rows mean fewer repeats.
 - **Plain menus, funny sentences:** a `label` is what a menu shows. It says in ordinary English what the choice does. The broken-translation voice belongs in `words`, `said` and `words.json`, which are what people say. Menus and the log write claims with `words.plain_clause()`, not `clause()`. Each intent has a `hint`, one line on what it does.

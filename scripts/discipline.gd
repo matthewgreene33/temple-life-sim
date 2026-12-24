@@ -978,6 +978,7 @@ func _hold_hearing(cs: Dictionary) -> void:
 			stats["wrongful"] += 1
 		if j != null:
 			j.say(pick("judge_guilty"))
+		sim.conversations.news.happened("guilty", [accused.id], accused.tile, str(cs["charge_text"]))
 		sim.log_event("[b]GUILTY.[/b] %s is found guilty of %s.%s" % [sim.link(accused), cs["charge_text"], "" if truly_guilty else " (They did not do it.)"], true)
 		if not truly_guilty:
 			sim.log_event("An innocent is punished. %s" % ("The real thief smiles." if not rec.is_empty() else "The liar is pleased."), false)
@@ -1001,6 +1002,7 @@ func _hold_hearing(cs: Dictionary) -> void:
 		stats["acquitted"] += 1
 		if j != null:
 			j.say(pick("judge_free"))
+		sim.conversations.news.happened("cleared", [accused.id], accused.tile, str(cs["charge_text"]))
 		sim.log_event("[b]NOT GUILTY.[/b] %s walks free.%s" % [sim.link(accused), " (They did it.)" if truly_guilty else ""], true)
 		ledger[accused.id]["status"] = "cleared"
 		accuser.face -= 0.2
@@ -1148,6 +1150,7 @@ func _expel(d) -> Array:
 	ledger[d.id]["status"] = "expelled"
 	stats["expelled"] += 1
 	d.say(pick("expelled"))
+	sim.conversations.news.happened("expelled", [d.id], d.tile)
 	sim.log_event("[b]%s is expelled.[/b] They walk down the mountain with a small bundle, and the gate closes." % sim.link(d), true)
 	_vanish(d)
 	_update_ledger_notice()

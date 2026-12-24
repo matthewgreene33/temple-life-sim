@@ -545,6 +545,7 @@ func _finish() -> void:
 		"state": journey["state"], "bonds": journey["bonds"], "loss": journey["loss"]}
 	if sim.social_threads_enabled:
 		sim.conversations.threads.note_return(returning, report)
+	sim.conversations.news.happened("escort", ids, sim.season.GATE, "the " + str(route["road"]))
 	sim.season.add_moment("The escort on %s. %s" % [route["road"], story], 0.95 if int(journey["loss"]) >= 0 else 0.65, "escort", ids.duplicate())
 	journey = {}
 	next_offer = sim.day() + 2

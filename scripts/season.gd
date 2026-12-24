@@ -324,6 +324,7 @@ func _fire_minute() -> void:
 		if not f["found"] and (i > 0.15 or _awake_in(room)):
 			f["found"] = true
 			sim.log_event("[color=#ff9050][b]FIRE![/b][/color] Smoke pours from the %s! Somebody beats the alarm gong." % sim.map.room_name(room), true)
+			sim.conversations.news.happened("fire", [], sim.map.rooms[room].rect.get_center(), "", room)
 			add_moment("Fire broke out in the %s." % sim.map.room_name(room), 0.7, "fire", [])
 		for d in sim.cast:
 			if sim.map.room_at(d.tile) == room and not d.is_down():
@@ -332,6 +333,7 @@ func _fire_minute() -> void:
 			fires.erase(room)
 			burned[room] = true
 			sim.log_event("[color=#ff6030][b]The %s burns to the ground.[/b][/color]" % sim.map.room_name(room), true)
+			sim.conversations.news.happened("burned", [], sim.map.rooms[room].rect.get_center(), "", room)
 			add_moment("The %s burned to the ground." % sim.map.room_name(room), 0.9, "fire", [])
 			if room == "buddha_hall" or burned.size() >= 2:
 				end_season("ruin", "fire", f["culprit"])
@@ -511,6 +513,8 @@ func end_season(kind: String, cause: String, blame: String) -> void:
 
 func add_moment(text: String, weight: float, kind: String, who: Array) -> void:
 	moments.append({"day": sim.day(), "time": sim.minute_of_day(), "text": text, "weight": weight, "kind": kind, "who": who})
+	if sim.get("conversations") != null:
+		sim.conversations.news.from_season(kind, who, text)
 
 
 func chronicle_data() -> Dictionary:

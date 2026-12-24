@@ -12,6 +12,8 @@ extends RefCounted
 const Why = preload("res://scripts/why/why.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Small = preload("res://scripts/talk/small_talk.gd")
+const News = preload("res://scripts/talk/news.gd")
+const PLAIN_THERE := ["saw", "close", "middle", "slept", "missed", "heard", "went"]   # fits any event
 const PLEASED := ["liked", "agrees", "injoke", "convinced", "crush"]
 const UPSET := ["caught", "not_there", "insulted", "overstep", "misquoted", "innocent", "seen_through", "differs"]
 const SWAY := 0.12       # how far one remark moves somebody's taste when they had none
@@ -94,6 +96,7 @@ func lean(p, s, th: Dictionary) -> float:
 	var fond := fondness(p, s)
 	var v := grain * 0.35
 	match str(th.k):
+		"tell", "who", "witness": return 0.9 * _news().fact(p, s, th)
 		"is":
 			var q := Small.piece("is", th.v)
 			if Small.is_person(s) and q.has("trait"):
@@ -168,7 +171,7 @@ func _ideas(p, sp, subj, kind := "") -> Array:
 	var row: Dictionary = _small().row_of(subj)
 	var k := Small.key(subj)
 	var out := []
-	var fits: Array = Small.kinds(subj, p)
+	var fits: Array = _small().kinds(subj, p)
 	if kind != "":
 		fits = fits.filter(func(f): return f == kind)
 	elif Small.is_event(subj) and not row_bad(subj):
@@ -180,10 +183,19 @@ func _ideas(p, sp, subj, kind := "") -> Array:
 			var all: Array = _small().pieces(f, subj, p)
 			for i in (3 if known.is_empty() else 1):
 				list.append(_any(all, [p.id, k, f, i])[1])
-			if Small.is_person(subj) or f == "there":
+			if f == "there":
+				list = known + PLAIN_THERE   # nobody runs away from a compliment
+			elif Small.is_person(subj):
 				list = all.map(func(r): return r[1])
 			for v in list:
 				out.append({"k": f, "v": v})
+		elif f == "tell":
+			for r in Small.rows("tell"):
+				out.append({"k": f, "v": r.id})
+		elif f in Small.NAMES:
+			for t in _news().names_for(p, subj, f):
+				if f == "who" or int(t.who) != sp.id:
+					out.append({"k": f, "thing": t})
 		elif f == "blame":
 			for t in _news().suspects(p, subj):
 				out.append({"k": f, "thing": t})
@@ -220,6 +232,8 @@ func thought(p, sp, subj, s: Dictionary, kind := "", good := 0) -> Dictionary:
 	var turn: int = s.get("log", []).size()
 	for th in _ideas(p, sp, subj, kind):
 		var l := lean(p, subj, th)
+		if th.k in News.FACTS and l <= 0.0:
+			continue
 		if l < 0.0 and (kind == "" or not th.k in ["did", "does", "like"] or th.k == "there"):   # asked outright, they take the nearest thing
 			if th.k in ["did", "does", "like", "there", "blame"]:
 				continue   # nobody starts about what did not happen
@@ -233,6 +247,9 @@ func thought(p, sp, subj, s: Dictionary, kind := "", good := 0) -> Dictionary:
 			continue
 		var score := (absf(l) if kind == "" else l if not th.has("not") else -l) * 0.6 + _grain([p.id, Small.key(subj), Small.sig(th), sim.day(), turn]) * 0.5 - (0.45 if th.has("not") else 0.0)
 		score += {"there": 0.3, "blame": 0.2, "does": 0.25, "did": 0.2, "like": 0.12, "want": 0.1}.get(th.k, 0.0) * (0.5 + p.tv("imagination"))
+		if th.k in News.FACTS:
+			# The news comes first, but not to somebody who stood next to it.
+			score += -0.5 if _news().saw(sp, subj) and kind == "" else {"tell": (0.55 if kind == "" else 1.5) if th.get("v", "") == "what" else 0.3, "who": 0.4, "witness": 0.0}[th.k]
 		if score > top:
 			top = score
 			best = th
@@ -276,11 +293,13 @@ func _cause(p, sp, feeling: String, s: Dictionary) -> Dictionary:
 ## Their true answer to a question about a subject, as an idea. {} when they have nothing to say.
 func answer(p, sp, t: Dictionary, s: Dictionary) -> Dictionary:
 	var subj = Small.topic_subject(t)
-	if Small.is_person(subj) and int(subj.who) == p.id and not t.ask in Small.kinds(subj, p):
+	if Small.is_person(subj) and int(subj.who) == p.id and not t.ask in _small().kinds(subj, p):
 		return {}
 	var th := {}
 	if Small.is_event(subj) and not _news().knows(p, subj):
 		return {"i": "chat", "subject": subj, "think": {"k": "there", "v": "missed"}}
+	if t.ask in News.FACTS:
+		return _fact_answer(p, sp, t, subj, s)
 	if t.ask == "better" and t.get("thing") == null:
 		# What is better than frogs? Something they love, or nothing at all.
 		var love: Array = p.mind.favorite_topics().filter(func(x): return Small.is_taste(x) and x != Small.key(subj))
@@ -305,6 +324,28 @@ func answer(p, sp, t: Dictionary, s: Dictionary) -> Dictionary:
 					th["not"] = true
 				elif t.ask == "did" and _grain([p.id, th.v, "where"]) > -0.4:
 					th.place = _any(Data.file("play").places, [p.id, Small.key(subj), th.v]).id
+	return {"i": "chat", "subject": subj, "think": th} if not th.is_empty() else {}
+
+
+## What they know about what happened, or who to ask instead, or that they were not there.
+func _fact_answer(p, sp, t: Dictionary, subj, s: Dictionary) -> Dictionary:
+	var th := {"k": t.ask}
+	if t.get("with") != null:
+		th.v = t.with
+	if t.get("thing") != null:
+		th.thing = t.thing
+	if th.size() > 1:
+		var so: int = _news().fact(p, subj, th)
+		if so < 0:
+			th["not"] = true
+		elif so == 0:
+			th = {}
+	else:
+		th = thought(p, sp, subj, s, t.ask)
+	if th.is_empty() and t.ask != "witness":
+		th = thought(p, sp, subj, s, "witness")
+	if th.is_empty() and not _news().saw(p, subj):
+		th = {"k": "there", "v": "heard"}
 	return {"i": "chat", "subject": subj, "think": th} if not th.is_empty() else {}
 
 
@@ -346,11 +387,13 @@ func question(subj, sp, li, s: Dictionary, nth := 0) -> Dictionary:
 	var k := Small.key(subj)
 	var turn: int = s.get("log", []).size()
 	var list := []
-	for kind in Small.kinds(subj, li):
+	for kind in _small().kinds(subj, li):
 		if kind == "there" and li.id in _news().event(subj).get("who", []):
 			continue   # they were in the middle of it
 		if kind == "blame" and not row_bad(subj):
 			continue
+		if kind in News.FACTS and (_news().saw(sp, subj) or kind == "who" and not _news().credit(sp, subj).is_empty()):
+			continue   # they know that already
 		var open: Dictionary = base.duplicate()
 		open.ask = kind
 		list.append(open)
@@ -514,9 +557,12 @@ func hear(sp, li, d: Dictionary, ctx: Dictionary, rec: Dictionary) -> void:
 	var first: bool = notes.day != sim.day()
 	notes.day = sim.day()
 	var loves: bool = Small.is_taste(s) and li.mind.loves(s)
-	if Small.is_event(s):
-		var told: bool = _news().learn(li, s, sp)
-		ctx.news = told and d.i == "chat"
+	if Small.is_event(s) and d.i == "chat":   # a question about it tells them nothing yet
+		var th: Dictionary = d.get("think", {})
+		if th.get("k", "") in News.FACTS:
+			ctx.fact = _news().fact(li, s, th)
+		if not (th.get("k", "") == "tell" and th.get("not", false)):
+			ctx.news = _news().learn(li, s, sp)
 	if d.i == "ask":
 		# Somebody who asks about the thing you love is good company, and asking twice is not only manners.
 		_notes(sp, li.id, s).get_or_add("asks", []).append(_question_key(d.topic))
@@ -543,7 +589,7 @@ func hear(sp, li, d: Dictionary, ctx: Dictionary, rec: Dictionary) -> void:
 func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary, rec: Dictionary) -> void:
 	var th: Dictionary = d.think
 	var g := Small.sig(th)
-	var before := lean(li, s, th)
+	var before: float = 0.9 * ctx.fact if ctx.has("fact") else lean(li, s, th)
 	var r: Dictionary = li.rel_to(sp.id)
 	ctx.same_did = th.k == "did" and not th.get("not", false) and not d.has("heard") and before > 0.0
 	if d.has("heard"):
@@ -580,17 +626,24 @@ func _hear_thought(sp, li, d: Dictionary, s, notes: Dictionary, ctx: Dictionary,
 		_joke(sp, li, s, th)
 	if not d.has("heard") and ctx.agrees and (Small.is_taste(s) or Small.is_person(s)):
 		li.add_affection(sp, 0.01, "agreed with me")   # it is pleasant to be agreed with
-	if not th.k in ["did", "want", "cause", "there"] and not decides(li):
+	if not th.k in ["did", "want", "cause", "there"] + News.FACTS and not decides(li):
 		_persuade(sp, li, d, s, th, before, ctx, rec)
 	_taste(sp, li, d, s, ctx)
 	sim.conversations.afterwards.heard(sp, li, d, s, th, ctx)
-	if (ctx.liked or ctx.get("convinced", false) or ctx.agrees and th.k == "does") and not th.k in ["did", "want", "cause", "feel", "there"]:
+	if (ctx.liked or ctx.get("convinced", false) or ctx.agrees and th.k == "does") and not th.k in ["did", "want", "cause", "feel", "there"] + News.FACTS:
 		_keep(li, s, th, int(d.get("heard", sp.id)), sp.id)
 
 
 ## Where somebody says they were, heard by one who was there, and what blame does to people.
 func _testimony(sp, li, s, th: Dictionary, before: float, ctx: Dictionary) -> void:
-	if th.k == "there":
+	if th.k in News.FACTS:
+		if _news().believe(li, s, th, sp):
+			ctx.news = true
+			ctx.differs = false
+		elif ctx.differs and _news().saw(li, s):
+			li.add_affection(sp, -0.03, "told me something I know is not so")
+			li.mind.remember("%s told it wrong about %s." % [sp.short_name(), _news().name(s, null, null)], 0.45, [], [], [sp.id], -0.3)
+	elif th.k == "there":
 		ctx.agrees = before > 0.0 and not th.get("not", false)
 		ctx.differs = false
 		if _news().saw(li, s) and _news().was(sp, s, th.v) == th.get("not", false):
@@ -968,6 +1021,13 @@ func openers(a, b, rng: RandomNumberGenerator) -> Array:
 					more.join = "because"
 					ideas.append(more)
 			out.append([0.3 + 0.4 * a.tv("sociability"), ideas])
+	# Heard about it, was not there, and here is somebody who was.
+	for e in _news().fresh(a):
+		if not _news().saw(a, e) and _news().saw(b, e):
+			var q := question(e, a, b, none)
+			if not q.is_empty() and not _question_key(q) in _notes(a, b.id, e).get("asks", []):
+				out.append([0.35 + 0.5 * a.tv("curiosity"), [{"i": "ask", "topic": q}]])
+				break
 	var known: Array = a.mind.interests_known_about(b.id).filter(Small.is_taste)
 	if not known.is_empty():
 		var id: String = known[rng.randi_range(0, known.size() - 1)]

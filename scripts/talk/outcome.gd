@@ -60,7 +60,7 @@ func after(s: Dictionary, rec: Dictionary, was: Dictionary) -> void:
 		if rec.line.ideas[k].i in TOLD and rec.has("parts") and k < rec.parts.size():
 			for id in rec.heard:
 				if k < rec.heard[id].size() and not rec.heard[id][k].get("misquoted", false):
-					_learn(note, int(id), "%s said %s" % [_name(rec.speaker), _quote(rec.parts[k])])
+					_learn(note, int(id), "%s said %s" % [_name(rec.speaker), _quote(rec.get("whole", rec.parts)[k])])
 
 
 func _note(s: Dictionary) -> Dictionary:

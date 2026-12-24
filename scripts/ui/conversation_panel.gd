@@ -12,6 +12,11 @@ const TALL := Color("#9fd3c7")
 const SOFT := Color(1, 1, 1, 0.6)
 const ONE_TAP := ["accept", "refuse", "gesture", "silent", "goodbye", "greet"]
 const TONES := ["Polite", "Warm", "Blunt"]
+## Ways into the news. Each one starts an ordinary line that could be built from the other groups too.
+const NEWS := "events"
+const NEWS_WAYS := [["Tell them about it", "tell"], ["Ask them about it", "ask"], ["Give your opinion of it", "opinion"]]
+const NEWS_HINTS := {"tell": "Say what happened, who did it or who saw it. If they did not know, now they do.",
+	"ask": "They tell you what they saw or heard, or who else to ask.", "opinion": "Say what you think of it, where you were, or whose fault it was."}
 const VOLUMES := ["Whisper", "Normal voice", "Loud"]
 
 var mode
@@ -299,7 +304,7 @@ func _start_own(d: Dictionary, re: Dictionary) -> void:
 	d.re = re.duplicate()
 	line = {"ideas": [d], "tone": 0, "volume": 1, "all": false}
 	at = 0
-	group = Data.intent(d.i).group
+	group = _group_of(d)
 	redraw()
 
 
@@ -321,7 +326,7 @@ func _take_shortcut(r: Dictionary) -> void:
 		return
 	line = whole
 	at = 0
-	group = Data.intent(r.idea.i).group
+	group = _group_of(r.idea)
 	redraw()
 
 
@@ -348,7 +353,7 @@ func _fill_builder() -> void:
 		var tabs := HBoxContainer.new()
 		_build.add_child(tabs)
 		for k in ideas.size():
-			var tab := _button(("%d. " % (k + 1) if ideas.size() > 1 else "") + str(Data.intent(ideas[k].i).label), _open_idea.bind(k))
+			var tab := _button(("%d. " % (k + 1) if ideas.size() > 1 else "") + _label(ideas[k]), _open_idea.bind(k))
 			tab.disabled = k == at
 			tabs.add_child(tab)
 		if ideas.size() < 3 and at < ideas.size() and talk.problem(line, li) == "":
@@ -367,18 +372,27 @@ func _fill_builder() -> void:
 	# What are you doing?
 	var allowed: Array = pieces.intents(p, li, target if not target.is_empty() or hanging.is_empty() else hanging[0].idea)
 	var groups: Array = Data.file("intents").groups.filter(func(g): return allowed.any(func(r): return Data.intent(r[1]).group == g.id)).map(func(g): return [g.label, g.id])
+	var news: Array = talk.small.events(p, li)
+	if not news.is_empty() or group == NEWS:
+		groups.insert(mini(1, groups.size()), ["Talk about something that happened", NEWS])
 	_choice("You want to…", groups, group if group != "" else null, func(v): group = v; redraw())
-	if group != "":
+	if group == NEWS:
+		_news_choices(d, news)
+	elif group != "":
 		_choice("Which one?", allowed.filter(func(r): return Data.intent(r[1]).group == group), d.get("i"), _pick_intent, true, false, Callable(), func(id): return Data.intent(id).hint)
 	if not d.is_empty():
 		var note := _row("")
-		note.add_child(_wrapped(Data.intent(d.i).hint, 13, SOFT))
+		note.add_child(_wrapped(NEWS_HINTS[_news_way(d)] if group == NEWS else Data.intent(d.i).hint, 13, SOFT))
 		if not hanging.is_empty():
 			var rows: Array = [["Nothing, this is a new subject", null]]
 			for h in hanging:
 				rows.append(["%s: %s" % [mode.sim.by_id[h.who].short_name(), h.words], h.re])
 			_choice("In answer to", rows, d.get("re"), _set_answering, true, true)
 		for f in pieces.fields(d, p, li, target):
+			if group == NEWS and f.path in [["subject"], ["topic"]]:
+				continue   # chosen above
+			if group == NEWS and f.path == ["think", "k"]:
+				f.rows = f.rows.filter(func(r): return (r[1] in talk.news.FACTS) == (_news_way(d) == "tell"))
 			_choice(f.label, f.rows, f.value, _set_piece.bind(f.path), true, not f.rows.is_empty() and f.rows[0][1] == null, Callable() if f.needed or f.value == null or f.path.size() > 1 or f.path == ["mean"] else _set_piece.bind(null, f.path))
 			if f.get("note", "") != "":
 				_build.add_child(_wrapped(f.note, 13, SOFT))
@@ -409,6 +423,50 @@ func _fill_builder() -> void:
 		_select(how, whom, -1 if line.all else li.id, _set_listener)
 	_show_preview()
 	_fit()
+
+
+## Which event, and then whether to tell, ask or judge.
+func _news_choices(d: Dictionary, news: Array) -> void:
+	var small = _talk().small
+	var e = small.subject_of(d) if d.get("i", "") in ["chat", "ask"] else null
+	if not small.is_event(e):
+		e = null
+	elif not news.any(func(r): return small.key(r[1]) == small.key(e)):
+		news = [[_talk().words.cap(small._name(e, mode.player, _listener())), e]] + news   # they just told you
+	_choice("What happened?", news, e, func(v): _start_news(v, _news_way(d) if e != null else "tell"))
+	if e != null:
+		_choice("What do you do?", NEWS_WAYS, _news_way(d), func(v): _start_news(e, v))
+
+
+func _label(d: Dictionary) -> String:
+	if _talk().small.is_event(_talk().small.subject_of(d)) and d.i in ["chat", "ask"]:
+		return NEWS_WAYS.filter(func(r): return r[1] == _news_way(d))[0][0]
+	return Data.intent(d.i).label
+
+
+static func _news_way(d: Dictionary) -> String:
+	if d.i == "ask":
+		return "ask"
+	return "tell" if d.get("think", {}).get("k", "") in ["tell", "who", "witness"] else "opinion"
+
+
+func _start_news(e: Dictionary, way: String) -> void:
+	var old: Dictionary = line.ideas[at] if at < line.ideas.size() else {}
+	var d := {"i": "chat", "subject": e.duplicate()}
+	if way == "ask":
+		d = {"i": "ask", "topic": {"on": "idea", "what": e.duplicate(), "ask": "tell"}}
+	elif way == "tell":
+		d.think = {"k": "tell", "v": "what"}
+	for part in ["re", "join"]:
+		if old.has(part):
+			d[part] = old[part]
+	if at > 0:
+		d.join = old.get("join", "and")
+	if at < line.ideas.size():
+		line.ideas[at] = d
+	else:
+		line.ideas.append(d)
+	redraw()
 
 
 func _pairs(names: Array) -> Array:
@@ -488,8 +546,12 @@ func _select(row: HBoxContainer, rows: Array, value, chosen: Callable, none_ok :
 
 func _open_idea(k: int) -> void:
 	at = k
-	group = Data.intent(line.ideas[k].i).group if k < line.ideas.size() else ""
+	group = _group_of(line.ideas[k]) if k < line.ideas.size() else ""
 	redraw()
+
+
+func _group_of(d: Dictionary) -> String:
+	return NEWS if d.i in ["chat", "ask"] and _talk().small.is_event(_talk().small.subject_of(d)) else Data.intent(d.i).group
 
 
 func _surprise() -> void:

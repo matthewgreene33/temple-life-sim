@@ -341,7 +341,7 @@ func topic(t: Dictionary, sp, li) -> String:
 	if t.on == "suppose":
 		return "What would you do if %s?" % sim.conversations.small.suppose_words(t, sp, li, "you")
 	if sim.conversations.small.is_open_talk(t):
-		return sim.conversations.small.ask_words(t, sp, li)
+		return sim.conversations.small.ask_words(t, sp, li, _before == sim.conversations.small.key(sim.conversations.small.topic_subject(t)))
 	var f := Data.row("facets", t.ask)
 	var id: int = int(t.get("who", -1))
 	if t.on == "person":
@@ -617,13 +617,14 @@ func told(text: String) -> String:
 
 
 ## The whole line: up to three ideas and the words that join them.
-func line(l: Dictionary, sp, li) -> String:
+## going is what the talk was about a moment ago, so "the fire in the Kitchen" can be "it" the second time.
+func line(l: Dictionary, sp, li, going := "") -> String:
 	var joins: Dictionary = Data.file("words").join
 	segs = []
 	var before := ""
 	_picked.clear()
 	parts = []
-	_before = ""
+	_before = going
 	var last := {}
 	for d in l.ideas:
 		var words := idea(d, sp, li, int(l.get("tone", 0)))
