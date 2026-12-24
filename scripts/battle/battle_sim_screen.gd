@@ -988,7 +988,7 @@ func _build_live(dv) -> void:
 			if f.kind == "beast":
 				var b = f.src if f.src != null and is_instance_valid(f.src) else _make_beast_node(_spec_for(f))
 				f.src = b
-				ok = n.setup_beast(str(b.art_dir), float(b.scale_f), side, b)
+				ok = n.setup_beast(str(b.art_dir), CustomMonsters.draw_scale(b.base_id, float(b.scale_f)), side, b)
 				if not ok:
 					var m = Puppet.StageMap.new()
 					b.map = m

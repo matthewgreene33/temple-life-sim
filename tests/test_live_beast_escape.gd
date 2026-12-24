@@ -115,3 +115,33 @@ func test_f6_random_pick_can_be_an_ape() -> void:
 		b.free()
 	assert_has(bases, "ape", "apes turn up")
 	H.stop(sim)
+
+
+func test_beasts_are_drawn_to_the_temples_scale() -> void:
+	# A Huge beast: taller than a disciple (about 1.3 units), not a house and a half.
+	for g in CustomMonsters.list_bundled():
+		var sh := CustomMonsters.sheet(str(g.art))
+		var row := -1
+		for i in sh.info.rows.size():
+			if sh.info.rows[i].anim == "idle" and sh.info.rows[i].facing == "left":
+				row = i
+		var cell: Array = sh.info.cell
+		var art: Image = sh.texture.get_image().get_region(Rect2i(0, row * int(cell[1]), int(cell[0]), int(cell[1])))
+		var tall: float = (float(sh.info.pivot[1]) - art.get_used_rect().position.y) / 32.0
+		assert_between(tall * CustomMonsters.draw_scale(str(g.base), 1.35), 1.6, 4.0, str(g.id))
+
+
+func test_people_stand_on_cushions_not_in_them() -> void:
+	var sim := H.start(tree, 423701)
+	sim.toggle_diorama()
+	var view = sim.diorama_view
+	var d = sim.cast[0]
+	for t in sim.map.objects:
+		if sim.map.objects[t] == "cushion":
+			d.tile = t
+			d.position = sim.map.tile_center(t)
+			break
+	view._sync_people(0.0)
+	view._sync_people(0.0)
+	assert_between(view.people[int(d.id)].sprite.position.y, 0.11, 0.13, "on top of the cushion")
+	H.stop(sim)

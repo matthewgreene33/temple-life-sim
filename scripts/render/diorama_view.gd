@@ -21,6 +21,9 @@ const CustomSprite3D = preload("res://scripts/render/custom_beast_sprite_3d.gd")
 const VIGNETTE := preload("res://shaders/hd2d/vignette.gdshader")
 
 const TILE := 32.0
+## Low things people stand on rather than in (temple_props.gd). Not beds: hidden to the knees, a
+## sleeper reads as sitting up in bed, and there is no lying-down picture.
+const STANDS_ON := {"cushion": 0.12}
 ## Long low bodies are drawn (from above, like the flat map) stretched along the ground, so in
 ## the diorama they must lie on it: stood upright, a serpent heading away rose into the sky.
 const GROUND_BODIES := ["serpent", "centipede"]
@@ -349,6 +352,8 @@ func _sync_people(_delta: float) -> void:
 			s.visible = false
 			continue
 		var last: Vector3 = e["last"]
+		if last != Vector3.INF:
+			last.y = 0.0
 		if last != Vector3.INF and pos.distance_to(last) > 0.002:
 			s.face_towards(pos - last)
 			s.play("walk")
@@ -362,6 +367,11 @@ func _sync_people(_delta: float) -> void:
 		e["last"] = pos
 		if d.activity == "train" and str(d.get("train_kind")) == "posts" and last != Vector3.INF and pos.distance_to(last) <= 0.002:
 			pos.y = 0.2   # up on a plum-blossom post
+		elif last != Vector3.INF and pos.distance_to(last) <= 0.002:
+			# Stood on top of the cushion they are on, not sunk into it.
+			var temple = sim.get("map")
+			if temple != null:
+				pos.y = float(STANDS_ON.get(temple.objects.get(d.tile, ""), 0.0))
 		s.position = pos
 	for id in people.keys():
 		if not seen.has(id):
@@ -430,7 +440,7 @@ func _sync_custom_beast(b) -> void:
 	if beast_view.is_empty():
 		var s = CustomSprite3D.new()
 		vp.add_child(s)
-		s.setup(b.art_dir, float(b.scale_f))
+		s.setup(b.art_dir, CustomMonsters.draw_scale(b.base_id, float(b.scale_f)))
 		beast_view = {"beast": b, "sprite": s, "look_hash": 0}
 	var spr = beast_view["sprite"]
 	spr.set_injuries(b.parts)

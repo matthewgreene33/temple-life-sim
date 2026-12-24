@@ -76,7 +76,7 @@ func _refresh() -> void:
 	_refresh_injuries()
 	if sheet.is_empty():
 		return
-	var s: float = float(beast.scale_f) if beast != null else 1.0
+	var s: float = CustomMonsters.draw_scale(beast.base_id, float(beast.scale_f)) if beast != null else 1.0
 	# the battle view is drawn turned to the left; a beast on the player's side is mirrored
 	var flip: bool = beast != null and beast.battle_mirror and beast.facing4 == "battle"
 	scale = Vector2(-s if flip else s, s)
@@ -95,7 +95,7 @@ func _refresh() -> void:
 func _draw() -> void:
 	if beast == null or beast.state == "slain":
 		return
-	var s: float = float(beast.scale_f)
+	var s: float = CustomMonsters.draw_scale(beast.base_id, float(beast.scale_f))
 	var c := Vector2(0, FOOT.y / s - 26.0)
 	if beast.aura.a > 0.0:
 		draw_circle(c, 44.0 + sin(float(beast._t) * 3.0) * 3.0, beast.aura)
