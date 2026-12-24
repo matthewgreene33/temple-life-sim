@@ -1761,13 +1761,18 @@ static func _along(pts: PackedVector2Array, t: float) -> Vector2:
 	return pts[pts.size() - 1]
 
 
-func _process(delta: float) -> void:
+## Made on the first frame, or sooner if somebody opens a panel with their portrait before that.
+func ensure_art() -> void:
 	if _art == null and sim != null and DiscipleSprite2D.available() and not _art_tried:
 		_art_tried = true
 		_art = DiscipleSprite2D.new()
 		add_child(_art)
 		_art.setup(self)
 		queue_redraw()
+
+
+func _process(delta: float) -> void:
+	ensure_art()
 	# The sim moves in whole game minutes (so saved Seasons replay exactly), and someone can walk
 	# several tiles in one minute. Drawing them where the sim left them would make them hop a few
 	# tiles at a time, so they are drawn along the tiles they walked this minute, as far through

@@ -35,3 +35,11 @@ func test_a_question_starts_from_the_page_without_ending_the_talk() -> void:
 	assert_false(s.ui.people.visible)
 	assert_false(c.active.is_empty(), "still talking")
 	assert_eq(s.mode._conversation_panel.line.ideas[0].topic.who, friend.id)
+
+
+func test_a_talk_opened_before_the_first_frame_shows_the_real_portrait() -> void:
+	assert_true(n._art == null, "nothing has been drawn yet")
+	talk()
+	s.mode.show_conversation()
+	assert_eq(s.mode._conversation_panel._portrait.subject, n)
+	assert_not_null(n.get_portrait("calm"), "not the plain stand-in")
