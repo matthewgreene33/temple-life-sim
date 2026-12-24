@@ -411,3 +411,18 @@ func test_theft_transaction_refuses_remote_or_full_pouch() -> void:
 	assert_true(sim.item_world.destroy(filler.id,"fixture cleanup"))
 	assert_true(sim.item_world.integrity_errors().is_empty())
 	H.stop(sim)
+
+
+func test_the_dead_are_not_put_on_trial() -> void:
+	var sim = H.start(tree, 7)
+	var accuser = sim.cast[0]
+	var accused = sim.cast[1]
+	sim.law.file_case(accuser, accused, "theft", null, [], false)
+	var case: Dictionary = sim.law.cases.back()
+	accused.die("test")
+	H.advance(sim, 2)
+	assert_eq(case["status"], "closed", "the case ends with the accused")
+	var feed := "\n".join(PackedStringArray(H.plain_feed(sim)))
+	assert_true("who has died" in feed, "the temple is told")
+	assert_false("walks free" in feed, "no verdict on the dead")
+	H.stop(sim)
