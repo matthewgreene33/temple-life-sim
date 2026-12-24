@@ -813,6 +813,10 @@ func handle_input(event: InputEvent) -> bool:
 			if not watch:
 				sim.ui.toggle_kungfu()
 			return true
+		KEY_X:
+			if not watch:
+				sim.select(player)
+			return true
 		KEY_M:
 			if not watch:
 				sim.ui.people.toggle()

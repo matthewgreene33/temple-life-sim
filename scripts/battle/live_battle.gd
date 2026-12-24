@@ -30,6 +30,7 @@ func _init(c, m: String, seed_value: int, keep_temple := false) -> void:
 	if c != null and c.sim != null and c.sim.get("map") != null:
 		opts.kungfu = Arena.of_map(c.sim, Vector2.ZERO, 0.0, 200.0)
 		opts.kungfu.real = not keep_temple
+	opts.plain = true
 	battle = Battle.new(opts)
 	_ev_seen = battle.events.size()
 

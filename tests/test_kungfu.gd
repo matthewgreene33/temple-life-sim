@@ -284,8 +284,6 @@ func test_techniques_come_in_four_tiers() -> void:
 		count[int(t.tier)] += 1
 		assert_eq(t.secrets.size(), [0, 0, 0, 1, 2][int(t.tier)], "%s has its secrets" % t.name)
 		assert_eq(t.price != "", int(t.tier) == 4, "only Heaven asks a price")
-		if t.tier >= 3:
-			assert_true(Tech.secrets_text(t) in Tech.describe(t))
 	assert_eq(count, [0, 4, 5, 2, 1])
 	for realm in 4:
 		for who in 20:

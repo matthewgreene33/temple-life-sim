@@ -7,6 +7,7 @@ const Style = preload("res://scripts/ui/ui_style.gd")
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
 const Tech = preload("res://scripts/kungfu/technique.gd")
 const Learning = preload("res://scripts/kungfu/learning.gd")
+const Stats = preload("res://scripts/kungfu/tech_stats.gd")
 const Puppet = preload("res://scripts/battle/battle_puppet.gd")
 const Fighter3D = preload("res://scripts/battle/battle_fighter_3d.gd")
 const DIM := Color(1, 1, 1, 0.6)
@@ -227,6 +228,7 @@ func refresh() -> void:
 			pick.add_theme_color_override("font_color", Color(Tech.tier_of(t).colour))
 			pick.pressed.connect(show_tech.bind(t))
 			row.add_child(pick)
+			_list.add_child(_wrapped(Stats.card(t).short, DIM))
 	if not p.kungfu_half.is_empty():
 		_list.add_child(Style.label("Half learned", 15, HEAD))
 		for id in p.kungfu_half:
@@ -307,13 +309,13 @@ func _build_bench() -> void:
 	_bench.add_child(_make)
 
 
+## What the piece is called, and what it really does.
 func _label_for(slot: String, id: String) -> String:
-	match slot:
-		"flaw": return str(Data.row("flaws", id).text).capitalize().left(1) + str(Data.row("flaws", id).text).substr(1)
-		"qi": return "%s: %s" % [id.capitalize(), Data.row("qi", id).text]
-		"strike": return "%s (%s): %s the %s" % [Data.row("strikes", id).name, "blade" if Data.row("strikes", id).hands == "blade" else "hands", Data.row("strikes", id).verb, Data.row("strikes", id).aim]
-	var r := Data.row(Learning.LISTS[slot], id)
-	return "%s: %s" % [r.name, r.text]
+	var r := Data.row(Learning.LISTS.get(slot, "flaws"), id)
+	var title: String = {"flaw": str(r.get("text", "")), "qi": id}.get(slot, str(r.get("name", "")))
+	if slot == "strike":
+		title += " (%s)" % ("blade" if r.hands == "blade" else "hands")
+	return "%s: %s" % [title.left(1).to_upper() + title.substr(1), Stats.piece_text(slot, id)]
 
 
 func _fill_bench() -> void:

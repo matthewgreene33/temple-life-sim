@@ -9,6 +9,11 @@ extends RefCounted
 
 ## The rows of the builder, in the order they read.
 const PARTS := ["feet", "hands", "scene", "voice"]
+## Plain fights (what the game plays): techniques, openings and injuries, without tricks, footwork
+## choices, built responses or feints. A technique thrown again is one the foe has now seen.
+const STALE_DMG := 0.2        # damage lost for each earlier use on the same foe in this fight
+const STALE_DODGE := 15.0     # and how much easier it gets to slip
+const STALE_MEMORY := 2      # only your last two techniques on a foe count, so rotating three costs nothing
 const HABIT := 6.0            # lost from the odds each time somebody leans on the same feet or hands again
 const FEINT_COST := 12.0      # qi, on top of the technique
 const FEINT_DMG := 0.75       # what is left of a blow after half of it went into lying
@@ -18,6 +23,7 @@ const LEG_STRIKES := ["sweep", "spin_kick", "fly_kick", "leap_cut"]
 const LEG_STEPS := ["leap", "skim", "spin", "lunge"]
 const TWO_ARMS := ["flurry", "claw"]
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
+const Stats = preload("res://scripts/kungfu/tech_stats.gd")
 const Tech = preload("res://scripts/kungfu/technique.gd")
 const Arena = preload("res://scripts/kungfu/arena.gd")
 const R = preload("res://scripts/battle/atb_rules.gd")
@@ -43,6 +49,8 @@ var arena
 var moments: Array = []      # {weight, text, actors, minute}: what people will retell
 var watchers: Array = []     # disciples looking on (live fights): they learn too
 var season_seed := 0
+var plain := false
+var shown := {}              # "attacker|defender" -> ids of the last techniques thrown
 
 
 func _init(battle, ground) -> void:
@@ -446,6 +454,14 @@ func turn_starts(f) -> void:
 		f.pos = arena.land(f.pos)      # up the bank, dripping
 		f.moved = true
 	f.openings.clear()
+	if plain:
+		var bled := Stats.turn_starts(f)
+		if float(bled.dmg) > 0.0:
+			b.say(bled.text, "effect", {"target": f.id})
+			b.damage(null, f, part_in(f, "body"), float(bled.dmg), {"bleeding": true})
+			if not f.alive():
+				b.check_end()
+				return
 	for s in ["bait", "ward", "matador", "feigned", "blind"]:
 		if f.status.has(s):
 			f.status[s] -= 1
@@ -544,6 +560,21 @@ func armed_techs(f) -> Array:
 	return out
 
 
+## How many of the attacker's last two techniques on this defender were this one.
+func stale(att, def, t) -> int:
+	if not plain or t == null or def == null:
+		return 0
+	return shown.get("%d|%d" % [att.id, def.id], []).count(str(t.id))
+
+
+func saw(att, def, t) -> void:
+	if plain and t != null and def != null:
+		var last: Array = shown.get_or_add("%d|%d" % [att.id, def.id], [])
+		last.append(str(t.id))
+		while last.size() > STALE_MEMORY:
+			last.pop_front()
+
+
 ## Extra choices for the turn menu, beside the plain ones.
 func offers(f) -> Array:
 	var out: Array = []
@@ -555,7 +586,7 @@ func offers(f) -> Array:
 		var terms: bool = b.terms_block("sword" if t.blade else "kungfu")
 		out.append({"type": "tech", "id": t.id, "tech": t, "label": t.name, "hz": t.hz, "cost": t.cost,
 			"ok": f.atb >= need and no == "", "why": no if no != "" else "Fill your bar first", "hint": Tech.describe(t), "dishonour": terms})
-	for foe in b.foes(f):
+	for foe in (b.foes(f) if not plain else []):
 		var fx := facts(f, foe)
 		var fill := _fill(f, foe)
 		for t in Data.rows("tricks", "tricks"):
@@ -570,7 +601,7 @@ func offers(f) -> Array:
 				continue
 			out.append({"type": "trick", "id": t.id, "label": words(t.name, f, foe, fill), "hz": t.hz, "cost": float(t.cost),
 				"ok": f.atb >= float(t.cost), "why": "Not enough qi", "targets": [foe], "chance": trick_odds(f, foe, t), "dirty": t.has("dirty")})
-	for p in places(f):
+	for p in (places(f) if not plain else []):
 		out.append({"type": "move", "id": p.id, "label": p.label, "cost": p.cost, "ok": f.atb >= p.cost, "why": "Too far for now", "to": p.to})
 	return out
 
@@ -1288,7 +1319,9 @@ func aim_bonus(att, def, part, t = null, tags: Array = []) -> float:
 	var o := opening_at(def, part)
 	if not o.is_empty():
 		n += OPEN_AIM[o.grade]
-	if t != null:
+	if plain:
+		n += Stats.aim(att, def, t)
+	elif t != null:
 		n += float(t.get("aim", 0)) - 8.0 * mini(3, maxi(0, int(att.tried.get(t.id, 0)) - 1))    # never the same trick twice
 	if att.status.has("blind"):
 		n -= 30.0
@@ -1320,10 +1353,11 @@ func dmg_mult(att, def, part, a: Dictionary) -> float:
 	if a.get("feint", false):
 		x *= FEINT_DMG
 	if t != null:
-		x *= float(t.dmg)
+		x *= Stats.damage(att, def, t) if plain else float(t.dmg)
+		x *= 1.0 - STALE_DMG * stale(att, def, t)
 		if t.get("soft", false):
 			x /= maxf(0.1, hide(att, def, part))
-		if float(Data.row("qi", t.qi).get("do", {}).get("pierce", 0)) > 0.0 and def.kind == "beast":
+		if not plain and float(Data.row("qi", t.qi).get("do", {}).get("pierce", 0)) > 0.0 and def.kind == "beast":
 			x *= 1.35
 		x *= _phases(str(t.element), def)
 	if def.stance != "" and def.kind == "disciple":
@@ -1417,7 +1451,11 @@ func landed(a: Dictionary, target, part, dmg: float, blocked: bool) -> void:
 	if not target.alive():
 		return
 	var soft := 0.45 if blocked else 1.0
-	var live: Array = awake(t, facts(att, target)) if t != null and not blocked and not t.get("secrets", []).is_empty() else []
+	if plain:
+		var done := Stats.landed(att, target, t, str(a.get("reaction", "")))
+		if done != "":
+			b.say(done, "effect", {"target": target.id})
+	var live: Array = awake(t, facts(att, target)) if not plain and t != null and not blocked and not t.get("secrets", []).is_empty() else []
 	var o := opening_at(target, part)
 	if not o.is_empty() and not blocked:
 		target.openings.erase(o)
@@ -1481,7 +1519,7 @@ func finished(a: Dictionary, hit: bool) -> void:
 # ================================================================ answers
 
 func dodge_bonus(def, a: Dictionary) -> float:
-	var n := 0.0
+	var n := Stats.dodge(def, a.get("tech")) if plain else 0.0
 	if def.stance != "":
 		n += float(Data.row("stances", def.stance).get("holds", {}).get("dodge", 0))
 	if def.root < 35.0:
@@ -1497,7 +1535,7 @@ func dodge_bonus(def, a: Dictionary) -> float:
 
 func answers(def, a: Dictionary) -> Array:
 	var out: Array = []
-	if def.kind == "beast":
+	if plain or def.kind == "beast":
 		return out
 	var fx := facts(def, a.att, a)
 	var fill := _fill(def, a.att)
@@ -1603,7 +1641,7 @@ func disguise(a: Dictionary, wanted = null) -> void:
 	var att = a.att
 	a.feint = false
 	a.cue = false
-	if a.get("tech") == null or a.area or att.kind == "beast" or a.def.kind == "beast" or a.tech.get("strike", "") == "":
+	if plain or a.get("tech") == null or a.area or att.kind == "beast" or a.def.kind == "beast" or a.tech.get("strike", "") == "":
 		return
 	a.feint = bool(wanted) if wanted != null else b.rng.randf() < feint_chance(att, a.def)
 	if a.feint and att.atb - FEINT_COST < DEBT:
@@ -1702,6 +1740,7 @@ func ai_choice(f, foe) -> Dictionary:
 			continue
 		var w := 1.2 * float(t.dmg) * 100.0 / cost + float(t.get("root", Data.row("strikes", t.strike).get("root", 0))) * 0.01
 		w /= 1.0 + 1.0 * int(f.tried.get(t.id, 0))
+		w *= 1.0 - STALE_DMG * stale(f, foe, t)
 		w *= 1.0 + 0.15 * (int(t.get("tier", 1)) - 1)
 		w *= 1.0 + 0.5 * awake(t, fx).size()       # they wait for the rain, too
 		if foe.flaws.has(t.id):
@@ -1710,6 +1749,8 @@ func ai_choice(f, foe) -> Dictionary:
 		if known != null and known.group == aim:
 			w *= 1.0 + 0.5 * known.grade
 		choices.append([w * 1.4, {"type": "tech", "tech": t, "id": t.id, "target": foe, "part": ai_part(f, foe, aim, known)}])
+	if plain:
+		return _best_tech(f, foe, choices, known)
 	var dirty_ok: bool = f.who == null or not f.who.has_method("tv") or f.who.tv("honesty") < 0.55
 	for t in Data.rows("tricks", "tricks"):
 		if f.atb < float(t.cost) or not can_trick(f, t, fx) or (t.has("dirty") and not dirty_ok):
@@ -1733,12 +1774,39 @@ func ai_choice(f, foe) -> Dictionary:
 	return {}
 
 
+## In a plain fight people think one move ahead (tech_stats.gd choose): mostly the best one, not always.
+func _best_tech(f, foe, choices: Array, known) -> Dictionary:
+	if choices.is_empty():
+		return {}
+	var worth := Stats.choose(f, foe, choices.map(func(c): return c[1].tech))
+	var total := 0.0
+	for i in choices.size():
+		var t: Dictionary = choices[i][1].tech
+		var w: float = worth[i] * maxf(0.1, 1.0 - 0.35 * stale(f, foe, t))
+		if known != null and known.group == Data.row("strikes", t.strike).aim:
+			w *= 1.0 + 0.2 * known.grade
+		choices[i][0] = pow(maxf(0.01, w), 3.0)
+		total += choices[i][0]
+	var roll: float = b.rng.randf() * total
+	for c in choices:
+		roll -= c[0]
+		if roll <= 0.0:
+			return c[1]
+	return choices.back()[1]
+
+
 func ai_part(f, foe, group: String, known) -> Dictionary:
 	if known != null and b.rng.randf() < 0.85:
 		return part_in(foe, known.group)
 	if foe.kind == "beast":
 		return b.ai_aim(f, foe)
 	return part_in(foe, group)
+
+
+## What the effect that still gets past a guard is worth avoiding.
+func _dread(def, a: Dictionary, reaction: String) -> float:
+	var t = a.get("tech")
+	return 0.12 if t != null and Stats.effect_of(t) != "" and not Stats.has(def, Stats.effect_of(t)) and Stats.gets_past(t, reaction) else 0.0
 
 
 ## The best-looking answer, weighed against the plain ones. {} to leave it to the old rules.
@@ -1756,9 +1824,9 @@ func ai_answer(a: Dictionary) -> Dictionary:
 			"dodge":
 				s = float(o.chance) / 100.0 * 1.0
 			"block":
-				s = 0.55
+				s = 1.0 - minf(1.0, 0.5 * Stats.guard(def, a.get("tech"), "block")) - _dread(def, a, "block") if plain else 0.55
 			"deflect":
-				s = 0.72
+				s = 1.0 - minf(1.0, 0.25 * Stats.guard(def, a.get("tech"), "deflect")) - _dread(def, a, "deflect") if plain else 0.72
 			"kf":
 				o = o.merged({"read": read})
 				s = float(o.chance) / 100.0 * (1.15 - float(o.take)) + 0.04 * float(Data.answer(o.id).get("ai", 1))
