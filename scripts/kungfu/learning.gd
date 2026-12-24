@@ -33,6 +33,33 @@ static func carried(sim, d) -> Array:
 		d.kungfu_learned + d.kungfu_stolen, d.kungfu_carry)
 
 
+## The player's own choice of what to bring, from now on: nothing is swapped in behind their back.
+static func settle(sim, d) -> void:
+	if d.kungfu_carry.has(Tech.PICKED[0]) and d.kungfu_carry.has(Tech.PICKED[1]):
+		return
+	d.kungfu_carry = carried(sim, d).map(func(t): return t.id) + Tech.PICKED
+
+
+## Take a technique into the set for its kind. False when there is no place left.
+static func equip(sim, d, id: String, instead := "") -> bool:
+	var t := find(sim, d, id)
+	settle(sim, d)
+	if t.is_empty() or d.kungfu_carry.has(id):
+		return false
+	var set_now: Array = carried(sim, d).filter(func(x): return x.blade == t.blade).map(func(x): return x.id)
+	if set_now.has(instead):
+		d.kungfu_carry.erase(instead)
+	elif set_now.size() >= Tech.room(float(d.skills.get("scripture", 0.3))):
+		return false
+	d.kungfu_carry.append(id)
+	return true
+
+
+static func unequip(sim, d, id: String) -> void:
+	settle(sim, d)
+	d.kungfu_carry.erase(id)
+
+
 static func find(sim, d, id: String) -> Dictionary:
 	for t in knows(sim, d):
 		if t.id == id:
@@ -57,14 +84,41 @@ static func teachable(sim, teacher, student) -> Array:
 
 
 static func can_teach(sim, teacher, student, t: Dictionary) -> bool:
+	return why_not(sim, teacher, student, t) == ""
+
+
+## Why this can't be taught to them today, or "".
+static func why_not(sim, teacher, student, t: Dictionary) -> String:
 	if Tech.need_realm(t) > student.realm:
-		return false
+		return "%s has not reached %s" % [student.short_name(), sim.cultivation.REALMS[Tech.need_realm(t)]["name"]]
 	# A Heaven technique goes to one heir at a time.
 	if int(t.tier) == 4 and teacher.kungfu_heir >= 0 and teacher.kungfu_heir != student.id:
 		var heir = sim.by_id.get(teacher.kungfu_heir)
 		if heir != null and not heir.dead and not heir.gone:
-			return false
-	return int(student.kungfu_half.get(t.id, {}).get("day", -1)) != sim.day()    # one lesson a day
+			return "a Heaven technique goes to one heir, and that is %s" % heir.short_name()
+	if int(student.kungfu_half.get(t.id, {}).get("day", -1)) == sim.day():
+		return "one lesson in it a day is enough"
+	return ""
+
+
+## What you know that you can't teach them today, and why, in one line. "" when there is nothing to explain.
+static func not_offered(sim, teacher, student) -> String:
+	var has := {}
+	for t in knows(sim, student):
+		has[t.id] = true
+	var why := {}
+	var shared := 0
+	for t in knows(sim, teacher):
+		var no := why_not(sim, teacher, student, t)
+		if has.has(t.id):
+			shared += 1
+		elif no != "":
+			why[no] = why.get(no, []) + [t.name]
+	var out: Array = why.keys().map(func(no): return "%s: %s." % [", ".join(PackedStringArray(why[no])), no])
+	var line: String = "" if out.is_empty() else "Not today: " + " ".join(PackedStringArray(out)) + " "
+	if shared > 0:
+		line += "%s already knows %d of yours." % [student.short_name(), shared]
+	return line.strip_edges()
 
 
 ## The technique a request means. "" is "whatever you think I am ready for".
@@ -163,8 +217,12 @@ static func _got_it(sim, d, id: String) -> void:
 	d.kungfu_half.erase(id)
 	var t: Dictionary = half.tech
 	t.from = int(half.from)
+	var mine: bool = _is_player(sim, d)
+	if mine:
+		settle(sim, d)
 	d.kungfu_stolen = d.kungfu_stolen.filter(func(x): return x.id != id)      # the real one replaces the copy
 	d.kungfu_learned.append(t)
+	var brought: String = _brought(sim, d, id) if mine else ""
 	d.kungfu_flaws[id] = true
 	var teacher = sim.by_id.get(int(half.from))
 	if teacher != null:
@@ -172,7 +230,7 @@ static func _got_it(sim, d, id: String) -> void:
 		d.add_affection(teacher, 0.08)
 	var flaw: String = Data.row("flaws", t.flaw).text
 	sim.log_event("%s has learned %s." % [sim.link(d), _title(t)], true)
-	_tell_player(sim, d, "You have learned %s. Its flaw: %s." % [t.name, flaw])
+	_tell_player(sim, d, "You have learned %s. Its flaw: %s. %s" % [t.name, flaw, brought])
 	if d.mind != null:
 		d.mind.feel("pride", 0.3)
 
@@ -286,7 +344,10 @@ static func invent(sim, d, p: Dictionary, title := "") -> Dictionary:
 	t.school = "the hand of %s" % d.short_name()
 	t.by = d.id
 	d.kungfu_made_day = sim.day()
+	if _is_player(sim, d):
+		settle(sim, d)
 	d.kungfu_learned.append(t)
+	var brought: String = _brought(sim, d, t.id) if _is_player(sim, d) else ""
 	d.kungfu_flaws[t.id] = true
 	if d.mind != null:
 		d.mind.techniques.append(t.name)
@@ -297,7 +358,7 @@ static func invent(sim, d, p: Dictionary, title := "") -> Dictionary:
 	sim.log_event("%s has made a new technique: %s%s." % [sim.link(d), _title(t), where], true)
 	if tier >= 3 and sim.chronicle != null:
 		sim.chronicle.record("kungfu", 0.4 + 0.12 * tier, [d], {"text": "%s made a technique nobody had seen before: %s%s." % [d.short_name(), t.name, where]})
-	_tell_player(sim, d, "You have made %s. Quality: %s. %s" % [t.name, Tech.tier_of(t).name, Tech.describe(t)])
+	_tell_player(sim, d, "You have made %s. Quality: %s. %s %s" % [t.name, Tech.tier_of(t).name, brought, Tech.describe(t)])
 	return t
 
 
@@ -344,6 +405,15 @@ static func _title(t: Dictionary) -> String:
 	return "[b][color=%s]%s[/color][/b]" % [Tech.tier_of(t).colour, t.name]
 
 
+static func _is_player(sim, d) -> bool:
+	return sim.mode != null and not sim.mode.watch and sim.mode.player == d
+
+
+## A new technique takes an empty place, and never pushes another one out.
+static func _brought(sim, d, id: String) -> String:
+	return "It is equipped." if d.kungfu_carry.has(id) or equip(sim, d, id) else "Your places are full, so it is not equipped. Press U to choose what it replaces."
+
+
 static func _tell_player(sim, d, text: String) -> void:
-	if sim.mode != null and not sim.mode.watch and sim.mode.player == d:
+	if _is_player(sim, d):
 		sim.mode._toast(text, 9.0)

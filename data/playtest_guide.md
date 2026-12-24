@@ -9,7 +9,7 @@ Press F1 any time and choose "Open the playtest guide" to come back here. Scroll
 
 ## 1. Fights (the new kung fu)
 - F6 opens the battle simulator. Practice fights there never change the temple, so try things freely.
-- Press U to see what your disciple knows, choose what to bring into a fight, and try the bench for making a technique of your own.
+- Press U to see what your disciple knows, equip, unequip or replace what you bring into a fight, and try the bench for making a technique of your own.
 - In the temple, right-click somebody and Spar, or Challenge to a duel. Also fight at least one group fight and one beast.
 - When a blow comes, try the ready-made answers, then "Build a response": feet, hands, what is around you, voice.
 - Watch for feints. Try to read one, and see what happens when you call a real blow a feint.
@@ -18,7 +18,9 @@ Press F1 any time and choose "Open the playtest guide" to come back here. Scroll
 - Questions to answer: Is the reaction panel too much to read? Do fights last long enough? How soon does the fight writing repeat?
 
 ## 2. Learning techniques
-- Talk to somebody and use "Teach a technique": ask for a lesson, offer one, pay, promise or trade.
+- To teach one of yours: Talk to somebody, then Terms, Offer, Teach a technique. To ask for one: Get action, Request, Teach a technique.
+- "Teach a basic skill" under Tell is for broad skills, not techniques. If a technique is missing from the list, the line under it says why.
+- Press X to look at yourself without walking anywhere.
 - A lesson takes half an hour, once a day. Training alone finishes a half-learned one.
 - Watch whether disciples teach, trade and invent techniques on their own.
 

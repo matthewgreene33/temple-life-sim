@@ -698,6 +698,9 @@ func recentre() -> void:
 
 # ---------------------------------------------------------------- input
 
+var _leave_until := 0          # a second click before this (ms) really does leave a lesson
+
+
 ## Left-click on open ground walks you there. A person, beast, object or anything with a label
 ## under the cursor is left to main's click (inspect), so labels still work.
 func _left_click_walk(world: Vector2) -> bool:
@@ -716,6 +719,13 @@ func _left_click_walk(world: Vector2) -> bool:
 		return false
 	if t == map.BOARD_FRONT:
 		return false
+	# One stray click doesn't end a lesson or an hour's work. A second one means it.
+	var now := Time.get_ticks_msec()
+	if player.goal_key.begins_with("kungfu:") and player.activity == "train" and now > _leave_until:
+		_leave_until = now + 4000
+		_toast("You are busy: %s. Click again to stop and walk there, or press X to look at yourself." % player.goal_text)
+		return true
+	_leave_until = 0
 	_order({"kind": "walk", "tile": t})
 	return true
 
@@ -765,6 +775,10 @@ func handle_input(event: InputEvent) -> bool:
 		KEY_U:
 			if not watch:
 				sim.ui.toggle_kungfu()
+			return true
+		KEY_X:
+			if not watch:
+				sim.select(player)
 			return true
 		KEY_P:
 			set_watch(not watch)
@@ -2229,6 +2243,7 @@ func _make_technique(pieces: Dictionary, title: String) -> void:
 		_toast(wrong if wrong != "" else "Not now.")
 		return
 	player._abort()
+	player.goal_key = "kungfu:make"
 	player._start("train", Learning.MAKE_MINS, "Working out a technique of your own", func(): Learning.invent(sim, player, pieces, title))
 
 
@@ -3102,6 +3117,10 @@ func _exec(c: String, a: Array):
 			_do_spar(_who(a[0]))
 		"kungfu_carry":
 			player.kungfu_carry = Array(a[0]).map(func(id): return str(id))
+		"kungfu_equip":
+			Learning.equip(sim, player, str(a[0]), str(a[1]))
+		"kungfu_unequip":
+			Learning.unequip(sim, player, str(a[0]))
 		"kungfu_make":
 			_make_technique(Dictionary(a[0]), str(a[1]))
 		"lesson":

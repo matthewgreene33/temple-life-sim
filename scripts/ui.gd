@@ -210,7 +210,7 @@ func _help_text() -> String:
 		return "WATCHING   Right-click a disciple to take control   WASD/right-drag: pan   Space: pause"
 	if sim.mode.watch:
 		return "WATCHING   WASD/right-drag: pan   Wheel: zoom   Click: inspect   F: follow   G: auto-director   .: next event   Space: pause   1-6: speed   Tab: all-seeing   P: play"
-	return "PLAYING   WASD: walk   Right-click: act   E: inventory   U: kung fu   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch   F2: bug note"
+	return "PLAYING   WASD: walk   Right-click: act   E: inventory   U: kung fu   X: look at yourself   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch   F2: bug note"
 
 
 # ---------------------------------------------------------------- per frame

@@ -1961,6 +1961,7 @@ func _draw_turn() -> void:
 			if pct < 65.0:
 				txt += " A blow that goes astray may land somewhere else, or miss outright."
 			_say_decide(txt, 14, H.PAPER)
+			_draw_feint(tg)
 		var row = _flow()
 		var verb: String = "Call on %s" % _turn["partner"].name if _turn["type"] == "team" else ("Sever it" if _turn["type"] == "sever" else "Strike")
 		_opt_button(row, verb, "", true, func():
@@ -1977,12 +1978,27 @@ func _draw_feint(tg) -> void:
 	if battle.flow == null or tg.kind == "beast" or _turn.get("tech") == null or _turn.tech.strike == "":
 		_turn["feint"] = false
 		return
-	var btn: Button = H.button("虛  Feint first  (%d more qi)" % int(battle.flow.FEINT_COST))
+	var f = _turn["f"]
+	var alone: float = battle.flow.tech_cost(f, _turn.tech, tg)
+	var both: float = alone + battle.flow.FEINT_COST
+	var bill := H.label("", 13, H.PAPER)
+	var tell := func(on: bool):
+		var cost: float = both if on else alone
+		bill.text = "Costs %d qi in all: %d for the technique%s%s. You have %d%s." % [int(cost), int(_turn.tech.cost),
+			", %d to reach them" % int(alone - _turn.tech.cost) if alone > float(_turn.tech.cost) else "",
+			", %d for the feint" % int(battle.flow.FEINT_COST) if on else "", int(f.atb),
+			", so you start your next turn's bar %d behind" % int(cost - f.atb) if cost > f.atb else ""]
+	var btn: Button = H.button("虛  Feint first  (%d qi in all)" % int(both))
+	if f.atb - both < battle.flow.DEBT:
+		_turn["feint"] = false
+		btn.disabled = true
 	btn.toggle_mode = true
 	btn.set_pressed_no_signal(_turn.get("feint", false))
 	btn.tooltip_text = "Show one blow and land another. Clever answers miss it, but it hits less hard. Anybody who sees through it catches you wide open, and people learn to expect it from you."
-	btn.toggled.connect(func(on): _turn["feint"] = on)
+	btn.toggled.connect(func(on): _turn["feint"] = on; tell.call(on))
+	tell.call(_turn.get("feint", false))
 	_flow().add_child(btn)
+	_decide.add_child(bill)
 
 
 func _pick_action(a: Dictionary) -> void:
