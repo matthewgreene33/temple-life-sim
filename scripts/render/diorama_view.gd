@@ -21,6 +21,13 @@ const CustomSprite3D = preload("res://scripts/render/custom_beast_sprite_3d.gd")
 const VIGNETTE := preload("res://shaders/hd2d/vignette.gdshader")
 
 const TILE := 32.0
+## Long low bodies are drawn (from above, like the flat map) stretched along the ground, so in
+## the diorama they must lie on it: stood upright, a serpent heading away rose into the sky.
+const GROUND_BODIES := ["serpent", "centipede"]
+## The art looks right from a camera this high or higher; lower, the body foreshortens on the
+## ground like anything else would. Also limits the stretch to twice.
+const FLAT_MIN_PITCH := 30.0
+const FLAT_LIFT := 0.08         # just clear of the floor
 ## Camera distance (world units) at the flat map's zoom of 1.0. Zooming in on the map brings it closer.
 const DIST_AT_ZOOM_1 := 30.0   # at the flat map's usual zoom (0.85) this shows about the same width of temple
 const ROOF_FADE_SPEED := 4.0   # same feel as the flat map's roofs (roof_layer.gd)
@@ -406,6 +413,7 @@ func _sync_beast() -> void:
 	var p: Vector2 = b.global_position
 	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
 	spr.facing = view_facing(b.facing4)
+	_lay_on_ground(spr, b)
 	var af: Array = b.anim_frame()
 	if int(af[1]) >= 0:
 		spr.show_frame(af[0], int(af[1]))
@@ -431,12 +439,21 @@ func _sync_custom_beast(b) -> void:
 	var p: Vector2 = b.global_position
 	spr.position = Vector3(p.x / TILE, 0.0, p.y / TILE)
 	spr.facing = view_facing(b.facing4)
+	_lay_on_ground(spr, b)
 	var af: Array = b.anim_frame()
 	if int(af[1]) >= 0:
 		spr.show_frame(af[0], int(af[1]))
 	else:
 		spr.play(af[0])
 	spr.tint = Color(0.45, 0.45, 0.45) if b.state == "slain" else Color(1, 1, 1, 0.6 if b.look.get("translucent", false) else 1.0)
+
+
+## A serpent's picture goes on the ground, turned to the camera and stretched so that from the
+## camera's height it looks as drawn, with its body where the body really is.
+func _lay_on_ground(spr, b) -> void:
+	if not b.base_id in GROUND_BODIES or rig == null:
+		return
+	spr.lie_flat(rig.yaw_degrees, 1.0 / sin(deg_to_rad(maxf(rig.pitch_degrees, FLAT_MIN_PITCH))), FLAT_LIFT)
 
 
 ## A roof fades away while someone is inside its building or the mouse points into it, the

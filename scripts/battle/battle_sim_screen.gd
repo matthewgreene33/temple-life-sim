@@ -19,6 +19,7 @@ const Fighter3D = preload("res://scripts/battle/battle_fighter_3d.gd")
 const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 const Beast = preload("res://scripts/beast.gd")
 const CustomMonsters = preload("res://scripts/custom_monsters.gd")
+const SeasonBeasts = preload("res://scripts/season_beasts.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
 const H = preload("res://scripts/battle/battle_hud_style.gd")
 const Sfx = preload("res://scripts/battle/battle_audio.gd")
@@ -735,7 +736,14 @@ func _make_beast_node(s: Dictionary):
 	if bi >= 0 and bi < _builder.size():
 		b.generate_custom(_builder[bi])
 	else:
-		b.generate_from(int(s.get("seed", 1)), false, true)
+		var seed_value := int(s.get("seed", 1))
+		b.generate_from(seed_value, false, true)
+		# Serpents, cats and apes wear the new art, never the old drawings.
+		var dressed := SeasonBeasts.dressed(seed_value, b.base_id)
+		if not dressed.is_empty():
+			b.free()
+			b = Beast.new()
+			b.generate_custom(dressed)
 	return b
 
 
@@ -3496,10 +3504,9 @@ func _apply_real() -> void:
 			for d in heroes:
 				rb.attackers[d.id] = true
 			c._slay_beast()
-		elif f.out == "fled" and rb.state == "hunting":
-			rb.state = "fleeing"
-			rb.path.clear()
-			sim.log_event("The %s is badly hurt and turns back!" % rb.beast_name, true)
+		elif f.out == "fled" and (rb.state == "hunting" or rb.state == "fleeing"):
+			rb.break_away()
+			sim.log_event("The %s breaks away from the fight and runs for the way out!" % rb.beast_name, true)
 	if battle.result.get("winner", "") == "enemy":
 		sim.log_event("The %s beats back %s." % [rb.beast_name, ", ".join(PackedStringArray(battle.fighters.filter(func(f): return f.kind == "disciple").map(func(f): return f.name)))], true)
 

@@ -183,8 +183,9 @@ func test_season_beasts_come_in_order_then_the_generator_takes_over() -> void:
 	var c: Dictionary = enc._choose_next()
 	assert_eq(int(c["seed"]), 31338, "then the second")
 	var d: Dictionary = enc._choose_next()
-	assert_true(d.get("art_only", false) or str(enc.custom_spec(int(d["seed"])).get("id", "")).begins_with("starter_"),
-		"none left: the game's own generator (or, for a serpent, a ready-made new-art one)")
+	var worn: String = str(enc.custom_spec(int(d["seed"])).get("id", ""))
+	assert_true(d.get("art_only", false) or worn.begins_with("starter_") or worn.begins_with("dressed_"),
+		"none left: the game's own generator (or, for a serpent, cat or ape, ready-made new art)")
 	assert_eq(enc.season_picks.size(), 3, "every pick recorded for the save")
 	# A replay meets the same beasts even if nothing is on disk any more.
 	var picks: Array = enc.season_picks.duplicate(true)

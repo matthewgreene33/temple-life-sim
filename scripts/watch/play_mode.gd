@@ -215,6 +215,9 @@ func _beast_bout(how: String) -> void:
 	var b = c.beast
 	if b.tile != player.tile:
 		player.facing = (b.tile - player.tile).sign()
+	if b.broke_away > 0:
+		sim.log_event("The %s has broken clear of you. You can't catch it yet." % b.beast_name, true)
+		return
 	# Fighting it opens the battle view: you, and whoever else is already fighting it close by,
 	# against the real beast. Taming, sealing and bargaining keep their bouts.
 	if how == "fight" and _open_real_battle(b):

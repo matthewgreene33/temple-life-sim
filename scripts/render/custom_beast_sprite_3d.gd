@@ -54,6 +54,19 @@ func setup(art: String, s: float) -> void:
 	_refresh()
 
 
+## Puts the picture flat on the ground, its top away from a camera at this yaw, stretched by
+## `stretch` along the ground (diorama_view.gd, for serpents).
+func lie_flat(camera_yaw: float, stretch: float, lift: float) -> void:
+	rotation.y = deg_to_rad(camera_yaw)
+	if sprite == null:
+		return
+	sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sprite.rotation.x = -PI / 2.0
+	sprite.scale = Vector3(1.0, stretch, 1.0)
+	sprite.position.y = lift / maxf(scale.y, 0.01)
+
+
 func set_injuries(parts: Array) -> void:
 	var keys: Array = CustomMonsters.severed_keys(parts)
 	if keys != _injuries and sprite != null:
