@@ -47,7 +47,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     import animals as AN
     import monster_builder as MB
-    kinds = sorted(k for k, an in AN.animals().items() if an.status == 'current')
+    kinds = sorted(k for k, an in AN.animals().items() if an.status == 'current' and k != 'crane')   # the Crane is Builder-only until approved
     if not kinds:
         sys.exit('no art generators could load')
     tmp_root = os.path.join(out, '_rendering')

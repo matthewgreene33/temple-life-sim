@@ -33,6 +33,7 @@ def _install_prebuilt_engines():
 _install_prebuilt_engines()
 import animals as AN
 import chimera as CH
+import season_beasts as SB
 
 LIBRARY = os.path.join(HERE, 'my_monsters')
 GAME_NAME = 'Temple Life Sim'
@@ -70,6 +71,18 @@ def slug(name):
 
 # ------------------------------------------------------------------ rendering
 
+def trim(img):
+    """The big cells are mostly air: cut a preview to the beast, keeping it centred and not blown up."""
+    ys, xs = np.nonzero(img[..., 3])
+    if not len(xs):
+        return img
+    h, w = img.shape[:2]
+    half = max(120, int(max(w / 2 - xs.min(), xs.max() + 1 - w / 2)) + 4)
+    y0, y1 = max(0, int(ys.min()) - 4), min(h, int(ys.max()) + 5)
+    y0 = max(0, min(y0, y1 - 192))
+    return img[y0:y1, max(0, w // 2 - half):w // 2 + half]
+
+
 def preview(req):
     m = req['monster']
     facing = req.get('facing', 'left')
@@ -81,12 +94,14 @@ def preview(req):
             img = a.render(m.get('spec', {}), facing)
     if img is None:
         return {'png': None}
+    if m.get('chimera') or m.get('animal') == 'crane':
+        img = trim(img)
     return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
 
 
 def build_sheet(m, progress):
     if m.get('chimera'):
-        return CH.sheet(m, progress), CH.cell(m), CH.pivot(m)
+        return CH.sheet(m, progress)
     a = AN.animals()[m['animal']]
     return a.sheet(m.get('spec', {}), progress), a.cell, a.pivot
 
@@ -201,6 +216,24 @@ def catalog():
     return {'animals': out, 'game': game_data(), 'chimera': CH.options(), 'game_dir': game_user_dir()}
 
 
+def roll(kind, per_part):
+    """A random look. Engines with their own roller use it; the others are rolled from their lists,
+    again if the engine refuses the combination (a face accessory on an old tortoise head, say)."""
+    animal, r = AN.animals()[kind], random.Random()
+    if hasattr(animal, 'random_spec'):
+        return animal.random_spec(r)
+    for attempt in range(20):
+        spec = SB.random_spec(r, animal.options(), per_part)
+        try:
+            if kind == 'tortoise':
+                with _lock:
+                    animal.model(spec)
+            return spec
+        except ValueError:
+            if attempt == 19:
+                raise
+
+
 # ------------------------------------------------------------------ HTTP
 
 class Handler(BaseHTTPRequestHandler):
@@ -236,8 +269,7 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get('Content-Length', 0))
             req = json.loads(self.rfile.read(n) or b'{}')
             if self.path == '/api/random':
-                animal = AN.animals()[req['animal']]
-                return self._send(200, {'spec': animal.random_spec(random.Random())})
+                return self._send(200, {'spec': roll(req['animal'], bool(req.get('per_part')))})
             if self.path == '/api/preview':
                 return self._send(200, preview(req))
             if self.path == '/api/save':

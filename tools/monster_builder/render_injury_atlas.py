@@ -9,6 +9,7 @@ underlying geometry rather than punching a hole through the creature.
 Usage: python render_injury_atlas.py path/to/monster/folder [--workers 4]
 """
 import argparse
+import contextlib
 import copy
 import json
 import os
@@ -33,6 +34,38 @@ def group(owner):
     return 0
 
 
+FAR = np.array([0., -5000., 0.])
+HEAD_OWNERS = ('head', 'eyes', 'jaw', 'beak')
+
+
+def head_size(m):
+    return float(m['chimera'].get('head_size') or 2.2)
+
+
+def place(yaw, anchor, donor_point, k, scale=1.4, piv=(120, 138)):
+    """Pivot for the donor render, and the depth map transform, so donor_point lands on anchor at size k."""
+    import sdf3d as S
+    cam = S.Camera(240, 192, piv, yaw=yaw, pitch=24, scale=scale, ss=1)
+    r, u, f = cam.right, cam.up, cam.fwd
+    a, q = np.asarray(anchor, float), np.asarray(donor_point, float)
+    px = piv[0] + scale * (a @ r) - k * scale * (q @ r)
+    py = piv[1] - scale * (a @ u) + k * scale * (q @ u)
+    da, dq = a @ f, q @ f
+    return (px, py), (lambda d: 400 + da + k * (d - 400 - dq))
+
+
+@contextlib.contextmanager
+def mantis_scale(scale):
+    import mantis.engine as ME
+    import mantis_material_gallery as MG
+    old = (ME.SCALE, MG.SCALE)
+    ME.SCALE = MG.SCALE = scale
+    try:
+        yield
+    finally:
+        ME.SCALE, MG.SCALE = old
+
+
 def filtered(model, keep, accessories=True):
     out = dict(model)
     out['prims'] = copy.deepcopy(model['prims'])
@@ -40,7 +73,7 @@ def filtered(model, keep, accessories=True):
         if not keep(owner):
             for key in ('a', 'b', 'o'):
                 if key in p:
-                    p[key] = np.asarray(p[key], float) + CH.FAR
+                    p[key] = np.asarray(p[key], float) + FAR
     if not accessories:
         out['shell_center_accessory'] = None
         out['minor_shell_accessory'] = None
@@ -59,10 +92,10 @@ def tortilla(T, model, yaw, shell=True):
 def mantis_head(m, M, yaw, facing, model, k, no_eyes=False):
     anchor = np.asarray(model['frames']['head'].c, float)
     q = np.asarray(M.A._frames('idle', 0)[0], float)
-    piv, depth_of = CH._place(yaw, anchor, q, k)
+    piv, depth_of = place(yaw, anchor, q, k)
     s = dict(CH._spec(m, 'mantis'))
     s['remove'] = ['body','arm'] + (['eyes'] if no_eyes else [])
-    with CH._mantis_scale(1.4*k):
+    with mantis_scale(1.4*k):
         spec = M.spec_of(s, 'idle', 0, yaw)
         f = M.G.render(spec, pivot=piv, anatomical_eyes=True)
     ids = np.zeros(f.depth.shape, np.uint8)
@@ -81,12 +114,12 @@ def merge(a, b):
 def render_pose(task):
     m, row, col, facing, anim = task
     T, M = AN.animals()['tortoise'], AN.animals()['mantis']
-    _, _, k = CH._cfg(m)
+    k = head_size(m)
     model = T.model(CH._spec(m, 'tortoise'))
     if anim == 'move':
         model = T.W.model_at(model, col/8, T.W.fit_gait(model['spec']))
     yaw = T.yaw[facing]
-    no_head = lambda o: o not in CH.HEAD_OWNERS['tortoise']
+    no_head = lambda o: o not in HEAD_OWNERS
     full = tortilla(T, filtered(model, no_head), yaw)
     donor = mantis_head(m, M, yaw, facing, model, k)
     intact = merge(full, donor)

@@ -483,6 +483,16 @@ class Serpent:
                     proc.terminate()
                     proc.wait()
 
+    def layers(self, spec, jobs):
+        """Chimera parts (see builder_worker's 'layers'), rendered in one worker pass."""
+        with tempfile.TemporaryDirectory(prefix='serpent_layers_') as out:
+            self._call('layers', {'spec': spec, 'jobs': jobs}, out)
+            result = []
+            for n in range(len(jobs)):
+                z = np.load(os.path.join(out, '%d.npz' % n))
+                result.append((z['rgba'], z['d'], tuple(int(v) for v in z['pivot'])))
+            return result
+
     def random_spec(self, rng):
         return json.loads(self._call('random', {'seed': rng.getrandbits(64)}))
 
@@ -552,8 +562,8 @@ def animals():
     global _animals
     if _animals is None:
         _animals = {}
-        from creatures import GreatCat, GreatApe
-        for cls in (Tortoise, Mantis, Serpent, GreatCat, GreatApe):
+        from creatures import GreatCat, GreatApe, SacredCrane
+        for cls in (Tortoise, Mantis, Serpent, GreatCat, GreatApe, SacredCrane):
             try:
                 a = cls()
                 _animals[a.id] = a

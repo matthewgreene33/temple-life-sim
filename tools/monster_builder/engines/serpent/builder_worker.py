@@ -100,6 +100,47 @@ def random_spec(seed):
     assert to_look(s)==l
     return s
 
+HEAD_PARTS = {'head', 'jaw', 'eye', 'horn', 'horns', 'fang', 'tongue', 'mouth_inside'}
+
+
+def with_limbs(look, spec):
+    """Chimera limbs: the Mantis's scythe arms on the Serpent (chimera_rig sockets)."""
+    if spec.get('arms') == 'mantis_scythes':
+        look = dict(look, chimera_attachments=[{'socket': s, 'donor': 'mantis_classic_scythe', 'material': 'inherit', 'scale': 1.0}
+                                               for s in ('arms_left', 'arms_right')])
+    return look
+
+
+def layer_job(job):
+    """One whole / head-only / body-only frame with its depth, for chimeras."""
+    look, j, path = job
+    S.F.PITCH = j['pitch'] or 24
+    saved = S.F.SCALE, S.PIVOT, S.F.capture
+    S.F.SCALE = saved[0] * j['zoom']
+    S.PIVOT = tuple(int(round(v)) for v in (j['pivot'] or saved[1]))
+
+    def capture(m, yaw):
+        if j['cut'] != 'whole':                       # move the unwanted half far below the canvas
+            prims = []
+            for p, owner in zip(m['pr'], m['owners']):
+                if (owner in HEAD_PARTS) != (j['cut'] == 'head'):
+                    p = dict(p)
+                    for key in ('a',) + (('c',) if p.get('kind') == 0 else ('b',)):
+                        if key in p:
+                            p[key] = np.asarray(p[key], float) + (0.0, -5000.0, 0.0)
+                prims.append(p)
+            m = dict(m, pr=prims)
+        return saved[2](m, yaw)
+    S.F.capture = capture
+    try:
+        spec, plan = S.from_game_look(look, j['anim'], j['i'], j['facing'])
+        im, _, _, cap = S.render(spec, plan_override=plan)
+        d = np.where(np.isfinite(cap['depth']), (cap['depth'] - 400.) * S.F.SCALE, np.inf)
+        np.savez(path, rgba=np.asarray(im), d=d, pivot=np.array(S.PIVOT))
+    finally:
+        S.F.SCALE, S.PIVOT, S.F.capture = saved
+
+
 def frame_job(job):
     look, anim, facing, i, out, mode = job
     S.F.PITCH=18 if mode=='depth' else 24
@@ -116,7 +157,7 @@ def frame_job(job):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('mode',choices=('options','random','preview','sheet','depth','all'))
+    parser.add_argument('mode',choices=('options','random','preview','sheet','depth','all','layers'))
     parser.add_argument('--out',type=Path)
     parser.add_argument('--workers',type=int,default=os.cpu_count() or 1)
     args=parser.parse_args()
@@ -124,7 +165,14 @@ def main():
     if args.mode=='options': print(json.dumps(options()));return
     if args.mode=='random': print(json.dumps(random_spec(int(req['seed']))));return
     args.out.mkdir(parents=True,exist_ok=True)
-    look=to_look(req['spec'])
+    look=with_limbs(to_look(req['spec']),req['spec'])
+    if args.mode=='layers':
+        jobs=[(look,j,args.out/f'{n}.npz') for n,j in enumerate(req['jobs'])]
+        if len(jobs)<4 or args.workers<2:
+            for job in jobs: layer_job(job)
+        else:
+            with ProcessPoolExecutor(max_workers=args.workers) as pool: list(pool.map(layer_job,jobs))
+        return
     if args.mode=='preview':
         frame_job((look,'idle',req['facing'],0,args.out,'sheet')); return
     # 'all' is a sheet and its battle depth frames in one pool (written to out/ and out/depth/),

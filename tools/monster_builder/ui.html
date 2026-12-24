@@ -171,6 +171,12 @@ function drawLook() {
     hs.oninput = () => { M.chimera.head_size = parseFloat(hs.value); changed(true); };
     c.append(row('Head size', hs));
     look.append(c);
+    const extras = (CAT.chimera.extras || {})[M.chimera.body];
+    if (extras) {
+      const x = el('div', { className: 'card' }, el('h2', { textContent: 'Borrowed limbs' })), s = specFor(M.chimera.body);
+      for (const p of extras) x.append(row(p.label, select(p.options, s[p.key], v => { s[p.key] = v; changed(); })));
+      look.append(x);
+    }
     look.append(partsCard(M.chimera.body, 'Body: ' + ANIMALS[M.chimera.body].name));
     if (M.chimera.head !== M.chimera.body) look.append(partsCard(M.chimera.head, 'Head: ' + ANIMALS[M.chimera.head].name));
     return;
@@ -188,7 +194,7 @@ function drawLook() {
   look.append(partsCard(M.animal, 'Parts'));
 }
 function defaultHeadSize() {
-  const c = M.chimera; return c.head === 'mantis' && c.body === 'tortoise' ? 2.2 : (c.head === 'tortoise' && c.body === 'mantis' ? 0.6 : 1.0);
+  return 1.0;   // 1 = the donor head sized to match the head it replaces
 }
 
 // ------------------------------------------------------------ the In-the-game tab
@@ -308,30 +314,25 @@ function loadMonster(m) {
 // ------------------------------------------------------------ randomize
 
 function rnd(list) { return list[Math.floor(Math.random() * list.length)]; }
-function randomSpec(animal) {
-  const o = ANIMALS[animal].options; const s = defaults(animal);
-  for (const p of o.parts || []) { const ids = p.options.map(x => x.id); s[p.key] = rnd(ids); }
-  for (const sl of o.sliders || []) s[sl.key] = +(sl.min + Math.random() * (sl.max - sl.min)).toFixed(2);
-  for (const mu of o.multi || []) s[mu.key] = Math.random() < .5 ? [rnd(mu.options).id] : [];
-  if (s.per_part) for (const m of o.materials || []) s[m.key] = rnd(m.options.map(x => x.id));
-  else if ((o.whole || []).length) s.material = rnd(o.whole.map(x => x.id));
-  return s;
+// Rolled by the builder itself: each engine's own roller where it has one, and never a refused mix.
+async function rolled(animal) {
+  return (await api('/api/random', { animal, per_part: $('perpart').checked })).spec;
 }
 async function randomize() {
   if (M.chimera) {
     M.chimera.body = rnd(CAT.chimera.bodies).id; M.chimera.head = rnd(CAT.chimera.heads.filter(h => h.id !== M.chimera.body)).id; M.chimera.head_size = null;
-    M.specs = { [M.chimera.body]: randomSpec(M.chimera.body), [M.chimera.head]: randomSpec(M.chimera.head) };
+    M.specs = {};
+    for (const animal of [M.chimera.body, M.chimera.head]) M.specs[animal] = await rolled(animal);
+    for (const p of (CAT.chimera.extras || {})[M.chimera.body] || []) M.specs[M.chimera.body][p.key] = Math.random() < .35 ? rnd(p.options).id : '';
   } else {
-    if (ANIMALS[M.animal].options.randomizer === 'serpent_sdf') {
-      const animal = M.animal;
-      try {
-        const rolled = await api('/api/random', {animal});
-        if (M.animal !== animal || M.chimera) return;
-        M.spec = rolled.spec;
-        $('perpart').checked = !!M.spec.per_part;
-        syncToggles();
-      } catch(e) { $('status').textContent = 'Randomize failed: ' + e.message; return; }
-    } else M.spec = randomSpec(M.animal);
+    const animal = M.animal;
+    try {
+      const spec = await rolled(animal);
+      if (M.animal !== animal || M.chimera) return;
+      M.spec = spec;
+      $('perpart').checked = !!M.spec.per_part;
+      syncToggles();
+    } catch(e) { $('status').textContent = 'Randomize failed: ' + e.message; return; }
   }
   drawLook(); changed();
 }
@@ -344,7 +345,7 @@ function syncToggles() {
 $('beta').onchange = () => { syncToggles(); drawLook(); };
 $('chimera').onchange = () => {
   if ($('chimera').checked) {
-    const body = ['tortoise', 'mantis'].includes(M.animal) ? M.animal : 'tortoise';
+    const body = CAT.chimera.bodies.some(b => b.id === M.animal) ? M.animal : 'tortoise';
     M.chimera = { body, head: body === 'tortoise' ? 'mantis' : 'tortoise', head_size: null };
     M.specs = { [body]: Object.keys(M.spec).length ? M.spec : defaults(body) };
   } else {
@@ -378,7 +379,8 @@ $('tab-game').onclick = () => { $('look').style.display = 'none'; $('game').styl
   $('gamedir').textContent = 'Monsters sent to the game are kept in ' + CAT.game_dir + (CAT.game_dir.includes('\\') ? '\\' : '/') + 'monsters';
   const first = CAT.animals.find(a => a.status === 'current');
   M = fresh(first.id); M.spec = defaults(first.id);
-  syncToggles(); drawLook(); drawGame(); changed(); library();
+  library();
+  $('chimera').checked = true; $('chimera').onchange();   // Chimera mode is on from the start
 })();
 </script>
 </body>

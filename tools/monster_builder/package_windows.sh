@@ -21,12 +21,15 @@ copy_engine "$REPO/docs/art/mantis/restored" mantis
 copy_engine "$REPO/tools/monster_builder/engines/serpent" serpent
 copy_engine "$REPO/docs/art/tiger" tiger
 copy_engine "$REPO/docs/art/ape" ape
+copy_engine "$REPO/docs/art/crane" crane
+rm -rf "$MB/app/engines/crane/review"
 cp -r "$REPO/tools/monster_builder/shared_materials" "$MB/app/"
 find "$MB/app/shared_materials" -name __pycache__ -prune -exec rm -rf {} +
 # The exact Windows Serpent renderer is checked in with its matching C source.
 test -f "$MB/app/engines/serpent/reference/raymarch.dll"
 mkdir -p "$MB/app/engines/palettes"
 cp "$REPO"/assets/generated/palettes/palettes.{png,json} "$MB/app/engines/palettes/"
-printf '@echo off\r\ntitle Temple Life Sim - Monster Builder\r\ncd /d "%%~dp0"\r\n"%%~dp0MonsterBuilder\\python\\python.exe" "%%~dp0MonsterBuilder\\app\\monster_builder.py" %%*\r\nif errorlevel 1 pause\r\n' > "$OUT/Monster Builder.bat"
+# "Monster Builder.exe": a small launcher for the Python above (needs mingw-w64 to build).
+x86_64-w64-mingw32-gcc -O2 -municode -s "$REPO/tools/monster_builder/launcher.c" -o "$OUT/Monster Builder.exe"
 echo "Monster Builder packaged in $MB"
 
