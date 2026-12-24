@@ -12,6 +12,7 @@ Press F1 any time and choose "Open the playtest guide" to come back here. Scroll
 ## 1. Fights (now plainer)
 Feints, "Build a response", footwork moves and tricks are switched off. Fights are techniques, openings, injuries and Dodge, Block or Deflect.
 - F6 opens the battle simulator. Practice fights there never change the temple, so try things freely.
+- In F6, throw one technique twice, then rotate three. Set up a condition with one and follow with one marked GOOD NOW. Compare Dodge, Block and Deflect (a block stops damage, but the effect still lands). Cripple a limb and check which moves it takes away.
 - Each technique has a type (which reaction it beats), one effect, and often a moment it is best against. Are the numbers on the fight buttons enough to choose by?
 - Set up one technique with another. Repeating one of your last two on the same foe costs damage and makes it easier to slip.
 - Press U to see what you know, then equip, unequip or replace what you bring. The bench for making a technique is there too.
