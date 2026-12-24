@@ -14,13 +14,17 @@ extends RefCounted
 ##
 ## Duels between two people who are still here are not decided by this file: they are fought with
 ## the live game's own battle rules, and the winner, the hurts and what never mended are whatever
-## came out of the fight. Everything else is marked "told": there are no real rules behind it yet.
+## came out of the fight. Kitchen fires, carrying the fallen out, and the Weeping Cough are decided
+## the same way (history_live.gd). Those who are gone before the Season are real people while it
+## lasts. Everything else is told: there are no real rules behind it yet.
 ##
 ## It uses its own RNG, so a Season with no history plays exactly as before.
 
 const Why = preload("res://scripts/why/why.gd")
 const CastGenerator = preload("res://scripts/cast_generator.gd")
 const LiveBattle = preload("res://scripts/battle/live_battle.gd")
+const HistoryLive = preload("res://scripts/history_live.gd")
+const Progression = preload("res://scripts/progression.gd")
 
 const FIGHT_MINUTES := 30   # a duel that has not ended by now is called off, as in the Season
 const MEND_MINUTES := 90 * 1440
@@ -37,10 +41,10 @@ const FATES := [
 	{"text": "%s ran away after a beating from a senior and joined a travelling opera troupe.", "dead": false},
 ]
 const DISASTERS := [
-	{"text": "A fire in the kitchens spread to the woodshed. The monks formed a bucket chain from the well.", "kills": 0.15},
+	{"text": "A fire broke out in the kitchens.", "kills": 0.15, "live": "fire"},
 	{"text": "A hard winter: snow sealed the Mountain Gate for a month and the rice ran short.", "kills": 0.25},
 	{"text": "Spring floods washed out the lower path; the temple was cut off for weeks.", "kills": 0.1},
-	{"text": "A fever came up from the valley. The Medicine Hall worked night and day.", "kills": 0.4},
+	{"text": "The Weeping Cough came up from the valley.", "kills": 0.4, "live": "fever"},
 	{"text": "Bandits of the Black Banner tried the walls one moonless night and were driven off.", "kills": 0.3},
 	{"text": "A great beast came down from the peaks and was driven off at the gate.", "kills": 0.35},
 	{"text": "An earthquake cracked the Hall's great beam; the Hall of Works shored it up.", "kills": 0.05},
@@ -99,13 +103,20 @@ class History extends RefCounted:
 	var taught_by := {}     # student -> event
 	var promoted := {}
 	var ago := 0
+	var live                # history_live.gd: what the game's own rules decide
 	var year := ""
 
 	func run(s, n: int) -> void:
 		sim = s
 		years = n
 		rng.seed = int(sim.season_seed) ^ 0x415709
-		var cast: Array = sim.cast
+		# You arrive with the Season, so none of this happened to you.
+		var player = sim.mode.get("player") if sim.mode != null else null
+		var cast: Array = sim.cast.filter(func(d): return d != player)
+		live = HistoryLive.new(sim, int(sim.season_seed) ^ 0x11FE)
+		var kept := {}
+		for d in cast:
+			kept[d] = [d.tile, d.mood, d.energy]
 		# How long each person has been at the temple.
 		var used := {}
 		for d in cast:
@@ -131,6 +142,10 @@ class History extends RefCounted:
 			people[-(i + 1)] = {"d": null, "name": "%s %s" % nm, "join": join, "leave": leave,
 				"fate": FATES[rng.randi_range(0, FATES.size() - 1)]}
 			gone.append(-(i + 1))
+		for p in people:
+			var here_now = people[p].d
+			var parts: PackedStringArray = str(people[p].name).split(" ")
+			people[p]["body"] = here_now if here_now != null else live.body(-p, parts[0], parts[parts.size() - 1], 16 + int(people[p].join) - int(people[p].leave))
 		# The Prior took over some years ago; before that, other Priors held the seat.
 		var prior := -1
 		for d in cast:
@@ -176,6 +191,12 @@ class History extends RefCounted:
 		for d in cast:
 			d.fame = maxf(d.fame, 0.0)
 		_blades()
+		for d in cast:
+			_mend(d)
+			d.tile = kept[d][0]
+			d.mood = kept[d][1]
+			d.energy = kept[d][2]
+		live.done()
 
 	# ------------------------------------------------------------ recording
 
@@ -255,7 +276,10 @@ class History extends RefCounted:
 				for p in all:
 					if p >= 0 and rng.randf() < 0.5:
 						remember(p, "there was a bad time: %s" % dis["text"], 0.35)
-				_after_disaster(id, float(dis["kills"]))
+				match dis.get("live", ""):
+					"fire": _fire(id, all)
+					"fever": _fever(id, all)
+					_: _after_disaster(id, float(dis["kills"]))
 			else:
 				add("good", GOOD_YEARS[rng.randi_range(0, GOOD_YEARS.size() - 1)], false, [])
 			return
@@ -320,6 +344,7 @@ class History extends RefCounted:
 		if d.rank != "Outer disciple" or int(d.age) - ago < 15:
 			return
 		d.rank = "Inner disciple"
+		d.rank_level = maxi(0, Progression.RANKS.find(d.rank))
 		promoted[p] = true
 		var id := add("examination", "%s passed the examination and became an Inner disciple." % nm(p), true, [p],
 			[taught_by.get(p, -1)])
@@ -328,6 +353,7 @@ class History extends RefCounted:
 		var others := present(func(q): return q != p and q >= 0 and people[q].d.role == "outer" and people[q].d.rank == "Outer disciple")
 		if not others.is_empty() and rng.randf() < 0.4:
 			var q := pick(others)
+			annals[id].who.append(q)
 			feel(q, p, "grudge", 0.15, "was promoted while I was not", id)
 			later("answer", q, p, id)
 
@@ -351,7 +377,10 @@ class History extends RefCounted:
 			people[v]["lost"] = true
 			people[v].leave = ago
 			var id := add("death", "%s did not live through it." % nm(v), true, [], [cause])
-			# Their students are left without a teacher, and somebody has to take them.
+			_orphaned(v, id)
+
+	## Their students are left without a teacher, and somebody has to take them.
+	func _orphaned(v: int, id: int) -> void:
 			for row in students.get(v, []):
 				var s: int = row.s
 				if not here(s):
@@ -361,11 +390,66 @@ class History extends RefCounted:
 				if not teachers.is_empty():
 					taught_by.erase(s)
 					_take_student(pick(teachers), s, id)
-		var all := present()
-		if all.size() >= 2 and rng.randf() < 0.3:
-			var a := pick(all)
-			var b := pick(all.filter(func(p): return p != a))
-			_rescue(a, b, "%s carried %s to safety." % [nm(a), nm(b)], cause)
+
+	## The people about, by the body the live rules work on.
+	func _bodies(list: Array, most: int) -> Array:
+		var pool := list.duplicate()
+		var out: Array = []
+		while not pool.is_empty() and out.size() < most:
+			out.append(people[pool.pop_at(rng.randi_range(0, pool.size() - 1))].body)
+		return out
+
+	func _who(body) -> int:
+		for p in people:
+			if people[p].body == body:
+				return p
+		return -999
+
+	func _fire(cause: int, all: Array) -> void:
+		var there := _bodies(all, 6)
+		var out: Dictionary = live.fire(there)
+		annals[cause].played = true
+		for d in out.dead:
+			_died(_who(d), cause, "%s died in the fire.")
+		for pair in out.carried:
+			var a := _who(pair[0])
+			var b := _who(pair[1])
+			var id := add("rescue", "%s carried %s out of the fire to the Medicine Hall." % [nm(a), nm(b)], true, [a, b], [cause])
+			annals[id].played = true
+			feel(b, a, "affection", 0.2, "saved my life", id)
+			feel(b, a, "respect", 0.25, "saved my life", id)
+			remember(b, "%s saved my life." % nm(a), 0.75)
+			if a >= 0 and b >= 0 and rng.randf() < 0.5:
+				later("repay", b, a, id)
+		for d in out.hurt:
+			var p := _who(d)
+			var id := add("injury", "%s was burned in the fire." % nm(p), false, [p], [cause])
+			annals[id].played = true
+			remember(p, "I was burned in the kitchen fire.", 0.6)
+		for d in there:
+			if not d.dead:
+				_mend(d)
+
+	func _fever(cause: int, all: Array) -> void:
+		var there := _bodies(all, all.size())
+		var out: Dictionary = live.fever(there, 3)
+		annals[cause].played = true
+		for d in out.sick:
+			var p := _who(d)
+			if d.dead:
+				_died(p, cause, "%s died of the Weeping Cough.")
+			else:
+				remember(p, "I caught the Weeping Cough and came through it.", 0.55)
+				_mend(d)
+
+	func _died(p: int, cause: int, text: String) -> void:
+		if p >= 0 or p == -999 or people[p].has("lost"):
+			return
+		people[p]["lost"] = true
+		people[p].leave = ago
+		var id := add("death", text % nm(p), true, [], [cause])
+		annals[id].played = true
+		_orphaned(p, id)
 
 	func _leaves(p: int) -> void:
 		if people[p].has("lost"):
@@ -439,16 +523,14 @@ class History extends RefCounted:
 				feel(b, a, "affection", 0.12, "made it up with me", id)
 
 	func _duel(a: int, b: int, cause: int) -> void:
-		var bout := {}
-		if a >= 0 and b >= 0:
-			bout = fight(people[a].d, people[b].d)
+		var bout := fight(people[a].body, people[b].body)
 		var win: int
 		if not bout.is_empty():
 			if bout.winner == null:
 				var drawn := add("duel", "%s and %s fought in the training yard until neither could go on." % [nm(a), nm(b)], true, [a, b], [cause])
 				_fought_out(drawn, bout, [a, b])
 				return
-			win = a if bout.winner == people[a].d else b
+			win = a if bout.winner == people[a].body else b
 		else:
 			win = a if skill(a) + rng.randf_range(-0.2, 0.2) >= skill(b) else b
 		var lose: int = b if win == a else a
@@ -521,7 +603,7 @@ class History extends RefCounted:
 		annals[id].blows = bout.blows
 		var out := -1
 		for p in who:
-			var d = people[p].d
+			var d = people[p].body
 			for part in d.LIMB_NAMES:
 				var gone: bool = d.lost.has(part) and not part in bout.before[d]
 				if not gone and not (part in bout.crippled.get(d, []) and d.limb(part) >= 0.4):

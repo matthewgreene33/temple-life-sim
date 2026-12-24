@@ -158,6 +158,7 @@ var wardrobe
 var gear                       # hands, scabbards, sleeves, containers, things on the ground (scripts/items/gear.gd)
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
+var before_season := false     # true while that history is being played out
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
 static var diorama_on := true   # the diorama view is the default; O turns it off, and that choice carries to the next Season
 var diorama_view               # O: the lit HD-2D diorama view of the Season (scripts/render/diorama_view.gd)
@@ -323,11 +324,7 @@ func _ready() -> void:
 		add_child(d)
 	if not world.is_empty():
 		Clans.apply_to_cast(cast, world["clans"], rng)
-	if GameSetup.active and GameSetup.history_years > 0:
-		annals = HistorySim.run(self, GameSetup.history_years)
-		if not temple.is_empty():
-			temple["annals"] = annals
-	map.focus_design = FocusDesign.make(temple, focus, annals)   # after the annals: they leave marks too
+	map.focus_design = FocusDesign.make(temple, focus, annals)
 	progression = Progression.new()
 	progression.setup(self)
 	for d in cast:
@@ -426,6 +423,12 @@ func _ready() -> void:
 	add_child(visitors)
 	visitors.setup(self)
 
+	# The years before: played after the temple's systems are ready, because they are used.
+	if GameSetup.active and GameSetup.history_years > 0:
+		annals = HistorySim.run(self, GameSetup.history_years)
+		if not temple.is_empty():
+			temple["annals"] = annals
+		map.focus_design = FocusDesign.make(temple, focus, annals)   # they leave marks too
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
 	if features.intro() != "":
 		log_event(features.intro(), true)

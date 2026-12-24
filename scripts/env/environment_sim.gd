@@ -25,6 +25,8 @@ extends Node2D
 
 signal env_event(kind: String, data: Dictionary)
 
+var scratch := false   # a fire played out for the history before the Season breaks no walls
+
 const OUTSIDE := -2      # pseudo-region: beyond the map edge, always at outdoor temperature
 const NO_REGION := -1
 
@@ -570,6 +572,8 @@ func _structures():
 ## When the construction system (sim.structures) exists it owns wall HP; we only
 ## follow its result so smoke, heat and rooms update.
 func damage_wall(t: Vector2i, amount: float, cause := "") -> bool:
+	if scratch:
+		return false
 	if not map.in_bounds(t):
 		return false
 	var i: int = map.idx(t)

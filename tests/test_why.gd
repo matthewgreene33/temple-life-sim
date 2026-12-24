@@ -223,3 +223,40 @@ func test_a_rumour_says_who_it_came_through() -> void:
 	assert_true(teller.short_name() + " passed it on" in page.text, page.text)
 	assert_true("It is not true." in page.text, "All-seeing knows")
 	H.stop(sim)
+
+
+## Fires and fevers before the Season are decided by the live rules, and the temple is left whole.
+func test_history_disasters_use_the_live_rules() -> void:
+	var played := {}
+	for seed in [4242, 423701, 7, 99]:
+		GameSetup.reset()
+		GameSetup.active = true
+		GameSetup.history_years = 30
+		var sim = H.start(tree, seed)
+		for e in sim.annals:
+			if e.played:
+				played[e.kind] = int(played.get(e.kind, 0)) + 1
+		assert_true(not sim.before_season, "history is over")
+		assert_true(sim.outdoors.medicine.illness.is_empty(), "nobody starts the Season sick")
+		assert_true(sim.outdoors.cot_occ.is_empty(), "no cot left taken")
+		for d in sim.cast:
+			assert_true(not d.dead and not d.is_down() and d.health() > 0.6, "%s is fit: %.2f" % [d.short_name(), d.health()])
+		for t in sim.structures.parts:
+			assert_true(not sim.structures.parts[t].broken, "nothing broken by old fires")
+		H.stop(sim)
+	print("  played out: %s" % [played])
+	assert_true(played.has("disaster"), "a fire or a fever was played")
+
+
+## Somebody left lying after an old fire is carried to a cot by the Season's own carrying rules.
+func test_history_carries_the_fallen() -> void:
+	var sim = H.start(tree, 4242)
+	var live = preload("res://scripts/history_live.gd").new(sim, 1)
+	var patient = live.body(1, "Lu", "Tao", 20)
+	patient.tile = sim.cast[0].tile
+	patient.take_hit("burn", 1.2)
+	assert_true(patient.is_down() and not patient.dead, "down, not dead")
+	assert_true(live._carry(sim.cast[1], patient), "carried to the Medicine Hall")
+	live.done()
+	assert_true(sim.outdoors.cot_occ.is_empty(), "the cot is free again")
+	H.stop(sim)
