@@ -55,14 +55,14 @@ func fields(s: String, value, sp, li, path: Array, label: String, ready: Array, 
 			if made:
 				out.append(p._field(path + ["when"], "When", _pairs("whens"), value.get("when"), true))
 				out.append(p._field(path + ["who"], "Who", p.people(sp, li, true).map(func(r): return [r[0], {"who": r[1]}]) + _pairs("heroes"), value.get("who"), true))
-				out.append(p._field(path + ["did"], "Did what", _pairs("dids"), value.get("did"), true))
-				out.append(p._field(path + ["thing"], "To what", things(sp, li), value.get("thing"), true))
+				out.append(p._field(path + ["did"], "What they did", _pairs("dids"), value.get("did"), true))
+				out.append(p._field(path + ["thing"], "Who or what they did it to", things(sp, li), value.get("thing"), true))
 				out.append(p._field(path + ["place"], "Where", _pairs("places"), value.get("place"), true))
 				out.append(p._field(path + ["end"], "How it ended", _pairs("ends"), value.get("end"), true))
 		_:   # an embellishment
 			var shown = {"e": value.e} if value is Dictionary else value
 			var list: Array = rows("embellishments").map(func(r): return [r.label, {"e": r.id}])
-			out.append(p._field(path, label, [["Leave it at that", null]] + list, shown, false))
+			out.append(p._field(path, label, [["No", null]] + list, shown, false))
 			if value is Dictionary:
 				var words: String = row("embellishments", value.e).get("words", "")
 				if "{thing}" in words:
@@ -82,7 +82,7 @@ func _clue_rows(answer, riddle: Dictionary, part: String) -> Array:
 		if r.id in used:
 			continue
 		if r.id in tags:
-			fits.append(["✓ " + r.label, r.id])
+			fits.append(["✓ fits: " + r.label, r.id])
 		else:
 			odd.append([r.label, r.id])
 	return fits + odd

@@ -7,7 +7,8 @@ const Learning = preload("res://scripts/kungfu/learning.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const PAST := ["Saw", "Was", "Got", "Lost", "Beat", "Took", "Set", "Put", "Swear", "Went", "Woke", "Found", "Told", "Heard", "Had", "Stood", "Dreamt", "Became", "Fell", "Kept", "Won", "Gave", "Made", "Ate", "Fought", "Cannot", "Caught", "Spent", "Wrote", "Read", "Began", "Ran", "Hid", "Sat", "Slept", "Built", "Left", "Met", "Rubbed", "Tended"]
-const GRAVE := ["accuse", "interrogate", "confess", "judge", "warn", "threaten"]
+const VERBS := {"do": "does", "have": "has", "like": "likes", "come": "comes", "want": "wants", "think": "thinks", "believe": "believes", "belong": "belongs",
+	"serve": "serves", "need": "needs", "go": "goes", "know": "knows", "hide": "hides", "sleep": "sleeps", "work": "works", "feel": "feels", "love": "loves"}
 const TONES := ["polite", "warm", "blunt"]
 
 var sim
@@ -17,6 +18,7 @@ var _said := {}              # phrase -> when it was last said, counted in lines
 var _count := 0
 var _before := ""             # what the idea before this one was about, so it can become "they"
 var _picked: Array = []      # phrases the line written last would use
+var _plain := false          # writing for a menu or the log, not for a mouth
 var _speaking := 0           # above 0 while a line is being written, not a drop-down label or a record
 var _patterns: Array = []    # [text before *, text after *, phrases]
 
@@ -131,7 +133,7 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 	var s := ""
 	match c.p:
 		"fact":
-			s = vary(str(c.text)).replace("{whom}", "me" if who == "I" else who).replace("{who}", who).replace("{is}", {"I": "am", "you": "are"}.get(who, "is")).trim_suffix(".")
+			s = (str(Data.file("words").plain.get(str(c.text), c.text)) if _plain else vary(str(c.text))).replace("{whom}", "me" if who == "I" else who).replace("{who}", who).replace("{is}", {"I": "am", "you": "are"}.get(who, "is")).trim_suffix(".")
 			if neg:
 				s = "it is not so that " + s
 		"did":
@@ -147,7 +149,7 @@ func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 		"feels":
 			s = _is(who) + (" not " if neg else " ") + str(Data.row("feelings", c.what).label)
 		"is":
-			s = _is(who) + (" not " if neg else " ") + str(Data.row("qualities", c.what).label)
+			s = _is(who) + (" not " if neg else " ") + _quality(c.what)
 		"wants":
 			var person = sim.by_id.get(int(c.who))
 			var dream: String = person.mind.ambition.get("name", "something big") if person != null else "something big"
@@ -183,6 +185,35 @@ static func _about_teller(s: String, from: String) -> String:
 	var verb := rest.get_slice(" ", 0)
 	var plain: String = {"is": "are", "was": "were", "has": "have", "does": "do", "likes": "like", "loves": "love", "feels": "feel", "wants": "want", "will": "will"}.get(verb, verb)
 	return "they " + plain + rest.substr(verb.length())
+
+
+## The same statement for a menu or the log: ordinary English, no jokes. What people say keeps its own voice.
+func plain_clause(c: Dictionary, sp, li) -> String:
+	_plain = true
+	var s := clause(c, sp, li)
+	_plain = false
+	var id: int = int(c.on.get("who", -1)) if c.has("on") else int(c.get("who", -1))
+	return plain(s, cap(_subject(id, sp, li, ""))) if id >= 0 else s
+
+
+func menu_claim(c: Dictionary, sp) -> String:
+	return cap(plain_clause(_flat(c), sp, null))   # with nobody as "you", everybody goes by name
+
+
+## Temple talk drops its verb endings ("Li Kai like the stars"). Menus and the log do not.
+static func plain(text: String, who: String) -> String:
+	if who in ["I", "You", "", "Me"]:
+		return text
+	text += " "
+	for verb in VERBS:
+		for between in ["", "still ", "always "]:
+			text = text.replace("%s %s%s " % [who, between, verb], "%s %s%s " % [who, between, VERBS[verb]])
+	return text.strip_edges()
+
+
+func _quality(id: String) -> String:
+	var q := Data.row("qualities", id)
+	return q.label if _plain else q.get("said", q.label)
 
 
 func _deed_words(c: Dictionary, sp, li, neg: bool) -> String:
@@ -296,7 +327,7 @@ func reason_for(f: Dictionary, sp, li, intent: String) -> String:
 			return cap(clause(_flat(f.claim), sp, li)) + "." + (" " + vary("It was well done.") if intent == "praise" else "")
 		"quality":
 			var q := Data.row("qualities", f.what)
-			return "They are %s." % q.label if intent == "introduce" else vary("You are %s." % q.label)
+			return "They are %s." % _quality(q.id) if intent == "introduce" else vary("You are %s." % _quality(q.id))
 		"memory":
 			return vary(str(f.words))
 		"telling": return vary("It is good that you told me.")
@@ -334,17 +365,6 @@ func idea(d: Dictionary, sp, li, tone := 0, owner = null) -> String:
 	return text
 
 
-## Jokes and flourishes are for people who like them, and never for a crime, a secret or an answer
-## somebody is waiting for. Everybody else says it plainly.
-func _playful(d: Dictionary, sp) -> bool:
-	if sp == null or d.has("re") or d.get("secret", false) or d.i in GRAVE or d.has("harm"):
-		return false
-	for part in ["claim", "wrong", "danger", "mydeed"]:
-		if d.has(part) and d[part].get("p", d[part].get("f", "")) in ["did", "claim"]:
-			return false
-	return sp.tv("humour") + sp.tv("imagination") > 1.0
-
-
 func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 	var it: Dictionary = Data.file("words").lines[d.i]
 	var rows: Array = it.get(TONES[tone], [])
@@ -378,11 +398,6 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it.get("", it.values().front())
 	elif it.has("") and posmod(hash([sp.id if sp != null else 0, d.i, sim.day()]), 3) == 0:
 		rows = it[""]
-	if _playful(d, sp):
-		for key in it:
-			if it[key] == rows and it.has(key + "~play"):
-				rows = rows + it[key + "~play"]
-				break
 	var text := _pick(rows, [sp.id if sp != null else 0, li.id if li != null else 0, d.i, JSON.stringify(d.get("claim", d.get("act", d.get("for", ""))))])   # as text, 3 and 3.0 are one person
 	text = _fill(text, d, sp, li)
 	if d.i == "request" and d.act.a == "favour" and str(d.act.f.get("ask", "")) != "":

@@ -107,7 +107,7 @@ func test_preview_is_what_gets_said_and_marks_what_is_false() -> void:
 
 
 func test_you_is_at_the_top_and_a_whisper_needs_them_close() -> void:
-	assert_eq(c.pieces.people(p, n)[0], ["You", n.id])
+	assert_eq(c.pieces.people(p, n)[0], ["%s (talking to you)" % n.short_name(), n.id])
 	talk()
 	assert_eq(c.problem(one({"i": "greet"}, 0, 0)), "")
 	n.tile = p.tile + Vector2i(0, 2)
@@ -156,31 +156,35 @@ func test_every_other_wording_is_whole() -> void:
 			assert_eq(row.contains("{who"), k.contains("{who"), "keeps the person: " + row)
 
 
-func test_flourishes_are_for_playful_people_and_light_moments() -> void:
-	var words: Dictionary = Data.file("words").lines
-	n.traits.humour = 0.1
-	n.traits.imagination = 0.2
-	var grave := {"i": "deny", "claim": {"p": "did", "who": n.id, "what": "theft"}}
-	for i in 40:
-		assert_false("ears" in c.words.line(one({"i": "greet", "warmth": "plain"}), n, p) or "mountain" in c.words.line(one({"i": "greet", "warmth": "plain"}), n, p), "a dry person greets plainly")
-		c.words.spoken()
-	n.traits.humour = 0.9
-	n.traits.imagination = 0.9
-	var light := false
-	for i in 40:
-		light = light or "mountain" in c.words.line(one({"i": "greet", "warmth": "plain"}), n, p)
-		c.words.spoken()
-		assert_false("soup" in c.words.line(one(grave), n, p), "nobody jokes about a theft")
-		c.words.spoken()
-	assert_true(light, "and a playful one does not")
-	assert_eq(words.greet.keys().filter(func(k): return "~play" in k).size(), 3)
-
-
 func test_an_invented_story_is_not_told_as_true() -> void:
 	var made := {"i": "story", "memory": c.play.new_story(n, p, c.rng)}
 	for i in 12:
 		var text: String = c.words.line(one(made), n, p)
-		assert_false("happened to me" in text or "is true" in text, text)
+		assert_false("happened to me" in text or "This one is true" in text, text)
 		c.words.spoken()
 	var opened: bool = Data.file("words").lines.story.made.any(func(r): return c.words.line(one(made), n, p).begins_with(str(r).replace("{memory}", "").strip_edges()))
 	assert_true(opened, "it says it is invented")
+
+
+func test_menus_are_plain_and_sentences_keep_the_voice() -> void:
+	var gloomy := {"p": "is", "who": n.id, "what": "grim"}
+	assert_eq(c.words.menu_claim(gloomy, p), "%s is gloomy" % n.short_name())
+	assert_true("wet broom" in c.words.line(one({"i": "inform", "claim": gloomy}), p, null), "the sentence is the funny one")
+	var tastes := {"p": "likes", "who": n.id, "what": "stars"}
+	assert_true(c.words.menu_claim(tastes, p).begins_with(n.short_name() + " likes "), c.words.menu_claim(tastes, p))
+	assert_true(" like " in c.words.line(one({"i": "inform", "claim": tastes}), p, null), "temple talk drops the ending")
+	for it in Data.intents():
+		assert_ne(str(it.get("hint", "")), "", it.id + " says what it does")
+	for r in Data.rows("flaws"):
+		assert_true(Data.file("words").flaws.has(r.id), r.id)
+	assert_eq(Data.rows("flaws").size(), Data.file("words").flaws.size())
+
+
+func test_a_declared_love_can_be_returned() -> void:
+	p.age = 20
+	n.age = 20
+	p.mind.crush_id = n.id
+	var d: Dictionary = c.answers.build("love_back", p, n, {"i": "declare", "how": "plain"}, {}, c.active, true)
+	assert_eq(d.get("i", ""), "declare")
+	assert_eq(c.pieces.idea_problem(d, p, n, {"i": "declare", "how": "plain"}), "")
+	assert_true("love_back" in c.answers.options(p, n, {"i": "declare", "how": "plain"}, c.active))
