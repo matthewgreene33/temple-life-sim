@@ -1,6 +1,6 @@
 # Playtest: what to go through
 
-This is a test version. It holds updates that are not on main yet: the Why Scroll, Talk To menus, the plainer fights, equipping techniques, temple fires, calmer Seasons and the live beast fixes.
+This is a test version. It holds updates that are not on main yet: the Why Scroll, Talk To menus, the plainer fights, equipping techniques, temple fires, calmer Seasons, the live beast fixes and visible fights.
 
 Press F1 any time and choose "Open the playtest guide" to come back here. Scroll to read. Esc closes it.
 
@@ -18,6 +18,13 @@ Feints, "Build a response", footwork moves and tricks are switched off. Fights a
 - Press U to see what you know, then equip, unequip or replace what you bring. The bench for making a technique is there too.
 - In the temple, right-click somebody and Spar, or Challenge to a duel. Also fight at least one group fight and one beast.
 - Questions to answer: Is it fun? Is it clear why you won or lost? Do fights last long enough? How soon does the writing repeat?
+
+## Seeing fights
+- Spectate a live beast fight. The temple should stay drawn, with no gray screen, and the fighters stand in it.
+- Walls, roofs and trees between the camera and a fight should fade.
+- Cut off a limb. It should be gone from the beast or disciple, in the fight and on the temple map. The serpent and mantis have no missing-limb art yet.
+- Leap onto furniture and you should stand on it. A failed kick should jolt it.
+- Save after a fight in the battle view and load. Wounds, damage and stories should be the same.
 
 ## 2. Learning techniques
 - To teach one of yours: Talk to somebody, then Terms, Offer, Teach a technique. To ask for one: Get action, Request, Teach a technique.
@@ -73,6 +80,5 @@ Ready-made beasts: Old Striped Master, Golden Temple Lion, Night Leopard (scarre
 
 ## Known gaps
 - Beast clipping is addressed in this version. Note anything else that still clips into the floor.
-- Changes that make every fight visible are not in this version yet.
-- Lost limbs show on the character sheet and in battle, not yet on the temple map.
+- The serpent and the mantis do not show severed limbs yet.
 - You cannot learn techniques from manuals yet.
