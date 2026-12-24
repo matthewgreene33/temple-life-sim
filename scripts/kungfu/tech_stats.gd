@@ -203,7 +203,7 @@ static func card(t: Dictionary) -> Dictionary:
 		lines.append("Also %s." % c.also)
 	if c.after != "":
 		lines.append("Until your next turn: %s." % c.after)
-	c.short = " · ".join(PackedStringArray([c.type, c.effect, "%d%%" % c.damage, "%d qi" % c.cost].filter(func(w): return w != "")))
+	c.short = " · ".join(PackedStringArray([c.type, c.effect, "%d%% damage" % c.damage, "%d qi" % c.cost].filter(func(w): return w != "")))
 	c.text = "\n".join(PackedStringArray(lines))
 	return c
 

@@ -141,7 +141,7 @@ banning techniques.
 
 ## What a technique does (`tech_stats.gd`)
 
-Every technique has numbers a player can plan with. They are read from its pieces, so one made at the bench or
+Plain fights (`flow.plain`, what the game plays) use these. Every technique has numbers a player can plan with. They are read from its pieces, so one made at the bench or
 saved long ago follows the same rules.
 
 - **Type** comes from the strike, and decides which reaction works. Swift is hard to dodge and easy to block. Heavy goes

@@ -5,6 +5,8 @@ const Data = preload("res://scripts/kungfu/kungfu_data.gd")
 const Tech = preload("res://scripts/kungfu/technique.gd")
 const Stats = preload("res://scripts/kungfu/tech_stats.gd")
 const R = preload("res://scripts/battle/atb_rules.gd")
+const Battle = preload("res://scripts/battle/atb_battle.gd")
+const Arena = preload("res://scripts/kungfu/arena.gd")
 
 
 func _two() -> Array:
@@ -102,3 +104,47 @@ func test_thinking_ahead_likes_the_right_moment() -> void:
 	Stats.landed(two[0], two[1], sweep)
 	var after: Array = Stats.choose(two[0], two[1], [sweep, follow])
 	assert_true(after[1] > before[1] * 1.4 and after[1] > after[0], "strike while they are off balance")
+
+
+## A real plain fight applies all of it.
+func _battle() -> Object:
+	var fs := _two()
+	for f in fs:
+		f.stats.merge({"footwork": 0.5, "stance": 0.5}, true)
+	return Battle.new({"fighters": fs, "mode": "hunt", "seed": 4, "kungfu": Arena.practice(), "plain": true})
+
+
+func test_a_plain_fight_uses_the_numbers() -> void:
+	var b = _battle()
+	var me = b.fighters[0]
+	var foe = b.fighters[1]
+	foe.atb = 100.0
+	var claw := Tech.build("tiger", "lunge", "claw", "none", "open_neck")
+	var elbow := Tech.build("tiger", "lunge", "elbow", "none", "open_neck")
+	var chance := {}
+	for t in [claw, elbow]:
+		var a := {"att": me, "def": foe, "part": foe.parts[2], "kind": "kungfu", "tech": t, "tags": b.flow.tags_of(me, "kungfu", null, t), "area": false}
+		chance[t.strike] = b.reactions(foe, a).filter(func(o): return o.type == "dodge")[0].chance
+		chance[t.strike + "_block"] = b.guard_mult(a, foe, "block")
+	assert_eq(chance.elbow - chance.claw, 40.0, "a heavy blow is the easy one to dodge")
+	assert_true(chance.elbow_block > chance.claw_block * 1.9, "and the bad one to block")
+	var aimed: float = b.flow.aim_bonus(me, foe, foe.parts[2], claw)
+	b.flow.landed({"att": me, "kind": "kungfu", "tech": Tech.build("tiger", "lunge", "sweep", "none", "open_neck"), "tags": [], "reaction": "block"}, foe, foe.parts[2], 5.0, true)
+	assert_true(b.flow.aim_bonus(me, foe, foe.parts[2], claw) >= aimed + 12.0, "off balance is easier to hit")
+	b.flow.landed({"att": me, "kind": "kungfu", "tech": claw, "tags": [], "reaction": ""}, foe, foe.parts[2], 5.0, false)
+	var hp: float = foe.hp
+	b.tick += 1
+	b.flow.turn_starts(foe)
+	assert_true(foe.hp < hp, "bleeding costs health when their turn starts")
+
+
+func test_plain_fights_end_and_effects_happen() -> void:
+	var said := 0
+	for s in 6:
+		var b = Battle.new({"fighters": _two(), "mode": "duel", "seed": s, "kungfu": Arena.practice(), "plain": true})
+		for f in b.fighters:
+			f.techs = Tech.known_by(s, {"name": "Falling Plum Leg", "family": "leg"}, 7, 1, 0.5)
+		b.step(200000)
+		assert_false(b.result.is_empty(), "the duel ends")
+		said += b.events.filter(func(e): return e.kind == "effect").size()
+	assert_true(said > 10, "effects show up in ordinary duels (%d)" % said)

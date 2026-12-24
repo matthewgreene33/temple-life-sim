@@ -23,6 +23,7 @@ const LEG_STRIKES := ["sweep", "spin_kick", "fly_kick", "leap_cut"]
 const LEG_STEPS := ["leap", "skim", "spin", "lunge"]
 const TWO_ARMS := ["flurry", "claw"]
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
+const Stats = preload("res://scripts/kungfu/tech_stats.gd")
 const Tech = preload("res://scripts/kungfu/technique.gd")
 const Arena = preload("res://scripts/kungfu/arena.gd")
 const R = preload("res://scripts/battle/atb_rules.gd")
@@ -453,6 +454,14 @@ func turn_starts(f) -> void:
 		f.pos = arena.land(f.pos)      # up the bank, dripping
 		f.moved = true
 	f.openings.clear()
+	if plain:
+		var bled := Stats.turn_starts(f)
+		if float(bled.dmg) > 0.0:
+			b.say(bled.text, "effect", {"target": f.id})
+			b.damage(null, f, part_in(f, "body"), float(bled.dmg), {"bleeding": true})
+			if not f.alive():
+				b.check_end()
+				return
 	for s in ["bait", "ward", "matador", "feigned", "blind"]:
 		if f.status.has(s):
 			f.status[s] -= 1
@@ -1310,7 +1319,9 @@ func aim_bonus(att, def, part, t = null, tags: Array = []) -> float:
 	var o := opening_at(def, part)
 	if not o.is_empty():
 		n += OPEN_AIM[o.grade]
-	if t != null:
+	if plain:
+		n += Stats.aim(att, def, t)
+	elif t != null:
 		n += float(t.get("aim", 0)) - 8.0 * mini(3, maxi(0, int(att.tried.get(t.id, 0)) - 1))    # never the same trick twice
 	if att.status.has("blind"):
 		n -= 30.0
@@ -1342,11 +1353,11 @@ func dmg_mult(att, def, part, a: Dictionary) -> float:
 	if a.get("feint", false):
 		x *= FEINT_DMG
 	if t != null:
-		x *= float(t.dmg)
+		x *= Stats.damage(att, def, t) if plain else float(t.dmg)
 		x *= 1.0 - STALE_DMG * stale(att, def, t)
 		if t.get("soft", false):
 			x /= maxf(0.1, hide(att, def, part))
-		if float(Data.row("qi", t.qi).get("do", {}).get("pierce", 0)) > 0.0 and def.kind == "beast":
+		if not plain and float(Data.row("qi", t.qi).get("do", {}).get("pierce", 0)) > 0.0 and def.kind == "beast":
 			x *= 1.35
 		x *= _phases(str(t.element), def)
 	if def.stance != "" and def.kind == "disciple":
@@ -1440,7 +1451,11 @@ func landed(a: Dictionary, target, part, dmg: float, blocked: bool) -> void:
 	if not target.alive():
 		return
 	var soft := 0.45 if blocked else 1.0
-	var live: Array = awake(t, facts(att, target)) if t != null and not blocked and not t.get("secrets", []).is_empty() else []
+	if plain:
+		var done := Stats.landed(att, target, t, str(a.get("reaction", "")))
+		if done != "":
+			b.say(done, "effect", {"target": target.id})
+	var live: Array = awake(t, facts(att, target)) if not plain and t != null and not blocked and not t.get("secrets", []).is_empty() else []
 	var o := opening_at(target, part)
 	if not o.is_empty() and not blocked:
 		target.openings.erase(o)
@@ -1504,7 +1519,7 @@ func finished(a: Dictionary, hit: bool) -> void:
 # ================================================================ answers
 
 func dodge_bonus(def, a: Dictionary) -> float:
-	var n := 0.0
+	var n := Stats.dodge(def, a.get("tech")) if plain else 0.0
 	if def.stance != "":
 		n += float(Data.row("stances", def.stance).get("holds", {}).get("dodge", 0))
 	if def.root < 35.0:
@@ -1734,8 +1749,10 @@ func ai_choice(f, foe) -> Dictionary:
 		if known != null and known.group == aim:
 			w *= 1.0 + 0.5 * known.grade
 		choices.append([w * 1.4, {"type": "tech", "tech": t, "id": t.id, "target": foe, "part": ai_part(f, foe, aim, known)}])
+	if plain:
+		return _best_tech(f, foe, choices, known)
 	var dirty_ok: bool = f.who == null or not f.who.has_method("tv") or f.who.tv("honesty") < 0.55
-	for t in (Data.rows("tricks", "tricks") if not plain else []):
+	for t in Data.rows("tricks", "tricks"):
 		if f.atb < float(t.cost) or not can_trick(f, t, fx) or (t.has("dirty") and not dirty_ok):
 			continue
 		if known != null and known.grade >= 2 and float(t["do"].get("dmg", 0)) <= 0.0:
@@ -1743,8 +1760,7 @@ func ai_choice(f, foe) -> Dictionary:
 		var w: float = float(t.ai) * trick_odds(f, foe, t) / 100.0 * (0.32 if b.mode == "hunt" else 0.5)
 		w /= 1.0 + 1.5 * int(f.used.get(t.id, 0))
 		choices.append([w, {"type": "trick", "id": t.id, "target": foe}])
-	if not plain:
-		choices.append_array(_walks(f, foe, fx))
+	choices.append_array(_walks(f, foe, fx))
 	if choices.is_empty():
 		return {}
 	var total := 0.6
@@ -1758,12 +1774,39 @@ func ai_choice(f, foe) -> Dictionary:
 	return {}
 
 
+## In a plain fight people think one move ahead (tech_stats.gd choose): mostly the best one, not always.
+func _best_tech(f, foe, choices: Array, known) -> Dictionary:
+	if choices.is_empty():
+		return {}
+	var worth := Stats.choose(f, foe, choices.map(func(c): return c[1].tech))
+	var total := 0.0
+	for i in choices.size():
+		var t: Dictionary = choices[i][1].tech
+		var w: float = worth[i] * maxf(0.1, 1.0 - 0.35 * stale(f, foe, t))
+		if known != null and known.group == Data.row("strikes", t.strike).aim:
+			w *= 1.0 + 0.2 * known.grade
+		choices[i][0] = pow(maxf(0.01, w), 3.0)
+		total += choices[i][0]
+	var roll: float = b.rng.randf() * total
+	for c in choices:
+		roll -= c[0]
+		if roll <= 0.0:
+			return c[1]
+	return choices.back()[1]
+
+
 func ai_part(f, foe, group: String, known) -> Dictionary:
 	if known != null and b.rng.randf() < 0.85:
 		return part_in(foe, known.group)
 	if foe.kind == "beast":
 		return b.ai_aim(f, foe)
 	return part_in(foe, group)
+
+
+## What the effect that still gets past a guard is worth avoiding.
+func _dread(def, a: Dictionary, reaction: String) -> float:
+	var t = a.get("tech")
+	return 0.12 if t != null and Stats.effect_of(t) != "" and not Stats.has(def, Stats.effect_of(t)) and Stats.gets_past(t, reaction) else 0.0
 
 
 ## The best-looking answer, weighed against the plain ones. {} to leave it to the old rules.
@@ -1781,9 +1824,9 @@ func ai_answer(a: Dictionary) -> Dictionary:
 			"dodge":
 				s = float(o.chance) / 100.0 * 1.0
 			"block":
-				s = 0.55
+				s = 1.0 - minf(1.0, 0.5 * Stats.guard(def, a.get("tech"), "block")) - _dread(def, a, "block") if plain else 0.55
 			"deflect":
-				s = 0.72
+				s = 1.0 - minf(1.0, 0.25 * Stats.guard(def, a.get("tech"), "deflect")) - _dread(def, a, "deflect") if plain else 0.72
 			"kf":
 				o = o.merged({"read": read})
 				s = float(o.chance) / 100.0 * (1.15 - float(o.take)) + 0.04 * float(Data.answer(o.id).get("ai", 1))
