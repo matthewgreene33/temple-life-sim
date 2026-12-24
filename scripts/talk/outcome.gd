@@ -10,16 +10,14 @@ const TOLD := ["chat", "would", "share", "story", "nickname"]   # told as themse
 const FEELINGS := ["affection", "respect", "grudge"]
 const SMALLEST := 0.002
 const QUOTE := 90
-## Temple talk drops its verb endings ("Li Kai like the stars"). The log is not a person, so it does not.
-const VERBS := {"do": "does", "have": "has", "like": "likes", "come": "comes", "want": "wants"}
 ## What the listener made of the line, strongest first.
 const TOOK_IT := [
 	["caught", "saw through the lie"], ["not_there", "knows they were not there"], ["seen_through", "saw what they were after"],
-	["fake_seen", "could tell it was put on"], ["overstep", "found it out of line"], ["insulted", "was insulted"],
-	["flattery", "heard flattery"], ["misquoted", "never said that"], ["changed_mind", "noticed the change of story"],
+	["fake_seen", "could tell it was not meant"], ["overstep", "thought it was not their place to say so"], ["insulted", "was insulted"],
+	["flattery", "thought it was only flattery"], ["misquoted", "says they never said that"], ["changed_mind", "noticed the story had changed"],
 	["innocent", "did not do it"], ["guilty", "knows it is true"], ["disbelieved", "did not believe it"],
-	["convinced", "was talked round"], ["injoke", "remembered the joke"], ["crush", "is sweet on them"],
-	["liked", "enjoyed it"], ["agrees", "agrees"], ["differs", "disagrees"],
+	["convinced", "was convinced"], ["injoke", "remembered an old joke between them"], ["crush", "has a crush on them"],
+	["liked", "enjoyed it"], ["agrees", "agreed"], ["differs", "disagreed"],
 ]
 
 var sim
@@ -93,24 +91,17 @@ func _compare(note: Dictionary, id: int, was: Dictionary, rec: Dictionary) -> vo
 		if b.has("text") and not is_same(b, was.beliefs.get(key)) and not str(key).begins_with("story:"):
 			var text: String = str(b.text).replace("{who}", _name(int(b.get("about", -1)))).replace("{partner}", _name(int(b.get("partner", -1))))
 			if b.has("claim"):
-				text = sim.conversations.words.clause(b.claim, null, null)
-			_learn(note, id, _plain(text, _name(int(b.get("about", -1)))) + _told_by(b, id))
+				text = sim.conversations.words.plain_clause(b.claim, null, null)
+			_learn(note, id, sim.conversations.words.plain(text, _name(int(b.get("about", -1)))) + _told_by(b, id))
 
 
 ## Who it came from. Only All-seeing says whether it is true: the listener has no way to know.
 func _told_by(b: Dictionary, id: int) -> String:
 	var from: int = Provenance.teller(sim, b, sim.by_id[id])
-	var out := " (%s's word)" % _name(from) if from >= 0 and from != int(b.get("about", -1)) else ""
+	var out := " (told by %s)" % _name(from) if from >= 0 and from != int(b.get("about", -1)) else ""
 	if not b.get("truth", true) and sim.all_seeing and sim.mode != null and sim.mode.watch:
 		out += " (not true)"
 	return out
-
-
-func _plain(text: String, who: String) -> String:
-	text += " "
-	for verb in VERBS:
-		text = text.replace("%s %s " % [who, verb], "%s %s " % [who, VERBS[verb]])
-	return text.strip_edges()
 
 
 func _learn(note: Dictionary, id: int, text: String) -> void:
@@ -196,11 +187,11 @@ static func word(r: Dictionary) -> String:
 	if float(r.affection) >= 0.3:
 		return "thinks of %s as a friend"
 	if float(r.affection) > 0.08:
-		return "is warm to %s"
+		return "likes %s a little"
 	if float(r.affection) < -0.3:
 		return "dislikes %s"
 	if float(r.affection) < -0.08:
-		return "is cool to %s"
+		return "dislikes %s a little"
 	return "has no strong feelings about %s"
 
 

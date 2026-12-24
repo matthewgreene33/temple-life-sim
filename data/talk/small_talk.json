@@ -3,43 +3,43 @@
  "kinds": [
   {
    "id": "is",
-   "label": "A quality"
+   "label": "Describe it"
   },
   {
    "id": "like",
-   "label": "A likeness"
+   "label": "Say what it is similar to"
   },
   {
    "id": "better",
-   "label": "A comparison"
+   "label": "Say what it is better than"
   },
   {
    "id": "feel",
-   "label": "A feeling it gives"
+   "label": "Say how it makes you feel"
   },
   {
    "id": "does",
-   "label": "A secret habit"
+   "label": "Invent a secret habit for it"
   },
   {
    "id": "did",
-   "label": "Something that happened"
+   "label": "Say something that happened with it"
   },
   {
    "id": "want",
-   "label": "A wish"
+   "label": "Say what you want to do with it"
   },
   {
    "id": "cause",
-   "label": "A reason"
+   "label": "Give the reason"
   },
   {
    "id": "there",
-   "label": "Where you were"
+   "label": "Say what you did when it happened"
   },
   {
    "id": "blame",
-   "label": "Whose fault it was"
+   "label": "Say whose fault it was"
   }
  ],
  "asks": [
@@ -53,35 +53,35 @@
   },
   {
    "id": "is",
-   "label": "A quality"
+   "label": "What it is like"
   },
   {
    "id": "like",
-   "label": "A likeness"
+   "label": "What it is similar to"
   },
   {
    "id": "better",
-   "label": "A comparison"
+   "label": "What it is better than"
   },
   {
    "id": "feel",
-   "label": "A feeling it gives"
+   "label": "How it makes them feel"
   },
   {
    "id": "does",
-   "label": "A secret habit"
+   "label": "What its secret habit is"
   },
   {
    "id": "did",
-   "label": "Something that happened"
+   "label": "What happened with it"
   },
   {
    "id": "want",
-   "label": "A wish"
+   "label": "What they would do with it"
   },
   {
    "id": "there",
-   "label": "Where they were"
+   "label": "What they did when it happened"
   },
   {
    "id": "blame",
@@ -530,7 +530,7 @@
   },
   {
    "id": "back",
-   "label": "Hurt {my} back",
+   "label": "Hurt my back",
    "one": "hurts {my} back",
    "many": "hurt {my} back",
    "good": -1

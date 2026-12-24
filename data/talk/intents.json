@@ -3,58 +3,59 @@
  "groups": [
   {
    "id": "find",
-   "label": "Find out"
+   "label": "Ask a question"
   },
   {
    "id": "tell",
-   "label": "Tell"
+   "label": "Tell them something"
   },
   {
    "id": "act",
-   "label": "Get action"
+   "label": "Get them to do something"
   },
   {
    "id": "terms",
-   "label": "Terms"
+   "label": "Make or answer an offer"
   },
   {
    "id": "bond",
-   "label": "Bond"
+   "label": "Be friendly"
   },
   {
    "id": "push",
-   "label": "Push away"
+   "label": "Be unfriendly"
   },
   {
    "id": "court",
-   "label": "Court"
+   "label": "Romance and invitations"
   },
   {
    "id": "self",
-   "label": "Yourself"
+   "label": "Talk about yourself"
   },
   {
    "id": "argue",
-   "label": "Argue"
+   "label": "Accuse or defend"
   },
   {
    "id": "play",
-   "label": "Play"
+   "label": "Jokes, stories and games"
   },
   {
    "id": "group",
-   "label": "Group"
+   "label": "Do something as a group"
   },
   {
    "id": "wordless",
-   "label": "Wordless"
+   "label": "Avoid talking"
   }
  ],
  "intents": [
   {
    "id": "ask",
    "group": "find",
-   "label": "Ask",
+   "label": "Ask about something",
+   "hint": "Ask about a person, a place, a thing or an idea.",
    "hang": "question",
    "needs": [
     "topic"
@@ -78,7 +79,8 @@
   {
    "id": "check",
    "group": "find",
-   "label": "Check",
+   "label": "Ask if something is true",
+   "hint": "Ask them to confirm something you heard or guessed.",
    "hang": "question",
    "needs": [
     "claim"
@@ -101,7 +103,8 @@
   {
    "id": "advice",
    "group": "find",
-   "label": "Seek advice",
+   "label": "Ask for advice",
+   "hint": "Tell them a problem and ask what you should do.",
    "hang": "question",
    "needs": [
     "problem"
@@ -127,7 +130,8 @@
   {
    "id": "interrogate",
    "group": "find",
-   "label": "Interrogate",
+   "label": "Demand an answer",
+   "hint": "Press them about something. It can frighten or anger them.",
    "hang": "question",
    "needs": [
     "claim"
@@ -157,7 +161,8 @@
   {
    "id": "inform",
    "group": "tell",
-   "label": "Inform",
+   "label": "Tell them a fact",
+   "hint": "Say something you know, believe or feel, or make something up.",
    "hang": "claim",
    "needs": [
     "claim"
@@ -181,7 +186,8 @@
   {
    "id": "warn",
    "group": "tell",
-   "label": "Warn",
+   "label": "Warn them of danger",
+   "hint": "Tell them about a danger and what to do about it.",
    "hang": "claim",
    "needs": [
     "danger"
@@ -208,7 +214,8 @@
   {
    "id": "teach",
    "group": "tell",
-   "label": "Teach",
+   "label": "Teach them",
+   "hint": "Offer to teach a basic of kung fu.",
    "hang": "offer",
    "needs": [
     "skill"
@@ -235,7 +242,8 @@
   {
    "id": "request",
    "group": "act",
-   "label": "Request",
+   "label": "Ask them to do something",
+   "hint": "They can agree, refuse or ask for something in return.",
    "hang": "request",
    "needs": [
     "act"
@@ -261,7 +269,8 @@
   {
    "id": "order",
    "group": "act",
-   "label": "Order",
+   "label": "Order them to do something",
+   "hint": "Works best if you outrank them. It can annoy them.",
    "hang": "request",
    "needs": [
     "act"
@@ -288,7 +297,8 @@
   {
    "id": "threaten",
    "group": "act",
-   "label": "Threaten",
+   "label": "Threaten them",
+   "hint": "Say what happens if they refuse. It frightens them and they will resent you.",
    "hang": "request",
    "needs": [
     "act",
@@ -319,7 +329,8 @@
   {
    "id": "plead",
    "group": "act",
-   "label": "Plead for mercy",
+   "label": "Beg them",
+   "hint": "Ask for mercy or help. It costs you some of their respect.",
    "hang": "request",
    "needs": [
     "act"
@@ -347,7 +358,8 @@
   {
    "id": "offer",
    "group": "terms",
-   "label": "Offer",
+   "label": "Offer something for free",
+   "hint": "Give or do something and ask nothing back.",
    "hang": "offer",
    "needs": [
     "give"
@@ -372,7 +384,8 @@
   {
    "id": "bargain",
    "group": "terms",
-   "label": "Bargain",
+   "label": "Offer a trade",
+   "hint": "You do something for them if they do something for you.",
    "hang": "offer",
    "needs": [
     "give",
@@ -397,7 +410,8 @@
   {
    "id": "promise",
    "group": "terms",
-   "label": "Promise",
+   "label": "Make a promise",
+   "hint": "They will remember if you break it.",
    "hang": "claim",
    "needs": [
     "give"
@@ -421,6 +435,7 @@
    "id": "swear",
    "group": "terms",
    "label": "Swear an oath",
+   "hint": "A stronger promise. Breaking it is worse.",
    "hang": "claim",
    "needs": [
     "give",
@@ -446,7 +461,8 @@
   {
    "id": "accept",
    "group": "terms",
-   "label": "Accept",
+   "label": "Say yes",
+   "hint": "Accept what they asked or offered.",
    "hang": "none",
    "needs": [],
    "opt": [
@@ -464,7 +480,8 @@
   {
    "id": "refuse",
    "group": "terms",
-   "label": "Refuse",
+   "label": "Say no",
+   "hint": "Turn down what they asked or offered.",
    "hang": "none",
    "needs": [],
    "opt": [
@@ -485,7 +502,8 @@
   {
    "id": "greet",
    "group": "bond",
-   "label": "Greet",
+   "label": "Greet them",
+   "hint": "Say hello.",
    "hang": "feeling",
    "needs": [],
    "opt": [
@@ -508,7 +526,8 @@
   {
    "id": "introduce",
    "group": "bond",
-   "label": "Introduce",
+   "label": "Introduce somebody",
+   "hint": "Tell them who somebody is and why they are worth knowing.",
    "hang": "feeling",
    "needs": [
     "person"
@@ -532,7 +551,8 @@
   {
    "id": "chat",
    "group": "bond",
-   "label": "Say what you think",
+   "label": "Give your opinion",
+   "hint": "Say what you think about anything at all.",
    "hang": "feeling",
    "needs": [
     "subject",
@@ -576,6 +596,7 @@
    "id": "would",
    "group": "self",
    "label": "Say what you would do",
+   "hint": "Answer a “what if” question of your own or theirs.",
    "hang": "feeling",
    "needs": [
     "suppose",
@@ -605,7 +626,8 @@
   {
    "id": "praise",
    "group": "bond",
-   "label": "Praise",
+   "label": "Praise them",
+   "hint": "Say something good about them. Most people like it.",
    "hang": "feeling",
    "needs": [
     "for"
@@ -629,7 +651,8 @@
   {
    "id": "encourage",
    "group": "bond",
-   "label": "Encourage",
+   "label": "Encourage them",
+   "hint": "Help them feel braver about a problem.",
    "hang": "feeling",
    "needs": [
     "trouble"
@@ -653,7 +676,8 @@
   {
    "id": "tease",
    "group": "bond",
-   "label": "Tease",
+   "label": "Tease them",
+   "hint": "A friendly joke about them. Some people take it badly.",
    "hang": "feeling",
    "needs": [
     "flaw"
@@ -676,6 +700,7 @@
    "id": "nickname",
    "group": "bond",
    "label": "Give a nickname",
+   "hint": "Pick a new name for somebody. It can stick.",
    "hang": "feeling",
    "needs": [
     "person",
@@ -700,7 +725,8 @@
   {
    "id": "thank",
    "group": "bond",
-   "label": "Thank",
+   "label": "Thank them",
+   "hint": "Thank them for something they did.",
    "hang": "feeling",
    "needs": [
     "for"
@@ -722,7 +748,8 @@
   {
    "id": "apologize",
    "group": "bond",
-   "label": "Apologize",
+   "label": "Apologise",
+   "hint": "Say sorry for something you did.",
    "hang": "offer",
    "needs": [
     "wrong"
@@ -745,7 +772,8 @@
   {
    "id": "forgive",
    "group": "bond",
-   "label": "Forgive",
+   "label": "Forgive them",
+   "hint": "Let go of something they did to you.",
    "hang": "feeling",
    "needs": [
     "wrong"
@@ -767,7 +795,8 @@
   {
    "id": "comfort",
    "group": "bond",
-   "label": "Comfort",
+   "label": "Comfort them",
+   "hint": "Make them feel better when they are upset.",
    "hang": "feeling",
    "needs": [
     "trouble"
@@ -793,6 +822,7 @@
    "id": "goodbye",
    "group": "bond",
    "label": "Say goodbye",
+   "hint": "End the talk politely.",
    "hang": "feeling",
    "needs": [],
    "opt": [
@@ -814,7 +844,8 @@
   {
    "id": "mock",
    "group": "push",
-   "label": "Mock",
+   "label": "Mock them",
+   "hint": "Make fun of them to hurt them. Worse if others can hear.",
    "hang": "feeling",
    "needs": [
     "flaw"
@@ -841,7 +872,8 @@
   {
    "id": "insult",
    "group": "push",
-   "label": "Insult",
+   "label": "Insult them",
+   "hint": "Call them a bad name. They will be angry.",
    "hang": "feeling",
    "needs": [
     "name"
@@ -867,7 +899,8 @@
   {
    "id": "blame",
    "group": "push",
-   "label": "Blame",
+   "label": "Blame them",
+   "hint": "Say that something is their fault.",
    "hang": "claim",
    "needs": [
     "wrong"
@@ -891,7 +924,8 @@
   {
    "id": "boundary",
    "group": "push",
-   "label": "Set a boundary",
+   "label": "Tell them to stop something",
+   "hint": "Say what they must not do to you any more.",
    "hang": "request",
    "needs": [
     "stop"
@@ -916,7 +950,8 @@
   {
    "id": "challenge",
    "group": "push",
-   "label": "Challenge",
+   "label": "Challenge them to a contest",
+   "hint": "A duel, a friendly fight, dice or a race with chores.",
    "hang": "offer",
    "needs": [
     "contest"
@@ -943,6 +978,7 @@
    "id": "flirt",
    "group": "court",
    "label": "Flirt",
+   "hint": "Show that you find them attractive.",
    "hang": "feeling",
    "needs": [
     "admire"
@@ -966,7 +1002,8 @@
   {
    "id": "declare",
    "group": "court",
-   "label": "Declare love",
+   "label": "Say you love them",
+   "hint": "They must answer, and it can go badly.",
    "hang": "offer",
    "needs": [
     "how"
@@ -976,7 +1013,7 @@
     "romantic"
    ],
    "replies": [
-    "return_it",
+    "love_back",
     "need_time",
     "turn_down"
    ],
@@ -988,7 +1025,8 @@
   {
    "id": "invite",
    "group": "court",
-   "label": "Invite",
+   "label": "Invite them somewhere",
+   "hint": "Suggest something to do together.",
    "hang": "offer",
    "needs": [
     "outing"
@@ -1014,7 +1052,8 @@
   {
    "id": "reject",
    "group": "court",
-   "label": "Reject",
+   "label": "Turn them down",
+   "hint": "Say no to somebody who is courting or inviting you.",
    "hang": "claim",
    "needs": [],
    "opt": [
@@ -1038,6 +1077,7 @@
    "id": "share",
    "group": "self",
    "label": "Share a feeling",
+   "hint": "Tell them how you feel and why.",
    "hang": "feeling",
    "needs": [
     "feeling"
@@ -1063,6 +1103,7 @@
    "id": "complain",
    "group": "self",
    "label": "Complain",
+   "hint": "Grumble about something and see if they agree.",
    "hang": "feeling",
    "needs": [
     "about"
@@ -1088,6 +1129,7 @@
    "id": "boast",
    "group": "self",
    "label": "Boast",
+   "hint": "Show off something you did well.",
    "hang": "feeling",
    "needs": [
     "mine"
@@ -1111,6 +1153,7 @@
    "id": "confess",
    "group": "self",
    "label": "Confess",
+   "hint": "Admit something wrong that you did.",
    "hang": "claim",
    "needs": [
     "mydeed"
@@ -1136,7 +1179,8 @@
   {
    "id": "accuse",
    "group": "argue",
-   "label": "Accuse",
+   "label": "Accuse somebody",
+   "hint": "Say that somebody did something wrong.",
    "hang": "claim",
    "needs": [
     "claim"
@@ -1165,7 +1209,8 @@
   {
    "id": "defend",
    "group": "argue",
-   "label": "Defend",
+   "label": "Defend somebody",
+   "hint": "Say that somebody did not do it.",
    "hang": "claim",
    "needs": [
     "claim"
@@ -1187,7 +1232,8 @@
   {
    "id": "deny",
    "group": "argue",
-   "label": "Deny",
+   "label": "Deny it",
+   "hint": "Say that what they said is not true.",
    "hang": "claim",
    "needs": [
     "claim"
@@ -1209,7 +1255,8 @@
   {
    "id": "justify",
    "group": "argue",
-   "label": "Justify",
+   "label": "Explain why you did it",
+   "hint": "Give your reason.",
    "hang": "claim",
    "needs": [
     "reason"
@@ -1229,7 +1276,8 @@
   {
    "id": "joke",
    "group": "play",
-   "label": "Joke",
+   "label": "Tell a joke",
+   "hint": "Joke about a person or a thing.",
    "hang": "feeling",
    "needs": [
     "target"
@@ -1253,6 +1301,7 @@
    "id": "story",
    "group": "play",
    "label": "Tell a story",
+   "hint": "A real memory, or one you make up.",
    "hang": "feeling",
    "needs": [
     "memory"
@@ -1286,7 +1335,8 @@
   {
    "id": "riddle",
    "group": "play",
-   "label": "Riddle",
+   "label": "Ask a riddle",
+   "hint": "Use a known riddle or build your own.",
    "hang": "question",
    "needs": [
     "riddle"
@@ -1308,7 +1358,8 @@
   {
    "id": "bet",
    "group": "play",
-   "label": "Bet",
+   "label": "Make a bet",
+   "hint": "Bet on something that may happen.",
    "hang": "offer",
    "needs": [
     "wager",
@@ -1331,7 +1382,8 @@
   {
    "id": "rally",
    "group": "group",
-   "label": "Rally",
+   "label": "Ask them to join a cause",
+   "hint": "Ask people here to stand up for something.",
    "hang": "offer",
    "needs": [
     "cause"
@@ -1355,6 +1407,7 @@
    "id": "plot",
    "group": "group",
    "label": "Plan something together",
+   "hint": "Agree a plan and a time. You both turn up and do it.",
    "hang": "offer",
    "needs": [
     "plan"
@@ -1380,6 +1433,7 @@
    "id": "vote",
    "group": "group",
    "label": "Call a vote",
+   "hint": "Ask everybody here to say yes or no.",
    "hang": "question",
    "needs": [
     "motion"
@@ -1400,7 +1454,8 @@
   {
    "id": "judge",
    "group": "group",
-   "label": "Pass judgment",
+   "label": "Give a verdict",
+   "hint": "Say if somebody is guilty and what the punishment is.",
    "hang": "claim",
    "needs": [
     "claim",
@@ -1425,7 +1480,8 @@
   {
    "id": "silent",
    "group": "wordless",
-   "label": "Stay silent",
+   "label": "Say nothing",
+   "hint": "Stay silent. They will notice.",
    "hang": "none",
    "needs": [],
    "opt": [],
@@ -1442,7 +1498,8 @@
   {
    "id": "change",
    "group": "wordless",
-   "label": "Change subject",
+   "label": "Change the subject",
+   "hint": "Talk about something else. They may notice you are avoiding it.",
    "hang": "question",
    "needs": [
     "topic"
@@ -1461,7 +1518,8 @@
   {
    "id": "gesture",
    "group": "wordless",
-   "label": "Gesture",
+   "label": "Make a gesture",
+   "hint": "Bow, smile, glare or show something, without words.",
    "hang": "feeling",
    "needs": [
     "gesture"
@@ -1482,6 +1540,7 @@
    "id": "walk_away",
    "group": "wordless",
    "label": "Walk away",
+   "hint": "Leave without saying goodbye. They will notice.",
    "hang": "none",
    "needs": [],
    "opt": [],

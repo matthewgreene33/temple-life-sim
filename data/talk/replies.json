@@ -2,7 +2,7 @@
  "_doc": "Reply shortcuts: saved combinations of pieces, each one buildable by hand. $names are filled by answers.gd from what is being answered. base, traits, rel (toward the speaker) and ctx say how likely a character is to choose it; need and no are facts that must or must not hold.",
  "replies": {
   "tell": {
-   "label": "Tell them",
+   "label": "Answer them",
    "stance": "help",
    "idea": {
     "i": "$answer"
@@ -26,7 +26,7 @@
    ]
   },
   "dunno": {
-   "label": "I don't know",
+   "label": "Say you do not know",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -44,7 +44,7 @@
    }
   },
   "decline": {
-   "label": "No",
+   "label": "Say no",
    "stance": "refuse",
    "idea": {
     "i": "refuse"
@@ -92,7 +92,7 @@
    ]
   },
   "name_price": {
-   "label": "Name a price",
+   "label": "Ask for something in return",
    "stance": "push",
    "idea": {
     "i": "bargain",
@@ -120,7 +120,7 @@
    ]
   },
   "confirm": {
-   "label": "Yes, that is so",
+   "label": "Say it is true",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -141,7 +141,7 @@
    ]
   },
   "dispute": {
-   "label": "That is not so",
+   "label": "Say it is not true",
    "stance": "push",
    "idea": {
     "i": "deny",
@@ -285,7 +285,7 @@
    ]
   },
   "stall": {
-   "label": "Play for time",
+   "label": "Avoid answering for now",
    "stance": "dodge",
    "idea": {
     "i": "justify",
@@ -390,7 +390,7 @@
    }
   },
   "knew": {
-   "label": "I already knew",
+   "label": "Say you already knew",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -546,7 +546,7 @@
    }
   },
   "agree": {
-   "label": "Yes",
+   "label": "Say yes",
    "stance": "help",
    "idea": {
     "i": "accept"
@@ -566,7 +566,7 @@
    ]
   },
   "haggle": {
-   "label": "Bargain",
+   "label": "Ask for something in return",
    "stance": "push",
    "idea": {
     "i": "bargain",
@@ -615,7 +615,7 @@
    "tone": 0
   },
   "object": {
-   "label": "Object",
+   "label": "Say it is wrong",
    "stance": "push",
    "idea": {
     "i": "refuse",
@@ -635,7 +635,7 @@
    }
   },
   "empty_yes": {
-   "label": "Say yes and not do it",
+   "label": "Say yes, but do not do it",
    "stance": "dodge",
    "idea": {
     "i": "accept",
@@ -676,7 +676,7 @@
    "tone": 0
   },
   "call_bluff": {
-   "label": "Call their bluff",
+   "label": "Say they would not dare",
    "stance": "push",
    "idea": {
     "i": "inform",
@@ -769,7 +769,7 @@
    ]
   },
   "scorn": {
-   "label": "Scorn them",
+   "label": "Refuse with contempt",
    "stance": "push",
    "idea": {
     "i": "mock",
@@ -786,7 +786,7 @@
    }
   },
   "take": {
-   "label": "Take it",
+   "label": "Accept",
    "stance": "help",
    "idea": {
     "i": "accept"
@@ -811,7 +811,7 @@
    ]
   },
   "whats_catch": {
-   "label": "Ask what the catch is",
+   "label": "Ask what they want in return",
    "stance": "dodge",
    "idea": {
     "i": "ask",
@@ -838,7 +838,7 @@
    ]
   },
   "counter": {
-   "label": "Ask for more",
+   "label": "Ask for a better deal",
    "stance": "push",
    "idea": {
     "i": "bargain",
@@ -886,7 +886,7 @@
    ]
   },
   "rely": {
-   "label": "Rely on it",
+   "label": "Say you trust them",
    "stance": "help",
    "idea": {
     "i": "accept"
@@ -924,7 +924,7 @@
    ]
   },
   "swear_back": {
-   "label": "Swear the same",
+   "label": "Swear the same oath",
    "stance": "help",
    "idea": {
     "i": "swear",
@@ -944,7 +944,7 @@
    ]
   },
   "no_hear": {
-   "label": "Refuse to hear it",
+   "label": "Refuse to hear the oath",
    "stance": "refuse",
    "idea": {
     "i": "inform",
@@ -965,7 +965,7 @@
    }
   },
   "drop_it": {
-   "label": "Let it go",
+   "label": "Drop the subject",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -984,7 +984,7 @@
    }
   },
   "push_on": {
-   "label": "Press again",
+   "label": "Ask again",
    "stance": "push",
    "idea": {
     "i": "$repeat"
@@ -1075,7 +1075,7 @@
    }
   },
   "cold_shoulder": {
-   "label": "Be cold about it",
+   "label": "Be unfriendly about it",
    "stance": "push",
    "idea": {
     "i": "greet",
@@ -1109,7 +1109,7 @@
    }
   },
   "doubt_self": {
-   "label": "Doubt yourself",
+   "label": "Say you are not sure you can",
    "stance": "dodge",
    "idea": {
     "i": "inform",
@@ -1125,7 +1125,7 @@
    }
   },
   "easy_for_you": {
-   "label": "“Easy for you to say”",
+   "label": "Say that is easy for them to say",
    "stance": "push",
    "idea": {
     "i": "inform",
@@ -1184,7 +1184,7 @@
    ]
   },
   "offense": {
-   "label": "Take offence",
+   "label": "Be offended",
    "stance": "push",
    "idea": {
     "i": "boundary",
@@ -1207,7 +1207,7 @@
    ]
   },
   "was_nothing": {
-   "label": "It was nothing",
+   "label": "Say it was no trouble",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -1261,7 +1261,7 @@
    }
   },
   "not_yet": {
-   "label": "Not yet",
+   "label": "Say you need time to forgive",
    "stance": "refuse",
    "idea": {
     "i": "refuse",
@@ -1276,7 +1276,7 @@
    }
   },
   "too_late": {
-   "label": "It is too late",
+   "label": "Say it is too late",
    "stance": "refuse",
    "idea": {
     "i": "refuse",
@@ -1293,7 +1293,7 @@
    }
   },
   "no_wrong": {
-   "label": "I did nothing wrong",
+   "label": "Say you did nothing wrong",
    "stance": "push",
    "idea": {
     "i": "inform",
@@ -1311,7 +1311,7 @@
    }
   },
   "open_up": {
-   "label": "Open up",
+   "label": "Tell them how you feel",
    "stance": "help",
    "idea": {
     "i": "share",
@@ -1331,7 +1331,7 @@
    ]
   },
   "pull_away": {
-   "label": "Pull away",
+   "label": "Say you want to be alone",
    "stance": "dodge",
    "idea": {
     "i": "inform",
@@ -1420,7 +1420,7 @@
    }
   },
   "shrink": {
-   "label": "Say nothing and shrink",
+   "label": "Say nothing and look hurt",
    "stance": "dodge",
    "idea": {
     "i": "silent"
@@ -1432,7 +1432,7 @@
    }
   },
   "lash_out": {
-   "label": "Challenge them for it",
+   "label": "Challenge them to a fight",
    "stance": "push",
    "idea": {
     "i": "challenge",
@@ -1474,7 +1474,7 @@
    }
   },
   "go_cold": {
-   "label": "Go cold",
+   "label": "Say you have said enough",
    "stance": "refuse",
    "idea": {
     "i": "inform",
@@ -1490,7 +1490,7 @@
    }
   },
   "own_it": {
-   "label": "Own it",
+   "label": "Admit it was your fault",
    "stance": "help",
    "idea": {
     "i": "apologize",
@@ -1512,7 +1512,7 @@
    }
   },
   "respect_it": {
-   "label": "Respect it",
+   "label": "Agree to stop",
    "stance": "help",
    "idea": {
     "i": "accept"
@@ -1550,7 +1550,7 @@
    ]
   },
   "raise_stakes": {
-   "label": "Raise the stakes",
+   "label": "Suggest a bigger prize",
    "stance": "push",
    "idea": {
     "i": "$raise"
@@ -1608,7 +1608,7 @@
    }
   },
   "miss_it": {
-   "label": "Not understand",
+   "label": "Ask what they mean",
    "stance": "dodge",
    "idea": {
     "i": "inform",
@@ -1625,7 +1625,7 @@
    }
   },
   "brush_off": {
-   "label": "Turn it aside",
+   "label": "Turn them down gently",
    "stance": "refuse",
    "idea": {
     "i": "reject",
@@ -1668,7 +1668,7 @@
    ]
   },
   "need_time": {
-   "label": "Ask for time",
+   "label": "Ask for time to think",
    "stance": "dodge",
    "idea": {
     "i": "refuse",
@@ -1696,7 +1696,7 @@
    }
   },
   "another_time": {
-   "label": "Another time",
+   "label": "Suggest another time",
    "stance": "dodge",
    "idea": {
     "i": "refuse",
@@ -1753,7 +1753,7 @@
    }
   },
   "plead_back": {
-   "label": "Plead",
+   "label": "Beg them to change their mind",
    "stance": "push",
    "idea": {
     "i": "plead",
@@ -1771,7 +1771,7 @@
    ]
   },
   "grow_bitter": {
-   "label": "Grow bitter",
+   "label": "Insult them for it",
    "stance": "push",
    "idea": {
     "i": "insult",
@@ -1826,7 +1826,7 @@
    }
   },
   "share_back": {
-   "label": "Share your own",
+   "label": "Share your own feeling",
    "stance": "help",
    "idea": {
     "i": "share",
@@ -1931,7 +1931,7 @@
    }
   },
   "admire": {
-   "label": "Admire it",
+   "label": "Be impressed",
    "stance": "help",
    "idea": {
     "i": "praise",
@@ -1954,7 +1954,7 @@
    ]
   },
   "top_it": {
-   "label": "Tell a bigger one",
+   "label": "Tell a better story",
    "stance": "help",
    "idea": {
     "i": "story",
@@ -2012,7 +2012,7 @@
    }
   },
   "justify": {
-   "label": "Justify it",
+   "label": "Explain why",
    "stance": "push",
    "idea": {
     "i": "justify",
@@ -2120,7 +2120,7 @@
    ]
   },
   "excuse": {
-   "label": "That is only an excuse",
+   "label": "Say that is only an excuse",
    "stance": "push",
    "idea": {
     "i": "inform",
@@ -2140,7 +2140,7 @@
    }
   },
   "partly": {
-   "label": "That is partly true",
+   "label": "Say it is partly true",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -2226,7 +2226,7 @@
    }
   },
   "give_up": {
-   "label": "Give up",
+   "label": "Say you do not know",
    "stance": "dodge",
    "idea": {
     "i": "inform",
@@ -2374,7 +2374,7 @@
    }
   },
   "wait": {
-   "label": "Wait",
+   "label": "Wait for them to speak",
    "stance": "dodge",
    "idea": {
     "i": "silent"
@@ -2382,7 +2382,7 @@
    "base": 0.1
   },
   "press_on": {
-   "label": "Press them",
+   "label": "Ask them again",
    "stance": "push",
    "idea": {
     "i": "$repeat"
@@ -2411,7 +2411,7 @@
    ]
   },
   "pull_back": {
-   "label": "Pull them back to it",
+   "label": "Go back to the subject",
    "stance": "push",
    "idea": {
     "i": "$repeat"
@@ -2444,7 +2444,7 @@
    }
   },
   "return_gesture": {
-   "label": "Return it",
+   "label": "Do the same back",
    "stance": "help",
    "idea": {
     "i": "gesture",
@@ -2530,7 +2530,7 @@
    "no": []
   },
   "noted": {
-   "label": "Good to know",
+   "label": "Say it is good to know",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -2649,7 +2649,7 @@
    ]
   },
   "had_leave": {
-   "label": "Say the owner let you",
+   "label": "Say the owner allowed it",
    "stance": "push",
    "idea": {
     "i": "inform",
@@ -2870,7 +2870,7 @@
    "base": 0.3
   },
   "say_yes": {
-   "label": "Yes, you like it",
+   "label": "Say you like it",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -2879,7 +2879,7 @@
    "base": 0.3
   },
   "say_no": {
-   "label": "No, you do not",
+   "label": "Say you do not like it",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -3085,7 +3085,7 @@
    ]
   },
   "meant_it": {
-   "label": "You meant it",
+   "label": "Say you meant it",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -3125,7 +3125,7 @@
    ]
   },
   "would_wise": {
-   "label": "Think about it",
+   "label": "Say you had not thought of that",
    "stance": "help",
    "idea": {
     "i": "inform",
@@ -3139,6 +3139,29 @@
     "curiosity": 0.2,
     "humour": -0.1
    }
+  },
+  "love_back": {
+   "label": "Say you love them too",
+   "stance": "help",
+   "idea": {
+    "i": "declare",
+    "how": "plain"
+   },
+   "base": -0.4,
+   "traits": {
+    "romance": 0.3
+   },
+   "rel": {
+    "aff": 0.6,
+    "grudge": -1
+   },
+   "ctx": {
+    "crush": 1.2,
+    "taken": -0.5
+   },
+   "no": [
+    "again"
+   ]
   }
  }
 }
