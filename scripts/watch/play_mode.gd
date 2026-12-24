@@ -12,6 +12,7 @@ extends Node
 ##   _ready (create), speed()/set_speed() (skip and cap), _move_camera(), _unhandled_input(),
 ##   log_event() (on_event + entry_visible), set_all_seeing() (allows_all_seeing).
 
+const BoutRecord := preload("res://scripts/battle/bout_record.gd")
 const Learning = preload("res://scripts/kungfu/learning.gd")
 const TrainingStations = preload("res://scripts/training_stations.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
@@ -228,6 +229,10 @@ func _beast_bout(how: String) -> void:
 ## there is no battle screen (tests that build play mode alone). True if it opened.
 func _open_real_battle(b) -> bool:
 	var bs = sim.get("battle_sim")
+	if replaying and has_coming_bout("hunt"):
+		player.activity = ""
+		player.goal_text = "Fighting the %s" % b.beast_name
+		return true      # the journal's bout entries play it out
 	if replaying or bs == null or not bs.has_method("open_real_beast_fight") or bs.is_open():
 		return false
 	var people: Array = [player]
@@ -3093,6 +3098,23 @@ func apply_inputs_through(step: int) -> void:
 		_exec(str(e["c"]), Array(e["a"]))
 
 
+## Whether the journal still holds the result of a fight of this kind played in the battle view.
+func has_coming_bout(kind: String) -> bool:
+	for i in range(_replay_i, inputs.size()):
+		if str(inputs[i]["c"]) == "bout" and str(inputs[i]["a"][0]["kind"]) == kind:
+			return true
+	return false
+
+
+## A disciple takes their place in a replayed hunt, as battle_sim_screen.gd _engage does.
+func _replay_engage(id: int) -> void:
+	var d = _who(id)
+	var b = sim.combat.beast
+	if d != null and b != null:
+		d.enter_fight({"kind": "hunt", "viewed": true}, b)
+		b.attackers[d.id] = true
+
+
 func begin_replay(journal: Array) -> void:
 	inputs = journal.duplicate(true)
 	_replay_i = 0
@@ -3111,9 +3133,22 @@ func _who(id) :
 
 
 func _exec(c: String, a: Array):
-	if not _can_act_during_discipline(c):
+	# A fight's results are not choices, so nothing that stops the player acting stops them.
+	if not c.begins_with("bout") and not _can_act_during_discipline(c):
 		return
 	match c:
+		"bout_open":
+			sim.combat.reset_beast_battle()
+			sim.combat.replayed_hunt = sim.combat.beast
+			for id in a[0]:
+				_replay_engage(int(id))
+		"bout_join":
+			_replay_engage(int(a[0]))
+		"bout_tick":
+			BoutRecord.apply_tick(sim, a[0], str(a[1]) == "spar")
+		"bout":
+			sim.combat.replayed_hunt = null
+			BoutRecord.apply(sim, a[0], true)
 		"mv":
 			var at := Vector2(float(a[7]), float(a[8])) if a.size() >= 9 else Vector2(INF, INF)
 			player.apply_move(Vector2i(int(a[0]), int(a[1])), Vector2i(int(a[2]), int(a[3])), Vector2i(int(a[4]), int(a[5])), bool(a[6]),

@@ -15,6 +15,7 @@ const Sprite3DShader = preload("res://shaders/hd2d/battle_sprite.gdshader")
 const DiscipleLook = preload("res://scripts/render/disciple_look.gd")
 const SpriteSheet = preload("res://scripts/render/sprite_sheet.gd")
 const SwordArt = preload("res://scripts/items/sword_art.gd")
+const CustomMonsters = preload("res://scripts/custom_monsters.gd")
 
 const PX := 1.0 / 32.0          # world units per disciple sprite pixel (32 px a tile, as the overworld)
 const PITCH := 18.0             # the battle camera's pitch; the frames are rendered at it
@@ -173,8 +174,35 @@ func setup_beast(art_dir: String, scale: float, fighter_side: String, beast = nu
 	_add_quad(m, cell, pivot, PX * scale)
 	_beast_bboxes(art_dir.path_join("battle3d.png"), cell)
 	head_height = pivot.y * PX * scale * 0.8
+	_art = art_dir
+	_show_beast_wounds()
 	set_stance("idle")
 	return true
+
+
+var _art := ""                   # a beast's art folder, for its severed-limb frames
+var _severed: Array = []         # limbs already gone from the frames shown
+var _whole_art: Array = []       # [albedo, depth] as they were
+
+
+## Limbs the beast has lost are left out of its frames (custom_monsters.gd injury_battle), so
+## what was behind them shows. Art without limb layers stays whole.
+func _show_beast_wounds() -> void:
+	if kind != "beast" or _beast == null or not is_instance_valid(_beast) or _parts.is_empty():
+		return
+	var parts = _beast.get("parts")
+	if not parts is Array:
+		return
+	var keys: Array = CustomMonsters.severed_keys(parts)
+	if keys == _severed:
+		return
+	_severed = keys
+	var m := _parts[0].material_override as ShaderMaterial
+	if _whole_art.is_empty():
+		_whole_art = [m.get_shader_parameter("albedo_tex"), m.get_shader_parameter("depth_tex")]
+	var made: Dictionary = CustomMonsters.injury_battle(_art, keys)
+	m.set_shader_parameter("albedo_tex", made.get("albedo", _whole_art[0]))
+	m.set_shader_parameter("depth_tex", made.get("depth", _whole_art[1]))
 
 
 ## How far (in sprite pixels, straight up) the lowest point of a beast's standing frames floats
@@ -324,7 +352,11 @@ func _make_sword(spec: Dictionary, item_kind := "sword") -> void:
 	var glow: Color = SwordSmith().glow_of(spec)
 	if glow.a > 0.0:
 		m.emission_enabled = true
+		# The glow is multiplied into the drawing: added flat it painted the whole sword,
+		# guard and grip too, one colour.
 		m.emission = glow
+		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		m.emission_texture = _sword_vp.get_texture()
 		m.emission_energy_multiplier = 0.6
 	sword = MeshInstance3D.new()
 	sword.mesh = q
@@ -645,6 +677,7 @@ func _process(delta: float) -> void:
 	_recoil = _recoil.lerp(Vector3.ZERO, clampf(delta * 8.0, 0.0, 1.0))
 	position = _home + step + _recoil
 	_place_sword()
+	_show_beast_wounds()
 	if kind == "disciple":
 		_bones = _joints.get(_cur_anim, [])
 		_show_wounds()

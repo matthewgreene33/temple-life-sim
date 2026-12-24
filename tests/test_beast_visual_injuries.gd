@@ -78,3 +78,12 @@ func test_sdf_aim_regions_are_tied_to_real_pose() -> void:
 	assert_true(left.rect.has_area() and right.rect.has_area() and leg.rect.has_area())
 	assert_ne(left.rect,right.rect,"distinct eyes have distinct regions")
 	assert_true(leg.rect.position.y > left.rect.position.y,"leg actually lies below the eye")
+
+
+func test_bundled_beasts_lose_severed_limbs_in_both_views() -> void:
+	var art := "res://assets/generated/monsters/golden_temple_lion"
+	var whole: Image = preload("res://scripts/custom_monsters.gd").injury_texture(art, []).get_image()
+	var cut: Image = preload("res://scripts/custom_monsters.gd").injury_texture(art, ["leg1"]).get_image()
+	assert_ne(cut.get_data(), whole.get_data(), "the temple sprite changes")
+	var battle: Dictionary = preload("res://scripts/custom_monsters.gd").injury_battle(art, ["leg1"])
+	assert_true(battle.has("albedo") and battle.has("depth"), "and the battle view has its own frames")

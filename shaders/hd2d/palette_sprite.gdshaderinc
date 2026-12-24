@@ -32,6 +32,11 @@ uniform float light_steps = 0.0;        // >0 quantises diffuse light into bands
 uniform float rim_strength = 0.25;      // back-light rim so silhouettes read against lanterns
 uniform float alpha_cut = 0.5;
 
+// Severed limbs: the body's limb_mask.png marks each limb (R = limb number * 50, G = the trunk
+// is behind it, A = marked); limb_cut switches them on in the order arm_l, arm_r, leg_l, leg_r.
+uniform sampler2D limb_mask : filter_nearest, repeat_disable, hint_default_transparent;
+uniform vec4 limb_cut = vec4(0.0);
+
 uniform bool fold_floor = false;       // lay the part of the sprite below its feet flat on the floor
 
 void vertex() {
@@ -87,6 +92,17 @@ void fragment() {
 	vec4 c = sprite_colour(uv, coverage);
 	vec3 col = c.rgb * modulate.rgb;
 	float glow = max(c.a, texture(emission_tex, uv).r);
+	if (limb_cut != vec4(0.0)) {
+		vec4 m = texture(limb_mask, uv);
+		int limb = int(m.r * 255.0 / 50.0 + 0.5);
+		if (m.a > 0.5 && limb > 0 && limb < 5 && limb_cut[limb - 1] > 0.5) {
+			if (m.g > 0.5) {
+				col *= 0.55;       // the trunk behind shows where the arm crossed it
+			} else {
+				coverage = 0.0;
+			}
+		}
+	}
 
 	vec3 n = texture(normal_tex, uv).rgb;
 	if (flip_h) {

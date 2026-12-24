@@ -79,6 +79,15 @@ def main():
             os.replace(done, dst)
             break
     shutil.rmtree(tmp_root, ignore_errors=True)
+    # Every beast is playable now. Then the severed-limb layers, which take longer and can wait.
+    import render_injuries
+    for d in sorted(os.listdir(out)):
+        folder = os.path.join(out, d)
+        if os.path.exists(os.path.join(folder, 'monster.json')) and not os.path.exists(os.path.join(folder, 'injuries', 'layers.json')):
+            try:
+                render_injuries.generate(folder, max(1, AN.workers() - 1))
+            except Exception as e:
+                print('  no limb layers for %s (%s: %s)' % (d, type(e).__name__, e), flush=True)
     print('done', out, flush=True)
 
 

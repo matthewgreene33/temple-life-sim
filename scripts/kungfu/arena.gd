@@ -29,6 +29,7 @@ var staged := {}          # tile -> what stands there now, "" for gone: what thi
 var rubble := {}          # tile -> material, from this fight
 var real := false         # a real fight: what breaks here breaks in the temple (settle())
 var changes: Array = []   # for settle(), in order
+var history: Array = []   # what settle() has done to the temple, as plain data for the journal
 var _names := {}
 
 
@@ -130,7 +131,7 @@ func rubble_near(p: Vector2, reach := 1.8) -> bool:
 func send(t: Vector2i, to: Vector2, breaks: bool) -> Dictionary:
 	var what := object_at(t)
 	var row: Array = LOOSE[what]
-	var spot = null if breaks or not row[2] else _room_for(tile_of(to))
+	var spot = null if breaks or not row[2] else _room_for(tile_of(to), t)
 	staged[t] = ""
 	if spot == null:
 		var down := tile_of(land(to))
@@ -143,12 +144,12 @@ func send(t: Vector2i, to: Vector2, breaks: bool) -> Dictionary:
 
 
 ## A tile near here where a crate can stand without blocking anybody's way.
-func _room_for(c: Vector2i):
+func _room_for(c: Vector2i, from := Vector2i(-1, -1)):
 	for r in 2:
 		for y in range(-r, r + 1):
 			for x in range(-r, r + 1):
 				var t := c + Vector2i(x, y)
-				var clear := object_at(t) == "" and open(Vector2(t) + Vector2(0.5, 0.5))
+				var clear := t != from and object_at(t) == "" and open(Vector2(t) + Vector2(0.5, 0.5))
 				for dy in range(-1, 2):
 					for dx in range(-1, 2):
 						clear = clear and at(t + Vector2i(dx, dy)) == ""
@@ -178,6 +179,12 @@ func settle() -> void:
 	if not real or sim == null or sim.get("structures") == null:
 		return
 	for c in todo:
+		var by = c.get("by")
+		var kept := {"op": str(c.op), "tile": [c.tile.x, c.tile.y], "name": str(c.get("name", "")), "mat": str(c.get("mat", "")),
+			"force": float(c.get("force", 0.0)), "by": int(by.id) if by != null and is_instance_valid(by) else -1}
+		if c.has("at"):
+			kept.at = [c.at.x, c.at.y]
+		history.append(kept)
 		match str(c.op):
 			"break":
 				sim.structures.wreck(c.tile, c.at, c.name, c.mat)

@@ -16,6 +16,7 @@ extends CanvasLayer
 
 const HitFX = preload("res://scripts/combat_view/hit_fx.gd")
 const Commentary = preload("res://scripts/combat_view/commentary.gd")
+const SpectatorStage = preload("res://scripts/combat_view/spectator_stage.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
 
@@ -41,6 +42,9 @@ var _result := ""
 var _saved_zoom := Vector2.ONE
 var _beats_shown := 0
 var _cam_target := Vector2.ZERO
+var stage: Node = null          # spectator_stage.gd while watching in the diorama, else null
+var _words_layer: Control       # wound words over the staged fighters
+var _stage_words: Array = []    # {node, text, col, t, row}
 
 var _root: Control
 var _title: Label
@@ -194,10 +198,47 @@ func _start(key) -> void:
 	_root.visible = true
 	sim.ui.visible = false   # the cinematic view takes the whole screen
 	_hidden_layers.clear()
+	# The diorama is a CanvasLayer too, and the flat map under it is not drawn while it is up:
+	# hiding it with the HUD left a plain grey screen.
+	var dv = sim.get("diorama_view")
+	if dv != null and not dv.visible:
+		dv = null
 	for n in sim.find_children("*", "CanvasLayer", true, false):
-		if n != self and n.visible and n.layer < layer:
+		if n != self and n != dv and n.visible and n.layer < layer:
 			n.visible = false
 			_hidden_layers.append(n)
+	if dv != null:
+		stage = SpectatorStage.new()
+		add_child(stage)
+		var at: Vector2 = fighters[1].position if fighters[0] == null or key is String else (fighters[0].position + fighters[1].position) * 0.5
+		stage.open(sim, dv, at)
+		_sync_stage()
+
+
+## Who is on the diorama stage: the two duellists, or everyone fighting the beast.
+func _sync_stage() -> void:
+	if stage == null:
+		return
+	if focus is Dictionary:
+		stage.sync([focus["a"]], [focus["b"]])
+		return
+	var b = sim.combat.beast
+	if b == null or not is_instance_valid(b):
+		return
+	var people: Array = []
+	var lb = sim.combat.beast_battle
+	if lb != null:
+		for f in lb.battle.fighters:
+			var n = lb.real.get(f.id)
+			if f.kind == "disciple" and n != null and is_instance_valid(n) and (f.alive() or f.out in ["down", "dead"]):
+				people.append(n)
+	if people.is_empty():
+		for d in sim.cast:
+			if d.get("activity") == "fight_beast":
+				people.append(d)
+	if people.size() > 6:
+		people.resize(6)
+	stage.sync(people, [b])
 
 
 func _stop() -> void:
@@ -211,6 +252,11 @@ func _stop() -> void:
 			n.visible = true
 	_hidden_layers.clear()
 	sim.camera.zoom = _saved_zoom
+	if stage != null:
+		stage.close()
+		stage.queue_free()
+		stage = null
+	_stage_words.clear()
 	queue.clear()
 	_pending.clear()
 
@@ -237,6 +283,7 @@ func speed_override(base: float) -> float:
 # ---------------------------------------------------------------- per frame
 
 func _process(delta: float) -> void:
+	_tick_words(delta)
 	for p in _pending.duplicate():
 		p[0] -= delta
 		if p[0] <= 0.0:
@@ -245,6 +292,7 @@ func _process(delta: float) -> void:
 	if not active:
 		return
 	_update_plates()
+	_sync_stage()
 	if _outro >= 0.0:
 		_outro -= delta
 		if _outro < 0.0:
@@ -301,12 +349,15 @@ func _present(beat: Dictionary, told: bool) -> void:
 		if told or _on_screen(att):
 			_pending.append([0.0, beat.merged({"told": told})])
 		return
+	var actor = stage.actor(att) if stage != null else null
 	var art = att.get("_art")
-	if art != null and art.has_method("play_attack"):
+	if actor != null:
+		actor.strike(beat["move"], rng)
+	elif art != null and art.has_method("play_attack"):
 		art.play_attack(def, beat["move"], rng)
 	elif att.has_method("play_attack"):
 		att.play_attack(def, beat["move"])
-	if told or _on_screen(def):
+	if told or (stage == null and _on_screen(def)):
 		_pending.append([IMPACT_DELAY, beat.merged({"told": told})])
 
 
@@ -324,13 +375,18 @@ func _impact(beat: Dictionary, _late: bool) -> void:
 	var flip: bool = att.position.x > def.position.x
 	var at: Vector2 = def.position + Vector2(0, -16)
 	var upright := 1.0 / TempleMap.OBLIQUE_Y
-	for fx in fx_for(beat):
-		HitFX.spawn(sim, fx, at, flip, upright)
+	if stage == null:   # the flat map's effects would not show in the diorama
+		for fx in fx_for(beat):
+			HitFX.spawn(sim, fx, at, flip, upright)
 	var wound := ""
 	for w in words_for(beat, sim.combat):
 		_float_word(def if not w[2] else att, w[0], w[1])
+	var def_actor = stage.actor(def) if stage != null else null
 	var def_art = def.get("_art")
-	if def_art != null and def_art.has_method("react_hit") and not beat.has("skip"):
+	if def_actor != null:
+		if beat["hit"] and not beat.has("skip"):
+			def_actor.hit(float(beat.get("dealt", 0.0)) * 8.0)
+	elif def_art != null and def_art.has_method("react_hit") and not beat.has("skip"):
 		if beat["hit"]:
 			def_art.react_hit(att.position.x, float(beat.get("dealt", 0.0)) * 8.0)
 		else:
@@ -435,6 +491,12 @@ var _words := {}   # target instance id -> live FloatWords over it, so words sta
 func _float_word(over, text: String, col: Color) -> void:
 	if over == null or not is_instance_valid(over):
 		return
+	if stage != null:
+		if stage.actor(over) != null:
+			var row: int = _stage_words.filter(func(w): return w.node == over).size()
+			_stage_words.append({"node": over, "text": text, "col": col, "t": 0.0, "row": row})
+			_words_layer.queue_redraw()
+		return
 	var id: int = over.get_instance_id()
 	var live: Array = _words.get(id, []).filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
 	var w := FloatWord.new()
@@ -446,6 +508,35 @@ func _float_word(over, text: String, col: Color) -> void:
 	live.append(w)
 	_words[id] = live
 	sim.add_child(w)
+
+
+func _tick_words(delta: float) -> void:
+	if _stage_words.is_empty():
+		return
+	for w in _stage_words:
+		w.t += delta
+	_stage_words = _stage_words.filter(func(w): return w.t < FloatWord.LIFE)
+	_words_layer.queue_redraw()
+
+
+## The same floating words as the flat map's, over each staged fighter's head on screen.
+func _draw_stage_words() -> void:
+	var cam := stage.dv.rig.camera as Camera3D if stage != null else null
+	if cam == null:
+		return
+	var f := ThemeDB.fallback_font
+	var k: float = get_viewport().get_visible_rect().size.x / maxf(1.0, stage.dv.vp.size.x)
+	for w in _stage_words:
+		var a = stage.actor(w.node)
+		if a == null:
+			continue
+		var head: Vector3 = a.position + Vector3(0, a.head_height, 0)
+		if cam.is_position_behind(head):
+			continue
+		var at: Vector2 = cam.unproject_position(head) * k + Vector2(-120, -8.0 - 24.0 * w.row - 14.0 * w.t)
+		var alpha := clampf((FloatWord.LIFE - w.t) / 0.5, 0.0, 1.0)
+		_words_layer.draw_string_outline(f, at, w.text, HORIZONTAL_ALIGNMENT_CENTER, 240, 22, 6, Color(0, 0, 0, alpha))
+		_words_layer.draw_string(f, at, w.text, HORIZONTAL_ALIGNMENT_CENTER, 240, 22, Color(w.col, alpha))
 
 
 class FloatWord extends Node2D:
@@ -616,6 +707,11 @@ void fragment() {
 	hint.add_theme_font_size_override("font_size", 11)
 	hint.add_theme_color_override("font_color", Color(0.7, 0.66, 0.6))
 	_root.add_child(hint)
+	_words_layer = Control.new()
+	_words_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_words_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_words_layer.draw.connect(_draw_stage_words)
+	_root.add_child(_words_layer)
 
 
 func _update_plates() -> void:
