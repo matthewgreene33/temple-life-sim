@@ -2514,9 +2514,8 @@ func _burst(id: int, col: Color, n: int) -> void:
 	p.color = col
 	_plates.add_child(p)
 	p.emitting = true
-	get_tree().create_timer(1.6).timeout.connect(func():
-		if is_instance_valid(p):
-			p.queue_free())
+	# a method, not a lambda: the connection drops by itself if the screen closes first
+	get_tree().create_timer(1.6).timeout.connect(p.queue_free)
 
 
 func _draw_done(res: Dictionary) -> void:
