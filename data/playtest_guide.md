@@ -1,5 +1,7 @@
 # Playtest: what to go through
 
+This is a test version. It holds updates that are not on main yet: the Why Scroll, Talk To menus, equipping techniques, temple fires and calmer Seasons.
+
 Press F1 any time and choose "Open the playtest guide" to come back here. Scroll to read. Esc closes it.
 
 ## 0. Setting up
@@ -25,6 +27,8 @@ Press F1 any time and choose "Open the playtest guide" to come back here. Scroll
 - Watch whether disciples teach, trade and invent techniques on their own.
 
 ## 3. Talk To
+- The menus are now in plain English and each action has a hint. The finished sentence keeps its funny voice. Check that "You will say:" matches what is said.
+- Answer "I love you" with "I love you too".
 - Have several real conversations. Right-click a person, then Talk to them.
 - Tell somebody about a place, a room or a person, then follow them. Do they go and look, warn a friend, or confront somebody?
 - After a talk you both enjoyed, and after a bad one, check the feed and how you stand with them.
@@ -37,7 +41,9 @@ Press F1 any time and choose "Open the playtest guide" to come back here. Scroll
 - Press "why?" beside what they are doing, how they feel, a bond or an old hurt. Follow the links back.
 - Press T for the annals. Can you trace a grudge back to the years before the Season?
 - Questions to answer: Do the reasons sound true to what you saw? Is anything missing or confusing?
-- Not done yet: feed lines, rumours, objects and injuries from during a Season have no "why?".
+- New: try "why?" on memories, feed lines, rumours and beliefs, injuries, and damaged walls or furniture.
+- Past changes to a feeling are now dated, newest first.
+- A history duel between two of the cast is now really fought, unarmed. Check that who won and who was hurt agree with what you see.
 
 ## 5. The Sacred Focus
 - Press I (or the Focus button) to fly to the altar and read its page.
@@ -50,7 +56,13 @@ Ready-made beasts: Old Striped Master, Golden Temple Lion, Night Leopard (scarre
 - Check their size next to disciples, how they look in battle, and any clipped tails or heads.
 - New Seasons can also roll random cats and apes. That needs the Python art renderer on the PC and takes a few minutes each.
 
-## 7. A whole Season
+## 7. Temple fires
+- Start or wait for a fire. Do people hear the gong, fetch buckets from the well and run through flames when cut off?
+- Is a big fire still dangerous without killing half the temple?
+- At night, the dormitories should have a light haze, not thick smoke. This needs a new Season.
+- Questions to answer: Do fires burn too long? Do raiders or homemade machines still repeat the same lines?
+
+## 8. A whole Season
 - Play one Season through to the end, watching at higher speed (1 to 6) if you like.
 - In watch mode, B calls a beast, H starts a raid, K poisons and L upsets the lamp, if nothing is happening.
 - Save, load, and check the Season carries on as it was.
@@ -58,5 +70,7 @@ Ready-made beasts: Old Striped Master, Golden Temple Lion, Night Leopard (scarre
 - Note any freeze, stutter or error, with what you were doing.
 
 ## Known gaps
+- The lion and the ape are far too big and clip into the floor, as other things do too. This version may not fix that.
+- The new fight changes are not in this version yet.
 - Lost limbs show on the character sheet and in battle, not yet on the temple map.
 - You cannot learn techniques from manuals yet.
