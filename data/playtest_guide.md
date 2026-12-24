@@ -35,6 +35,7 @@ Feints, "Build a response", footwork moves and tricks are switched off. Fights a
 
 ## 3. Talk To
 - The menus are now in plain English and each action has a hint. The finished sentence keeps its funny voice. Check that "You will say:" matches what is said.
+- Use "Talk about something that happened": tell, ask about or give your opinion on a recent event. Do disciples bring events up, and do they say when they only heard?
 - Answer "I love you" with "I love you too".
 - Have several real conversations. Right-click a person, then Talk to them.
 - Tell somebody about a place, a room or a person, then follow them. Do they go and look, warn a friend, or confront somebody?
