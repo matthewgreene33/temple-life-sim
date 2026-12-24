@@ -91,6 +91,8 @@ const SOURCE_TYPES := {
 
 # ---------------------------------------------------------------- tuning
 
+const DORM_VENT_RATE := 0.15
+const GONG_TILES := 6             # burning tiles before the alarm gong calls the whole temple
 const SMOKE_HAZE := 0.12
 const SMOKE_THICK := 0.4
 const SMOKE_CHOKING := 0.75
@@ -159,6 +161,7 @@ var _redraw := 0.0
 var _active_fire := 0
 var fire_alerted := {} # actual witnesses and people warned within earshot
 var _fire_alarm_announced := false
+var _gong_rung := false
 var _smoke_total := 0.0
 var _smoke_layer: Node2D
 var last_cause := ""          # what started the most recent fire
@@ -296,6 +299,11 @@ func _setup_sources() -> void:
 		if map.rooms.has(id):
 			var r: Rect2i = map.rooms[id]["rect"]
 			vents.append({"tile": Vector2i(r.end.x - 3, r.end.y - 3) if id == "refectory" else r.get_center(), "rate": 0.05, "open": true})
+	# And one over each dormitory, or the unflued braziers fill it every cold night.
+	if bool(_prop(sim, "fire_buckets_enabled", false)):
+		for id in ["west_dorm", "east_dorm"]:
+			if map.rooms.has(id):
+				vents.append({"tile": map.rooms[id]["rect"].get_center(), "rate": DORM_VENT_RATE, "open": true})
 
 
 # ---------------------------------------------------------------- public builders
@@ -1264,7 +1272,10 @@ func _step_temperature(m: float, people: Array) -> void:
 							reg = sd
 							break
 				if reg >= 0:
-					regions[reg]["heat_in"] = float(regions[reg]["heat_in"]) + FIRE_HEAT * fire[i]
+					# The open air carries a fire's heat away: only those close to the flames feel it
+					# (temp_at). Warming the whole courtyard cooked people at the far end of the temple.
+					if not (regions[reg]["outdoor"] and bool(_prop(sim, "fire_buckets_enabled", false))):
+						regions[reg]["heat_in"] = float(regions[reg]["heat_in"]) + FIRE_HEAT * fire[i]
 					regions[reg]["fire_tiles"] = int(regions[reg]["fire_tiles"]) + 1
 	for p in people:
 		var pt = p.get("tile")
@@ -1712,7 +1723,21 @@ func _update_fire_alarm(people: Array) -> void:
 	if _active_fire <= 0:
 		fire_alerted.clear()
 		_fire_alarm_announced = false
+		_gong_rung = false
 		return
+	# A fire past a few tiles is more than word of mouth can keep up with: the gong rouses everyone.
+	if not _gong_rung and _active_fire >= GONG_TILES and _fire_alarm_announced \
+			and bool(_prop(sim, "fire_buckets_enabled", false)):
+		_gong_rung = true
+		sim.log_event("[color=#ff9050][b]The alarm gong sounds![/b][/color] Fire! Everyone up!",true)
+		for p in people:
+			if p.dead or p.gone or p.down:
+				continue
+			fire_alerted[p.id] = true
+			if p.asleep:
+				p.asleep = false
+				p.activity_left = 0.0
+			p.think_timer = 0.0
 	for p in people:
 		if p.dead or p.gone or p.down or p.asleep or fire_alerted.has(p.id):
 			continue
@@ -1763,6 +1788,41 @@ func reachable_clear(from: Vector2i, to: Vector2i) -> bool:
 	return not path.is_empty() and not path.any(func(t): return is_burning(t))
 
 
+## Steps to pick up a bucket. A nearer one that is behind the flames does not count.
+func fetch_bucket(p) -> Array:
+	if not bool(_prop(sim, "fire_buckets_enabled", false)):
+		return sim.gear.plan_fetch(p,"bucket")
+	return sim.gear.plan_fetch(p,"bucket",func(t): return reachable_clear(p.tile,t) and reachable_clear(t,map.WELL_SIDE))
+
+
+## The tile to throw at: the one intended if it can still be hit from here, else the closest flame that can.
+func flame_near(p, target: Vector2i) -> Vector2i:
+	if not bool(_prop(sim, "fire_buckets_enabled", false)) or (is_burning(target) and in_throw(p.tile,target)):
+		return target
+	var best := target
+	var best_d := INF
+	for t in burning_tiles():
+		var d2: float = p.tile.distance_squared_to(t)
+		if d2 < best_d and in_throw(p.tile,t):
+			best_d = d2
+			best = t
+	return best
+
+
+## The closest flame a carrier can get a throw at, or (-1, -1).
+func flame_for(p) -> Vector2i:
+	var flames: Array = burning_tiles()
+	flames.sort_custom(func(a,b): return p.tile.distance_squared_to(a) < p.tile.distance_squared_to(b))
+	for t in flames.slice(0,16):
+		if throw_spot(p.tile,t).x >= 0:
+			return t
+	return Vector2i(-1,-1)
+
+
+func in_throw(from: Vector2i, target: Vector2i) -> bool:
+	return from.distance_to(target) <= 4 and map.in_view(from,target)
+
+
 # Resolve access to water once per responder decision, independent of the
 # number of fire jobs. Never cache paths across minutes or map changes.
 func _water_origin(p) -> Vector2i:
@@ -1777,7 +1837,7 @@ func _water_origin(p) -> Vector2i:
 		return well if reachable_clear(p.tile,well) else invalid
 	if gear.hand_of(p) != null or gear.offhand_of(p) != null:
 		return invalid
-	var fetch: Array = gear.plan_fetch(p,"bucket")
+	var fetch: Array = fetch_bucket(p)
 	if fetch.is_empty():
 		return invalid
 	var tile: Vector2i = fetch[0].walk
@@ -1841,6 +1901,9 @@ func emergency_goal(p) -> String:
 		return "env_flee"
 	if not fire_alerted.has(p.id):
 		return ""
+	# A full bucket already on its way is never put down because one tile went out.
+	if carries_water and not p.plan.is_empty() and bool(_prop(sim, "fire_buckets_enabled", false)):
+		return p.goal_key
 	# A responder already executing a safe water trip should finish it.
 	if p.goal_key.begins_with("env:") and (p.activity != "" or not p.plan.is_empty() or not p.path.is_empty()):
 		var current := job_by_id(int(p.goal_key.substr(4)))
@@ -1877,7 +1940,7 @@ func _fire_within(t: Vector2i, r: int) -> bool:
 
 
 ## A nearby tile that is outdoors (or at least clear), away from fire, to flee to.
-func safe_tile_near(t: Vector2i) -> Vector2i:
+func safe_tile_near(t: Vector2i, through_fire := false) -> Vector2i:
 	# Increasing Manhattan rings give a lower bound on the score of every
 	# unvisited tile. Keep the old row-major tie break and outdoor preference.
 	var best := Vector2i(-1,-1)
@@ -1895,7 +1958,8 @@ func safe_tile_near(t: Vector2i) -> Vector2i:
 				var score := float(radius) + (0.0 if roof[i]==0 else 8.0)
 				if score>best_s or (score==best_s and i>=map.idx(best)):
 					continue
-				if smoke[i]<=SMOKE_HAZE and not _fire_within(n,3) and reachable_clear(t,n):
+				if smoke[i]<=SMOKE_HAZE and not _fire_within(n,3) \
+						and (reachable_clear(t,n) if not through_fire else not map.find_path(t,n).is_empty()):
 					best_s = score
 					best = n
 	return best

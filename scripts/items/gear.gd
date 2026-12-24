@@ -42,6 +42,7 @@ const CONTAINERS := {
 	"weapon_rack": {"name": "Weapon rack", "capacity": 6},
 	"talisman_box": {"name": "Talisman box", "capacity": 20},
 	"sword_stand": {"name": "Sword stand", "capacity": 1},   # the Hall of Swords: one famous blade each
+	"fire_buckets": {"name": "Fire buckets", "capacity": 6},   # beside the well, outside anything that burns
 }
 ## What each container starts the Season with.
 const STOCK := {
@@ -53,7 +54,7 @@ const SwordSmith = preload("res://scripts/items/sword_smith.gd")
 const MusicInstruments = preload("res://scripts/music/instruments.gd")
 const GameSetup = preload("res://scripts/game_setup.gd")
 ## Where a thing goes back to when an NPC tidies up (else any container with room).
-const HOME := {"broom": "broom_cabinet", "talisman": "talisman_box", "sword": "weapon_rack", "scabbard": "weapon_rack"}
+const HOME := {"bucket": "fire_buckets", "broom": "broom_cabinet", "talisman": "talisman_box", "sword": "weapon_rack", "scabbard": "weapon_rack"}
 
 const SLEEVE_SLOTS := 3
 const DRAW_MINUTES := 1.0   # drawing a sword from the scabbard takes a moment
@@ -81,6 +82,8 @@ func setup(s) -> void:
 				c["items"].append(make(k))
 			if what == "tool_chest" and sim.drag_distress_enabled:
 				c["items"].append(make("wet_rag"))
+	if sim.fire_buckets_enabled:
+		_stand_fire_buckets()
 	for d in sim.cast:
 		if d == sim.mode.player:
 			continue   # Wardrobe provisions the player after starting equipment.
@@ -90,6 +93,18 @@ func setup(s) -> void:
 	# A sword assigned to the player in the Sword Maker takes priority over the rolled blade.
 	if not scabbards.has(sim.mode.player.id):
 		_equip_starting_blade(sim.mode.player)
+
+
+## The only other buckets sit in tool chests, which stand in the woodshed: a woodshed fire
+## would otherwise leave the whole temple with nothing to carry water in.
+func _stand_fire_buckets() -> void:
+	for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1)]:
+		var t: Vector2i = map.WELL_SIDE + dv
+		if map.walkable(t) and not map.objects.has(t) and not containers.has(t):
+			var c := add_container(t, "fire_buckets")
+			for i in 3:
+				c["items"].append(make("bucket"))
+			return
 
 
 func _equip_starting_blade(d) -> void:
@@ -713,8 +728,10 @@ func _nearest(from: Vector2i, ok: Callable) -> Variant:
 
 
 ## Steps to fetch one thing of a kind from the nearest container that has one. [] if none anywhere.
-func plan_fetch(d, kind: String) -> Array:
-	var c = _nearest(d.tile, func(cc): return count_in(cc, kind) > 0)
+## usable (optional) is given the tile to stand on and may rule a container out.
+func plan_fetch(d, kind: String, usable := Callable()) -> Array:
+	var c = _nearest(d.tile, func(cc): return count_in(cc, kind) > 0 \
+		and (not usable.is_valid() or usable.call(access_tile(cc["tile"], d.tile))))
 	if c == null:
 		return []
 	var t: Vector2i = c["tile"]
@@ -763,6 +780,9 @@ func _draw() -> void:
 		return
 	# The Hall of Swords: each famous blade lies across the two arms of its stand.
 	for c in containers.values():
+		if c["kind"] == "fire_buckets":
+			for i in mini(3, count_in(c, "bucket")):
+				draw_item(self, "bucket", map.tile_center(c["tile"]) + Vector2(-9 + i * 9, 2))
 		if c["kind"] != "sword_stand" or c["items"].is_empty():
 			continue
 		var it: Dictionary = c["items"][0]

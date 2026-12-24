@@ -14,6 +14,9 @@ static func plan_for(d, key: String) -> Array:
 		return []
 	if key in ["env_flee","env_wait_fire"]:
 		var safe: Vector2i = env.safe_tile_near(d.tile)
+		# Cut off by the flames: standing still is certain death, so run through them.
+		if safe.x < 0 and key == "env_flee" and bool(d.sim.get("fire_buckets_enabled")):
+			safe = env.safe_tile_near(d.tile, true)
 		if safe.x < 0:
 			return []
 		return [{"walk": safe, "text": "Coughing, running out of the smoke" if key == "env_flee" else "Moving clear of the fire"},
@@ -39,7 +42,7 @@ static func plan_for(d, key: String) -> Array:
 			var gear = d.sim.gear
 			var plan: Array = []
 			if not gear.holding(d,"bucket"):
-				plan.append_array(gear.plan_fetch(d,"bucket"))
+				plan.append_array(env.fetch_bucket(d))
 			plan.append({"call": func() -> Array:
 				if not gear.holding(d,"bucket"):
 					env.release_job(job_id,d.id)
@@ -58,19 +61,25 @@ static func plan_for(d, key: String) -> Array:
 							h.garden_water = 3}]})
 			plan.append({"call": func() -> Array:
 				var h = gear.hand_of(d)
+				# The flames move while the water is on its way: aim at what is burning now.
+				# The job's own tile is often ash by the time a bucket arrives from the well.
+				if d.sim.fire_buckets_enabled:
+					var flame: Vector2i = env.flame_for(d)
+					if flame.x >= 0:
+						j = {"tile": flame, "room": j.room}
 				if h == null or h.kind != "bucket" or h.get("garden_water",0)<=0 or not env.is_burning(j.tile):
 					env.release_job(job_id,d.id)
 					return []
 				var uid: int = h.uid
 				var spot := _spread(d,stand,func(t): return not env.is_burning(t) and t.distance_to(j.tile)<=4 and d.map.in_view(t,j.tile))
 				if spot.x<0 or not d.map.in_view(spot,j.tile):
-					spot = stand
+					spot = env.throw_spot(d.tile,j.tile) if d.sim.fire_buckets_enabled else stand
 				if not env.reachable_clear(d.tile,spot) or spot.distance_to(j.tile) > 4:
 					env.release_job(job_id,d.id)
 					return []
 				return [{"walk":spot,"text":"Carrying water to the fire in the %s" % j.room},
 					{"act":"douse","mins":1.0,"text":"Throwing water on the flames","done":func():
-						env.pour_bucket(d,j.tile,uid)
+						env.pour_bucket(d,env.flame_near(d,j.tile),uid)
 						env.release_job(job_id,d.id)}]})
 			return plan
 		"vent_room":
