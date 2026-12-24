@@ -159,7 +159,8 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 				th += "\n[b]%s (%d)[/b]\n" % ["Believes" if asking else "What you have been told, and by whom", rum.size()]
 				# Your own page is not All-seeing: it says where a thing came from, never whether it is true.
 				for b in rum.slice(maxi(0, rum.size() - (5 if asking else 12))):
-					th += heard_line(sim, b, d) + ("  [color=#ff8080](false)[/color]" if asking and not b["truth"] else "") + "\n"
+					th += heard_line(sim, b, d) + ("  [color=#ff8080](false)[/color]" if asking and not b["truth"] else "") \
+						+ ("   [url=why:rumour:%d:%s][color=#d8b060]why?[/color][/url]" % [d.id, str(m.beliefs.find_key(b)).uri_encode()] if asking else "") + "\n"
 		if not d.scheme.is_empty() and d.scheme.has("target") and sim.by_id.has(d.scheme["target"]):
 			th += "[color=#ff8080][b]Scheme:[/b] steal from %s (%s)[/color]\n" % [sim.by_id[d.scheme["target"]].short_name(), d.scheme.get("stage", "?")]
 	else:

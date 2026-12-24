@@ -210,3 +210,14 @@ func test_history_duels_are_really_fought() -> void:
 		print("  %d: %s" % [seed, sim.annals.filter(func(e): return e.played).map(func(e): return [e.text, e.blows])])
 		H.stop(sim)
 	assert_true(fought > 0, "%d real duels, %d told" % [fought, told])
+
+
+func test_a_rumour_says_who_it_came_through() -> void:
+	var sim = H.start(tree, 4242)
+	var d = sim.cast[1]
+	var teller = sim.cast[2]
+	d.mind.beliefs["t:1"] = {"kind": "rumour", "about": sim.cast[3].id, "truth": false, "text": "salted the tea", "source": "heard from %s" % teller.short_name()}
+	var page: Dictionary = Why.page(sim, "why:rumour:%d:%s" % [d.id, "t:1".uri_encode()])
+	assert_true(teller.short_name() + " passed it on" in page.text, page.text)
+	assert_true("It is not true." in page.text, "All-seeing knows")
+	H.stop(sim)

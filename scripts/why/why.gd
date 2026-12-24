@@ -6,6 +6,7 @@ extends RefCounted
 ## Recording never rolls dice or writes to the feed, so a Season plays out the same with or without it.
 
 const MindData = preload("res://scripts/mind/mind_data.gd")
+const Provenance = preload("res://scripts/talk/provenance.gd")
 
 const ENTRIES := 24        # changes remembered for each person somebody has feelings about
 const CLOSE := 0.03        # a choice won by less than this was close
@@ -350,6 +351,27 @@ static func _memory(sim, d, n: int) -> Dictionary:
 	return {}
 
 
+## Why somebody believes something: who it came through. All-seeing also knows whether it is so.
+static func _rumour(sim, d, key: String) -> Dictionary:
+	var b: Dictionary = {}
+	for k in d.mind.beliefs:
+		if str(k) == key:
+			b = d.mind.beliefs[k]
+	if b.is_empty():
+		return {}
+	var s := "%s\n\n%s\n" % [sim.minds.rumour_text(b), Provenance.describe(sim, b, d)]
+	var chain: Array = Provenance.of(sim, b, d).chain
+	if not chain.is_empty():
+		s += "\n[b]How it travelled[/b]\n"
+		for link in chain:
+			var teller = sim.by_id.get(int(link.id))
+			if teller != null:
+				s += "  Day %d: %s passed it on.   [url=why:bond:%d:%d][color=#d8b060]what %s feels about them[/color][/url]\n" % [
+					int(link.day), teller.short_name(), d.id, teller.id, d.short_name()]
+	s += "\n[i]%s[/i]" % ("It is true." if b.truth else "It is not true.")
+	return {"title": "Why does %s believe this?" % d.short_name(), "text": s}
+
+
 static func _hurt(sim, d, part: String) -> Dictionary:
 	var h: Dictionary = d.hurts.get(part, {})
 	if h.is_empty():
@@ -394,6 +416,7 @@ static func page(sim, meta: String) -> Dictionary:
 		"life": return _life(sim, d)
 		"memory": return _memory(sim, d, int(bits[3]))
 		"hurt": return _hurt(sim, d, bits[3])
+		"rumour": return _rumour(sim, d, bits[3].uri_decode())
 		"trait": return _trait(sim, d, bits[3])
 		"bond":
 			var o = sim.by_id.get(int(bits[3]))
