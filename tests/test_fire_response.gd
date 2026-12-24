@@ -36,3 +36,16 @@ func test_dorm_braziers_do_not_fill_the_dormitories_with_smoke() -> void:
 			worst[0] = maxf(worst[0], s.env.smoke_at(s.map.rooms[id]["rect"].get_center())))
 	assert_between(worst[0], 0.01, 0.25, "the braziers burn and the smoke holes carry it off")
 	H.stop(sim)
+
+
+func test_a_dirty_padded_robe_does_not_send_the_cold_to_their_chest_forever() -> void:
+	var sim := H.start(tree, 3)
+	var d = sim.cast[0]
+	d.clothing = "robe"
+	sim.wardrobe.provision(d)
+	assert_true(sim.env._can_warm_up_in_padding(d), "a clean padded robe is worth fetching")
+	for it in sim.wardrobe.stored[d.id]:
+		if it.style == "padded_robe":
+			it.wear = 100000.0
+	assert_false(sim.env._can_warm_up_in_padding(d), "a dirty one is not")
+	H.stop(sim)

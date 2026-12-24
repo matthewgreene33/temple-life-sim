@@ -72,6 +72,14 @@ func wear(d,uid: int) -> bool:
 	g._changed()
 	return true
 
+## Whether a clean one of this style is waiting in their chest.
+func has_clean(d,style: String) -> bool:
+	provision(d)
+	for it in stored[d.id]:
+		if it.kind == "robe" and it.style == style and it.wear < WEAR_MINUTES:
+			return true
+	return false
+
 func change(d,style: String) -> bool:
 	if not _at(d,d):
 		return false
