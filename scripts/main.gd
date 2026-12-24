@@ -423,12 +423,6 @@ func _ready() -> void:
 	add_child(visitors)
 	visitors.setup(self)
 
-	# The years before: played after the temple's systems are ready, because they are used.
-	if GameSetup.active and GameSetup.history_years > 0:
-		annals = HistorySim.run(self, GameSetup.history_years)
-		if not temple.is_empty():
-			temple["annals"] = annals
-		map.focus_design = FocusDesign.make(temple, focus, annals)   # they leave marks too
 	log_event("[b]A new Season begins at the mountain temple.[/b] (seed %d)" % season_seed, true)
 	if features.intro() != "":
 		log_event(features.intro(), true)
@@ -437,16 +431,23 @@ func _ready() -> void:
 		for line in WorldGen.intro_lines(temple):
 			log_event(line, true)
 	elders.announce()
+	law = Discipline.new()
+	law.setup(self)
+	lineage = Lineage.new()
+	lineage.setup(self)
+	# The years before: played after the Hall of Discipline and the lineages exist, because their
+	# rules are used.
+	if GameSetup.active and GameSetup.history_years > 0:
+		annals = HistorySim.run(self, GameSetup.history_years)
+		if not temple.is_empty():
+			temple["annals"] = annals
+		map.focus_design = FocusDesign.make(temple, focus, annals)   # they leave marks too
+	HistorySim.settle(self)
 	if not annals.is_empty():
 		var notable: Array = annals.filter(func(e): return e["notable"])
 		log_event("[b]%d years of history[/b] lie behind this Season (%d entries in the annals; press [b]T[/b] to read them)." % [GameSetup.history_years, annals.size()], true)
 		for e in notable.slice(maxi(0, notable.size() - 3)):
 			log_event("%s: %s" % ["Last year" if int(e["ago"]) == 1 else "%d years ago" % int(e["ago"]), e["text"]], true)
-	law = Discipline.new()
-	law.setup(self)
-	lineage = Lineage.new()
-	lineage.setup(self)
-	HistorySim.settle(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
 	authority = Authority.new()

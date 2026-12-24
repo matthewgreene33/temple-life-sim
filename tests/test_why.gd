@@ -240,6 +240,8 @@ func test_history_disasters_use_the_live_rules() -> void:
 		assert_true(sim.outdoors.medicine.illness.is_empty(), "nobody starts the Season sick")
 		assert_true(sim.outdoors.cot_occ.is_empty(), "no cot left taken")
 		for d in sim.cast:
+			if d.death_cause == "old age":
+				continue   # the Season's own first morning can take the very old
 			assert_true(not d.dead and not d.is_down() and d.health() > 0.6, "%s is fit: %.2f" % [d.short_name(), d.health()])
 		for t in sim.structures.parts:
 			assert_true(not sim.structures.parts[t].broken, "nothing broken by old fires")
@@ -260,3 +262,26 @@ func test_history_carries_the_fallen() -> void:
 	live.done()
 	assert_true(sim.outdoors.cot_occ.is_empty(), "the cot is free again")
 	H.stop(sim)
+
+
+## A theft and a lesson before the Season are the live ones: the technique is really known, and
+## the Hall starts the Season with no cases or sentences left over.
+func test_history_theft_and_teaching_use_the_live_rules() -> void:
+	var lessons := 0
+	for seed in [4242, 423701]:
+		GameSetup.reset()
+		GameSetup.active = true
+		GameSetup.history_years = 30
+		var sim = H.start(tree, seed)
+		assert_true(sim.law.cases.is_empty(), "no case waiting")
+		assert_true(sim.law.sentences.is_empty(), "no sentence waiting")
+		for d in sim.cast:
+			assert_true(d.carrying == null, "nobody starts with loot in hand")
+		for e in sim.annals:
+			if e.kind == "student" and e.played:
+				if e.who.size() == 2:   # both still here
+					var pupil = sim.by_id[e.who[1]]
+					lessons += 1
+					assert_true(pupil.kungfu_learned.any(func(t): return str(t.name) in e.text), e.text)
+		H.stop(sim)
+	assert_true(lessons > 0, "lessons were given")

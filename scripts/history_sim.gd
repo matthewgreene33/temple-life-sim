@@ -16,7 +16,8 @@ extends RefCounted
 ## the live game's own battle rules, and the winner, the hurts and what never mended are whatever
 ## came out of the fight. Kitchen fires, carrying the fallen out, and the Weeping Cough are decided
 ## the same way (history_live.gd). Those who are gone before the Season are real people while it
-## lasts. Everything else is told: there are no real rules behind it yet.
+## lasts. Thefts between two of the cast, what the Hall of Discipline did, and what a teacher
+## managed to teach come from their rules too. Everything else is told: there are no real rules behind it yet.
 ##
 ## It uses its own RNG, so a Season with no history plays exactly as before.
 
@@ -323,7 +324,16 @@ class History extends RefCounted:
 			later("repay", b, a, id)
 
 	func _take_student(t: int, s: int, cause: int) -> void:
-		var id := add("student", "%s took %s as a student." % [nm(t), nm(s)], false, [t, s], [cause])
+		var teacher = people[t].body
+		var pupil = people[s].body
+		var serial: int = pupil.history_serial
+		var learned: String = live.teach(teacher, pupil)
+		var text := "%s took %s as a student." % [nm(t), nm(s)]
+		if learned != "":
+			text = "%s took %s as a student and taught them %s." % [nm(t), nm(s), learned]
+		var id := add("student", text, false, [t, s], [cause])
+		annals[id].played = learned != ""
+		_link(pupil, t, serial, id)
 		students.get_or_add(t, []).append({"s": s, "event": id})
 		taught_by[s] = id
 		feel(s, t, "respect", 0.2, "took me as a student", id)
@@ -505,6 +515,8 @@ class History extends RefCounted:
 				if rng.randf() < 0.6:
 					later("answer", b, a, id)
 			"theft":
+				if a >= 0 and b >= 0 and _theft(a, b, cause):
+					return
 				var thing := one(["a jade pendant", "a sword manual", "a month's silver", "a mother's letter"])
 				var id := add("theft", "%s's %s disappeared from the dormitory. %s had taken it." % [nm(b), thing.trim_prefix("a "), nm(a)], true, [a, b], [cause])
 				if rng.randf() < 0.55:
@@ -521,6 +533,45 @@ class History extends RefCounted:
 				feel(a, b, "grudge", -0.2, "made it up with me", id)
 				feel(a, b, "affection", 0.12, "made it up with me", id)
 				feel(b, a, "affection", 0.12, "made it up with me", id)
+
+	## A theft between two of the cast, by the live rules. False if there was nothing to take.
+	func _theft(a: int, b: int, cause: int) -> bool:
+		var thief = people[a].body
+		var victim = people[b].body
+		var serial := {thief: thief.history_serial, victim: victim.history_serial}
+		var others: Array = present(func(p): return p >= 0).map(func(p): return people[p].body)
+		var out: Dictionary = live.theft(thief, victim, others)
+		if out.is_empty():
+			return false
+		var id := add("theft", "%s took %s's %s from their chest." % [nm(a), nm(b), out.item], true, [a, b], [cause])
+		annals[id].played = true
+		if not out.caught and out.seen_by == null:
+			remember(a, "I took %s's %s. Nobody ever found out." % [nm(b), out.item], 0.6)
+			return true
+		var saw := a
+		if out.seen_by != null:
+			saw = _who(out.seen_by)
+		var how := "%s was caught in the act." % nm(a) if out.caught else "%s saw it and it came before the Hall." % nm(saw)
+		if out.sentence != "":
+			how += " The sentence: %s." % out.sentence
+		var found := add("caught", how, true, [a, b] if saw == a or saw == b else [a, b, saw], [id])
+		annals[found].played = true
+		if not out.caught:
+			feel(b, a, "grudge", 0.25, "stole from me", found)
+		_link(victim, a, serial[victim], found)
+		_link(thief, b, serial[thief], found)
+		remember(b, "%s was caught with my things." % nm(a), 0.7)
+		if rng.randf() < 0.4:
+			later("answer", a, b, found, 2, 5)
+		return true
+
+	## Feelings the live rules changed just now lead back to the annal that did it.
+	func _link(d, other: int, serial: int, id: int) -> void:
+		for e in d.history.get(people[other].body.id, []):
+			if e.n > serial and e.event < 0:
+				e.event = id
+				e.day = 0
+				e.why = "%s, %s" % [e.why, _when()]
 
 	func _duel(a: int, b: int, cause: int) -> void:
 		var bout := fight(people[a].body, people[b].body)
