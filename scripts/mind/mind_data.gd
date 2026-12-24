@@ -25,11 +25,16 @@ static func quirks() -> Array:
 	return _quirks
 
 
+static var _quirk_index := {}
+
+
 static func quirk_by_text(text: String) -> Dictionary:
-	for q in quirks():
-		if q["text"] == text:
-			return q
-	return {}
+	if _quirk_index.is_empty():
+		for q in quirks():
+			if not _quirk_index.has(q["text"]):
+				_quirk_index[q["text"]] = q
+	var found = _quirk_index.get(text)
+	return {} if found == null else found
 
 
 ## id -> action Dictionary, from every .json file in data/mind/actions/.

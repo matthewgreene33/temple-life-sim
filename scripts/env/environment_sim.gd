@@ -1151,6 +1151,9 @@ var _smoke_next := PackedFloat32Array()
 
 func _step_smoke(m: float) -> void:
 	var n := W * H
+	if smoke.count(0.0) == n:
+		_smoke_total = 0.0
+		return
 	if _smoke_next.size() != n:
 		_smoke_next.resize(n)
 	# Only simulate tiles that have smoke and their open neighbours.

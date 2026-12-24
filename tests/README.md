@@ -31,7 +31,8 @@ python3 tools/season_playtest.py --godot /path/to/godot --seeds 423701 -- --elde
 
 `summary.md` in the output folder lists engine errors, broken invariants, saves that load back
 differently, slow minutes, every fire and who fought it, thick smoke and the most repeated lines.
-Each Season takes a few minutes, so this is not part of CI. The runner fights your own character's
+Each Season takes a few minutes, so this is not part of CI. Only the first four seeds also check
+save/load (`--save-checks`), because that check plays the Season again. The runner fights your own character's
 spars and duels in the simulation, so it says nothing about the battle view.
 
 ## Writing a test
