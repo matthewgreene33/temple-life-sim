@@ -501,8 +501,6 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 		"mock", "tease":
 			if d.i == "mock" and deeds.overstep(sp, li, "mock"):
 				ctx.overstep = true
-			if d.i == "mock":
-				deeds.note(sp, "mock", li.id)
 		"flirt", "declare":
 			deeds.overstep(sp, li, "flirt")
 			if li.mind.crush_id == sp.id:
@@ -749,11 +747,10 @@ func accepted(sp, li, t: Dictionary, d: Dictionary, s: Dictionary) -> bool:
 		"bet": deeds.wager(li, sp, t.wager, t.stakes)
 		"plot":
 			var plan: Dictionary = t.plan.duplicate()
-			plan.does = "" if not t.has("who_does") else (sp.id if t.who_does == "you" else li.id)
-			if mean:
-				deeds.plot(li, sp, plan)
-			else:
-				li.mind.told["false_friend"] = {sp.id: true}
+			plan.does = sp.id if t.get("who_does", "") == "you" else li.id
+			if t.has("meet_at"):
+				plan.at = float(t.meet_at)
+			_c().ventures.agree(li, sp, plan, mean)
 		"rally":
 			sp.add_affection(li, 0.03, "stood with me when I called")
 			Why.shift(li, sp, "respect", clampf(float(li.rel_to(sp.id).respect) + 0.03, -1.0, 1.0), "stood with me when I called")

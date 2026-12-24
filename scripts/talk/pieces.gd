@@ -317,7 +317,11 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 		"meet_again":
 			out.append(_field(path, label, [["The evening meal", "meal"], ["Tomorrow", "tomorrow"]], value, needed))
 		"who_does":
-			out.append(_field(path, label, [["You", "you"], ["Me", "me"]], value, needed))
+			if Data.row("plans", str(d.get("plan", {}).get("id", ""))).has("you"):
+				out.append(_field(path, label, [["You", "you"], ["Me", "me"]], value, needed))
+		"meet_at":
+			if d.get("plan", {}).has("id"):
+				out.append(_field(path, label, sim.conversations.ventures.times(d.plan.id, sp, li).map(func(m): return [sim.conversations.threads.time_label(m), int(m)]), value, needed))
 		"too":
 			if not _opinions().tastes(sp, target).is_empty():
 				out.append(_field(path, label, [["Yes", true]], value, needed))

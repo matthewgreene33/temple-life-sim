@@ -1212,6 +1212,7 @@ func candidates() -> Array:
 		c.append({"key": "wander", "score": (0.2 + _jitter("wander")) * free_mult})
 	if sim.conversations_enabled:
 		c.append_array(sim.conversations.afterwards.candidates(self, night, in_chores))
+		c.append_array(sim.conversations.ventures.candidates(self, night))
 	c.append_array(sim.progression.candidates(self, m))
 	c.append_array(sim.cultivation.candidates(self, m, night, in_chores))
 	if sim.get("lineage") != null:
@@ -1335,6 +1336,8 @@ func _travel_minutes(room_id: String) -> float:
 # ---------------------------------------------------------------- plans
 
 func make_plan(key: String) -> Array:
+	if key == "plot":
+		return sim.conversations.ventures.make_plan(self)
 	if key == "promise":
 		return sim.conversations.obligations.steps(self)
 	if key.begins_with("season:"):
@@ -1650,6 +1653,8 @@ func _dusted(t: Vector2i) -> void:
 	sim.note_prints_while_dusting(self, t)
 	var removed: float = map.dust_area(t, 0.85)
 	sim.add_dust_credit(self, removed)
+	if sim.social_threads_enabled:
+		sim.conversations.ventures.dusted(self, t, removed)
 	if sim.social_threads_enabled and not sim.mode.watch and self == sim.mode.player:
 		sim.conversations.obligations.player_dusted(self,t,removed)
 

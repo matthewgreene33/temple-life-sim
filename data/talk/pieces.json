@@ -64,7 +64,8 @@
   "think": "Say",
   "suppose": "If",
   "would": "You would",
-  "nick": "From now on"
+  "nick": "From now on",
+  "meet_at": "When to meet"
  },
  "bad": [
   {
@@ -1832,22 +1833,62 @@
   {
    "id": "steal",
    "label": "Steal from somebody",
-   "words": "take something from {who}"
+   "words": "take something from {who}",
+   "do": "steal",
+   "bad": true,
+   "you": "You open the chest, I keep watch.",
+   "me": "I open the chest, you keep watch."
   },
   {
    "id": "humble",
    "label": "Humiliate somebody",
-   "words": "make {who} look foolish"
+   "words": "make {who} look foolish",
+   "do": "face",
+   "bad": true,
+   "you": "You speak, I laugh.",
+   "me": "I speak, you laugh."
   },
   {
    "id": "expose",
-   "label": "Get somebody caught",
-   "words": "make sure the Elders catch {who}"
+   "label": "Watch somebody until they slip",
+   "words": "make sure the Elders catch {who}",
+   "do": "shadow",
+   "bad": true
+  },
+  {
+   "id": "press",
+   "label": "Make somebody tell the truth",
+   "words": "get the truth out of {who}",
+   "do": "face",
+   "you": "You ask, I stand by you.",
+   "me": "I ask, you stand by me."
+  },
+  {
+   "id": "cheer",
+   "label": "Cheer somebody up",
+   "words": "cheer {who} up",
+   "do": "face",
+   "you": "You speak first.",
+   "me": "I speak first."
+  },
+  {
+   "id": "work",
+   "label": "Do somebody’s cleaning for them",
+   "words": "do the cleaning for {who}",
+   "do": "work"
+  },
+  {
+   "id": "search",
+   "label": "Look for what somebody lost",
+   "words": "find what {who} lost",
+   "do": "search"
   },
   {
    "id": "sneak",
    "label": "Slip out at night",
-   "words": "slip out over the wall tonight"
+   "words": "slip out while the others sleep",
+   "do": "night",
+   "bad": true
   }
  ],
  "motions": [

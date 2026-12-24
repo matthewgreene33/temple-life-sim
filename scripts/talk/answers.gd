@@ -61,6 +61,8 @@ func side(p, asker, idea: Dictionary) -> Dictionary:
 		"for_temple": v += 0.3 * p.tv("loyalty") + 0.1 * p.tv("piety")
 		"for_work", "chores": v += 0.2 if p.job != "" else -0.1
 		"for_person", "trust": v += fond
+		"cheer", "work", "search": v += fond * 0.6 + 0.35 * p.tv("kindness")
+		"press": v += 0.2 * p.tv("honesty") + 0.2 * p.tv("courage") - 0.15 - fond * 0.6
 		"against_person", "punish", "expose", "humble": v -= fond + 0.25 * p.tv("kindness")
 		"steal": v += 0.4 * p.tv("greed") - 0.6 * p.tv("honesty") - fond
 		"sneak": v += 0.4 * p.tv("curiosity") - 0.4 * p.tv("piety")
@@ -138,6 +140,8 @@ func context(p, sp, t: Dictionary, heard: Dictionary, s: Dictionary, rec: Dictio
 	ctx.orig_act = t.get("i", "") in ["request", "plead", "invite"]
 	if t.get("i", "") == "plot":
 		ctx.merge(side(p, sp, t), true)
+	if ctx.get("guilty", false) and p.tv("courage") < 0.6 and _c().ventures.cornered(p, sp):
+		ctx.cornered = true
 	if t.get("i", "") == "boundary":
 		ctx.unwilling = float(r.grudge) > 0.5
 	return ctx

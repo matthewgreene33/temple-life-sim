@@ -340,6 +340,8 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it[d.get("warmth", "plain")]
 	elif d.i == "reject":
 		rows = it[d.get("how_gently", "plain")]
+	elif d.i == "plot":
+		rows = it["" if Data.row("plans", d.plan.id).get("bad", false) else "kind"]
 	elif d.i == "refuse" and d.get("reason", "") == "private":
 		rows = it["private"]
 	elif d.i == "goodbye" and d.has("meet_again"):
@@ -522,7 +524,8 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 			var list: String = {"cause": "causes", "plan": "plans", "motion": "motions"}[key]
 			return str(Data.row(list, d[key].id).words).replace("{who}", name(int(d[key].get("who", -1)), sp, li))
 		"who_does":
-			return "" if not d.has("who_does") else (" You do it, I keep watch." if d.who_does == "you" else " I do it, you keep watch.")
+			return " " + str(Data.row("plans", d.plan.id).get(d.who_does, "")) if d.has("who_does") else ""
+		"meet_at": return " Meet me at the well, %s." % sim.conversations.threads.time_label(float(d.meet_at)) if d.has("meet_at") else ""
 		"verdict": return Data.row("verdicts", d.verdict).words
 		"penalty": return " %s." % cap(Data.row("penalties", d.penalty).words) if d.has("penalty") else ""
 		"gesture":
