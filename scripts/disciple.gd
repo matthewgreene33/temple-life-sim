@@ -936,9 +936,10 @@ func _crowded(from: Vector2, p: Vector2) -> bool:
 	if sim == null:
 		return false
 	for o in sim.cast:
-		if o == self or o == rescue_patient or o == rescuer or not o.blocks_walkers():
+		# blocks_walkers() written out: this loop is a large part of walking.
+		if o == self or o.dead or o.gone or o.down or o.rescuer != null or o.map == null or o == rescue_patient or o == rescuer:
 			continue
-		var op: Vector2 = o.block_pos()
+		var op: Vector2 = o.block_pos()   # a call: the player answers this differently
 		var dn: float = op.distance_to(p)
 		if dn < BODY_GAP and dn < op.distance_to(from) - 0.01:
 			return true

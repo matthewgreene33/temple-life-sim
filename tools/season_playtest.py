@@ -4,6 +4,9 @@
     python3 tools/season_playtest.py --godot /path/to/godot --seeds 1-24 --out /tmp/seasons
     python3 tools/season_playtest.py --godot ... --seeds 7,423701 --jobs 2 -- --stir --play
 
+The half-way save/load check plays the Season a second time, so only the first four seeds get it;
+add --save-checks -1 after changing anything a save has to replay.
+
 Arguments after `--` go to every Season. Each seed leaves <out>/<seed>.json, .log and .txt (the
 feed); <out>/summary.md sums them up. Exits 1 if any Season broke.
 """
@@ -28,12 +31,14 @@ def seeds_of(text):
     return out
 
 
-def run(seed, args, extra):
+def run(seed, args, extra, check_save=True):
     base = os.path.join(args.out, str(seed))
     if os.path.exists(base + ".json"):
         os.remove(base + ".json")
     cmd = [args.godot, "--headless", "--path", ROOT, "-s", "res://tools/season_playtest.gd", "--",
            f"--seed={seed}", f"--out={base}.json", f"--feed={base}.txt"] + extra
+    if not check_save:
+        cmd.append("--no-save")
     with open(base + ".log", "w") as log:
         try:
             code = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=args.timeout).returncode
@@ -130,12 +135,16 @@ def main():
     ap.add_argument("--seeds", default="1-12")
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--out", default="season_playtest_out")
+    ap.add_argument("--save-checks", type=int, default=4,
+                    help="check save/load on this many of the seeds (it doubles a Season's time); -1 for all")
     ap.add_argument("--timeout", type=int, default=3600, help="seconds per Season")
     args = ap.parse_args(argv)
     args.out = os.path.abspath(args.out)
     os.makedirs(args.out, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        results = list(pool.map(lambda s: run(s, args, extra), seeds_of(args.seeds)))
+        seeds = seeds_of(args.seeds)
+        checked = set(seeds if args.save_checks < 0 else seeds[:args.save_checks])
+        results = list(pool.map(lambda s: run(s, args, extra, s in checked), seeds))
     text, broken = summarise(results)
     with open(os.path.join(args.out, "summary.md"), "w") as f:
         f.write(text)

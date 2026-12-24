@@ -308,6 +308,7 @@ func _run() -> void:
 	report.lines = feed.size()
 	report.repeats = _repeats(sim)
 	var end_check: String = SeasonSave.fingerprint(sim)
+	report.fingerprint = end_check   # equal fingerprints and feeds mean a change played the same Season
 	var end_steps: int = sim.steps
 	var end_feed := H.plain_feed(sim)
 	if str(opt.feed) != "":

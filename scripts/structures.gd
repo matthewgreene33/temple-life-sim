@@ -734,6 +734,17 @@ func _part_near(c: Vector2i, r: int) -> Vector2i:
 # ---------------------------------------------------------------- jobs for the minds (disciple.gd)
 
 ## All the work that needs doing, most urgent first. Each: {key, kind, tile/room, urgency, text}.
+func _node_jobs() -> Array:
+	var out: Array = []
+	for i in array.nodes.size():
+		var nd: Dictionary = array.nodes[i]
+		var need: float = 1.0 - float(nd["charge"])
+		if need > 0.35 or not nd["inscription_ok"]:
+			out.append({"key": "node:%d" % i, "kind": "node", "node": i, "urgency": need * 1.3 + (0.3 if not nd["inscription_ok"] else 0.0),
+				"name": nd["name"]})
+	return out
+
+
 func _jobs() -> Array:
 	var out: Array = []
 	for t in parts.keys():
@@ -764,12 +775,7 @@ func _jobs() -> Array:
 			var key: String = "roof:" + id
 			var u2: float = 0.8 * (1.0 - f) + (0.5 if work_orders.has(key) else 0.0)
 			out.append({"key": key, "kind": "roof", "room": id, "urgency": u2, "mat": "tile", "name": "roof of the " + map.room_name(id)})
-	for i in array.nodes.size():
-		var nd: Dictionary = array.nodes[i]
-		var need: float = 1.0 - float(nd["charge"])
-		if need > 0.35 or not nd["inscription_ok"]:
-			out.append({"key": "node:%d" % i, "kind": "node", "node": i, "urgency": need * 1.3 + (0.3 if not nd["inscription_ok"] else 0.0),
-				"name": nd["name"]})
+	out.append_array(_node_jobs())
 	out.sort_custom(func(a, b): return a["urgency"] > b["urgency"])
 	return out
 
@@ -821,8 +827,8 @@ func candidates_for(d) -> Array:
 			c.append({"key": "works:job", "score": score})
 	elif d.role == "incense":
 		# The incense keeper also brings offerings to the Array nodes when they run low.
-		for j in _jobs():
-			if j["kind"] == "node" and j["urgency"] > 0.8 and not reserved.has(j["key"]):
+		for j in _node_jobs():
+			if j["urgency"] > 0.8 and not reserved.has(j["key"]):
 				c.append({"key": "works:job", "score": 0.5 + 0.3 * d.tv("piety")})
 				break
 	if not debris.is_empty() and (dil > 0.55 or is_builder(d)):

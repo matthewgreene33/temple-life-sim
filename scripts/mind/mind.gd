@@ -80,7 +80,7 @@ func setup(disciple) -> void:
 func tv(t: String) -> float:
 	if t == "energy":
 		return d.energy
-	return d.tv(t)
+	return float(d.traits.get(t, 0.5))
 
 
 func now() -> float:
@@ -292,7 +292,7 @@ func tag_attraction(tag: String) -> float:
 		return _tag_pull[tag]
 	var weights: Dictionary = MindData.personality()["tag_traits"].get(tag, {})
 	var s := 0.0
-	for t in weights.keys():
+	for t in weights:
 		s += float(weights[t]) * (tv(t) - 0.5) * 2.0
 	s = clampf(s, -1.5, 1.5)
 	if _weighing:
@@ -494,7 +494,7 @@ func candidates(night: bool, in_chores: bool) -> Array:
 ## parts, when given, collects what the score is made of (scripts/why/why.gd).
 func score_action(a: Dictionary, partner, parts = null) -> float:
 	var p: Dictionary = MindData.personality()
-	var who: String = d.short_name()
+	var who: String = d.short_name() if parts != null else ""   # only the reasons name anyone
 	var s: float = a["base"]
 	if parts != null:
 		Why.part(parts, s, "it is an everyday thing to do")
@@ -506,7 +506,7 @@ func score_action(a: Dictionary, partner, parts = null) -> float:
 				var lean: float = float(weights[t]) * (tv(t) - 0.5)
 				if lean != 0.0 and t != "energy":
 					Why.trait_part(d, parts, 0.4 * lean, t, tv(t) >= 0.5)
-	for n in a["needs"].keys():
+	for n in a["needs"]:
 		var pull: float = float(needs.get(n, 0.0)) * float(a["needs"][n]) * 1.4
 		s += pull
 		if parts != null:
@@ -516,7 +516,7 @@ func score_action(a: Dictionary, partner, parts = null) -> float:
 		s += liking
 		if parts != null:
 			Why.part(parts, liking, "%s %s %s" % [who, "loves" if liking > 0.0 else "cannot stand", topic_name(t)])
-	for e in emo.keys():
+	for e in emo:
 		var lv: float = emo[e]
 		if lv < 0.05:
 			continue
@@ -526,7 +526,7 @@ func score_action(a: Dictionary, partner, parts = null) -> float:
 			s += moved
 			if parts != null:
 				Why.part(parts, moved, "%s is feeling %s" % [who, e])
-	for v in a["values"].keys():
+	for v in a["values"]:
 		var worth: float = 0.15 * float(values.get(v, 0.0)) * float(a["values"][v])
 		s += worth
 		if parts != null:
