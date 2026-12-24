@@ -227,6 +227,7 @@ var interest_conversations_enabled := true
 var social_threads_enabled := true
 var training_stations_enabled := true   # dummies, posts and weights round the grounds; off for saves made before them
 var temple_resilience_enabled := true
+var calmer_season_enabled := true   # fewer machine fires and raider lines, no dirty-robe loop, no trials of the dead; off for older saves
 var fire_buckets_enabled := true   # buckets at the well and a gong for big fires; off for older saves
 var player_needs_effects := true
 var live_confrontations := true
@@ -262,6 +263,7 @@ func _ready() -> void:
 		training_stations_enabled = bool(replay.get("training_stations_enabled", false))
 		temple_resilience_enabled = bool(replay.get("temple_resilience_enabled", false))
 		fire_buckets_enabled = bool(replay.get("fire_buckets_enabled", false))
+		calmer_season_enabled = bool(replay.get("calmer_season_enabled", false))
 		player_needs_effects = bool(replay.get("player_needs_effects", false))
 		live_confrontations = bool(replay.get("live_confrontations", false))
 		_pending_load = {}

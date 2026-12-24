@@ -34,6 +34,7 @@ var sealed_thing := ""
 var mood := "steady"          # steady, uneasy, failing
 var last_tended := {}         # node index -> total_minutes
 var tended_by := {}           # disciple id -> count this Season
+var reported_chips := {}   # day:node:raider already written in the feed
 var warned := false
 
 
@@ -246,7 +247,10 @@ func sabotage(i: int, amount: float, by = null) -> void:
 	nd["inscription_ok"] = false
 	nd["charge"] = maxf(0.0, float(nd["charge"]) - amount)
 	structures.damage_tile(nd["tile"], amount * 60.0, "sabotage", by)
-	if by != null and by.has_method("short_name"):
+	# Raiders work at a stone minute after minute: say so once a night for each of them.
+	var seen := "%d:%d:%s" % [sim.day(), i, by.short_name()] if by != null and by.has_method("short_name") else ""
+	if seen != "" and not (sim.calmer_season_enabled and reported_chips.has(seen)):
+		reported_chips[seen] = true
 		sim.log_event("%s chips at the %s in the dark." % [by.short_name(), nd["name"]], false)
 
 

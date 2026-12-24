@@ -279,6 +279,8 @@ func _minute() -> void:
 			_release(sim.by_id[id])
 	# Hearings.
 	for c in cases:
+		if sim.calmer_season_enabled and c["status"] in ["investigating", "ready"] and sim.by_id[c["accused"]].dead:
+			_close_for_death(c)
 		if c["status"] in ["investigating", "ready"] and int(c["day"]) == sim.day() and mod >= HEARING_START + 8.0 and mod < HEARING_END and _present(judge):
 			_hold_hearing(c)
 	_check_outdoor_robes()
@@ -308,6 +310,15 @@ func _add_hearing_event(c: Dictionary) -> void:
 		return
 	sim.events_today.append({"id": id, "name": "Hearing: %s accused of %s" % [sim.by_id[c["accused"]].short_name(), c["charge_text"]],
 		"kind": "hearing", "start": HEARING_START, "end": HEARING_END, "room": "courtyard", "case": c["id"]})
+
+
+## Nobody is left to judge: the case ends and its hearing comes off the day's schedule.
+func _close_for_death(c: Dictionary) -> void:
+	c["status"] = "closed"
+	ledger[c["accused"]]["status"] = "case closed"
+	sim.events_today = sim.events_today.filter(func(ev): return ev["id"] != "hearing%d" % c["id"])
+	sim.log_event("The Hall closes the case against %s, who has died." % sim.link(sim.by_id[c["accused"]]), true)
+	_update_ledger_notice()
 
 
 # ---------------------------------------------------------------- faults (minor ones are handled on the spot)

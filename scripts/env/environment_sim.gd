@@ -1506,7 +1506,7 @@ func seeks_warmth(p) -> bool:
 	var cold: float = float(comfort_range(p)[0]) - temp_at(p.tile)
 	if cold <= 5.0 or (p.energy > 0.25 and cold <= 12.0):
 		return false
-	if p.clothing == "robe" and map.walkable(p.bed_tile) and _safe_rest_tile(p.bed_tile):
+	if _can_warm_up_in_padding(p):
 		return true
 	for src in sources:
 		if _warming_source(p, src):
@@ -1528,8 +1528,16 @@ func _warming_source(p, src: Dictionary) -> bool:
 		and sim.kitchen.split_wood >= 1.0 and temp_at(t) < float(comfort_range(p)[0])
 
 
+## Worth walking to bed for: a padded robe that can actually be put on. Without this check a dirty
+## spare sent cold people to their chest every two minutes, day and night, so they never slept.
+func _can_warm_up_in_padding(p) -> bool:
+	if p.clothing != "robe" or not map.walkable(p.bed_tile) or not _safe_rest_tile(p.bed_tile):
+		return false
+	return not sim.calmer_season_enabled or sim.wardrobe.has_clean(p, "padded_robe")
+
+
 func warming_plan(p) -> Array:
-	if p.clothing == "robe" and map.walkable(p.bed_tile) and _safe_rest_tile(p.bed_tile):
+	if _can_warm_up_in_padding(p):
 		if p.tile == p.bed_tile or not map.find_path(p.tile, p.bed_tile).is_empty():
 			return [{"walk": p.bed_tile, "text": "Fetching a padded robe"},
 				{"act": "change_robe", "mins": 2.0, "text": "Putting on a padded robe", "done": p.change_robe.bind(true)}]
