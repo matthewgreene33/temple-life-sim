@@ -550,7 +550,7 @@ static func carry_limbs(f: Fighter, d) -> void:
 
 
 ## What the fight did to somebody's arms and legs, once each.
-static func write_limbs(f: Fighter, d) -> void:
+static func write_limbs(f: Fighter, d, cause := "hurt in a fight") -> void:
 	if not d.has_method("hurt_limb"):
 		return
 	for p in f.parts:
@@ -558,10 +558,10 @@ static func write_limbs(f: Fighter, d) -> void:
 			continue
 		if p.severed and not p.get("lost_told", false):
 			p.lost_told = true
-			d.lose_limb(p.key)
+			d.lose_limb(p.key, cause)
 		elif p.crippled and not p.severed and not p.get("hurt_told", false):
 			p.hurt_told = true
-			d.hurt_limb(p.key, 0.35)
+			d.hurt_limb(p.key, 0.35, cause)
 
 
 static func refresh_weapon(f: Fighter) -> void:

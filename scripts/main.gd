@@ -1008,6 +1008,12 @@ func log_event(text: String, public: bool) -> void:
 		feed.remove_at(0)
 	if mode != null:
 		mode.on_event(entry)   # who/where it happened, what the player knows, director interest
+		# What the people in it were doing at the time, for "why?" on this line.
+		var then := {}
+		for id in entry.get("ids", []).slice(0, 3):
+			if by_id.has(id):
+				then[id] = by_id[id].choice
+		entry["then"] = then
 	var shown: bool = mode.entry_visible(entry) if mode != null else (public or all_seeing)
 	if ui != null and shown and not replaying:   # a replay rebuilds the feed once at the end
 		ui.append_feed(entry)
@@ -1969,6 +1975,10 @@ func describe_tile(t: Vector2i) -> String:
 	if env != null:
 		s += "\n" + env.describe_tile(t)
 	s += outdoors.describe_tile(t)
+	var part: Dictionary = structures.parts.get(t, {}) if structures != null else {}
+	if part.has("why") and (part.broken or part.cracked):
+		s += "\n[b]The %s is %s.[/b]%s\n" % [part.name, "broken" if part.broken else "cracked",
+			"   [url=why:broke:%d:%d][color=#d8b060]why?[/color][/url]" % [t.x, t.y] if all_seeing and mode != null and mode.watch else ""]
 	return s
 
 
