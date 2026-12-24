@@ -9,6 +9,7 @@ const InspectPanel = preload("res://scripts/ui/inspect_panel.gd")
 const NoticeBoardPanel = preload("res://scripts/ui/notice_board_panel.gd")
 const HeldBreath = preload("res://scripts/ui/held_breath.gd")
 const KungfuPanel = preload("res://scripts/ui/kungfu_panel.gd")
+const PeoplePanel = preload("res://scripts/ui/people_panel.gd")
 const InventoryPanel = preload("res://scripts/ui/inventory_panel.gd")
 const Style = preload("res://scripts/ui/ui_style.gd")
 const AlertStack = preload("res://scripts/ui/alert_stack.gd")
@@ -30,6 +31,7 @@ var inspect
 var board
 var inventory
 var kungfu
+var people
 var alerts                 # scripts/ui/alert_stack.gd: fires, raids, someone Down... click to look
 var held_breath
 var hint_label: Label
@@ -60,6 +62,10 @@ func _ready() -> void:
 	kungfu.sim = sim
 	kungfu.ui = self
 	add_child(kungfu)
+	people = PeoplePanel.new()
+	people.sim = sim
+	people.ui = self
+	add_child(people)
 	alerts = AlertStack.new()
 	alerts.sim = sim
 	add_child(alerts)
@@ -210,7 +216,7 @@ func _help_text() -> String:
 		return "WATCHING   Right-click a disciple to take control   WASD/right-drag: pan   Space: pause"
 	if sim.mode.watch:
 		return "WATCHING   WASD/right-drag: pan   Wheel: zoom   Click: inspect   F: follow   G: auto-director   .: next event   Space: pause   1-6: speed   Tab: all-seeing   P: play"
-	return "PLAYING   WASD: walk   Right-click: act   E: inventory   U: kung fu   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch   F2: bug note"
+	return "PLAYING   WASD: walk   Right-click: act   E: inventory   U: kung fu   M: people   C: camera to you   Space: pause (then WASD pans)   Click: inspect   1-4: speed   N: board   J: journal   P: watch   F2: bug note"
 
 
 # ---------------------------------------------------------------- per frame
@@ -472,6 +478,9 @@ func offer_continue(label: String) -> void:
 
 ## Escape closes the topmost popup. Returns true if something was closed.
 func close_popups() -> bool:
+	if people.visible:
+		people.visible = false
+		return true
 	if kungfu.visible:
 		kungfu.toggle()
 		return true

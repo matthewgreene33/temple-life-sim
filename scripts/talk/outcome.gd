@@ -100,7 +100,7 @@ func _compare(note: Dictionary, id: int, was: Dictionary, rec: Dictionary) -> vo
 ## Who it came from. Only All-seeing says whether it is true: the listener has no way to know.
 func _told_by(b: Dictionary, id: int) -> String:
 	var from: int = Provenance.teller(sim, b, sim.by_id[id])
-	var out := " (%s's word)" % _name(from) if from >= 0 else ""
+	var out := " (%s's word)" % _name(from) if from >= 0 and from != int(b.get("about", -1)) else ""
 	if not b.get("truth", true) and sim.all_seeing and sim.mode != null and sim.mode.watch:
 		out += " (not true)"
 	return out
