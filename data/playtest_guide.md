@@ -1,6 +1,6 @@
 # Playtest: what to go through
 
-This is a test version. It holds updates that are not on main yet: the Why Scroll, Talk To menus, equipping techniques, temple fires, calmer Seasons and the live beast fixes.
+This is a test version. It holds updates that are not on main yet: the Why Scroll, Talk To menus, the plainer fights, equipping techniques, temple fires, calmer Seasons and the live beast fixes.
 
 Press F1 any time and choose "Open the playtest guide" to come back here. Scroll to read. Esc closes it.
 
@@ -9,15 +9,14 @@ Press F1 any time and choose "Open the playtest guide" to come back here. Scroll
 - You start in play mode. P switches between playing and watching.
 - F2 saves a bug note on the spot, handy while writing your comments. F3 shows the frame rate. F4 turns graphics effects off and on.
 
-## 1. Fights (the new kung fu)
+## 1. Fights (now plainer)
+Feints, "Build a response", footwork moves and tricks are switched off. Fights are techniques, openings, injuries and Dodge, Block or Deflect.
 - F6 opens the battle simulator. Practice fights there never change the temple, so try things freely.
-- Press U to see what your disciple knows, equip, unequip or replace what you bring into a fight, and try the bench for making a technique of your own.
+- Each technique has a type (which reaction it beats), one effect, and often a moment it is best against. Are the numbers on the fight buttons enough to choose by?
+- Set up one technique with another. Repeating one of your last two on the same foe costs damage and makes it easier to slip.
+- Press U to see what you know, then equip, unequip or replace what you bring. The bench for making a technique is there too.
 - In the temple, right-click somebody and Spar, or Challenge to a duel. Also fight at least one group fight and one beast.
-- When a blow comes, try the ready-made answers, then "Build a response": feet, hands, what is around you, voice.
-- Watch for feints. Try to read one, and see what happens when you call a real blow a feint.
-- Fight the same person several times. Does studying them really pay off? Does leaning on one dodge stop working?
-- Use the ground: knock someone into a pond, a wall or a table. Afterwards, check the temple kept the damage and somebody mends it.
-- Questions to answer: Is the reaction panel too much to read? Do fights last long enough? How soon does the fight writing repeat?
+- Questions to answer: Is it fun? Is it clear why you won or lost? Do fights last long enough? How soon does the writing repeat?
 
 ## 2. Learning techniques
 - To teach one of yours: Talk to somebody, then Terms, Offer, Teach a technique. To ask for one: Get action, Request, Teach a technique.
@@ -73,6 +72,6 @@ Ready-made beasts: Old Striped Master, Golden Temple Lion, Night Leopard (scarre
 
 ## Known gaps
 - Beast clipping is addressed in this version. Note anything else that still clips into the floor.
-- The new fight changes are not in this version yet.
+- Changes that make every fight visible are not in this version yet.
 - Lost limbs show on the character sheet and in battle, not yet on the temple map.
 - You cannot learn techniques from manuals yet.
