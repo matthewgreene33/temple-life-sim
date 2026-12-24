@@ -208,7 +208,7 @@
   {
    "id": "teach",
    "group": "tell",
-   "label": "Teach",
+   "label": "Teach a basic skill",
    "hang": "offer",
    "needs": [
     "skill"

@@ -7,6 +7,7 @@ const Style = preload("res://scripts/ui/ui_style.gd")
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
 const Tech = preload("res://scripts/kungfu/technique.gd")
 const Learning = preload("res://scripts/kungfu/learning.gd")
+const Stats = preload("res://scripts/kungfu/tech_stats.gd")
 const Puppet = preload("res://scripts/battle/battle_puppet.gd")
 const Fighter3D = preload("res://scripts/battle/battle_fighter_3d.gd")
 const DIM := Color(1, 1, 1, 0.6)
@@ -29,6 +30,7 @@ var _shown := {}              # the technique on the stage
 var _armed := false
 var _beat := 0.0
 var _rng := RandomNumberGenerator.new()
+var _incoming := ""           # waiting for you to say which technique it replaces
 
 
 func _ready() -> void:
@@ -86,6 +88,7 @@ func _ready() -> void:
 
 func toggle() -> void:
 	visible = not visible
+	_incoming = ""
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 	if visible:
 		move_to_front()
@@ -205,32 +208,33 @@ func refresh() -> void:
 	var known: Array = Learning.knows(sim, p)
 	var brought: Array = Learning.carried(sim, p).map(func(t): return t.id)
 	var room := Tech.room(float(p.skills.get("scripture", 0.3)))
+	var coming := Learning.find(sim, p, _incoming)
 	for blade in [false, true]:
 		var mine := known.filter(func(t): return t.blade == blade)
+		var used: int = mine.filter(func(t): return brought.has(t.id)).size()
 		mine.sort_custom(func(a, b): return [int(a.tier), a.name] > [int(b.tier), b.name])
-		_list.add_child(Style.label("%s  (you can bring %d)" % ["With a blade" if blade else "Bare hands", room], 15, HEAD))
+		_list.add_child(Style.label("%s: %d of %d places used" % ["With a blade" if blade else "Bare hands", used, room], 15, HEAD))
+		if not coming.is_empty() and coming.blade == blade:
+			_list.add_child(_wrapped("All %d places are full. Which one should %s replace?" % [room, coming.name], Color(1, 0.75, 0.5)))
 		for t in mine:
 			var row := HBoxContainer.new()
 			_list.add_child(row)
-			var tick := CheckBox.new()
-			tick.button_pressed = brought.has(t.id)
-			tick.tooltip_text = "Bring this to a fight"
-			tick.focus_mode = Control.FOCUS_NONE
-			tick.toggled.connect(_bring.bind(t.id, blade))
-			row.add_child(tick)
+			row.add_child(_slot_button(t, brought.has(t.id), used >= room, coming))
 			var pick := Style.button("%s  %s" % [Tech.tier_of(t).hz, t.name], false)
 			pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			pick.clip_text = true
+			pick.tooltip_text = t.name
 			pick.add_theme_color_override("font_color", Color(Tech.tier_of(t).colour))
 			pick.pressed.connect(show_tech.bind(t))
 			row.add_child(pick)
+			_list.add_child(_wrapped(Stats.card(t).short, DIM))
 	if not p.kungfu_half.is_empty():
 		_list.add_child(Style.label("Half learned", 15, HEAD))
 		for id in p.kungfu_half:
 			var h: Dictionary = p.kungfu_half[id]
 			_list.add_child(_wrapped("%s: %d%%" % [h.tech.name, int(float(h.p) * 100.0)], Color(Tech.tier_of(h.tech).colour)))
-	_list.add_child(_wrapped("To learn one, talk to somebody and choose Request, then Teach a technique. Coins, favours and a technique of your own all help. Training finishes what you half know.", DIM))
+	_list.add_child(_wrapped("To learn one, talk to somebody: Get action, Request, Teach a technique. To teach one: Terms, Offer, Teach a technique. Coins, favours and a technique of your own all help. Training finishes what you half know.", DIM))
 	_fill_bench()
 	if _shown.is_empty() and not known.is_empty():
 		known.sort_custom(func(a, b): return [int(a.tier), a.name] > [int(b.tier), b.name])
@@ -244,19 +248,36 @@ func _wrapped(text: String, color: Color) -> Label:
 	return l
 
 
-## Tick or untick. When the hands (or the blade) are full, the oldest choice makes way.
-func _bring(on: bool, id: String, blade: bool) -> void:
-	var p = _player()
-	var ids: Array = Learning.carried(sim, p).filter(func(t): return t.blade == blade).map(func(t): return t.id)
-	var others: Array = Learning.carried(sim, p).filter(func(t): return t.blade != blade).map(func(t): return t.id)
-	ids.erase(id)
-	if on:
-		var room := Tech.room(float(p.skills.get("scripture", 0.3)))
-		while ids.size() >= room:
-			ids.pop_front()
-		ids.append(id)
-	sim.mode.act("kungfu_carry", [ids + others])
+## Equip, Unequip, or Replace while another technique waits for a place.
+func _slot_button(t: Dictionary, on: bool, full: bool, coming: Dictionary) -> Button:
+	var b: Button
+	if not coming.is_empty() and coming.blade == t.blade and on:
+		b = Style.button("Replace", false)
+		b.pressed.connect(_equip.bind(coming.id, t.id))
+	elif t.id == _incoming:
+		b = Style.button("Cancel", false)
+		b.pressed.connect(_wait_for.bind(""))
+	elif on:
+		b = Style.button("Unequip", false)
+		b.tooltip_text = "You bring this to a fight. Leave it at home instead."
+		b.add_theme_color_override("font_color", HEAD)
+		b.pressed.connect(func(): sim.mode.act("kungfu_unequip", [t.id]); refresh())
+	else:
+		b = Style.button("Equip", false)
+		b.tooltip_text = "Every place is full: you choose which one it replaces." if full else "Bring this to a fight."
+		b.pressed.connect(_wait_for.bind(t.id) if full else _equip.bind(t.id, ""))
+	b.custom_minimum_size.x = 84.0
+	return b
+
+
+func _wait_for(id: String) -> void:
+	_incoming = id
 	refresh()
+
+
+func _equip(id: String, instead: String) -> void:
+	sim.mode.act("kungfu_equip", [id, instead])
+	_wait_for("")
 
 
 # ---------------------------------------------------------------- making your own
@@ -288,13 +309,13 @@ func _build_bench() -> void:
 	_bench.add_child(_make)
 
 
+## What the piece is called, and what it really does.
 func _label_for(slot: String, id: String) -> String:
-	match slot:
-		"flaw": return str(Data.row("flaws", id).text).capitalize().left(1) + str(Data.row("flaws", id).text).substr(1)
-		"qi": return "%s: %s" % [id.capitalize(), Data.row("qi", id).text]
-		"strike": return "%s (%s): %s the %s" % [Data.row("strikes", id).name, "blade" if Data.row("strikes", id).hands == "blade" else "hands", Data.row("strikes", id).verb, Data.row("strikes", id).aim]
-	var r := Data.row(Learning.LISTS[slot], id)
-	return "%s: %s" % [r.name, r.text]
+	var r := Data.row(Learning.LISTS.get(slot, "flaws"), id)
+	var title: String = {"flaw": str(r.get("text", "")), "qi": id}.get(slot, str(r.get("name", "")))
+	if slot == "strike":
+		title += " (%s)" % ("blade" if r.hands == "blade" else "hands")
+	return "%s: %s" % [title.left(1).to_upper() + title.substr(1), Stats.piece_text(slot, id)]
 
 
 func _fill_bench() -> void:

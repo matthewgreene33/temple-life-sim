@@ -7,6 +7,7 @@ extends RefCounted
 ## pool comes only from the Season's seed and the style, so it needs no saving.
 
 const Data = preload("res://scripts/kungfu/kungfu_data.gd")
+const Stats = preload("res://scripts/kungfu/tech_stats.gd")
 const POOL := 12
 ## The tier of each technique in a school's pool: 黃 Yellow, 玄 Mystic, 地 Earth, 天 Heaven. The last
 ## two are one Mystic and one Heaven, in either order, so a school's best may be a fist or a blade.
@@ -51,7 +52,7 @@ static func build(stance: String, step: String, strike: String, qi: String, flaw
 		"blade": sk.hands == "blade", "tags": tags, "anim": sk.anim, "stance_anim": st.anim,
 		"cost": roundf(100.0 + float(sd.get("cost", 0)) + float(q.cost)),
 		"dmg": float(sk.dmg) * float(sk.get("hits", 1)) * (1.0 + float(holds.get("dmg", 0)) + float(sd.get("dmg", 0)) + float(q.get("do", {}).get("dmg", 0))),
-		"aim": float(holds.get("aim", 0)) + float(sd.get("aim", 0)) + float(sk.get("point", 0)),
+		"aim": float(holds.get("aim", 0)) + float(sd.get("aim", 0)) + float(sk.get("point", 0)) + float(q.get("do", {}).get("aim", 0)),
 		"dash": float(sp.dash), "element": str(q.get("element", "")),
 	}
 
@@ -180,7 +181,9 @@ static func _luck(of: Array) -> float:
 
 ## What they bring to a fight: so many for the hands and so many for the blade, so whichever they
 ## fight with, they have a full set. `carry`: ids they chose to bring. After those come the best
-## ones, with a soft spot for what they made, asked for or stole themselves.
+## ones, with a soft spot for what they made, asked for or stole themselves. When `carry` holds
+## PICKED for a set, that set is exactly what was chosen, empty places and all.
+const PICKED := ["picked:bare", "picked:blade"]
 static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, scripture: float, learned: Array = [], carry: Array = []) -> Array:
 	var piles := [[], []]
 	for t in all_known(season_seed, style, who, realm, learned):
@@ -195,9 +198,32 @@ static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, 
 			score += 100.0
 		piles[1 if t.blade else 0].append([score, t])
 	var out: Array = []
-	for pile in piles:
-		pile.sort_custom(func(a, b): return a[0] > b[0])
-		out.append_array(pile.slice(0, room(scripture)).map(func(e): return e[1]))
+	for i in 2:
+		var pile: Array = piles[i]
+		if carry.has(PICKED[i]):
+			pile = pile.filter(func(e): return carry.has(e[1].id))
+		out.append_array(_a_set(pile, room(scripture)))
+	return out
+
+
+## The best ones that also belong together: different types, and one that sets up another.
+static func _a_set(pile: Array, places: int) -> Array:
+	var out: Array = []
+	while out.size() < places and not pile.is_empty():
+		var top := -1.0
+		var pick = null
+		for e in pile:
+			var t: Dictionary = e[1]
+			var score: float = e[0]
+			if not out.any(func(o): return Stats.type_of(o) == Stats.type_of(t)):
+				score += 0.7
+			if out.any(func(o): return Stats.pairs(o, t) or Stats.pairs(t, o)):
+				score += 1.2
+			if score > top:
+				top = score
+				pick = e
+		pile.erase(pick)
+		out.append(pick[1])
 	return out
 
 
@@ -239,16 +265,11 @@ static func of_blade(bd, who: int) -> Array:
 	return out
 
 
-## One line that says what the pieces say.
-static func describe(t: Dictionary, show_flaw := true) -> String:
-	var q := Data.row("qi", t.qi)
-	var s := "%s stance, %s, %s. It %s the %s." % [Data.row("stances", t.stance).name, Data.row("stances", t.stance).text,
-		Data.row("steps", t.step).text, Data.row("strikes", t.strike).verb, Data.row("strikes", t.strike).aim]
-	if t.qi != "none":
-		s += " " + str(q.text).capitalize().left(1) + str(q.text).substr(1) + "."
-	var secret := secrets_text(t)
-	if secret != "":
-		s += " Secret: %s." % secret
-	if show_flaw:
-		s += " Its flaw: %s." % Data.row("flaws", t.flaw).text
-	return s
+## What it does in a fight, then how it looks.
+static func describe(t: Dictionary) -> String:
+	return Stats.card(t).text + "\n" + look(t)
+
+
+static func look(t: Dictionary) -> String:
+	var line := "%s stance, %s, %s." % [Data.row("stances", t.stance).name, Data.row("stances", t.stance).text, Data.row("steps", t.step).text]
+	return line if t.qi == "none" else line + " " + str(Data.row("qi", t.qi).text).left(1).to_upper() + str(Data.row("qi", t.qi).text).substr(1) + "."

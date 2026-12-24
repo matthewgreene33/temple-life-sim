@@ -770,7 +770,7 @@ func start_fight() -> void:
 		return
 	_clear_stage()
 	battle = Battle.new({"fighters": _fighters_from(setup), "mode": setup["mode"], "terms": setup["terms"],
-		"fire": setup["fire"], "tuning": T, "seed": _rng.randi(), "kungfu": _arena()})
+		"fire": setup["fire"], "tuning": T, "seed": _rng.randi(), "kungfu": _arena(), "plain": true})
 	if is_real():
 		battle.flow.watchers = Story.onlookers(sim, battle)
 		# Practice tuning must not change the length of a Season minute.
@@ -1261,6 +1261,9 @@ func _make_plate(f, entry: Dictionary, k: float) -> void:
 	hp.max_value = f.max_hp
 	_bar_style(hp, H.BLOOD)
 	line.add_child(hp)
+	var hp_n = H.label("%d" % int(f.hp), 11, H.PAPER)
+	line.add_child(hp_n)
+	entry["hp_n"] = hp_n
 	var atb = ProgressBar.new()
 	atb.show_percentage = false
 	atb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1367,6 +1370,8 @@ func _update_plates() -> void:
 				elif e.node is Puppet:
 					e.node.show_held(held)
 		e["hp"].value = f.hp
+		if e.has("hp_n"):
+			e["hp_n"].text = "%d" % int(maxf(0.0, f.hp))
 		e["atb"].value = maxf(0.0, f.atb)
 		(e["atb"].get_theme_stylebox("fill") as StyleBoxFlat).bg_color = H.QI_READY if f.atb >= T.attackCost else H.QI
 		var tags: Array = []
@@ -1676,7 +1681,7 @@ func _update_my_atb() -> void:
 	if ready and not _was_ready:
 		Sfx.play(self, "ready", -6.0, 0.0)
 	_was_ready = ready
-	var footing := "   根 Root %d · 心 Heart %d" % [int(me.root), int(me.heart)] if battle.flow != null else ""
+	var footing := "   根 Root %d · 心 Heart %d" % [int(me.root), int(me.heart)] if battle.flow != null and not battle.flow.plain else ""
 	var fill := _my_atb_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if ready:
 		var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
@@ -1903,9 +1908,21 @@ func _draw_turn() -> void:
 		_opt_button(crow, "Pass", "back to gathering qi", true, _pass_turn)
 		return
 	if step == "action":
-		var row = _flow()
 		var all: Array = battle.actions(f)
-		for a in all.filter(func(x): return x.type not in ["tech", "trick", "move"]):
+		var main := ["sword", "kungfu", "tool", "sever", "disarm"]
+		var row = _flow()
+		for a in all.filter(func(x): return x.type in main):
+			var sub: String = "%d qi" % int(a["cost"])
+			if a.type in ["sword", "kungfu"]:
+				sub += " · plain blow, always works the same"
+			if a.get("dishonour", false):
+				sub += " · breaks the duel's terms!"
+			if not a["ok"] and str(a.get("why", "")) != "":
+				sub += " · " + str(a["why"])
+			_opt_button(row, "Attack (%s)" % {"sword": "sword", "kungfu": "unarmed"}[a.type] if a.type in ["sword", "kungfu"] else a["label"], sub, a["ok"], _pick_action.bind(a))
+		_draw_flow_actions(f, all)
+		row = _flow()
+		for a in all.filter(func(x): return x.type not in main and x.type not in ["tech", "trick", "move"]):
 			var sub = ("%d qi" % int(a["cost"])) if a["cost"] > 0 else ""
 			if a.get("dishonour", false):
 				sub += " · breaks the duel's terms!"
@@ -1913,7 +1930,6 @@ func _draw_turn() -> void:
 				sub += " · " + str(a["why"])
 			_opt_button(row, a["label"], sub, a["ok"], _pick_action.bind(a))
 		_opt_button(row, "Let the AI decide", "", true, _auto_answer)
-		_draw_flow_actions(f, all)
 		return
 	var back = func(): _turn["step"] = "action"; _end_aim_camera(); _draw_turn()
 	if step == "partner":
@@ -1944,7 +1960,7 @@ func _draw_turn() -> void:
 		_say_decide("Where on %s do you aim?%s" % [tg.name, "  Point at a part to light it up, then click it." if _live else ""], 14, H.PAPER)
 		var row = _flow()
 		for p in parts:
-			_opt_button(row, p["name"].capitalize(), "%s · %s" % [H.aim_word(_aim_pct(f, tg, p)), _part_state(p) + _opening_note(f, tg, p)], true, func():
+			_opt_button(row, p["name"].capitalize(), "%d%% to hit · about %d damage · %s" % [int(_aim_pct(f, tg, p)), int(_est(f, tg, p)), _part_state(p) + _opening_note(f, tg, p)], true, func():
 				_turn["part"] = p
 				_turn["step"] = "confirm"
 				_draw_turn())
@@ -1956,11 +1972,16 @@ func _draw_turn() -> void:
 		else:
 			var p: Dictionary = _turn["part"]
 			var pct: float = _aim_pct(f, tg, p)
-			var txt := "%s's %s: %s." % [tg.name, p["name"], H.aim_word(pct)]
+			var txt := "%s's %s: %d%% to hit, about %d damage if they do not block." % [tg.name, p["name"], int(pct), int(_est(f, tg, p))]
+			var t = _turn.get("tech")
+			var seen: int = battle.flow.stale(f, tg, t) if battle.flow != null else 0
+			if seen > 0:
+				txt += " You used this %s of your last two: %d%% weaker and easier to dodge." % ["once" if seen == 1 else "both times", int(seen * battle.flow.STALE_DMG * 100.0)]
 			txt += R.injury_hint(tg,p)
 			if pct < 65.0:
 				txt += " A blow that goes astray may land somewhere else, or miss outright."
 			_say_decide(txt, 14, H.PAPER)
+			_draw_feint(tg)
 		var row = _flow()
 		var verb: String = "Call on %s" % _turn["partner"].name if _turn["type"] == "team" else ("Sever it" if _turn["type"] == "sever" else "Strike")
 		_opt_button(row, verb, "", true, func():
@@ -1977,12 +1998,32 @@ func _draw_feint(tg) -> void:
 	if battle.flow == null or tg.kind == "beast" or _turn.get("tech") == null or _turn.tech.strike == "":
 		_turn["feint"] = false
 		return
-	var btn: Button = H.button("虛  Feint first  (%d more qi)" % int(battle.flow.FEINT_COST))
+	if battle.flow.plain:
+		_turn["feint"] = false
+	var f = _turn["f"]
+	var alone: float = battle.flow.tech_cost(f, _turn.tech, tg)
+	var both: float = alone + battle.flow.FEINT_COST
+	var bill := H.label("", 13, H.PAPER)
+	var tell := func(on: bool):
+		var cost: float = both if on else alone
+		bill.text = "Costs %d qi in all: %d for the technique%s%s. You have %d%s." % [int(cost), int(_turn.tech.cost),
+			", %d to reach them" % int(alone - _turn.tech.cost) if alone > float(_turn.tech.cost) else "",
+			", %d for the feint" % int(battle.flow.FEINT_COST) if on else "", int(f.atb),
+			", so you start your next turn's bar %d behind" % int(cost - f.atb) if cost > f.atb else ""]
+	var btn: Button = H.button("虛  Feint first  (%d qi in all)" % int(both))
+	if f.atb - both < battle.flow.DEBT:
+		_turn["feint"] = false
+		btn.disabled = true
 	btn.toggle_mode = true
 	btn.set_pressed_no_signal(_turn.get("feint", false))
 	btn.tooltip_text = "Show one blow and land another. Clever answers miss it, but it hits less hard. Anybody who sees through it catches you wide open, and people learn to expect it from you."
-	btn.toggled.connect(func(on): _turn["feint"] = on)
-	_flow().add_child(btn)
+	btn.toggled.connect(func(on): _turn["feint"] = on; tell.call(on))
+	tell.call(_turn.get("feint", false))
+	if battle.flow.plain:      # nobody feints in a plain fight, but the price still matters
+		btn.free()
+	else:
+		_flow().add_child(btn)
+	_decide.add_child(bill)
 
 
 func _pick_action(a: Dictionary) -> void:
@@ -2031,6 +2072,14 @@ func _pick_action(a: Dictionary) -> void:
 	_draw_turn()
 
 
+## What the waiting blow does if nothing is done about it.
+func estimate_hit(a: Dictionary) -> float:
+	var x := float(battle.estimate(a))
+	if battle.flow != null:
+		x *= battle.flow.dmg_mult(a.att, a.def, a.part, a)
+	return maxf(1.0, roundf(x))
+
+
 func _draw_react(a: Dictionary) -> void:
 	_clear_decide()
 	if a.kind == "mercy":
@@ -2074,6 +2123,15 @@ func _draw_react(a: Dictionary) -> void:
 	if a.get("cue", false):
 		note += "  虛 Something about this blow is wrong. It may be a feint."
 	_read = "real"
+	if battle.flow != null and battle.flow.plain and mine and not a["disarm"]:
+		var likely := estimate_hit(a)
+		note = "About %d damage if it lands; you have %d.  %s" % [int(likely), int(def.hp), note]
+		if a.get("tech") != null:
+			var c: Dictionary = Tech.Stats.card(a.tech)
+			note += "  %s: %s." % [c.type, c.type_text]
+		var seen: int = battle.flow.stale(a.att, def, a.get("tech"))
+		if seen > 0:
+			note += "  They are repeating themselves, so it is easier to slip."
 	_say_decide(note, 14, H.PAPER)
 	var row = _flow()
 	if mine:
@@ -2083,11 +2141,11 @@ func _draw_react(a: Dictionary) -> void:
 			var sub = ("%d qi" % int(o["cost"])) if o["cost"] > 0 else "keep your qi"
 			match o["type"]:
 				"dodge":
-					sub += " · %s; if it fails, it hits harder" % H.chance_word(float(o["chance"]))
+					sub += " · %d%% to avoid it all; if it fails, it hits harder" % int(o["chance"])
 				"block":
-					sub += " · softens it, no crit" if not (a["kind"] in ["sword", "sever"]) else " · softens the blade, no crit"
+					sub += " · take about %d, no crit" % int(maxf(1.0, roundf(estimate_hit(a) * battle.guard_mult(a, def, "block")))) + _still_gets(a, "block")
 				"deflect":
-					sub += " · turns it aside, no crit"
+					sub += " · take about %d, no crit" % int(maxf(1.0, roundf(estimate_hit(a) * battle.guard_mult(a, def, "deflect")))) + _still_gets(a, "deflect")
 				"take":
 					sub += " · take it full, strike back sooner"
 			_opt_button(row, o["label"], sub + ("" if o["ok"] else " · not enough qi"), o["ok"], func(): battle.choose_reaction({"type": o["type"]}); _resume())
@@ -2114,6 +2172,31 @@ func _aim_pct(f, tg, p: Dictionary) -> float:
 	return float(battle.odds(f, tg, p, kind, t, battle.flow.tags_of(f, kind, null, t) if battle.flow != null else []).rows[0].pct) * 100.0
 
 
+## Roughly what the blow does if it lands on that part and isn't blocked.
+func _est(f, tg, p: Dictionary) -> float:
+	var kind := str(_turn.get("type", ""))
+	var t = _turn.get("tech")
+	if kind == "tech":
+		kind = "sword" if t.blade else "kungfu"
+	var move = R.tool_move(f) if kind == "tool" else null
+	var x: float = battle.raw_damage(f, tg, p, kind, move, null)
+	if battle.flow != null:
+		x *= battle.flow.dmg_mult(f, tg, p, {"tech": t, "kind": kind, "feint": _turn.get("feint", false)})
+	return maxf(1.0, roundf(x))
+
+
+## The effect you take even though you stopped the blow.
+func _still_gets(a: Dictionary, reaction: String) -> String:
+	var t = a.get("tech")
+	if battle.flow == null or not battle.flow.plain or t == null:
+		return ""
+	var e: String = Tech.Stats.effect_of(t)
+	if e == "":
+		return ""
+	var word := str(Tech.Stats.CONDITIONS[e].name).to_lower()
+	return (" · but you still get: %s" if Tech.Stats.gets_past(t, reaction) else " · stops: %s") % word
+
+
 ## An opening you know about, on the part you are looking at.
 func _opening_note(f, tg, p: Dictionary) -> String:
 	if battle.flow == null:
@@ -2125,7 +2208,7 @@ func _opening_note(f, tg, p: Dictionary) -> String:
 
 
 func _draw_flow_actions(f, all: Array) -> void:
-	for group in [["tech", "招", "Techniques"], ["trick", "機", "Of this moment"], ["move", "步", "Move"]]:
+	for group in [["tech", "招", "Skills"], ["trick", "機", "Of this moment"], ["move", "步", "Move"]]:
 		var list: Array = all.filter(func(x): return x.type == group[0])
 		if list.is_empty():
 			continue
@@ -2140,10 +2223,18 @@ func _draw_flow_actions(f, all: Array) -> void:
 				var fl := KF.row("flaws", a.tech.flaw)
 				tier = Tech.tier_of(a.tech)
 				sub = "%s %s  ·  %s" % [tier.hz, tier.name, sub]
-				if not a.tech.get("secrets", []).is_empty():
+				if not battle.flow.plain and not a.tech.get("secrets", []).is_empty():
 					var secret: String = Tech.secrets_text(a.tech)
 					label += "\n" + secret.left(1).to_upper() + secret.substr(1)
-				sub += " · %s · leaves you with %s" % [KF.row("strikes", a.tech.strike).aim, fl.short]
+				if battle.flow.plain:
+					sub = Tech.Stats.card(a.tech).short
+					var foes: Array = battle.foes(f)
+					if foes.any(func(g): return Tech.Stats.is_best(g, a.tech)):
+						sub += " · GOOD NOW: +%d%% damage" % int(Tech.Stats.BEST * 100.0)
+					if foes.any(func(g): return battle.flow.stale(f, g, a.tech) > 0):
+						sub += " · REPEAT: weaker, easier to dodge"
+				else:
+					sub += " · %s · leaves you with %s" % [KF.row("strikes", a.tech.strike).aim, fl.short]
 			elif a.type == "trick":
 				label = "%s  %s" % [a.hz, a.label]
 				if a.chance < 100.0:
@@ -2162,7 +2253,7 @@ func _draw_flow_actions(f, all: Array) -> void:
 
 func _draw_answers(a: Dictionary) -> void:
 	var special: Array = a.options.filter(func(o): return o.type == "kf")
-	if a.get("tech") != null and not a.area and a.att.kind != "beast":
+	if a.get("tech") != null and not a.area and a.att.kind != "beast" and not battle.flow.plain:
 		_draw_read()
 	if not special.is_empty():
 		_decide.add_child(H.heading("應", "Answers to this blow", 14))
@@ -2245,9 +2336,12 @@ func _flow_tags(f, tags: Array) -> void:
 		tags.append("riding " + f.mount.name)
 	elif f.high != "":
 		tags.append("up high")
-	if f.root < 40.0:
+	if battle.flow.plain:
+		for c in f.conditions:
+			tags.append(str(Tech.Stats.CONDITIONS[c].name).to_lower())
+	elif f.root < 40.0:
 		tags.append("off balance")
-	if f.heart < 40.0:
+	if f.heart < 40.0 and not battle.flow.plain:
 		tags.append("shaken")
 	for s in {"blind": "blinded", "wet": "soaked", "veil": "hard to see", "bait": "drawing it off"}:
 		if f.status.has(s):
@@ -3293,7 +3387,7 @@ func run_batch(n: int) -> void:
 				break
 			_batch["i"] += 1
 			var fs = _fighters_from(setup, true)
-			var b = Battle.new({"fighters": fs, "mode": setup["mode"], "terms": setup["terms"], "fire": setup["fire"], "tuning": T, "seed": _rng.randi(), "kungfu": Arena.practice()})
+			var b = Battle.new({"fighters": fs, "mode": setup["mode"], "terms": setup["terms"], "fire": setup["fire"], "tuning": T, "seed": _rng.randi(), "kungfu": Arena.practice(), "plain": true})
 			var r: Dictionary = b.step(400000)
 			for f in fs:
 				if f.src != null and is_instance_valid(f.src):

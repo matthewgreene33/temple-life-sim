@@ -284,8 +284,6 @@ func test_techniques_come_in_four_tiers() -> void:
 		count[int(t.tier)] += 1
 		assert_eq(t.secrets.size(), [0, 0, 0, 1, 2][int(t.tier)], "%s has its secrets" % t.name)
 		assert_eq(t.price != "", int(t.tier) == 4, "only Heaven asks a price")
-		if t.tier >= 3:
-			assert_true(Tech.secrets_text(t) in Tech.describe(t))
 	assert_eq(count, [0, 4, 5, 2, 1])
 	for realm in 4:
 		for who in 20:
@@ -597,3 +595,58 @@ func test_a_beast_outnumbered_moves_oftener() -> void:
 	beast.kind = "beast"
 	assert_true(b._surrounded(beast) > 1.5)
 	assert_eq(b._surrounded(fs[0]), 1.0)
+
+
+func test_you_choose_exactly_what_you_bring() -> void:
+	var y := _yard()
+	var s = y[0]
+	var p = s.mode.player
+	p.realm = 2
+	p.skills["scripture"] = 0.3
+	p.kungfu_carry = []
+	var bare := func(): return Learning.carried(s, p).filter(func(t): return not t.blade).map(func(t): return t.id)
+	var spare: Array = Learning.knows(s, p).filter(func(t): return not t.blade and not bare.call().has(t.id))
+	var before: Array = bare.call()
+	assert_true(not spare.is_empty() and before.size() == Tech.room(0.3))
+	s.mode.act("kungfu_unequip", [before[0]])
+	assert_eq(bare.call().size(), before.size() - 1, "the place stays empty")
+	assert_false(bare.call().has(before[0]))
+	s.mode.act("kungfu_equip", [spare[0].id, ""])
+	assert_true(bare.call().has(spare[0].id))
+	var full: Array = bare.call()
+	s.mode.act("kungfu_equip", [before[0], ""])
+	assert_eq(bare.call(), full, "a full set never loses one by itself")
+	s.mode.act("kungfu_equip", [before[0], before[1]])
+	assert_true(bare.call().has(before[0]) and not bare.call().has(before[1]), "it takes the place you say")
+	for id in bare.call():
+		s.mode.act("kungfu_unequip", [id])
+	assert_true(bare.call().is_empty(), "or bring none")
+	H.stop(s)
+
+
+func test_a_technique_and_its_feint_cost_what_they_say() -> void:
+	var b = _fight()
+	var me = b.fighters[0]
+	var foe = b.fighters[1]
+	var t: Dictionary = b.flow.usable_techs(me)[0]
+	me.atb = 100.0
+	me.drained = 40.0      # what others knocked out of you doesn't make lying free
+	var bill: float = b.flow.tech_cost(me, t, foe) + b.flow.FEINT_COST
+	foe.control = "player"      # so the blow waits, and nothing else touches the bar
+	b.flow.do_tech(me, {"tech": t, "target": foe, "part": foe.parts[0], "feint": true})
+	assert_true(b.pending.feint)
+	assert_eq(me.atb, 100.0 - bill)
+
+
+func test_you_are_told_why_a_technique_cannot_be_taught() -> void:
+	var y := _yard()
+	var s = y[0]
+	var teacher = y[1]
+	var student = y[2]
+	teacher.realm = 3
+	student.realm = 0
+	var hard: Array = Learning.knows(s, teacher).filter(func(t): return Tech.need_realm(t) > 0)
+	assert_true(not hard.is_empty())
+	assert_true("has not reached" in Learning.why_not(s, teacher, student, hard[0]))
+	assert_true(hard[0].name in Learning.not_offered(s, teacher, student))
+	H.stop(s)

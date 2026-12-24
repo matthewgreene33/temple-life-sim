@@ -303,6 +303,16 @@ func _start_own(d: Dictionary, re: Dictionary) -> void:
 	redraw()
 
 
+## From Teach a basic skill to the offer that teaches a named technique.
+func _start_own_technique() -> void:
+	var d := {"i": "offer", "give": {"a": "form"}}
+	if line.ideas[at].has("re"):
+		d.re = line.ideas[at].re
+	line.ideas[at] = d
+	group = Data.intent("offer").group
+	redraw()
+
+
 ## A bare yes, no or nod is one tap. Everything else opens in the builder, ready to say or change.
 func _take_shortcut(r: Dictionary) -> void:
 	var whole := {"ideas": [r.idea.duplicate(true)], "tone": r.tone, "volume": 1, "all": false}
@@ -368,6 +378,13 @@ func _fill_builder() -> void:
 			_choice("What it answers", rows, d.get("re"), _set_answering, true, true)
 		for f in pieces.fields(d, p, li, target):
 			_choice(f.label, f.rows, f.value, _set_piece.bind(f.path), true, not f.rows.is_empty() and f.rows[0][1] == null, Callable() if f.needed or f.value == null or f.path.size() > 1 or f.path == ["mean"] else _set_piece.bind(null, f.path))
+			if f.get("note", "") != "":
+				_build.add_child(_wrapped(f.note, 13, SOFT))
+		if d.i == "teach":
+			if pieces.Learning.teachable(mode.sim, p, li).is_empty():
+				_build.add_child(_wrapped("You have no technique to teach %s now. %s" % [li.short_name(), pieces.Learning.not_offered(mode.sim, p, li)], 13, SOFT))
+			elif at == 0:
+				_build.add_child(_button("Teach one of your techniques instead", _start_own_technique))
 		var more: Array = pieces.extras(d, p, li)
 		if not more.is_empty():
 			var add := MenuButton.new()

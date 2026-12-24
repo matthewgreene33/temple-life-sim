@@ -46,6 +46,7 @@ func _init(o: Dictionary) -> void:
 	fighters = o.get("fighters", [])
 	if o.get("kungfu") != null:
 		flow = Flow.new(self, o.kungfu)
+		flow.plain = bool(o.get("plain", false))
 		for f in fighters:
 			flow.enter(f)
 	for f in fighters:
@@ -140,7 +141,7 @@ func advance() -> void:
 	for f in fighters:
 		if not f.alive() or (f.team != null and f.team.get("waiting", false)):
 			continue
-		f.atb = minf(f.cap, f.atb + R.fill_rate(f, T) * _surrounded(f))
+		f.atb = minf(f.cap, f.atb + R.fill_rate(f, T) * _surrounded(f) * (Flow.Stats.fill(f) if flow != null and flow.plain else 1.0))
 		if flow != null:
 			flow.tick(f)
 	if tick % int(maxf(1.0, T.ticksPerMinute)) == 0:
@@ -363,7 +364,8 @@ func reactions(def, a: Dictionary) -> Array:
 	out.append_array(preparations(def))
 	var dodge_cost := R.react_cost(def, "footwork", T)
 	var block_cost := R.react_cost(def, "stance", T)
-	var pct: float = clampf(T.dodgeBase + (R.evasiveness(def) - R.precision(a["att"])) * T.dodgeStatScale - R.crippled_legs(def) * T.dodgeLegPenalty + (flow.dodge_bonus(def, a) if flow != null and a.has("tags") else 0.0), 5.0, 95.0)
+	var pct: float = clampf(T.dodgeBase + (R.evasiveness(def) - R.precision(a["att"])) * T.dodgeStatScale - R.crippled_legs(def) * T.dodgeLegPenalty + (flow.dodge_bonus(def, a) if flow != null and a.has("tags") else 0.0) \
+		+ (flow.STALE_DODGE * flow.stale(a["att"], def, a.get("tech")) if flow != null else 0.0), 5.0, 95.0)
 	out.append({"type": "dodge", "label": "Dodge roll", "cost": dodge_cost, "ok": def.atb >= dodge_cost, "chance": pct})
 	if def.kind == "beast" or (R.working_arms(def) > 0 and (R.empty_hands(def) or R.has_sword(def))):
 		out.append({"type": "block", "label": "Block", "cost": block_cost, "ok": def.atb >= block_cost})
@@ -382,6 +384,14 @@ func guards(a: Dictionary) -> Array:
 		if g.kind == "disciple" and R.working_arms(g) > 0 and g.atb >= T.guardCost and not (g.team != null and g.team.get("waiting", false)):
 			out.append({"f": g, "cost": T.guardCost})
 	return out
+
+## The share of a blow that a block or a deflect lets through.
+func guard_mult(a: Dictionary, target, reaction: String) -> float:
+	var m: float = T.deflectMult if reaction == "deflect" else (T.blockVsSwordMult if a["kind"] in ["sword", "sever"] else T.blockMult)
+	m *= 1.0 - target.stats.stance * T.stanceBlockBonus
+	if flow != null and flow.plain:
+		m *= Flow.Stats.guard(target, a.get("tech"), reaction)
+	return minf(1.0, m)
 
 func estimate(a: Dictionary) -> float:
 	return raw_damage(a["att"], a["def"], a["part"], a["kind"], a["move"], a["team"]) * (T.areaMult if a["area"] else 1.0)
@@ -595,9 +605,7 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 		dmg = dmg * flow.dmg_mult(att, target, hit_part, a) + flow.open_bite(target, hit_part) * through
 	var crit := false
 	if reaction == "block" or reaction == "deflect":
-		var swordish: bool = a["kind"] in ["sword", "sever"]
-		var m: float = T.deflectMult if reaction == "deflect" else (T.blockVsSwordMult if swordish else T.blockMult)
-		dmg *= m * (1.0 - target.stats.stance * T.stanceBlockBonus)
+		dmg *= guard_mult(a, target, reaction)
 		say("%s %s." % [target.name, "deflects" if reaction == "deflect" else "blocks"], "block", {"target": target.id})
 	elif rng.randf() * 100.0 < (T.critBase + R.precision(att) * T.critStriking) * crit_x:
 		crit = true
@@ -625,12 +633,14 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 		if rng.randf() * 100.0 < (T.disarmOnCrit if crit else T.disarmOnHit):
 			disarm(target, "The blow knocks %s's sword away!" % target.name)
 	if flow != null:
+		a.reaction = reaction
 		flow.landed(a, target, hit_part, dmg, guarded)
 	_finish(a, true)
 
 func _finish(a: Dictionary, hit: bool) -> void:
 	if flow != null and a.has("tags"):
 		flow.finished(a, hit)
+		flow.saw(a["att"], a["def"], a.get("tech"))
 
 ## The odds the aiming screen shows and the blow rolls on: aim, plus what the situation adds.
 func odds(att, def, part, kind: String, tech = null, tags: Array = []) -> Dictionary:
@@ -658,7 +668,7 @@ func damage(att, f, part: Dictionary, dmg: float, o: Dictionary) -> void:
 	f.taken += dmg
 	if att != null:
 		att.dealt += dmg
-	if not o.get("fire", false):
+	if not o.get("fire", false) and not o.get("bleeding", false):
 		var extra := " (+%d%% to the limb)" % int(roundf((limb_x - 1.0) * 100.0)) if limb_x > 1.0 and flow == null else ""
 		say("%s's %s takes %d%s.%s" % [f.name, part["name"], int(dmg), extra, " CRITICAL!" if o.get("crit", false) and (flow == null or dmg >= f.max_hp * 0.03) else ""],
 			"crit" if o.get("crit", false) else "hit", {"target": f.id, "wound": o.get("wound", "cut"), "technique": o.get("technique", "strike"), "dmg": int(dmg), "part_key": part["key"], "part_kind": part["kind"], "att": att.id if att != null else 0})
