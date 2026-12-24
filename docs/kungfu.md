@@ -139,6 +139,24 @@ The battle says a real person has fallen, never that they are dead: `live_battle
 Learning techniques from manuals, hearing about a flaw through gossip, techniques made as counters, and
 banning techniques.
 
+## What a technique does (`tech_stats.gd`)
+
+Every technique has numbers a player can plan with. They are read from its pieces, so one made at the bench or
+saved long ago follows the same rules.
+
+- **Type** comes from the strike, and decides which reaction works. Swift is hard to dodge and easy to block. Heavy goes
+  through a block and is easy to dodge. Twisting (blades only) slips round a deflect. Steady has no bad answer.
+- **Effect** is one condition: off balance, slowed, bleeding or guard broken. It comes from the qi, or from the strike
+  when the qi has none. A dodge avoids it. A block stops damage but not the effect. A deflect stops both, unless the
+  blow is Twisting. Earth and Heaven effects are stronger.
+- **Best against** comes from the step: half as much damage again in the right moment. One technique makes the moment
+  and another uses it, and `Tech.known_by` picks sets that go together.
+- **The stance** is what is left afterwards: a better chance to dodge, or less damage taken, until the next turn. The flaw
+  says what is left open.
+
+`Stats.card(t)` puts all of it in words, `short` for a button and `text` for a panel. `Stats.choose` is how disciples
+think ahead. A piece may only promise something a fight applies.
+
 ## Learning and making
 
 - **Who knows what.** `Tech.all_known` is a person's school techniques plus whatever they made, were taught

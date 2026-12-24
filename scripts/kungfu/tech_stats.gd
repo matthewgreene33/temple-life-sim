@@ -11,24 +11,24 @@ const Data = preload("res://scripts/kungfu/kungfu_data.gd")
 
 ## dodge: added to the defender's chance to dodge. block, deflect: how much more of the blow gets through.
 const TYPES := {
-	"swift": {"name": "Swift", "dodge": -20.0, "block": 0.65, "deflect": 0.65, "text": "hard to dodge, easy to block"},
+	"swift": {"name": "Swift", "dodge": -20.0, "block": 0.8, "deflect": 0.8, "text": "hard to dodge, easy to block"},
 	"heavy": {"name": "Heavy", "dodge": 20.0, "block": 1.6, "deflect": 1.6, "text": "goes through a block, easy to dodge"},
-	"twisting": {"name": "Twisting", "dodge": 0.0, "block": 1.0, "deflect": 1.6, "text": "slips round a deflect"},
+	"twisting": {"name": "Twisting", "dodge": 0.0, "block": 1.0, "deflect": 1.6, "text": "slips round a deflect, and so does its effect"},
 	"steady": {"name": "Steady", "dodge": 0.0, "block": 1.0, "deflect": 1.0, "text": "no reaction is better than another"},
 }
-## They last through the target's next turn, and bleeding through three.
+## They last through the target's next two turns, and bleeding through three.
 const CONDITIONS := {
-	"off_balance": {"name": "Off balance", "turns": 2, "text": "easier to hit (+%d) and worse at dodging (-%d)"},
-	"slowed": {"name": "Slowed", "turns": 2, "text": "their bar fills %d%% slower"},
+	"off_balance": {"name": "Off balance", "turns": 3, "text": "easier to hit (+%d) and worse at dodging (-%d)"},
+	"slowed": {"name": "Slowed", "turns": 3, "text": "their bar fills %d%% slower"},
 	"bleeding": {"name": "Bleeding", "turns": 3, "text": "loses %d%% of full health at the start of each of three turns"},
-	"guard_broken": {"name": "Guard broken", "turns": 2, "text": "%d%% more gets through a block or a deflect"},
+	"guard_broken": {"name": "Guard broken", "turns": 3, "text": "%d%% more gets through a block or a deflect"},
 }
 const OFF_BALANCE := 12.0
 const SLOWED := 0.3
 const BLEEDING := 0.03
 const BLEEDING_BEAST := 0.01      # a hall-sized body has a lot of blood in it
 const GUARD_BROKEN := 0.5
-const BEST := 0.35
+const BEST := 0.5
 const BEST_TEXT := {"off_balance": "someone off balance", "slowed": "someone slowed", "bleeding": "someone bleeding",
 	"guard_broken": "a broken guard", "unhurt": "someone unhurt", "hurt": "someone badly hurt"}
 const UNHURT := 0.9
@@ -52,6 +52,11 @@ static func best_of(t: Dictionary) -> String:
 
 static func power_of(t: Dictionary) -> float:
 	return POWER[clampi(int(t.get("tier", 1)), 0, 4)]
+
+
+## Does the first leave them as the second wants them?
+static func pairs(first: Dictionary, then: Dictionary) -> bool:
+	return effect_of(first) != "" and effect_of(first) == best_of(then)
 
 
 # ---------------------------------------------------------------- in a fight
@@ -96,13 +101,18 @@ static func damage(_att, def, t) -> float:
 	return 1.0 if t == null else float(t.dmg) * (1.0 + BEST if is_best(def, t) else 1.0)
 
 
-## A blow has landed: put its effect on them. Returns a line to say, or "". A blocked blow does
-## nothing more, except that a heavy one still breaks a guard.
-static func landed(_att, def, t, blocked: bool) -> String:
+## Does the effect get past this reaction? A block stops the damage but not the effect. A deflect
+## stops both, unless the blow twists round it. ("" and "take": nothing was in the way.)
+static func gets_past(t: Dictionary, reaction: String) -> bool:
+	return reaction != "deflect" or type_of(t) == "twisting"
+
+
+## A blow has landed: put its effect on them. Returns a line to say, or "".
+static func landed(_att, def, t, reaction := "") -> String:
 	if t == null or not def.alive():
 		return ""
 	var e := effect_of(t)
-	if e == "" or (blocked and not (e == "guard_broken" and type_of(t) == "heavy")):
+	if e == "" or not gets_past(t, reaction):
 		return ""
 	var fresh := not has(def, e)
 	def.conditions[e] = {"turns": int(CONDITIONS[e].turns), "power": maxf(power_of(t), _power(def, e))}
@@ -130,22 +140,35 @@ static func fill(f) -> float:
 	return 1.0 - SLOWED * _power(f, "slowed")
 
 
-## How much each technique is worth now, for somebody who has to choose: damage for the qi, more when
-## this is its moment or when it sets up another they brought.
+## How much each technique is worth now, for somebody who has to choose: the damage they can expect
+## for the qi, and more when it sets up another they brought.
 static func choose(f, foe, techs: Array) -> Array:
 	return techs.map(func(t):
-		var w: float = damage(f, foe, t) * 100.0 / maxf(50.0, float(t.cost)) * (1.0 + aim(f, foe, t) * 0.008)
+		var c := card(t)
+		var hit := clampf((float(AIMED.get(c.target, 70.0)) + aim(f, foe, t)) / 100.0, 0.05, 0.95)
+		var w: float = damage(f, foe, t) * hit * _through(foe, t) * (1.3 if c.target == "head" else 1.0)
 		var e := effect_of(t)
-		if e != "" and not has(foe, e):
-			w += 0.15 * power_of(t)
-			if techs.any(func(o): return o.id != t.id and best_of(o) == e):
-				w += 0.25
-		match type_of(t):
-			"heavy":
-				w *= 1.15 if has(foe, "off_balance") or foe.atb < 15.0 else 1.0      # they can't get out of its way
-			"swift":
-				w *= 0.8 + 0.5 * float(foe.stats.get("footwork", 0.3))
-		return w)
+		if e != "" and not has(foe, e) and (not _deflects(foe, t) or gets_past(t, "deflect")):
+			w += SET_UP * power_of(t) * hit
+			if techs.any(func(o): return o.id != t.id and pairs(t, o)):
+				w += SET_UP * hit
+		return w * 100.0 / maxf(50.0, float(t.cost)))
+
+
+const AIMED := {"body": 85.0, "head": 75.0, "arm": 70.0, "leg": 70.0}
+const SET_UP := 0.06
+
+
+static func _deflects(foe, t: Dictionary) -> bool:
+	return foe.weapon == "sword" and not foe.disarmed and Data.row("strikes", str(t.get("strike", ""))).get("hands", "") == "blade"
+
+
+## The share of it that a sensible foe lets through, whichever way they answer.
+static func _through(foe, t: Dictionary) -> float:
+	if foe.atb < 15.0:
+		return 1.0          # no qi to answer with
+	var least := minf(0.45 * guard(foe, t, "block"), 1.0 - clampf(50.0 + dodge(foe, t), 5.0, 95.0) / 100.0)
+	return minf(least, 0.22 * guard(foe, t, "deflect")) if _deflects(foe, t) else least
 
 
 # ---------------------------------------------------------------- in words
@@ -173,13 +196,14 @@ static func card(t: Dictionary) -> Dictionary:
 	var lines: Array = ["Damage %d%%, accuracy %+d, %d qi, aimed at the %s." % [c.damage, c.aim, c.cost, c.target],
 		"%s: %s." % [c.type, c.type_text]]
 	if e != "":
-		lines.append("%s: %s." % [c.effect, c.effect_text])
+		lines.append("%s%s: %s." % [c.effect, "" if e == "bleeding" else " for two turns", c.effect_text])
 	if best != "":
 		lines.append("Best against %s: +%d%% damage." % [c.best, roundi(BEST * 100.0)])
 	if c.also != "":
 		lines.append("Also %s." % c.also)
 	if c.after != "":
 		lines.append("Until your next turn: %s." % c.after)
+	c.short = " · ".join(PackedStringArray([c.type, c.effect, "%d%%" % c.damage, "%d qi" % c.cost].filter(func(w): return w != "")))
 	c.text = "\n".join(PackedStringArray(lines))
 	return c
 

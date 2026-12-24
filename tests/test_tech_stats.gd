@@ -42,12 +42,13 @@ func test_one_technique_sets_up_another() -> void:
 	var sweep := Tech.build("tiger", "lunge", "sweep", "none", "open_neck")
 	var follow := Tech.build("tiger", "circle", "fist", "none", "open_neck")
 	var plain: float = Stats.damage(two[0], two[1], follow)
-	assert_eq(Stats.landed(two[0], two[1], sweep, true), "", "a block stops the effect")
+	assert_eq(Stats.landed(two[0], two[1], Tech.build("tiger", "lunge", "thrust", "earth", "open_neck"), "deflect"), "", "a deflect stops the effect")
 	assert_eq(Stats.damage(two[0], two[1], follow), plain)
-	assert_true(Stats.landed(two[0], two[1], sweep, false) != "")
+	assert_true(Stats.landed(two[0], two[1], sweep, "block") != "", "a block doesn't")
 	assert_true(Stats.damage(two[0], two[1], follow) > plain * 1.3)
-	Stats.turn_starts(two[1])
-	assert_true(Stats.has(two[1], "off_balance"), "it lasts through their next turn")
+	for i in 2:
+		Stats.turn_starts(two[1])
+		assert_true(Stats.has(two[1], "off_balance"), "it lasts through their next two turns")
 	Stats.turn_starts(two[1])
 	assert_false(Stats.has(two[1], "off_balance"))
 
@@ -56,11 +57,11 @@ func test_conditions_do_what_they_say() -> void:
 	var two := _two()
 	var foe = two[1]
 	assert_eq(Stats.fill(foe), 1.0)
-	Stats.landed(two[0], foe, Tech.build("tiger", "lunge", "finger", "none", "open_neck"), false)
+	Stats.landed(two[0], foe, Tech.build("tiger", "lunge", "finger", "none", "open_neck"))
 	assert_true(absf(Stats.fill(foe) - 0.7) < 0.001)
-	Stats.landed(two[0], foe, Tech.build("tiger", "lunge", "elbow", "none", "open_neck"), true)
-	assert_eq(Stats.guard(foe, null, "block"), 1.5, "a heavy blow breaks a guard even when it is blocked")
-	Stats.landed(two[0], foe, Tech.build("tiger", "lunge", "claw", "none", "open_neck"), false)
+	Stats.landed(two[0], foe, Tech.build("tiger", "lunge", "flick", "metal", "open_neck"), "deflect")
+	assert_eq(Stats.guard(foe, null, "block"), 1.5, "a twisting blow slips its effect round a deflect")
+	Stats.landed(two[0], foe, Tech.build("tiger", "lunge", "claw", "none", "open_neck"))
 	var lost := 0.0
 	for i in 5:
 		lost += Stats.turn_starts(foe).dmg
@@ -81,3 +82,23 @@ func test_the_card_says_what_the_fight_does() -> void:
 				if t.blade == blade:
 					kinds[[Stats.type_of(t), Stats.effect_of(t)]] = true
 			assert_true(kinds.size() >= 3, "season %d has %d kinds" % [s, kinds.size()])
+
+
+func test_a_set_belongs_together() -> void:
+	var paired := 0
+	for s in 40:
+		var mine: Array = Tech.known_by(s, {"name": "Falling Plum Leg", "family": "leg"}, 7, 1, 0.5).filter(func(t): return not t.blade)
+		if mine.any(func(a): return mine.any(func(b): return a.id != b.id and Stats.pairs(a, b))):
+			paired += 1
+	assert_true(paired >= 24, "most people bring a technique that sets up another (%d of 40)" % paired)
+
+
+func test_thinking_ahead_likes_the_right_moment() -> void:
+	var two := _two()
+	var sweep := Tech.build("tiger", "lunge", "sweep", "none", "open_neck")
+	var follow := Tech.build("tiger", "circle", "fist", "none", "open_neck")
+	two[1].atb = 100.0
+	var before: Array = Stats.choose(two[0], two[1], [sweep, follow])
+	Stats.landed(two[0], two[1], sweep)
+	var after: Array = Stats.choose(two[0], two[1], [sweep, follow])
+	assert_true(after[1] > before[1] * 1.4 and after[1] > after[0], "strike while they are off balance")

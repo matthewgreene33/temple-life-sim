@@ -202,8 +202,28 @@ static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, 
 		var pile: Array = piles[i]
 		if carry.has(PICKED[i]):
 			pile = pile.filter(func(e): return carry.has(e[1].id))
-		pile.sort_custom(func(a, b): return a[0] > b[0])
-		out.append_array(pile.slice(0, room(scripture)).map(func(e): return e[1]))
+		out.append_array(_a_set(pile, room(scripture)))
+	return out
+
+
+## The best ones that also belong together: different types, and one that sets up another.
+static func _a_set(pile: Array, places: int) -> Array:
+	var out: Array = []
+	while out.size() < places and not pile.is_empty():
+		var top := -1.0
+		var pick = null
+		for e in pile:
+			var t: Dictionary = e[1]
+			var score: float = e[0]
+			if not out.any(func(o): return Stats.type_of(o) == Stats.type_of(t)):
+				score += 0.7
+			if out.any(func(o): return Stats.pairs(o, t) or Stats.pairs(t, o)):
+				score += 1.2
+			if score > top:
+				top = score
+				pick = e
+		pile.erase(pick)
+		out.append(pick[1])
 	return out
 
 

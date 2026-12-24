@@ -228,8 +228,7 @@ func refresh() -> void:
 			pick.add_theme_color_override("font_color", Color(Tech.tier_of(t).colour))
 			pick.pressed.connect(show_tech.bind(t))
 			row.add_child(pick)
-			var c := Stats.card(t)
-			_list.add_child(_wrapped("%s%s, %d%% damage, %d qi" % [c.type, "" if c.effect == "" else ", %s" % c.effect.to_lower(), c.damage, c.cost], DIM))
+			_list.add_child(_wrapped(Stats.card(t).short, DIM))
 	if not p.kungfu_half.is_empty():
 		_list.add_child(Style.label("Half learned", 15, HEAD))
 		for id in p.kungfu_half:
