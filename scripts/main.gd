@@ -158,6 +158,7 @@ var wardrobe
 var gear                       # hands, scabbards, sleeves, containers, things on the ground (scripts/items/gear.gd)
 var item_world                 # every item, container and owner (scripts/items/item_world.gd)
 var annals: Array = []         # years of history before the Season (history_sim.gd), oldest first
+var before_season := false     # true while that history is being played out
 var game_menu                  # the Esc menu (scripts/ui/game_menu.gd)
 static var diorama_on := true   # the diorama view is the default; O turns it off, and that choice carries to the next Season
 var diorama_view               # O: the lit HD-2D diorama view of the Season (scripts/render/diorama_view.gd)
@@ -323,11 +324,7 @@ func _ready() -> void:
 		add_child(d)
 	if not world.is_empty():
 		Clans.apply_to_cast(cast, world["clans"], rng)
-	if GameSetup.active and GameSetup.history_years > 0:
-		annals = HistorySim.run(self, GameSetup.history_years)
-		if not temple.is_empty():
-			temple["annals"] = annals
-	map.focus_design = FocusDesign.make(temple, focus, annals)   # after the annals: they leave marks too
+	map.focus_design = FocusDesign.make(temple, focus, annals)
 	progression = Progression.new()
 	progression.setup(self)
 	for d in cast:
@@ -434,16 +431,23 @@ func _ready() -> void:
 		for line in WorldGen.intro_lines(temple):
 			log_event(line, true)
 	elders.announce()
+	law = Discipline.new()
+	law.setup(self)
+	lineage = Lineage.new()
+	lineage.setup(self)
+	# The years before: played after the Hall of Discipline and the lineages exist, because their
+	# rules are used.
+	if GameSetup.active and GameSetup.history_years > 0:
+		annals = HistorySim.run(self, GameSetup.history_years)
+		if not temple.is_empty():
+			temple["annals"] = annals
+		map.focus_design = FocusDesign.make(temple, focus, annals)   # they leave marks too
+	HistorySim.settle(self)
 	if not annals.is_empty():
 		var notable: Array = annals.filter(func(e): return e["notable"])
 		log_event("[b]%d years of history[/b] lie behind this Season (%d entries in the annals; press [b]T[/b] to read them)." % [GameSetup.history_years, annals.size()], true)
 		for e in notable.slice(maxi(0, notable.size() - 3)):
 			log_event("%s: %s" % ["Last year" if int(e["ago"]) == 1 else "%d years ago" % int(e["ago"]), e["text"]], true)
-	law = Discipline.new()
-	law.setup(self)
-	lineage = Lineage.new()
-	lineage.setup(self)
-	HistorySim.settle(self)
 	standing = Standing.new()
 	standing.setup(self, season_seed * 31 + 5)
 	authority = Authority.new()

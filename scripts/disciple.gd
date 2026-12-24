@@ -396,6 +396,14 @@ func _worst_wound() -> String:
 func die(cause: String, by = null) -> void:
 	if dead:
 		return
+	# Before the Season nobody in it can die (they are the ones who came through), and the others
+	# die without this Season's funerals.
+	if sim != null and sim.before_season:
+		if sim.by_id.get(id) != self:
+			dead = true
+			down = true
+			death_cause = cause
+		return
 	dead = true
 	death_cause = cause
 	killer = by
