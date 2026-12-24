@@ -46,6 +46,7 @@ func _init(o: Dictionary) -> void:
 	fighters = o.get("fighters", [])
 	if o.get("kungfu") != null:
 		flow = Flow.new(self, o.kungfu)
+		flow.plain = bool(o.get("plain", false))
 		for f in fighters:
 			flow.enter(f)
 	for f in fighters:
@@ -363,7 +364,8 @@ func reactions(def, a: Dictionary) -> Array:
 	out.append_array(preparations(def))
 	var dodge_cost := R.react_cost(def, "footwork", T)
 	var block_cost := R.react_cost(def, "stance", T)
-	var pct: float = clampf(T.dodgeBase + (R.evasiveness(def) - R.precision(a["att"])) * T.dodgeStatScale - R.crippled_legs(def) * T.dodgeLegPenalty + (flow.dodge_bonus(def, a) if flow != null and a.has("tags") else 0.0), 5.0, 95.0)
+	var pct: float = clampf(T.dodgeBase + (R.evasiveness(def) - R.precision(a["att"])) * T.dodgeStatScale - R.crippled_legs(def) * T.dodgeLegPenalty + (flow.dodge_bonus(def, a) if flow != null and a.has("tags") else 0.0) \
+		+ (flow.STALE_DODGE * flow.stale(a["att"], def, a.get("tech")) if flow != null else 0.0), 5.0, 95.0)
 	out.append({"type": "dodge", "label": "Dodge roll", "cost": dodge_cost, "ok": def.atb >= dodge_cost, "chance": pct})
 	if def.kind == "beast" or (R.working_arms(def) > 0 and (R.empty_hands(def) or R.has_sword(def))):
 		out.append({"type": "block", "label": "Block", "cost": block_cost, "ok": def.atb >= block_cost})
@@ -631,6 +633,7 @@ func resolve(a: Dictionary, r: Dictionary) -> void:
 func _finish(a: Dictionary, hit: bool) -> void:
 	if flow != null and a.has("tags"):
 		flow.finished(a, hit)
+		flow.saw(a["att"], a["def"], a.get("tech"))
 
 ## The odds the aiming screen shows and the blow rolls on: aim, plus what the situation adds.
 func odds(att, def, part, kind: String, tech = null, tags: Array = []) -> Dictionary:

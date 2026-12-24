@@ -9,6 +9,11 @@ extends RefCounted
 
 ## The rows of the builder, in the order they read.
 const PARTS := ["feet", "hands", "scene", "voice"]
+## Plain fights (what the game plays): techniques, openings and injuries, without tricks, footwork
+## choices, built responses or feints. A technique thrown again is one the foe has now seen.
+const STALE_DMG := 0.2        # damage lost for each earlier use on the same foe in this fight
+const STALE_DODGE := 15.0     # and how much easier it gets to slip
+const STALE_MEMORY := 2      # only your last two techniques on a foe count, so rotating three costs nothing
 const HABIT := 6.0            # lost from the odds each time somebody leans on the same feet or hands again
 const FEINT_COST := 12.0      # qi, on top of the technique
 const FEINT_DMG := 0.75       # what is left of a blow after half of it went into lying
@@ -43,6 +48,8 @@ var arena
 var moments: Array = []      # {weight, text, actors, minute}: what people will retell
 var watchers: Array = []     # disciples looking on (live fights): they learn too
 var season_seed := 0
+var plain := false
+var shown := {}              # "attacker|defender" -> ids of the last techniques thrown
 
 
 func _init(battle, ground) -> void:
@@ -544,6 +551,21 @@ func armed_techs(f) -> Array:
 	return out
 
 
+## How many of the attacker's last two techniques on this defender were this one.
+func stale(att, def, t) -> int:
+	if not plain or t == null or def == null:
+		return 0
+	return shown.get("%d|%d" % [att.id, def.id], []).count(str(t.id))
+
+
+func saw(att, def, t) -> void:
+	if plain and t != null and def != null:
+		var last: Array = shown.get_or_add("%d|%d" % [att.id, def.id], [])
+		last.append(str(t.id))
+		while last.size() > STALE_MEMORY:
+			last.pop_front()
+
+
 ## Extra choices for the turn menu, beside the plain ones.
 func offers(f) -> Array:
 	var out: Array = []
@@ -555,7 +577,7 @@ func offers(f) -> Array:
 		var terms: bool = b.terms_block("sword" if t.blade else "kungfu")
 		out.append({"type": "tech", "id": t.id, "tech": t, "label": t.name, "hz": t.hz, "cost": t.cost,
 			"ok": f.atb >= need and no == "", "why": no if no != "" else "Fill your bar first", "hint": Tech.describe(t), "dishonour": terms})
-	for foe in b.foes(f):
+	for foe in (b.foes(f) if not plain else []):
 		var fx := facts(f, foe)
 		var fill := _fill(f, foe)
 		for t in Data.rows("tricks", "tricks"):
@@ -570,7 +592,7 @@ func offers(f) -> Array:
 				continue
 			out.append({"type": "trick", "id": t.id, "label": words(t.name, f, foe, fill), "hz": t.hz, "cost": float(t.cost),
 				"ok": f.atb >= float(t.cost), "why": "Not enough qi", "targets": [foe], "chance": trick_odds(f, foe, t), "dirty": t.has("dirty")})
-	for p in places(f):
+	for p in (places(f) if not plain else []):
 		out.append({"type": "move", "id": p.id, "label": p.label, "cost": p.cost, "ok": f.atb >= p.cost, "why": "Too far for now", "to": p.to})
 	return out
 
@@ -1321,6 +1343,7 @@ func dmg_mult(att, def, part, a: Dictionary) -> float:
 		x *= FEINT_DMG
 	if t != null:
 		x *= float(t.dmg)
+		x *= 1.0 - STALE_DMG * stale(att, def, t)
 		if t.get("soft", false):
 			x /= maxf(0.1, hide(att, def, part))
 		if float(Data.row("qi", t.qi).get("do", {}).get("pierce", 0)) > 0.0 and def.kind == "beast":
@@ -1497,7 +1520,7 @@ func dodge_bonus(def, a: Dictionary) -> float:
 
 func answers(def, a: Dictionary) -> Array:
 	var out: Array = []
-	if def.kind == "beast":
+	if plain or def.kind == "beast":
 		return out
 	var fx := facts(def, a.att, a)
 	var fill := _fill(def, a.att)
@@ -1603,7 +1626,7 @@ func disguise(a: Dictionary, wanted = null) -> void:
 	var att = a.att
 	a.feint = false
 	a.cue = false
-	if a.get("tech") == null or a.area or att.kind == "beast" or a.def.kind == "beast" or a.tech.get("strike", "") == "":
+	if plain or a.get("tech") == null or a.area or att.kind == "beast" or a.def.kind == "beast" or a.tech.get("strike", "") == "":
 		return
 	a.feint = bool(wanted) if wanted != null else b.rng.randf() < feint_chance(att, a.def)
 	if a.feint and att.atb - FEINT_COST < DEBT:
@@ -1702,6 +1725,7 @@ func ai_choice(f, foe) -> Dictionary:
 			continue
 		var w := 1.2 * float(t.dmg) * 100.0 / cost + float(t.get("root", Data.row("strikes", t.strike).get("root", 0))) * 0.01
 		w /= 1.0 + 1.0 * int(f.tried.get(t.id, 0))
+		w *= 1.0 - STALE_DMG * stale(f, foe, t)
 		w *= 1.0 + 0.15 * (int(t.get("tier", 1)) - 1)
 		w *= 1.0 + 0.5 * awake(t, fx).size()       # they wait for the rain, too
 		if foe.flaws.has(t.id):
@@ -1711,7 +1735,7 @@ func ai_choice(f, foe) -> Dictionary:
 			w *= 1.0 + 0.5 * known.grade
 		choices.append([w * 1.4, {"type": "tech", "tech": t, "id": t.id, "target": foe, "part": ai_part(f, foe, aim, known)}])
 	var dirty_ok: bool = f.who == null or not f.who.has_method("tv") or f.who.tv("honesty") < 0.55
-	for t in Data.rows("tricks", "tricks"):
+	for t in (Data.rows("tricks", "tricks") if not plain else []):
 		if f.atb < float(t.cost) or not can_trick(f, t, fx) or (t.has("dirty") and not dirty_ok):
 			continue
 		if known != null and known.grade >= 2 and float(t["do"].get("dmg", 0)) <= 0.0:
@@ -1719,7 +1743,8 @@ func ai_choice(f, foe) -> Dictionary:
 		var w: float = float(t.ai) * trick_odds(f, foe, t) / 100.0 * (0.32 if b.mode == "hunt" else 0.5)
 		w /= 1.0 + 1.5 * int(f.used.get(t.id, 0))
 		choices.append([w, {"type": "trick", "id": t.id, "target": foe}])
-	choices.append_array(_walks(f, foe, fx))
+	if not plain:
+		choices.append_array(_walks(f, foe, fx))
 	if choices.is_empty():
 		return {}
 	var total := 0.6
