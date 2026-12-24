@@ -24,6 +24,7 @@ uniform float roughness_value = 0.85;
 uniform vec3 focus = vec3(0.0, -100.0, 0.0);   // y below -50: no line-of-sight test
 uniform vec3 camera_pos = vec3(0.0);
 uniform float sight_width = 2.6;               // tiles either side of the line of sight
+uniform float clear_depth = 0.0;               // a fight is shown: nothing nearer the camera than this hides it
 
 varying float v_fade;   // 0 solid .. 1 faded to ghost
 varying float v_hide;   // 1: gone (right by a low camera)
@@ -84,6 +85,10 @@ float bayer4(vec2 p) {
 }
 
 void fragment() {
+	// VERTEX.z is how far in front of the camera this bit of wall is (negative).
+	if (clear_depth > 0.0 && v_y > solid_height + 0.01 && -VERTEX.z < clear_depth - 0.9 * bayer4(FRAGCOORD.xy)) {
+		discard;
+	}
 	if (v_y > solid_height + 0.01 && (v_fade > 0.001 || v_hide > 0.001)) {
 		float opacity = mix(1.0, ghost, clamp(v_fade, 0.0, 1.0)) * (1.0 - clamp(v_hide, 0.0, 1.0));
 		if (opacity < bayer4(FRAGCOORD.xy)) {
