@@ -1577,6 +1577,8 @@ func _ghost_month(mod: float) -> void:
 
 
 func _haunt() -> void:
+	if sim.cast.is_empty():
+		return   # nobody left to haunt
 	var kind: int = rng.randi_range(0, 3)
 	match kind:
 		0:
