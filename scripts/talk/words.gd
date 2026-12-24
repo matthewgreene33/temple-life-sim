@@ -7,6 +7,7 @@ const Learning = preload("res://scripts/kungfu/learning.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const PAST := ["Saw", "Was", "Got", "Lost", "Beat", "Took", "Set", "Put", "Swear", "Went", "Woke", "Found", "Told", "Heard", "Had", "Stood", "Dreamt", "Became", "Fell", "Kept", "Won", "Gave", "Made", "Ate", "Fought", "Cannot", "Caught", "Spent", "Wrote", "Read", "Began", "Ran", "Hid", "Sat", "Slept", "Built", "Left", "Met", "Rubbed", "Tended"]
+const GRAVE := ["accuse", "interrogate", "confess", "judge", "warn", "threaten"]
 const TONES := ["polite", "warm", "blunt"]
 
 var sim
@@ -333,10 +334,24 @@ func idea(d: Dictionary, sp, li, tone := 0, owner = null) -> String:
 	return text
 
 
+## Jokes and flourishes are for people who like them, and never for a crime, a secret or an answer
+## somebody is waiting for. Everybody else says it plainly.
+func _playful(d: Dictionary, sp) -> bool:
+	if sp == null or d.has("re") or d.get("secret", false) or d.i in GRAVE or d.has("harm"):
+		return false
+	for part in ["claim", "wrong", "danger", "mydeed"]:
+		if d.has(part) and d[part].get("p", d[part].get("f", "")) in ["did", "claim"]:
+			return false
+	return sp.tv("humour") + sp.tv("imagination") > 1.0
+
+
 func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 	var it: Dictionary = Data.file("words").lines[d.i]
 	var rows: Array = it.get(TONES[tone], [])
-	if d.i in ["greet"]:
+	if d.i == "story":
+		# Nobody passes off an invention, or somebody else's story, as something that happened to them.
+		rows = it.made if d.memory.get("made", false) and not d.has("heard") else (it.heard if d.has("heard") or not d.memory.has("text") else it[""])
+	elif d.i in ["greet"]:
 		rows = it[d.get("warmth", "plain")]
 	elif d.i == "reject":
 		rows = it[d.get("how_gently", "plain")]
@@ -363,7 +378,12 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it.get("", it.values().front())
 	elif it.has("") and posmod(hash([sp.id if sp != null else 0, d.i, sim.day()]), 3) == 0:
 		rows = it[""]
-	var text := _pick(rows, [sp.id if sp != null else 0, li.id if li != null else 0, d.i, str(d.get("claim", d.get("act", d.get("for", ""))))])
+	if _playful(d, sp):
+		for key in it:
+			if it[key] == rows and it.has(key + "~play"):
+				rows = rows + it[key + "~play"]
+				break
+	var text := _pick(rows, [sp.id if sp != null else 0, li.id if li != null else 0, d.i, JSON.stringify(d.get("claim", d.get("act", d.get("for", ""))))])   # as text, 3 and 3.0 are one person
 	text = _fill(text, d, sp, li)
 	if d.i == "request" and d.act.a == "favour" and str(d.act.f.get("ask", "")) != "":
 		text = str(d.act.f.ask)   # somebody asking the player a favour says it in their own way

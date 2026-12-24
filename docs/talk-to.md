@@ -112,6 +112,7 @@ Saves replay the player's input. Each spoken line is stored in the journal, and 
 - **A new kind of event:** add a row to `events`, and call `conversations.news.happened()` where it happens.
 
 - **A new phrasing:** add it to `words.json`, under `lines` for an intent, or under `also` for a small fixed phrase. `*` stands for the part that changes. The phrase unsaid for the longest is picked, so more rows mean fewer repeats.
+- **A joke or a flourish:** put it in a `~play` list, such as `plain~play`. Only playful people use those, and never about a crime, in a secret or as an answer.
 - **A new piece:** add a row to the right list in `pieces.json`.
 - **A new plan:** add a row to `plans`. Give it `do`, `bad` if the Elders would mind, and `you` and `me` if the two have different parts. A new `do` needs a plan and an ending in `ventures.gd`.
 - **A new quick answer:** add it to `replies.json`, then name it in an intent's `replies`.
