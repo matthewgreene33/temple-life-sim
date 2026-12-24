@@ -35,3 +35,30 @@ func test_a_question_starts_from_the_page_without_ending_the_talk() -> void:
 	assert_false(s.ui.people.visible)
 	assert_false(c.active.is_empty(), "still talking")
 	assert_eq(s.mode._conversation_panel.line.ideas[0].topic.who, friend.id)
+
+
+func test_a_talk_opened_before_the_first_frame_shows_the_real_portrait() -> void:
+	assert_true(n._art == null, "nothing has been drawn yet")
+	talk()
+	s.mode.show_conversation()
+	assert_eq(s.mode._conversation_panel._portrait.subject, n)
+	assert_not_null(n.get_portrait("calm"), "not the plain stand-in")
+
+
+func test_something_that_happened_has_its_own_way_in() -> void:
+	c.news.events.clear()
+	c.news.happened("fire", [], p.tile)
+	talk()
+	s.mode.show_conversation()
+	var panel = s.mode._conversation_panel
+	panel.group = panel.NEWS
+	panel._start_news({"event": 0}, "tell")
+	assert_eq(c.problem(panel.line, n), "", "one tap makes a whole sentence")
+	panel._fill_builder()
+	assert_eq(c.small.events(p, n).size(), 1)
+	panel._start_news({"event": 0}, "ask")
+	assert_eq(c.problem(panel.line, n), "")
+	assert_eq(panel._news_way(panel.line.ideas[0]), "ask")
+	panel._start_news({"event": 0}, "opinion")
+	panel._fill_builder()
+	assert_true(c.problem(panel.line, n) != "", "an opinion is theirs to choose")

@@ -1501,12 +1501,12 @@
   },
   {
    "id": "fainted",
-   "label": "{who} saw it and fainted",
+   "label": "… saw it and fainted",
    "words": "{who} saw it and fainted."
   },
   {
    "id": "saved",
-   "label": "{who} came to help and made it worse",
+   "label": "… came to help and made it worse",
    "words": "{who} came to help and made it worse."
   },
   {

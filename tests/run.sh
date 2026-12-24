@@ -31,8 +31,25 @@ echo "== Boot the main scene for 600 frames"
 timeout 300 "$GODOT" --headless --path . --quit-after 600 2>&1 | tee -a "$LOG" || status=1
 
 echo "== Tests"
-timeout 4200 "$GODOT" --headless --path . -s res://tests/run_tests.gd -- "$@" 2>&1 | tee -a "$LOG"
-[ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+# One process per core, each with its own user:// folder. One after another the tests take over an hour.
+SHARDS="${TEST_SHARDS:-$(nproc)}"
+[ $# -eq 0 ] || SHARDS=1
+DIR="$(mktemp -d)"
+pids=()
+for ((i = 0; i < SHARDS; i++)); do
+  mkdir -p "$DIR/$i"
+  (
+    set -o pipefail
+    XDG_DATA_HOME="$DIR/$i" timeout 4200 "$GODOT" --headless --path . -s res://tests/run_tests.gd -- --shard=$i/$SHARDS "$@" 2>&1 | tee "$DIR/$i.log"
+    code=$?
+    [ $code -ne 124 ] || echo "TIMED OUT: test shard $i of $SHARDS did not finish in 70 minutes"
+    exit $code
+  ) &
+  pids+=($!)
+done
+for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+cat "$DIR"/*.log >> "$LOG"
+rm -rf "$DIR"
 
 if grep -qE 'SCRIPT ERROR|^ERROR:|Parse Error|Failed to load script' "$LOG"; then
   echo

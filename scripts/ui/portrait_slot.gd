@@ -16,6 +16,8 @@ func _ready() -> void:
 func set_subject(d, hide_face := false) -> void:
 	subject = d
 	silhouette = hide_face
+	if d != null and d.has_method("ensure_art"):   # a talk can open before their first frame, as when a save is loaded
+		d.ensure_art()
 	queue_redraw()
 
 

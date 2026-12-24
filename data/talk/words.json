@@ -14,6 +14,7 @@
     "If it is not a bother. {topic}",
     "I hope this is not rude. {topic}",
     "May I ask? {topic}",
+    "A question has been following me. {topic}",
     "You do not have to answer. {topic}"
    ],
    "warm": [
@@ -27,13 +28,8 @@
    "blunt": [
     "{topic} Speak plainly.",
     "Short question, short answer. {topic}",
+    "{topic} Do not decorate it.",
     "Tell me now. {topic}"
-   ],
-   "polite~play": [
-    "A question has been following me. {topic}"
-   ],
-   "blunt~play": [
-    "{topic} Do not decorate it."
    ]
   },
   "check": {
@@ -46,9 +42,7 @@
    ],
    "blunt": [
     "Yes or no. {claim.cap}?",
-    "{claim.cap}. True or not?"
-   ],
-   "blunt~play": [
+    "{claim.cap}. True or not?",
     "Do not dance around it. {claim.cap}?"
    ]
   },
@@ -56,23 +50,18 @@
    "": [
     "What would you do in my shoes? {problem.cap}.",
     "I need wise head. {problem.cap}. What to do?",
-    "You see things clearly. {problem.cap}. Which way do I walk?"
-   ],
-   "~play": [
     "Lend me your head for one minute. {problem.cap}. What do I do?",
-    "I thought about it until my ears were hot. {problem.cap}. What would you do?"
+    "I thought about it until my ears were hot. {problem.cap}. What would you do?",
+    "You see things clearly. {problem.cap}. Which way do I walk?"
    ]
   },
   "interrogate": {
    "": [
     "Look at me. {claim.cap}. Is it so?",
     "I ask one time only. {claim.cap}?",
+    "Do not look at the door. {claim.cap}. Yes?",
     "I already know half. {claim.cap}. Now you tell me the rest.",
-    "Breathe, then answer. {claim.cap}?",
-    "I want the truth. {claim.cap}. Is it so?"
-   ],
-   "~play": [
-    "Do not look at the door. {claim.cap}. Yes?"
+    "Breathe, then answer. {claim.cap}?"
    ]
   },
   "inform": {
@@ -87,11 +76,13 @@
     "The whole kitchen is talking. {claim.cap}.",
     "Here is some news. {claim.cap}.",
     "I thought you should hear it from me. {claim.cap}.",
-    "Now this is interesting. {claim.cap}."
+    "Now this is interesting. {claim.cap}.",
+    "Put down the bucket and hear this. {claim.cap}."
    ],
    "secret": [
     "Come closer, I tell you. {claim.cap}.",
     "Not so loud. {claim.cap}.",
+    "The walls have ears, so I whisper. {claim.cap}.",
     "I should not say this. {claim.cap}.",
     "Lean in. {claim.cap}.",
     "You did not hear it from me. {claim.cap}."
@@ -102,12 +93,6 @@
     "Truth be told, {claim}.",
     "If you want to know, {claim}.",
     "I will tell you something. {claim.cap}."
-   ],
-   "news~play": [
-    "Put down the bucket and hear this. {claim.cap}."
-   ],
-   "secret~play": [
-    "The walls have ears, so I whisper. {claim.cap}."
    ]
   },
   "warn": {
@@ -116,29 +101,21 @@
     "Listen, this is not a joke. {danger.cap}.",
     "I say this for your own good. {danger.cap}.",
     "Keep your eyes open. {danger.cap}.",
-    "I think you should know this. {danger.cap}."
+    "My left ear is itching, and it is never wrong. {danger.cap}."
    ],
    "blunt": [
     "Danger. {danger.cap}.",
     "Wake up. {danger.cap}.",
-    "Listen to me. {danger.cap}."
-   ],
-   "~play": [
-    "My left ear is itching, and it is never wrong. {danger.cap}."
-   ],
-   "blunt~play": [
     "No time for tea. {danger.cap}."
    ]
   },
   "teach": {
    "": [
     "Come, I show you {skill}.",
+    "Watch my feet, not my face. I teach you {skill}.",
     "Give me one hour and I give you {skill}.",
     "Stand here. No, here. Today we do {skill}.",
     "I was also bad at it once. Let me show you {skill}."
-   ],
-   "~play": [
-    "Watch my feet, not my face. I teach you {skill}."
    ]
   },
   "request": {
@@ -152,6 +129,7 @@
     "Could I trouble you? Please {act}.",
     "I hope I do not ask too much. Please {act}.",
     "If your hands are free, please {act}.",
+    "I bow first, then I ask. Please {act}.",
     "Would you be so kind and {act}?",
     "Only if it is no trouble. Please {act}."
    ],
@@ -165,9 +143,6 @@
     "{act.cap}.",
     "I need you to {act}.",
     "No long speech. {act.cap}."
-   ],
-   "polite~play": [
-    "I bow first, then I ask. Please {act}."
    ]
   },
   "order": {
@@ -175,7 +150,7 @@
     "{act.cap}. This is an order.",
     "You will {act}.",
     "The matter is decided. {act.cap}.",
-    "I need you to {act}. This is an order."
+    "{act.cap}. The temple does not run on wishes."
    ],
    "warm": [
     "Go on now, {act}.",
@@ -185,12 +160,6 @@
    "blunt": [
     "{act.cap}. Now. I will not say it two times.",
     "Why are you still standing here? {act.cap}.",
-    "{act.cap}. Do it now."
-   ],
-   "~play": [
-    "{act.cap}. The temple does not run on wishes."
-   ],
-   "blunt~play": [
     "{act.cap}. Feet first, questions later."
    ]
   },
@@ -207,12 +176,9 @@
    "": [
     "Please, I beg. {act.cap}.",
     "Have mercy on a small person. {act.cap}.",
+    "I am on my knees, look. {act.cap}.",
     "I ask with both hands empty. {act.cap}.",
-    "If you ever had pity for anything, {act}.",
-    "Please. I have nobody else to ask. {act.cap}."
-   ],
-   "~play": [
-    "I am on my knees, look. {act.cap}."
+    "If you ever had pity for anything, {act}."
    ]
   },
   "offer": {
@@ -232,19 +198,15 @@
   "bargain": {
    "": [
     "I {give}, and you {get}. Fair?",
-    "Let us both leave smiling. I {give}, and you {get}.",
-    "What if I {give}, and you {get}?",
-    "I can {give}, if you {get}."
+    "Let us be merchants. I {give}. You {get}.",
+    "One hand wash the other. I {give}. You {get}.",
+    "Here is a fair scale. I {give}, you {get}.",
+    "Let us both leave smiling. I {give}, and you {get}."
    ],
    "blunt": [
     "I {give}. You {get}. Deal.",
     "No haggling. I {give}, you {get}.",
     "Simple trade. I {give}. You {get}."
-   ],
-   "~play": [
-    "Let us be merchants. I {give}. You {get}.",
-    "One hand wash the other. I {give}. You {get}.",
-    "Here is a fair scale. I {give}, you {get}."
    ]
   },
   "promise": {
@@ -253,9 +215,6 @@
     "I promise to {give}.",
     "You can count on it. I will {give}.",
     "Hold me to this. I will {give}.",
-    "I give you my word. I will {give}."
-   ],
-   "~play": [
     "If I forget, kick me. I will {give}."
    ]
   },
@@ -263,11 +222,8 @@
    "": [
     "I swear on {swear_on}, I will {give}.",
     "May {swear_on} hear me. I will {give}.",
-    "{swear_on.cap} is my witness. I will {give}.",
-    "I swear it on {swear_on}. I will {give}."
-   ],
-   "~play": [
-    "By {swear_on}, I will {give}. If not, let my rice always be burnt."
+    "By {swear_on}, I will {give}. If not, let my rice always be burnt.",
+    "{swear_on.cap} is my witness. I will {give}."
    ]
   },
   "accept": {
@@ -294,7 +250,9 @@
    "warm": [
     "Yes! Of course, yes.",
     "For you, always.",
-    "Ha! I was hoping you would say that."
+    "Ha! I was hoping you would say that.",
+    "Yes, yes, a hundred times yes.",
+    "Happily! My feet are already moving."
    ],
    "blunt": [
     "Fine.",
@@ -302,10 +260,6 @@
     "Yes. Next.",
     "If I must.",
     "Done."
-   ],
-   "warm~play": [
-    "Yes, yes, a hundred times yes.",
-    "Happily! My feet are already moving."
    ]
   },
   "refuse": {
@@ -321,39 +275,28 @@
     "Sorry, sorry. No.",
     "Forgive me, but no.",
     "It shames me to say it, but no.",
+    "Please ask somebody luckier. No.",
     "With respect, no."
    ],
    "warm": [
     "Ah, friend, not this time.",
     "I wish I could, friend. No.",
     "Do not look at me like that. No.",
-    "I am sorry, friend. I cannot."
+    "Ask me another day, and with cake."
    ],
    "blunt": [
     "No. Do not ask again.",
     "Never.",
+    "No, and the answer will not grow.",
     "Absolutely not.",
     "Are you joking? No."
    ],
    "private": [
     "I would rather not say.",
     "That stays with me.",
+    "Some doors stay closed.",
     "Ask me something easier.",
-    "That one I keep for myself.",
-    "I do not want to talk about that.",
-    "That is private."
-   ],
-   "polite~play": [
-    "Please ask somebody luckier. No."
-   ],
-   "warm~play": [
-    "Ask me another day, and with cake."
-   ],
-   "blunt~play": [
-    "No, and the answer will not grow."
-   ],
-   "private~play": [
-    "Some doors stay closed."
+    "That one I keep for myself."
    ]
   },
   "greet": {
@@ -362,9 +305,9 @@
     "{you}! The day is better now.",
     "{you}! I was just thinking about you.",
     "There you are, {you}!",
+    "{you}, my friend! Come, stand in the sun.",
     "Look who it is! {you}!",
-    "{you}! You look well. Did you sleep?",
-    "{you}! It is good to see you."
+    "{you}! You look well. Did you sleep?"
    ],
    "plain": [
     "Good day, {you}.",
@@ -373,25 +316,17 @@
     "{you}. A fine day for it.",
     "Greetings, {you}.",
     "Ah, {you}.",
-    "{you}, good to see you."
+    "{you}, good to see you.",
+    "May your bowl be full, {you}.",
+    "Hello, {you}. The mountain is still here, I see."
    ],
    "cold": [
     "{you}.",
     "Hm. It is you.",
     "Oh. {you}.",
+    "{you}. I did not see you. I was happy.",
     "So. {you}.",
-    "You again, {you}.",
-    "{you}. What is it?"
-   ],
-   "warm~play": [
-    "{you}, my friend! Come, stand in the sun."
-   ],
-   "plain~play": [
-    "May your bowl be full, {you}.",
-    "Hello, {you}. The mountain is still here, I see."
-   ],
-   "cold~play": [
-    "{you}. I did not see you. I was happy."
+    "You again, {you}."
    ]
   },
   "introduce": {
@@ -410,27 +345,19 @@
     "Let me say it before I get shy. {for}",
     "{for} Not everybody would.",
     "{for} People notice, you know.",
-    "Do not let it go to your head. {for}",
-    "I say this once. {for}",
-    "I wanted to tell you. {for}"
-   ],
-   "~play": [
     "I was telling the cat about you. {for}",
-    "This has been on my tongue all day. {for}"
+    "This has been on my tongue all day. {for}",
+    "Do not let it go to your head. {for}",
+    "I say this once. {for}"
    ]
   },
   "encourage": {
    "": [
+    "{trouble.cap}, but the mountain also began as small stone.",
+    "{trouble.cap}? You will manage. I bet my breakfast on it.",
     "{trouble.cap}, yes. But you are still standing, and that is most of kung fu.",
     "{trouble.cap}. Good. Now it can only go up.",
-    "{trouble.cap}, and tomorrow it will be smaller. I have seen it many times.",
-    "{trouble.cap}. You have got through worse.",
-    "{trouble.cap}. Give it time. I will help if I can.",
-    "{trouble.cap}. You are doing better than you think."
-   ],
-   "~play": [
-    "{trouble.cap}, but the mountain also began as small stone.",
-    "{trouble.cap}? You will manage. I bet my breakfast on it."
+    "{trouble.cap}, and tomorrow it will be smaller. I have seen it many times."
    ]
   },
   "tease": {
@@ -448,15 +375,13 @@
     "I do not forget. {for}",
     "Many thanks. {for}",
     "I am in your debt. {for}",
+    "My grandmother would bow to you. {for}",
     "{for} I thank you for it.",
     "I will remember this. {for}",
     "Thank you, truly. {for}",
     "{for} I will not forget it.",
     "I came to thank you. {for}",
     "My mother taught me to say it properly: thank you. {for}"
-   ],
-   "~play": [
-    "My grandmother would bow to you. {for}"
    ]
   },
   "apologize": {
@@ -475,29 +400,21 @@
   },
   "forgive": {
    "": [
-    "It is finished. {wrong} I forgive it.",
-    "{wrong} I am tired of being angry about it.",
-    "{wrong} We say no more about it.",
-    "{wrong} I forgive you.",
-    "{wrong} It is all right now."
-   ],
-   "~play": [
     "{wrong} I put it down now, like heavy bucket.",
-    "{wrong} But it is an old leaf now. Let the wind have it."
+    "It is finished. {wrong} I forgive it.",
+    "{wrong} But it is an old leaf now. Let the wind have it.",
+    "{wrong} I am tired of being angry about it.",
+    "{wrong} We say no more about it."
    ]
   },
   "comfort": {
    "": [
     "{trouble.cap}. I am here. Sit.",
-    "{trouble.cap}. Do not say anything. I sit here with you.",
-    "{trouble.cap}. Lean on me a while.",
-    "{trouble.cap}. I am sorry. Do you want to talk about it?",
-    "{trouble.cap}. That is hard. I will stay a while."
-   ],
-   "~play": [
     "{trouble.cap}. Even winter get tired and go home.",
+    "{trouble.cap}. Do not say anything. I sit here with you.",
     "{trouble.cap}, I can see it. Cry if you want, the floor need washing anyway.",
-    "{trouble.cap}. It will pass. Everything pass, even the cook’s stew."
+    "{trouble.cap}. It will pass. Everything pass, even the cook’s stew.",
+    "{trouble.cap}. Lean on me a while."
    ]
   },
   "goodbye": {
@@ -505,19 +422,15 @@
     "I go now. Walk slowly.",
     "Until next time.",
     "I must go. Stay warm.",
+    "That is enough talking for my mouth. Goodbye.",
     "Go well.",
-    "We talk again.",
-    "I have to go. Goodbye.",
-    "Goodbye. Take care."
+    "My feet are calling. Goodbye.",
+    "We talk again."
    ],
    "meet": [
     "I go now. {meet_again}",
     "I leave you now. {meet_again}",
     "Enough for today. {meet_again}"
-   ],
-   "~play": [
-    "That is enough talking for my mouth. Goodbye.",
-    "My feet are calling. Goodbye."
    ]
   },
   "mock": {
@@ -541,27 +454,21 @@
   "blame": {
    "": [
     "This is your fault. {wrong}",
+    "{wrong} Do not look at the ceiling, I am speaking to you.",
     "{wrong} Did you think I would forget?",
     "{wrong} And you still smile at me.",
+    "I have a bone to pick. {wrong}",
     "{wrong} I want to hear you say something about it.",
-    "Let us not pretend. {wrong}",
-    "{wrong} Why did you do it?"
-   ],
-   "~play": [
-    "{wrong} Do not look at the ceiling, I am speaking to you.",
-    "I have a bone to pick. {wrong}"
+    "Let us not pretend. {wrong}"
    ]
   },
   "boundary": {
    "": [
     "Enough. Stop {stop}.",
     "I say this one time. No more {stop}.",
+    "Here is a line on the floor. No more {stop}.",
     "I am asking you clearly. Stop {stop}.",
-    "I have been patient. It is finished. Stop {stop}.",
-    "Please stop {stop}. I mean it."
-   ],
-   "~play": [
-    "Here is a line on the floor. No more {stop}."
+    "I have been patient. It is finished. Stop {stop}."
    ]
   },
   "challenge": {
@@ -569,9 +476,6 @@
     "I challenge you to {contest}. For {stakes}.",
     "You and me. {contest.cap}. We play for {stakes}.",
     "Let us see who is better. {contest.cap}, for {stakes}.",
-    "Do you want to try {contest} with me? For {stakes}."
-   ],
-   "~play": [
     "Your mouth is quick. Are your feet? {contest.cap}, for {stakes}."
    ]
   },
@@ -608,10 +512,10 @@
   },
   "reject": {
    "gentle": [
+    "You are good person. My heart is walking another road.",
     "I am honoured. But no.",
     "You honour me, and I must say no. Please stay my friend.",
-    "Your words are beautiful. They belong to somebody else.",
-    "You are a good person, but I do not feel the same."
+    "Your words are beautiful. They belong to somebody else."
    ],
    "plain": [
     "I do not feel this. Sorry.",
@@ -619,16 +523,9 @@
     "No. I would be lying if I said yes."
    ],
    "cold": [
-    "Put that idea back where you found it.",
-    "No. Do not ask me this again.",
-    "No. I do not want that."
-   ],
-   "gentle~play": [
-    "You are good person. My heart is walking another road."
-   ],
-   "cold~play": [
     "No. Never. Not in ten thousand years.",
-    "I would sooner marry the broom."
+    "I would sooner marry the broom.",
+    "Put that idea back where you found it."
    ]
   },
   "share": {
@@ -646,12 +543,9 @@
     "I am tired of it. {about_say}",
     "Somebody should say it. {about_say}",
     "I will say it once and then I will say it again. {about_say}",
+    "Heaven give me patience. {about_say}",
     "Do you know what bothers me? {about_say}",
-    "I am not one to complain. {about_say}",
-    "It is not fair. {about_say}"
-   ],
-   "~play": [
-    "Heaven give me patience. {about_say}"
+    "I am not one to complain. {about_say}"
    ]
   },
   "boast": {
@@ -660,22 +554,17 @@
     "Did you hear? {mine.cap}.",
     "I do not like to brag, but {mine}.",
     "Write this down somewhere. {mine.cap}.",
+    "{mine.cap}. Songs have been written about less.",
     "Ask anybody. {mine.cap}."
-   ],
-   "~play": [
-    "{mine.cap}. Songs have been written about less."
    ]
   },
   "confess": {
    "": [
     "I must say it. {mydeed.cap}.",
+    "It is sitting in my stomach like stone. {mydeed.cap}.",
     "I cannot sleep with this. {mydeed.cap}.",
     "Be angry if you want, but hear me. {mydeed.cap}.",
-    "Better you hear it from my own mouth. {mydeed.cap}.",
-    "I did something wrong. {mydeed.cap}."
-   ],
-   "~play": [
-    "It is sitting in my stomach like stone. {mydeed.cap}."
+    "Better you hear it from my own mouth. {mydeed.cap}."
    ]
   },
   "accuse": {
@@ -707,11 +596,8 @@
     "Not true. {deny}",
     "No, no, no. {deny}",
     "You have the wrong person. {deny}",
-    "Who told you this? {deny}",
-    "That is not what happened. {deny}"
-   ],
-   "~play": [
-    "May the soup choke me if I lie. {deny}"
+    "May the soup choke me if I lie. {deny}",
+    "Who told you this? {deny}"
    ]
   },
   "justify": {
@@ -734,20 +620,21 @@
   "story": {
    "": [
     "I tell you a story. {memory}",
+    "This one is true. {memory}",
     "Did I ever tell you? {memory}",
     "{memory} I still think about it.",
     "Not many people know this. {memory}",
     "Sit, this is a good one. {memory}",
     "When I cannot sleep I remember this. {memory}",
-    "You will not believe me. {memory}",
-    "This happened to me. {memory}"
+    "You will not believe me. {memory}"
    ],
    "made": [
     "I made this one up. {memory}",
-    "This never happened, but listen. {memory}",
-    "Here is a tall tale. {memory}",
-    "Do not believe a word of this. {memory}",
-    "A story, not the truth. {memory}"
+    "This never happened, but sit down, it is good. {memory}",
+    "Not one word of this is true, so listen carefully. {memory}",
+    "My own head invented this, and my head is proud. {memory}",
+    "This is a lie, but a beautiful one. {memory}",
+    "Nobody lived this. I checked. {memory}"
    ],
    "heard": [
     "{memory}",
@@ -774,9 +661,6 @@
     "Brothers! Sisters! Let us {cause}!",
     "Who is with me? We {cause}!",
     "Put down the brooms! We {cause}!",
-    "We can do this together. Let us {cause}!"
-   ],
-   "~play": [
     "Are we mice or disciples? Let us {cause}!"
    ]
   },
@@ -784,15 +668,13 @@
    "": [
     "Speak low. We {plan}.{who_does}{meet_at}",
     "I have a plan. We {plan}.{who_does}{meet_at}",
-    "Nobody is listening? Good. We {plan}.{who_does}{meet_at}"
+    "Nobody is listening? Good. We {plan}.{who_does}{meet_at}",
+    "It came to me during prayers. We {plan}.{who_does}{meet_at}"
    ],
    "kind": [
     "I have an idea. We {plan}.{who_does}{meet_at}",
     "Help me with something. We {plan}.{who_does}{meet_at}",
     "Two is better than one. We {plan}.{who_does}{meet_at}"
-   ],
-   "~play": [
-    "It came to me during prayers. We {plan}.{who_does}{meet_at}"
    ]
   },
   "vote": {
@@ -816,12 +698,9 @@
   "change": {
    "": [
     "Anyway. {topic}",
+    "Look, a bird. Also: {topic}",
     "That remind me of something. {topic}",
-    "Let us talk about anything else. {topic}",
-    "Can we talk about something else? {topic}"
-   ],
-   "~play": [
-    "Look, a bird. Also: {topic}"
+    "Let us talk about anything else. {topic}"
    ]
   },
   "gesture": {
@@ -841,12 +720,10 @@
    "open": [
     "{think}.",
     "You know what I think? {think}.",
+    "I was sweeping, and it came to me. {think}.",
     "Can I tell you something? {think}.",
     "I have thought about this for days. {think}.",
     "{think}. That is what I think."
-   ],
-   "open~play": [
-    "I was sweeping, and it came to me. {think}."
    ]
   },
   "would": {
@@ -1434,5 +1311,16 @@
    "What does your head say when the lamp is out?",
    "Is it the snoring, or is it something else?"
   ]
+ },
+ "plain": {
+  "{who} think the food here is a punishment": "{who} do not like the food here",
+  "{who} think the food here is good": "{who} like the food here",
+  "{who} do not know yet what {who} want": "{who} do not know yet what to do this Season",
+  "{who} go to finish the work after this": "{who} still have chores to do after this",
+  "{who} have nothing to do after this": "{who} have no plans after this",
+  "{who} slept enough": "{who} slept well",
+  "{who} walked about in the night": "{who} went out in the night",
+  "{who} still have work to do": "{who} still have chores to do",
+  "{who} {is} sick and need you to look": "{who} {is} sick and should be looked at"
  }
 }

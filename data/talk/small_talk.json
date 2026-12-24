@@ -3,46 +3,70 @@
  "kinds": [
   {
    "id": "is",
-   "label": "A quality"
+   "label": "Describe it"
   },
   {
    "id": "like",
-   "label": "A likeness"
+   "label": "Say what it is similar to"
   },
   {
    "id": "better",
-   "label": "A comparison"
+   "label": "Say what it is better than"
   },
   {
    "id": "feel",
-   "label": "A feeling it gives"
+   "label": "Say how it makes you feel"
   },
   {
    "id": "does",
-   "label": "A secret habit"
+   "label": "Invent a secret habit for it"
   },
   {
    "id": "did",
-   "label": "Something that happened"
+   "label": "Say something that happened with it"
   },
   {
    "id": "want",
-   "label": "A wish"
+   "label": "Say what you want to do with it"
   },
   {
    "id": "cause",
-   "label": "A reason"
+   "label": "Give the reason"
   },
   {
    "id": "there",
-   "label": "Where you were"
+   "label": "Say what you did when it happened"
   },
   {
    "id": "blame",
-   "label": "Whose fault it was"
+   "label": "Say whose fault it was"
+  },
+  {
+   "id": "tell",
+   "label": "Tell them what happened"
+  },
+  {
+   "id": "who",
+   "label": "Say who did it"
+  },
+  {
+   "id": "witness",
+   "label": "Say who saw it"
   }
  ],
  "asks": [
+  {
+   "id": "tell",
+   "label": "What happened"
+  },
+  {
+   "id": "who",
+   "label": "Who did it"
+  },
+  {
+   "id": "witness",
+   "label": "Who saw it"
+  },
   {
    "id": "why_like",
    "label": "What is good about it"
@@ -53,35 +77,35 @@
   },
   {
    "id": "is",
-   "label": "A quality"
+   "label": "What it is like"
   },
   {
    "id": "like",
-   "label": "A likeness"
+   "label": "What it is similar to"
   },
   {
    "id": "better",
-   "label": "A comparison"
+   "label": "What it is better than"
   },
   {
    "id": "feel",
-   "label": "A feeling it gives"
+   "label": "How it makes them feel"
   },
   {
    "id": "does",
-   "label": "A secret habit"
+   "label": "What its secret habit is"
   },
   {
    "id": "did",
-   "label": "Something that happened"
+   "label": "What happened with it"
   },
   {
    "id": "want",
-   "label": "A wish"
+   "label": "What they would do with it"
   },
   {
    "id": "there",
-   "label": "Where they were"
+   "label": "What they did when it happened"
   },
   {
    "id": "blame",
@@ -530,7 +554,7 @@
   },
   {
    "id": "back",
-   "label": "Hurt {my} back",
+   "label": "Hurt my back",
    "one": "hurts {my} back",
    "many": "hurt {my} back",
    "good": -1
@@ -4394,6 +4418,23 @@
    "if": "looked"
   }
  ],
+ "tell": [
+  {
+   "id": "what",
+   "label": "What happened",
+   "ask": "What happened with {x}?"
+  },
+  {
+   "id": "scene",
+   "label": "What it looked like",
+   "ask": "What did {x} look like?"
+  },
+  {
+   "id": "after",
+   "label": "What happened afterwards",
+   "ask": "What happened after {x}?"
+  }
+ ],
  "events": [
   {
    "id": "duel",
@@ -4422,7 +4463,18 @@
     "dumpling",
     "soup"
    ],
-   "site": false
+   "site": false,
+   "say": {
+    "what": "{a} and {b} fought, and even the dust had to choose a side",
+    "scene": "two chickens with one worm, but more honour",
+    "after": "{b} bowed to {a.o} and both pretended nothing hurts"
+   },
+   "key": {
+    "label": "who won",
+    "past": "won",
+    "base": "win",
+    "first": true
+   }
   },
   {
    "id": "duel_draw",
@@ -4450,7 +4502,12 @@
     "snail",
     "soup"
    ],
-   "site": false
+   "site": false,
+   "say": {
+    "what": "{a} and {b} fought until nobody remembered why",
+    "scene": "two old doors leaning on each other",
+    "after": "{a} and {b} agreed that gravity won"
+   }
   },
   {
    "id": "duel_refused",
@@ -4477,7 +4534,12 @@
     "hole",
     "door"
    ],
-   "site": false
+   "site": false,
+   "say": {
+    "what": "{a} challenged {b.o}, and {b} said no in front of everybody",
+    "scene": "a big drum with nobody to hit it",
+    "after": "{a} went home with all the fighting still inside"
+   }
   },
   {
    "id": "beast_arrives",
@@ -4507,7 +4569,12 @@
     "tiger",
     "dragon"
    ],
-   "site": true
+   "site": true,
+   "say": {
+    "what": "the {what} came to the temple and did not knock",
+    "scene": "a mountain that got out of bed angry",
+    "after": "nobody wanted to be the one who sweeps the yard"
+   }
   },
   {
    "id": "beast_slain",
@@ -4536,7 +4603,17 @@
     "bell",
     "sun"
    ],
-   "site": true
+   "site": true,
+   "say": {
+    "what": "the {what} came looking for dinner and found its last day",
+    "scene": "ants moving a table, but the table bites",
+    "after": "everybody said they had never been afraid"
+   },
+   "key": {
+    "label": "who killed the beast",
+    "past": "brought about",
+    "base": "bring about"
+   }
   },
   {
    "id": "beast_fled",
@@ -4565,7 +4642,12 @@
     "wind",
     "goat"
    ],
-   "site": false
+   "site": false,
+   "say": {
+    "what": "the {what} went away faster than it came",
+    "scene": "a rich man running from the bill",
+    "after": "we counted all the people twice, and then the chickens"
+   }
   },
   {
    "id": "spill",
@@ -4596,7 +4678,12 @@
     "rain",
     "river"
    ],
-   "site": true
+   "site": true,
+   "say": {
+    "what": "{a} dropped the food, and the floor ate before us",
+    "scene": "rain, but with noodles",
+    "after": "everybody checked their own sleeves"
+   }
   },
   {
    "id": "praise",
@@ -4624,7 +4711,12 @@
     "sun",
     "soup"
    ],
-   "site": false
+   "site": false,
+   "say": {
+    "what": "the Prior said good words about {a.o}, out loud, with witnesses",
+    "scene": "the sun coming out for only one person",
+    "after": "everybody swept a little harder for one hour"
+   }
   },
   {
    "id": "fire",
@@ -4655,7 +4747,12 @@
     "dragon",
     "sun"
    ],
-   "site": true
+   "site": true,
+   "say": {
+    "what": "fire came to {room} and did not take off its shoes",
+    "scene": "the kitchen god sneezing",
+    "after": "everybody smelled like bacon and nobody complained"
+   }
   },
   {
    "id": "roof",
@@ -4687,7 +4784,12 @@
     "egg",
     "hat"
    ],
-   "site": true
+   "site": true,
+   "say": {
+    "what": "the roof over {room} got tired and lay down",
+    "scene": "the sky moving in without paying rent",
+    "after": "we could see the stars from inside, which nobody ordered"
+   }
   },
   {
    "id": "down",
@@ -4715,7 +4817,12 @@
    "like": [
     "candle"
    ],
-   "site": true
+   "site": true,
+   "say": {
+    "what": "{a} fell down in {room} and did not get up",
+    "scene": "a tree that forgot how to be a tree",
+    "after": "people talked very softly near {room}"
+   }
   },
   {
    "id": "death",
@@ -4744,7 +4851,12 @@
     "candle",
     "snow"
    ],
-   "site": true
+   "site": true,
+   "say": {
+    "what": "{a} died, and the temple has one bowl too many",
+    "scene": "a candle when somebody opens the door",
+    "after": "nobody wanted to be the first to laugh"
+   }
   },
   {
    "id": "theft_found",
@@ -4773,7 +4885,12 @@
     "hole",
     "shadow"
    ],
-   "site": false
+   "site": false,
+   "say": {
+    "what": "{a} looked for the {what}, and only found the place where it was",
+    "scene": "a hen counting eggs and getting a wrong number",
+    "after": "everybody looked at everybody’s sleeves"
+   }
   },
   {
    "id": "breakthrough",
@@ -4802,7 +4919,927 @@
     "egg",
     "sun"
    ],
-   "site": false
+   "site": false,
+   "say": {
+    "what": "{a} broke through to a new level, and the cups shook",
+    "scene": "a kettle that finally understood tea",
+    "after": "three people sat down to meditate and fell asleep"
+   }
+  },
+  {
+   "id": "beast_unsealed",
+   "name": "the escape of the {what}",
+   "bad": true,
+   "good": [
+    "misunderstood"
+   ],
+   "bad_is": [
+    "dangerous",
+    "suspicious"
+   ],
+   "feel": [
+    "afraid"
+   ],
+   "there": [
+    "ran",
+    "hid"
+   ],
+   "blame": [
+    "ghost",
+    "door"
+   ],
+   "like": [
+    "tiger",
+    "door"
+   ],
+   "site": true,
+   "say": {
+    "what": "somebody broke the seal, and the {what} came out very awake",
+    "scene": "a cat out of a bag, but the cat is a house",
+    "after": "everybody asked who had been near the seal"
+   }
+  },
+  {
+   "id": "burned",
+   "name": "the loss of {room}",
+   "bad": true,
+   "good": [
+    "quiet"
+   ],
+   "bad_is": [
+    "sad",
+    "expensive"
+   ],
+   "feel": [
+    "sad",
+    "angry"
+   ],
+   "there": [
+    "shook",
+    "prayed",
+    "close"
+   ],
+   "blame": [
+    "candle",
+    "wind"
+   ],
+   "like": [
+    "candle",
+    "sun"
+   ],
+   "site": true,
+   "say": {
+    "what": "{room} burned down to the ground, and only the smell stayed",
+    "scene": "a very big candle that nobody wanted",
+    "after": "we stood there with buckets like people late for a wedding"
+   }
+  },
+  {
+   "id": "raid",
+   "name": "the attack by {what}",
+   "bad": true,
+   "good": [
+    "loud"
+   ],
+   "bad_is": [
+    "dangerous",
+    "greedy"
+   ],
+   "feel": [
+    "afraid",
+    "angry"
+   ],
+   "there": [
+    "hid",
+    "ran",
+    "shook",
+    "prayed"
+   ],
+   "blame": [
+    "door",
+    "bell"
+   ],
+   "like": [
+    "tiger",
+    "wind"
+   ],
+   "site": true,
+   "say": {
+    "what": "{what} came into the temple with weapons and no invitation",
+    "scene": "guests who hate the food and also the house",
+    "after": "everybody slept with one eye and one broom"
+   }
+  },
+  {
+   "id": "raid_over",
+   "name": "our victory over {what}",
+   "bad": false,
+   "good": [
+    "brave",
+    "beautiful"
+   ],
+   "bad_is": [
+    "loud",
+    "expensive"
+   ],
+   "feel": [
+    "proud",
+    "happy"
+   ],
+   "there": [
+    "cheered",
+    "shook"
+   ],
+   "blame": [
+    "broom"
+   ],
+   "like": [
+    "dragon",
+    "sun"
+   ],
+   "site": false,
+   "say": {
+    "what": "{what} ran away, and we kept the temple",
+    "scene": "a goat chasing away tax collectors",
+    "after": "there was extra pickle and also tofu"
+   },
+   "key": {
+    "label": "who fought the raiders",
+    "past": "earned",
+    "base": "earn"
+   }
+  },
+  {
+   "id": "gate_won",
+   "name": "{a}’s victory at the gate",
+   "bad": false,
+   "good": [
+    "brave",
+    "beautiful"
+   ],
+   "bad_is": [
+    "loud",
+    "overrated"
+   ],
+   "feel": [
+    "proud",
+    "happy"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "goat"
+   ],
+   "like": [
+    "dragon",
+    "sun"
+   ],
+   "site": false,
+   "say": {
+    "what": "{a} fought the stranger at the gate, and the stranger lay down",
+    "scene": "a sparrow teaching manners to a door",
+    "after": "the gate stood a little straighter"
+   }
+  },
+  {
+   "id": "bouts",
+   "name": "the friendly bouts with the visitors",
+   "bad": false,
+   "good": [
+    "polite",
+    "funny"
+   ],
+   "bad_is": [
+    "loud"
+   ],
+   "feel": [
+    "proud",
+    "curious"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "broom"
+   ],
+   "like": [
+    "dumpling",
+    "soup"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "a dance where everybody hates the music",
+    "after": "both sides drank tea and hid their bruises"
+   }
+  },
+  {
+   "id": "shame",
+   "name": "the day we lost face",
+   "bad": true,
+   "good": [
+    "funny"
+   ],
+   "bad_is": [
+    "sad",
+    "expensive"
+   ],
+   "feel": [
+    "angry",
+    "shy"
+   ],
+   "there": [
+    "shook",
+    "close"
+   ],
+   "blame": [
+    "goat",
+    "moon"
+   ],
+   "like": [
+    "hole",
+    "rain"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "a proud rooster falling into soup",
+    "after": "nobody looked in the mirror for a day"
+   }
+  },
+  {
+   "id": "sacrilege",
+   "name": "the dirty business at the altar",
+   "bad": true,
+   "good": [
+    "strange"
+   ],
+   "bad_is": [
+    "shameless",
+    "sticky"
+   ],
+   "feel": [
+    "angry",
+    "afraid"
+   ],
+   "there": [
+    "prayed",
+    "shook"
+   ],
+   "blame": [
+    "ghost",
+    "shadow"
+   ],
+   "like": [
+    "shadow",
+    "hole"
+   ],
+   "site": true,
+   "say": {
+    "what": "somebody dirtied the altar in the night with dog’s blood",
+    "scene": "a wedding table after the goats",
+    "after": "the incense keeper cried and scrubbed, scrubbed and cried"
+   }
+  },
+  {
+   "id": "poison",
+   "name": "{a}’s poisoning",
+   "bad": true,
+   "good": [
+    "quiet"
+   ],
+   "bad_is": [
+    "dangerous",
+    "suspicious"
+   ],
+   "feel": [
+    "afraid",
+    "suspicious"
+   ],
+   "there": [
+    "shook",
+    "prayed"
+   ],
+   "blame": [
+    "soup",
+    "shadow"
+   ],
+   "like": [
+    "curse",
+    "shadow"
+   ],
+   "site": false,
+   "say": {
+    "what": "{a} drank the morning tea, and the tea was not a friend",
+    "scene": "a statue falling very politely",
+    "after": "everybody smelled their tea before drinking"
+   }
+  },
+  {
+   "id": "betrayal",
+   "name": "{a}’s departure",
+   "bad": true,
+   "good": [
+    "free"
+   ],
+   "bad_is": [
+    "shameless",
+    "sad"
+   ],
+   "feel": [
+    "angry",
+    "sad"
+   ],
+   "there": [
+    "close"
+   ],
+   "blame": [
+    "moon",
+    "luck"
+   ],
+   "like": [
+    "wind",
+    "shadow"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "a tooth coming out by itself",
+    "after": "somebody counted the spoons"
+   }
+  },
+  {
+   "id": "schism",
+   "name": "the splitting of the temple",
+   "bad": true,
+   "good": [
+    "brave"
+   ],
+   "bad_is": [
+    "loud",
+    "dangerous"
+   ],
+   "feel": [
+    "angry",
+    "afraid"
+   ],
+   "there": [
+    "close",
+    "hid"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "door",
+    "egg"
+   ],
+   "site": false,
+   "say": {
+    "what": "half the temple stood up against the Prior, on the steps, in daylight",
+    "scene": "one egg trying to be two chickens",
+    "after": "people ate lunch at different ends of the table"
+   },
+   "key": {
+    "label": "who stood against the Prior",
+    "past": "joined",
+    "base": "join"
+   }
+  },
+  {
+   "id": "restless_dead",
+   "name": "{a}’s night walk",
+   "bad": true,
+   "good": [
+    "funny",
+    "midnight"
+   ],
+   "bad_is": [
+    "dangerous",
+    "strange"
+   ],
+   "feel": [
+    "afraid"
+   ],
+   "there": [
+    "ran",
+    "hid",
+    "shook"
+   ],
+   "blame": [
+    "ghost",
+    "moon"
+   ],
+   "like": [
+    "door",
+    "ghost"
+   ],
+   "site": false,
+   "say": {
+    "what": "{a} got up stiff in the night and went hopping",
+    "scene": "a wardrobe that learned to jump",
+    "after": "there was sticky rice on every floor"
+   }
+  },
+  {
+   "id": "danger",
+   "name": "the attack on {a}",
+   "bad": true,
+   "good": [
+    "quiet"
+   ],
+   "bad_is": [
+    "dangerous",
+    "suspicious"
+   ],
+   "feel": [
+    "afraid",
+    "angry"
+   ],
+   "there": [
+    "shook",
+    "hid"
+   ],
+   "blame": [
+    "shadow"
+   ],
+   "like": [
+    "shadow",
+    "curse"
+   ],
+   "site": false,
+   "say": {
+    "what": "somebody came in the dark with a knife for {a.o}",
+    "scene": "a shadow with bad intentions and good shoes",
+    "after": "nobody wanted the bed near the window"
+   }
+  },
+  {
+   "id": "exposure",
+   "name": "{a}’s unmasking",
+   "bad": true,
+   "good": [
+    "funny"
+   ],
+   "bad_is": [
+    "suspicious",
+    "shameless"
+   ],
+   "feel": [
+    "suspicious",
+    "angry"
+   ],
+   "there": [
+    "close",
+    "laughed"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "shadow",
+    "egg"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "an onion with one layer too few",
+    "after": "everybody said they always knew"
+   }
+  },
+  {
+   "id": "yaoguai",
+   "name": "{a}’s secret",
+   "bad": false,
+   "good": [
+    "beautiful",
+    "strange"
+   ],
+   "bad_is": [
+    "suspicious"
+   ],
+   "feel": [
+    "curious",
+    "afraid"
+   ],
+   "there": [
+    "shook",
+    "close"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "moon",
+    "ghost"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "a fox remembering it has a tail",
+    "after": "people were extra polite to all animals"
+   }
+  },
+  {
+   "id": "debate",
+   "name": "{a}’s debate with the envoy",
+   "bad": false,
+   "good": [
+    "wise",
+    "polite"
+   ],
+   "bad_is": [
+    "boring",
+    "loud"
+   ],
+   "feel": [
+    "proud",
+    "tired"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "soup"
+   ],
+   "like": [
+    "snail",
+    "bell"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "two teapots pouring into each other",
+    "after": "everybody nodded, and understood nothing"
+   }
+  },
+  {
+   "id": "stayed",
+   "name": "the leaving that {a} stopped",
+   "bad": false,
+   "good": [
+    "wise",
+    "honest"
+   ],
+   "bad_is": [
+    "sad"
+   ],
+   "feel": [
+    "happy",
+    "curious"
+   ],
+   "there": [
+    "close"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "door",
+    "soup"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "somebody holding a kite by the tail",
+    "after": "the travel bag was unpacked without any talk"
+   }
+  },
+  {
+   "id": "bell",
+   "name": "the ringing of the Great Bell",
+   "bad": true,
+   "good": [
+    "holy",
+    "old"
+   ],
+   "bad_is": [
+    "loud",
+    "sad"
+   ],
+   "feel": [
+    "sad",
+    "afraid"
+   ],
+   "there": [
+    "shook",
+    "prayed"
+   ],
+   "blame": [
+    "bell",
+    "moon"
+   ],
+   "like": [
+    "bell",
+    "river"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "nothing, but the ears saw everything",
+    "after": "people began to count their socks"
+   }
+  },
+  {
+   "id": "justice",
+   "name": "the trouble with the visitors",
+   "bad": false,
+   "good": [
+    "brave",
+    "honest"
+   ],
+   "bad_is": [
+    "loud"
+   ],
+   "feel": [
+    "proud",
+    "angry"
+   ],
+   "there": [
+    "cheered",
+    "close"
+   ],
+   "blame": [
+    "goat"
+   ],
+   "like": [
+    "broom",
+    "door"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "a goose defending a gate",
+    "after": "somebody swept up two hats that belong to nobody"
+   }
+  },
+  {
+   "id": "kindness",
+   "name": "{a}’s good deed",
+   "bad": false,
+   "good": [
+    "honest",
+    "beautiful"
+   ],
+   "bad_is": [
+    "expensive"
+   ],
+   "feel": [
+    "happy",
+    "curious"
+   ],
+   "there": [
+    "close"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "soup",
+    "sun"
+   ],
+   "site": false,
+   "say": {
+    "what": "{text}",
+    "scene": "warm soup walking on two legs",
+    "after": "even the cook smiled, by mistake"
+   }
+  },
+  {
+   "id": "escort",
+   "name": "the journey on {what}",
+   "bad": false,
+   "good": [
+    "brave",
+    "old"
+   ],
+   "bad_is": [
+    "dangerous",
+    "expensive"
+   ],
+   "feel": [
+    "curious",
+    "proud"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "wind"
+   ],
+   "like": [
+    "river",
+    "wind"
+   ],
+   "site": false,
+   "say": {
+    "what": "the escort came home from {what} with dust in every pocket",
+    "scene": "six shoes having an argument",
+    "after": "everybody asked about the road and nobody asked about the feet"
+   }
+  },
+  {
+   "id": "promotion",
+   "name": "{a}’s new sash",
+   "bad": false,
+   "good": [
+    "wise",
+    "brave"
+   ],
+   "bad_is": [
+    "overrated"
+   ],
+   "feel": [
+    "proud",
+    "jealous"
+   ],
+   "there": [
+    "cheered",
+    "ate"
+   ],
+   "blame": [
+    "broom"
+   ],
+   "like": [
+    "sun",
+    "egg"
+   ],
+   "site": false,
+   "say": {
+    "what": "{a} passed the examination and got a new sash",
+    "scene": "a caterpillar being told the good news",
+    "after": "everybody bowed a little lower, to practise"
+   }
+  },
+  {
+   "id": "exam_failed",
+   "name": "{a}’s failed examination",
+   "bad": true,
+   "good": [
+    "brave"
+   ],
+   "bad_is": [
+    "sad",
+    "funny"
+   ],
+   "feel": [
+    "sad",
+    "shy"
+   ],
+   "there": [
+    "laughed",
+    "close"
+   ],
+   "blame": [
+    "goat",
+    "moon"
+   ],
+   "like": [
+    "hole",
+    "egg"
+   ],
+   "site": false,
+   "say": {
+    "what": "{a} took the examination, and the examination won",
+    "scene": "a fish climbing a ladder",
+    "after": "everybody found something interesting on the ceiling"
+   }
+  },
+  {
+   "id": "ordination",
+   "name": "{a}’s ordination",
+   "bad": false,
+   "good": [
+    "holy",
+    "beautiful"
+   ],
+   "bad_is": [
+    "strange"
+   ],
+   "feel": [
+    "happy",
+    "proud"
+   ],
+   "there": [
+    "prayed",
+    "close"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "egg",
+    "moon"
+   ],
+   "site": false,
+   "say": {
+    "what": "{a} became a true monk, with a new name and six incense dots",
+    "scene": "an egg meeting its destiny",
+    "after": "the broom carried away a lot of past"
+   }
+  },
+  {
+   "id": "expelled",
+   "name": "{a}’s expulsion",
+   "bad": true,
+   "good": [
+    "quiet"
+   ],
+   "bad_is": [
+    "sad",
+    "shameless"
+   ],
+   "feel": [
+    "sad",
+    "angry"
+   ],
+   "there": [
+    "close"
+   ],
+   "blame": [
+    "door"
+   ],
+   "like": [
+    "door",
+    "rain"
+   ],
+   "site": false,
+   "say": {
+    "what": "{a} had to leave the temple, and the gate closed",
+    "scene": "one small bundle and one long road",
+    "after": "there was an empty mat, and nobody sat on it"
+   }
+  },
+  {
+   "id": "guilty",
+   "name": "{a}’s judgment",
+   "bad": true,
+   "good": [
+    "honest"
+   ],
+   "bad_is": [
+    "sad",
+    "suspicious"
+   ],
+   "feel": [
+    "angry",
+    "sad"
+   ],
+   "there": [
+    "close",
+    "laughed"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "door",
+    "bell"
+   ],
+   "site": false,
+   "say": {
+    "what": "the Hall of Discipline found {a.o} guilty of {what}",
+    "scene": "a frog explaining itself to a heron",
+    "after": "everybody behaved perfectly until dinner"
+   }
+  },
+  {
+   "id": "cleared",
+   "name": "{a}’s day of freedom",
+   "bad": false,
+   "good": [
+    "honest",
+    "beautiful"
+   ],
+   "bad_is": [
+    "suspicious"
+   ],
+   "feel": [
+    "happy",
+    "suspicious"
+   ],
+   "there": [
+    "cheered",
+    "close"
+   ],
+   "blame": [
+    "moon"
+   ],
+   "like": [
+    "sun",
+    "door"
+   ],
+   "site": false,
+   "say": {
+    "what": "the Hall of Discipline let {a.o} go free from the charge of {what}",
+    "scene": "a bird that finds the window open",
+    "after": "the accuser studied their own sandals"
+   }
   }
  ]
 }

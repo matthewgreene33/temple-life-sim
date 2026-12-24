@@ -12,6 +12,11 @@ const TALL := Color("#9fd3c7")
 const SOFT := Color(1, 1, 1, 0.6)
 const ONE_TAP := ["accept", "refuse", "gesture", "silent", "goodbye", "greet"]
 const TONES := ["Polite", "Warm", "Blunt"]
+## Ways into the news. Each one starts an ordinary line that could be built from the other groups too.
+const NEWS := "events"
+const NEWS_WAYS := [["Tell them about it", "tell"], ["Ask them about it", "ask"], ["Give your opinion of it", "opinion"]]
+const NEWS_HINTS := {"tell": "Say what happened, who did it or who saw it. If they did not know, now they do.",
+	"ask": "They tell you what they saw or heard, or who else to ask.", "opinion": "Say what you think of it, where you were, or whose fault it was."}
 const VOLUMES := ["Whisper", "Normal voice", "Loud"]
 
 var mode
@@ -195,7 +200,7 @@ func refresh() -> void:
 	_around.visible = _around.text != ""
 	_transcript.clear()
 	if s.log.is_empty():
-		_words("Nobody has spoken yet. Choose what you want to do, then fill in the parts.", SOFT)
+		_words("Nobody has spoken yet. Choose what you want to do below, then fill in the details.", SOFT)
 	for r in s.log:
 		var mine: bool = r.speaker == mode.player.id
 		var to_other: bool = int(r.to) != (other.id if mine else mode.player.id) and int(r.to) >= 0
@@ -248,12 +253,12 @@ func _fill_quick(done: bool) -> void:
 		var r: Dictionary = ready[i]
 		if row == null or r.re != answering:
 			answering = r.re
-			_quick.add_child(_wrapped("%s: %s" % [mode.sim.by_id[_talk().owner_of(_talk().active, r.re)].short_name(), r.words] if r.re != null else "From before:", 13, SOFT))
+			_quick.add_child(_wrapped("%s: %s" % [mode.sim.by_id[_talk().owner_of(_talk().active, r.re)].short_name(), r.words] if r.re != null else "Ready things to say:", 13, SOFT))
 			row = HFlowContainer.new()
 			_quick.add_child(row)
 		var whole := {"ideas": [r.idea], "tone": r.tone, "volume": 1, "all": false}
 		var b := _button(r.label, _take_shortcut.bind(r))
-		b.tooltip_text = _talk().preview(whole, _listener())
+		b.tooltip_text = "You will say: " + _talk().preview(whole, _listener())
 		var tags: Array = _talk().marks(whole, mode.player, _listener())
 		if not tags.is_empty():
 			b.add_theme_color_override("font_color", TALL if tags == ["TALL TALE"] else LIE)
@@ -299,7 +304,7 @@ func _start_own(d: Dictionary, re: Dictionary) -> void:
 	d.re = re.duplicate()
 	line = {"ideas": [d], "tone": 0, "volume": 1, "all": false}
 	at = 0
-	group = Data.intent(d.i).group
+	group = _group_of(d)
 	redraw()
 
 
@@ -311,7 +316,7 @@ func _take_shortcut(r: Dictionary) -> void:
 		return
 	line = whole
 	at = 0
-	group = Data.intent(r.idea.i).group
+	group = _group_of(r.idea)
 	redraw()
 
 
@@ -338,47 +343,58 @@ func _fill_builder() -> void:
 		var tabs := HBoxContainer.new()
 		_build.add_child(tabs)
 		for k in ideas.size():
-			var tab := _button(("%d. " % (k + 1) if ideas.size() > 1 else "") + str(Data.intent(ideas[k].i).label), _open_idea.bind(k))
+			var tab := _button(("%d. " % (k + 1) if ideas.size() > 1 else "") + _label(ideas[k]), _open_idea.bind(k))
 			tab.disabled = k == at
 			tabs.add_child(tab)
 		if ideas.size() < 3 and at < ideas.size() and talk.problem(line, li) == "":
-			tabs.add_child(_button("+ Another idea", _open_idea.bind(ideas.size())))
+			tabs.add_child(_button("+ Say something more", _open_idea.bind(ideas.size())))
 		if at < ideas.size():
 			if ideas[at].i in ["riddle", "story", "chat", "would"] or ideas[at].i == "ask" and ideas[at].get("topic", {}).get("on", "") in ["idea", "suppose"]:
 				var lucky := _button("Surprise me", _surprise)
 				lucky.tooltip_text = "Make one up at random. You can change any part of it."
 				tabs.add_child(lucky)
-			tabs.add_child(_button("Remove", _remove_idea))
+			tabs.add_child(_button("Delete this part", _remove_idea))
 	var d: Dictionary = ideas[at] if at < ideas.size() else {}
 	var hanging: Array = talk.hanging(p, talk.active)
 	var target: Dictionary = talk.target_of(talk.active, d.get("re", {})) if not d.is_empty() else (hanging[0].idea if not hanging.is_empty() else {})
 	if at > 0:
-		_choice("Join with", Pieces.JOINS, d.get("join", "and") if not d.is_empty() else "and", func(v): _set_join(v), not d.is_empty())
+		_choice("Joining word", Pieces.JOINS, d.get("join", "and") if not d.is_empty() else "and", func(v): _set_join(v), not d.is_empty())
 	# What are you doing?
 	var allowed: Array = pieces.intents(p, li, target if not target.is_empty() or hanging.is_empty() else hanging[0].idea)
 	var groups: Array = Data.file("intents").groups.filter(func(g): return allowed.any(func(r): return Data.intent(r[1]).group == g.id)).map(func(g): return [g.label, g.id])
-	_choice("What do you do?", groups, group if group != "" else null, func(v): group = v; redraw())
-	if group != "":
-		_choice("How?", allowed.filter(func(r): return Data.intent(r[1]).group == group), d.get("i"), _pick_intent)
+	var news: Array = talk.small.events(p, li)
+	if not news.is_empty() or group == NEWS:
+		groups.insert(mini(1, groups.size()), ["Talk about something that happened", NEWS])
+	_choice("You want to…", groups, group if group != "" else null, func(v): group = v; redraw())
+	if group == NEWS:
+		_news_choices(d, news)
+	elif group != "":
+		_choice("Which one?", allowed.filter(func(r): return Data.intent(r[1]).group == group), d.get("i"), _pick_intent, true, false, Callable(), func(id): return Data.intent(id).hint)
 	if not d.is_empty():
+		var note := _row("")
+		note.add_child(_wrapped(NEWS_HINTS[_news_way(d)] if group == NEWS else Data.intent(d.i).hint, 13, SOFT))
 		if not hanging.is_empty():
-			var rows: Array = [["Nothing. This is something new", null]]
+			var rows: Array = [["Nothing, this is a new subject", null]]
 			for h in hanging:
 				rows.append(["%s: %s" % [mode.sim.by_id[h.who].short_name(), h.words], h.re])
-			_choice("What it answers", rows, d.get("re"), _set_answering, true, true)
+			_choice("In answer to", rows, d.get("re"), _set_answering, true, true)
 		for f in pieces.fields(d, p, li, target):
+			if group == NEWS and f.path in [["subject"], ["topic"]]:
+				continue   # chosen above
+			if group == NEWS and f.path == ["think", "k"]:
+				f.rows = f.rows.filter(func(r): return (r[1] in talk.news.FACTS) == (_news_way(d) == "tell"))
 			_choice(f.label, f.rows, f.value, _set_piece.bind(f.path), true, not f.rows.is_empty() and f.rows[0][1] == null, Callable() if f.needed or f.value == null or f.path.size() > 1 or f.path == ["mean"] else _set_piece.bind(null, f.path))
 		var more: Array = pieces.extras(d, p, li)
 		if not more.is_empty():
 			var add := MenuButton.new()
-			add.text = "+ Add a detail"
+			add.text = "+ Add a detail (optional)"
 			add.flat = false
 			for r in more:
 				add.get_popup().add_item(r[0])
 			add.get_popup().index_pressed.connect(func(i): _add_piece(more[i][1]))
 			_row("").add_child(add)
 	_build.add_child(HSeparator.new())
-	var how := _row("Say it")
+	var how := _row("Tone, volume, who to")
 	_select(how, _pairs(TONES), int(line.tone), func(v): line.tone = v; redraw())
 	var volumes := _pairs(VOLUMES)
 	if talk._distance(p, li) > 1:
@@ -390,6 +406,50 @@ func _fill_builder() -> void:
 		_select(how, whom, -1 if line.all else li.id, _set_listener)
 	_show_preview()
 	_fit()
+
+
+## Which event, and then whether to tell, ask or judge.
+func _news_choices(d: Dictionary, news: Array) -> void:
+	var small = _talk().small
+	var e = small.subject_of(d) if d.get("i", "") in ["chat", "ask"] else null
+	if not small.is_event(e):
+		e = null
+	elif not news.any(func(r): return small.key(r[1]) == small.key(e)):
+		news = [[_talk().words.cap(small._name(e, mode.player, _listener())), e]] + news   # they just told you
+	_choice("What happened?", news, e, func(v): _start_news(v, _news_way(d) if e != null else "tell"))
+	if e != null:
+		_choice("What do you do?", NEWS_WAYS, _news_way(d), func(v): _start_news(e, v))
+
+
+func _label(d: Dictionary) -> String:
+	if _talk().small.is_event(_talk().small.subject_of(d)) and d.i in ["chat", "ask"]:
+		return NEWS_WAYS.filter(func(r): return r[1] == _news_way(d))[0][0]
+	return Data.intent(d.i).label
+
+
+static func _news_way(d: Dictionary) -> String:
+	if d.i == "ask":
+		return "ask"
+	return "tell" if d.get("think", {}).get("k", "") in ["tell", "who", "witness"] else "opinion"
+
+
+func _start_news(e: Dictionary, way: String) -> void:
+	var old: Dictionary = line.ideas[at] if at < line.ideas.size() else {}
+	var d := {"i": "chat", "subject": e.duplicate()}
+	if way == "ask":
+		d = {"i": "ask", "topic": {"on": "idea", "what": e.duplicate(), "ask": "tell"}}
+	elif way == "tell":
+		d.think = {"k": "tell", "v": "what"}
+	for part in ["re", "join"]:
+		if old.has(part):
+			d[part] = old[part]
+	if at > 0:
+		d.join = old.get("join", "and")
+	if at < line.ideas.size():
+		line.ideas[at] = d
+	else:
+		line.ideas.append(d)
+	redraw()
 
 
 func _pairs(names: Array) -> Array:
@@ -406,10 +466,13 @@ func _show_preview() -> void:
 	_why.text = ""
 	if text == "":
 		_preview.push_color(SOFT)
-		_preview.add_text(wrong if wrong != "" else "Choose what you do, or tap a quick answer.")
+		_preview.add_text(wrong if wrong != "" else "Your sentence appears here. Choose what to say, or tap a ready answer.")
 		_preview.pop()
 	else:
 		var marks: Array = _talk().idea_marks(line, mode.player, _listener())
+		_preview.push_color(Style.GOLD)
+		_preview.add_text("You will say:  ")
+		_preview.pop()
 		_marked(_preview, _talk().words.segs, marks)
 		var reasons := []
 		for m in marks:
@@ -430,18 +493,18 @@ func _row(title: String) -> HBoxContainer:
 	return row
 
 
-func _choice(title: String, rows: Array, value, chosen: Callable, live := true, none_ok := false, remove := Callable()) -> void:
+func _choice(title: String, rows: Array, value, chosen: Callable, live := true, none_ok := false, remove := Callable(), hint := Callable()) -> void:
 	if not live:
 		return
 	var row := _row(title)
-	_select(row, rows, value, chosen, none_ok)
+	_select(row, rows, value, chosen, none_ok, hint)
 	if remove.is_valid():
 		var b := _button("✕", remove)
 		b.tooltip_text = "Leave this out"
 		row.add_child(b)
 
 
-func _select(row: HBoxContainer, rows: Array, value, chosen: Callable, none_ok := false) -> void:
+func _select(row: HBoxContainer, rows: Array, value, chosen: Callable, none_ok := false, hint := Callable()) -> void:
 	var b := OptionButton.new()
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_text = true
@@ -449,13 +512,15 @@ func _select(row: HBoxContainer, rows: Array, value, chosen: Callable, none_ok :
 	var now := -1
 	for i in rows.size():
 		b.add_item(str(rows[i][0]))
+		if hint.is_valid():
+			b.get_popup().set_item_tooltip(i, hint.call(rows[i][1]))
 		if (value == null and none_ok and rows[i][1] == null) or (value != null and _talk().pieces._same(value, rows[i][1])):
 			now = i
 	b.select(now)
 	if now < 0:
 		b.text = "Choose…"
 		b.add_theme_color_override("font_color", Style.GOLD)
-	b.tooltip_text = b.text
+	b.tooltip_text = b.text if now < 0 or not hint.is_valid() else hint.call(rows[now][1])
 	b.item_selected.connect(func(i): chosen.call(rows[i][1]))
 	row.add_child(b)
 
@@ -464,8 +529,12 @@ func _select(row: HBoxContainer, rows: Array, value, chosen: Callable, none_ok :
 
 func _open_idea(k: int) -> void:
 	at = k
-	group = Data.intent(line.ideas[k].i).group if k < line.ideas.size() else ""
+	group = _group_of(line.ideas[k]) if k < line.ideas.size() else ""
 	redraw()
+
+
+func _group_of(d: Dictionary) -> String:
+	return NEWS if d.i in ["chat", "ask"] and _talk().small.is_event(_talk().small.subject_of(d)) else Data.intent(d.i).group
 
 
 func _surprise() -> void:
