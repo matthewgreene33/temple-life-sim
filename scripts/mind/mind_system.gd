@@ -29,7 +29,27 @@ func _dist(a, b) -> int:
 	return absi(a.tile.x - b.tile.x) + absi(a.tile.y - b.tile.y)
 
 
+## While one person weighs up everything they might do, nobody else changes: each is looked at once
+## instead of once for every action (this was a third of the time it took to simulate a day).
+var weighing := false
+var _free := {}
+
+
+func weigh(on: bool) -> void:
+	weighing = on
+	_free.clear()
+
+
 func _available(o, allow_asleep := false) -> bool:
+	if not weighing or o == null:
+		return _free_now(o, allow_asleep)
+	var key: int = o.id * 2 + int(allow_asleep)
+	if not _free.has(key):
+		_free[key] = _free_now(o, allow_asleep)
+	return _free[key]
+
+
+func _free_now(o, allow_asleep: bool) -> bool:
 	return o != null and not o.is_down() and o.fight == null and (allow_asleep or not o.asleep) \
 		and o.activity not in ["pray", "lead_prayer", "cook", "steal", "hide", "fight", "await_duel"] \
 		and not (sim.conversations_enabled and sim.conversations._expected(o))   # a class is waiting for them
@@ -917,9 +937,11 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				sim.log_event("%s's kite folds in half. %s rolls down the first slope." % [sim.link(d), d.given_name], true)
 				m.remember("The kite did not fly. I did, briefly, downward.", 0.8, ["survived_fear"], ["kites"], [], -0.2)
 		"machine":
-			if rng.randf() < 0.3:
+			# About one machine in three goes wrong. Few of those should burn the woodshed down.
+			var roll := rng.randf()
+			if roll < 0.3:
 				var shed: Vector2i = sim.map.spot_in(["woodshed"], d.tile, 1)
-				if sim.start_fire(shed, d, "a homemade machine"):
+				if (roll < 0.08 or not sim.calmer_season_enabled) and sim.start_fire(shed, d, "a homemade machine"):
 					sim.log_event("%s's machine catches fire in the woodshed!" % sim.link(d), true)
 					notice_all(["fire"], "The woodshed machine caught fire.", 0.1)
 				else:

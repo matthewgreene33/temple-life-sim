@@ -283,12 +283,21 @@ func fears(topic: String) -> bool:
 	return affinity.has(topic) and affinity[topic]["kind"] == "fear"
 
 
+var _weighing := false
+var _tag_pull := {}
+
+
 func tag_attraction(tag: String) -> float:
+	if _weighing and _tag_pull.has(tag):
+		return _tag_pull[tag]
 	var weights: Dictionary = MindData.personality()["tag_traits"].get(tag, {})
 	var s := 0.0
 	for t in weights.keys():
 		s += float(weights[t]) * (tv(t) - 0.5) * 2.0
-	return clampf(s, -1.5, 1.5)
+	s = clampf(s, -1.5, 1.5)
+	if _weighing:
+		_tag_pull[tag] = s
+	return s
 
 
 func rival():
@@ -435,6 +444,9 @@ func candidates(night: bool, in_chores: bool) -> Array:
 	var stressed := 0.0
 	for e in ["fear", "anger", "shame", "grief", "envy"]:
 		stressed = maxf(stressed, float(emo[e]))
+	sim.minds.weigh(true)
+	_tag_pull.clear()
+	_weighing = true
 	for a in MindData.actions().values():
 		var id: String = a["id"]
 		var coping: bool = id == coping_id and stressed > 0.5
@@ -459,6 +471,8 @@ func candidates(night: bool, in_chores: bool) -> Array:
 		if s > 0.05:
 			scored.append([s, "mind:" + id])
 			partner_for["mind:" + id] = partner.id if partner != null else -1
+	sim.minds.weigh(false)
+	_weighing = false
 	scored.append_array(sim.minds.join_candidates(d, night))
 	scored.sort_custom(func(x, y): return x[0] > y[0])
 	last_scores = scored.slice(0, TOP_CANDIDATES)

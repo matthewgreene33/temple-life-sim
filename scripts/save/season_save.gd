@@ -42,6 +42,7 @@ static func snapshot(sim) -> Dictionary:
 		"training_stations_enabled": sim.training_stations_enabled,
 		"temple_resilience_enabled": sim.temple_resilience_enabled,
 		"fire_buckets_enabled": sim.fire_buckets_enabled,
+		"calmer_season_enabled": sim.calmer_season_enabled,
 		"player_needs_effects": sim.player_needs_effects,
 		"live_confrontations": sim.live_confrontations,
 		"label": label_for(sim),
