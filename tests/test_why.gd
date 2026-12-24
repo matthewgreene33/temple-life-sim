@@ -168,6 +168,7 @@ func test_past_changes_are_netted_and_dated() -> void:
 	assert_eq(rows[1].why, "saved my life")
 	assert_true(is_equal_approx(rows[0].net.affection, -0.1), "netted")
 	assert_true(rows[0].up.has("affection") and rows[0].down.has("affection"), "and both pushes are known")
+	H.stop(sim)
 
 
 func test_injuries_feed_memories_and_damage_say_why() -> void:
@@ -184,6 +185,7 @@ func test_injuries_feed_memories_and_damage_say_why() -> void:
 	var t: Vector2i = sim.structures.parts.keys()[0]
 	sim.structures.damage_tile(t, 100000.0, "blow", d)
 	assert_true("broken" in Why.page(sim, "why:broke:%d:%d" % [t.x, t.y]).text)
+	H.stop(sim)
 
 
 ## A duel between two of the cast is a real fight, and what it left on them is what history says.
