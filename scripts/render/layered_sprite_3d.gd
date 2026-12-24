@@ -52,6 +52,8 @@ var lean := 0.0:
 ## to a camera looking north and their front to one looking south.
 var world_dir := Vector3.ZERO
 var cast_shadows := true
+var flat_stretch := 0.0      # above 0: the picture lies on the ground (lie_flat)
+var flat_lift := 0.0
 var blob_shadow := true
 
 var _clock := 0.0
@@ -77,6 +79,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_face_camera()
+	if flat_stretch > 0.0:
+		_apply_flat()
 	if not playing or layers.is_empty():
 		return
 	var info := _cell_info()
@@ -116,6 +120,25 @@ func _face_camera() -> void:
 	if p != null:
 		parent_yaw = p.global_rotation.y
 	rotation.y = yaw - parent_yaw
+
+
+## Lays the picture on the ground, its top away from a camera at this yaw (degrees), stretched by
+## `stretch` along the ground (diorama_view.gd, for serpents).
+func lie_flat(camera_yaw: float, stretch: float, lift: float) -> void:
+	flat_stretch = stretch
+	flat_lift = lift
+	rotation.y = deg_to_rad(camera_yaw)
+	_apply_flat()
+
+
+func _apply_flat() -> void:
+	for l in _all_drawn():
+		var mi: MeshInstance3D = l["mesh"]
+		mi.rotation.x = -PI / 2.0
+		mi.scale = Vector3(1.0, flat_stretch, 1.0)
+		mi.position.y = flat_lift / maxf(scale.y, 0.01)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(mi.material_override as ShaderMaterial).set_shader_parameter("fold_floor", false)
 
 
 ## Starts an animation ("idle", "walk", ...). Unknown names fall back to idle.

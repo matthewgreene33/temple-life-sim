@@ -79,6 +79,11 @@ var look := {}              # drawing flags collected from layers
 # ---- fighter interface state
 var fortune := 0.0
 var stunned := 0
+var _stun_held := false      # the current stun has already cost a minute's walk
+## Minutes left of a clean getaway: it broke out of a fight, so nobody can catch hold of it until
+## it has put ground between them (or got out).
+var broke_away := 0
+const BREAKAWAY_MINUTES := 10
 var slowed := 0
 var hit_flash := 0.0
 var wounds := {"bruise": 0.0, "cut": 0.0, "internal": 0.0, "chill": 0.0, "burn": 0.0}
@@ -729,8 +734,18 @@ func tick_minute() -> void:
 		return
 	# Where this minute's walk starts, for drawing it smoothly (see _process).
 	_trail = PackedVector2Array([map.tile_center(tile)])
-	if stunned > 0:
+	if broke_away > 0:
+		broke_away -= 1
+	# A stun holds it for one minute. It must wear off here too: with nobody left in reach to
+	# attack (combat.gd spends stuns on attacks), a stunned beast stood where it was for ever.
+	if stunned <= 0:
+		_stun_held = false
+	elif not _stun_held:
+		_stun_held = true
 		return
+	else:
+		stunned = 0
+		_stun_held = false
 	if slowed > 0:
 		slowed -= 1
 	minutes_here += 1.0
@@ -750,13 +765,15 @@ func tick_minute() -> void:
 			state = "gone"
 			sim.log_event("The %s takes to the sky and is gone over the ridge. It may come back." % beast_name, true)
 			return
-		if tile == exit_tile:
+		var way_out: Vector2i = map.walkable_near(exit_tile)   # rubble can block the gate itself
+		if path.is_empty() and tile != way_out:
+			path = map.find_path(map.walkable_near(tile), way_out)
+		# Walled off from every way out: it goes over the wall rather than stand there.
+		if tile == way_out or path.is_empty():
 			state = "gone"
 			var where := "back down the well" if exit_tile == map.WELL_SIDE else "down the mountain"
 			sim.log_event("The %s escapes %s. It may come back." % [beast_name, where], true)
 			return
-		if path.is_empty():
-			path = map.find_path(tile, exit_tile)
 	elif brain != null:
 		brain.think()   # walks to what it came for, and does it (beast_mind.gd)
 		if state != "hunting":
@@ -775,6 +792,8 @@ func tick_minute() -> void:
 		rate = minf(rate, maxf(1.0, rate - 1.0))
 	if state == "fleeing" and brain != null and brain.leaving_calmly and health() >= 0.5:
 		rate = minf(rate, 1.0)   # even a calm exit cannot restore injured movement
+	if broke_away > 0:
+		rate = maxf(rate, 2.0)   # running for it
 	if seal_quarters() >= 2:
 		rate = minf(rate, maxf(1.0, rate - 1.0))
 	_walk_credit += rate
@@ -799,6 +818,15 @@ func tick_minute() -> void:
 			break
 		tile = path.pop_front()
 		_trail.append(map.tile_center(tile))
+
+
+## It won its way clear of the fight and runs: no one can re-engage it for a while.
+func break_away() -> void:
+	state = "fleeing"
+	path.clear()
+	stunned = 0
+	_stun_held = false
+	broke_away = BREAKAWAY_MINUTES
 
 
 ## Try to pass in the direction of travel. A blocked step costs the rest of
