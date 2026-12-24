@@ -180,7 +180,9 @@ static func _luck(of: Array) -> float:
 
 ## What they bring to a fight: so many for the hands and so many for the blade, so whichever they
 ## fight with, they have a full set. `carry`: ids they chose to bring. After those come the best
-## ones, with a soft spot for what they made, asked for or stole themselves.
+## ones, with a soft spot for what they made, asked for or stole themselves. When `carry` holds
+## PICKED for a set, that set is exactly what was chosen, empty places and all.
+const PICKED := ["picked:bare", "picked:blade"]
 static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, scripture: float, learned: Array = [], carry: Array = []) -> Array:
 	var piles := [[], []]
 	for t in all_known(season_seed, style, who, realm, learned):
@@ -195,7 +197,10 @@ static func known_by(season_seed: int, style: Dictionary, who: int, realm: int, 
 			score += 100.0
 		piles[1 if t.blade else 0].append([score, t])
 	var out: Array = []
-	for pile in piles:
+	for i in 2:
+		var pile: Array = piles[i]
+		if carry.has(PICKED[i]):
+			pile = pile.filter(func(e): return carry.has(e[1].id))
 		pile.sort_custom(func(a, b): return a[0] > b[0])
 		out.append_array(pile.slice(0, room(scripture)).map(func(e): return e[1]))
 	return out

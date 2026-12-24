@@ -110,6 +110,8 @@ No answer should always work. Three things see to that:
 - **Feints (虛招):** a technique can be a lie. A clever answer given to a feint usually fails, and calling it (**Read**)
   catches the liar wide open. Calling a real blow a feint makes you late. A defender may notice something wrong, more
   often against somebody who has lied before, and the feeling is sometimes mistaken. Block and deflect don't care.
+  A feint takes exactly `FEINT_COST` on top of the technique, and is refused if the two together would go past `DEBT`.
+  The battle screen shows the total before you choose it.
 - **Knowing a technique:** when you have seen through it, its feints don't fool you and being weaker than its owner
   doesn't count against your answer (`edge`). Openings also hurt by a share of full health (`OPEN_BITE`), so a throat
   left open is the same on a master. Studying somebody is how a junior beats a senior.
@@ -140,13 +142,15 @@ banning techniques.
 ## Learning and making
 
 - **Who knows what.** `Tech.all_known` is a person's school techniques plus whatever they made, were taught
-  or copied. `Tech.known_by` is the part they bring to a fight: their own choices first (`kungfu_carry`),
-  then their best, as many as Scripture allows for the hands and again for the blade.
+  or copied. `Tech.known_by` is the part they bring to a fight, as many as Scripture allows for the hands and again
+  for the blade. Until somebody chooses, it is their best. Once they equip or unequip anything (`Learning.equip`,
+  `unequip`), it is exactly what they chose (`kungfu_carry` with a `Tech.PICKED` marker), and empty places stay empty.
+  A new technique only ever fills an empty place. It never pushes another out.
 - **Lessons.** Teaching is an ordinary act in Talk To (`{"a": "form", "id": ...}`), so it can be requested,
   offered, bargained for with coins, promised, or traded for another technique. `Learning.price` is how much it
   goes against the grain: quality, loyalty to the school, pride in one's own invention. A yes sends both to
   practise for half an hour. One lesson a day for each technique, and training alone finishes a half-learned one.
-  The student is told the flaw.
+  The student is told the flaw. `Learning.why_not` says why a technique can't be taught, and Talk To shows it.
 - **Heaven** techniques go to one living heir at a time (`kungfu_heir`).
 - **Onlookers** learn from a lesson too, which leads to copying. A school's own people resent its techniques
   going to an outsider, and the proud envy whoever is shown an Earth or Heaven one.

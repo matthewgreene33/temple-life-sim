@@ -1606,8 +1606,10 @@ func disguise(a: Dictionary, wanted = null) -> void:
 	if a.get("tech") == null or a.area or att.kind == "beast" or a.def.kind == "beast" or a.tech.get("strike", "") == "":
 		return
 	a.feint = bool(wanted) if wanted != null else b.rng.randf() < feint_chance(att, a.def)
+	if a.feint and att.atb - FEINT_COST < DEBT:
+		a.feint = false          # nobody lies on an empty stomach
 	if a.feint:
-		_bar(att, -FEINT_COST)
+		att.atb -= FEINT_COST
 		att.used["~feint"] = int(att.used.get("~feint", 0)) + 1       # a liar gets known for it
 	a.cue = b.rng.randf() < cue_chance(att, a.def, a.tech, a.feint)
 

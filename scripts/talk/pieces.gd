@@ -329,7 +329,9 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 		"too":
 			if not _opinions().tastes(sp, target).is_empty():
 				out.append(_field(path, label, [["Yes", true]], value, needed))
-		"secret", "show", "cost":
+		"show":
+			out.append(_field(path, label, [["Yes, so they learn half as much again", true]], value, needed))
+		"secret", "cost":
 			out.append(_field(path, label, [["Yes", true]], value, needed))
 
 
@@ -721,6 +723,9 @@ func _act(out: Array, d: Dictionary, s: String, doer, asker, sp, li, prefix: Arr
 	if a is Dictionary and a.a == "favour":
 		rows.append([words.cap(a.f.short), shown])
 	out.append(_field(path, Data.file("pieces").slots[s], rows, shown, needed))
+	if not advice and s in ["act", "give", "get"] and a == null and not rows.any(func(r): return r[1].a == "form"):
+		var no := Learning.not_offered(sim, doer, asker) if doer == sp else ""
+		out.back().note = "You have no technique to teach %s now. %s" % [li.short_name(), no] if doer == sp else "%s has no technique they could teach you today." % li.short_name()
 	if not (a is Dictionary):
 		return
 	var t = sim.conversations.threads
@@ -759,6 +764,10 @@ func _act(out: Array, d: Dictionary, s: String, doer, asker, sp, li, prefix: Arr
 			if doer == li:
 				rows_f.push_front(["Let them choose", ""])
 			out.append(_field(path + ["id"], "Which", rows_f, a.get("id"), needed))
+			if doer == sp:
+				out.back().note = Learning.not_offered(sim, doer, asker)
+			elif forms.size() < Learning.teachable(sim, doer, asker).size():
+				out.back().note = "These are the ones you have reason to know about: Yellow ones, your own school's and any you have watched. %s would show a closer friend more." % li.short_name()
 		"stop":
 			out.append(_field(path + ["what"], "What", Data.rows("stops").map(func(r): return [r.label, r.id]), a.get("what"), needed))
 

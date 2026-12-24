@@ -214,7 +214,7 @@
   {
    "id": "teach",
    "group": "tell",
-   "label": "Teach them",
+   "label": "Teach a basic skill",
    "hint": "Offer to teach a basic of kung fu.",
    "hang": "offer",
    "needs": [
