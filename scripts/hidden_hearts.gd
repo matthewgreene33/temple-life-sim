@@ -852,6 +852,7 @@ func _begin_raid() -> void:
 	sim.notices.append({"kind": "warning", "title": "RAID", "by": "the Gatekeeper",
 		"text": "RAID. %s is inside. Brave ones, take staff. Others, please to hide under bed, quietly." % _cap(raid["name"])})
 	sim.notices_version += 1
+	sim.conversations.news.happened("raid", [], raid["from"], str(raid["name"]))
 	season.add_moment("%s attacked the temple." % _cap(raid["name"]), 0.9, "raid", [])
 
 
@@ -878,6 +879,7 @@ func _end_raid() -> void:
 		"text": "HEROES. %s is run away. Thank you to %s. Tonight everybody get extra pickle and also tofu." % [_cap(raid["name"]), heroes]})
 	sim.notices_version += 1
 	season.add_favour(0.1, "the temple defended")
+	sim.conversations.news.happened("raid_over", raid["heroes"].keys(), season.GATE, str(raid["name"]))
 	season.add_moment("%s was driven off by %s." % [_cap(raid["name"]), heroes], 0.9, "raid", raid["heroes"].keys())
 
 

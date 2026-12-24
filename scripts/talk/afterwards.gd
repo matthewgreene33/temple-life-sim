@@ -97,7 +97,7 @@ func _face(sp, li, d: Dictionary, s, th: Dictionary) -> void:
 			var q := {"on": "idea", "what": s, "ask": "blame", "thing": {"who": li.id}}
 			if th.k != "blame":
 				q = {"on": "person", "who": li.id, "ask": th.k, "with": th.v}
-				if not th.k in Small.kinds({"who": li.id}, li):
+				if not th.k in _c().small.kinds({"who": li.id}, li):
 					return
 			_want(li, {"do": "face", "from": sp.id, "who": int(d.heard), "idea": {"i": "ask", "topic": q}})
 	elif th.k == "blame" and who != sp and li.tv("temper") + li.tv("courage") > 1.0 and _c().opinions.lean(li, s, th) > 0.2 and not who.dead and not who.gone:

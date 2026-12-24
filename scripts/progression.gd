@@ -804,6 +804,7 @@ func promote(d, by) -> void:
 	d.mood = minf(1.0, d.mood + 0.5)
 	d.say(_pick("promoted"))
 	d.add_memory("Became %s. The sash is %s." % [d.rank, ["grey", "ochre", "saffron", "deep red"][clampi(d.rank_level, 0, 3)]], 1.0)
+	sim.conversations.news.happened("promotion", [d.id], d.tile)
 	sim.log_event("[b]Promotion![/b] %s ties a new sash on %s, who is now [b]%s[/b]%s." % [sim.link(by), sim.link(d), d.rank, extra], true)
 	_notice("PROMOTION", by.full_title(), "NOTICE. %s %s pass the examination and is now %s. From today please to call %s \"%s\"." % [d.surname, d.given_name, d.rank, "her" if d.sister else "him", d.honorific], sim.day() + 1)
 	# Rivals take it badly (systems-map.md §13).
@@ -843,6 +844,7 @@ func ordain(d, by) -> void:
 	d.ordained = true
 	d.dharma_name = _dharma_name()
 	ordinations += 1
+	sim.conversations.news.happened("ordination", [d.id], d.tile)
 	if hair_taboo:
 		d.hair = "crowned"
 		sim.log_event("[b]Ordination![/b] %s binds %s's hair in a jade crown, since the god forbids the razor. Their dharma name is [b]%s[/b]." % [sim.link(by), sim.link(d), d.dharma_name], true)
@@ -1075,6 +1077,7 @@ func _resolve_exam(ev: Dictionary) -> void:
 			d.mood = maxf(-1.0, d.mood - 0.4)
 			d.say(_pick("failed"))
 			d.add_memory("Failed the rank examination in front of %d people." % spectators.size(), 0.8)
+			sim.conversations.news.happened("exam_failed", [d.id], d.tile)
 			sim.log_event("%s fails the examination. %s shakes their head: \"Not yet.\"" % [sim.link(d), sim.link(ex)], true)
 			for o in spectators:
 				if o.tv("kindness") < 0.3 and float(o.rel_to(d.id)["grudge"]) > 0.1:

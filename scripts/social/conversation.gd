@@ -313,6 +313,11 @@ func _marks_of(d: Dictionary, sp, li) -> Array:
 		return [["LIE", "%s never told you this." % sim.by_id[int(d.heard)].short_name()]]
 	if d.i == "chat" and not d.has("heard") and d.think.get("k", "") == "there" and news.was(sp, d.subject, d.think.v) == d.think.get("not", false):
 		return [["LIE", "That is not where you were."]]
+	if d.i == "chat" and not d.has("heard") and d.think.get("k", "") in news.FACTS:
+		if news.fact(sp, d.subject, d.think) < 0:
+			return [["LIE", "That is not what happened, as far as you know."]]
+		if d.think.k == "tell" and not d.think.get("not", false) and news.fact(sp, d.subject, d.think) == 0:
+			return [["LIE", "You did not see it yourself."]]
 	if d.has("behalf") and not errands.jobs.any(func(j): return j.by == sp.id and j.asker == int(d.behalf) and j.who == li.id and j.msg.i == d.i):
 		return [["LIE", "%s did not ask you to say this." % sim.by_id[int(d.behalf)].short_name()]]
 	var proof: String = d.get("proof", {}).get("k", "")
@@ -352,11 +357,25 @@ func marks(line: Dictionary, sp, li) -> Array:
 
 # ---------------------------------------------------------------- saying something
 
+## The event the last line was about, or "".
+func _going(s: Dictionary) -> String:
+	if s.get("log", []).is_empty() or s.log[-1].line.ideas.is_empty():
+		return ""
+	var subj = small.subject_of(s.log[-1].line.ideas[-1])
+	return small.key(subj) if small.is_event(subj) else ""
+
+
 ## Everything anyone says goes through here.
 func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 	speaking = sp.id
 	var player: bool = not sim.mode.watch and sp == sim.mode.player
-	var rec := {"n": s.log.size(), "speaker": sp.id, "to": li.id, "line": line, "at": sim.total_minutes, "text": words.line(line, sp, li), "parts": words.parts}
+	var going := _going(s)
+	if going != "":
+		words.line(line, sp, li)
+	var whole: Array = words.parts   # with every name in it, for the log
+	var rec := {"n": s.log.size(), "speaker": sp.id, "to": li.id, "line": line, "at": sim.total_minutes, "text": words.line(line, sp, li, going), "parts": words.parts}
+	if going != "":
+		rec.whole = whole
 	words.spoken()
 	if not player:
 		rec.text = words.voiced(sp, rec.text, rec.n)
@@ -552,7 +571,7 @@ func preview(line: Dictionary, li = null) -> String:
 	if problem(line, li) != "":
 		return ""
 	var tags := marks(line, sim.mode.player, li)
-	return ("[%s] " % ", ".join(PackedStringArray(tags)) if not tags.is_empty() else "") + "“" + words.line(line, sim.mode.player, li) + "”"
+	return ("[%s] " % ", ".join(PackedStringArray(tags)) if not tags.is_empty() else "") + "“" + words.line(line, sim.mode.player, li, _going(active)) + "”"
 
 
 ## People in this conversation the player could turn to.

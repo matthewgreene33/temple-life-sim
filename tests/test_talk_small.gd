@@ -336,3 +336,78 @@ func test_somebody_who_is_asked_something_stays_to_answer() -> void:
 	c.speak(one({"i": "ask", "topic": {"on": "idea", "what": "frogs", "ask": "is"}}))
 	H.advance(s, 2)
 	assert_true(c.active.get("log", []).any(func(r): return r.speaker == n.id), "and answer")
+
+
+# ---------------------------------------------------------------- telling and asking what happened
+
+func test_every_event_can_be_told_and_asked_about() -> void:
+	talk()
+	for r in c.small.rows("events"):
+		var s1 := _happen(r.id, [p.id, friend.id], "bowl")
+		c.news.events[0].text = "%s did a thing. %s was there." % [p.short_name(), friend.short_name()]
+		for listener in [n, friend]:
+			for k in c.small.kinds(s1, p):
+				if not k in c.news.FACTS:
+					continue
+				for no in [false, true]:
+					for v in (["what", "scene", "after"] if k == "tell" else [p.id, listener.id, friend.id]):
+						var th := {"k": k}
+						th.merge({"v": v} if k == "tell" else {"thing": {"who": v}})
+						if no:
+							th["not"] = true
+						var text: String = c.small.quoted(s1, th, null, p, listener)
+						assert_false(text.contains("{") or text.contains("me fought") or text.contains("you was") or text == "", text)
+				assert_eq(c.problem(one({"i": "ask", "topic": {"on": "idea", "what": s1, "ask": k}})), "", k)
+	assert_true(c.small.rows("events").size() > 35)
+
+
+func test_the_news_says_what_happened_and_who_did_it() -> void:
+	talk()
+	var s1 := _happen("duel", [friend.id, p.id])
+	assert_eq(c.small.quoted(s1, {"k": "who", "thing": {"who": friend.id}}, null, p, n), "%s won their duel with me" % friend.short_name())
+	assert_true(c.small.quoted(s1, {"k": "tell", "v": "what"}, null, p, n).begins_with(friend.short_name() + " and I fought"))
+	assert_eq(c.marks(one(_chat(s1, {"k": "who", "thing": {"who": friend.id}})), p, n), [])
+	assert_eq(c.marks(one(_chat(s1, {"k": "who", "thing": {"who": p.id}})), p, n), ["LIE"])
+	assert_eq(c.marks(one(_chat(s1, {"k": "tell", "v": "what", "not": true})), p, n), ["LIE"])
+
+
+func test_a_named_event_is_it_the_second_time() -> void:
+	talk()
+	var s1 := _happen("duel", [friend.id, p.id])
+	c.say(p, n, one(_chat(s1, {"k": "tell", "v": "what"})), c.active)
+	var rec: Dictionary = c.say(n, p, one({"i": "ask", "topic": {"on": "idea", "what": s1, "ask": "who"}}), c.active)
+	assert_true("Who won it?" in rec.text, rec.text)
+	assert_true("duel" in rec.whole[0], "the log still names it")
+
+
+func test_a_wrong_name_travels_until_a_witness_corrects_it() -> void:
+	talk()
+	var s1 := _happen("duel", [friend.id, p.id])
+	c.news.events[0].saw = [friend.id, p.id]
+	var ask := {"on": "idea", "what": s1, "ask": "who"}
+	c.say(p, n, one(_chat(s1, {"k": "who", "thing": {"who": p.id}})), c.active)
+	assert_eq(c.opinions.answer(n, friend, ask, {"log": []}).think.thing.who, p.id, "they repeat what they were told")
+	assert_eq(c.marks(one(_chat(s1, {"k": "who", "thing": {"who": p.id}})), n, friend), [], "believing it is not lying")
+	assert_true(c.news.believe(n, s1, {"k": "who", "thing": {"who": friend.id}}, friend))
+	assert_eq(c.opinions.answer(n, friend, ask, {"log": []}).think.thing.who, friend.id)
+
+
+func test_asking_about_news_gives_nothing_away() -> void:
+	talk()
+	var s1 := _happen("raid", [], "the Black Banner Sect")
+	c.news.events[0].saw = [p.id]
+	var rec: Dictionary = c.say(p, n, one({"i": "ask", "topic": {"on": "idea", "what": s1, "ask": "tell"}}), c.active)
+	assert_false(c.news.knows(n, s1), "a question is not an answer")
+	assert_eq(c.opinions.answer(n, p, rec.line.ideas[0].topic, {"log": []}).think.k, "there", "they say they only heard, and invent nothing")
+	c.say(p, n, one(_chat(s1, {"k": "tell", "v": "what"})), c.active)
+	assert_true(c.news.knows(n, s1))
+	assert_eq(c.opinions.answer(n, friend, {"on": "idea", "what": s1, "ask": "tell", "with": "scene"}, {"log": []}).think, {"k": "witness", "thing": {"who": p.id}}, "they did not see it, but know who did")
+
+
+func test_the_big_moments_of_the_season_become_news() -> void:
+	c.news.events.clear()
+	s.season.add_moment("The altar was found defiled.", 0.7, "sacrilege", [])
+	s.season.add_moment("%s was exposed as the Spy." % n.short_name(), 0.8, "exposure", [n.id])
+	assert_eq(c.news.events.map(func(e): return e.kind), ["sacrilege", "exposure"])
+	assert_eq(c.news.telling({"event": 1}, "what", n, p), "I was exposed as the Spy")
+	assert_eq(c.news.telling({"event": 1}, "what", p, n), "you were exposed as the Spy")
