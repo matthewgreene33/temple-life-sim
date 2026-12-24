@@ -13,6 +13,7 @@ extends RefCounted
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Word = preload("res://scripts/word.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
+const Provenance = preload("res://scripts/talk/provenance.gd")
 
 const INNER := ["feels", "likes", "loves", "wants", "will"]   # only the person themselves can be sure
 
@@ -58,23 +59,17 @@ func is_secret(c: Dictionary) -> bool:
 
 # ---------------------------------------------------------------- what someone could bring up
 
-func _id_named(name: String) -> int:
-	for id in sim.by_id:
-		if sim.by_id[id].short_name() == name:
-			return id
-	return -1
-
-
-func _source_of(b: Dictionary) -> String:
-	var id: int = int(b.get("source_id", -1))
-	var text := str(b.get("source", ""))
-	if text == "saw it":
-		return "saw"
-	if id < 0:
-		for lead in ["heard from ", "told by "]:
-			if text.begins_with(lead):
-				id = _id_named(text.trim_prefix(lead))
-	return "told:%d" % id if id >= 0 else "think"
+## How the holder would say they know it: src, and via when they can tell how their teller knew.
+func _source_of(b: Dictionary, p) -> Dictionary:
+	var h: Dictionary = Provenance.of(sim, b, p)
+	if int(h.saw) == p.id:
+		return {"src": "saw"}
+	if h.chain.is_empty():
+		return {"src": "think"}
+	var out := {"src": "told:%d" % int(h.chain.back().id)}
+	if h.chain.back().said in ["saw", "told"]:
+		out.via = h.chain.back().said
+	return out
 
 
 func from_observation(r: Dictionary) -> Dictionary:
@@ -100,13 +95,14 @@ func from_observation(r: Dictionary) -> Dictionary:
 	return c
 
 
-func from_belief(b: Dictionary) -> Dictionary:
+func from_belief(b: Dictionary, p) -> Dictionary:
 	if b.has("claim"):
 		var known: Dictionary = b.claim.duplicate()
-		known.src = _source_of(b)
+		known.merge(_source_of(b, p), true)
 		known.key = b.key
 		return known
-	var c := {"who": int(b.about), "key": b.key, "src": _source_of(b)}
+	var c := {"who": int(b.about), "key": b.key}
+	c.merge(_source_of(b, p))
 	if str(b.get("action", "")) != "" and not b.has("text"):
 		c.merge({"p": "did", "what": "act:" + b.action})
 		if int(b.get("partner", -1)) >= 0:
@@ -136,7 +132,7 @@ func known(p) -> Array:
 		var b: Dictionary = beliefs[i]
 		if seen.has(b.key) or str(b.key).begins_with("story:") or int(b.about) == p.id or not sim.by_id.has(int(b.about)):
 			continue
-		var c := from_belief(b)
+		var c := from_belief(b, p)
 		if c.p == "fact" and c.text in ["", "something happened"]:
 			continue
 		seen[b.key] = true
@@ -301,11 +297,22 @@ func _agrees(c: Dictionary, seen: Dictionary) -> bool:
 	return true
 
 
+## The belief behind a claim, or the belief in its opposite.
+func held(p, c: Dictionary, opposite := false) -> Dictionary:
+	for b in p.mind.beliefs.values():
+		if int(b.about) == c.who:
+			var k := from_belief(b, p)
+			if k.p == c.p and k.get("what", k.get("text", "")) == c.get("what", c.get("text", "")) \
+					and (k.get("not", false) == c.get("not", false)) != opposite:
+				return b
+	return {}
+
+
 func _heard(p, c: Dictionary, from := -1) -> bool:
 	return p.mind.beliefs.values().any(func(b):
 		if int(b.about) != c.who:
 			return false
-		var k := from_belief(b)
+		var k := from_belief(b, p)
 		return (from < 0 or k.src == "told:%d" % from) and k.p == c.p and k.get("what", k.get("text", "")) == c.get("what", c.get("text", "")) \
 			and k.get("not", false) == c.get("not", false))
 
@@ -463,7 +470,7 @@ func belief_key(c: Dictionary) -> String:
 	return "talk:%s:%s:%s:%s%s" % [c.p, c.who, str(c.get("what", c.get("text", ""))), c.get("to", -1), ":not" if c.get("not", false) else ""]
 
 
-func believe(p, teller, c: Dictionary, lie: bool, secret := false) -> Dictionary:
+func believe(p, teller, c: Dictionary, lie: bool, secret := false, sure := 0.7) -> Dictionary:
 	var k := belief_key(c)
 	var bare := c.duplicate()
 	for part in ["src", "via", "key"]:
@@ -472,7 +479,8 @@ func believe(p, teller, c: Dictionary, lie: bool, secret := false) -> Dictionary
 		"action": str(c.get("what", "")).trim_prefix("act:") if str(c.get("what", "")).begins_with("act:") else "",
 		"level": 0, "truth": not lie, "secret": is_secret(c), "juicy": clampf(absf(valence(c)) + (0.5 if c.p == "loves" else 0.2), 0.1, 1.0),
 		"valence": valence(c), "source": "heard from " + teller.short_name(), "source_id": teller.id, "day": sim.day(),
-		"claim": bare, "text": sim.conversations.words.clause(c, null, null, "{who}")}
+		"claim": bare, "text": sim.conversations.words.clause(bare, null, null, "{who}"),
+		"how": Provenance.told(sim, teller, c, sure, secret) if teller != p else Provenance._blank(sure)}
 	if secret:
 		b.confided = true
 	p.mind.beliefs[k] = b
@@ -486,6 +494,6 @@ func forget(p, c: Dictionary) -> void:
 	for k in p.mind.beliefs.keys():
 		var b: Dictionary = p.mind.beliefs[k]
 		if int(b.about) == c.who:
-			var old := from_belief(b)
+			var old := from_belief(b, p)
 			if old.p == c.p and old.get("what", "") == c.get("what", "") and old.get("not", false) != c.get("not", false):
 				p.mind.beliefs.erase(k)

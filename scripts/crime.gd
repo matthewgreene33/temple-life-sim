@@ -18,6 +18,7 @@ extends RefCounted
 ##   set a flour trap, or let it go.
 
 const Why = preload("res://scripts/why/why.gd")
+const Provenance = preload("res://scripts/talk/provenance.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 
 const WORN_ITEMS := ["jade pendant", "silver hairpin", "lucky copper coin"]
@@ -882,6 +883,7 @@ func share_gossip(teller, listener) -> void:
 			continue
 		var copy := b.duplicate()
 		copy["source"] = "heard from " + teller.short_name()
+		copy["how"] = Provenance.passed(sim, teller, b, 0.6)
 		listener.beliefs[key] = copy
 		match kind:
 			"theft":

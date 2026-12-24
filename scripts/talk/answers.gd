@@ -225,7 +225,7 @@ func token(name: String, p, sp, t: Dictionary, s: Dictionary):
 			for i in range(s.log.size() - 1, -1, -1):
 				for d in s.log[i].line.ideas:
 					if s.log[i].speaker == p.id and d.has("claim") and d.claim.p != "stock":
-						var src := str(facts_source(p, d.claim))
+						var src := str(facts_source(p, d.claim).get("src", ""))
 						return {"k": "saw"} if src == "saw" else ({"k": "told", "who": int(src.get_slice(":", 1))} if src.begins_with("told:") else null)
 			return null
 		"other_claim":
@@ -385,11 +385,12 @@ func _matching(intent: String, p, sp, f: Dictionary) -> Dictionary:
 	return {"f": "nothing"}
 
 
-func facts_source(p, c: Dictionary) -> String:
+## How they really know a claim: src and via, or nothing.
+func facts_source(p, c: Dictionary) -> Dictionary:
 	for k in _c().facts.known(p):
 		if k.who == c.get("who", -1) and k.p == c.p and k.get("what", k.get("text", "")) == c.get("what", c.get("text", "")):
-			return str(k.src)
-	return ""
+			return {"src": str(k.src), "via": k.via} if k.has("via") else {"src": str(k.src)}
+	return {}
 
 
 func _tellable(p, sp, c: Dictionary) -> bool:
@@ -695,8 +696,9 @@ func _about_line(p, sp, t: Dictionary, q: Dictionary, s: Dictionary) -> Dictiona
 				return {"i": "justify", "reason": "private"}
 			var out: Dictionary = c.duplicate()
 			var real := facts_source(p, c)
-			if real != "":
-				out.src = real
+			out.erase("via")
+			if not real.is_empty():
+				out.merge(real, true)
 			elif _c().facts.is_lie(p, c, said.get("mean", true)):
 				out.src = "saw" if p.tv("honesty") < 0.3 else "think_lie"
 			elif c.who == p.id:

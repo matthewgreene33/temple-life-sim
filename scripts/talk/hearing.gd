@@ -4,6 +4,7 @@ extends RefCounted
 ## Nothing here tells the speaker whether it worked. They read that from what people do and say.
 
 const Why = preload("res://scripts/why/why.gd")
+const Provenance = preload("res://scripts/talk/provenance.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const Word = preload("res://scripts/word.gd")
 const DAY := 1440.0
@@ -367,14 +368,20 @@ func _claim(sp, li, d: Dictionary, c: Dictionary, rec: Dictionary, ctx: Dictiona
 			_bump(caught, li.id, int(str(c.src).get_slice(":", 1)))
 	if key.begins_with("incident:") or key.begins_with("suspect:"):
 		info._record(sp, li, {"key": key, "text": _c().words.clause(_c().words._flat(c), null, null)}, c.get("not", false))
+	var held: Dictionary = facts.held(li, c)
 	if not ctx.believed:
 		ctx.disbelieved = true
+		var charge: Dictionary = facts.held(li, c, true)
+		if c.who == sp.id and not charge.is_empty():
+			Provenance.denied(sim, charge, li)
 		return
 	if sure >= 0.6:
 		ctx.known = true
+		if not held.is_empty():
+			Provenance.same_again(sim, held, li, sp)
 	else:
 		facts.forget(li, c)
-		facts.believe(li, sp, c, lie, d.get("secret", false))
+		facts.believe(li, sp, c, lie, d.get("secret", false), trust)
 		_change_heart(sp, li, c, ctx)
 	if c.who != sp.id:
 		_c().deeds.note(sp, "tell", c.who, li.id)
@@ -578,7 +585,7 @@ func _special(sp, li, d: Dictionary, rec: Dictionary, ctx: Dictionary, s: Dictio
 			var tall: bool = _c().play.is_tall(d)
 			li.mind.beliefs[story_key(sp, text)] = {"key": story_key(sp, text), "kind": "rumour",
 				"about": sp.id, "partner": -1, "action": "", "level": 1 if tall else 0, "truth": not tall, "secret": false,
-				"juicy": 0.4, "valence": 0.2, "source": "told by " + sp.short_name(), "source_id": sp.id, "day": sim.day(), "text": "{who} says: “%s”" % text}
+				"juicy": 0.4, "valence": 0.2, "source": "told by " + sp.short_name(), "source_id": sp.id, "tall": tall, "day": sim.day(), "text": "{who} says: “%s”" % text}
 			for m in sp.mind.memories:
 				if m.text == text:
 					m.get_or_add("told_to", {})[li.id] = true
@@ -885,7 +892,7 @@ func _overhear(o, sp, li, d: Dictionary, rec: Dictionary) -> void:
 			continue
 		if facts.knows(o, c) < 0.6 and credence(o, sp, c, d) >= needed(o):
 			facts.forget(o, c)
-			facts.believe(o, sp, c, facts.is_lie(sp, c, d.get("mean", true)))
+			facts.believe(o, sp, c, facts.is_lie(sp, c, d.get("mean", true)), false, credence(o, sp, c, d))
 			_change_heart(sp, o, c, {})
 		if sim.word.is_authority(o) and part == "mydeed":
 			_to_authority(sp, o, d, c, false, {})

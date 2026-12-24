@@ -5,6 +5,7 @@ extends RefCounted
 ## It only watches. It compares people before and after each line, changes nothing, and is not part of
 ## a save, so it can be switched off or taken out without touching how anybody behaves.
 
+const Provenance = preload("res://scripts/talk/provenance.gd")
 const TOLD := ["chat", "would", "share", "story", "nickname"]   # told as themselves, kept as a quote
 const FEELINGS := ["affection", "respect", "grudge"]
 const SMALLEST := 0.002
@@ -93,7 +94,16 @@ func _compare(note: Dictionary, id: int, was: Dictionary, rec: Dictionary) -> vo
 			var text: String = str(b.text).replace("{who}", _name(int(b.get("about", -1)))).replace("{partner}", _name(int(b.get("partner", -1))))
 			if b.has("claim"):
 				text = sim.conversations.words.clause(b.claim, null, null)
-			_learn(note, id, _plain(text, _name(int(b.get("about", -1)))) + ("" if b.get("truth", true) else " (not true)"))
+			_learn(note, id, _plain(text, _name(int(b.get("about", -1)))) + _told_by(b, id))
+
+
+## Who it came from. Only All-seeing says whether it is true: the listener has no way to know.
+func _told_by(b: Dictionary, id: int) -> String:
+	var from: int = Provenance.teller(sim, b, sim.by_id[id])
+	var out := " (%s's word)" % _name(from) if from >= 0 else ""
+	if not b.get("truth", true) and sim.all_seeing and sim.mode != null and sim.mode.watch:
+		out += " (not true)"
+	return out
 
 
 func _plain(text: String, who: String) -> String:
