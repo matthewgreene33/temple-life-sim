@@ -2194,7 +2194,6 @@ func _draw_flow_actions(f, all: Array) -> void:
 				if battle.flow.plain:
 					var foe = battle.foes(f)[0]
 					var strike := KF.row("strikes", a.tech.strike)
-					var at: Dictionary = battle.flow.part_in(foe, strike.aim) if foe.kind != "beast" else foe.parts[0]
 					var times: int = battle.flow.stale(f, foe, a.tech)
 					sub += " · %d%% of a plain blow · goes for the %s · leaves your %s open" % [
 						int(roundf(float(a.tech.dmg) * (1.0 - battle.flow.STALE_DMG * times) * 100.0)), strike.aim, fl.group]
