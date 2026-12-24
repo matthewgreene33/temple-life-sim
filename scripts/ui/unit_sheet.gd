@@ -13,6 +13,7 @@ extends RefCounted
 const CastGenerator = preload("res://scripts/cast_generator.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const Knowledge = preload("res://scripts/watch/knowledge.gd")
+const Provenance = preload("res://scripts/talk/provenance.gd")
 const SwordSpirit = preload("res://scripts/items/sword_spirit.gd")
 
 const TAB_NAMES := ["Overview", "Needs", "Health", "Thoughts", "People", "Skills", "Items", "Nature"]
@@ -30,6 +31,11 @@ const ROUTES := [
 
 
 # ---------------------------------------------------------------- watch mode / your own sheet
+
+## One thing somebody was told, with where it came from under it.
+static func heard_line(sim, b: Dictionary, holder) -> String:
+	return "  %s\n    [i][color=#a89a80]%s[/color][/i]" % [sim.minds.rumour_text(b).trim_suffix("."), Provenance.describe(sim, b, holder)]
+
 
 static func tabs(sim, d, all_seeing: bool) -> Array:
 	var t := {}
@@ -145,9 +151,10 @@ static func tabs(sim, d, all_seeing: bool) -> Array:
 					th += "  %.2f  %s\n" % [row[0], nm]
 			var rum: Array = m.beliefs.values().filter(func(b): return b.get("kind", "") == "rumour")
 			if not rum.is_empty():
-				th += "\n[b]Believes (%d rumours)[/b]\n" % rum.size()
-				for b in rum.slice(maxi(0, rum.size() - 5)):
-					th += "  \"%s\"%s\n" % [sim.minds.rumour_text(b), "" if b["truth"] else " [color=#ff8080](false)[/color]"]
+				th += "\n[b]%s (%d)[/b]\n" % ["Believes" if asking else "What you have been told, and by whom", rum.size()]
+				# Your own page is not All-seeing: it says where a thing came from, never whether it is true.
+				for b in rum.slice(maxi(0, rum.size() - (5 if asking else 12))):
+					th += heard_line(sim, b, d) + ("  [color=#ff8080](false)[/color]" if asking and not b["truth"] else "") + "\n"
 		if not d.scheme.is_empty() and d.scheme.has("target") and sim.by_id.has(d.scheme["target"]):
 			th += "[color=#ff8080][b]Scheme:[/b] steal from %s (%s)[/color]\n" % [sim.by_id[d.scheme["target"]].short_name(), d.scheme.get("stage", "?")]
 	else:
@@ -384,14 +391,18 @@ static func known_tabs(panel, d) -> Array:
 	for key in me.beliefs.keys():
 		var b: Dictionary = me.beliefs[key]
 		if b.get("thief", -1) == d.id and sim.by_id.has(b.get("victim", -1)):
-			heard.append("Some say they opened %s's chest. (%s)" % [sim.by_id[b["victim"]].short_name(), b["source"]])
+			heard.append("They opened %s's chest. [i][color=#a89a80]%s[/color][/i]" % [sim.by_id[b["victim"]].short_name(), Provenance.describe(sim, b, me)])
 		elif b.get("victim", -1) == d.id:
 			heard.append("Their %s went missing." % b["item"])
+	if me.mind != null:
+		for b in me.mind.beliefs.values():
+			if int(b.get("about", -1)) == d.id and b.get("kind", "") == "rumour":
+				heard.append(heard_line(sim, b, me).strip_edges())
 	for it in d.items:
 		if it["missed"]:
 			heard.append("Lost their %s (it was on the board)." % it["name"])
 	if not heard.is_empty():
-		th += "\n[b]Heard about them[/b]  [i](rumour)[/i]\n"
+		th += "\n[b]What you know about them, and how[/b]\n"
 		for hh in heard:
 			th += "  %s\n" % hh
 	t["Thoughts"] = th if th != "" else "You don't know what goes on in their head.\n"

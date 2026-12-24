@@ -317,7 +317,11 @@ func _slot(out: Array, d: Dictionary, s: String, sp, li, target: Dictionary, pre
 		"meet_again":
 			out.append(_field(path, label, [["The evening meal", "meal"], ["Tomorrow", "tomorrow"]], value, needed))
 		"who_does":
-			out.append(_field(path, label, [["You", "you"], ["Me", "me"]], value, needed))
+			if Data.row("plans", str(d.get("plan", {}).get("id", ""))).has("you"):
+				out.append(_field(path, label, [["You", "you"], ["Me", "me"]], value, needed))
+		"meet_at":
+			if d.get("plan", {}).has("id"):
+				out.append(_field(path, label, sim.conversations.ventures.times(d.plan.id, sp, li).map(func(m): return [sim.conversations.threads.time_label(m), int(m)]), value, needed))
 		"too":
 			if not _opinions().tastes(sp, target).is_empty():
 				out.append(_field(path, label, [["Yes", true]], value, needed))
@@ -510,6 +514,15 @@ func _claims(intent: String, s: String, sp, li, target: Dictionary) -> Array:
 		var v: Dictionary = c.duplicate()
 		var shown: Dictionary = words._flat(v)
 		rows.append([words.cap(words.clause(shown, sp, li)), v])
+	if intent == "inform" and target.get("i", "") in ["ask", "check", "interrogate"]:
+		for what in ["no_idea", "wont_say"]:
+			var v: Dictionary = sim.conversations.answers.about_that(what, sp, li, target)
+			if v.has("on"):
+				rows.append([words.cap(words.clause(v, sp, li)), v])
+				if v.has("lead"):
+					var plain: Dictionary = v.duplicate()
+					plain.erase("lead")
+					rows.append([words.cap(words.clause(plain, sp, li)), plain])
 	if intent == "inform" or (intent == "deny" and s == "claim"):
 		for r in Data.rows("stock"):
 			if not target.is_empty():

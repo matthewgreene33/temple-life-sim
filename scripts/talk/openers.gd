@@ -113,7 +113,6 @@ func business(a, b) -> Array:
 		if p.state == "open" and p.who == a.id and int(p.act.get("who", -1)) == b.id and p.sincere:
 			match p.act.a:
 				"sorry", "peace": out.append(one({"i": "apologize", "wrong": _wrong("apologize", a, b)}))
-				"mock": out.append(one({"i": "mock", "flaw": c.answers.flaw(b)}, 2, 2))
 		elif p.state == "open" and p.who == a.id and p.act.a == "report" and sim.word.is_authority(b) and p.sincere:
 			for k in c.facts.known(a):
 				if k.who == int(p.act.who) and c.facts.valence(k) < 0.0 and k.p == "did":
@@ -211,6 +210,8 @@ func private_matters(a, b) -> Array:
 			if a.tv("honesty") > 0.55 and a.tv("courage") > 0.45:
 				out.append(one({"i": "accuse", "claim": k, "proof": {"k": "saw"}}))
 			break
+	# Something to do together, for somebody or against them.
+	out.append(c.ventures.idea(a, b))
 	# News as merchandise.
 	if a.tv("greed") > 0.7 and warm > -0.2 and b.coins > 0 and _once(a, "sell:%d" % b.id):
 		for k in c.facts.known(a):
