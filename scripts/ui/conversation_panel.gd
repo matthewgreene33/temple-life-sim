@@ -72,6 +72,9 @@ func _ready() -> void:
 	names.add_child(_name)
 	_around = _wrapped("", 13, SOFT)
 	names.add_child(_around)
+	var notes := _button("What I know…", func(): mode.sim.ui.people.open(facing if facing >= 0 else _listener().id))
+	notes.tooltip_text = "Look up what you know about anybody, and who told you. The talk waits."
+	heading.add_child(notes)
 	_walk = _button("Walk away", func(): _speak_now({"i": "walk_away"}))
 	_walk.tooltip_text = "Leave without a word. They will notice."
 	heading.add_child(_walk)
@@ -281,6 +284,14 @@ func _own_words(row: HFlowContainer, re: Dictionary) -> void:
 		var b := _button(r[0], _start_own.bind(r[1], re))
 		b.add_theme_color_override("font_color", Style.GOLD)
 		row.add_child(b)
+
+
+## The people page starts a question about whoever is open there.
+func ask_about(id: int) -> void:
+	line = {"ideas": [{"i": "ask", "topic": {"on": "person", "who": id}}], "tone": 0, "volume": 1, "all": false}
+	at = 0
+	group = "find"
+	redraw()
 
 
 func _start_own(d: Dictionary, re: Dictionary) -> void:

@@ -19,7 +19,7 @@ const PASSING_CHANCE := 0.02
 const TALKS_A_DAY := 7          # nobody starts more than this many in a day
 ## Things people can do and talk at the same time.
 const BUSY_HANDS := ["eat", "rest", "tend_brazier", "repair", "clear_rubble", "brew", "sweep", "dust", "eat_ration", "chop", "garden", "wash", "change_robe"]
-const ON_DUTY := ["attend:", "cook:", "elders:", "law_", "word_", "social_meeting", "promise"]
+const ON_DUTY := ["attend:", "cook:", "elders:", "law_", "word_", "social_meeting", "promise", "plot"]
 const FREE := ["", "look", "sit", "read", "wander", "train"]
 
 var sim
@@ -37,6 +37,7 @@ var hearing
 var answers
 var openers
 var errands
+var ventures
 var outcome
 var history
 var restitution
@@ -76,6 +77,7 @@ func _init(temple) -> void:
 	answers = preload("res://scripts/talk/answers.gd").new(sim)
 	openers = preload("res://scripts/talk/openers.gd").new(sim)
 	errands = preload("res://scripts/talk/errands.gd").new(sim)
+	ventures = preload("res://scripts/talk/ventures.gd").new(sim)
 	outcome = preload("res://scripts/talk/outcome.gd").new(sim)
 
 
@@ -374,6 +376,7 @@ func say(sp, li, line: Dictionary, s: Dictionary) -> Dictionary:
 		var o = sim.by_id.get(id)
 		if line.all and o != null and o != sp and o != li and hearing.can_hear(o, sp, int(line.volume)):
 			rec.heard[id] = hearing.receive(sp, o, rec, s, near)
+	ventures.said(sp, li, line)
 	opinions.overheard(sp, li, rec.text)
 	for k in line.ideas.size():
 		var d: Dictionary = line.ideas[k]
@@ -708,6 +711,7 @@ func is_discipline() -> bool:
 func step() -> void:
 	deeds.step()
 	errands.step()
+	ventures.step()
 	if not active.is_empty() and not sim.mode.watch and not is_discipline():
 		_hold(active)
 		_turn(active)

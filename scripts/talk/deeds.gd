@@ -14,7 +14,6 @@ const DAY := 1440.0
 var sim
 var pledges: Array = []   # {id, who, to, act, until, state} promises kept by behaviour, not by a task
 var bets: Array = []      # {a, b, wager, stakes, day, state}
-var plots: Array = []     # {a, b, plan, day}
 var races: Array = []     # {a, b, stakes, day}
 var limits := {}          # person -> who asked -> what they were told to stop
 var serial := 0
@@ -341,26 +340,6 @@ func dice(a, b, stakes: String) -> Dictionary:
 	return {"a": ra, "b": rb, "winner": winner}
 
 
-func plot(a, b, plan: Dictionary) -> void:
-	plots.append({"a": a.id, "b": b.id, "plan": plan.duplicate(), "day": sim.day()})
-	var who = sim.by_id.get(int(plan.get("who", -1)))
-	for d in [a, b]:
-		d.mind.told.get_or_add("plot:%d" % plots.size(), {})[b.id if d == a else a.id] = true
-		d.add_memory("%s and I agreed to %s." % [(b if d == a else a).short_name(), str(Data.row("plans", plan.id).words).replace("{who}", who.short_name() if who != null else "")], 0.75)
-		if sim.word._is_player(d):
-			continue
-		match plan.id:
-			"steal":
-				if d.scheme.is_empty() and who != null and (plan.get("does", "") == "" or plan.does == d.id):
-					sim.crime._start_scheme(d, who, "steal", who)
-			"expose", "humble":
-				if who != null:
-					pledges.append({"id": 0, "who": d.id, "to": (b if d == a else a).id, "sincere": true, "state": "open", "until": sim.total_minutes + DAY,
-						"act": {"a": "report" if plan.id == "expose" else "mock", "who": who.id}})
-			"sneak":
-				d.mind.feel("curiosity", 0.4)
-
-
 func race(a, b, stakes: String) -> void:
 	races.append({"a": a.id, "b": b.id, "stakes": stakes, "day": sim.day()})
 
@@ -427,7 +406,7 @@ func step() -> void:
 func summary(p) -> Array:
 	var out := []
 	for g in pledges:
-		if g.state == "open" and g.who == p.id and g.act.a != "mock":
+		if g.state == "open" and g.who == p.id:
 			var to = sim.by_id.get(g.to)
 			out.append("You told %s you would %s" % [to.short_name(), sim.conversations.words.action(g.act, p, to, p, null)])
 	return out

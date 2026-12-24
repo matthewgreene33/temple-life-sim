@@ -165,6 +165,8 @@ static func reasons(d, key: String) -> Array:
 			part(out, 1.0, "%s has lost something and wants it known" % who)
 		"promise":
 			part(out, 1.0, "%s gave their word" % who)
+		"plot":
+			d.sim.conversations.ventures.reasons(d, out)
 		"social_meeting":
 			part(out, 1.0, "%s agreed to meet somebody" % who)
 		_:

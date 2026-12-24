@@ -7,6 +7,7 @@ const Learning = preload("res://scripts/kungfu/learning.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const TempleMap = preload("res://scripts/temple_map.gd")
 const Why = preload("res://scripts/why/why.gd")
+const Provenance = preload("res://scripts/talk/provenance.gd")
 
 const SIGHT := 7
 const NIGHT_SIGHT := 3
@@ -626,6 +627,8 @@ func _key(d, a: Dictionary) -> String:
 func add_rumour(listener, d, a: Dictionary, partner, source: String) -> void:
 	var k := _key(d, a)
 	if listener.mind.beliefs.has(k):
+		if source == "saw it":   # they had only heard about it, and now they see it
+			listener.mind.beliefs[k].merge({"source": source, "how": Provenance.seen(listener)}, true)
 		return
 	var r: Dictionary = a["rumour"]
 	listener.mind.beliefs[k] = {"key": k, "kind": "rumour", "about": d.id, "partner": partner.id if partner != null else -1,
@@ -703,6 +706,7 @@ func gossip(teller, listener) -> String:
 	if rng.randf() > trust:
 		listener.say(lm.voiced("Hm. I do not believe."))
 		return rumour_text(b)
+	b["how"] = Provenance.passed(sim, teller, options[0], clampf(trust, 0.0, 1.0), b.get("confided", false))
 	b["source"] = "heard from " + teller.short_name()
 	lm.beliefs[b["key"]] = b
 	var about = sim.by_id.get(int(b["about"]), null)
@@ -807,6 +811,8 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				if int(b["about"]) == d.id and b.get("secret", false) and not sim.conversations.information.sealed(d,b.key):
 					var copy: Dictionary = b.duplicate()
 					copy["confided"] = true
+					copy["source"] = "confided"
+					copy["how"] = Provenance.passed(sim, d, b, 1.0, true)
 					partner.mind.beliefs[b["key"]] = copy
 					break
 			var c = m.crush()
@@ -992,6 +998,7 @@ func _outcome(kind: String, d, a: Dictionary, partner) -> bool:
 				var b2 := {"key": k4, "kind": "rumour", "about": r.id, "partner": -1, "action": "", "level": 0, "truth": false,
 					"secret": true, "juicy": 0.7, "valence": -0.5, "source": "heard from " + d.short_name(), "day": sim.day(),
 					"text": str(lines[rng.randi_range(0, lines.size() - 1)]).replace("{rival}", "{who}")}
+				b2.source = "made it up"
 				m.beliefs[k4] = b2.duplicate()
 				gossip(d, partner)
 		"sabotage":
