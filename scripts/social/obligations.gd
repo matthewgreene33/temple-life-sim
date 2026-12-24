@@ -316,7 +316,7 @@ func leaked(j: Dictionary, b, listener, volume := 1) -> void:
 	settle(j,"betrayed",seen)
 
 func summary(p) -> String:
-	var lines: Array = sim.outdoors.social_care_summary(p) + sim.conversations.restitution.summary(p) + sim.conversations.deeds.summary(p) + sim.conversations.errands.summary(p)
+	var lines: Array = sim.outdoors.social_care_summary(p) + sim.conversations.restitution.summary(p) + sim.conversations.deeds.summary(p) + sim.conversations.errands.summary(p) + sim.conversations.ventures.summary(p)
 	for j in jobs.values():
 		if j.helper == p.id and j.state == "active":
 			lines.append("You promised %s to %s" % [sim.by_id[j.asker].short_name(),verb(j)])

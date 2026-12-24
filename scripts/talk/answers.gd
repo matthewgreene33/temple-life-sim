@@ -61,6 +61,8 @@ func side(p, asker, idea: Dictionary) -> Dictionary:
 		"for_temple": v += 0.3 * p.tv("loyalty") + 0.1 * p.tv("piety")
 		"for_work", "chores": v += 0.2 if p.job != "" else -0.1
 		"for_person", "trust": v += fond
+		"cheer", "work", "search": v += fond * 0.6 + 0.35 * p.tv("kindness")
+		"press": v += 0.2 * p.tv("honesty") + 0.2 * p.tv("courage") - 0.15 - fond * 0.6
 		"against_person", "punish", "expose", "humble": v -= fond + 0.25 * p.tv("kindness")
 		"steal": v += 0.4 * p.tv("greed") - 0.6 * p.tv("honesty") - fond
 		"sneak": v += 0.4 * p.tv("curiosity") - 0.4 * p.tv("piety")
@@ -138,6 +140,8 @@ func context(p, sp, t: Dictionary, heard: Dictionary, s: Dictionary, rec: Dictio
 	ctx.orig_act = t.get("i", "") in ["request", "plead", "invite"]
 	if t.get("i", "") == "plot":
 		ctx.merge(side(p, sp, t), true)
+	if ctx.get("guilty", false) and p.tv("courage") < 0.6 and _c().ventures.cornered(p, sp):
+		ctx.cornered = true
 	if t.get("i", "") == "boundary":
 		ctx.unwilling = float(r.grudge) > 0.5
 	return ctx
@@ -184,6 +188,12 @@ func build(id: String, p, sp, t: Dictionary, ref: Dictionary, s: Dictionary, pre
 				d[k] = v
 		if d.has("give") and d.give is Dictionary and d.give.has("$"):
 			return {}
+	if id == "dunno" and t.i in ["ask", "check", "interrogate"] or id == "keep_private" and private(p, sp, t):
+		var said := about_that("no_idea" if id == "dunno" else "wont_say", p, sp, t)
+		if s.log.any(func(r): return r.speaker == p.id and r.line.ideas.any(func(o): return o.get("claim", {}).has("lead"))):
+			said.erase("lead")   # once is enough
+		if said.has("on"):
+			d = _say(said)
 	if d.is_empty():
 		return {}
 	if id == "thank" and t.i in ["inform", "warn", "praise", "comfort", "encourage"]:
@@ -192,6 +202,44 @@ func build(id: String, p, sp, t: Dictionary, ref: Dictionary, s: Dictionary, pre
 		d.too = true
 	d.re = ref.duplicate()
 	return d
+
+
+## "I do not know" and "I will not say" that name what was asked, and who might know instead.
+func about_that(what: String, p, sp, t: Dictionary) -> Dictionary:
+	var q: Dictionary = t.get("topic", {})
+	var c := {"p": "stock", "what": what}
+	if t.has("claim"):
+		if t.claim.has("p") and what == "no_idea":
+			c.on = {"ask": "claim", "who": int(t.claim.get("who", -1))}
+	elif q.get("on", "") == "person" and int(q.who) != p.id and q.has("ask") and not _c().small.is_open_talk(q):
+		c.on = {"ask": q.ask, "who": int(q.who)}
+	elif q.get("on", "") in ["place", "item"] and what == "no_idea":
+		c.on = {"ask": q.on, "who": -1}
+	if what == "no_idea" and c.has("on") and q.get("ask", "") in ["last_night", "seen", "secrets", "work"]:
+		var who = sim.by_id.get(int(q.who))
+		for by in ["room", "job"]:
+			for d in sim.cast:
+				if c.has("lead") or who == null or who == sp or d in [p, sp, who] or d.dead or d.gone:
+					continue
+				if by == "room" and d.dorm == who.dorm and p.dorm != who.dorm or by == "job" and who.job != "" and d.job == who.job:
+					c.lead = {"who": d.id, "by": by}
+	return c
+
+
+## How hard this question leans on them: rank, a good reason, a hard voice.
+func press(p, sp, t: Dictionary, tone: int) -> float:
+	var v := 0.0
+	if rank(sp) > rank(p):
+		v += 0.2
+	match str(t.get("reason", t.get("because", ""))):
+		"duty", "temple": v += 0.15 + (0.15 if rank(sp) > rank(p) else 0.0)
+		"owe": v += 0.3 if _c().obligations.owed(p, sp) > 0 else 0.0
+		"friend": v += maxf(0.0, float(p.rel_to(sp.id).affection)) * 0.3
+	if tone == 2:   # it opens a timid mouth and closes a proud one
+		v += 0.35 * (1.0 - p.tv("courage")) - 0.3 * p.tv("pride")
+	elif tone == 1:
+		v += 0.1 * p.tv("kindness")
+	return v
 
 
 func last_open(p, s: Dictionary) -> Dictionary:
@@ -225,7 +273,7 @@ func token(name: String, p, sp, t: Dictionary, s: Dictionary):
 			for i in range(s.log.size() - 1, -1, -1):
 				for d in s.log[i].line.ideas:
 					if s.log[i].speaker == p.id and d.has("claim") and d.claim.p != "stock":
-						var src := str(facts_source(p, d.claim))
+						var src := str(facts_source(p, d.claim).get("src", ""))
 						return {"k": "saw"} if src == "saw" else ({"k": "told", "who": int(src.get_slice(":", 1))} if src.begins_with("told:") else null)
 			return null
 		"other_claim":
@@ -385,11 +433,12 @@ func _matching(intent: String, p, sp, f: Dictionary) -> Dictionary:
 	return {"f": "nothing"}
 
 
-func facts_source(p, c: Dictionary) -> String:
+## How they really know a claim: src and via, or nothing.
+func facts_source(p, c: Dictionary) -> Dictionary:
 	for k in _c().facts.known(p):
 		if k.who == c.get("who", -1) and k.p == c.p and k.get("what", k.get("text", "")) == c.get("what", c.get("text", "")):
-			return str(k.src)
-	return ""
+			return {"src": str(k.src), "via": k.via} if k.has("via") else {"src": str(k.src)}
+	return {}
 
 
 func _tellable(p, sp, c: Dictionary) -> bool:
@@ -484,7 +533,20 @@ func private(p, sp, t: Dictionary) -> bool:
 			return near < 0.0
 		if ask == "last_night":
 			return _c().facts._out_last_night(p)
+	if t.get("topic", {}).get("on", "") == "person" and near < 0.2:
+		return _guarded(p, sp, int(t.topic.who), ask)
 	return ask == "secrets" and near < 0.4
+
+
+## Something true about somebody they like, asked by somebody they do not know well.
+func _guarded(p, sp, who: int, ask: String) -> bool:
+	if not ask in ["last_night", "seen", "secrets", "work"] or not sim.by_id.has(who) or who == sp.id:
+		return false
+	var fond: float = float(p.rel_to(who).affection) - float(p.rel_to(sp.id).affection)
+	if fond < 0.15 or p.tv("loyalty") < 0.4:
+		return false
+	var c: Dictionary = _about_other(p, sp, {"on": "person", "who": who, "ask": ask}).get("claim", {})
+	return c.has("p") and (_c().facts.valence(c) < -0.1 or str(c.get("text", "")).contains("walked about"))
 
 
 ## What they really have to say about it. {} means they have nothing.
@@ -660,6 +722,8 @@ func _about_other(p, sp, q: Dictionary) -> Dictionary:
 					continue
 				if not str(c.key).begins_with("story:"):
 					return _tell(p, sp, c) if who != sp else _say(c)
+			if q.ask == "last_night" and facts.shared_room(p, who):
+				return _say(facts.self_fact(who, "last_night"))
 		"where":
 			if facts.in_sight(p, who):
 				return _say({"p": "at", "who": who.id, "what": sim.map.room_at(who.tile), "src": "saw"}) if sim.map.rooms.has(sim.map.room_at(who.tile)) else {}
@@ -695,8 +759,9 @@ func _about_line(p, sp, t: Dictionary, q: Dictionary, s: Dictionary) -> Dictiona
 				return {"i": "justify", "reason": "private"}
 			var out: Dictionary = c.duplicate()
 			var real := facts_source(p, c)
-			if real != "":
-				out.src = real
+			out.erase("via")
+			if not real.is_empty():
+				out.merge(real, true)
 			elif _c().facts.is_lie(p, c, said.get("mean", true)):
 				out.src = "saw" if p.tv("honesty") < 0.3 else "think_lie"
 			elif c.who == p.id:
@@ -711,15 +776,44 @@ func _about_line(p, sp, t: Dictionary, q: Dictionary, s: Dictionary) -> Dictiona
 			again.erase("re")
 			again.erase("join")
 			return again if not Data.intent(said.i).get("reply", false) else {}
-		"more": return _say({"p": "stock", "what": "said"})
+		"more", "what_happened":
+			if said.i in ["ask", "would", "check"] and said.get("topic", {}).get("on", "") != "idea":
+				return _behind(p, sp, said, s)
+			if c.has("p") and not c.p in ["stock", "answer", "clue"]:
+				# First the rest of the same thing, then anything else about the same person.
+				for k in _c().facts.known(p):
+					if k.who == c.get("who", -1) and k.p == c.p and k.get("what", k.get("text", "")) == c.get("what", c.get("text", "")) \
+							and ["where", "when", "to"].any(func(part): return k.has(part) and not c.has(part)):
+						return _tell(p, sp, k)
+				for k in _c().facts.known(p):
+					if k.who == c.get("who", -1) and c.who != sp.id and _tellable(p, sp, k) and not _said(p, s, k):
+						return _tell(p, sp, k)
+				return _say({"p": "stock", "what": "all_i_know"})
+			if said.i in ["chat", "would"]:
+				return _c().opinions.because(p, sp, said, s) if said.i == "chat" else _behind(p, sp, said, s)
+			return _say({"p": "stock", "what": "said"})
 		"hint": return _say({"p": "stock", "what": "easy"})
 		"threat": return _say({"p": "stock", "what": "agree"}) if said.i == "threaten" else {"i": "justify", "reason": "friend" if float(p.rel_to(sp.id).affection) > 0.1 else "temple"}
 		"catch": return _say({"p": "stock", "what": "no_catch"})
 		"why", "care":
 			if said.i == "chat":
 				return _c().opinions.because(p, sp, said, s)
+			if said.i == "ask" and said.topic.get("on", "") in ["suppose", "person"] and not (said.topic.has("who") and int(said.topic.who) in [p.id, sp.id]):
+				return _behind(p, sp, said, s)
 			return {"i": "justify", "reason": why(p, sp, said)}
 	return {}
+
+
+## What is behind a question: the thing they know about that person, a refusal to say it, or nothing.
+func _behind(p, sp, said: Dictionary, s: Dictionary) -> Dictionary:
+	var id: int = int(said.get("topic", said.get("suppose", said.get("claim", {}))).get("who", -1))
+	if sim.by_id.has(id) and not id in [p.id, sp.id]:
+		for c in _newsworthy(p):
+			if c.who == id and _tellable(p, sp, c) and not _said(p, s, c) and not str(c.key).begins_with("story:"):
+				if _guarded(p, sp, id, "seen") and press(p, sp, {}, int(s.log.back().line.get("tone", 0))) < 0.25:
+					return _say({"p": "stock", "what": "wont_say", "on": {"ask": "seen", "who": id}})
+				return _tell(p, sp, c)
+	return _say({"p": "stock", "what": "only_wondered"})
 
 
 ## The honest reason behind something they said, from who they are.
@@ -768,6 +862,11 @@ func _clash(p, s: Dictionary, d: Dictionary) -> bool:
 	if d.i == "chat":
 		var small = _c().small
 		return s.log.any(func(r): return r.speaker == p.id and r.line.ideas.any(func(o): return o.i == "chat" and small.key(o.subject) == small.key(d.subject) and small.sig(o.think) == small.sig(d.think)))
+	if d.get("claim", {}).has("on") and d.claim.what == "no_idea":
+		# "I will not say it" cannot turn into "I saw nothing".
+		return s.log.any(func(r): return r.speaker == p.id and r.line.ideas.any(func(o):
+			var old: Dictionary = o.get("claim", {})
+			return old.has("on") and old.what == "wont_say" and old.on.who == d.claim.on.who and d.claim.on.ask in ["seen", "secrets", old.on.ask]))
 	for part in ["claim", "mydeed"]:
 		var c: Dictionary = d.get(part, {})
 		if not c.has("p") or c.p in ["stock", "answer", "clue"]:
@@ -827,7 +926,7 @@ func options(p, sp, t: Dictionary, s: Dictionary) -> Array:
 		return ["guess", "give_up"] if asked_first != null else []
 	if c.p == "stock":
 		return {"doubt": ["press_on", "drop_it"], "bluff": ["threaten_back", "drop_it"], "motive": ["no_wrong", "drop_it"],
-			"what": ["press_on", "drop_it"], "suspect": ["no_wrong", "stall"], "easy": ["sympathy", "drop_it"], "unsure": ["cheer"], "stay_away": ["press_on", "drop_it"]}.get(c.what, [])
+			"what": ["press_on", "drop_it"], "suspect": ["no_wrong", "stall"], "easy": ["sympathy", "drop_it"], "wont_say": ["press_on", "drop_it"], "no_idea": ["nod"], "all_i_know": ["nod"], "only_wondered": ["nod"], "unsure": ["cheer"], "stay_away": ["press_on", "drop_it"]}.get(c.what, [])
 	if int(c.who) == sp.id:
 		if c.p == "likes" and c.what is String:
 			return (["caught_taste"] if _c().opinions.heard.get(p.id, {}).get(sp.id, {}).has(c.what) and s.log.back().get("heard", {}).get(p.id, [{}])[0].get("changed_mind", false) else []) + ["me_too", "not_for_me", "ask_taste", "ask_subject", "ask_subject2", "noted", "nod"]
@@ -934,6 +1033,11 @@ func pick(p, sp, t: Dictionary, ref: Dictionary, heard: Dictionary, s: Dictionar
 		var known := answer(p, sp, t, s)
 		ctx.can_answer = not known.is_empty()
 		ctx["private"] = private(p, sp, t)
+		var pushed := press(p, sp, t, int(rec.line.get("tone", 0)))
+		if ctx.private and pushed >= 0.35:
+			ctx.private = false
+			ctx.pressed = true
+		ctx.nothing_to_say = known.is_empty() and t.i == "ask" and t.topic.get("on", "") in ["person", "place", "item"] and not _c().small.is_open_talk(t.topic)
 		if ctx.private and not ctx.has("costly"):
 			ctx.costly = true
 	if t.i == "vote":

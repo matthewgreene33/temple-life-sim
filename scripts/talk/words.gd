@@ -7,6 +7,7 @@ const Learning = preload("res://scripts/kungfu/learning.gd")
 const Data = preload("res://scripts/talk/talk_data.gd")
 const MindData = preload("res://scripts/mind/mind_data.gd")
 const PAST := ["Saw", "Was", "Got", "Lost", "Beat", "Took", "Set", "Put", "Swear", "Went", "Woke", "Found", "Told", "Heard", "Had", "Stood", "Dreamt", "Became", "Fell", "Kept", "Won", "Gave", "Made", "Ate", "Fought", "Cannot", "Caught", "Spent", "Wrote", "Read", "Began", "Ran", "Hid", "Sat", "Slept", "Built", "Left", "Met", "Rubbed", "Tended"]
+const GRAVE := ["accuse", "interrogate", "confess", "judge", "warn", "threaten"]
 const TONES := ["polite", "warm", "blunt"]
 
 var sim
@@ -97,10 +98,27 @@ func place(id: String) -> String:
 	return n if n.begins_with("the ") else "the " + n.trim_prefix("The ")
 
 
+## "I do not know where Lin Tao was last night. Ask Li Kai, they sleep in the same room."
+func _about_on(c: Dictionary, row: Dictionary, sp, li) -> String:
+	var on: Dictionary = c.on
+	var id: int = int(on.get("who", -1))
+	var who := name(id, sp, li) if id >= 0 else "that"
+	if li != null and id == li.id:
+		who = "you"
+	var rows: Array = row.about.get(on.get("ask", ""), row.about[""])
+	var text: String = str(rows[0]) if _speaking == 0 else _pick(rows, [sp.id if sp != null else 0, id, on.get("ask", "")])
+	text = cap(text.replace("{who}", who).replace("{is}", "are" if who == "you" else "is"))
+	if c.has("lead"):
+		text += ". Ask %s, they %s" % [name(int(c.lead.who), sp, li), {"room": "sleep in the same room", "job": "work together"}[c.lead.by]]
+	return text
+
+
 ## One statement as a clause with no full stop: "Pang stole from you last night".
 func clause(c: Dictionary, sp, li, stand_in := "") -> String:
 	if c.p == "stock":
 		var row := Data.row("stock", c.what)
+		if c.has("on"):
+			return _about_on(c, row, sp, li)
 		if _speaking == 0:
 			return str(row.words).trim_suffix(".")
 		return _pick([row.words] + row.get("also", []), [sp.id if sp != null else 0, li.id if li != null else 0, c.what]).trim_suffix(".")
@@ -316,13 +334,29 @@ func idea(d: Dictionary, sp, li, tone := 0, owner = null) -> String:
 	return text
 
 
+## Jokes and flourishes are for people who like them, and never for a crime, a secret or an answer
+## somebody is waiting for. Everybody else says it plainly.
+func _playful(d: Dictionary, sp) -> bool:
+	if sp == null or d.has("re") or d.get("secret", false) or d.i in GRAVE or d.has("harm"):
+		return false
+	for part in ["claim", "wrong", "danger", "mydeed"]:
+		if d.has(part) and d[part].get("p", d[part].get("f", "")) in ["did", "claim"]:
+			return false
+	return sp.tv("humour") + sp.tv("imagination") > 1.0
+
+
 func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 	var it: Dictionary = Data.file("words").lines[d.i]
 	var rows: Array = it.get(TONES[tone], [])
-	if d.i in ["greet"]:
+	if d.i == "story":
+		# Nobody passes off an invention, or somebody else's story, as something that happened to them.
+		rows = it.made if d.memory.get("made", false) and not d.has("heard") else (it.heard if d.has("heard") or not d.memory.has("text") else it[""])
+	elif d.i in ["greet"]:
 		rows = it[d.get("warmth", "plain")]
 	elif d.i == "reject":
 		rows = it[d.get("how_gently", "plain")]
+	elif d.i == "plot":
+		rows = it["" if Data.row("plans", d.plan.id).get("bad", false) else "kind"]
 	elif d.i == "refuse" and d.get("reason", "") == "private":
 		rows = it["private"]
 	elif d.i == "goodbye" and d.has("meet_again"):
@@ -344,7 +378,12 @@ func _idea(d: Dictionary, sp, li, tone: int, owner) -> String:
 		rows = it.get("", it.values().front())
 	elif it.has("") and posmod(hash([sp.id if sp != null else 0, d.i, sim.day()]), 3) == 0:
 		rows = it[""]
-	var text := _pick(rows, [sp.id if sp != null else 0, li.id if li != null else 0, d.i, str(d.get("claim", d.get("act", d.get("for", ""))))])
+	if _playful(d, sp):
+		for key in it:
+			if it[key] == rows and it.has(key + "~play"):
+				rows = rows + it[key + "~play"]
+				break
+	var text := _pick(rows, [sp.id if sp != null else 0, li.id if li != null else 0, d.i, JSON.stringify(d.get("claim", d.get("act", d.get("for", ""))))])   # as text, 3 and 3.0 are one person
 	text = _fill(text, d, sp, li)
 	if d.i == "request" and d.act.a == "favour" and str(d.act.f.get("ask", "")) != "":
 		text = str(d.act.f.ask)   # somebody asking the player a favour says it in their own way
@@ -505,7 +544,8 @@ func _piece(key: String, d: Dictionary, sp, li) -> String:
 			var list: String = {"cause": "causes", "plan": "plans", "motion": "motions"}[key]
 			return str(Data.row(list, d[key].id).words).replace("{who}", name(int(d[key].get("who", -1)), sp, li))
 		"who_does":
-			return "" if not d.has("who_does") else (" You do it, I keep watch." if d.who_does == "you" else " I do it, you keep watch.")
+			return " " + str(Data.row("plans", d.plan.id).get(d.who_does, "")) if d.has("who_does") else ""
+		"meet_at": return " Meet me at the well, %s." % sim.conversations.threads.time_label(float(d.meet_at)) if d.has("meet_at") else ""
 		"verdict": return Data.row("verdicts", d.verdict).words
 		"penalty": return " %s." % cap(Data.row("penalties", d.penalty).words) if d.has("penalty") else ""
 		"gesture":

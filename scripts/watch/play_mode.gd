@@ -688,6 +688,39 @@ func jump_camera_to(tile: Vector2i) -> void:
 	sim.camera.position = sim.map.tile_center(tile)
 
 
+## Walks to somebody in sight, or to the room where you last saw them.
+func go_to_person(id: int) -> void:
+	var d = sim.by_id.get(id)
+	if d == null:
+		return
+	if knowledge.can_see_person(d):
+		_order({"kind": "walk", "tile": d.tile, "near": true})
+		return
+	var room: String = knowledge.record(id).last_room
+	var spots: Array = []
+	if room == "courtyard":
+		spots = [sim.map.BOARD_FRONT]
+	elif sim.map.rooms.has(room):
+		var rect: Rect2i = sim.map.rooms[room]["rect"]
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				if sim.map.walkable(Vector2i(x, y)):
+					spots.append(Vector2i(x, y))
+		var middle := Vector2(rect.get_center())
+		spots.sort_custom(func(a, b): return Vector2(a).distance_squared_to(middle) < Vector2(b).distance_squared_to(middle))
+	if spots.is_empty():
+		_toast("You do not know where to look for them.")
+		return
+	_order({"kind": "walk", "tile": spots[0]})
+	_toast("You last saw %s in the %s." % [d.short_name(), sim.map.room_name(room)])
+
+
+## From the people page during a talk: starts a question about somebody.
+func ask_in_talk(id: int) -> void:
+	if _conversation_panel != null:
+		_conversation_panel.ask_about(id)
+
+
 func recentre() -> void:
 	detached = false
 	sim.follow = false
@@ -736,7 +769,8 @@ func handle_input(event: InputEvent) -> bool:
 		return true   # the Season is being restored: hands off until it is done
 	if not sim.conversations.active.is_empty():
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			act("conversation_leave")
+			if not sim.ui.close_popups():
+				act("conversation_leave")
 		return true
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not watch:
 		if _left_click_walk(sim.mouse_world()):
@@ -779,6 +813,10 @@ func handle_input(event: InputEvent) -> bool:
 		KEY_X:
 			if not watch:
 				sim.select(player)
+			return true
+		KEY_M:
+			if not watch:
+				sim.ui.people.toggle()
 			return true
 		KEY_P:
 			set_watch(not watch)
@@ -871,6 +909,7 @@ func say_line(line: Dictionary) -> bool:
 
 func _end_conversation() -> void:
 	sim.conversations.finish()
+	sim.ui.people.visible = false
 	if _conversation_panel != null:
 		_conversation_panel.hide()
 		_conversation_panel.queue_free()
@@ -943,6 +982,7 @@ func _open_context_menu(world: Vector2, screen: Vector2) -> void:
 			add.call(title, "Inspect yourself", func(): sim.select(who))
 			if not watch and sim.lineage != null:
 				add.call(title, "Your kung fu", func(): sim.ui.toggle_kungfu())
+				add.call(title, "People you know", func(): sim.ui.people.toggle())
 				add.call(title, "Meditate here", func(): _toast(sim.lineage.player_meditate(player, false)))
 				add.call(title, "Force your qi (fast, risky)", func(): _toast(sim.lineage.player_meditate(player, true)))
 				var held: Dictionary = sim.lineage.manual_held_by(player)
