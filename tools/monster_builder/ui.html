@@ -30,9 +30,17 @@
   .animals button.beta { border-style:dashed; }
   .checks { display:grid; grid-template-columns: 1fr 1fr; gap:2px 10px; }
   .checks label { display:flex; gap:6px; align-items:center; font-size:13px; }
-  .stage { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
-  .view { background: radial-gradient(#3b4434, #222820); border:1px solid var(--line); border-radius:8px; min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
+  .stage { display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; }
+  .view { background: radial-gradient(#3b4434, #222820); border:1px solid var(--line); border-radius:8px; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
   .view img { image-rendering: pixelated; width: 100%; max-width: 480px; }
+  .view.pick { cursor:pointer; }
+  .view.pick:hover { border-color:var(--gold); }
+  .orbit { position:relative; height:clamp(340px, 58vh, 720px); margin-bottom:10px; border:1px solid var(--line); border-radius:8px; background: radial-gradient(#3b4434, #222820); overflow:hidden; }
+  .orbit canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
+  .orbit canvas.drag { cursor:grabbing; }
+  .orbit .hint { position:absolute; left:10px; bottom:6px; font-size:12px; color:var(--dim); pointer-events:none; }
+  .orbit .tools { position:absolute; right:8px; top:8px; display:flex; gap:5px; }
+  .orbit .tools button { padding:3px 10px; }
   .view .lab { position:absolute; top:6px; left:10px; font-size:12px; color:var(--dim); text-transform:uppercase; }
   .busy { position:absolute; top:6px; right:10px; font-size:12px; color:var(--gold); }
   .note { color:var(--dim); font-size:12.5px; margin:6px 0; }
@@ -67,6 +75,11 @@
   <div class="col">
     <div class="card">
       <h2><span id="title">…</span><span class="note" id="status"></span></h2>
+      <div class="orbit">
+        <canvas id="orbit"></canvas>
+        <div class="tools"><button id="zoom-in" title="Zoom in">+</button><button id="zoom-out" title="Zoom out">&minus;</button><button id="view-reset">Reset view</button></div>
+        <span class="hint">Drag to look around · wheel to zoom · right-drag to move · double-click to reset</span>
+      </div>
       <div class="stage" id="stage"></div>
       <p class="note" id="stagenote"></p>
     </div>
@@ -252,6 +265,8 @@ function payload() {
 }
 async function renderAll() {
   const my = ++seq;
+  orbit.fit = 0;          // a changed beast may be a different size
+  drawOrbit();
   const a = M.chimera ? null : ANIMALS[M.animal];
   $('title').textContent = M.chimera ? ANIMALS[M.chimera.body].name + ' body' + lenders().map(x => ' + ' + ANIMALS[x].name + ' ' + borrowed(x)).join('') : a.name;
   $('stagenote').textContent = (!M.chimera && a.status === 'beta') ? 'Beta animals have no generated art yet: the game draws them its old hand-drawn way.' : '';
@@ -266,6 +281,87 @@ async function renderAll() {
     } catch (e) { if (my === seq) $('status').innerHTML = `<span class="err">${e.message}</span>`; return; }
   }
   if (my === seq) $('status').textContent = '';
+}
+
+// ------------------------------------------------------------ look around
+
+const HOME = { yaw: -30, pitch: 20 };
+const orbit = { ...HOME, zoom: 1, panX: 0, panY: 0, img: null, fit: 0, busy: false, again: false, drag: null };
+
+function paintOrbit() {
+  const c = $('orbit'), g = c.getContext('2d');
+  const w = c.clientWidth * devicePixelRatio, h = c.clientHeight * devicePixelRatio;
+  if (c.width !== Math.round(w) || c.height !== Math.round(h)) { c.width = w; c.height = h; }
+  g.clearRect(0, 0, c.width, c.height);
+  const img = orbit.img;
+  if (!img) return;
+  // The scale is set once per beast, so turning it never makes it swell or shrink.
+  if (!orbit.fit) orbit.fit = Math.min(c.width, c.height) * .8 / Math.max(img.width, img.height);
+  const k = orbit.fit * orbit.zoom;
+  g.imageSmoothingEnabled = false;          // zoomed pixel art stays crisp
+  g.drawImage(img, Math.round(c.width / 2 + orbit.panX - img.width * k / 2), Math.round(c.height / 2 + orbit.panY - img.height * k / 2), img.width * k, img.height * k);
+}
+
+// One render at a time: while the mouse moves, only the newest angle is asked for next.
+async function drawOrbit() {
+  if (orbit.busy) { orbit.again = true; return; }
+  orbit.busy = true;
+  do {
+    orbit.again = false;
+    try {
+      const my = seq;
+      const r = await api('/api/preview', { monster: payload(), camera: { yaw: orbit.yaw, pitch: orbit.pitch } });
+      if (my !== seq) { orbit.again = true; continue; }
+      let img = null;
+      if (r.png) { img = new Image(); img.src = 'data:image/png;base64,' + r.png; await img.decode(); }
+      orbit.img = img;
+      paintOrbit();
+    } catch (e) { $('status').innerHTML = `<span class="err">${e.message}</span>`; }
+  } while (orbit.again);
+  orbit.busy = false;
+}
+
+function turnTo(yaw, pitch) {
+  orbit.yaw = ((yaw + 180) % 360 + 360) % 360 - 180;
+  orbit.pitch = Math.min(85, Math.max(0, pitch));
+  drawOrbit();
+}
+// Zoom towards a point on the canvas, given from its centre, so what is under the mouse stays put.
+function zoomBy(f, x = 0, y = 0) {
+  const z = Math.min(12, Math.max(.5, orbit.zoom * f)), r = z / orbit.zoom;
+  orbit.panX = x - (x - orbit.panX) * r; orbit.panY = y - (y - orbit.panY) * r; orbit.zoom = z;
+  paintOrbit();
+}
+function resetView() {
+  Object.assign(orbit, { zoom: 1, panX: 0, panY: 0, fit: 0 });
+  turnTo(HOME.yaw, HOME.pitch);
+  paintOrbit();
+}
+function setupOrbit() {
+  const c = $('orbit');
+  c.onpointerdown = e => {
+    e.preventDefault(); c.setPointerCapture(e.pointerId); c.classList.add('drag');
+    orbit.drag = { x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey, yaw: orbit.yaw, pitch: orbit.pitch, panX: orbit.panX, panY: orbit.panY };
+  };
+  c.onpointermove = e => {
+    const d = orbit.drag;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (d.pan) { orbit.panX = d.panX + dx * devicePixelRatio; orbit.panY = d.panY + dy * devicePixelRatio; paintOrbit(); }
+    else turnTo(d.yaw + dx * .6, d.pitch + dy * .4);
+  };
+  c.onpointerup = c.onpointercancel = () => { orbit.drag = null; c.classList.remove('drag'); };
+  c.oncontextmenu = e => e.preventDefault();
+  c.ondblclick = resetView;
+  c.addEventListener('wheel', e => {
+    e.preventDefault();
+    const b = c.getBoundingClientRect();
+    zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, (e.clientX - b.left - b.width / 2) * devicePixelRatio, (e.clientY - b.top - b.height / 2) * devicePixelRatio);
+  }, { passive: false });
+  $('zoom-in').onclick = () => zoomBy(1.4);
+  $('zoom-out').onclick = () => zoomBy(1 / 1.4);
+  $('view-reset').onclick = resetView;
+  window.addEventListener('resize', () => { orbit.fit = 0; paintOrbit(); });
 }
 
 // ------------------------------------------------------------ keep it
@@ -387,7 +483,9 @@ $('tab-look').onclick = () => { $('look').style.display = ''; $('game').style.di
 $('tab-game').onclick = () => { $('look').style.display = 'none'; $('game').style.display = ''; $('tab-game').className = 'sel'; $('tab-look').className = ''; };
 
 (async function start() {
-  for (const f of FACINGS) $('stage').append(el('div', { className: 'view' }, el('span', { className: 'lab', textContent: f }), el('img', { id: 'img-' + f, alt: '' })));
+  const YAWS = { down: 0, left: -90, right: 90, up: 180, battle: -25 };
+  for (const f of FACINGS) $('stage').append(el('div', { className: 'view pick', title: 'Show this angle in the big view', onclick: () => turnTo(YAWS[f], 24) }, el('span', { className: 'lab', textContent: f }), el('img', { id: 'img-' + f, alt: '' })));
+  setupOrbit();
   CAT = await api('/api/catalog');
   for (const a of CAT.animals) ANIMALS[a.id] = a;
   $('gamedir').textContent = 'Monsters sent to the game are kept in ' + CAT.game_dir + (CAT.game_dir.includes('\\') ? '\\' : '/') + 'monsters';

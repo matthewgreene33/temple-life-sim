@@ -83,8 +83,36 @@ def trim(img):
     return img[y0:y1, max(0, w // 2 - half):w // 2 + half]
 
 
+PITCH_RANGE = (0, 85)       # level with the ground up to nearly straight down
+
+
+def camera_view(m, yaw, pitch):
+    """One standing frame from any angle, for the look-around view. Every beast goes through the
+    chimera renderer, which takes a camera; a plain animal is a chimera of nothing but itself."""
+    if not m.get('chimera'):
+        if not AN.animals()[m['animal']].options().get('parts'):
+            return None          # beta animals have no generated art
+        m = {'chimera': {'body': m['animal'], 'head': m['animal']}, 'specs': {m['animal']: m.get('spec', {})}}
+    yaw = (int(round(float(yaw))) + 180) % 360 - 180
+    pitch = int(round(min(PITCH_RANGE[1], max(PITCH_RANGE[0], float(pitch)))))
+    try:
+        rgba = CH._frames(m, [('idle', 0, '@%d' % yaw, pitch)])[0][0]
+    finally:
+        for k in [k for k in CH._CACHE if '"@' in k]:       # there are too many angles to keep
+            del CH._CACHE[k]
+    ys, xs = np.nonzero(rgba[..., 3])
+    return rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1] if len(xs) else None
+
+
 def preview(req):
     m = req['monster']
+    cam = req.get('camera')
+    if cam:
+        with _lock:
+            img = camera_view(m, cam.get('yaw', 0), cam.get('pitch', 24))
+        if img is None:
+            return {'png': None}
+        return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
     facing = req.get('facing', 'left')
     with _lock:
         if m.get('chimera'):

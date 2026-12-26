@@ -105,13 +105,20 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 from chimera_parts import serpent_filter
 
 
+ROOM = 96
+
+
 def layer_job(job):
     """The chosen parts of one frame, with their depth and where every part is, for chimeras."""
     look, j, path = job
     S.F.PITCH = j['pitch'] or 24
-    saved = S.F.SCALE, S.PIVOT, S.F.capture
+    saved = S.F.SCALE, S.PIVOT, S.F.capture, S.CANVAS
+    m = ROOM if j['facing'].startswith('@') else 0     # as animals.room, in the Builder's process
     S.F.SCALE = saved[0] * j['zoom']
-    S.PIVOT = tuple(int(round(v)) for v in (j['pivot'] or saved[1]))
+    S.PIVOT = tuple(int(round(v)) + m for v in (j['pivot'] or saved[1]))
+    S.CANVAS = (saved[3][0] + 2 * m, saved[3][1] + 2 * m)
+    if j['facing'].startswith('@'):          # the Builder's free camera: the facing is its yaw
+        S.FACINGS[j['facing']] = float(j['facing'][1:])
     info = {'_cam': (S.FACINGS[j['facing']], S.F.PITCH, saved[0])}
 
     def capture(m, yaw):
@@ -125,7 +132,7 @@ def layer_job(job):
         d = np.where(np.isfinite(cap['depth']), (cap['depth'] - 400.) * S.F.SCALE, np.inf)
         np.savez(path, rgba=np.asarray(im), d=d, pivot=np.array(S.PIVOT), info=json.dumps(info))
     finally:
-        S.F.SCALE, S.PIVOT, S.F.capture = saved
+        S.F.SCALE, S.PIVOT, S.F.capture, S.CANVAS = saved
 
 
 def frame_job(job):

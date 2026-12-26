@@ -106,12 +106,15 @@ def _tortoise(a, spec, facing, anim, i, pitch, keep, drop, zoom, pivot):
     if shell:                                       # the dome is not a primitive: stand it over the trunk
         c = np.mean(shell, 0)
         CP.add(info, 'shell:', [c + (0, 12, 0), c + (26, 4, 0), c - (26, -4, 0), c + (0, 4, 30), c - (0, -4, 30)], [6] * 5)
-    piv = pivot or a.pivot
+    m = AN.room(facing)
+    piv = tuple(v + m for v in (pivot or a.pivot))
     kw = {} if pitch is None else {'pitch': pitch}
-    r = a.P.render(dict(model, prims=prims), a.yaw[facing], pivot=piv, scale=1.4 * zoom, shell=CP.wanted('shell:', keep, drop), **kw)
+    if m:
+        kw['size'] = (a.cell[0] + 2 * m, a.cell[1] + 2 * m)
+    r = a.P.render(dict(model, prims=prims), AN.view_yaw(a.yaw, facing), pivot=piv, scale=1.4 * zoom, shell=CP.wanted('shell:', keep, drop), **kw)
     cap = r['cap']
     d = np.where(np.isfinite(cap['depth']) & (r['alpha'] > 0), (cap['depth'] - 400.0) * cap['cam'].scale, np.inf)
-    info['_cam'] = (a.yaw[facing], 24 if pitch is None else pitch, 1.4)
+    info['_cam'] = (AN.view_yaw(a.yaw, facing), 24 if pitch is None else pitch, 1.4)
     return r['rgba'], d, piv, info
 
 
@@ -161,6 +164,11 @@ def _mantis(a, spec, facing, anim, i, pitch, keep, drop, zoom, pivot):
             s['scythe_accessory'] = ''
     build, capture, solids = MA.build, ME.capture, MF.solids
     saved = ME.SCALE, MG.SCALE, ME.PITCH
+    m = AN.room(facing)
+    sized = [(o, o.W, o.H) for o in (ME, MG, a.G)]
+    for o, w, h in sized:
+        o.W, o.H = w + 2 * m, h + 2 * m
+    pivot = tuple(v + m for v in (pivot or a.pivot))
     ME.SCALE = MG.SCALE = saved[0] * zoom
     if pitch is not None:
         ME.PITCH = pitch
@@ -170,11 +178,13 @@ def _mantis(a, spec, facing, anim, i, pitch, keep, drop, zoom, pivot):
     try:
         f = a.frame(s, facing, anim, i, pivot=pivot)
         d = np.where((f.alpha > 0) & np.isfinite(f.depth), (f.depth - 400.0) * ME.SCALE, np.inf)
-        info['_cam'] = (a.yaw[facing], 24 if pitch is None else pitch, saved[0])
-        return a.G.rgba(f), d, pivot or a.pivot, info
+        info['_cam'] = (AN.view_yaw(a.yaw, facing), 24 if pitch is None else pitch, saved[0])
+        return a.G.rgba(f), d, pivot, info
     finally:
         MA.build, ME.capture, MF.solids = build, capture, solids
         ME.SCALE, MG.SCALE, ME.PITCH = saved
+        for o, w, h in sized:
+            o.W, o.H = w, h
 
 
 def _pool_job(args):

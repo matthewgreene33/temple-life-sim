@@ -40,6 +40,23 @@ BATTLE_YAW = -25
 NICE = lambda s: str(s).replace('_', ' ').strip().capitalize() if s not in ('', None) else 'None'
 
 
+def view_yaw(table, facing):
+    """The yaw of a facing. The free camera's angle travels as the facing '@<degrees>', which is
+    added to the engine's own table the first time it is asked for."""
+    if facing.startswith('@'):
+        table[facing] = float(facing[1:])
+    return table[facing]
+
+
+# Seen from high up, a beast reaches further past its feet than the engines' canvases allow for, so
+# the free camera's frames are drawn on a canvas with this much more room on every side.
+ROOM = 96
+
+
+def room(facing):
+    return ROOM if facing.startswith('@') else 0
+
+
 def workers():
     """Render processes per send: every core (the renderers are single-threaded C)."""
     return max(1, os.cpu_count() or 1)
@@ -169,7 +186,7 @@ class Tortoise:
 
     def render(self, spec, facing='left', model=None):
         model = model or self.model(spec)
-        return self.P.render(model, self.yaw[facing])['rgba']
+        return self.P.render(model, view_yaw(self.yaw, facing))['rgba']
 
     def phase_frames(self, spec, phase, pitch):
         """Every facing of one walk phase (None = standing), plus its battle-view frame with depth."""
@@ -302,7 +319,7 @@ class Mantis:
         return G.Spec(anim=anim, frame=frame, yaw=yaw, **kw)
 
     def frame(self, spec, facing='left', anim='idle', frame=0, pivot=None):
-        s = self.spec_of(spec, anim, frame, self.yaw[facing])
+        s = self.spec_of(spec, anim, frame, view_yaw(self.yaw, facing))
         return self.G.render(s, pivot=pivot) if pivot is not None else self.G.render(s)
 
     def render(self, spec, facing='left'):

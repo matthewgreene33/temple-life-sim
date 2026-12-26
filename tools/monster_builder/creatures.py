@@ -83,15 +83,18 @@ class Creature:
         zoom scales it and pivot moves its feet on that canvas."""
         engine_anim, frames, _ = self.anims[anim]
         s = self.P.spec(anim=engine_anim, frame=frames[i], **self.kwargs(spec))
-        saved = self.P.SCALE, self.P.PIVOT
+        saved = self.P.SCALE, self.P.PIVOT, self.P.SIZE
+        m = AN.room(facing)
         self.P.SCALE = saved[0] * zoom
-        self.P.PIVOT = piv = tuple(int(round(v)) for v in (pivot or saved[1]))
+        self.P.PIVOT = piv = tuple(int(round(v)) + m for v in (pivot or saved[1]))
+        self.P.SIZE = (saved[2][0] + 2 * m, saved[2][1] + 2 * m)
+        AN.view_yaw(self.P.FACINGS, facing)
         self.cut.keep, self.cut.drop = keep, drop
         try:
             rgba, d = self.P.render(s, facing, pitch=pitch, with_depth=True)
         finally:
             self.cut.keep = self.cut.drop = None
-            self.P.SCALE, self.P.PIVOT = saved
+            self.P.SCALE, self.P.PIVOT, self.P.SIZE = saved
         cam = (self.P.FACINGS[facing], 24 if pitch is None else pitch, saved[0])
         return rgba, _fill_depth(rgba, d), piv, dict(self.cut.info, _cam=cam)
 
