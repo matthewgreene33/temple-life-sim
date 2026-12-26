@@ -8,7 +8,7 @@ art generators (animals.py) and can send them to the game, which loads them as G
 
 Nothing leaves your computer: the server only listens on 127.0.0.1.
 """
-import argparse, base64, io, json, os, random, re, sys, threading, time, traceback, uuid, webbrowser
+import argparse, base64, io, json, os, random, re, select, socket, sys, threading, time, traceback, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 from PIL import Image
@@ -104,17 +104,23 @@ def camera_view(m, yaw, pitch):
     return rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1] if len(xs) else None
 
 
-def preview(req):
+def preview(req, gone=lambda: False):
+    """gone() says the page has stopped waiting (reloaded or closed): renders queued for it are
+    dropped, so they don't hold up the page that is there now."""
     m = req['monster']
     cam = req.get('camera')
     if cam:
         with _lock:
+            if gone():
+                return {'png': None}
             img = camera_view(m, cam.get('yaw', 0), cam.get('pitch', 24))
         if img is None:
             return {'png': None}
         return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
     facing = req.get('facing', 'left')
     with _lock:
+        if gone():
+            return {'png': None}
         if m.get('chimera'):
             img = CH.render(m, facing)
         else:
@@ -270,12 +276,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code, body, ctype='application/json'):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.send_response(code)
-        self.send_header('Content-Type', ctype)
-        self.send_header('Content-Length', str(len(data)))
-        self.send_header('Cache-Control', 'no-store')
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.send_response(code)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(data)
+        except ConnectionError:         # the page was reloaded or closed: nobody is waiting
+            self.close_connection = True
+
+    def _gone(self):
+        try:
+            return bool(select.select([self.connection], [], [], 0)[0]) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
 
     def do_GET(self):
         try:
@@ -299,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/api/random':
                 return self._send(200, {'spec': roll(req['animal'], bool(req.get('per_part')))})
             if self.path == '/api/preview':
-                return self._send(200, preview(req))
+                return self._send(200, preview(req, self._gone))
             if self.path == '/api/save':
                 return self._send(200, save_library(req['monster']))
             if self.path == '/api/send':
