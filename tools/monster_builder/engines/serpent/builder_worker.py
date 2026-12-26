@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import sys
 from concurrent.futures import ProcessPoolExecutor
+import multiprocessing
+import traceback
 
 # Do not let BLAS workers multiply each frame-render process.
 for name in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
@@ -149,36 +151,55 @@ def frame_job(job):
         np.save(path.with_suffix('.npy'),np.where(np.isfinite(cap['depth']), (cap['depth']-400.)*S.F.SCALE, np.inf))
     return str(path)
 
-def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument('mode',choices=('options','random','preview','sheet','depth','all','layers'))
-    parser.add_argument('--out',type=Path)
-    parser.add_argument('--workers',type=int,default=os.cpu_count() or 1)
-    args=parser.parse_args()
-    req=json.load(sys.stdin)
-    if args.mode=='options': print(json.dumps(options()));return
-    if args.mode=='random': print(json.dumps(random_spec(int(req['seed']))));return
-    args.out.mkdir(parents=True,exist_ok=True)
+def run(mode, req, out, workers):
+    """One job; returns what it has to say (options and random; the rest write files into out)."""
+    if mode=='options': return json.dumps(options())
+    if mode=='random': return json.dumps(random_spec(int(req['seed'])))
+    out.mkdir(parents=True,exist_ok=True)
     look=to_look(req['spec'])
-    if args.mode=='layers':
-        jobs=[(look,j,args.out/f'{n}.npz') for n,j in enumerate(req['jobs'])]
-        if len(jobs)<4 or args.workers<2:
+    if mode=='layers':
+        jobs=[(look,j,out/f'{n}.npz') for n,j in enumerate(req['jobs'])]
+        if len(jobs)<4 or workers<2:
             for job in jobs: layer_job(job)
         else:
-            with ProcessPoolExecutor(max_workers=args.workers) as pool: list(pool.map(layer_job,jobs))
-        return
-    if args.mode=='preview':
-        frame_job((look,'idle',req['facing'],0,args.out,'sheet')); return
+            with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context('spawn')) as pool: list(pool.map(layer_job,jobs))
+        return ''
+    if mode=='preview':
+        frame_job((look,'idle',req['facing'],0,out,'sheet')); return ''
     # 'all' is a sheet and its battle depth frames in one pool (written to out/ and out/depth/),
     # so a send starts the worker processes once and keeps every core busy to the end.
     jobs=[]
-    if args.mode in ('sheet','all'):
-        jobs+=[(look,a,f,i,args.out,'sheet') for a,(n,_) in S.ANIMS.items() for f in FACINGS for i in range(n)]
-    if args.mode in ('depth','all'):
-        d=args.out/'depth' if args.mode=='all' else args.out; d.mkdir(exist_ok=True)
+    if mode in ('sheet','all'):
+        jobs+=[(look,a,f,i,out,'sheet') for a,(n,_) in S.ANIMS.items() for f in FACINGS for i in range(n)]
+    if mode in ('depth','all'):
+        d=out/'depth' if mode=='all' else out; d.mkdir(exist_ok=True)
         jobs+=[(look,a,'battle',i,d,'depth') for a,(n,_) in S.ANIMS.items() for i in range(n)]
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context('spawn')) as pool:
         for path in pool.map(frame_job,jobs): print(path,flush=True)
+    return ''
+
+def serve(workers):
+    """Jobs as JSON lines on stdin, until it closes: the Builder keeps one of these running, so
+    Python and the graphics card are set up once and not for every picture."""
+    for line in sys.stdin:
+        try:
+            j=json.loads(line)
+            reply={'out':run(j['mode'],j['request'],j['out'] and Path(j['out']),workers)}
+        except Exception as e:
+            traceback.print_exc()
+            reply={'error':f'{type(e).__name__}: {e}'}
+        print('\x1ereply '+json.dumps(reply),flush=True)
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('mode',choices=('options','random','preview','sheet','depth','all','layers','serve'))
+    parser.add_argument('--out',type=Path)
+    parser.add_argument('--workers',type=int,default=os.cpu_count() or 1)
+    args=parser.parse_args()
+    if args.mode=='serve': serve(args.workers);return
+    req=json.load(sys.stdin)
+    said=run(args.mode,req,args.out,args.workers)
+    if said: print(said)
 
 if __name__=='__main__':
     main()

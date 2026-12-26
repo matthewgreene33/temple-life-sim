@@ -9,7 +9,7 @@ Current animals: Great Tortoise, Mantis, Serpent, and the Great Cat and Great Ap
 Beta animals are the game's older hand-drawn bodies: they have no generated art yet, so the
 builder sets up their gameplay only and the game draws them its old way.
 """
-import os, sys, json, dataclasses, importlib, subprocess, tempfile, time
+import os, sys, json, dataclasses, importlib, subprocess, tempfile, threading, time
 import numpy as np
 from PIL import Image
 
@@ -449,6 +449,9 @@ def _mantis_job(spec, job, pitch):
 
 # ============================================================ Serpent
 
+REPLY = '\x1ereply '           # marks the standing renderer's answers among whatever else it prints
+
+
 class Serpent:
     """Approved articulated 3D SDF engine, isolated from the other engines' imports."""
     id = 'serpent'
@@ -466,19 +469,42 @@ class Serpent:
         # Generated from the same worker's catalog, not the obsolete layered sheet.
         with open(os.path.join(SERPENT_DIR, 'builder_catalog.json')) as f:
             self._options = json.load(f)
+        self._server, self._asking = None, threading.Lock()
 
     def options(self):
         return self._options
+
+    def _ask(self, mode, request, out):
+        """One job for the renderer that stays running: starting Python and setting up the
+        graphics card again for every picture took most of each picture's time."""
+        line = json.dumps({'mode': mode, 'request': request, 'out': out}) + '\n'
+        with self._asking:
+            for attempt in (1, 2):              # a renderer that has died is started again, once
+                if self._server is None or self._server.poll() is not None:
+                    self._server = subprocess.Popen([sys.executable, self.worker, 'serve'], stdin=subprocess.PIPE,
+                                                    stdout=subprocess.PIPE, text=True)
+                try:
+                    self._server.stdin.write(line)
+                    self._server.stdin.flush()
+                    for reply in self._server.stdout:
+                        if reply.startswith(REPLY):
+                            reply = json.loads(reply[len(REPLY):])
+                            if 'error' in reply:
+                                raise RuntimeError(reply['error'])
+                            return reply['out']
+                        print(reply, end='', flush=True)        # anything else the renderer says
+                except OSError:
+                    pass
+                self._server.kill()
+                self._server = None
+        raise RuntimeError('Serpent renderer failed')
 
     def _call(self, mode, request, out=None, progress=None):
         cmd = [sys.executable, self.worker, mode]
         if out is not None:
             cmd += ['--out', out]
         if progress is None:
-            result = subprocess.run(cmd, input=json.dumps(request), text=True, capture_output=True, check=False)
-            if result.returncode:
-                raise RuntimeError(result.stderr.strip() or result.stdout.strip() or 'Serpent renderer failed')
-            return result.stdout
+            return self._ask(mode, request, out)
         # For long sheets, poll completed files and show actual progress without
         # filling stdout/stderr pipes. Keep the worker isolated on Windows as well.
         total = sum(n for n, _ in self.anims.values()) * (len(FACINGS) + (mode == 'all'))
@@ -506,8 +532,9 @@ class Serpent:
             self._call('layers', {'spec': spec, 'jobs': jobs}, out)
             result = []
             for n in range(len(jobs)):
-                z = np.load(os.path.join(out, '%d.npz' % n))
-                result.append((z['rgba'], z['d'], tuple(int(v) for v in z['pivot']), json.loads(str(z['info']))))
+                # closed at once: Windows won't delete the folder while a file in it is open
+                with np.load(os.path.join(out, '%d.npz' % n)) as z:
+                    result.append((z['rgba'], z['d'], tuple(int(v) for v in z['pivot']), json.loads(str(z['info']))))
             return result
 
     def random_spec(self, rng):
@@ -516,7 +543,8 @@ class Serpent:
     def render(self, spec, facing='left'):
         with tempfile.TemporaryDirectory(prefix='serpent_preview_') as out:
             self._call('preview', {'spec': spec, 'facing': facing}, out)
-            return np.array(Image.open(os.path.join(out, 'idle_%s_00.png' % facing)).convert('RGBA'))
+            with Image.open(os.path.join(out, 'idle_%s_00.png' % facing)) as img:
+                return np.array(img.convert('RGBA'))
 
     def sheet(self, spec, progress=None):
         # The sheet and the battle depth frames in one worker pass ('all'), so all cores stay busy.
