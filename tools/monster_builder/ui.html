@@ -30,9 +30,17 @@
   .animals button.beta { border-style:dashed; }
   .checks { display:grid; grid-template-columns: 1fr 1fr; gap:2px 10px; }
   .checks label { display:flex; gap:6px; align-items:center; font-size:13px; }
-  .stage { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
-  .view { background: radial-gradient(#3b4434, #222820); border:1px solid var(--line); border-radius:8px; min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
+  .stage { display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; }
+  .view { background: radial-gradient(#3b4434, #222820); border:1px solid var(--line); border-radius:8px; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
   .view img { image-rendering: pixelated; width: 100%; max-width: 480px; }
+  .view.pick { cursor:pointer; }
+  .view.pick:hover { border-color:var(--gold); }
+  .orbit { position:relative; height:clamp(340px, 58vh, 720px); margin-bottom:10px; border:1px solid var(--line); border-radius:8px; background: radial-gradient(#3b4434, #222820); overflow:hidden; }
+  .orbit canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
+  .orbit canvas.drag { cursor:grabbing; }
+  .orbit .hint { position:absolute; left:10px; bottom:6px; font-size:12px; color:var(--dim); pointer-events:none; }
+  .orbit .tools { position:absolute; right:8px; top:8px; display:flex; gap:5px; }
+  .orbit .tools button { padding:3px 10px; }
   .view .lab { position:absolute; top:6px; left:10px; font-size:12px; color:var(--dim); text-transform:uppercase; }
   .busy { position:absolute; top:6px; right:10px; font-size:12px; color:var(--gold); }
   .note { color:var(--dim); font-size:12.5px; margin:6px 0; }
@@ -67,6 +75,11 @@
   <div class="col">
     <div class="card">
       <h2><span id="title">…</span><span class="note" id="status"></span></h2>
+      <div class="orbit">
+        <canvas id="orbit"></canvas>
+        <div class="tools"><button id="zoom-in" title="Zoom in">+</button><button id="zoom-out" title="Zoom out">&minus;</button><button id="view-reset">Reset view</button></div>
+        <span class="hint">Drag to look around · wheel to zoom · right-drag to move · double-click to reset</span>
+      </div>
       <div class="stage" id="stage"></div>
       <p class="note" id="stagenote"></p>
     </div>
@@ -171,8 +184,12 @@ function drawLook() {
     hs.oninput = () => { M.chimera.head_size = parseFloat(hs.value); changed(true); };
     c.append(row('Head size', hs));
     look.append(c);
+    M.chimera.parts = M.chimera.parts || {};
+    const x = el('div', { className: 'card' }, el('h2', { textContent: 'Swap any part' }));
+    for (const p of CAT.chimera.parts) x.append(row(p.label, select(p.options.filter(o => o.id !== M.chimera.body), M.chimera.parts[p.key] || '', v => { M.chimera.parts[p.key] = v; drawLook(); changed(); })));
+    look.append(x);
     look.append(partsCard(M.chimera.body, 'Body: ' + ANIMALS[M.chimera.body].name));
-    if (M.chimera.head !== M.chimera.body) look.append(partsCard(M.chimera.head, 'Head: ' + ANIMALS[M.chimera.head].name));
+    for (const animal of lenders()) look.append(partsCard(animal, ANIMALS[animal].name + ' (lending: ' + borrowed(animal) + ')'));
     return;
   }
   const pick = el('div', { className: 'card' }, el('h2', { textContent: 'Animal' }));
@@ -187,8 +204,15 @@ function drawLook() {
   look.append(pick);
   look.append(partsCard(M.animal, 'Parts'));
 }
+// Who else is in this chimera, and what each of them lends it.
+function lent() {
+  const c = M.chimera, swaps = Object.entries(c.parts || {}).filter(([, a]) => ANIMALS[a] && a !== c.body);
+  return (c.head !== c.body && ANIMALS[c.head] ? [['head', c.head]] : []).concat(swaps);
+}
+function lenders() { return [...new Set(lent().map(([, a]) => a))]; }
+function borrowed(animal) { return lent().filter(([, a]) => a === animal).map(([slot]) => slot).join(', '); }
 function defaultHeadSize() {
-  const c = M.chimera; return c.head === 'mantis' && c.body === 'tortoise' ? 2.2 : (c.head === 'tortoise' && c.body === 'mantis' ? 0.6 : 1.0);
+  return 1.0;   // 1 = the donor head sized to match the head it replaces
 }
 
 // ------------------------------------------------------------ the In-the-game tab
@@ -241,8 +265,10 @@ function payload() {
 }
 async function renderAll() {
   const my = ++seq;
+  orbit.fit = 0;          // a changed beast may be a different size
+  drawOrbit();
   const a = M.chimera ? null : ANIMALS[M.animal];
-  $('title').textContent = M.chimera ? `${ANIMALS[M.chimera.body].name} with the head of a ${ANIMALS[M.chimera.head].name}` : a.name;
+  $('title').textContent = M.chimera ? ANIMALS[M.chimera.body].name + ' body' + lenders().map(x => ' + ' + ANIMALS[x].name + ' ' + borrowed(x)).join('') : a.name;
   $('stagenote').textContent = (!M.chimera && a.status === 'beta') ? 'Beta animals have no generated art yet: the game draws them its old hand-drawn way.' : '';
   $('status').textContent = 'rendering…';
   const m = payload();
@@ -255,6 +281,87 @@ async function renderAll() {
     } catch (e) { if (my === seq) $('status').innerHTML = `<span class="err">${e.message}</span>`; return; }
   }
   if (my === seq) $('status').textContent = '';
+}
+
+// ------------------------------------------------------------ look around
+
+const HOME = { yaw: -30, pitch: 20 };
+const orbit = { ...HOME, zoom: 1, panX: 0, panY: 0, img: null, fit: 0, busy: false, again: false, drag: null };
+
+function paintOrbit() {
+  const c = $('orbit'), g = c.getContext('2d');
+  const w = c.clientWidth * devicePixelRatio, h = c.clientHeight * devicePixelRatio;
+  if (c.width !== Math.round(w) || c.height !== Math.round(h)) { c.width = w; c.height = h; }
+  g.clearRect(0, 0, c.width, c.height);
+  const img = orbit.img;
+  if (!img) return;
+  // The scale is set once per beast, so turning it never makes it swell or shrink.
+  if (!orbit.fit) orbit.fit = Math.min(c.width, c.height) * .8 / Math.max(img.width, img.height);
+  const k = orbit.fit * orbit.zoom;
+  g.imageSmoothingEnabled = false;          // zoomed pixel art stays crisp
+  g.drawImage(img, Math.round(c.width / 2 + orbit.panX - img.width * k / 2), Math.round(c.height / 2 + orbit.panY - img.height * k / 2), img.width * k, img.height * k);
+}
+
+// One render at a time: while the mouse moves, only the newest angle is asked for next.
+async function drawOrbit() {
+  if (orbit.busy) { orbit.again = true; return; }
+  orbit.busy = true;
+  do {
+    orbit.again = false;
+    try {
+      const my = seq;
+      const r = await api('/api/preview', { monster: payload(), camera: { yaw: orbit.yaw, pitch: orbit.pitch } });
+      if (my !== seq) { orbit.again = true; continue; }
+      let img = null;
+      if (r.png) { img = new Image(); img.src = 'data:image/png;base64,' + r.png; await img.decode(); }
+      orbit.img = img;
+      paintOrbit();
+    } catch (e) { $('status').innerHTML = `<span class="err">${e.message}</span>`; }
+  } while (orbit.again);
+  orbit.busy = false;
+}
+
+function turnTo(yaw, pitch) {
+  orbit.yaw = ((yaw + 180) % 360 + 360) % 360 - 180;
+  orbit.pitch = Math.min(85, Math.max(0, pitch));
+  drawOrbit();
+}
+// Zoom towards a point on the canvas, given from its centre, so what is under the mouse stays put.
+function zoomBy(f, x = 0, y = 0) {
+  const z = Math.min(12, Math.max(.5, orbit.zoom * f)), r = z / orbit.zoom;
+  orbit.panX = x - (x - orbit.panX) * r; orbit.panY = y - (y - orbit.panY) * r; orbit.zoom = z;
+  paintOrbit();
+}
+function resetView() {
+  Object.assign(orbit, { zoom: 1, panX: 0, panY: 0, fit: 0 });
+  turnTo(HOME.yaw, HOME.pitch);
+  paintOrbit();
+}
+function setupOrbit() {
+  const c = $('orbit');
+  c.onpointerdown = e => {
+    e.preventDefault(); c.setPointerCapture(e.pointerId); c.classList.add('drag');
+    orbit.drag = { x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey, yaw: orbit.yaw, pitch: orbit.pitch, panX: orbit.panX, panY: orbit.panY };
+  };
+  c.onpointermove = e => {
+    const d = orbit.drag;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (d.pan) { orbit.panX = d.panX + dx * devicePixelRatio; orbit.panY = d.panY + dy * devicePixelRatio; paintOrbit(); }
+    else turnTo(d.yaw + dx * .6, d.pitch + dy * .4);
+  };
+  c.onpointerup = c.onpointercancel = () => { orbit.drag = null; c.classList.remove('drag'); };
+  c.oncontextmenu = e => e.preventDefault();
+  c.ondblclick = resetView;
+  c.addEventListener('wheel', e => {
+    e.preventDefault();
+    const b = c.getBoundingClientRect();
+    zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, (e.clientX - b.left - b.width / 2) * devicePixelRatio, (e.clientY - b.top - b.height / 2) * devicePixelRatio);
+  }, { passive: false });
+  $('zoom-in').onclick = () => zoomBy(1.4);
+  $('zoom-out').onclick = () => zoomBy(1 / 1.4);
+  $('view-reset').onclick = resetView;
+  window.addEventListener('resize', () => { orbit.fit = 0; paintOrbit(); });
 }
 
 // ------------------------------------------------------------ keep it
@@ -300,7 +407,7 @@ function loadMonster(m) {
   M = Object.assign(fresh(m.animal), JSON.parse(JSON.stringify(m)));
   $('name').value = M.name || ''; $('come').checked = M.come !== false;
   $('chimera').checked = !!M.chimera;
-  const s = M.chimera ? Object.values(M.specs)[0] || {} : M.spec;
+  const s = M.chimera ? M.specs[M.chimera.body] || Object.values(M.specs)[0] || {} : M.spec;
   $('perpart').checked = !!s.per_part;
   syncToggles(); drawLook(); drawGame(); changed();
 }
@@ -308,30 +415,33 @@ function loadMonster(m) {
 // ------------------------------------------------------------ randomize
 
 function rnd(list) { return list[Math.floor(Math.random() * list.length)]; }
-function randomSpec(animal) {
-  const o = ANIMALS[animal].options; const s = defaults(animal);
-  for (const p of o.parts || []) { const ids = p.options.map(x => x.id); s[p.key] = rnd(ids); }
-  for (const sl of o.sliders || []) s[sl.key] = +(sl.min + Math.random() * (sl.max - sl.min)).toFixed(2);
-  for (const mu of o.multi || []) s[mu.key] = Math.random() < .5 ? [rnd(mu.options).id] : [];
-  if (s.per_part) for (const m of o.materials || []) s[m.key] = rnd(m.options.map(x => x.id));
-  else if ((o.whole || []).length) s.material = rnd(o.whole.map(x => x.id));
+// Rolled by the builder itself: each engine's own roller where it has one, and never a refused mix.
+async function rolled(animal) {
+  const on = $('perpart').checked;
+  const s = (await api('/api/random', { animal, per_part: on })).spec;
+  if (!on && s.per_part) {               // one material over the whole body, as the toggle says
+    s.per_part = false;
+    const whole = ANIMALS[animal].options.whole || [];
+    if (whole.length) s.material = Math.random() < .5 ? '' : rnd(whole).id;
+  }
+  s.per_part = on;
   return s;
 }
 async function randomize() {
   if (M.chimera) {
-    M.chimera.body = rnd(CAT.chimera.bodies).id; M.chimera.head = rnd(CAT.chimera.heads.filter(h => h.id !== M.chimera.body)).id; M.chimera.head_size = null;
-    M.specs = { [M.chimera.body]: randomSpec(M.chimera.body), [M.chimera.head]: randomSpec(M.chimera.head) };
+    M.chimera.body = rnd(CAT.chimera.bodies).id; M.chimera.head = rnd(CAT.chimera.heads.filter(h => h.id !== M.chimera.body && h.id !== 'none')).id; M.chimera.head_size = null;
+    M.chimera.parts = {};
+    for (const p of CAT.chimera.parts) M.chimera.parts[p.key] = Math.random() < .3 ? rnd(p.options.filter(o => o.id && o.id !== M.chimera.body))?.id || '' : '';
+    const specs = {};
+    for (const animal of [...new Set([M.chimera.body, ...lenders()])]) specs[animal] = await rolled(animal);
+    M.specs = specs;
   } else {
-    if (ANIMALS[M.animal].options.randomizer === 'serpent_sdf') {
-      const animal = M.animal;
-      try {
-        const rolled = await api('/api/random', {animal});
-        if (M.animal !== animal || M.chimera) return;
-        M.spec = rolled.spec;
-        $('perpart').checked = !!M.spec.per_part;
-        syncToggles();
-      } catch(e) { $('status').textContent = 'Randomize failed: ' + e.message; return; }
-    } else M.spec = randomSpec(M.animal);
+    const animal = M.animal;
+    try {
+      const spec = await rolled(animal);
+      if (M.animal !== animal || M.chimera) return;
+      M.spec = spec;
+    } catch(e) { $('status').textContent = 'Randomize failed: ' + e.message; return; }
   }
   drawLook(); changed();
 }
@@ -344,7 +454,7 @@ function syncToggles() {
 $('beta').onchange = () => { syncToggles(); drawLook(); };
 $('chimera').onchange = () => {
   if ($('chimera').checked) {
-    const body = ['tortoise', 'mantis'].includes(M.animal) ? M.animal : 'tortoise';
+    const body = CAT.chimera.bodies.some(b => b.id === M.animal) ? M.animal : 'tortoise';
     M.chimera = { body, head: body === 'tortoise' ? 'mantis' : 'tortoise', head_size: null };
     M.specs = { [body]: Object.keys(M.spec).length ? M.spec : defaults(body) };
   } else {
@@ -354,6 +464,7 @@ $('chimera').onchange = () => {
 };
 $('perpart').onchange = () => {
   const on = $('perpart').checked;
+  if (M.chimera) for (const animal of [M.chimera.body, ...lenders()]) specFor(animal);
   const all = M.chimera ? Object.values(M.specs) : [M.spec];
   for (const s of all) {
     s.per_part = on;
@@ -372,7 +483,9 @@ $('tab-look').onclick = () => { $('look').style.display = ''; $('game').style.di
 $('tab-game').onclick = () => { $('look').style.display = 'none'; $('game').style.display = ''; $('tab-game').className = 'sel'; $('tab-look').className = ''; };
 
 (async function start() {
-  for (const f of FACINGS) $('stage').append(el('div', { className: 'view' }, el('span', { className: 'lab', textContent: f }), el('img', { id: 'img-' + f, alt: '' })));
+  const YAWS = { down: 0, left: -90, right: 90, up: 180, battle: -25 };
+  for (const f of FACINGS) $('stage').append(el('div', { className: 'view pick', title: 'Show this angle in the big view', onclick: () => turnTo(YAWS[f], 24) }, el('span', { className: 'lab', textContent: f }), el('img', { id: 'img-' + f, alt: '' })));
+  setupOrbit();
   CAT = await api('/api/catalog');
   for (const a of CAT.animals) ANIMALS[a.id] = a;
   $('gamedir').textContent = 'Monsters sent to the game are kept in ' + CAT.game_dir + (CAT.game_dir.includes('\\') ? '\\' : '/') + 'monsters';

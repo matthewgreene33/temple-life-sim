@@ -8,7 +8,7 @@ art generators (animals.py) and can send them to the game, which loads them as G
 
 Nothing leaves your computer: the server only listens on 127.0.0.1.
 """
-import argparse, base64, io, json, os, random, re, sys, threading, time, traceback, uuid, webbrowser
+import argparse, base64, io, json, os, random, re, select, socket, sys, threading, time, traceback, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 from PIL import Image
@@ -33,6 +33,7 @@ def _install_prebuilt_engines():
 _install_prebuilt_engines()
 import animals as AN
 import chimera as CH
+import season_beasts as SB
 
 LIBRARY = os.path.join(HERE, 'my_monsters')
 GAME_NAME = 'Temple Life Sim'
@@ -70,10 +71,56 @@ def slug(name):
 
 # ------------------------------------------------------------------ rendering
 
-def preview(req):
+def trim(img):
+    """The big cells are mostly air: cut a preview to the beast, keeping it centred and not blown up."""
+    ys, xs = np.nonzero(img[..., 3])
+    if not len(xs):
+        return img
+    h, w = img.shape[:2]
+    half = max(120, int(max(w / 2 - xs.min(), xs.max() + 1 - w / 2)) + 4)
+    y0, y1 = max(0, int(ys.min()) - 4), min(h, int(ys.max()) + 5)
+    y0 = max(0, min(y0, y1 - 192))
+    return img[y0:y1, max(0, w // 2 - half):w // 2 + half]
+
+
+PITCH_RANGE = (0, 85)       # level with the ground up to nearly straight down
+
+
+def camera_view(m, yaw, pitch):
+    """One standing frame from any angle, for the look-around view. Every beast goes through the
+    chimera renderer, which takes a camera; a plain animal is a chimera of nothing but itself."""
+    if not m.get('chimera'):
+        if not AN.animals()[m['animal']].options().get('parts'):
+            return None          # beta animals have no generated art
+        m = {'chimera': {'body': m['animal'], 'head': m['animal']}, 'specs': {m['animal']: m.get('spec', {})}}
+    yaw = (int(round(float(yaw))) + 180) % 360 - 180
+    pitch = int(round(min(PITCH_RANGE[1], max(PITCH_RANGE[0], float(pitch)))))
+    try:
+        rgba = CH._frames(m, [('idle', 0, '@%d' % yaw, pitch)])[0][0]
+    finally:
+        for k in [k for k in CH._CACHE if '"@' in k]:       # there are too many angles to keep
+            del CH._CACHE[k]
+    ys, xs = np.nonzero(rgba[..., 3])
+    return rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1] if len(xs) else None
+
+
+def preview(req, gone=lambda: False):
+    """gone() says the page has stopped waiting (reloaded or closed): renders queued for it are
+    dropped, so they don't hold up the page that is there now."""
     m = req['monster']
+    cam = req.get('camera')
+    if cam:
+        with _lock:
+            if gone():
+                return {'png': None}
+            img = camera_view(m, cam.get('yaw', 0), cam.get('pitch', 24))
+        if img is None:
+            return {'png': None}
+        return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
     facing = req.get('facing', 'left')
     with _lock:
+        if gone():
+            return {'png': None}
         if m.get('chimera'):
             img = CH.render(m, facing)
         else:
@@ -81,12 +128,14 @@ def preview(req):
             img = a.render(m.get('spec', {}), facing)
     if img is None:
         return {'png': None}
+    if m.get('chimera') or m.get('animal') == 'crane':
+        img = trim(img)
     return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
 
 
 def build_sheet(m, progress):
     if m.get('chimera'):
-        return CH.sheet(m, progress), CH.cell(m), CH.pivot(m)
+        return CH.sheet(m, progress)
     a = AN.animals()[m['animal']]
     return a.sheet(m.get('spec', {}), progress), a.cell, a.pivot
 
@@ -201,6 +250,24 @@ def catalog():
     return {'animals': out, 'game': game_data(), 'chimera': CH.options(), 'game_dir': game_user_dir()}
 
 
+def roll(kind, per_part):
+    """A random look. Engines with their own roller use it; the others are rolled from their lists,
+    again if the engine refuses the combination (a face accessory on an old tortoise head, say)."""
+    animal, r = AN.animals()[kind], random.Random()
+    if hasattr(animal, 'random_spec'):
+        return animal.random_spec(r)
+    for attempt in range(20):
+        spec = SB.random_spec(r, animal.options(), per_part)
+        try:
+            if kind == 'tortoise':
+                with _lock:
+                    animal.model(spec)
+            return spec
+        except ValueError:
+            if attempt == 19:
+                raise
+
+
 # ------------------------------------------------------------------ HTTP
 
 class Handler(BaseHTTPRequestHandler):
@@ -209,12 +276,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code, body, ctype='application/json'):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.send_response(code)
-        self.send_header('Content-Type', ctype)
-        self.send_header('Content-Length', str(len(data)))
-        self.send_header('Cache-Control', 'no-store')
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.send_response(code)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(data)
+        except ConnectionError:         # the page was reloaded or closed: nobody is waiting
+            self.close_connection = True
+
+    def _gone(self):
+        try:
+            return bool(select.select([self.connection], [], [], 0)[0]) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
 
     def do_GET(self):
         try:
@@ -236,10 +312,9 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get('Content-Length', 0))
             req = json.loads(self.rfile.read(n) or b'{}')
             if self.path == '/api/random':
-                animal = AN.animals()[req['animal']]
-                return self._send(200, {'spec': animal.random_spec(random.Random())})
+                return self._send(200, {'spec': roll(req['animal'], bool(req.get('per_part')))})
             if self.path == '/api/preview':
-                return self._send(200, preview(req))
+                return self._send(200, preview(req, self._gone))
             if self.path == '/api/save':
                 return self._send(200, save_library(req['monster']))
             if self.path == '/api/send':

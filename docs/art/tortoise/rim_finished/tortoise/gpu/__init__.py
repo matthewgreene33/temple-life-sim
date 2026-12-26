@@ -62,23 +62,60 @@ def pack_prims(src):
     return pr
 
 
-def run(prims, shell, params, rays):
+CHUNK = 1 << 18      # rays per dispatch: keeps buffers under WebGPU's 128 MB and dispatches short
+
+
+def reach(pr, n, shell, useshell, w, h, pivot, scale, right, up):
+    """(x0, y0, width, height) of the pixels whose rays can touch anything, by the same bounds the
+    shader culls with. Every other pixel is a miss, so it needn't be sent to the card."""
+    r_, u_ = np.asarray(right, np.float64), np.asarray(up, np.float64)
+    lo, hi = [np.inf, np.inf], [-np.inf, -np.inf]
+    def add(points, radius):
+        for q in points:
+            at = q @ r_, q @ u_
+            for k in (0, 1):
+                lo[k], hi[k] = min(lo[k], np.min(at[k] - radius)), max(hi[k], np.max(at[k] + radius))
+    if n:
+        p = pr[:n].astype(np.float64)
+        a, b, kind = p[:, 0:3], p[:, 3:6], p[:, 32].astype(int)
+        radius = np.where(kind == 1, np.maximum(p[:, 6], p[:, 7]), b.max(1))
+        radius = np.where(kind >= 2, np.linalg.norm(b, axis=1) + np.where(kind == 3, p[:, 6], 1.0), radius)
+        add((a, np.where((kind == 1)[:, None], b, a)), radius + 1.2 + p[:, 8].max())
+    if useshell:
+        add((np.asarray(shell[9:12], np.float64),),
+            max(shell[13], shell[14], shell[12]) * (1 + shell[21]) + shell[15] * .6 + 10 + shell[46] + shell[47])
+    if not np.isfinite(lo[0]):
+        return 0, 0, 0, 0
+    x0 = max(0, int(np.floor(lo[0] * scale + pivot[0])) - 2)
+    x1 = min(w, int(np.ceil(hi[0] * scale + pivot[0])) + 2)
+    y0 = max(0, int(np.floor(pivot[1] - hi[1] * scale)) - 2)
+    y1 = min(h, int(np.ceil(pivot[1] - lo[1] * scale)) + 2)
+    return x0, y0, max(0, x1 - x0), max(0, y1 - y0)
+
+
+def run(prims, shell, params, rays, box):
     import wgpu
     dev, pipe = _device(), _state['pipe']
     U = wgpu.BufferUsage
-    bufs = [dev.create_buffer_with_data(data=a.tobytes(), usage=U.STORAGE) for a in (prims, shell, params)]
-    out = dev.create_buffer(size=rays * OUT * 4, usage=U.STORAGE | U.COPY_SRC)
+    bufs = [dev.create_buffer_with_data(data=a.tobytes(), usage=U.STORAGE) for a in (prims, shell)]
+    size = max(1, min(rays, CHUNK))
+    pbuf = dev.create_buffer(size=(params.size + 5) * 4, usage=U.STORAGE | U.COPY_DST)
+    out = dev.create_buffer(size=size * OUT * 4, usage=U.STORAGE | U.COPY_SRC)
     rb = dev.create_buffer(size=out.size, usage=U.MAP_READ | U.COPY_DST)
     bg = dev.create_bind_group(layout=pipe.get_bind_group_layout(0), entries=[
-        {'binding': i, 'resource': {'buffer': b, 'offset': 0, 'size': b.size}} for i, b in enumerate(bufs + [out])])
-    enc = dev.create_command_encoder()
-    cp = enc.begin_compute_pass(); cp.set_pipeline(pipe); cp.set_bind_group(0, bg); cp.dispatch_workgroups((rays + 63) // 64); cp.end()
-    enc.copy_buffer_to_buffer(out, 0, rb, 0, rb.size)
-    dev.queue.submit([enc.finish()])
-    rb.map_sync(wgpu.MapMode.READ)
-    o = np.frombuffer(rb.read_mapped(), np.float32).reshape(rays, OUT).copy()
-    rb.unmap()
-    for b in bufs + [out, rb]:
+        {'binding': i, 'resource': {'buffer': b, 'offset': 0, 'size': b.size}} for i, b in enumerate(bufs + [pbuf, out])])
+    o = np.empty((rays, OUT), np.float32)
+    for first in range(0, rays, size):
+        count = min(size, rays - first)
+        dev.queue.write_buffer(pbuf, 0, np.concatenate([params, np.asarray([first, *box], np.float32)]).tobytes())
+        enc = dev.create_command_encoder()
+        cp = enc.begin_compute_pass(); cp.set_pipeline(pipe); cp.set_bind_group(0, bg); cp.dispatch_workgroups((count + 63) // 64); cp.end()
+        enc.copy_buffer_to_buffer(out, 0, rb, 0, count * OUT * 4)
+        dev.queue.submit([enc.finish()])
+        rb.map_sync(wgpu.MapMode.READ, 0, count * OUT * 4)
+        o[first:first + count] = np.frombuffer(rb.read_mapped(0, count * OUT * 4), np.float32).reshape(count, OUT)
+        rb.unmap()
+    for b in bufs + [pbuf, out, rb]:
         b.destroy()
     return o
 
@@ -92,7 +129,13 @@ def renderer(dtype):
         v3 = lambda p: np.ctypeslib.as_array((ct.c_double * 3).from_address(addr(p)))
         params = np.array([n, ng, w, h, useshell, pvx.value, pvy.value, sc.value, *v3(r), *v3(u), *v3(f), *v3(L), aok.value, 0], np.float32)
         rays = w * h * 4
-        o = run(pack_prims(src), pack_shell(shell_ref._obj), params, rays)
+        pr, sh = pack_prims(src), pack_shell(shell_ref._obj)
+        x0, y0, bw, bh = box = reach(pr, n, sh, useshell, w, h, (pvx.value, pvy.value), sc.value, v3(r), v3(u))
+        o = np.zeros((h, w, 4, OUT), np.float32)
+        o[..., 1] = 800.0                       # a miss, as the marcher leaves it
+        if bw and bh:
+            o[y0:y0 + bh, x0:x0 + bw] = run(pr, sh, params, bw * bh * 4, box).reshape(bh, bw, 4, OUT)
+        o = o.reshape(rays, OUT)
         arr = lambda p, typ, k=1: np.ctypeslib.as_array((typ * (rays * k)).from_address(addr(p)))
         arr(hit, ct.c_uint8)[:] = o[:, 0].astype(np.uint8); arr(tt, ct.c_double)[:] = o[:, 1]; arr(li, ct.c_double)[:] = o[:, 2]
         arr(nc, ct.c_double, 3)[:] = o[:, 3:6].ravel(); arr(aoo, ct.c_double)[:] = o[:, 6]
