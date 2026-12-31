@@ -17,6 +17,9 @@ LABELS = {'head': 'Head', 'arms': 'Arms / front legs', 'legs': 'Legs / hind legs
 DONORS = {'head': ('tortoise', 'mantis', 'serpent', 'cat', 'ape', 'crane'), 'arms': ('tortoise', 'mantis', 'cat', 'ape'),
           'legs': ('tortoise', 'mantis', 'cat', 'ape', 'crane'), 'tail': ('tortoise', 'mantis', 'serpent', 'cat', 'ape', 'crane'),
           'wings': ('crane',), 'shell': ('tortoise',)}
+EXTRA = {'extra_arms': 'arms', 'extra_legs': 'legs'}      # a pair more, on top of whatever the body has
+EXTRA_LABELS = {'extra_arms': 'Extra pair of arms', 'extra_legs': 'Extra pair of legs'}
+FEATURED = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'featured_chimeras.json')
 _CACHE = {}               # one rendered layer each, so turning a preview knob redraws only what changed
 _BATTLE = {}              # the last sheet's battle-view frames, for add_battle_depth
 
@@ -30,7 +33,12 @@ def options():
     named = lambda ks: [{'id': k, 'label': AN.animals()[k].name} for k in ks if k in have]
     swaps = [{'key': slot, 'label': LABELS[slot], 'options': [{'id': '', 'label': 'Its own'}, {'id': 'none', 'label': 'None'}] + named(DONORS[slot])}
              for slot in CP.SLOTS if slot != 'head']
-    return {'bodies': named(have), 'heads': named(have) + [{'id': 'none', 'label': 'None'}], 'parts': swaps,
+    swaps += [{'key': key, 'label': EXTRA_LABELS[key], 'options': [{'id': '', 'label': 'No extras'}] + named(DONORS[slot])}
+              for key, slot in EXTRA.items()]
+    with open(FEATURED, encoding='utf-8') as f:
+        featured = [m for m in json.load(f)
+                    if all(a in have for a in [m['chimera']['body'], m['chimera']['head'], *m['chimera']['parts'].values()] if a != 'none')]
+    return {'featured': featured, 'bodies': named(have), 'heads': named(have) + [{'id': 'none', 'label': 'None'}], 'parts': swaps,
             'note': 'Any part on any body. Head size 1 matches the head it replaces. Each beast lending a part keeps its own look and materials.'}
 
 
@@ -50,6 +58,43 @@ def _swaps(m):
     if head != body:
         out['head'] = head
     return out
+
+
+def _extras(m):
+    """{extra slot: donor kind} for the pairs added on top of the body's own."""
+    parts = (m.get('chimera') or {}).get('parts') or {}
+    return {k: parts[k] for k, slot in EXTRA.items() if parts.get(k) in DONORS[slot] and parts.get(k) in kinds()}
+
+
+def _head_offset(m):
+    """(sideways, up, forward) nudge of the head, in the body's world units."""
+    off = (m.get('chimera') or {}).get('head_offset') or (0, 0, 0)
+    return np.clip(np.array(off, float), -50, 50)
+
+
+def _size(m, name):
+    """How big a part is against the one it replaces: 1 matches it."""
+    c = m.get('chimera') or {}
+    size = c.get('head_size') if name == 'head' else (c.get('part_sizes') or {}).get(name)
+    return float(np.clip(float(size or 1.0), .25, 4.0))
+
+
+def _extra_place(info, key, a):
+    """An extra limb sits clear of the pair already there: below it on an upright body, between the
+    front and hind legs (or behind the arms) on a level one."""
+    slot, s = key.split(':')
+    sign = 1.0 if s == 'L' else -1.0
+    centre, lo, hi = _torso(info)
+    b = _bulk(info)
+    upright = hi[1] - lo[1] > hi[2] - lo[2]
+    a = np.array(a, float) + (sign * b * (.2 if slot == 'arms' else .3), 0, 0)
+    if slot == 'legs':
+        a[2] = a[2] - b * .45 if upright else (a[2] + centre[2]) / 2 + b * .15
+    elif upright:
+        a[1] -= b * .4
+    else:
+        a[2] -= b * .5
+    return a
 
 
 def _spec(m, animal):
@@ -318,7 +363,9 @@ def _fit(body, donor, key, mult, size_as=None):
             # be longer than the one it replaces joins higher up instead of sinking into the ground.
             k = max(own_height / height, .7 * _bulk(body) / _bulk(donor))
             a = np.array((a[0], max(a[1], k * height), a[2]))
-    k = float(np.clip(k * (mult if key == 'head:' else 1.0), .25, 4.0))
+    k = float(np.clip(k * mult, .25, 4.0))
+    if own is not None and own[2] and height:           # resized or not, the feet stay on the floor
+        a = np.array((a[0], max(own[0][1], k * height), a[2]))
     if size_as is not None:
         if own is not None and own[2] and height:
             a = np.array((a[0], max(own[0][1], size_as * height), a[2]))
@@ -389,13 +436,15 @@ def _merge(parts):
 
 def _frames(m, views, progress=None):
     """views: [(anim, i, facing, pitch)] -> the grafted frame for each, as (rgba, depth, top-left)."""
-    body, _, mult = _cfg(m)
+    body = _cfg(m)[0]
     swaps = _swaps(m)
     bspec = _spec(m, body)
     anims = _anims(body)
     drop = [slot + ':*' for slot in swaps]
     body_jobs = {v: (body, bspec, _job(v[0], v[1], v[2], v[3], drop=drop)) for v in views}
-    lenders = {(slot, kind): _spec(m, kind) for slot, kind in swaps.items() if kind != 'none'}
+    extras = _extras(m)
+    nudge = _head_offset(m)
+    lenders = {(slot, kind): _spec(m, kind) for slot, kind in [*swaps.items(), *extras.items()] if kind != 'none'}
     for slot, kind in list(lenders):
         if slot == 'tail' and kind == 'ape' and lenders[(slot, kind)].get('tail') in (None, '', 'none'):
             lenders[(slot, kind)] = dict(lenders[(slot, kind)], tail='curled')      # it can only lend what it has
@@ -403,16 +452,18 @@ def _frames(m, views, progress=None):
     probes = {}
     for v in views:
         anim, i, facing, pitch = v
-        for (slot, kind), spec in lenders.items():
+        for (name, kind), spec in lenders.items():
+            slot = EXTRA.get(name, name)
             danim, di = ('idle', 0) if slot == 'head' else _donor_anim(slot, kind, anim, i, anims[anim][0])
-            probes[(v, slot)] = (kind, spec, _job(danim, di, facing, pitch, keep=[slot + ':*']))
+            probes[(v, name)] = (kind, spec, _job(danim, di, facing, pitch, keep=[slot + ':*']))
     # Sizes are chosen once per facing, from both beasts at rest.
     rest = {}
     for _, _, facing, pitch in views:
         rest[('body', facing, pitch)] = (body, bspec, _job('idle', 0, facing, pitch, drop=drop))
-        for (slot, kind), spec in lenders.items():
+        for (name, kind), spec in lenders.items():
+            slot = EXTRA.get(name, name)
             anim, i = _donor_anim(slot, kind, 'idle', 0, 1)
-            rest[(slot, facing, pitch)] = (kind, spec, _job(anim, i, facing, pitch, keep=[slot + ':*']))
+            rest[(name, facing, pitch)] = (kind, spec, _job(anim, i, facing, pitch, keep=[slot + ':*']))
     _render_all(list(body_jobs.values()) + list(probes.values()) + list(rest.values()))
     at_rest = lambda slot, v: _CACHE[_key(*rest[(slot, v[2], v[3])])][3]
     body_info = lambda v: _CACHE[_key(*body_jobs[v])][3]
@@ -420,25 +471,31 @@ def _frames(m, views, progress=None):
     lent = {}
     for v in views:
         info = body_info(v)
-        for (slot, kind), spec in lenders.items():
-            probe = probes[(v, slot)]
+        for (name, kind), spec in lenders.items():
+            slot = EXTRA.get(name, name)
+            probe = probes[(v, name)]
             rgba, _, _, donor = _CACHE[_key(*probe)]
             for s in (('L', 'R') if slot in ('arms', 'legs', 'wings') else ('',)):
                 key = slot + ':' + s
-                still = _fit(at_rest('body', v), at_rest(slot, v), key, mult)
+                mult = _size(m, name)
+                still = _fit(at_rest('body', v), at_rest(name, v), key, mult)
                 fit = _fit(info, donor, key, mult, still[2] if still else None)
                 if fit is None:
                     continue
+                if name in EXTRA:
+                    fit = (_extra_place(at_rest('body', v), key, fit[0]), fit[1], fit[2])
+                elif slot == 'head':
+                    fit = (fit[0] + nudge, fit[1], fit[2])
                 h, w = rgba.shape[:2]
                 args = {'anim': probe[2]['anim'], 'i': probe[2]['i'], 'facing': v[2], 'pitch': v[3], 'keep': [key],
                         'middle': np.array((w / 2, h / 2))}
-                lent[(v, key)] = ((kind, spec, _lent_job(donor, key, fit, info['_cam'], args)), fit)
+                lent[(v, name, s)] = ((kind, spec, _lent_job(donor, key, fit, info['_cam'], args)), fit)
     _render_all([w for w, _ in lent.values()], progress)
     out = []
     for v in views:
         info = body_info(v)
         layers = [_rel(_CACHE[_key(*body_jobs[v])])]
-        for (view, key), (wanted, (a, q, k)) in lent.items():
+        for (view, _, _), (wanted, (a, q, k)) in lent.items():
             if view != v:
                 continue
             layer = _CACHE[_key(*wanted)]

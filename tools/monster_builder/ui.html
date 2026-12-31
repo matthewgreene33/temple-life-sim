@@ -184,9 +184,25 @@ function drawLook() {
     hs.oninput = () => { M.chimera.head_size = parseFloat(hs.value); changed(true); };
     c.append(row('Head size', hs));
     look.append(c);
+    M.chimera.head_offset = M.chimera.head_offset || [0, 0, 0];
+    for (const [i, label] of [[1, 'Head up / down'], [2, 'Head forward / back']]) {
+      const s = el('input', { type: 'range', min: -30, max: 30, step: 1, value: M.chimera.head_offset[i] });
+      s.oninput = () => { M.chimera.head_offset[i] = parseFloat(s.value); changed(true); };
+      c.append(row(label, s));
+    }
+    const pick = select([{ id: '', label: 'Choose one…' }].concat(CAT.chimera.featured.map((f, i) => ({ id: String(i), label: f.name }))), '', v => { if (v !== '') loadFeatured(CAT.chimera.featured[v]); });
+    c.append(row('Named monster', pick));
     M.chimera.parts = M.chimera.parts || {};
     const x = el('div', { className: 'card' }, el('h2', { textContent: 'Swap any part' }));
-    for (const p of CAT.chimera.parts) x.append(row(p.label, select(p.options.filter(o => o.id !== M.chimera.body), M.chimera.parts[p.key] || '', v => { M.chimera.parts[p.key] = v; drawLook(); changed(); })));
+    M.chimera.part_sizes = M.chimera.part_sizes || {};
+    for (const p of CAT.chimera.parts) {
+      x.append(row(p.label, select(p.options.filter(o => o.id !== M.chimera.body || p.key.startsWith('extra_')), M.chimera.parts[p.key] || '', v => { M.chimera.parts[p.key] = v; delete M.chimera.part_sizes[p.key]; drawLook(); changed(); })));
+      if (ANIMALS[M.chimera.parts[p.key]]) {       // a lent part can be sized
+        const s = el('input', { type: 'range', min: 0.3, max: 3.5, step: 0.05, value: M.chimera.part_sizes[p.key] ?? 1 });
+        s.oninput = () => { M.chimera.part_sizes[p.key] = parseFloat(s.value); changed(true); };
+        x.append(row(p.label + ': size', s));
+      }
+    }
     look.append(x);
     look.append(partsCard(M.chimera.body, 'Body: ' + ANIMALS[M.chimera.body].name));
     for (const animal of lenders()) look.append(partsCard(animal, ANIMALS[animal].name + ' (lending: ' + borrowed(animal) + ')'));
@@ -206,11 +222,12 @@ function drawLook() {
 }
 // Who else is in this chimera, and what each of them lends it.
 function lent() {
-  const c = M.chimera, swaps = Object.entries(c.parts || {}).filter(([, a]) => ANIMALS[a] && a !== c.body);
+  // an extra pair may come from the body's own kind: it is still one more pair
+  const c = M.chimera, swaps = Object.entries(c.parts || {}).filter(([slot, a]) => ANIMALS[a] && (a !== c.body || slot.startsWith('extra_')));
   return (c.head !== c.body && ANIMALS[c.head] ? [['head', c.head]] : []).concat(swaps);
 }
-function lenders() { return [...new Set(lent().map(([, a]) => a))]; }
-function borrowed(animal) { return lent().filter(([, a]) => a === animal).map(([slot]) => slot).join(', '); }
+function lenders() { return [...new Set(lent().map(([, a]) => a))].filter(a => a !== M.chimera.body); }
+function borrowed(animal) { return lent().filter(([, a]) => a === animal).map(([slot]) => slot.replace('_', ' ')).join(', '); }
 function defaultHeadSize() {
   return 1.0;   // 1 = the donor head sized to match the head it replaces
 }
@@ -412,8 +429,16 @@ function loadMonster(m) {
   syncToggles(); drawLook(); drawGame(); changed();
 }
 
+// One of the named monsters, as its own new creature; anything its recipe leaves out is the default.
+function loadFeatured(f) {
+  const specs = {};
+  for (const [animal, s] of Object.entries(f.specs)) specs[animal] = Object.assign(defaults(animal), JSON.parse(JSON.stringify(s)));
+  loadMonster(Object.assign(fresh(f.chimera.body), { name: f.name, chimera: JSON.parse(JSON.stringify(f.chimera)), specs, game: M.game, come: M.come }));
+}
+
 // ------------------------------------------------------------ randomize
 
+let rolledName = '';
 function rnd(list) { return list[Math.floor(Math.random() * list.length)]; }
 // Rolled by the builder itself: each engine's own roller where it has one, and never a refused mix.
 async function rolled(animal) {
@@ -430,8 +455,17 @@ async function rolled(animal) {
 async function randomize() {
   if (M.chimera) {
     M.chimera.body = rnd(CAT.chimera.bodies).id; M.chimera.head = rnd(CAT.chimera.heads.filter(h => h.id !== M.chimera.body && h.id !== 'none')).id; M.chimera.head_size = null;
-    M.chimera.parts = {};
-    for (const p of CAT.chimera.parts) M.chimera.parts[p.key] = Math.random() < .3 ? rnd(p.options.filter(o => o.id && o.id !== M.chimera.body))?.id || '' : '';
+    M.chimera.parts = {}; M.chimera.part_sizes = {};
+    for (const p of CAT.chimera.parts) {
+      const extra = p.key.startsWith('extra_');
+      M.chimera.parts[p.key] = Math.random() < (extra ? .15 : .3) ? rnd(p.options.filter(o => o.id && (extra || o.id !== M.chimera.body)))?.id || '' : '';
+    }
+    M.chimera.head_offset = [0, 0, 0];
+    // a blank name, or one rolled or borrowed earlier, gets a new one
+    const titles = ['Unlicensed', 'Disgruntled', 'Municipal', 'Defective', 'Swollen', 'Expelled', 'Fermented', 'Inflammable', 'Overqualified', 'Cursed', 'Uninsured', 'Unrepentant', 'Objectionable', 'Illegally Parked'];
+    const callings = ['Pensioner', 'Landlord', 'Orthodontist', 'Casserole', 'Bureaucrat', 'Accountant', 'Garbage Disposal', 'Wedding Planner', 'Tax Auditor', 'Parking Meter', 'Toaster', 'Funeral Director', 'Regional Manager', 'Damp Suitcase', 'Pest Inspector'];
+    const old = $('name').value.trim();
+    if (!old || old === rolledName || CAT.chimera.featured.some(f => f.name === old)) $('name').value = M.name = rolledName = `The ${rnd(titles)} ${rnd(callings)}`;
     const specs = {};
     for (const animal of [...new Set([M.chimera.body, ...lenders()])]) specs[animal] = await rolled(animal);
     M.specs = specs;
