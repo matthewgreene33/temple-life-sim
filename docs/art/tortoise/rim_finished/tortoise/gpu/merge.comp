@@ -1,0 +1,28 @@
+#version 450
+// The four rays of each pixel made into one, as engine.capture does it in NumPy. The sums are taken
+// in 64-bit (exact for 32-bit values) and left undivided, so the processor's divisions give the same
+// bits as before. Runs straight after tr.comp on the rays it has just written.
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+layout(set = 0, binding = 0, std430) readonly buffer Rays { float v[]; } R;    // 18 a ray, see tr.comp
+layout(set = 0, binding = 1, std430) readonly buffer Count { uint pixels; } C;
+layout(set = 0, binding = 2, std430) buffer Sums { double v[]; } D;            // 9 a pixel
+layout(set = 0, binding = 3, std430) buffer Picked { float v[]; } F;           // 10 a pixel
+void main(){
+  uint p=gl_GlobalInvocationID.x; if(p>=C.pixels) return;
+  int base=int(p)*72;
+  int cnt=0, k=0; float near=0.0;
+  for(int s=0;s<4;s++){ int o=base+s*18; if(R.v[o]!=0.0){ if(cnt==0||R.v[o+1]<near){ near=R.v[o+1]; k=s; } cnt++; } }
+  int q=base+k*18; float g=R.v[q+7];
+  int m=0; double t=double(0), li=double(0), ao=double(0), nx=double(0), ny=double(0), nz=double(0), seam=double(0);
+  for(int s=0;s<4;s++){ int o=base+s*18; bool hit=R.v[o]!=0.0;
+    if(hit) t+=double(R.v[o+1]);
+    float G=hit?R.v[o+7]:-1.0;
+    if(hit && G==g){ m++; li+=double(R.v[o+2]); ao+=double(R.v[o+6]); nx+=double(R.v[o+3]); ny+=double(R.v[o+4]); nz+=double(R.v[o+5]); }
+  }
+  for(int s=0;s<4;s++){ int o=base+s*18; if(R.v[o]!=0.0 && R.v[o+7]==g) seam+=double(R.v[o+13]); }   // sc[1]
+  int d=int(p)*9;
+  D.v[d]=double(cnt); D.v[d+1]=double(max(m,1)); D.v[d+2]=t; D.v[d+3]=li; D.v[d+4]=ao; D.v[d+5]=nx; D.v[d+6]=ny; D.v[d+7]=nz; D.v[d+8]=seam;
+  int f=int(p)*10;
+  F.v[f]=g; F.v[f+1]=R.v[q+8]; F.v[f+2]=R.v[q+9]; F.v[f+3]=R.v[q+10]; F.v[f+4]=R.v[q+11];
+  F.v[f+5]=R.v[q+12]; F.v[f+6]=R.v[q+14]; F.v[f+7]=R.v[q+15]; F.v[f+8]=R.v[q+16]; F.v[f+9]=R.v[q+17];
+}

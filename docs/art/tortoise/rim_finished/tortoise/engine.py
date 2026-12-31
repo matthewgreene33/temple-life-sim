@@ -38,20 +38,35 @@ def pack(prims):
 def capture(model, yaw, pivot=PIVOT, scale=SCALE, size=(W, H), shell=True, pitch=PITCH, ao=AO):
     """March the whole creature once for this yaw. Nothing is mirrored or reused between yaws."""
     w, h = size; n = w*h*4; cam = S3.Camera(w, h, pivot, yaw=yaw, pitch=pitch, scale=scale, ss=2); A = pack(model['prims'])
-    z = lambda *s, t=float: np.zeros(s, t); hit = z(n, t=np.uint8); t = z(n); li = z(n); nc = z(n,3); aoo = z(n); grp = z(n, t=np.int32); ids = z(n, t=np.int32); loc = z(n,3); sc = z(n,6)
     P = lambda a: a.ctypes.data_as(ct.c_void_p); r, u, f, L = [np.ascontiguousarray(a, dtype=float) for a in (cam.right, cam.up, cam.fwd, S3.LIGHT)]; D = ct.c_double
-    lib().tr(P(A), len(model['prims']), int(A['grp'].max())+1, ct.byref(model['shell']), int(shell), w, h, D(pivot[0]), D(pivot[1]), D(scale), P(r), P(u), P(f), P(L), D(ao),
-             P(hit), P(t), P(li), P(nc), P(aoo), P(grp), P(ids), P(loc), P(sc))
+    args = (P(A), len(model['prims']), int(A['grp'].max())+1, ct.byref(model['shell']), int(shell), w, h, D(pivot[0]), D(pivot[1]), D(scale), P(r), P(u), P(f), P(L), D(ao))
+    on_card = getattr(lib(), 'merged', None)      # the GPU can merge the four rays itself
+    done = on_card(*args) if on_card else None
+    if done is not None:
+        return _resolve(cam, *_from_card(*done))
+    z = lambda *s, t=float: np.zeros(s, t); hit = z(n, t=np.uint8); t = z(n); li = z(n); nc = z(n,3); aoo = z(n); grp = z(n, t=np.int32); ids = z(n, t=np.int32); loc = z(n,3); sc = z(n,6)
+    lib().tr(*args, P(hit), P(t), P(li), P(nc), P(aoo), P(grp), P(ids), P(loc), P(sc))
     H4 = hit.astype(bool).reshape(h, w, 4); cnt = H4.sum(-1); cov = cnt >= 3; T = np.where(H4, t.reshape(h, w, 4), np.inf); k = T.argmin(-1)
     pick = lambda a: np.take_along_axis(a.reshape(h, w, 4, -1), k[..., None, None], 2)[:, :, 0]
     G = np.where(H4, grp.reshape(h, w, 4), -1); g = pick(grp)[..., 0]; same = H4 & (G == g[..., None]); m = np.maximum(same.sum(-1), 1)
     avg = lambda a: np.where(same, a.reshape(h, w, 4), 0).sum(-1)/m
     dep = np.where(cov, np.where(H4, t.reshape(h, w, 4), 0).sum(-1)/np.maximum(cnt, 1), np.inf)
+    s = pick(sc)
+    return _resolve(cam, cov, dep, g, pick(ids)[..., 0], pick(loc), avg(li), avg(aoo), np.where(same[..., None], nc.reshape(h, w, 4, 3), 0).sum(2), s, avg(sc[:,1]))
+
+def _from_card(sums, picked, ids):
+    """The card's sums and nearest-ray values, as the same buffers the NumPy merge makes."""
+    cnt, m = sums[..., 0], sums[..., 1]; cov = cnt >= 3; v = picked.astype(float)
+    dep = np.where(cov, sums[..., 2]/np.maximum(cnt, 1), np.inf)
+    s = np.stack([v[..., 5], v[..., 5], v[..., 6], v[..., 7], v[..., 8], v[..., 9]], -1)     # sc[1] comes as its sum
+    return cov, dep, picked[..., 0].astype(np.int32), ids, v[..., 2:5].copy(), sums[..., 3]/m, sums[..., 4]/m, sums[..., 5:8].copy(), s, sums[..., 8]/m
+
+def _resolve(cam, cov, dep, g, pid, loc, light, ao, nn, s, seam):
+    """Outline, creases and the normal, from the merged pixels."""
     pad = np.pad(cov, 1); border = cov & ~(pad[:-2,1:-1]&pad[2:,1:-1]&pad[1:-1,:-2]&pad[1:-1,2:])
     dq = np.pad(np.where(cov, dep, 1e9), 1, constant_values=1e9); cr = np.zeros_like(cov)
     for sl in ((slice(0,-2),slice(1,-1)),(slice(2,None),slice(1,-1)),(slice(1,-1),slice(0,-2)),(slice(1,-1),slice(2,None))):
         with np.errstate(invalid='ignore'): cr |= (dq[sl]-dep) > 3
-    nn = np.where(same[..., None], nc.reshape(h, w, 4, 3), 0).sum(2); nn /= np.maximum(np.linalg.norm(nn, axis=-1, keepdims=True), 1e-6)
-    s = pick(sc)
-    return dict(cov=cov, depth=dep, light=avg(li), ao=avg(aoo), normal=nn, grp=g, pid=pick(ids)[..., 0], loc=pick(loc), border=border, crease=cr & cov & ~border,
-                scute=np.where(g == 99, s[..., 0], -1).astype(int), seam=avg(sc[:,1]), cen=s[..., 2], ring=s[..., 3], rim=s[..., 4], yl=s[..., 5], cam=cam)
+    nn /= np.maximum(np.linalg.norm(nn, axis=-1, keepdims=True), 1e-6)
+    return dict(cov=cov, depth=dep, light=light, ao=ao, normal=nn, grp=g, pid=pid, loc=loc, border=border, crease=cr & cov & ~border,
+                scute=np.where(g == 99, s[..., 0], -1).astype(int), seam=seam, cen=s[..., 2], ring=s[..., 3], rim=s[..., 4], yl=s[..., 5], cam=cam)

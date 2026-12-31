@@ -72,12 +72,16 @@ def mantis_frames(a, spec):
 def add_depth(folder):
     m = json.load(open(os.path.join(folder, 'monster.json')))['builder']
     kind = m.get('animal')
-    if m.get('chimera') or kind not in ('tortoise', 'mantis', 'serpent', 'cat', 'ape'):
+    if m.get('chimera'):
+        import chimera as CH
+        anims, (w, h), pivot = CH.battle_frames(m)
+    elif kind in ('tortoise', 'mantis', 'serpent', 'cat', 'ape', 'crane'):
+        a = AN.animals()[kind]
+        anims = a.battle_frames(m.get('spec', {})) if kind in ('serpent', 'cat', 'ape', 'crane') else (tortoise_frames if kind == 'tortoise' else mantis_frames)(a, m.get('spec', {}))
+        (w, h), pivot = a.cell, a.pivot
+    else:
         print('  no battle depth for this kind (it fights as a flat sprite):', folder)
         return False
-    a = AN.animals()[kind]
-    anims = a.battle_frames(m.get('spec', {})) if kind in ('serpent', 'cat', 'ape') else (tortoise_frames if kind == 'tortoise' else mantis_frames)(a, m.get('spec', {}))
-    w, h = a.cell
     cols = max(len(f) for f, _ in anims.values())
     col = np.zeros((h * len(anims), w * cols, 4), np.uint8)
     dep = np.full((h * len(anims), w * cols), np.inf)
@@ -90,7 +94,7 @@ def add_depth(folder):
         rows.append({'anim': anim, 'frames': len(frames), 'fps': fps})
     Image.fromarray(col).save(os.path.join(folder, 'battle3d.png'))
     save_depth(os.path.join(folder, 'battle3d_d.png'), dep, col[..., 3])
-    json.dump({'cell': [w, h], 'pivot': list(a.pivot), 'cols': cols, 'pitch': PITCH, 'rows': rows},
+    json.dump({'cell': [w, h], 'pivot': list(pivot), 'cols': cols, 'pitch': PITCH, 'rows': rows},
               open(os.path.join(folder, 'battle3d.json'), 'w'), indent=1)
     print('  battle depth: %s (%s)' % (folder, ', '.join(anims)))
     return True

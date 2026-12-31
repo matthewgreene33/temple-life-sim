@@ -78,6 +78,9 @@ float skinrelief(int i, vec3 p){ int pat=PAT(i); if(pat==0) return 0.0; vec3 q=r
     float secondary=(1.0-ss(.02,.34,abs(sin(PI*(u/a+.42)))))*.26*ss(.05,.85,cos(x*.48+z*.36+y*.23));
     return -pamp*mask*(primary+secondary); }
   if(pat==5){ float u=(q.z+.36*q.y+.7*sin(q.x*.38+q.z*.13)+.35*sin(q.z*.52))/psize; float w=abs(sin(PI*u)); return pamp*(ss(.02,.63,w)-.76)*(1.0-.82*ss(0.0,6.0,q.y)); }
+  if(pat==11){ // fur, the Great Ape's copy of the marcher (ape/core/raymarch.c)
+    float w=psize; vec3 f=vec3(q.x+.55*sin(q.z*.31+q.y*.4), q.y+.55*sin(q.z*.27+q.x*.45), q.z/3.1+.45*sin(q.x*.8+q.y*.6));
+    uint c; float e=scales(f,w,c); return pamp*(ss(0.0,w*.5,e)-.62); }
   if(pat==1||pat>=3){ uint c; float e=scales(q,psize,c); return pamp*(ss(0.0,psize*.55,e)-.6); }
   if(pat==2){ float u=(q.z+.45*q.y+1.1*sin(q.x*.33+q.z*.21))/psize; float w=abs(sin(3.14159265*u)); return pamp*(ss(0.0,.55,w)-.75)*(1.0-ss(1.0,6.0,q.y)); }
   return 0.0; }
@@ -165,12 +168,20 @@ float shell(vec3 w, bool wantc, out Sc c){ vec3 p=toshell(w);
 // ---------------------------------------------------------------- scene
 uint mask[MAXW]; int NP;
 bool cand(int i, bool all){ return all || ((mask[i>>5]>>(i&31))&1u)!=0u; }
-float grpd(vec3 p, int g, bool all, out int id){ float d=1e9; int b=-1;
-  for(int i=0;i<NP;i++){ if(!cand(i,all)||GRP(i)!=g) continue; float di=prd(i,p); if(b<0){d=di;b=i;continue;} float nd; float bl=A(i,8);
-    if(bl>0.0){ float h=cl(.5+.5*(di-d)/bl); nd=di*(1.0-h)+d*h-bl*h*(1.0-h);} else nd=di<d?di:d; if(di<d) b=i; d=nd; }
-  id=b; return d; }
-float scene(vec3 p, int ng, bool us, bool all, out int G, out int I){ float d=1e9; G=-1; I=-1;
-  for(int g=0;g<ng;g++){ int b; float e=grpd(p,g,all,b); if(b<0) continue; if(e<2.5&&PAT(b)!=0) e-=skinrelief(b,p); if(e<d){d=e;G=g;I=b;} }
+// The host sorts the prims by group (keeping their order within one), so a group is a run of prims: it is
+// blended in two scalars and closed when the next one starts. No per-group arrays, however many groups.
+float d; int G0, I0;
+void close(int g, int b, float e, vec3 p){ if(b<0) return; if(e<2.5&&PAT(b)!=0) e-=skinrelief(b,p); if(e<d){d=e;G0=g;I0=b;} }
+float scene(vec3 p, int ng, bool us, bool all, out int G, out int I){ d=1e9; G0=-1; I0=-1;
+  int cg=-1, cb=-1; float cd=0.0;
+  for(int w=0; w<(NP+31)/32; w++){ // every prim, or just the ray's candidates, in ascending order
+    uint m=mask[w]; if(all) m=NP-w*32>=32?0xffffffffu:(1u<<(NP-w*32))-1u;
+    while(m!=0u){ int j=w*32+findLSB(m); m&=m-1u;
+      int g=GRP(j); if(g<0||g>=ng) continue; float di=prd(j,p);
+      if(g!=cg){ close(cg,cb,cd,p); cg=g; cd=di; cb=j; continue; }
+      float nd, bl=A(j,8);
+      if(bl>0.0){ float h=cl(.5+.5*(di-cd)/bl); nd=di*(1.0-h)+cd*h-bl*h*(1.0-h);} else nd=di<cd?di:cd; if(di<cd) cb=j; cd=nd; } }
+  close(cg,cb,cd,p); G=G0; I=I0;
   if(us){ Sc c; float e=shell(p,false,c); if(e<d){d=e;G=99;I=-1;} }
   return d; }
 void main(){
@@ -180,8 +191,10 @@ void main(){
   if(PM.v[21]>0.5){ // test mode: scene distance at given points (all prims)
     int npt=int(PM.v[22]); if(k>=npt) return; vec3 q=vec3(PM.v[23+3*k],PM.v[24+3*k],PM.v[25+3*k]); int G,I;
     OB.v[k*18]=scene(q,ng,useshell,true,G,I); OB.v[k*18+1]=float(G); OB.v[k*18+2]=float(I); return; }
-  if(k>=W*H*4) return;
-  int s=k&3, x=(k>>2)%W, y=(k>>2)/W; int o=k*18;
+  int o=k*18; k+=int(PM.v[22]); // one chunk of the rays per dispatch
+  // only the rays inside the box the creature can reach are sent: corner x0,y0 and size bw,bh
+  int x0=int(PM.v[23]), y0=int(PM.v[24]), bw=int(PM.v[25]), bh=int(PM.v[26]); if(k>=bw*bh*4) return;
+  int s=k&3, x=x0+(k>>2)%bw, y=y0+(k>>2)/bw;
   for(int j=0;j<18;j++) OB.v[o+j]=0.0; OB.v[o+1]=800.0;
   float cx=(float(x)+(float(s&1)+.5)/2.0-pvx)/scale, cy=(pvy-(float(y)+(float(s>>1)+.5)/2.0))/scale;
   float bl=0.0; for(int i=0;i<n;i++) bl=max(bl,A(i,8));

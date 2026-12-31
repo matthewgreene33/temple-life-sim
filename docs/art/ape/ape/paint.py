@@ -532,5 +532,5 @@ def render(s=None, facing='battle', pitch=None, with_depth=False):
         alpha = np.where(m & ~cov, np.maximum(alpha, (a * 255).astype(int)), alpha)
     out = np.dstack([rgb, alpha]).astype(np.uint8)
     if with_depth:    # sprite pixels behind the pivot plane, for the battle view; infinite off the body
-        return out, np.where(cov, (c['depth'] - 400.0) * cam.scale, np.inf)
+        return out, np.where(cov, (c['depth'] - 400.0) * c['cam'].scale, np.inf)
     return out
