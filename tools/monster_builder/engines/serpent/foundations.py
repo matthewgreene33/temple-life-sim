@@ -133,7 +133,7 @@ FR=getattr(LIB,'frc',None) or LIB.fr
 # On a machine with a real GPU the same marcher runs as a compute shader (serpent_gpu/), same pixels.
 try:
     import serpent_gpu as _gpu
-    FR=_gpu.renderer(DT) or FR
+    FR=_gpu.renderer(DT,FR) or FR
 except Exception as _e:
     print('GPU renderer unavailable:', _e, file=sys.stderr, flush=True)
 def capture(m,yaw):

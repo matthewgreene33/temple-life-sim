@@ -3,12 +3,52 @@
     tr = gpu.renderer()   # None without wgpu or a real GPU (TEMPLE_GPU=any allows a software one)
     tr(...)               # the same ctypes arguments as the C tr, fills the same arrays
 """
-import ctypes as ct, os, sys
+import ctypes as ct, os, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PS, OUT, SHELL = 36, 18, 3297
 _state = {}
+
+
+LABEL, SHADER, LIMITS = 'Tortoise GPU renderer', 'tr.comp', {'max_storage_buffers_per_shader_stage': 4}
+CHUNK = 1 << 18      # most rays per dispatch: keeps buffers under WebGPU's 128 MB
+BACKENDS = ('Vulkan', 'D3D12', 'Metal', 'OpenGL')
+SOFTWARE = ('llvmpipe', 'swiftshader', 'basic render', 'softpipe')     # the processor posing as a card
+
+
+def adapters(wgpu):
+    """Every graphics card and driver on this PC worth trying, best first: a separate card before
+    one built into the processor, then by driver. TEMPLE_GPU_BACKEND=D3D12 (etc.) picks a driver."""
+    software_too = os.environ.get('TEMPLE_GPU') == 'any'
+    only = os.environ.get('TEMPLE_GPU_BACKEND', '').lower()
+    out = []
+    for a in wgpu.gpu.enumerate_adapters_sync():
+        info = a.info
+        soft = info.get('adapter_type') == 'CPU' or any(s in info.get('device', '').lower() for s in SOFTWARE)
+        if (soft and not software_too) or (only and info.get('backend_type', '').lower() != only):
+            continue
+        back = info.get('backend_type')
+        out.append(((3 if soft else {'DiscreteGPU': 0, 'IntegratedGPU': 1}.get(info.get('adapter_type'), 2),
+                     BACKENDS.index(back) if back in BACKENDS else len(BACKENDS), len(out)), a))
+    return [a for _, a in sorted(out, key=lambda x: x[0])]
+
+
+def pieces(rays, one):
+    """Calls one(first, count) until all the rays are done. The pieces grow on a fast card and
+    shrink on a slow one: Windows resets a driver that is busy with one piece for two seconds."""
+    first = 0
+    while first < rays:
+        size = _state.get('piece', 1 << 15)
+        count = min(size, rays - first)
+        start = time.perf_counter()
+        one(first, count)
+        took = time.perf_counter() - start
+        if took < .1 and count == size:
+            _state['piece'] = min(size * 2, CHUNK)
+        elif took > .4:
+            _state['piece'] = max(size // 2, 1 << 12)
+        first += count
 
 
 def _device():
@@ -19,18 +59,56 @@ def _device():
         return None
     try:
         import wgpu
-        ad = wgpu.gpu.request_adapter_sync(power_preference='high-performance')
-        info = ad.info if ad else {}
-        if not ad or (info.get('adapter_type', '').lower() == 'cpu' and os.environ.get('TEMPLE_GPU') != 'any'):
-            return None
-        dev = ad.request_device_sync(required_limits={'max_storage_buffers_per_shader_stage': 4})
-        mod = dev.create_shader_module(label='tortoise tr comp', code=open(os.path.join(HERE, 'tr.comp')).read())
-        _state.update(dev=dev, pipe=dev.create_compute_pipeline(layout='auto', compute={'module': mod, 'entry_point': 'main'}),
-                      name=info.get('device', '?'))
-    except Exception as e:
-        print('Tortoise GPU renderer unavailable (%s); using the CPU' % type(e).__name__, file=sys.stderr, flush=True)
-        _state['dev'] = None
-    return _state['dev']
+        found = adapters(wgpu)
+    except Exception as e:          # no wgpu, or no driver at all: the C renderer carries on
+        print('%s unavailable (%s); using the CPU' % (LABEL, type(e).__name__), file=sys.stderr, flush=True)
+        return None
+    for ad in found:
+        # A card only counts if it builds the shader and then draws a ball correctly.
+        try:
+            dev = ad.request_device_sync(required_limits=LIMITS)
+            code = open(os.path.join(HERE, SHADER)).read()
+            mod = dev.create_shader_module(label=SHADER, code=code)
+            pipe = dev.create_compute_pipeline(layout='auto', compute={'module': mod, 'entry_point': 'main'})
+            _state.update(dev=dev, pipe=pipe, name='%s, %s' % (ad.info.get('device', '?'), ad.info.get('backend_type', '?')))
+            _check_ball()
+            return dev
+        except Exception as e:
+            _state['dev'] = None
+            print('%s: %s did not work (%s)' % (LABEL, ad.info.get('device', '?'), type(e).__name__), file=sys.stderr, flush=True)
+    return None
+
+
+def name():
+    return _state.get('name') if _device() else None
+
+
+def safe(gpu, cpu):
+    """gpu(), but if the card ever fails mid-picture, say so once and draw on the processor."""
+    def march(*args):
+        if _state.get('dev') is not None:
+            try:
+                return gpu(*args)
+            except Exception as e:
+                _state['dev'] = None
+                print('%s failed (%s); using the CPU from now on' % (LABEL, e), file=sys.stderr, flush=True)
+        return cpu(*args)
+    return march if cpu else gpu
+
+
+def _looks_like_a_ball(o):
+    """16x16 pixels, 4 rays each, looking straight at a ball of radius 5, from 400 away."""
+    share, near = o[:, 0].mean(), o[o[:, 0] > 0, 1].min() if (o[:, 0] > 0).any() else 0.0
+    if not (abs(share - np.pi * 25 / 256) < .04 and abs(near - 395.0) < .5):
+        raise RuntimeError('wrong picture')
+
+
+def _check_ball():
+    ball = np.zeros((1, PS), np.float32)
+    ball[0, 6] = ball[0, 7] = 5.0               # a capsule with both ends at the middle
+    ball[0, 32] = 1
+    params = np.array([1, 1, 16, 16, 0, 8, 8, 1, 1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, 0, 0], np.float32)
+    _looks_like_a_ball(run(ball, np.zeros(SHELL, np.float32), params, 16 * 16 * 4, (0, 0, 16, 16)))
 
 
 def _flat(obj, out):
@@ -60,9 +138,6 @@ def pack_prims(src):
         pr[:n, 9:18] = src['E']; pr[:n, 18:27] = src['R']; pr[:n, 27:30] = src['o']; pr[:n, 30] = src['pamp']; pr[:n, 31] = src['psize']
         pr[:n, 32] = src['kind']; pr[:n, 33] = src['grp']; pr[:n, 34] = src['pat']
     return pr
-
-
-CHUNK = 1 << 18      # rays per dispatch: keeps buffers under WebGPU's 128 MB and dispatches short
 
 
 def reach(pr, n, shell, useshell, w, h, pivot, scale, right, up):
@@ -105,8 +180,8 @@ def run(prims, shell, params, rays, box):
     bg = dev.create_bind_group(layout=pipe.get_bind_group_layout(0), entries=[
         {'binding': i, 'resource': {'buffer': b, 'offset': 0, 'size': b.size}} for i, b in enumerate(bufs + [pbuf, out])])
     o = np.empty((rays, OUT), np.float32)
-    for first in range(0, rays, size):
-        count = min(size, rays - first)
+
+    def one(first, count):
         dev.queue.write_buffer(pbuf, 0, np.concatenate([params, np.asarray([first, *box], np.float32)]).tobytes())
         enc = dev.create_command_encoder()
         cp = enc.begin_compute_pass(); cp.set_pipeline(pipe); cp.set_bind_group(0, bg); cp.dispatch_workgroups((count + 63) // 64); cp.end()
@@ -115,12 +190,14 @@ def run(prims, shell, params, rays, box):
         rb.map_sync(wgpu.MapMode.READ, 0, count * OUT * 4)
         o[first:first + count] = np.frombuffer(rb.read_mapped(0, count * OUT * 4), np.float32).reshape(count, OUT)
         rb.unmap()
+
+    pieces(rays, one)
     for b in bufs + [pbuf, out, rb]:
         b.destroy()
     return o
 
 
-def renderer(dtype):
+def renderer(dtype, cpu=None):
     if _device() is None:
         return None
     addr = lambda p: ct.cast(p, ct.c_void_p).value
@@ -141,4 +218,4 @@ def renderer(dtype):
         arr(nc, ct.c_double, 3)[:] = o[:, 3:6].ravel(); arr(aoo, ct.c_double)[:] = o[:, 6]
         arr(grp, ct.c_int32)[:] = o[:, 7].astype(np.int32); arr(ids, ct.c_int32)[:] = o[:, 8].astype(np.int32)
         arr(loc, ct.c_double, 3)[:] = o[:, 9:12].ravel(); arr(scv, ct.c_double, 6)[:] = o[:, 12:18].ravel()
-    return tr
+    return safe(tr, cpu)

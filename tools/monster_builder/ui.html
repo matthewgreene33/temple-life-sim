@@ -38,6 +38,8 @@
   .orbit { position:relative; height:clamp(340px, 58vh, 720px); margin-bottom:10px; border:1px solid var(--line); border-radius:8px; background: radial-gradient(#3b4434, #222820); overflow:hidden; }
   .orbit canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
   .orbit canvas.drag { cursor:grabbing; }
+  .orbit canvas.still { cursor:default; }
+  .orbit canvas.clicks { cursor:pointer; }
   .orbit .hint { position:absolute; left:10px; bottom:6px; font-size:12px; color:var(--dim); pointer-events:none; }
   .orbit .tools { position:absolute; right:8px; top:8px; display:flex; gap:5px; }
   .orbit .tools button { padding:3px 10px; }
@@ -63,6 +65,8 @@
   <label class="toggle" id="t-beta"><input type="checkbox" id="beta"> Show beta animals</label>
   <label class="toggle" id="t-chimera"><input type="checkbox" id="chimera"> Chimera mode</label>
   <label class="toggle" id="t-perpart"><input type="checkbox" id="perpart"> Material per part</label>
+  <label class="toggle" id="t-drag"><input type="checkbox" id="drag"> Drag to look around</label>
+  <label class="toggle" id="t-animate"><input type="checkbox" id="animate"> Click to animate</label>
   <span style="flex:1"></span>
   <button id="random">Randomize</button>
 </header>
@@ -78,7 +82,7 @@
       <div class="orbit">
         <canvas id="orbit"></canvas>
         <div class="tools"><button id="zoom-in" title="Zoom in">+</button><button id="zoom-out" title="Zoom out">&minus;</button><button id="view-reset">Reset view</button></div>
-        <span class="hint">Drag to look around · wheel to zoom · right-drag to move · double-click to reset</span>
+        <span class="hint" id="hint"></span>
       </div>
       <div class="stage" id="stage"></div>
       <p class="note" id="stagenote"></p>
@@ -283,6 +287,8 @@ function payload() {
 async function renderAll() {
   const my = ++seq;
   orbit.fit = 0;          // a changed beast may be a different size
+  stopPlaying();
+  if (orbit.anim && orbit.anims.length && !orbit.anims.includes(orbit.anim)) orbit.anim = '';
   drawOrbit();
   const a = M.chimera ? null : ANIMALS[M.animal];
   $('title').textContent = M.chimera ? ANIMALS[M.chimera.body].name + ' body' + lenders().map(x => ' + ' + ANIMALS[x].name + ' ' + borrowed(x)).join('') : a.name;
@@ -303,7 +309,8 @@ async function renderAll() {
 // ------------------------------------------------------------ look around
 
 const HOME = { yaw: -30, pitch: 20 };
-const orbit = { ...HOME, zoom: 1, panX: 0, panY: 0, img: null, fit: 0, busy: false, again: false, drag: null };
+const orbit = { ...HOME, zoom: 1, panX: 0, panY: 0, img: null, fit: 0, busy: false, again: false, drag: null,
+  anim: '', anims: [], frames: [], frame: 0, timer: 0, fps: 0, anchor: [0, 0], at: [0, 0] };
 
 function paintOrbit() {
   const c = $('orbit'), g = c.getContext('2d');
@@ -316,7 +323,22 @@ function paintOrbit() {
   if (!orbit.fit) orbit.fit = Math.min(c.width, c.height) * .8 / Math.max(img.width, img.height);
   const k = orbit.fit * orbit.zoom;
   g.imageSmoothingEnabled = false;          // zoomed pixel art stays crisp
-  g.drawImage(img, Math.round(c.width / 2 + orbit.panX - img.width * k / 2), Math.round(c.height / 2 + orbit.panY - img.height * k / 2), img.width * k, img.height * k);
+  // Every picture is placed by the beast's feet, so starting an animation doesn't make it jump.
+  g.drawImage(img, Math.round(c.width / 2 + orbit.panX + (orbit.at[0] - orbit.anchor[0]) * k), Math.round(c.height / 2 + orbit.panY + (orbit.at[1] - orbit.anchor[1]) * k), img.width * k, img.height * k);
+}
+
+function stopPlaying() { clearInterval(orbit.timer); orbit.timer = 0; }
+async function loadImage(png) { const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode(); return img; }
+
+function hint() {
+  const drag = $('drag').checked, animate = $('animate').checked;
+  const parts = [];
+  if (drag) parts.push('Drag to look around', 'right-drag to move');
+  if (drag && !animate) parts.push('double-click to reset');
+  parts.push('wheel to zoom');
+  if (animate) parts.unshift(orbit.anim ? `Playing: ${orbit.anim.replace('_', ' ')} (click for the next)` : 'Click the beast to animate it');
+  $('hint').textContent = parts.join(' · ');
+  $('orbit').className = drag ? '' : animate ? 'clicks' : 'still';
 }
 
 // One render at a time: while the mouse moves, only the newest angle is asked for next.
@@ -326,21 +348,38 @@ async function drawOrbit() {
   do {
     orbit.again = false;
     try {
-      const my = seq;
-      const r = await api('/api/preview', { monster: payload(), camera: { yaw: orbit.yaw, pitch: orbit.pitch } });
-      if (my !== seq) { orbit.again = true; continue; }
-      let img = null;
-      if (r.png) { img = new Image(); img.src = 'data:image/png;base64,' + r.png; await img.decode(); }
-      orbit.img = img;
+      const my = seq, anim = orbit.anim, moving = !!orbit.drag;
+      const want = moving ? '' : anim;         // while turning, show it standing: one picture, not a dozen
+      if (want) $('status').textContent = 'drawing the animation…';
+      const r = await api('/api/preview', { monster: payload(), camera: { yaw: orbit.yaw, pitch: orbit.pitch, anim: want } });
+      if (my !== seq || anim !== orbit.anim) { orbit.again = true; continue; }
+      const frames = [];
+      for (const png of r.frames || []) frames.push(await loadImage(png));
+      stopPlaying();
+      orbit.frames = frames; orbit.frame = 0; orbit.img = frames[0] || null;
+      if (r.png) {
+        orbit.anims = r.anims; orbit.at = [r.x, r.y];
+        if (!want || !orbit.fit) orbit.anchor = [r.x + r.w / 2, r.y + r.h / 2];
+      }
+      if (want && frames.length > 1) orbit.timer = setInterval(() => { orbit.frame = (orbit.frame + 1) % orbit.frames.length; orbit.img = orbit.frames[orbit.frame]; paintOrbit(); }, 1000 / r.fps);
+      if (want) $('status').textContent = '';
       paintOrbit();
     } catch (e) { $('status').innerHTML = `<span class="err">${e.message}</span>`; }
   } while (orbit.again);
   orbit.busy = false;
 }
 
+// A click plays the next of the beast's animations; after the last it stands still again.
+function nextAnim() {
+  if (!orbit.anims.length) return;
+  orbit.anim = orbit.anims[orbit.anims.indexOf(orbit.anim) + 1] || '';
+  stopPlaying(); hint(); drawOrbit();
+}
+
 function turnTo(yaw, pitch) {
   orbit.yaw = ((yaw + 180) % 360 + 360) % 360 - 180;
   orbit.pitch = Math.min(85, Math.max(0, pitch));
+  stopPlaying();
   drawOrbit();
 }
 // Zoom towards a point on the canvas, given from its centre, so what is under the mouse stays put.
@@ -357,19 +396,41 @@ function resetView() {
 function setupOrbit() {
   const c = $('orbit');
   c.onpointerdown = e => {
-    e.preventDefault(); c.setPointerCapture(e.pointerId); c.classList.add('drag');
+    e.preventDefault(); c.setPointerCapture(e.pointerId);
+    orbit.press = { x: e.clientX, y: e.clientY, button: e.button };
+    if (!$('drag').checked) return;
+    c.classList.add('drag');
     orbit.drag = { x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey, yaw: orbit.yaw, pitch: orbit.pitch, panX: orbit.panX, panY: orbit.panY };
   };
   c.onpointermove = e => {
     const d = orbit.drag;
     if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 5) return;        // a click, not a drag
+    d.moved = true;
     if (d.pan) { orbit.panX = d.panX + dx * devicePixelRatio; orbit.panY = d.panY + dy * devicePixelRatio; paintOrbit(); }
     else turnTo(d.yaw + dx * .6, d.pitch + dy * .4);
   };
-  c.onpointerup = c.onpointercancel = () => { orbit.drag = null; c.classList.remove('drag'); };
+  c.onpointerup = e => {
+    const d = orbit.drag, p = orbit.press;
+    orbit.drag = orbit.press = null; c.classList.remove('drag');
+    if (d && d.moved) { if (!d.pan && orbit.anim) drawOrbit(); return; }          // turned: play again from here
+    if (p && p.button === 0 && $('animate').checked && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5) nextAnim();
+  };
+  c.onpointercancel = () => { orbit.drag = orbit.press = null; c.classList.remove('drag'); };
   c.oncontextmenu = e => e.preventDefault();
-  c.ondblclick = resetView;
+  c.ondblclick = () => { if ($('drag').checked && !$('animate').checked) resetView(); };
+  // The two switches start off, and are remembered.
+  for (const id of ['drag', 'animate']) {
+    $(id).checked = localStorage.getItem('mb-' + id) === '1';
+    $(id).onchange = () => {
+      localStorage.setItem('mb-' + id, $(id).checked ? '1' : '0');
+      if (id === 'animate' && !$(id).checked && orbit.anim) { orbit.anim = ''; stopPlaying(); drawOrbit(); }
+      if (id === 'drag' && !$(id).checked) resetView();
+      syncToggles(); hint();
+    };
+  }
+  hint();
   c.addEventListener('wheel', e => {
     e.preventDefault();
     const b = c.getBoundingClientRect();
@@ -483,7 +544,7 @@ async function randomize() {
 // ------------------------------------------------------------ toggles
 
 function syncToggles() {
-  for (const id of ['beta', 'chimera', 'perpart']) $('t-' + id).classList.toggle('on', $(id).checked);
+  for (const id of ['beta', 'chimera', 'perpart', 'drag', 'animate']) $('t-' + id).classList.toggle('on', $(id).checked);
 }
 $('beta').onchange = () => { syncToggles(); drawLook(); };
 $('chimera').onchange = () => {
