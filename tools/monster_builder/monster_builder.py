@@ -86,22 +86,42 @@ def trim(img):
 PITCH_RANGE = (0, 85)       # level with the ground up to nearly straight down
 
 
-def camera_view(m, yaw, pitch):
-    """One standing frame from any angle, for the look-around view. Every beast goes through the
-    chimera renderer, which takes a camera; a plain animal is a chimera of nothing but itself."""
+def camera_frames(m, yaw, pitch, anim='idle'):
+    """One animation from any angle, for the look-around view: (frames, (x, y), names, fps). The
+    frames share one canvas whose top left is (x, y) from the beast's feet, so it doesn't jitter.
+    Every beast goes through the chimera renderer, which takes a camera; a plain animal is a
+    chimera of nothing but itself."""
     if not m.get('chimera'):
         if not AN.animals()[m['animal']].options().get('parts'):
             return None          # beta animals have no generated art
         m = {'chimera': {'body': m['animal'], 'head': m['animal']}, 'specs': {m['animal']: m.get('spec', {})}}
     yaw = (int(round(float(yaw))) + 180) % 360 - 180
     pitch = int(round(min(PITCH_RANGE[1], max(PITCH_RANGE[0], float(pitch)))))
+    anims = CH._anims(CH._cfg(m)[0])
+    anim = anim if anim in anims else 'idle'
+    count, fps = anims[anim]
     try:
-        rgba = CH._frames(m, [('idle', 0, '@%d' % yaw, pitch)])[0][0]
+        frames = CH._frames(m, [(anim, i, '@%d' % yaw, pitch) for i in range(count)])
     finally:
         for k in [k for k in CH._CACHE if '"@' in k]:       # there are too many angles to keep
             del CH._CACHE[k]
-    ys, xs = np.nonzero(rgba[..., 3])
-    return rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1] if len(xs) else None
+    boxes = []
+    for rgba, _, (x, y) in frames:
+        ys, xs = np.nonzero(rgba[..., 3])
+        if len(xs):
+            boxes.append((x + xs.min(), y + ys.min(), x + xs.max() + 1, y + ys.max() + 1))
+    if not boxes:
+        return None
+    x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    size = (int(max(b[2] for b in boxes) - x0), int(max(b[3] for b in boxes) - y0))
+    placed = [CH._place(f, size, (-x0, -y0))[0] for f in frames]
+    return placed, (int(x0), int(y0)), [a for a, (n, _) in anims.items() if n > 1], fps      # one frame is no animation
+
+
+def camera_view(m, yaw, pitch):
+    """The standing picture alone."""
+    got = camera_frames(m, yaw, pitch)
+    return got[0][0] if got else None
 
 
 def preview(req, gone=lambda: False):
@@ -113,10 +133,14 @@ def preview(req, gone=lambda: False):
         with _lock:
             if gone():
                 return {'png': None}
-            img = camera_view(m, cam.get('yaw', 0), cam.get('pitch', 24))
-        if img is None:
+            got = camera_frames(m, cam.get('yaw', 0), cam.get('pitch', 24), cam.get('anim') or 'idle')
+        if got is None:
             return {'png': None}
-        return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
+        frames, (x, y), anims, fps = got
+        if not cam.get('anim'):
+            frames = frames[:1]
+        return {'png': png_b64(frames[0]), 'frames': [png_b64(f) for f in frames], 'x': x, 'y': y,
+                'w': int(frames[0].shape[1]), 'h': int(frames[0].shape[0]), 'anims': anims, 'fps': fps}
     facing = req.get('facing', 'left')
     with _lock:
         if gone():
