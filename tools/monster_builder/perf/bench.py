@@ -33,8 +33,9 @@ def watch_card():
 
 def forget():
     """Drop every kept picture, so the next one is really drawn."""
-    B._kept.clear()
-    B._kept_size[0] = 0
+    if hasattr(B, '_kept'):             # (not there in older copies, which this can also time)
+        B._kept.clear()
+        B._kept_size[0] = 0
     B.CH._CACHE.clear()
 
 
@@ -58,6 +59,12 @@ def clock(work, again=2):
             'card': share, 'read_mb': read / 1e6}
 
 
+def five(m):
+    if hasattr(B, 'views'):
+        return B.views(m)
+    return [B.preview({'monster': m, 'facing': f}) for f in C.FACINGS]
+
+
 def view(m, **camera):
     return lambda: B.preview({'monster': m, 'camera': camera} if camera else {'monster': m, 'facing': 'left'})
 
@@ -66,21 +73,23 @@ def main():
     start = time.perf_counter()
     B.AN.animals()
     gpu = B.AN.gpu_name()
-    B.POOL.warm()
+    pool = getattr(B, 'POOL', None)
+    if pool:
+        pool.warm()
     out = {'computer': '%s, %s cores' % (platform.platform(), os.cpu_count()), 'card': gpu or 'none (processor)',
-           'side_by_side': B.POOL.size() if B.POOL.helps() else 1, 'start_s': round(time.perf_counter() - start, 2), 'rows': {}}
+           'side_by_side': pool.size() if pool and pool.helps() else 1, 'start_s': round(time.perf_counter() - start, 2), 'rows': {}}
     print('%(computer)s\ncard: %(card)s, %(side_by_side)s at a time, start %(start_s)s s' % out, flush=True)
     watch_card()
     rows = []
     for kind in C.BEASTS:
         m = C.plain(kind)
         walk = next(a for a in B.CH._anims(kind) if a != 'idle')
-        rows += [(kind + ' five views', lambda m=m: B.views(m)),
+        rows += [(kind + ' five views', lambda m=m: five(m)),
                  (kind + ' main view', view(m, yaw=-30, pitch=20)),
                  (kind + ' camera turn', view(m, yaw=40, pitch=30)),
                  (kind + ' animation', view(m, yaw=-30, pitch=20, anim=walk))]
     for name, m in C.chimeras().items():
-        rows += [('chimera %s five views' % name, lambda m=m: B.views(m)),
+        rows += [('chimera %s five views' % name, lambda m=m: five(m)),
                  ('chimera %s main view' % name, view(m, yaw=-30, pitch=20))]
     print('%-44s %8s %8s %8s %8s %8s' % ('', 'cold s', 'warm s', 'kept s', 'card s', 'read MB'))
     for name, work in rows:

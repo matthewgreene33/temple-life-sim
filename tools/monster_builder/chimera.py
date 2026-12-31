@@ -460,7 +460,8 @@ def _frames(m, views, progress=None):
     # Sizes are chosen once per facing, from both beasts at rest.
     rest = {}
     for _, _, facing, pitch in views:
-        rest[('body', facing, pitch)] = (body, bspec, _job('idle', 0, facing, pitch, drop=drop))
+        if lenders:                             # only borrowed parts are sized against the body at rest
+            rest[('body', facing, pitch)] = (body, bspec, _job('idle', 0, facing, pitch, drop=drop))
         for (name, kind), spec in lenders.items():
             slot = EXTRA.get(name, name)
             anim, i = _donor_anim(slot, kind, 'idle', 0, 1)
