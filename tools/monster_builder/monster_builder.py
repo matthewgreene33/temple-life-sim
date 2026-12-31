@@ -334,6 +334,8 @@ def main():
     a = ap.parse_args()
     print('Loading the art generators...')
     AN.animals()
+    card = AN.gpu_name()
+    print('Drawing beasts on the graphics card: %s' % card if card else 'No usable graphics card: drawing beasts on the processor.')
     srv = None
     for port in range(a.port, a.port + 20):
         try:

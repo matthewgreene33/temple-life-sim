@@ -373,6 +373,15 @@ def _gpu_module():
     return mod
 
 
+def gpu_name():
+    """The card and driver the beasts are drawn on, or None."""
+    try:
+        g = _gpu_module()
+        return g.name() if g else None
+    except Exception:
+        return None
+
+
 def _use_gpu_for_tortoise():
     """On a machine with a GPU, run the Tortoise engine's tr() marcher there (tortoise/gpu). The
     engine's other C helpers (dome_y, shell_sample, ...) stay on the CPU. Engine code unchanged."""
@@ -385,9 +394,9 @@ def _use_gpu_for_tortoise():
         spec = importlib.util.spec_from_file_location('tortoise_gpu', path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        tr = mod.renderer(E.DT)
+        real = E.lib()
+        tr = mod.renderer(E.DT, real.tr)
         if tr:
-            real = E.lib()
 
             class _Lib:
                 def __getattr__(self, k):
@@ -406,7 +415,7 @@ def _use_gpu_for_mantis():
         N = sys.modules['mantis.engine']
         lib = N._load()
         g = _gpu_module()
-        fr = g.renderer(N._DT) if (g and lib) else None
+        fr = g.renderer(N._DT, lib.fr) if (g and lib) else None
         if fr:
             class _Lib:
                 pass
