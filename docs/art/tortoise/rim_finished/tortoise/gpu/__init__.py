@@ -66,17 +66,32 @@ def _device():
     for ad in found:
         # A card only counts if it builds the shader and then draws a ball correctly.
         try:
-            dev = ad.request_device_sync(required_limits=LIMITS)
+            doubles = 'shader-f64' in ad.features     # merge.comp needs them; without, NumPy merges
+            dev = ad.request_device_sync(required_limits=LIMITS, required_features=['shader-f64'] if doubles else [])
             code = open(os.path.join(HERE, SHADER)).read()
             mod = dev.create_shader_module(label=SHADER, code=code)
             pipe = dev.create_compute_pipeline(layout='auto', compute={'module': mod, 'entry_point': 'main'})
             _state.update(dev=dev, pipe=pipe, name='%s, %s' % (ad.info.get('device', '?'), ad.info.get('backend_type', '?')))
             _check_ball()
+            _state['merge'] = _merger(dev) if doubles else None
             return dev
         except Exception as e:
             _state['dev'] = None
             print('%s: %s did not work (%s)' % (LABEL, ad.info.get('device', '?'), type(e).__name__), file=sys.stderr, flush=True)
     return None
+
+
+def _merger(dev):
+    """The pipeline that makes each pixel from its four rays on the card, or None."""
+    if os.environ.get('TEMPLE_GPU_MERGE') == '0' or SHADER != 'tr.comp':
+        return None
+    try:
+        code = open(os.path.join(HERE, 'merge.comp')).read()
+        mod = dev.create_shader_module(label='%s merge compute' % LABEL, code=code)
+        return dev.create_compute_pipeline(layout='auto', compute={'module': mod, 'entry_point': 'main'})
+    except Exception as e:
+        print('%s: merging stays on the processor (%s)' % (LABEL, type(e).__name__), file=sys.stderr, flush=True)
+        return None
 
 
 def name():
@@ -176,7 +191,8 @@ def reach(pr, n, shell, useshell, w, h, pivot, scale, right, up):
     return x0, y0, max(0, x1 - x0), max(0, y1 - y0)
 
 
-def run(prims, shell, params, rays, box):
+def run(prims, shell, params, rays, box, merge=None):
+    """18 floats a ray; or with merge, per pixel (9 doubles of sums, 10 floats of the nearest ray)."""
     import wgpu
     dev, pipe = _device(), _state['pipe']
     U = wgpu.BufferUsage
@@ -187,12 +203,34 @@ def run(prims, shell, params, rays, box):
     rb = dev.create_buffer(size=out.size, usage=U.MAP_READ | U.COPY_DST)
     bg = dev.create_bind_group(layout=pipe.get_bind_group_layout(0), entries=[
         {'binding': i, 'resource': {'buffer': b, 'offset': 0, 'size': b.size}} for i, b in enumerate(bufs + [pbuf, out])])
-    o = np.empty((rays, OUT), np.float32)
+    o = None if merge else np.empty((rays, OUT), np.float32)
+    if merge:
+        sums, picked = np.empty((rays // 4, 9), np.float64), np.empty((rays // 4, 10), np.float32)
+        nbuf = dev.create_buffer(size=4, usage=U.STORAGE | U.COPY_DST)
+        dbuf = dev.create_buffer(size=size // 4 * 72, usage=U.STORAGE | U.COPY_SRC)
+        fbuf = dev.create_buffer(size=size // 4 * 40, usage=U.STORAGE | U.COPY_SRC)
+        mrb = dev.create_buffer(size=size // 4 * 112, usage=U.MAP_READ | U.COPY_DST)
+        mbg = dev.create_bind_group(layout=merge.get_bind_group_layout(0), entries=[
+            {'binding': i, 'resource': {'buffer': b, 'offset': 0, 'size': b.size}} for i, b in enumerate([out, nbuf, dbuf, fbuf])])
 
     def one(first, count):
         dev.queue.write_buffer(pbuf, 0, np.concatenate([params, np.asarray([first, *box], np.float32)]).tobytes())
         enc = dev.create_command_encoder()
         cp = enc.begin_compute_pass(); cp.set_pipeline(pipe); cp.set_bind_group(0, bg); cp.dispatch_workgroups((count + 63) // 64); cp.end()
+        if merge:
+            n = count // 4
+            dev.queue.write_buffer(nbuf, 0, np.uint32([n]).tobytes())
+            cp = enc.begin_compute_pass(); cp.set_pipeline(merge); cp.set_bind_group(0, mbg); cp.dispatch_workgroups((n + 63) // 64); cp.end()
+            enc.copy_buffer_to_buffer(dbuf, 0, mrb, 0, n * 72)
+            enc.copy_buffer_to_buffer(fbuf, 0, mrb, n * 72, n * 40)
+            dev.queue.submit([enc.finish()])
+            mrb.map_sync(wgpu.MapMode.READ, 0, n * 112)
+            data = mrb.read_mapped(0, n * 112)
+            at = first // 4
+            sums[at:at + n] = np.frombuffer(data, np.float64, n * 9).reshape(n, 9)
+            picked[at:at + n] = np.frombuffer(data, np.float32, n * 10, n * 72).reshape(n, 10)
+            mrb.unmap()
+            return
         enc.copy_buffer_to_buffer(out, 0, rb, 0, count * OUT * 4)
         dev.queue.submit([enc.finish()])
         rb.map_sync(wgpu.MapMode.READ, 0, count * OUT * 4)
@@ -200,23 +238,28 @@ def run(prims, shell, params, rays, box):
         rb.unmap()
 
     pieces(rays, one)
-    for b in bufs + [pbuf, out, rb]:
+    for b in bufs + [pbuf, out, rb] + ([nbuf, dbuf, fbuf, mrb] if merge else []):
         b.destroy()
-    return o
+    return (sums, picked) if merge else o
 
 
 def renderer(dtype, cpu=None):
     if _device() is None:
         return None
     addr = lambda p: ct.cast(p, ct.c_void_p).value
-    def tr(A, n, ng, shell_ref, useshell, w, h, pvx, pvy, sc, r, u, f, L, aok, hit, tt, li, nc, aoo, grp, ids, loc, scv):
+    def setup(A, n, ng, shell_ref, useshell, w, h, pvx, pvy, sc, r, u, f, L, aok):
         src = np.ctypeslib.as_array((ct.c_char * (dtype.itemsize * max(n, 1))).from_address(addr(A))).view(dtype)[:n]
         v3 = lambda p: np.ctypeslib.as_array((ct.c_double * 3).from_address(addr(p)))
         params = np.array([n, ng, w, h, useshell, pvx.value, pvy.value, sc.value, *v3(r), *v3(u), *v3(f), *v3(L), aok.value, 0], np.float32)
-        rays = w * h * 4
         pr, sh = pack_prims(src), pack_shell(shell_ref._obj)
         order = by_group(pr, n)
-        x0, y0, bw, bh = box = reach(pr, n, sh, useshell, w, h, (pvx.value, pvy.value), sc.value, v3(r), v3(u))
+        box = reach(pr, n, sh, useshell, w, h, (pvx.value, pvy.value), sc.value, v3(r), v3(u))
+        return pr, sh, params, box, order
+
+    def tr(A, n, ng, shell_ref, useshell, w, h, pvx, pvy, sc, r, u, f, L, aok, hit, tt, li, nc, aoo, grp, ids, loc, scv):
+        pr, sh, params, box, order = setup(A, n, ng, shell_ref, useshell, w, h, pvx, pvy, sc, r, u, f, L, aok)
+        x0, y0, bw, bh = box
+        rays = w * h * 4
         o = np.zeros((h, w, 4, OUT), np.float32)
         o[..., 1] = 800.0                       # a miss, as the marcher leaves it
         if bw and bh:
@@ -230,4 +273,29 @@ def renderer(dtype, cpu=None):
         arr(nc, ct.c_double, 3)[:] = o[:, 3:6].ravel(); arr(aoo, ct.c_double)[:] = o[:, 6]
         arr(grp, ct.c_int32)[:] = o[:, 7].astype(np.int32); arr(ids, ct.c_int32)[:] = o[:, 8].astype(np.int32)
         arr(loc, ct.c_double, 3)[:] = o[:, 9:12].ravel(); arr(scv, ct.c_double, 6)[:] = o[:, 12:18].ravel()
-    return safe(tr, cpu)
+    def merged(*args):
+        """What engine.capture makes of the rays, done on the card: per pixel (h, w), the sums and
+        the nearest ray's values. None if this card or this picture can't, and tr() is used."""
+        if _state.get('dev') is None or not _state.get('merge'):
+            return None
+        try:
+            pr, sh, params, (x0, y0, bw, bh), order = setup(*args)
+            w, h = args[5], args[6]
+            sums, picked = np.zeros((h, w, 9)), np.zeros((h, w, 10), np.float32)
+            sums[..., 1] = 1.0                      # outside the box: no ray hits
+            if bw and bh:
+                s, p = run(pr, sh, params, bw * bh * 4, (x0, y0, bw, bh), _state['merge'])
+                sums[y0:y0 + bh, x0:x0 + bw] = s.reshape(bh, bw, 9)
+                picked[y0:y0 + bh, x0:x0 + bw] = p.reshape(bh, bw, 10)
+        except Exception as e:
+            _state['merge'] = None
+            print('%s: merging on the card failed (%s); NumPy merges from now on' % (LABEL, e), file=sys.stderr, flush=True)
+            return None
+        ids = picked[..., 1].astype(np.int32)
+        own = (sums[..., 0] > 0) & (ids >= 0)       # back to the caller's numbering
+        ids[own] = order[ids[own]]
+        return sums, picked, ids
+
+    march = safe(tr, cpu)
+    march.merged = merged
+    return march

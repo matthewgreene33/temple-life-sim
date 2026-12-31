@@ -33,6 +33,12 @@ class _GpuLib:
     def __getattr__(self, k):
         return getattr(lib(), k)
 
+    def merged(self, *args):
+        """The rays made into pixels on the card, or None: then tr() and NumPy do it."""
+        if _gpu and args[1] <= GPU_PRIMS:
+            return getattr(_gpu, 'merged', lambda *a: None)(*args)
+        return None
+
     def tr(self, *args):
         global _gpu
         if _gpu and args[1] <= GPU_PRIMS:

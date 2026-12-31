@@ -402,7 +402,7 @@ def _use_gpu_for_tortoise():
             class _Lib:
                 def __getattr__(self, k):
                     return getattr(real, k)
-            proxy = _Lib(); proxy.tr = tr
+            proxy = _Lib(); proxy.tr = tr; proxy.merged = getattr(tr, 'merged', None)
             E._lib = proxy
             _GPU_ON['tortoise'] = True
     except Exception as e:

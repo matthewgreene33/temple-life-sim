@@ -79,6 +79,11 @@ def main():
     out = {'computer': '%s, %s cores' % (platform.platform(), os.cpu_count()), 'card': gpu or 'none (processor)',
            'side_by_side': pool.size() if pool and pool.helps() else 1, 'start_s': round(time.perf_counter() - start, 2), 'rows': {}}
     print('%(computer)s\ncard: %(card)s, %(side_by_side)s at a time, start %(start_s)s s' % out, flush=True)
+    m = C.plain('tortoise')
+    B.AN.animals()['tortoise'].render(m['spec'], 'left')      # so the card is set up before it is asked
+    marcher = sys.modules.get('tortoise_gpu')
+    out['merge_on_card'] = bool(marcher and marcher._state.get('merge'))
+    print('pixel merging on the card: %s' % ('yes' if out['merge_on_card'] else 'no'), flush=True)
     watch_card()
     rows = []
     for kind in C.BEASTS:

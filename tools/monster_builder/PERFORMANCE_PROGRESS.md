@@ -14,6 +14,10 @@ Targets: GTX 1660 Ti and RTX 2060 (6 GB). Rule: not one pixel changes.
 - PNG encoding is about 1 ms a frame: not worth changing transport or compression.
 
 ## Done
+- Chimeras: groups are blended as runs of prims (tr.comp), so their far-apart group numbers cost nothing.
+- Pixel merging on the card (merge.comp, 64-bit sums; NumPy merges without shader-f64). Pictures identical.
+- Next: painting on the card, one beast at a time (user chose a test build first). A float32 trial of the
+  painting inputs changed 1 pixel in about 460,000, so exactness needs care.
 - Finished pictures kept in memory (200 MB limit, `monster_builder.py`).
 - Big view first; small views wait, then one request (`/api/views`).
 - `fastpool.py`: render processes that stay running, used for views and animation layers. Send to game keeps its
