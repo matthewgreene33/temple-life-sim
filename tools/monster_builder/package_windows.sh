@@ -15,6 +15,9 @@ rm -rf "$MB"; mkdir -p "$MB/app/engines" "$MB/app/dll"
 cp -r "$PY" "$MB/python"
 cp "$REPO"/tools/monster_builder/{monster_builder.py,animals.py,chimera.py,add_battle_depth.py,season_beasts.py,creatures.py,chimera_parts.py,toy.py,fastpool.py,featured_chimeras.json,ui.html,toy.js,person.png,game_data.json} "$MB/app/"
 cp "$DLL"/*.so "$MB/app/dll/"
+mkdir -p "$MB/app/perf"; cp "$REPO"/tools/monster_builder/perf/*.py "$MB/app/perf/"
+# "Benchmark.bat": times this PC and writes MonsterBuilder/app/benchmark.json.
+printf '@echo off\r\ncd /d "%%~dp0MonsterBuilder\\app"\r\n"..\\python\\python.exe" perf\\bench.py\r\npause\r\n' > "$OUT/Benchmark.bat"
 copy_engine() { cp -r "$1" "$MB/app/engines/$2"; find "$MB/app/engines/$2" -name __pycache__ -prune -exec rm -rf {} +; }
 copy_engine "$REPO/docs/art/tortoise/rim_finished" tortoise
 copy_engine "$REPO/docs/art/mantis/restored" mantis
