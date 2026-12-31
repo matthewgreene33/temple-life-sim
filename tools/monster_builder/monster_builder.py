@@ -165,6 +165,10 @@ def _still(m, facing):
         img = CH.render(m, facing)
     else:
         img = AN.animals()[m['animal']].render(m.get('spec', {}), facing)
+    return _picture(m, img)
+
+
+def _picture(m, img):
     if img is None:
         return {'png': None}
     if m.get('chimera') or m.get('animal') == 'crane':
@@ -187,9 +191,9 @@ def views(m, gone=lambda: False):
             if m.get('animal') == 'serpent' and not m.get('chimera'):
                 imgs = AN.animals()['serpent'].renders(m.get('spec', {}), todo)
                 drawn = enumerate({'png': png_b64(i), 'w': int(i.shape[1]), 'h': int(i.shape[0])} for i in imgs)
-            elif m.get('chimera') and 'serpent' in TOY.used_kinds(m):
-                # the Serpent draws in a process of its own, which already works side by side
-                drawn = enumerate(_still(m, f) for f in todo)
+            elif m.get('chimera'):
+                # every view's parts are handed out together
+                drawn = enumerate(_picture(m, img) for img in CH.render_views(m, todo))
             else:
                 drawn = POOL.run(_still_job, [(m, f) for f in todo])
             for n, result in drawn:

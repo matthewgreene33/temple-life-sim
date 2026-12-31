@@ -237,8 +237,9 @@ def _pool_job(args):
     return _render_one(*args)
 
 
-def _render_all(wanted, progress=None):
-    """wanted: [(kind, spec, job)]. Fills the cache, across all cores when there is a lot to do."""
+def _render_all(wanted, progress=None, together=False):
+    """wanted: [(kind, spec, job)]. Fills the cache, across all cores when there is a lot to do.
+    together: these are a few views being waited for, so they go to the processes already running."""
     todo = {}
     for kind, spec, job in wanted:
         k = _key(kind, spec, job)
@@ -261,7 +262,7 @@ def _render_all(wanted, progress=None):
             for (k, _), r in zip(group, results):
                 put(k, r)
     rest = [(k, v) for k, v in todo.items() if v[0] != 'serpent']
-    if len(rest) > 12 and AN.workers() > 1:        # a whole sprite sheet: every core, then let them go
+    if len(rest) > 12 and AN.workers() > 1 and not together:        # a whole sprite sheet: every core, then let them go
         from concurrent.futures import ProcessPoolExecutor, as_completed
         import multiprocessing as mp
         with ProcessPoolExecutor(max_workers=AN.workers(), mp_context=mp.get_context('spawn'), initializer=_init_worker) as pool:
@@ -269,7 +270,7 @@ def _render_all(wanted, progress=None):
             for f in as_completed(futs):
                 put(futs[f], f.result())
     else:                                          # a view or two: the processes already running, if a card helps
-        for n, result in FP.run(_pool_job, [v for _, v in rest]):
+        for n, result in FP.run(_pool_job, [v for _, v in rest], FP.helps()):
             put(rest[n][0], result)
 
 
@@ -435,7 +436,7 @@ def _merge(parts):
     return out, dep, (x0, y0)
 
 
-def _frames(m, views, progress=None):
+def _frames(m, views, progress=None, together=False):
     """views: [(anim, i, facing, pitch)] -> the grafted frame for each, as (rgba, depth, top-left)."""
     body = _cfg(m)[0]
     swaps = _swaps(m)
@@ -466,7 +467,7 @@ def _frames(m, views, progress=None):
             slot = EXTRA.get(name, name)
             anim, i = _donor_anim(slot, kind, 'idle', 0, 1)
             rest[(name, facing, pitch)] = (kind, spec, _job(anim, i, facing, pitch, keep=[slot + ':*']))
-    _render_all(list(body_jobs.values()) + list(probes.values()) + list(rest.values()))
+    _render_all(list(body_jobs.values()) + list(probes.values()) + list(rest.values()), together=together)
     at_rest = lambda slot, v: _CACHE[_key(*rest[(slot, v[2], v[3])])][3]
     body_info = lambda v: _CACHE[_key(*body_jobs[v])][3]
     # Then each borrowed part, one side at a time, at its size on this body.
@@ -492,7 +493,7 @@ def _frames(m, views, progress=None):
                 args = {'anim': probe[2]['anim'], 'i': probe[2]['i'], 'facing': v[2], 'pitch': v[3], 'keep': [key],
                         'middle': np.array((w / 2, h / 2))}
                 lent[(v, name, s)] = ((kind, spec, _lent_job(donor, key, fit, info['_cam'], args)), fit)
-    _render_all([w for w, _ in lent.values()], progress)
+    _render_all([w for w, _ in lent.values()], progress, together)
     out = []
     for v in views:
         info = body_info(v)
@@ -528,8 +529,19 @@ def _place(frame, size, pivot):
 
 
 def render(m, facing='left'):
+    return _standing(m, _frames(m, [('idle', 0, facing, None)])[0])
+
+
+def render_views(m, facings):
+    """render() for several facings, with all their parts drawn side by side rather than one view's
+    after another's. Same pictures."""
+    frames = _frames(m, [('idle', 0, f, None) for f in facings], together=True)
+    return [_standing(m, frame) for frame in frames]
+
+
+def _standing(m, frame):
     body = AN.animals()[_cfg(m)[0]]
-    rgba, _, (x, y) = frame = _frames(m, [('idle', 0, facing, None)])[0]
+    rgba, _, (x, y) = frame
     # the body's own cell, grown to hold whatever sticks out (lent wings, long legs)
     half = max(body.cell[0] // 2 + PREVIEW_PAD, -x + 2, x + rgba.shape[1] + 2)
     up = max(body.pivot[1] + PREVIEW_PAD, -y + 2)
