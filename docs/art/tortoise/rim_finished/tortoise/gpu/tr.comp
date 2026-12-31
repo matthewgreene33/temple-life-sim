@@ -35,15 +35,6 @@ float cone(vec3 p, vec3 a, vec3 b, float r1, float r2){
 vec3 rotP(int i, int k, vec3 v){ return vec3(dot(A3(i,k),v),dot(A3(i,k+3),v),dot(A3(i,k+6),v)); }
 vec3 rotS(int k, vec3 v){ return vec3(dot(S3(k),v),dot(S3(k+3),v),dot(S3(k+6),v)); }
 float powp(float x, float y){ return x==0.0 ? (y>0.0?0.0:(y==0.0?1.0:3.0e38)) : pow(x,y); } // C pow for x>=0
-// Sure to change nothing in its group: further from p than lim, the group's distance so far plus
-// this prim's blend. Its distance is never less than (distance to its axis, less its radius) times
-// the ratio in slot 35; ratio 0 = unknown, so work it out.
-bool beyond(int i, vec3 p, float lim){
-  float q=A(i,35); if(q<=0.0) return false;
-  vec3 a=A3(i,0), e=p-a, b=A3(i,3); float R;
-  if(KIND(i)==1){ vec3 ba=b-a; float h=clamp(dot(e,ba)/max(dot(ba,ba),1e-12),0.0,1.0); e-=ba*h; R=max(A(i,6),A(i,7)); }
-  else R=max(abs(b.x),max(abs(b.y),abs(b.z)));
-  float need=R+max(lim,0.0)/q+.01; return dot(e,e)>need*need; }
 float prd(int i, vec3 p){
   int kind=KIND(i); if(kind==1) return cone(p,A3(i,0),A3(i,3),A(i,6),A(i,7));
   vec3 q=rotP(i,9,p-A3(i,0)); vec3 b=A3(i,3);
@@ -184,7 +175,6 @@ float grpd(vec3 p, int g, bool all, out int id){ float d=1e9; int b=-1;
 const int MG = 64;
 float gd[MG]; int gb[MG];
 void add(int i, vec3 p, int ng){ int g=GRP(i); if(g<0||g>=ng) return;
-  if(gb[g]>=0&&beyond(i,p,gd[g]+max(A(i,8),0.0))) return;
   float di=prd(i,p); if(gb[g]<0){gd[g]=di;gb[g]=i;return;} float d=gd[g], nd; float bl=A(i,8);
   if(bl>0.0){ float h=cl(.5+.5*(di-d)/bl); nd=di*(1.0-h)+d*h-bl*h*(1.0-h);} else nd=di<d?di:d; if(di<d) gb[g]=i; gd[g]=nd; }
 float scene(vec3 p, int ng, bool us, bool all, out int G, out int I){ float d=1e9; G=-1; I=-1;

@@ -137,20 +137,7 @@ def pack_prims(src):
         pr[:n, 0:3] = src['a']; pr[:n, 3:6] = src['b']; pr[:n, 6] = src['r1']; pr[:n, 7] = src['r2']; pr[:n, 8] = src['blend']
         pr[:n, 9:18] = src['E']; pr[:n, 18:27] = src['R']; pr[:n, 27:30] = src['o']; pr[:n, 30] = src['pamp']; pr[:n, 31] = src['psize']
         pr[:n, 32] = src['kind']; pr[:n, 33] = src['grp']; pr[:n, 34] = src['pat']
-        pr[:n, 35] = ratios(src)
     return pr
-
-
-def ratios(src):
-    """For the shader's beyond(): how far a prim's distance can fall below the plain distance to its
-    axis. 1 for a proper cone, short axis over long for an ellipsoid, 0 (never skip) for the rest."""
-    kind, a, b = src['kind'], src['a'].astype(float), src['b'].astype(float)
-    radii = np.abs(b)
-    E = src['E'].astype(float).reshape(-1, 3, 3)
-    square = np.abs(np.einsum('nik,njk->nij', E, E) - np.eye(3)).max((1, 2)) < 1e-5
-    ratio = np.where((kind == 0) & square, radii.min(1) / np.maximum(radii.max(1), 1e-9), 0.0)
-    l2 = ((b - a) ** 2).sum(1)
-    return np.where((kind == 1) & ((l2 < 1e-9) | ((src['r1'] - src['r2']) ** 2 < l2)), 1.0, ratio)
 
 
 def reach(pr, n, shell, useshell, w, h, pivot, scale, right, up):
