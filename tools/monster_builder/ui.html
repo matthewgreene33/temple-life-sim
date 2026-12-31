@@ -6,13 +6,13 @@
 <style>
   :root { --ink:#1b1512; --paper:#f3ead6; --gold:#e8c35a; --red:#b33a2a; --bronze:#8c6239; --panel:#241c18; --line:#4a3a2e; --dim:#a8998a; }
   * { box-sizing: border-box; }
-  body { margin:0; background:#15110f; color:var(--paper); font:14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  body { margin:0; height:100vh; display:flex; flex-direction:column; background:#15110f; color:var(--paper); font:14px/1.4 "Segoe UI", system-ui, sans-serif; }
   header { display:flex; align-items:center; gap:18px; padding:10px 18px; background:var(--ink); border-bottom:2px solid var(--bronze); flex-wrap:wrap; }
   header h1 { margin:0; font-size:22px; color:var(--gold); font-weight:600; letter-spacing:.5px; }
   .toggle { display:flex; align-items:center; gap:7px; cursor:pointer; user-select:none; padding:4px 10px; border:1px solid var(--line); border-radius:16px; }
   .toggle input { accent-color: var(--red); width:16px; height:16px; }
   .toggle.on { border-color: var(--gold); color: var(--gold); }
-  main { display:grid; grid-template-columns: 400px 1fr; gap:14px; padding:14px; height: calc(100vh - 58px); }
+  main { display:grid; grid-template-columns: 400px 1fr; gap:14px; padding:14px; flex:1; min-height:0; }
   .col { overflow:auto; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; }
   .card h2 { margin:0 0 8px; font-size:15px; color:var(--gold); font-weight:600; display:flex; justify-content:space-between; align-items:center; }
@@ -57,20 +57,52 @@
   .tabs button.sel { background:var(--gold); color:var(--ink); }
   .err { color:#ff9c8a; }
   .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  [hidden] { display:none !important; }
+  .modes { display:flex; gap:4px; }
+  .modes button.sel { background:var(--gold); color:var(--ink); border-color:var(--gold); }
+  .tools-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .orbit .tools { align-items:center; }
+  .orbit .tools input { width:130px; }
+  .orbit .tools span { font-size:12px; min-width:42px; text-align:right; color:var(--dim); }
+  .orbit:fullscreen { height:100vh; border-radius:0; }
+  .lock { padding:0; margin-right:5px; width:18px; border:0; background:none; opacity:.35; font-size:12px; }
+  .lock:hover { background:none; opacity:.8; }
+  .lock.on { opacity:1; }
+  .page { padding:14px; flex:1; min-height:0; overflow:auto; }
+  .split { display:grid; grid-template-columns: 340px 1fr; gap:14px; }
+  .photo-frame { background: repeating-conic-gradient(#2b2521 0 25%, #221d1a 0 50%) 0 0/24px 24px; border:1px solid var(--line); border-radius:8px; height:calc(100vh - 170px); display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  #photo-canvas { image-rendering:pixelated; cursor:grab; touch-action:none; }
+  .parents { display:flex; gap:20px; justify-content:center; align-items:center; margin:10px 0; flex-wrap:wrap; }
+  .parent { width:300px; }
+  .times { font-size:34px; color:var(--gold); }
+  .pic { height:200px; display:flex; align-items:center; justify-content:center; background: radial-gradient(#3b4434, #222820); border-radius:8px; margin-top:6px; overflow:hidden; }
+  .pic img { image-rendering:pixelated; max-width:100%; max-height:100%; min-height:60%; object-fit:contain; }
+  .gallery { display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap:10px; margin-bottom:12px; }
+  .gallery .card { margin:0; display:flex; flex-direction:column; gap:6px; }
+  .gallery .card .note { margin:0; }
+  .checklist-group { margin:4px 0; }
+  .checklist-group summary { cursor:pointer; display:grid; grid-template-columns: 220px 1fr 70px; gap:10px; align-items:center; }
+  .checklist-group .bar { margin:0; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 8px 12px; }
+  .chips span { font-size:12px; border:1px solid var(--line); border-radius:9px; padding:1px 8px; color:var(--dim); }
+  .chips span.seen { border-color:var(--gold); color:var(--gold); }
 </style>
 </head>
 <body>
 <header>
   <h1>Monster Builder</h1>
+  <nav class="modes"><button id="mode-build" class="sel">Build</button><button id="mode-photo">Photo</button><button id="mode-breed">Breed</button><button id="mode-bestiary">Bestiary</button></nav>
+  <span class="build-only tools-row">
   <label class="toggle" id="t-beta"><input type="checkbox" id="beta"> Show beta animals</label>
   <label class="toggle" id="t-chimera"><input type="checkbox" id="chimera"> Chimera mode</label>
   <label class="toggle" id="t-perpart"><input type="checkbox" id="perpart"> Material per part</label>
   <label class="toggle" id="t-drag"><input type="checkbox" id="drag"> Drag to look around</label>
   <label class="toggle" id="t-animate"><input type="checkbox" id="animate"> Click to animate</label>
+  </span>
   <span style="flex:1"></span>
-  <button id="random">Randomize</button>
+  <span class="build-only tools-row"><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button><button id="random" class="primary" title="Roll everything that isn't locked">Randomize</button></span>
 </header>
-<main>
+<main id="build">
   <div class="col" id="left">
     <div class="tabs"><button id="tab-look" class="sel">Look</button><button id="tab-game">In the game</button></div>
     <div id="look"></div>
@@ -81,15 +113,21 @@
       <h2><span id="title">…</span><span class="note" id="status"></span></h2>
       <div class="orbit">
         <canvas id="orbit"></canvas>
-        <div class="tools"><button id="zoom-in" title="Zoom in">+</button><button id="zoom-out" title="Zoom out">&minus;</button><button id="view-reset">Reset view</button></div>
+        <div class="tools"><button id="zoom-out" title="Zoom out">&minus;</button><input type="range" id="zoom" min="-1" max="3.6" step="0.05" value="0" title="Zoom"><button id="zoom-in" title="Zoom in">+</button><span id="zoom-label">100%</span><button id="view-reset">Reset view</button><button id="full" title="Fill the screen">Full screen</button></div>
         <span class="hint" id="hint"></span>
       </div>
       <div class="stage" id="stage"></div>
       <p class="note" id="stagenote"></p>
+      <div class="actions">
+        <button id="snap">Save picture</button><button id="gif">Save GIF</button><button id="spin">Save spinning GIF</button>
+        <label>Size <select id="scale" style="width:auto"><option value="2">2×</option><option value="4" selected>4×</option><option value="6">6×</option><option value="8">8×</option></select></label>
+        <button class="open-exports">Open pictures folder</button>
+      </div>
+      <p class="note" id="exportnote">Pictures have a clear background. For scenery, use Photo.</p>
     </div>
     <div class="card">
       <h2>Keep it</h2>
-      <div class="row"><span>Name</span><input type="text" id="name" placeholder="Blank: the game names it"></div>
+      <div class="row"><span id="namelabel">Name</span><input type="text" id="name" maxlength="60" placeholder="Blank: the game names it"></div>
       <div class="actions" style="margin-top:8px">
         <button id="save">Save to my monsters</button>
         <button id="send" class="primary">Send to game</button>
@@ -97,6 +135,10 @@
       </div>
       <div class="bar" id="bar" style="display:none"><div></div></div>
       <p class="note" id="sendnote"></p>
+      <h3>Share code</h3>
+      <div class="actions"><button id="copycode">Copy this monster's code</button></div>
+      <div class="actions" style="margin-top:6px"><input type="text" id="pastecode" placeholder="Paste a friend's code here" style="flex:1;width:auto"><button id="usecode">Load it</button></div>
+      <p class="note" id="codenote"></p>
     </div>
     <div class="card">
       <h2>My monsters</h2>
@@ -105,6 +147,49 @@
     </div>
   </div>
 </main>
+
+<section id="photo" class="page" hidden>
+  <div class="split">
+    <div class="col card" id="photo-controls"></div>
+    <div class="col">
+      <div class="photo-frame"><canvas id="photo-canvas"></canvas></div>
+      <div class="actions" style="margin-top:8px">
+        <button id="photo-snap" class="primary">Save picture</button><button id="photo-gif">Save GIF of the pose</button>
+        <label>Size <select id="photo-scale" style="width:auto"><option value="2">2×</option><option value="3" selected>3×</option><option value="4">4×</option><option value="6">6×</option></select></label>
+        <button class="open-exports">Open pictures folder</button>
+      </div>
+      <p class="note" id="photo-note">Drag the picture to move the beast.</p>
+    </div>
+  </div>
+</section>
+
+<section id="breed" class="page" hidden>
+  <div class="card">
+    <h2>Breed two monsters</h2>
+    <p class="note">Two different monsters always make chimeras. Two of the same animal breed true, mixing their looks. Now and then one is born with something neither parent had.</p>
+    <div class="parents">
+      <div class="parent"><select id="parent-a"></select><div class="pic" id="pic-a"></div></div>
+      <div class="times">×</div>
+      <div class="parent"><select id="parent-b"></select><div class="pic" id="pic-b"></div></div>
+    </div>
+    <div class="actions" style="justify-content:center">
+      <button id="do-breed" class="primary">Breed a litter</button>
+      <label>Babies <select id="litter-size" style="width:auto"><option>2</option><option selected>4</option><option>6</option></select></label>
+    </div>
+    <p class="note" id="breed-note" style="text-align:center"></p>
+  </div>
+  <div class="gallery" id="litter"></div>
+</section>
+
+<section id="bestiary" class="page" hidden>
+  <div class="card">
+    <h2><span>Bestiary</span><span class="note" id="best-count"></span></h2>
+    <div class="actions"><input type="text" id="best-search" placeholder="Search by name or animal" style="width:260px"><label class="toggle"><input type="checkbox" id="best-fav"> Favourites only</label></div>
+  </div>
+  <div class="gallery" id="gallery"></div>
+  <div class="card"><h2>What you've used</h2><p class="note">Parts and materials that appear on your saved monsters.</p><div id="checklist"></div></div>
+</section>
+<script src="/toy.js"></script>
 <script>
 const FACINGS = ['down', 'left', 'right', 'up', 'battle'];
 let CAT = null, ANIMALS = {};
@@ -141,17 +226,22 @@ function select(options, value, onchange) {
   s.onchange = () => onchange(s.value);
   return s;
 }
-function row(label, ctl) { return el('div', { className: 'row' }, el('span', { textContent: label }), ctl); }
+function row(label, ctl, lock) {
+  const name = el('span', { textContent: label });
+  if (lock) name.prepend(lockButton(lock));
+  return el('div', { className: 'row' }, name, ctl);
+}
 
 function partsCard(animal, title) {
   const a = ANIMALS[animal], o = a.options, s = specFor(animal);
   const card = el('div', { className: 'card' }, el('h2', { textContent: title }));
   if (o.beta_note) card.append(el('p', { className: 'note', textContent: o.beta_note }));
-  for (const p of o.parts || []) card.append(row(p.label, select(p.options, s[p.key], v => { s[p.key] = v; changed(); })));
+  const k = key => `s.${animal}.${key}`;
+  for (const p of o.parts || []) card.append(row(p.label, select(p.options, s[p.key], v => { s[p.key] = v; changed(); }), k(p.key)));
   for (const sl of o.sliders || []) {
     const r = el('input', { type: 'range', min: sl.min, max: sl.max, step: 0.05, value: s[sl.key] ?? sl.default });
     r.oninput = () => { s[sl.key] = parseFloat(r.value); changed(true); };
-    card.append(row(sl.label, r));
+    card.append(row(sl.label, r, k(sl.key)));
   }
   for (const mu of o.multi || []) {
     card.append(el('h3', { textContent: mu.label }));
@@ -168,9 +258,9 @@ function partsCard(animal, title) {
   if ((o.materials || []).length) {
     card.append(el('h3', { textContent: s.per_part ? 'Materials, part by part' : 'Material' }));
     if (s.per_part) {
-      for (const m of o.materials) card.append(row(m.label, select(m.options, s[m.key], v => { s[m.key] = v; changed(); })));
+      for (const m of o.materials) card.append(row(m.label, select(m.options, s[m.key], v => { s[m.key] = v; changed(); }), k(m.key)));
     } else {
-      card.append(row('Whole body', select(o.whole, s.material, v => { s.material = v; changed(); })));
+      card.append(row('Whole body', select(o.whole, s.material, v => { s.material = v; changed(); }), k('material')));
     }
   }
   return card;
@@ -182,8 +272,8 @@ function drawLook() {
   if (M.chimera) {
     const c = el('div', { className: 'card' }, el('h2', { textContent: 'Chimera' }));
     c.append(el('p', { className: 'note', textContent: CAT.chimera.note }));
-    c.append(row('Body of', select(CAT.chimera.bodies, M.chimera.body, v => { M.chimera.body = v; M.chimera.head_size = null; drawLook(); changed(); })));
-    c.append(row('Head of', select(CAT.chimera.heads, M.chimera.head, v => { M.chimera.head = v; M.chimera.head_size = null; drawLook(); changed(); })));
+    c.append(row('Body of', select(CAT.chimera.bodies, M.chimera.body, v => { M.chimera.body = v; M.chimera.head_size = null; drawLook(); changed(); }), 'c.body'));
+    c.append(row('Head of', select(CAT.chimera.heads, M.chimera.head, v => { M.chimera.head = v; M.chimera.head_size = null; drawLook(); changed(); }), 'c.head'));
     const hs = el('input', { type: 'range', min: 0.3, max: 3.5, step: 0.05, value: M.chimera.head_size ?? defaultHeadSize() });
     hs.oninput = () => { M.chimera.head_size = parseFloat(hs.value); changed(true); };
     c.append(row('Head size', hs));
@@ -200,7 +290,7 @@ function drawLook() {
     const x = el('div', { className: 'card' }, el('h2', { textContent: 'Swap any part' }));
     M.chimera.part_sizes = M.chimera.part_sizes || {};
     for (const p of CAT.chimera.parts) {
-      x.append(row(p.label, select(p.options.filter(o => o.id !== M.chimera.body || p.key.startsWith('extra_')), M.chimera.parts[p.key] || '', v => { M.chimera.parts[p.key] = v; delete M.chimera.part_sizes[p.key]; drawLook(); changed(); })));
+      x.append(row(p.label, select(p.options.filter(o => o.id !== M.chimera.body || p.key.startsWith('extra_')), M.chimera.parts[p.key] || '', v => { M.chimera.parts[p.key] = v; delete M.chimera.part_sizes[p.key]; drawLook(); changed(); }), 'c.part.' + p.key));
       if (ANIMALS[M.chimera.parts[p.key]]) {       // a lent part can be sized
         const s = el('input', { type: 'range', min: 0.3, max: 3.5, step: 0.05, value: M.chimera.part_sizes[p.key] ?? 1 });
         s.oninput = () => { M.chimera.part_sizes[p.key] = parseFloat(s.value); changed(true); };
@@ -274,7 +364,7 @@ function drawGame() {
 let pending = null, seq = 0;
 function changed(slow) {
   clearTimeout(pending);
-  pending = setTimeout(renderAll, slow ? 250 : 60);
+  pending = setTimeout(() => { remember(); renderAll(); }, slow ? 250 : 60);
 }
 function payload() {
   const m = JSON.parse(JSON.stringify(M));
@@ -335,7 +425,8 @@ function hint() {
   const parts = [];
   if (drag) parts.push('Drag to look around', 'right-drag to move');
   if (drag && !animate) parts.push('double-click to reset');
-  parts.push('wheel to zoom');
+  parts.push('wheel or slider to zoom');
+  if (!drag && orbit.zoom > 1) parts.push('drag to move');
   if (animate) parts.unshift(orbit.anim ? `Playing: ${orbit.anim.replace('_', ' ')} (click for the next)` : 'Click the beast to animate it');
   $('hint').textContent = parts.join(' · ');
   $('orbit').className = drag ? '' : animate ? 'clicks' : 'still';
@@ -349,7 +440,7 @@ async function drawOrbit() {
     orbit.again = false;
     try {
       const my = seq, anim = orbit.anim, moving = !!orbit.drag;
-      const want = moving ? '' : anim;         // while turning, show it standing: one picture, not a dozen
+      const want = moving && !orbit.drag.pan ? '' : anim;         // while turning, show it standing: one picture, not a dozen
       if (want) $('status').textContent = 'drawing the animation…';
       const r = await api('/api/preview', { monster: payload(), camera: { yaw: orbit.yaw, pitch: orbit.pitch, anim: want } });
       if (my !== seq || anim !== orbit.anim) { orbit.again = true; continue; }
@@ -386,10 +477,12 @@ function turnTo(yaw, pitch) {
 function zoomBy(f, x = 0, y = 0) {
   const z = Math.min(12, Math.max(.5, orbit.zoom * f)), r = z / orbit.zoom;
   orbit.panX = x - (x - orbit.panX) * r; orbit.panY = y - (y - orbit.panY) * r; orbit.zoom = z;
+  showZoom();
   paintOrbit();
 }
 function resetView() {
   Object.assign(orbit, { zoom: 1, panX: 0, panY: 0, fit: 0 });
+  showZoom();
   turnTo(HOME.yaw, HOME.pitch);
   paintOrbit();
 }
@@ -398,9 +491,10 @@ function setupOrbit() {
   c.onpointerdown = e => {
     e.preventDefault(); c.setPointerCapture(e.pointerId);
     orbit.press = { x: e.clientX, y: e.clientY, button: e.button };
-    if (!$('drag').checked) return;
+    const look = $('drag').checked;
+    if (!look && orbit.zoom <= 1) return;
     c.classList.add('drag');
-    orbit.drag = { x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey, yaw: orbit.yaw, pitch: orbit.pitch, panX: orbit.panX, panY: orbit.panY };
+    orbit.drag = { x: e.clientX, y: e.clientY, pan: !look || e.button !== 0 || e.shiftKey, yaw: orbit.yaw, pitch: orbit.pitch, panX: orbit.panX, panY: orbit.panY };
   };
   c.onpointermove = e => {
     const d = orbit.drag;
@@ -439,6 +533,9 @@ function setupOrbit() {
   $('zoom-in').onclick = () => zoomBy(1.4);
   $('zoom-out').onclick = () => zoomBy(1 / 1.4);
   $('view-reset').onclick = resetView;
+  $('zoom').oninput = () => zoomBy(Math.pow(2, +$('zoom').value) / orbit.zoom);
+  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.querySelector('.orbit').requestFullscreen();
+  document.addEventListener('fullscreenchange', () => { orbit.fit = 0; requestAnimationFrame(paintOrbit); });
   window.addEventListener('resize', () => { orbit.fit = 0; paintOrbit(); });
 }
 
@@ -504,41 +601,59 @@ function rnd(list) { return list[Math.floor(Math.random() * list.length)]; }
 // Rolled by the builder itself: each engine's own roller where it has one, and never a refused mix.
 async function rolled(animal) {
   const on = $('perpart').checked;
-  const s = (await api('/api/random', { animal, per_part: on })).spec;
+  const keep = lockedGenes(animal);
+  const s = (await api('/api/random', { animal, per_part: on, keep })).spec;
   if (!on && s.per_part) {               // one material over the whole body, as the toggle says
     s.per_part = false;
     const whole = ANIMALS[animal].options.whole || [];
     if (whole.length) s.material = Math.random() < .5 ? '' : rnd(whole).id;
   }
+  Object.assign(s, keep);
   s.per_part = on;
   return s;
 }
+const TITLES = ['Unlicensed', 'Disgruntled', 'Municipal', 'Defective', 'Swollen', 'Expelled', 'Fermented', 'Inflammable', 'Overqualified', 'Cursed', 'Uninsured', 'Unrepentant', 'Objectionable', 'Illegally Parked'];
+const CALLINGS = ['Pensioner', 'Landlord', 'Orthodontist', 'Casserole', 'Bureaucrat', 'Accountant', 'Garbage Disposal', 'Wedding Planner', 'Tax Auditor', 'Parking Meter', 'Toaster', 'Funeral Director', 'Regional Manager', 'Damp Suitcase', 'Pest Inspector'];
+const sillyName = () => `The ${rnd(TITLES)} ${rnd(CALLINGS)}`;
+// Everything unlocked is rolled again. A roll is a new monster: saving it never overwrites the old one.
 async function randomize() {
-  if (M.chimera) {
-    M.chimera.body = rnd(CAT.chimera.bodies).id; M.chimera.head = rnd(CAT.chimera.heads.filter(h => h.id !== M.chimera.body && h.id !== 'none')).id; M.chimera.head_size = null;
-    M.chimera.parts = {}; M.chimera.part_sizes = {};
-    for (const p of CAT.chimera.parts) {
-      const extra = p.key.startsWith('extra_');
-      M.chimera.parts[p.key] = Math.random() < (extra ? .15 : .3) ? rnd(p.options.filter(o => o.id && (extra || o.id !== M.chimera.body)))?.id || '' : '';
+  $('random').disabled = true; $('status').textContent = 'rolling…';
+  const before = JSON.stringify(M);
+  try {
+    if (M.chimera) {
+      const next = JSON.parse(before), c = next.chimera;
+      c.parts = c.parts || {}; c.part_sizes = c.part_sizes || {};
+      if (!locks.has('c.body')) c.body = rnd(CAT.chimera.bodies.filter(b => b.id !== c.head)).id;
+      if (!locks.has('c.head')) {
+        c.head = rnd(CAT.chimera.heads.filter(h => h.id !== c.body && h.id !== 'none')).id;
+        c.head_size = null; c.head_offset = [0, 0, 0];
+      }
+      for (const p of CAT.chimera.parts) {
+        if (locks.has('c.part.' + p.key)) continue;
+        const extra = p.key.startsWith('extra_');
+        c.parts[p.key] = Math.random() < (extra ? .15 : .3) ? rnd(p.options.filter(o => o.id && (extra || o.id !== c.body)))?.id || '' : '';
+        delete c.part_sizes[p.key];
+      }
+      const was = M;
+      M = next;                       // so lenders() reads the new mix
+      const kinds = [...new Set([c.body, ...lenders()])];
+      M = was;
+      const specs = {};
+      for (const animal of kinds) specs[animal] = await rolled(animal);
+      if (JSON.stringify(M) !== before) return;       // changed while rolling: leave it be
+      next.specs = specs; M = next; M.id = '';
+    } else {
+      const spec = await rolled(M.animal);
+      if (JSON.stringify(M) !== before) return;
+      M.spec = spec; M.id = '';
     }
-    M.chimera.head_offset = [0, 0, 0];
+    delete M.parents; delete M.generation; delete M.favourite; delete M.mutation;
     // a blank name, or one rolled or borrowed earlier, gets a new one
-    const titles = ['Unlicensed', 'Disgruntled', 'Municipal', 'Defective', 'Swollen', 'Expelled', 'Fermented', 'Inflammable', 'Overqualified', 'Cursed', 'Uninsured', 'Unrepentant', 'Objectionable', 'Illegally Parked'];
-    const callings = ['Pensioner', 'Landlord', 'Orthodontist', 'Casserole', 'Bureaucrat', 'Accountant', 'Garbage Disposal', 'Wedding Planner', 'Tax Auditor', 'Parking Meter', 'Toaster', 'Funeral Director', 'Regional Manager', 'Damp Suitcase', 'Pest Inspector'];
     const old = $('name').value.trim();
-    if (!old || old === rolledName || CAT.chimera.featured.some(f => f.name === old)) $('name').value = M.name = rolledName = `The ${rnd(titles)} ${rnd(callings)}`;
-    const specs = {};
-    for (const animal of [...new Set([M.chimera.body, ...lenders()])]) specs[animal] = await rolled(animal);
-    M.specs = specs;
-  } else {
-    const animal = M.animal;
-    try {
-      const spec = await rolled(animal);
-      if (M.animal !== animal || M.chimera) return;
-      M.spec = spec;
-    } catch(e) { $('status').textContent = 'Randomize failed: ' + e.message; return; }
-  }
-  drawLook(); changed();
+    if (!locks.has('name') && (!old || old === rolledName || CAT.chimera.featured.some(f => f.name === old))) $('name').value = M.name = rolledName = M.chimera ? sillyName() : '';
+    drawLook(); changed();
+  } catch (e) { $('status').innerHTML = `<span class="err">${escapeHtml(e.message)}</span>`; }
+  finally { $('random').disabled = false; }
 }
 
 // ------------------------------------------------------------ toggles
@@ -586,7 +701,7 @@ $('tab-game').onclick = () => { $('look').style.display = 'none'; $('game').styl
   $('gamedir').textContent = 'Monsters sent to the game are kept in ' + CAT.game_dir + (CAT.game_dir.includes('\\') ? '\\' : '/') + 'monsters';
   const first = CAT.animals.find(a => a.status === 'current');
   M = fresh(first.id); M.spec = defaults(first.id);
-  syncToggles(); drawLook(); drawGame(); changed(); library();
+  syncToggles(); initToy(); drawLook(); drawGame(); changed(); library();
 })();
 </script>
 </body>

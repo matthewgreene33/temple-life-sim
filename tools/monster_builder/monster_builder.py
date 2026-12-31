@@ -34,6 +34,7 @@ _install_prebuilt_engines()
 import animals as AN
 import chimera as CH
 import season_beasts as SB
+import toy as TOY
 
 LIBRARY = os.path.join(HERE, 'my_monsters')
 GAME_NAME = 'Temple Life Sim'
@@ -86,7 +87,7 @@ def trim(img):
 PITCH_RANGE = (0, 85)       # level with the ground up to nearly straight down
 
 
-def camera_frames(m, yaw, pitch, anim='idle'):
+def camera_frames(m, yaw, pitch, anim='idle', still=False):
     """One animation from any angle, for the look-around view: (frames, (x, y), names, fps). The
     frames share one canvas whose top left is (x, y) from the beast's feet, so it doesn't jitter.
     Every beast goes through the chimera renderer, which takes a camera; a plain animal is a
@@ -100,6 +101,8 @@ def camera_frames(m, yaw, pitch, anim='idle'):
     anims = CH._anims(CH._cfg(m)[0])
     anim = anim if anim in anims else 'idle'
     count, fps = anims[anim]
+    if still:
+        count = 1                # only the standing picture is wanted: don't draw the rest
     try:
         frames = CH._frames(m, [(anim, i, '@%d' % yaw, pitch) for i in range(count)])
     finally:
@@ -120,7 +123,7 @@ def camera_frames(m, yaw, pitch, anim='idle'):
 
 def camera_view(m, yaw, pitch):
     """The standing picture alone."""
-    got = camera_frames(m, yaw, pitch)
+    got = camera_frames(m, yaw, pitch, still=True)
     return got[0][0] if got else None
 
 
@@ -133,12 +136,11 @@ def preview(req, gone=lambda: False):
         with _lock:
             if gone():
                 return {'png': None}
-            got = camera_frames(m, cam.get('yaw', 0), cam.get('pitch', 24), cam.get('anim') or 'idle')
+            got = camera_frames(m, cam.get('yaw', 0), cam.get('pitch', 24), cam.get('anim') or 'idle',
+                                still=not cam.get('anim'))
         if got is None:
             return {'png': None}
         frames, (x, y), anims, fps = got
-        if not cam.get('anim'):
-            frames = frames[:1]
         return {'png': png_b64(frames[0]), 'frames': [png_b64(f) for f in frames], 'x': x, 'y': y,
                 'w': int(frames[0].shape[1]), 'h': int(frames[0].shape[0]), 'anims': anims, 'fps': fps}
     facing = req.get('facing', 'left')
@@ -230,12 +232,48 @@ def start_job(m):
 
 # ------------------------------------------------------------------ library (the builder's own saves)
 
+def library_path(mid, ext='json'):
+    if not (isinstance(mid, str) and TOY.ID.fullmatch(mid)):
+        raise ValueError('no such monster')
+    return os.path.join(LIBRARY, mid + '.' + ext)
+
+
 def save_library(m):
     os.makedirs(LIBRARY, exist_ok=True)
     if not m.get('id'):
         m['id'] = slug(m.get('name', 'monster')) + '_' + uuid.uuid4().hex[:6]
-    json.dump(m, open(os.path.join(LIBRARY, m['id'] + '.json'), 'w'), indent=1)
+    with open(library_path(m['id']), 'w') as f:
+        json.dump(m, f, indent=1)
+    thumb = library_path(m['id'], 'png')
+    if os.path.exists(thumb):          # the look may have changed: draw it again when asked
+        os.remove(thumb)
     return {'id': m['id']}
+
+
+def load_saved(mid):
+    with open(library_path(mid)) as f:
+        return json.load(f)
+
+
+def favourite(mid, on):
+    m = load_saved(mid)
+    m['favourite'] = bool(on)
+    with open(library_path(mid), 'w') as f:
+        json.dump(m, f, indent=1)
+    return {'ok': True}
+
+
+def thumbnail(mid, gone=lambda: False):
+    """The bestiary's picture of a saved monster, drawn once and kept beside it."""
+    path = library_path(mid, 'png')
+    if not os.path.exists(path):
+        r = preview({'monster': load_saved(mid), 'facing': 'battle'}, gone)
+        if not r['png']:
+            return None
+        with open(path, 'wb') as f:
+            f.write(base64.b64decode(r['png']))
+    with open(path, 'rb') as f:
+        return f.read()
 
 
 def list_library():
@@ -254,10 +292,10 @@ def list_library():
 
 
 def delete(mid, from_game):
-    mid = slug(mid) if not re.fullmatch(r'[a-z0-9_]+', mid or '') else mid
-    p = os.path.join(LIBRARY, mid + '.json')
-    if os.path.exists(p):
-        os.remove(p)
+    for ext in ('json', 'png'):
+        p = library_path(mid, ext)
+        if os.path.exists(p):
+            os.remove(p)
     if from_game:
         d = os.path.join(game_user_dir(), 'monsters', mid)
         if os.path.isdir(d):
@@ -274,25 +312,43 @@ def catalog():
     return {'animals': out, 'game': game_data(), 'chimera': CH.options(), 'game_dir': game_user_dir()}
 
 
-def roll(kind, per_part):
+def roll(kind, per_part, keep=None):
     """A random look. Engines with their own roller use it; the others are rolled from their lists,
-    again if the engine refuses the combination (a face accessory on an old tortoise head, say)."""
+    again if the engine refuses the combination (a face accessory on an old tortoise head, say).
+    keep: locked genes, which every roll carries over unchanged."""
     animal, r = AN.animals()[kind], random.Random()
-    if hasattr(animal, 'random_spec'):
-        return animal.random_spec(r)
-    for attempt in range(20):
-        spec = SB.random_spec(r, animal.options(), per_part)
+    keep = keep if isinstance(keep, dict) else {}
+    for attempt in range(40):
+        if hasattr(animal, 'random_spec'):
+            spec = animal.random_spec(r)
+        else:
+            spec = SB.random_spec(r, animal.options(), per_part)
+        spec.update(keep)
         try:
             if kind == 'tortoise':
                 with _lock:
                     animal.model(spec)
             return spec
         except ValueError:
-            if attempt == 19:
-                raise
+            if attempt == 39:
+                raise ValueError('No roll fits the locked parts together. Unlock one and try again.')
+
+
+def open_exports():
+    folder = TOY.export_dir()
+    os.makedirs(folder, exist_ok=True)
+    if sys.platform.startswith('win'):
+        os.startfile(folder)
+    else:
+        import subprocess
+        subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', folder])
+    return {'ok': True}
 
 
 # ------------------------------------------------------------------ HTTP
+
+STATIC = {'/toy.js': 'text/javascript; charset=utf-8', '/person.png': 'image/png'}
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -320,6 +376,16 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path in ('/', '/index.html'):
                 return self._send(200, open(os.path.join(HERE, 'ui.html'), 'rb').read(), 'text/html; charset=utf-8')
+            if self.path in STATIC:
+                with open(os.path.join(HERE, self.path[1:]), 'rb') as f:
+                    return self._send(200, f.read(), STATIC[self.path])
+            if self.path.startswith('/api/thumb/'):
+                png = thumbnail(self.path.split('/')[3].split('?')[0], self._gone)
+                if png is None:
+                    return self._send(404, {'error': 'no picture'})
+                return self._send(200, png, 'image/png')
+            if self.path == '/api/checklist':
+                return self._send(200, TOY.checklist(list_library()))
             if self.path == '/api/catalog':
                 return self._send(200, catalog())
             if self.path == '/api/library':
@@ -334,9 +400,27 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             n = int(self.headers.get('Content-Length', 0))
+            if n > 64_000_000:
+                return self._send(413, {'error': 'too big'})
+            # only this app's own page may ask for things: not some other web page you have open
+            origin = self.headers.get('Origin')
+            if origin and origin != 'http://%s' % self.headers.get('Host'):
+                return self._send(403, {'error': 'not allowed'})
             req = json.loads(self.rfile.read(n) or b'{}')
             if self.path == '/api/random':
-                return self._send(200, {'spec': roll(req['animal'], bool(req.get('per_part')))})
+                return self._send(200, {'spec': roll(req['animal'], bool(req.get('per_part')), req.get('keep'))})
+            if self.path == '/api/breed':
+                return self._send(200, {'litter': TOY.breed(req['a'], req['b'], req.get('count', 4))})
+            if self.path == '/api/code':
+                return self._send(200, {'code': TOY.encode(req['monster'])})
+            if self.path == '/api/decode':
+                return self._send(200, {'monster': TOY.decode(req['code'])})
+            if self.path == '/api/export':
+                return self._send(200, TOY.export(req))
+            if self.path == '/api/open-exports':
+                return self._send(200, open_exports())
+            if self.path == '/api/favourite':
+                return self._send(200, favourite(req['id'], req.get('on')))
             if self.path == '/api/preview':
                 return self._send(200, preview(req, self._gone))
             if self.path == '/api/save':
@@ -346,6 +430,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/api/delete':
                 return self._send(200, delete(req['id'], bool(req.get('from_game'))))
             self._send(404, {'error': 'not found'})
+        except ValueError as e:       # something wrong with what was asked for: say so plainly
+            self._send(400, {'error': str(e)})
         except Exception as e:
             traceback.print_exc()
             self._send(500, {'error': '%s: %s' % (type(e).__name__, e)})
