@@ -384,16 +384,22 @@ async function renderAll() {
   $('title').textContent = M.chimera ? ANIMALS[M.chimera.body].name + ' body' + lenders().map(x => ' + ' + ANIMALS[x].name + ' ' + borrowed(x)).join('') : a.name;
   $('stagenote').textContent = (!M.chimera && a.status === 'beta') ? 'Beta animals have no generated art yet: the game draws them its old hand-drawn way.' : '';
   $('status').textContent = 'rendering…';
+  // The big view first. The five small ones wait for it, and for you to stop changing things,
+  // so a run of quick changes is never stuck behind pictures nobody will see.
   const m = payload();
-  for (const f of FACINGS) {
-    try {
-      const r = await api('/api/preview', { monster: m, facing: f });
-      if (my !== seq) return;
-      const img = $('img-' + f);
-      if (r.png) { img.src = 'data:image/png;base64,' + r.png; img.style.display = ''; } else img.style.display = 'none';
-    } catch (e) { if (my === seq) $('status').innerHTML = `<span class="err">${e.message}</span>`; return; }
-  }
-  if (my === seq) $('status').textContent = '';
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  while (orbit.busy && my === seq) await wait(30);
+  await wait(150);
+  if (my !== seq) return;
+  try {
+    const { views } = await api('/api/views', { monster: m });
+    if (my !== seq) return;
+    for (const f of FACINGS) {
+      const img = $('img-' + f), r = views[f];
+      if (r?.png) { img.src = 'data:image/png;base64,' + r.png; img.style.display = ''; } else img.style.display = 'none';
+    }
+  } catch (e) { if (my === seq) $('status').innerHTML = `<span class="err">${escapeHtml(e.message)}</span>`; return; }
+  $('status').textContent = '';
 }
 
 // ------------------------------------------------------------ look around

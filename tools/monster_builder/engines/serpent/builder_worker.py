@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 import multiprocessing
 import traceback
 
@@ -151,6 +152,26 @@ def frame_job(job):
         np.save(path.with_suffix('.npy'),np.where(np.isfinite(cap['depth']), (cap['depth']-400.)*S.F.SCALE, np.inf))
     return str(path)
 
+_POOL = None
+MOST = 4
+
+
+def side_by_side(fn, jobs, workers):
+    """Runs the jobs in processes that stay running: starting them, and the graphics card in
+    each, for every picture took longer than drawing it."""
+    global _POOL
+    workers = min(workers, MOST)
+    if len(jobs) < 2 or workers < 2:
+        for job in jobs: fn(job)
+        return
+    try:
+        if _POOL is None:
+            _POOL = ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context('spawn'))
+        list(_POOL.map(fn, jobs))
+    except BrokenProcessPool:
+        _POOL = None
+        for job in jobs: fn(job)
+
 def run(mode, req, out, workers):
     """One job; returns what it has to say (options and random; the rest write files into out)."""
     if mode=='options': return json.dumps(options())
@@ -159,11 +180,10 @@ def run(mode, req, out, workers):
     look=to_look(req['spec'])
     if mode=='layers':
         jobs=[(look,j,out/f'{n}.npz') for n,j in enumerate(req['jobs'])]
-        if len(jobs)<4 or workers<2:
-            for job in jobs: layer_job(job)
-        else:
-            with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context('spawn')) as pool: list(pool.map(layer_job,jobs))
+        side_by_side(layer_job, jobs, workers)
         return ''
+    if mode=='previews':
+        side_by_side(frame_job, [(look,'idle',f,0,out,'sheet') for f in req['facings']], workers); return ''
     if mode=='preview':
         frame_job((look,'idle',req['facing'],0,out,'sheet')); return ''
     # 'all' is a sheet and its battle depth frames in one pool (written to out/ and out/depth/),

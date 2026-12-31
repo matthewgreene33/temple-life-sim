@@ -9,6 +9,7 @@ art generators (animals.py) and can send them to the game, which loads them as G
 Nothing leaves your computer: the server only listens on 127.0.0.1.
 """
 import argparse, base64, io, json, os, random, re, select, socket, sys, threading, time, traceback, uuid, webbrowser
+from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 from PIL import Image
@@ -35,6 +36,7 @@ import animals as AN
 import chimera as CH
 import season_beasts as SB
 import toy as TOY
+import fastpool as POOL
 
 LIBRARY = os.path.join(HERE, 'my_monsters')
 GAME_NAME = 'Temple Life Sim'
@@ -127,11 +129,83 @@ def camera_view(m, yaw, pitch):
     return got[0][0] if got else None
 
 
+# ------------------------------------------------------------------ finished pictures, kept
+
+KEPT_BYTES = 200_000_000
+_kept, _kept_size, _kept_guard = OrderedDict(), [0], threading.Lock()
+
+
+def _picture_key(m, view):
+    """Everything that changes the picture: the look, and where it is seen from. Not its name."""
+    return json.dumps([m.get('animal'), m.get('chimera'), m.get('spec'), m.get('specs'), view], sort_keys=True)
+
+
+def _recall(key):
+    with _kept_guard:
+        if key in _kept:
+            _kept.move_to_end(key)
+            return _kept[key][0]
+    return None
+
+
+def _keep(key, result):
+    size = len(result.get('png') or '') + sum(len(f) for f in result.get('frames', []))
+    with _kept_guard:
+        if key not in _kept:
+            _kept[key] = (result, size)
+            _kept_size[0] += size
+        while _kept_size[0] > KEPT_BYTES and len(_kept) > 1:
+            _kept_size[0] -= _kept.popitem(last=False)[1][1]
+    return result
+
+
+def _still(m, facing):
+    """One standing picture from one of the game's five angles, as the page wants it."""
+    if m.get('chimera'):
+        img = CH.render(m, facing)
+    else:
+        img = AN.animals()[m['animal']].render(m.get('spec', {}), facing)
+    if img is None:
+        return {'png': None}
+    if m.get('chimera') or m.get('animal') == 'crane':
+        img = trim(img)
+    return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
+
+
+def _still_job(args):
+    return _still(*args)
+
+
+def views(m, gone=lambda: False):
+    """All five standing pictures, drawn side by side."""
+    out = {f: _recall(_picture_key(m, f)) for f in AN.FACINGS}
+    todo = [f for f in AN.FACINGS if out[f] is None]
+    if todo:
+        with _lock:
+            if gone():
+                return {'views': {}}
+            if m.get('animal') == 'serpent' and not m.get('chimera'):
+                imgs = AN.animals()['serpent'].renders(m.get('spec', {}), todo)
+                drawn = enumerate({'png': png_b64(i), 'w': int(i.shape[1]), 'h': int(i.shape[0])} for i in imgs)
+            elif m.get('chimera') and 'serpent' in TOY.used_kinds(m):
+                # the Serpent draws in a process of its own, which already works side by side
+                drawn = enumerate(_still(m, f) for f in todo)
+            else:
+                drawn = POOL.run(_still_job, [(m, f) for f in todo])
+            for n, result in drawn:
+                out[todo[n]] = _keep(_picture_key(m, todo[n]), result)
+    return {'views': out}
+
+
 def preview(req, gone=lambda: False):
     """gone() says the page has stopped waiting (reloaded or closed): renders queued for it are
     dropped, so they don't hold up the page that is there now."""
     m = req['monster']
     cam = req.get('camera')
+    key = _picture_key(m, cam or req.get('facing', 'left'))
+    kept = _recall(key)
+    if kept:
+        return kept
     if cam:
         with _lock:
             if gone():
@@ -141,22 +215,13 @@ def preview(req, gone=lambda: False):
         if got is None:
             return {'png': None}
         frames, (x, y), anims, fps = got
-        return {'png': png_b64(frames[0]), 'frames': [png_b64(f) for f in frames], 'x': x, 'y': y,
-                'w': int(frames[0].shape[1]), 'h': int(frames[0].shape[0]), 'anims': anims, 'fps': fps}
+        return _keep(key, {'png': png_b64(frames[0]), 'frames': [png_b64(f) for f in frames], 'x': x, 'y': y,
+                           'w': int(frames[0].shape[1]), 'h': int(frames[0].shape[0]), 'anims': anims, 'fps': fps})
     facing = req.get('facing', 'left')
     with _lock:
         if gone():
             return {'png': None}
-        if m.get('chimera'):
-            img = CH.render(m, facing)
-        else:
-            a = AN.animals()[m['animal']]
-            img = a.render(m.get('spec', {}), facing)
-    if img is None:
-        return {'png': None}
-    if m.get('chimera') or m.get('animal') == 'crane':
-        img = trim(img)
-    return {'png': png_b64(img), 'w': int(img.shape[1]), 'h': int(img.shape[0])}
+        return _keep(key, _still(m, facing))
 
 
 def build_sheet(m, progress):
@@ -423,6 +488,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, favourite(req['id'], req.get('on')))
             if self.path == '/api/preview':
                 return self._send(200, preview(req, self._gone))
+            if self.path == '/api/views':
+                return self._send(200, views(req['monster'], self._gone))
             if self.path == '/api/save':
                 return self._send(200, save_library(req['monster']))
             if self.path == '/api/send':
@@ -453,6 +520,7 @@ def main():
             break
         except OSError:
             continue
+    POOL.warm()
     url = 'http://127.0.0.1:%d/' % srv.server_address[1]
     print('Monster Builder is running at', url)
     print('Monsters sent to the game go to', os.path.join(game_user_dir(), 'monsters'))

@@ -555,6 +555,16 @@ class Serpent:
             with Image.open(os.path.join(out, 'idle_%s_00.png' % facing)) as img:
                 return np.array(img.convert('RGBA'))
 
+    def renders(self, spec, facings):
+        """The standing picture from several angles at once."""
+        with tempfile.TemporaryDirectory(prefix='serpent_views_') as out:
+            self._call('previews', {'spec': spec, 'facings': list(facings)}, out)
+            result = []
+            for f in facings:
+                with Image.open(os.path.join(out, 'idle_%s_00.png' % f)) as img:
+                    result.append(np.array(img.convert('RGBA')))
+            return result
+
     def sheet(self, spec, progress=None):
         # The sheet and the battle depth frames in one worker pass ('all'), so all cores stay busy.
         with tempfile.TemporaryDirectory(prefix='serpent_sheet_') as out:
