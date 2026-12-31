@@ -12,7 +12,7 @@ import ctypes as ct, os, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PS = 25           # floats per prim in the shader's buffer
+PS = 33           # floats per prim in the shader's buffer
 OUT = 10          # floats per ray: hit t li nc3 nw3 id
 _state = {}
 
@@ -121,15 +121,66 @@ def pack(src, n):
     pr[:n, 0] = src['kind']; pr[:n, 1:4] = src['a']; pr[:n, 4:7] = src['b']; pr[:n, 7] = src['r1']; pr[:n, 8] = src['r2']
     pr[:n, 9] = src['blend']; pr[:n, 10] = src['hasx']; pr[:n, 11:20] = src['X']; pr[:n, 20:23] = src['c']
     pr[:n, 23] = src['cut0']; pr[:n, 24] = src['ncut']
+    pr[:n, 25:33] = bounds(src[:n])
     return pr
+
+
+def bounds(src):
+    """Per prim: a segment (a, b), a radius R and a ratio, such that the prim's distance from any
+    point is at least (distance to the segment - R) * ratio. The shader skips a prim that this
+    shows cannot matter. Ratio 0 where no such promise can be made."""
+    kind, a, b = src['kind'], src['a'].astype(float), src['b'].astype(float)
+    r1, r2 = src['r1'].astype(float), src['r2'].astype(float)
+    turned = src['hasx'] > 0
+    X, c = src['X'].astype(float).reshape(-1, 3, 3), src['c'].astype(float)
+    back = lambda p: np.where(turned[:, None], c + np.einsum('nij,nj->ni', X, p - c), p)
+    ball, cone = kind == 0, kind == 1
+    A = back(a)
+    B = np.where(cone[:, None], back(b), A)
+    R = np.where(ball, np.abs(b).max(1), np.maximum(r1, r2))
+    ratio = np.where(ball, np.abs(b).min(1) / np.maximum(np.abs(b).max(1), 1e-9), 0.0)
+    l2 = ((b - a) ** 2).sum(1)
+    ratio = np.where(cone & ((l2 < 1e-9) | ((r1 - r2) ** 2 < l2)), 1.0, ratio)     # a proper cone
+    square = np.abs(np.einsum('nki,nkj->nij', X, X) - np.eye(3)).max((1, 2)) < 1e-5
+    ratio = np.where(turned & ~square, 0.0, ratio)      # a stretched frame keeps no distances
+    return np.concatenate([A, B, R[:, None], ratio[:, None]], 1)
+
+
+def reach(src, n, w, h, pivot, scale, right, up):
+    """(x0, y0, width, height) of the pixels whose rays the shader would march at all, by the same
+    test it makes. Every other pixel is a miss, so it needn't be sent to the card."""
+    if not n:
+        return 0, 0, 0, 0
+    r_, u_ = np.asarray(right, float), np.asarray(up, float)
+    p = src[:n]
+    kind, a, b = p['kind'], p['a'].astype(float), p['b'].astype(float)
+    turned = p['hasx'] > 0
+    X, c = p['X'].astype(float).reshape(-1, 3, 3), p['c'].astype(float)
+    ball = kind == 0
+    centre = np.where((ball & turned)[:, None], np.einsum('nij,nj->ni', X, a - c) + c, a)
+    ends = np.where(ball[:, None], centre, b)
+    R = np.where(ball, b.max(1), np.maximum(p['r1'], p['r2']) + np.where(turned, 1e3, 0.0))
+    R = R + .06 + p['blend'] + max(0.0, float(p['blend'].max()))
+    xs = np.stack([centre @ r_, ends @ r_]); ys = np.stack([centre @ u_, ends @ u_])
+    x0 = max(0, int(np.floor((xs.min(0) - R).min() * scale + pivot[0])) - 2)
+    x1 = min(w, int(np.ceil((xs.max(0) + R).max() * scale + pivot[0])) + 2)
+    y0 = max(0, int(np.floor(pivot[1] - (ys.max(0) + R).max() * scale)) - 2)
+    y1 = min(h, int(np.ceil(pivot[1] - (ys.min(0) - R).min() * scale)) + 2)
+    return x0, y0, max(0, x1 - x0), max(0, y1 - y0)
 
 
 def run(prims, w, h, pivot, scale, right, up, fwd, light, n_main=None):
     """March one frame. Returns per-ray (hit, t, li, ncam, nw, ids) like the C fr fills them."""
     import wgpu
     dev, pipe = _device(), _state['pipe']
-    n = int(n_main) if n_main is not None else len(prims); rays = w * h * 4
-    params = np.array([n, w, h, pivot[0], pivot[1], scale, *right, *up, *fwd, *light, 0], np.float32)
+    n = int(n_main) if n_main is not None else len(prims)
+    x0, y0, bw, bh = reach(prims, n, w, h, pivot, scale, right, up)
+    rays = bw * bh * 4
+    full = np.zeros((h, w, 4, OUT), np.float32)
+    full[..., 1] = 800.0                        # a miss, as the marcher leaves it
+    if not rays:
+        return full.reshape(-1, OUT)
+    params = np.array([n, w, h, pivot[0], pivot[1], scale, *right, *up, *fwd, *light, 0, x0, y0, bw, bh], np.float32)
     S = wgpu.BufferUsage
     size = min(rays, CHUNK)
     b0 = dev.create_buffer_with_data(data=pack(prims, len(prims)).tobytes(), usage=S.STORAGE)
@@ -141,7 +192,7 @@ def run(prims, w, h, pivot, scale, right, up, fwd, light, n_main=None):
     o = np.empty((rays, OUT), np.float32)
 
     def one(first, count):
-        params[-1] = first
+        params[18] = first
         dev.queue.write_buffer(b1, 0, params.tobytes())
         enc = dev.create_command_encoder()
         cp = enc.begin_compute_pass(); cp.set_pipeline(pipe); cp.set_bind_group(0, bg); cp.dispatch_workgroups((count + 63) // 64); cp.end()
@@ -154,7 +205,8 @@ def run(prims, w, h, pivot, scale, right, up, fwd, light, n_main=None):
     pieces(rays, one)
     for b in (b0, b1, b2, rb):
         b.destroy()
-    return o
+    full[y0:y0 + bh, x0:x0 + bw] = o.reshape(bh, bw, 4, OUT)
+    return full.reshape(-1, OUT)
 
 
 def renderer(dtype, cpu=None):

@@ -1,7 +1,7 @@
 #version 450
 // GPU port of reference/raymarch.c fr(): one invocation per sub-pixel ray (2x2 per pixel).
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
-const int PS = 25; // floats per prim: kind a3 b3 r1 r2 blend hasx X9 c3 cut0 ncut
+const int PS = 33; // floats per prim: kind a3 b3 r1 r2 blend hasx X9 c3 cut0 ncut, then bound a3 b3 R ratio
 layout(set = 0, binding = 0, std430) readonly buffer Prims { float p[]; } pb;
 layout(set = 0, binding = 1, std430) readonly buffer Params { float v[]; } pm; // n W H pvx pvy scale right3 up3 fwd3 L3
 layout(set = 0, binding = 2, std430) buffer Out { float o[]; } ob;   // per ray: hit t li nc3 nw3 id  (10)
@@ -24,12 +24,22 @@ float prim0(int i, vec3 p){ // without cuts
   vec3 q=p; if(P(i,10)>0.5){ vec3 c=P3(i,20); vec3 d=p-c; q=vec3(dot(d,vec3(P(i,11),P(i,14),P(i,17))),dot(d,vec3(P(i,12),P(i,15),P(i,18))),dot(d,vec3(P(i,13),P(i,16),P(i,19))))+c; }
   return kind==0 ? ell(q,P3(i,1),P3(i,4)) : cone(q,P3(i,1),P3(i,4),P(i,7),P(i,8)); }
 float prim(int i, vec3 p){ float d=prim0(i,p); int c0=int(P(i,23)), nc=int(P(i,24)); for(int j=0;j<nc;j++){ float e=-prim0(c0+j,p); if(e>d)d=e; } return d; }
-float layer(int n, vec3 p, out int id){ float d=0.0; int ix=0; for(int i=0;i<n;i++){ float di=prim(i,p); if(i==0){d=di;} else { float nd; float k=P(i,9); if(k>0.0){ float h=clamp(.5+.5*(di-d)/k,0.0,1.0); nd=di*(1.0-h)+d*h-k*h*(1.0-h);} else nd=min(di,d); if(di<d) ix=i; d=nd; } } id=ix; return d; }
+// Sure to change nothing: the prim is further from p than lim, the distance already found plus its
+// blend. Then the union below comes out exactly as it was, so the prim needn't be worked out. Its
+// distance is never less than (distance to the segment a-b, less R) times ratio; ratio 0 = unknown.
+bool beyond(int i, vec3 p, float lim){
+  float q=P(i,32); if(q<=0.0) return false;
+  vec3 a=P3(i,25), ba=P3(i,28)-a, e=p-a; float h=clamp(dot(e,ba)/max(dot(ba,ba),1e-12),0.0,1.0); e-=ba*h;
+  float need=P(i,31)+max(lim,0.0)/q+.01; return dot(e,e)>need*need; }
+float layer(int n, vec3 p, out int id){ float d=0.0; int ix=0; for(int i=0;i<n;i++){ if(i>0&&beyond(i,p,d+max(P(i,9),0.0))) continue; float di=prim(i,p); if(i==0){d=di;} else { float nd; float k=P(i,9); if(k>0.0){ float h=clamp(.5+.5*(di-d)/k,0.0,1.0); nd=di*(1.0-h)+d*h-k*h*(1.0-h);} else nd=min(di,d); if(di<d) ix=i; d=nd; } } id=ix; return d; }
 void main(){
   int n=int(pm.v[0]), W=int(pm.v[1]), H=int(pm.v[2]); float pvx=pm.v[3], pvy=pm.v[4], scale=pm.v[5];
   vec3 right=vec3(pm.v[6],pm.v[7],pm.v[8]), up=vec3(pm.v[9],pm.v[10],pm.v[11]), fwd=vec3(pm.v[12],pm.v[13],pm.v[14]), L=vec3(pm.v[15],pm.v[16],pm.v[17]);
-  int o=int(gl_GlobalInvocationID.x)*10; int k=int(gl_GlobalInvocationID.x)+int(pm.v[18]); if(k>=W*H*4) return; // one piece of the rays per dispatch
-  int s=k&3, x=(k>>2)%W, y=(k>>2)/W;
+  int o=int(gl_GlobalInvocationID.x)*10;
+  // only the rays in the box the creature can reach are sent: corner x0,y0 and size bw,bh
+  int x0=int(pm.v[19]), y0=int(pm.v[20]), bw=int(pm.v[21]), bh=int(pm.v[22]);
+  int k=int(gl_GlobalInvocationID.x)+int(pm.v[18]); if(k>=bw*bh*4) return; // one piece of the rays per dispatch
+  int s=k&3, x=x0+(k>>2)%bw, y=y0+(k>>2)/bw;
   float px=float(x)+(float(s&1)+.5)/2.0, py=float(y)+(float(s>>1)+.5)/2.0; float cx=(px-pvx)/scale, cy=(pvy-py)/scale;
   float bl=0.0; for(int i=0;i<n;i++) bl=max(bl,P(i,9));
   bool near=false;
