@@ -8,7 +8,6 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PS, OUT, SHELL = 36, 18, 3297
-MOST_GROUPS = 64        # MG in tr.comp
 _state = {}
 
 
@@ -141,20 +140,12 @@ def pack_prims(src):
     return pr
 
 
-def dense_groups(pr, n, ng):
-    """A chimera numbers its parts' groups far apart (up to the hundreds), and past 64 the shader
-    walks every shape once per group number: a hundred times slower. Renumbers the groups that are
-    really there as 0, 1, 2... in the same order, so the picture is the same. Returns the old
-    numbers, or None if nothing needed doing."""
-    if ng <= MOST_GROUPS or not n:
-        return None
-    g = pr[:n, 33].astype(int)
-    real = (g >= 0) & (g < ng)
-    used = np.unique(g[real])
-    if len(used) > MOST_GROUPS:
-        return None
-    pr[:n, 33] = np.where(real, np.searchsorted(used, g), -1)
-    return used
+def by_group(pr, n):
+    """The shader blends a group as one run of prims, so they are sent sorted by group, in their own
+    order within each. Returns where each sent prim came from."""
+    order = np.argsort(pr[:n, 33], kind='stable')
+    pr[:n] = pr[order]
+    return order
 
 
 def reach(pr, n, shell, useshell, w, h, pivot, scale, right, up):
@@ -224,19 +215,16 @@ def renderer(dtype, cpu=None):
         params = np.array([n, ng, w, h, useshell, pvx.value, pvy.value, sc.value, *v3(r), *v3(u), *v3(f), *v3(L), aok.value, 0], np.float32)
         rays = w * h * 4
         pr, sh = pack_prims(src), pack_shell(shell_ref._obj)
-        used = dense_groups(pr, n, ng)
-        if used is not None:
-            params[1] = len(used)
+        order = by_group(pr, n)
         x0, y0, bw, bh = box = reach(pr, n, sh, useshell, w, h, (pvx.value, pvy.value), sc.value, v3(r), v3(u))
         o = np.zeros((h, w, 4, OUT), np.float32)
         o[..., 1] = 800.0                       # a miss, as the marcher leaves it
         if bw and bh:
             o[y0:y0 + bh, x0:x0 + bw] = run(pr, sh, params, bw * bh * 4, box).reshape(bh, bw, 4, OUT)
         o = o.reshape(rays, OUT)
-        if used is not None:
-            g = o[:, 7].astype(np.int32)
-            own = (o[:, 0] > 0) & (g >= 0) & (g < len(used))        # not a miss, nor the shell (99)
-            o[own, 7] = used[g[own]]
+        i = o[:, 8].astype(np.int32)
+        hit_prim = (o[:, 0] > 0) & (i >= 0)             # back to the caller's numbering
+        o[hit_prim, 8] = order[i[hit_prim]]
         arr = lambda p, typ, k=1: np.ctypeslib.as_array((typ * (rays * k)).from_address(addr(p)))
         arr(hit, ct.c_uint8)[:] = o[:, 0].astype(np.uint8); arr(tt, ct.c_double)[:] = o[:, 1]; arr(li, ct.c_double)[:] = o[:, 2]
         arr(nc, ct.c_double, 3)[:] = o[:, 3:6].ravel(); arr(aoo, ct.c_double)[:] = o[:, 6]

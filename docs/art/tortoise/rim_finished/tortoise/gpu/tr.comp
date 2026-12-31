@@ -168,22 +168,20 @@ float shell(vec3 w, bool wantc, out Sc c){ vec3 p=toshell(w);
 // ---------------------------------------------------------------- scene
 uint mask[MAXW]; int NP;
 bool cand(int i, bool all){ return all || ((mask[i>>5]>>(i&31))&1u)!=0u; }
-float grpd(vec3 p, int g, bool all, out int id){ float d=1e9; int b=-1;
-  for(int i=0;i<NP;i++){ if(!cand(i,all)||GRP(i)!=g) continue; float di=prd(i,p); if(b<0){d=di;b=i;continue;} float nd; float bl=A(i,8);
-    if(bl>0.0){ float h=cl(.5+.5*(di-d)/bl); nd=di*(1.0-h)+d*h-bl*h*(1.0-h);} else nd=di<d?di:d; if(di<d) b=i; d=nd; }
-  id=b; return d; }
-const int MG = 64;
-float gd[MG]; int gb[MG];
-void add(int i, vec3 p, int ng){ int g=GRP(i); if(g<0||g>=ng) return;
-  float di=prd(i,p); if(gb[g]<0){gd[g]=di;gb[g]=i;return;} float d=gd[g], nd; float bl=A(i,8);
-  if(bl>0.0){ float h=cl(.5+.5*(di-d)/bl); nd=di*(1.0-h)+d*h-bl*h*(1.0-h);} else nd=di<d?di:d; if(di<d) gb[g]=i; gd[g]=nd; }
-float scene(vec3 p, int ng, bool us, bool all, out int G, out int I){ float d=1e9; G=-1; I=-1;
-  if(ng<=MG){ // one pass over the prims, each adding to its own group (a crane has 40 groups and 200 prims)
-    for(int g=0;g<ng;g++) gb[g]=-1;
-    if(all){ for(int i=0;i<NP;i++) add(i,p,ng); }
-    else { for(int w=0;w<(NP+31)/32;w++){ uint m=mask[w]; while(m!=0u){ add(w*32+findLSB(m),p,ng); m&=m-1u; } } }
-    for(int g=0;g<ng;g++){ int b=gb[g]; if(b<0) continue; float e=gd[g]; if(e<2.5&&PAT(b)!=0) e-=skinrelief(b,p); if(e<d){d=e;G=g;I=b;} } }
-  else for(int g=0;g<ng;g++){ int b; float e=grpd(p,g,all,b); if(b<0) continue; if(e<2.5&&PAT(b)!=0) e-=skinrelief(b,p); if(e<d){d=e;G=g;I=b;} }
+// The host sorts the prims by group (keeping their order within one), so a group is a run of prims: it is
+// blended in two scalars and closed when the next one starts. No per-group arrays, however many groups.
+float d; int G0, I0;
+void close(int g, int b, float e, vec3 p){ if(b<0) return; if(e<2.5&&PAT(b)!=0) e-=skinrelief(b,p); if(e<d){d=e;G0=g;I0=b;} }
+float scene(vec3 p, int ng, bool us, bool all, out int G, out int I){ d=1e9; G0=-1; I0=-1;
+  int cg=-1, cb=-1; float cd=0.0;
+  for(int w=0; w<(NP+31)/32; w++){ // every prim, or just the ray's candidates, in ascending order
+    uint m=mask[w]; if(all) m=NP-w*32>=32?0xffffffffu:(1u<<(NP-w*32))-1u;
+    while(m!=0u){ int j=w*32+findLSB(m); m&=m-1u;
+      int g=GRP(j); if(g<0||g>=ng) continue; float di=prd(j,p);
+      if(g!=cg){ close(cg,cb,cd,p); cg=g; cd=di; cb=j; continue; }
+      float nd, bl=A(j,8);
+      if(bl>0.0){ float h=cl(.5+.5*(di-cd)/bl); nd=di*(1.0-h)+cd*h-bl*h*(1.0-h);} else nd=di<cd?di:cd; if(di<cd) cb=j; cd=nd; } }
+  close(cg,cb,cd,p); G=G0; I=I0;
   if(us){ Sc c; float e=shell(p,false,c); if(e<d){d=e;G=99;I=-1;} }
   return d; }
 void main(){
