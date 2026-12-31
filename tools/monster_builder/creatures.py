@@ -125,15 +125,18 @@ class Creature:
 
     def sheet(self, spec, progress=None):
         """Every frame plus the battle depth frames, across all cores."""
-        import fastpool as FP
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        import multiprocessing as mp
         from add_battle_depth import PITCH
         jobs = [(a, fc, i, None) for a, v in self.anims.items() for fc in AN.FACINGS for i in range(len(v[1]))]
         jobs += [(a, 'battle', i, PITCH) for a, v in self.anims.items() for i in range(len(v[1]))]
         res = {}
-        for n, (i, frame) in enumerate(FP.run(_job, [(self.id, spec, j) for j in jobs], True), 1):
-            res[jobs[i]] = frame
-            if progress:
-                progress(n / len(jobs))
+        with ProcessPoolExecutor(max_workers=AN.workers(), mp_context=mp.get_context('spawn'), initializer=AN._quiet_worker) as pool:
+            futs = {pool.submit(_job, self.id, spec, j): j for j in jobs}
+            for n, f in enumerate(as_completed(futs), 1):
+                res[futs[f]] = f.result()
+                if progress:
+                    progress(n / len(jobs))
         out = {a: {fc: [res[(a, fc, i, None)] for i in range(len(v[1]))] for fc in AN.FACINGS} for a, v in self.anims.items()}
         AN._BATTLE_CACHE[AN._key(self.id, spec)] = {a: ([res[(a, 'battle', i, PITCH)] for i in range(len(v[1]))], v[2])
                                                    for a, v in self.anims.items()}
@@ -252,9 +255,12 @@ class SacredCrane(Creature):
 
 
 CLASSES = {'cat': GreatCat, 'ape': GreatApe, 'crane': SacredCrane}
+_workers = {}
 
 
-def _job(args):
-    """One frame, in a render process or here."""
-    kind, spec, (anim, facing, i, pitch) = args
-    return AN.animals()[kind].frame(spec, facing, anim, i, pitch)
+def _job(kind, spec, job):
+    """One frame in a worker process (spawned, so it loads the engine itself)."""
+    if kind not in _workers:
+        _workers[kind] = CLASSES[kind]()
+    anim, facing, i, pitch = job
+    return _workers[kind].frame(spec, facing, anim, i, pitch)

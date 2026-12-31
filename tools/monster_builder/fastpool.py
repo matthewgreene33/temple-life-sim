@@ -14,13 +14,11 @@ _pool, _guard = None, threading.Lock()
 
 
 def size():
-    """How many to run: MB_WORKERS if set, else one per core but one, and with a graphics card
-    at most MOST."""
+    """How many to run: MB_WORKERS if set, else one per core but one, at most MOST."""
     try:
         return max(1, int(os.environ['MB_WORKERS']))
     except (KeyError, ValueError):
-        n = max(1, (os.cpu_count() or 1) - 1)
-        return min(MOST, n) if AN.gpu_name() is not None else n
+        return max(1, min(MOST, (os.cpu_count() or 1) - 1))
 
 
 def _init():

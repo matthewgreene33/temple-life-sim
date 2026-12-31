@@ -261,10 +261,21 @@ def _render_all(wanted, progress=None):
             for (k, _), r in zip(group, results):
                 put(k, r)
     rest = [(k, v) for k, v in todo.items() if v[0] != 'serpent']
-    # on the processor, only a long list (a whole sprite sheet) is worth other processes
-    many = len(rest) > 1 if FP.helps() else len(rest) > 12
-    for n, result in FP.run(_pool_job, [v for _, v in rest], many):
-        put(rest[n][0], result)
+    if len(rest) > 12 and AN.workers() > 1:        # a whole sprite sheet: every core, then let them go
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        import multiprocessing as mp
+        with ProcessPoolExecutor(max_workers=AN.workers(), mp_context=mp.get_context('spawn'), initializer=_init_worker) as pool:
+            futs = {pool.submit(_pool_job, v): k for k, v in rest}
+            for f in as_completed(futs):
+                put(futs[f], f.result())
+    else:                                          # a view or two: the processes already running, if a card helps
+        for n, result in FP.run(_pool_job, [v for _, v in rest]):
+            put(rest[n][0], result)
+
+
+def _init_worker():
+    AN._quiet_worker()
+    AN.animals()
 
 
 def _layer(kind, spec, job):

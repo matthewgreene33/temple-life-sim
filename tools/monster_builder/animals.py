@@ -219,14 +219,17 @@ class Tortoise:
     def _sheet_parallel(self, spec, progress=None):
         """With the GPU doing the marching, the Python per frame (posing, painting) is the cost:
         spread the walk phases over all cores. Same frames, same order."""
-        import fastpool as FP
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        import multiprocessing as mp
         from add_battle_depth import PITCH
         phases = [None] + list(range(8))
         res = {}
-        for n, (i, frames) in enumerate(FP.run(_star, [(_tortoise_job, spec, ph, PITCH) for ph in phases], True), 1):
-            res[phases[i]] = frames
-            if progress:
-                progress(n / len(phases))
+        with ProcessPoolExecutor(max_workers=min(workers(), len(phases)), mp_context=mp.get_context('spawn'), initializer=_quiet_worker) as pool:
+            futs = {pool.submit(_tortoise_job, spec, ph, PITCH): ph for ph in phases}
+            for n, f in enumerate(as_completed(futs), 1):
+                res[futs[f]] = f.result()
+                if progress:
+                    progress(n / len(phases))
         out = {'idle': {fc: [res[None][0][fc]] for fc in FACINGS},
                'move': {fc: [res[i][0][fc] for i in range(8)] for fc in FACINGS}}
         fps = {'idle': 1, 'move': 8 / 2.24}
@@ -337,15 +340,19 @@ class Mantis:
     def sheet(self, spec, progress=None):
         """Every frame, plus the battle depth frames, rendered across all cores at once.
         Each frame is rendered exactly as before; only the order of work changes."""
-        import fastpool as FP
+        from concurrent.futures import ProcessPoolExecutor
+        import multiprocessing as mp
         from add_battle_depth import PITCH
         jobs = [('sheet', a, fc, i) for a in self.anims for fc in FACINGS for i in range(6)] + \
                [('battle', a, None, i) for a in self.anims for i in range(6)]
         res = {}
-        for n, (i, frame) in enumerate(FP.run(_star, [(_mantis_job, spec, j, PITCH) for j in jobs], True), 1):
-            res[jobs[i]] = frame
-            if progress:
-                progress(n / len(jobs))
+        with ProcessPoolExecutor(max_workers=workers(), mp_context=mp.get_context('spawn'), initializer=_quiet_worker) as pool:
+            futs = {pool.submit(_mantis_job, spec, j, PITCH): j for j in jobs}
+            from concurrent.futures import as_completed
+            for n, f in enumerate(as_completed(futs), 1):
+                res[futs[f]] = f.result()
+                if progress:
+                    progress(n / len(jobs))
         out = {a: {fc: [res[('sheet', a, fc, i)] for i in range(6)] for fc in FACINGS} for a in self.anims}
         _BATTLE_CACHE[_key('mantis', spec)] = {a: ([res[('battle', a, None, i)] for i in range(6)], fps) for a, fps in self.anims.items()}
         return {'anims': out, 'fps': {'idle': 5, 'move': 10, 'scythe': 10, 'praying': 10}}
@@ -423,6 +430,8 @@ def _quiet_worker():
         os.environ[k] = '1'
 
 
+_worker_mantis = None
+_worker_tortoise = None
 _GPU_ON = {}
 
 
@@ -430,17 +439,19 @@ def _gpu_active(kind):
     return bool(_GPU_ON.get(kind))
 
 
-def _star(job):
-    return job[0](*job[1:])
-
-
 def _tortoise_job(spec, phase, pitch):
-    return animals()['tortoise'].phase_frames(spec, phase, pitch)
+    global _worker_tortoise
+    if _worker_tortoise is None:
+        _worker_tortoise = Tortoise()
+    return _worker_tortoise.phase_frames(spec, phase, pitch)
 
 
 def _mantis_job(spec, job, pitch):
-    """One Mantis frame."""
-    m = animals()['mantis']
+    """One Mantis frame in a worker process (spawned, so it loads the engines itself)."""
+    global _worker_mantis
+    if _worker_mantis is None:      # only the Mantis engine: the worker needs nothing else
+        _worker_mantis = Mantis()
+    m = _worker_mantis
     kind, a, fc, i = job
     return m.G.rgba(m.frame(spec, fc, a, i)) if kind == 'sheet' else m.battle_frame(spec, a, i, pitch)
 

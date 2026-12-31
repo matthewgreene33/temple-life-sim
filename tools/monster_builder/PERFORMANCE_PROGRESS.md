@@ -16,7 +16,8 @@ Targets: GTX 1660 Ti and RTX 2060 (6 GB). Rule: not one pixel changes.
 ## Done
 - Finished pictures kept in memory (200 MB limit, `monster_builder.py`).
 - Big view first; small views wait, then one request (`/api/views`).
-- `fastpool.py`: render processes that stay running, used for views, animation layers and every Send to game sheet.
+- `fastpool.py`: render processes that stay running, used for views and animation layers. Send to game keeps its
+  own all-core pool: moving it to the shared one was slower without a graphics card (mantis 8 s to 12 s) and is unproven with one.
 - Serpent worker keeps its pool; five Serpent views are drawn together.
 - Shaders skip prims that cannot change a pixel (`beyond()` in raymarch.comp and tr.comp).
 - Serpent/Mantis card path only marches and reads back the box the beast can reach.
