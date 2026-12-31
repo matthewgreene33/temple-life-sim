@@ -18,6 +18,7 @@ def gpu_tr():
             path = os.path.join(os.path.dirname(os.path.abspath(T.__file__)), 'gpu', '__init__.py')
             spec = importlib.util.spec_from_file_location('tortoise_gpu_for_ape', path)
             mod = importlib.util.module_from_spec(spec)
+            sys.modules[spec.name] = mod            # so the Builder's benchmark can time it
             spec.loader.exec_module(mod)
             _gpu = mod.renderer(T.DT)
         except Exception as e:

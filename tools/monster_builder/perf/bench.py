@@ -17,7 +17,7 @@ card = [0.0, 0]            # seconds waiting for the graphics card, bytes read b
 
 def watch_card():
     """Time the two marchers' round trips. (Only this process: views drawn side by side don't count.)"""
-    for name in ('serpent_gpu', 'tortoise_gpu'):
+    for name in ('serpent_gpu', 'tortoise_gpu', 'tortoise_gpu_for_ape'):
         mod = sys.modules.get(name)
         if mod is None or not hasattr(mod, 'run'):
             continue
@@ -104,6 +104,11 @@ def main():
                 B.write_game_monster(dict(C.plain(kind), id='bench_' + kind, name=kind), {})
                 out['rows'][kind + ' send to game'] = {'cold': time.perf_counter() - t}
                 print('%-44s %8.1f' % (kind + ' send to game', time.perf_counter() - t), flush=True)
+    failed = [n for n in ('serpent_gpu', 'tortoise_gpu', 'tortoise_gpu_for_ape')
+              if n in sys.modules and getattr(sys.modules[n], '_state', {}).get('dev', True) is None]
+    if gpu and failed:
+        out['card_failed'] = failed
+        print('WARNING: the graphics card failed during the run (%s); some rows were drawn on the processor.' % ', '.join(failed))
     with open('benchmark.json', 'w') as f:
         json.dump(out, f, indent=1)
     print('written to', os.path.abspath('benchmark.json'))

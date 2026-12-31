@@ -393,6 +393,7 @@ def _use_gpu_for_tortoise():
             return
         spec = importlib.util.spec_from_file_location('tortoise_gpu', path)
         mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod            # so perf/bench.py can time it
         spec.loader.exec_module(mod)
         real = E.lib()
         tr = mod.renderer(E.DT, real.tr)
