@@ -1,10 +1,46 @@
 """The Tortoise capture, pointed at the ape's copy of the marcher (which adds fur)."""
-import ctypes as ct, hashlib, os, subprocess, tempfile
+import ctypes as ct, hashlib, importlib.util, os, subprocess, sys, tempfile
 
 from tortoise import engine as T
 from tortoise.shell import CShell
 
 _lib = None
+_gpu = False                    # False: not looked for yet. None: no GPU. Otherwise the GPU tr().
+GPU_PRIMS = 512                 # what the shader's per-ray mask holds
+
+
+def gpu_tr():
+    """The Tortoise engine's GPU marcher (tortoise/gpu), whose shader also has the fur pattern."""
+    global _gpu
+    if _gpu is False:
+        _gpu = None
+        try:
+            path = os.path.join(os.path.dirname(os.path.abspath(T.__file__)), 'gpu', '__init__.py')
+            spec = importlib.util.spec_from_file_location('tortoise_gpu_for_ape', path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _gpu = mod.renderer(T.DT)
+        except Exception as e:
+            print('Ape GPU renderer unavailable:', e, file=sys.stderr, flush=True)
+    return _gpu
+
+
+class _GpuLib:
+    """The CPU library with its marcher swapped for the GPU one. A frame the GPU cannot take is
+    marched on the CPU."""
+
+    def __getattr__(self, k):
+        return getattr(lib(), k)
+
+    def tr(self, *args):
+        global _gpu
+        if _gpu and args[1] <= GPU_PRIMS:
+            try:
+                return _gpu(*args)
+            except Exception as e:
+                print('Ape GPU renderer failed (%s); using the CPU' % e, file=sys.stderr, flush=True)
+                _gpu = None
+        return lib().tr(*args)
 
 
 def lib():
@@ -22,7 +58,7 @@ def lib():
 
 
 def capture(prims, yaw, size, pivot, scale, pitch=None):
-    saved, T._lib = T._lib, lib()
+    saved, T._lib = T._lib, _GpuLib() if gpu_tr() else lib()
     try:
         return T.capture(dict(prims=prims, shell=CShell()), yaw, pivot=pivot, size=size, scale=scale, shell=False,
                          pitch=T.PITCH if pitch is None else pitch)

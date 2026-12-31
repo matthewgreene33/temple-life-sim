@@ -4,9 +4,11 @@ import os, sys
 import numpy as np
 
 import animals as AN
+from chimera_parts import hook_creature
 
 CAT_DIR = AN._find('engines/tiger', '../../docs/art/tiger')
 APE_DIR = AN._find('engines/ape', '../../docs/art/ape')
+CRANE_DIR = AN._find('engines/crane', '../../docs/art/crane')
 
 # Attack rows are six frames, the fourth landing on the hit (scripts/beast.gd anim_frame).
 CAT_ANIMS = {
@@ -24,6 +26,15 @@ APE_ANIMS = {
     'bite': ('chest_beat', (0, 1, 2, 3, 4, 6), 10),
 }
 
+
+# The Sacred Crane flies under the game's Great Bird rules; its animations take the bird's row names.
+CRANE_ANIMS = {
+    'idle': ('idle', (0, 1, 2, 3, 4, 5, 6, 7), 6),
+    'move': ('walk', (0, 1, 3, 4, 6, 7, 9, 10), 8),
+    'bite': ('strike', (0, 2, 4, 5, 6, 9), 10),
+    'punch': ('gale', (0, 2, 4, 5, 6, 9), 10),
+    'kick': ('dance', (0, 2, 4, 6, 8, 10), 9),
+}
 
 class Creature:
     status = 'current'
@@ -66,6 +77,26 @@ class Creature:
             mats = {s: spec.get('material') for s in self.whole_slots}
         kw['materials'] = {k: v for k, v in mats.items() if v in self.P.universal()}
         return kw
+
+    def layer(self, spec, keep, drop, facing, anim, i, pitch, zoom=1.0, pivot=None):
+        """(rgba, depth in sprite pixels, pivot, parts) of the chosen parts, on the engine's own canvas;
+        zoom scales it and pivot moves its feet on that canvas."""
+        engine_anim, frames, _ = self.anims[anim]
+        s = self.P.spec(anim=engine_anim, frame=frames[i], **self.kwargs(spec))
+        saved = self.P.SCALE, self.P.PIVOT, self.P.SIZE
+        m = AN.room(facing)
+        self.P.SCALE = saved[0] * zoom
+        self.P.PIVOT = piv = tuple(int(round(v)) + m for v in (pivot or saved[1]))
+        self.P.SIZE = (saved[2][0] + 2 * m, saved[2][1] + 2 * m)
+        AN.view_yaw(self.P.FACINGS, facing)
+        self.cut.keep, self.cut.drop = keep, drop
+        try:
+            rgba, d = self.P.render(s, facing, pitch=pitch, with_depth=True)
+        finally:
+            self.cut.keep = self.cut.drop = None
+            self.P.SCALE, self.P.PIVOT, self.P.SIZE = saved
+        cam = (self.P.FACINGS[facing], 24 if pitch is None else pitch, saved[0])
+        return rgba, _fill_depth(rgba, d), piv, dict(self.cut.info, _cam=cam)
 
     def random_spec(self, rng):
         """A roll from the engine's own roller, in the builder's flat form."""
@@ -123,6 +154,8 @@ def _fill_depth(rgba, d):
     """Drawn pixels off the body (outline, whiskers, flames) take the depth of the nearest part of it."""
     from scipy import ndimage
     solid = np.isfinite(d)
+    if not solid.any():
+        return d
     near = ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True)
     return np.where(rgba[..., 3] > 0, d[tuple(near)], np.inf)
 
@@ -141,6 +174,7 @@ class GreatCat(Creature):
 
     def load(self):
         from tiger import paint
+        self.cut = hook_creature('cat', paint.A)
         return paint
 
     def colours(self):
@@ -165,7 +199,9 @@ class GreatApe(Creature):
         super().__init__(APE_DIR)
 
     def load(self):
-        from ape import paint
+        from ape import anatomy, paint
+        self.cut = hook_creature('ape', anatomy)
+        paint.build = anatomy.build          # paint holds its own name for it
         return paint
 
     def colours(self):
@@ -178,12 +214,53 @@ class GreatApe(Creature):
         return self.P.roll(rng, py_rng.random() < .5)
 
 
+class SacredCrane(Creature):
+    id = 'crane'
+    game_base = 'bird'
+    name = 'Sacred Crane'
+    anims = CRANE_ANIMS
+    cell, pivot = (640, 560), (320, 470)
+    skip = ()
+    whole_slots = ('body', 'covert', 'flight', 'tail', 'neck')
+    part_slots = ('body', 'covert', 'flight', 'tail', 'neck')
+
+    def __init__(self):
+        super().__init__(CRANE_DIR)
+
+    def load(self):
+        for d in (CAT_DIR, APE_DIR):          # the crane is painted with the cats' and apes' code
+            if d not in sys.path:
+                sys.path.append(d)
+        from crane import paint
+        self.cut = hook_creature('crane', paint.A)
+        return paint
+
+    def colours(self):
+        P = self.P
+        out = {a + '_colour': list(P.COLOURS) for a in P.AREAS}
+        out.update({'stance': list(P.STANCES), 'pattern': list(P.PATTERNS), 'marks_colour': list(dict.fromkeys(P.MARK_COLOURS)),
+                    'eyes': list(P.EYE_COLOURS) + ['ruby', 'sapphire', 'topaz', 'amethyst'], 'eye_style': list(P.eyes.STYLES),
+                    'neck_mark': ['front', 'all', 'top', 'none'],
+                    'cloth': ['red_cloth', 'blue_cloth', 'gold_cloth', 'green_cloth', 'saffron', 'black_cloth']})
+        return out
+
+    def options(self):
+        o = super().options()
+        plain = self.P.spec()                  # start on the approved sacred crane, not on every list's first entry
+        o['defaults'] = {k: plain.get(k) if plain.get(k) in v else v[0] for k, v in self.choices().items()}
+        return o
+
+    def roll(self, rng, _):
+        return self.P.roll(rng)
+
+
+CLASSES = {'cat': GreatCat, 'ape': GreatApe, 'crane': SacredCrane}
 _workers = {}
 
 
 def _job(kind, spec, job):
     """One frame in a worker process (spawned, so it loads the engine itself)."""
     if kind not in _workers:
-        _workers[kind] = {'cat': GreatCat, 'ape': GreatApe}[kind]()
+        _workers[kind] = CLASSES[kind]()
     anim, facing, i, pitch = job
     return _workers[kind].frame(spec, facing, anim, i, pitch)
