@@ -68,8 +68,24 @@ def outline(sp, th):
     k = (abs(s)**sp.n+abs(c)**sp.n)**(-1/sp.n); z = c*k
     return np.array([s*k*sp.W*(1+sp.egg*z)*(1+sp.flare), 0., z*L*(1+sp.flare)])
 
+_BUILT, _DOMES = {}, {}      # finished shells, and the heights of their bare domes; both are slow to work out
+
+def _keep(cache, key, value):
+    if len(cache) >= 64:
+        cache.pop(next(iter(cache)), None)
+    cache[key] = value
+    return value
+
 def build(sp, lib, R=np.eye(3), c=np.zeros(3)):
-    """Compile a ShellSpec and its body pose into the C struct."""
+    """Compile a ShellSpec and its body pose into the C struct. The same shell in the same pose (another
+    view of it, a turn of the camera) is copied from the last time: callers cut into what they get."""
+    key = (repr(asdict(sp)), np.asarray(R, float).tobytes(), np.asarray(c, float).tobytes())
+    made = _BUILT.get(key)
+    if made is None:
+        made = _keep(_BUILT, key, bytes(_build(sp, lib, R, c)))
+    return CShell.from_buffer_copy(made)
+
+def _build(sp, lib, R, c):
     S = CShell()
     for k, v in asdict(sp).items():
         if hasattr(S, k): setattr(S, k, float(v))
@@ -143,12 +159,16 @@ def build(sp, lib, R=np.eye(3), c=np.zeros(3)):
 
 def surface_points(sp, lib, S, nt=180, nr=60):
     """Points on the bare dome in WORLD space (for inradius and attachment checks)."""
-    out = []
-    for t in np.linspace(0, 2*np.pi, nt, endpoint=False):
-        o = outline(sp, t)/(1+sp.flare)
-        for r in np.linspace(.02, .995, nr): x, z = o[0]*r, o[2]*r; out.append((x, lib.dome_y(ct.byref(S), x, z), z))
-        for y in np.linspace(0, sp.mw, 6): q = outline(sp, t); out.append((q[0]*.995, lib.rim_lift(ct.byref(S), float(q[2]))+y, q[2]*.995))
-    R = np.array(S.Rm[:]).reshape(3, 3); return np.array(out)@R+np.array(S.c[:])
+    key = (repr(asdict(sp)), nt, nr)
+    pts = _DOMES.get(key)
+    if pts is None:                     # in the shell's own space, so the pose doesn't come into it
+        out = []
+        for t in np.linspace(0, 2*np.pi, nt, endpoint=False):
+            rim = outline(sp, t); o = rim/(1+sp.flare)
+            for r in np.linspace(.02, .995, nr): x, z = o[0]*r, o[2]*r; out.append((x, lib.dome_y(ct.byref(S), x, z), z))
+            for y in np.linspace(0, sp.mw, 6): out.append((rim[0]*.995, lib.rim_lift(ct.byref(S), float(rim[2]))+y, rim[2]*.995))
+        pts = _keep(_DOMES, key, np.array(out))
+    R = np.array(S.Rm[:]).reshape(3, 3); return pts@R+np.array(S.c[:])
 
 def sample(lib, S, w):
     w = np.ascontiguousarray(w, float); d = np.zeros(len(w)); o = np.zeros((len(w), 6))

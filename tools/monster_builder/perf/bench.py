@@ -22,12 +22,16 @@ def watch_card():
         if mod is None or not hasattr(mod, 'run'):
             continue
 
+        if getattr(mod.run, 'watched', False):
+            continue
+
         def timed(*a, _run=mod.run, **k):
             t = time.perf_counter()
             out = _run(*a, **k)
             card[0] += time.perf_counter() - t
-            card[1] += out.nbytes
+            card[1] += sum(x.nbytes for x in (out if isinstance(out, tuple) else (out,)))
             return out
+        timed.watched = True
         mod.run = timed
 
 
@@ -45,6 +49,7 @@ def clock(work, again=2):
     t = time.perf_counter()
     work()
     cold = time.perf_counter() - t
+    watch_card()                        # the cats' and apes' copy of the marcher loads on first use
     warm = []
     for _ in range(again):
         forget()
