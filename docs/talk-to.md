@@ -38,6 +38,8 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 | `scripts/talk/answers.gd` | How a disciple answers |
 | `scripts/talk/openers.gd` | Why a disciple starts talking |
 | `scripts/talk/deeds.gd` | What a yes turns into: coins, tasks, meetings, promises |
+| `scripts/talk/provenance.gd` | How somebody came to know a thing: who told whom, whether anybody in the chain saw it, how sure they are, whether it was a secret or was checked |
+| `scripts/talk/ventures.gd` | Plans two people carry out together: the appointment, each one's part, and what comes of it |
 | `scripts/talk/errands.gd` | Messages carried by somebody else, and agreed dinners |
 | `scripts/talk/small_talk.gd` | Subjects, thoughts and questions: which pieces fit together, and their words |
 | `scripts/talk/outcome.gd` | What came of a talk, written in the feed when it ends: how feelings moved and why, what was learned, how they stand now. It only watches and is not saved |
@@ -46,6 +48,7 @@ Saying a line takes one temple minute. The answer comes a minute later, so other
 | `scripts/talk/afterwards.gd` | What people go and do because of talk: look at the place, visit a room, warn a friend, confront somebody |
 | `scripts/talk/play.gd` | Riddles, stories and embellishments people make up: guessing, judging, retelling, "Surprise me" |
 | `scripts/ui/conversation_panel.gd` | The window |
+| `scripts/ui/people_panel.gd` | The people you know (M, or "What I know" during a talk): find somebody by name, see what you know and who told you |
 
 ## A thought
 
@@ -62,6 +65,14 @@ A subject is a topic or object (`"frogs"`), a person (`{"who": 3}`), something o
 
 An event starts when the game calls `news.happened()`. The people nearby saw it, and others learn of it by being told. After a day everybody has heard. Where somebody was is a fact, and saying otherwise is a lie. Whose fault it was is an opinion.
 
+## A plan
+
+"Plan something together" is an ordinary line with a plan, a time and who does what. The rows are `plans` in `pieces.json`, and `do` says how each is carried out in `ventures.gd`.
+
+A yes makes an appointment at the well. When both come, each has a part to do in the world. A theft needs an empty room, and the lookout stops most passers-by from seeing. Two people who go to somebody first tell each other what they know, and it stays hearsay. Watching somebody only leads to an Elder if one of them sees something, unless the leader is the lying sort. If one stays away, the other resents it. Somebody who only pretended to agree tells an Elder and warns the one it was aimed at.
+
+The player does their own part by hand, and it counts when it really happens. What to do next is in the favours line at the top.
+
 ## Rules to keep
 
 - **No whole lines in the data.** A remark or a question that exists only as a finished sentence cannot be built by the player, so it does not belong. Shortcuts fill in the same drop-downs.
@@ -77,6 +88,9 @@ An event starts when the game calls `news.happened()`. The people nearby saw it,
 - **A tall tale is not a lie.** Made-up stories and embellishments get their own mark, and nobody holds them against the teller as a lie.
 - **Nothing tells the speaker whether it worked.** They find out from what people do and say.
 - **Nobody knows what they did not see or hear.** A claim carries its source, and passing it on adds "so-and-so told me".
+- **Nobody becomes a witness by hearing.** Only the person who saw a thing says "I saw it". A report, an accusation and a judgment all read the same record in `provenance.gd`.
+- **The hidden truth stays hidden.** Whether a claim is true is shown only while watching with All-seeing on.
+- **A question gets an answer.** Either what they know, a plain refusal, or "I do not know", and the reply names the subject.
 - **People hiding nearby are not shown** in the list of who is around.
 - **Courting is for adults only.** `pieces.grown()` checks both people.
 - **Passing judgment needs authority.** An authority who believes a false accusation can punish an innocent person.
@@ -98,7 +112,9 @@ Saves replay the player's input. Each spoken line is stored in the journal, and 
 - **A new kind of event:** add a row to `events`, and call `conversations.news.happened()` where it happens.
 
 - **A new phrasing:** add it to `words.json`, under `lines` for an intent, or under `also` for a small fixed phrase. `*` stands for the part that changes. The phrase unsaid for the longest is picked, so more rows mean fewer repeats.
+- **A joke or a flourish:** put it in a `~play` list, such as `plain~play`. Only playful people use those, and never about a crime, in a secret or as an answer.
 - **A new piece:** add a row to the right list in `pieces.json`.
+- **A new plan:** add a row to `plans`. Give it `do`, `bad` if the Elders would mind, and `you` and `me` if the two have different parts. A new `do` needs a plan and an ending in `ventures.gd`.
 - **A new quick answer:** add it to `replies.json`, then name it in an intent's `replies`.
 - **A new thing people can ask for:** add the act in `deeds.gd` and its words in `words.gd`, and offer it in `pieces.gd`.
 

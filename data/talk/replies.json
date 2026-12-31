@@ -39,7 +39,8 @@
    "ctx": {
     "can_answer": -0.25,
     "private": 0.15,
-    "known": -0.4
+    "known": -0.4,
+    "nothing_to_say": 0.6
    }
   },
   "decline": {
@@ -86,7 +87,8 @@
    },
    "no": [
     "asked_why",
-    "player_vote"
+    "player_vote",
+    "nothing_to_say"
    ]
   },
   "name_price": {
@@ -112,6 +114,9 @@
    "need": [
     "asker_can_pay",
     "sellable"
+   ],
+   "no": [
+    "nothing_to_say"
    ]
   },
   "confirm": {
@@ -3114,7 +3119,10 @@
     "willing": -0.8,
     "costly": 0.3,
     "seen_through": 0.25
-   }
+   },
+   "no": [
+    "nothing_to_say"
+   ]
   },
   "would_wise": {
    "label": "Think about it",

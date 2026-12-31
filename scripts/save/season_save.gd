@@ -125,7 +125,7 @@ static func fingerprint(sim) -> String:
 	if sim.conversations_enabled:
 		var talk = sim.conversations
 		h.append([talk.active, talk.talks, talk.cooldowns, talk.next_invitation_at, str(talk.rng.state)])
-		h.append([talk.deeds.pledges, talk.deeds.bets, talk.deeds.plots, talk.deeds.races, talk.deeds.limits])
+		h.append([talk.deeds.pledges, talk.deeds.bets, talk.ventures.list, talk.deeds.races, talk.deeds.limits])
 		h.append([talk.errands.jobs, talk.errands.dinners, talk.hearing.sweet, talk.hearing.caught, talk.hearing.lies, talk.hearing.small])
 		h.append([talk.opinions.heard, talk.opinions.swayed, talk.opinions.spread, talk.opinions.jokes, talk.opinions.vows, talk.opinions.good_talks, talk.opinions.nicks, talk.news.events, talk.afterwards.urges])
 	if sim.interest_conversations_enabled:

@@ -20,6 +20,8 @@ extends RefCounted
 ##   witness(o, culprit, offence, detail, victim, extra)  someone already decided o saw it
 ##   saw_deed(culprit, offence, detail, victim, extra, radius)  look around for anyone who saw it
 
+const Provenance = preload("res://scripts/talk/provenance.gd")
+
 const OFFENCES := {
 	# minor
 	"slack": {"tier": "minor", "name": "sleeping through chores"},
@@ -668,8 +670,15 @@ func hear_claim(reporter, authority, culprit, offence: String, c: Dictionary, li
 	if reporter == culprit:
 		inc["confessed"] = true
 	stats["delivered"] += 1
-	sim.log_event("[b]Word reaches %s:[/b] %s %s." % [sim.link(authority), sim.link(reporter), ("confesses to " + name_of(offence)) if reporter == culprit else "names %s for %s" % [sim.link(culprit), name_of(offence)]], true)
-	_open_case(inc, reporter, authority)
+	sim.log_event("[b]Word reaches %s:[/b] %s %s." % [sim.link(authority), sim.link(reporter), ("confesses to " + name_of(offence)) if reporter == culprit else "names %s for %s%s" % [sim.link(culprit), name_of(offence), _how_told(c)]], true)
+	_open_case(inc, reporter, authority, Provenance.told(sim, reporter, c, 1.0, false))
+
+
+func _how_told(c: Dictionary) -> String:
+	var src := str(c.get("src", ""))
+	if src.begins_with("told:") and sim.by_id.has(int(src.get_slice(":", 1))):
+		return ", on the word of %s" % sim.link(sim.by_id[int(src.get_slice(":", 1))])
+	return {"saw": ", as a witness", "think": ", on a suspicion", "think_lie": ", on a suspicion"}.get(src, ", without saying how they know")
 
 
 ## An authority says guilty to somebody's face (Talk To).
@@ -689,7 +698,8 @@ func pass_judgment(a, target, offence: String, key: String) -> void:
 
 # ---------------------------------------------------------------- the authority comes
 
-func _open_case(inc: Dictionary, reporter, authority) -> void:
+## how is what the reporter said about how they know (provenance.gd).
+func _open_case(inc: Dictionary, reporter, authority, how := {}) -> void:
 	inc["reported"] = true
 	for cs in cases:
 		if cs["inc"] == inc["id"] and cs["status"] == "open":
@@ -704,7 +714,7 @@ func _open_case(inc: Dictionary, reporter, authority) -> void:
 		inc["judged"] = true
 		return
 	_case_id += 1
-	cases.append({"id": _case_id, "inc": inc["id"], "reporter": reporter.id, "authority": authority.id, "t": sim.total_minutes, "status": "open"})
+	cases.append({"id": _case_id, "inc": inc["id"], "reporter": reporter.id, "authority": authority.id, "t": sim.total_minutes, "status": "open", "how": how if not how.is_empty() else Provenance.seen(reporter)})
 	if reporter == authority:
 		sim.log_event("%s saw %s %s with their own eyes." % [sim.link(authority), sim.link(culprit), inc["detail"]], true)
 	authority.say(_pick("elder_go"))
@@ -809,7 +819,7 @@ func resolve_confrontation(case_id: int, answer: String) -> bool:
 	if answer == "" and not _is_player(target):
 		answer = sim.conversations.discipline_answer(session, a, target)
 	var verdict := ""
-	if answer == "deny" and _believes_denial(a, target, inc):
+	if answer == "deny" and _believes_denial(a, target, inc, _case(case_id).get("how", {})):
 		_case(case_id)["status"] = "closed"
 		inc["judged"] = true
 		sim.log_event("%s hears %s out about %s, and lets the charge drop." % [sim.link(a), sim.link(target), name_of(inc["offence"])], true)
@@ -837,13 +847,15 @@ func step_confrontations() -> void:
 			resolve_confrontation(id, "")
 
 
-## A denial only works when nobody with eyes stands behind the charge.
-func _believes_denial(a, target, inc: Dictionary) -> bool:
-	if inc.is_empty() or a.id in inc["witnesses"] or not inc.get("false", false):
+## A denial never works on somebody who saw it. Otherwise the authority goes by how the reporter
+## said they know: hearsay is easy to deny, a claimed witness is hard. Nobody here knows the truth.
+func _believes_denial(a, target, inc: Dictionary, how: Dictionary) -> bool:
+	if inc.is_empty() or a.id in inc["witnesses"]:
 		return false
+	var saw: bool = not how.is_empty() and not how.chain.is_empty() and how.chain.back().said == "saw" or how.is_empty() or how.chain.is_empty()
 	var trust: float = 0.45 + 0.5 * float(target.rel_to(a.id)["respect"]) + 0.4 * float(a.rel_to(target.id)["respect"]) \
 		+ 0.3 * float(a.rel_to(target.id)["affection"]) - 0.4 * float(a.rel_to(target.id)["grudge"])
-	return trust > 0.4
+	return trust > (0.7 if saw else 0.4)
 
 
 func _confrontation_step(a, case_id: int, target) -> Dictionary:
